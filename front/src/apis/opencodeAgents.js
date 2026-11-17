@@ -148,11 +148,21 @@ async function request(agent, path, init = {}) {
 }
 
 export async function getOpencodeInfo(agent) {
-  return request(agent, "/info");
+  try {
+    return await request(agent, "/info");
+  } catch (error) {
+    if (!isAgentServerUnavailable(error)) throw error;
+    return request(agent, "/health");
+  }
 }
 
 export async function getOpencodeHealth(agent) {
-  return request(agent, "/global/health");
+  try {
+    return await request(agent, "/global/health");
+  } catch (error) {
+    if (!isAgentServerUnavailable(error)) throw error;
+    return request(agent, "/health");
+  }
 }
 
 export async function getOpencodePath(agent) {
@@ -517,8 +527,10 @@ export async function sendOpencodePrompt(agent, sessionId, text, files = []) {
   return request(agent, `/session/${encodeURIComponent(sessionId)}/prompt`, {
     method: "POST",
     body: JSON.stringify({
-      text,
-      ...(files.length ? { files } : {}),
+      prompt: {
+        text,
+        ...(files.length ? { files } : {}),
+      },
     }),
   });
 }
