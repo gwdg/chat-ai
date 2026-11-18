@@ -58,7 +58,7 @@ const baseUrl = (agent) =>
   // `serverUrl` stored at creation is only a display value, so a changed
   // deployment or a copied config cannot pin the browser to another host.
   isServiceManagedAgent(agent)
-    ? serviceOpencodeUrl(agent.serviceAgentId)
+    ? serviceOpencodeUrl(agent.serviceAgentId, agent.apiVersion)
     : String(agent?.serverUrl || DEFAULT_SERVER_URL).replace(/\/+$/, "");
 
 const authHeaders = (agent) => {
@@ -157,6 +157,7 @@ export async function getOpencodeInfo(agent) {
 }
 
 export async function getOpencodeHealth(agent) {
+  if (agent?.apiVersion === "v2") return request(agent, "/info");
   try {
     return await request(agent, "/global/health");
   } catch (error) {
@@ -524,14 +525,13 @@ export async function listOpencodeMessages(agent, sessionId) {
 }
 
 export async function sendOpencodePrompt(agent, sessionId, text, files = []) {
+  const payload =
+    agent?.apiVersion === "v2"
+      ? { text, ...(files.length ? { files } : {}) }
+      : { prompt: { text, ...(files.length ? { files } : {}) } };
   return request(agent, `/session/${encodeURIComponent(sessionId)}/prompt`, {
     method: "POST",
-    body: JSON.stringify({
-      prompt: {
-        text,
-        ...(files.length ? { files } : {}),
-      },
-    }),
+    body: JSON.stringify(payload),
   });
 }
 

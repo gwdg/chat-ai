@@ -101,16 +101,22 @@ export default function AddAgentModal({ isOpen, onClose, onCreate, agent }) {
         // The service starts an OpenCode backend for this agent; its proxy prefix
         // becomes the agent's server URL and no basic auth is stored.
         let serviceAgentId = agent?.serviceAgentId;
+        let apiVersion = agent?.apiVersion;
         if (!serviceAgentId) {
-          const created = await createServiceAgent({ name: next.name });
+          const created = await createServiceAgent({
+            name: next.name,
+            projectId: project.id,
+          });
           serviceAgentId = created.serviceAgentId;
           createdServiceId = serviceAgentId;
+          apiVersion = created.apiVersion;
           next.serverUrl = created.serverUrl;
         }
         next = {
           ...next,
           projectId: project.id,
           serviceAgentId,
+          apiVersion,
           serviceManaged: true,
           username: defaults.username,
           password: "",

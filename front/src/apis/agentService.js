@@ -19,8 +19,8 @@ export const AGENT_SERVICE_PATH = "/agents";
  */
 export const AGENT_SERVICE_MODEL = "saia-agent";
 
-export const serviceOpencodeUrl = (agentId) =>
-  `${AGENT_SERVICE_PATH}/${encodeURIComponent(agentId)}/opencode`;
+export const serviceOpencodeUrl = (agentId, apiVersion = "v1") =>
+  `${AGENT_SERVICE_PATH}/${encodeURIComponent(agentId)}/opencode/${apiVersion === "v2" ? "v2" : "v1"}`;
 
 /** Emitted when the service answers 409 for an agent the browser cannot use. */
 export const AGENT_SERVICE_CONFLICT_EVENT = "chatai:agent-service-conflict";
@@ -110,10 +110,13 @@ async function request(path, init = {}) {
   return response.json();
 }
 
-export async function createServiceAgent({ name } = {}) {
+export async function createServiceAgent({ name, projectId } = {}) {
   const agent = await request("/agents", {
     method: "POST",
-    body: JSON.stringify(name ? { name } : {}),
+    body: JSON.stringify({
+      ...(name ? { name } : {}),
+      ...(projectId ? { project_id: projectId } : {}),
+    }),
   });
   if (agent?.status !== "running") {
     throw new Error(
@@ -123,7 +126,8 @@ export async function createServiceAgent({ name } = {}) {
   }
   return {
     serviceAgentId: agent.id,
-    serverUrl: serviceOpencodeUrl(agent.id),
+    serverUrl: serviceOpencodeUrl(agent.id, agent.api_version),
+    apiVersion: agent.api_version || "v1",
     serviceStatus: agent.status,
   };
 }
