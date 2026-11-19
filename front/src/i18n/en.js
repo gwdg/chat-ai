@@ -1857,6 +1857,8 @@ export default {
       "{{count}} sessions could not be closed: {{message}}",
     session_name_placeholder: "Session name",
     tooltip: "Remote agents running on GWDG infrastructure.",
+    harness_connected: "Harness connected · {{count}} events",
+    harness_disconnected: "Harness disconnected",
     status_ready: "Connected and idle",
     status_working: "Working",
     status_error: "Connection issue",

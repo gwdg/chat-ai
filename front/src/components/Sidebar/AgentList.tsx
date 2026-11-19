@@ -27,7 +27,10 @@ import {
   getOpencodeSessionStatus,
   interruptOpencodeSession,
 } from "../../apis/opencodeAgents";
-import { deleteServiceAgent } from "../../apis/agentService";
+import {
+  deleteServiceAgent,
+  getHarnessStatus,
+} from "../../apis/agentService";
 import {
   addAgent,
   removeAgent,
@@ -128,6 +131,9 @@ export default function AgentList({
   const [statuses, setStatuses] = useState<
     Record<string, "ready" | "working" | "error" | "checking">
   >({});
+  const [harness, setHarness] = useState<
+    Record<string, { connected: boolean; events: number } | null>
+  >({});
   const [sessionStatuses, setSessionStatuses] = useState<
     Record<string, Record<string, "ready" | "working" | "error">>
   >({});
@@ -173,8 +179,17 @@ export default function AgentList({
         string,
         Record<string, "ready" | "working" | "error">
       > = {};
+      const nextHarness: Record<
+        string,
+        { connected: boolean; events: number } | null
+      > = {};
       await Promise.all(
         listedAgents.map(async (agent) => {
+          if (agent.serviceAgentId) {
+            nextHarness[agent.id] = await getHarnessStatus(
+              agent.serviceAgentId,
+            ).catch(() => null);
+          }
           if (!agent.sessionId) {
             next[agent.id] = "error";
             return;
@@ -203,6 +218,7 @@ export default function AgentList({
       if (!cancelled) {
         setStatuses(next);
         setSessionStatuses(nextSessions);
+        setHarness(nextHarness);
       }
     };
     const poll = async () => {
@@ -452,6 +468,21 @@ export default function AgentList({
                   <span className="block truncate text-[10px] leading-tight text-base-content/70">
                     {agent.serverUrl}
                   </span>
+                  {harness[agent.id] ? (
+                    <span
+                      className={`block truncate text-[9px] leading-tight ${
+                        harness[agent.id].connected
+                          ? "text-success"
+                          : "text-base-content/45"
+                      }`}
+                    >
+                      {harness[agent.id].connected
+                        ? t("agents.harness_connected", {
+                            count: harness[agent.id].events,
+                          })
+                        : t("agents.harness_disconnected")}
+                    </span>
+                  ) : null}
                 </span>
               </button>
               <button

@@ -160,3 +160,9 @@ export async function deleteServiceAgent(agentId) {
 export async function listServiceAgents() {
   return (await request("/agents")) ?? [];
 }
+
+export async function getHarnessStatus(agentId) {
+  return request(
+    `/agents/${encodeURIComponent(agentId)}/harness/status`,
+  );
+}
