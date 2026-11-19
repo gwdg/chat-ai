@@ -182,20 +182,17 @@ try {
 
 // The engine's Chat AI compatibility app lives under /assumes_behind_oidc and is
 // same-origin with the front in a deployment (Apache routes both). In local
-// development the front is on :8080 and the engine on :10000, so proxy that path
-// to the configured backend origin. A relative backendPath is already
-// same-origin and needs no proxy.
-let oidcProxy;
-try {
-  oidcProxy = {
-    "/assumes_behind_oidc": {
-      target: new URL(process.env["VITE_BACKEND_ENDPOINT"]).origin,
-      changeOrigin: true,
-    },
-  };
-} catch {
-  oidcProxy = undefined;
-}
+// development the front and the engine are separate origins, so proxy both the
+// OIDC path and /engine (the frontend's relative backendPath) to the engine.
+// This keeps remote browser access working: the browser only talks to the Vite
+// origin, never to the browser's own localhost.
+const ENGINE_ORIGIN = (process.env.SAIA_ENGINE_ORIGIN || "http://localhost:10000").replace(/\/+$/, "");
+const oidcProxy = {
+  "/assumes_behind_oidc": {
+    target: ENGINE_ORIGIN,
+    changeOrigin: true,
+  },
+};
 
 // The agent service is addressed on the app's own origin (`/agents`), exactly as
 // the SAIA gateway serves it in a deployment, so the browser never needs a
@@ -266,6 +263,15 @@ export default defineConfig(({ mode }) => {
   // when it was named explicitly (see AGENT_SERVICE_DEV_TARGET).
   const proxy = {
     ...(oidcProxy ?? {}),
+    ...(mode === "development"
+      ? {
+          "/engine": {
+            target: ENGINE_ORIGIN,
+            changeOrigin: true,
+            rewrite: (path) => path.replace(/^\/engine/, "/public/v1"),
+          },
+        }
+      : {}),
     ...(mode === "development" && AGENT_SERVICE_DEV_TARGET
       ? {
           "/agents": {
