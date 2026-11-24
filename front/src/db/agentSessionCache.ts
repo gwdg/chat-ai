@@ -62,10 +62,16 @@ export async function loadLastUserMessageAt(
   sessionId?: string,
 ): Promise<number | null> {
   if (!agentId || !sessionId) return null;
+  const meta = await db.agent_sessions
+    .where("[agentId+sessionId]")
+    .equals([agentId, sessionId])
+    .first();
+  if (Number(meta?.lastUserAt) > 0) return Number(meta?.lastUserAt);
   const rows = await db.agent_session_messages
     .where("[agentId+sessionId]")
     .equals([agentId, sessionId])
     .toArray();
+  rows.sort((left, right) => left.position - right.position);
   for (let index = rows.length - 1; index >= 0; index -= 1) {
     const message = rows[index]?.data;
     if (message?.type !== "user" && message?.role !== "user") continue;
@@ -150,6 +156,18 @@ export async function saveAgentSessionMessages(
       const lastMessage = [...list]
         .reverse()
         .find((message) => message?.type !== "shell");
+      const lastUser = [...list]
+        .reverse()
+        .find(
+          (message) =>
+            message?.type === "user" || message?.role === "user",
+        );
+      const newestUserAt =
+        Number(
+          lastUser?.time?.created ??
+            lastUser?.time?.updated ??
+            0,
+        ) || null;
       const messageCount = replace
         ? list.length
         : Math.max(previousMeta?.messageCount ?? 0, startIndex + list.length);
@@ -167,6 +185,9 @@ export async function saveAgentSessionMessages(
             lastMessage?.id ??
             previousMeta?.lastMessageId ??
             null),
+        lastUserAt: replace
+          ? newestUserAt
+          : (newestUserAt ?? previousMeta?.lastUserAt ?? null),
         messageCount: replace ? list.length : messageCount,
         restoredFrom:
           options.restoredFrom !== undefined
