@@ -20,6 +20,9 @@ const mocks = vi.hoisted(() => ({
   status: vi.fn(async () => ({})),
   notifyError: vi.fn(),
   deleteServiceAgent: vi.fn(async () => null),
+  startServiceAgent: vi.fn(async () => ({ status: "running" })),
+  stopServiceAgent: vi.fn(async () => ({ status: "terminated" })),
+  getHarnessStatus: vi.fn(async () => ({ connected: true, events: 1 })),
 }));
 
 vi.mock("../../../modals/ModalContext", () => ({
@@ -36,6 +39,9 @@ vi.mock("../../../hooks/useToast", () => ({
 }));
 vi.mock("../../../apis/agentService", () => ({
   deleteServiceAgent: (...args) => mocks.deleteServiceAgent(...args),
+  startServiceAgent: (...args) => mocks.startServiceAgent(...args),
+  stopServiceAgent: (...args) => mocks.stopServiceAgent(...args),
+  getHarnessStatus: (...args) => mocks.getHarnessStatus(...args),
 }));
 
 beforeEach(() => {

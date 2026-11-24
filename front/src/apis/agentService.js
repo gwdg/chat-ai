@@ -5,8 +5,13 @@
 // stores `/agents/<id>/opencode` as its proxy prefix, and the OpenCode client
 // then talks to `<prefix>/api/...` unchanged.
 
-/** The service's routes on the app origin, served by the SAIA gateway. */
+import { authHeaders } from "./authHeaders";
+
+/** Data-plane OpenCode routes; Vite proxies these directly in development. */
 export const AGENT_SERVICE_PATH = "/agents";
+
+/** Control-plane routes; SAIA-Engine proxies these to SAIA-Agents. */
+export const AGENT_CONTROL_PATH = "/engine/agents";
 
 /**
  * The model the service is registered as in the SAIA engine.
@@ -78,9 +83,13 @@ export function reportAgentConflict({
 }
 
 async function request(path, init = {}) {
-  const response = await fetch(path, {
+  const controlPath = path.startsWith("/agents")
+    ? `${AGENT_CONTROL_PATH}${path.slice("/agents".length)}`
+    : `${AGENT_CONTROL_PATH}${path}`;
+  const response = await fetch(controlPath, {
     ...init,
     headers: {
+      ...authHeaders(),
       ...(init.body ? { "Content-Type": "application/json" } : {}),
       ...init.headers,
     },
@@ -110,14 +119,38 @@ async function request(path, init = {}) {
   return response.json();
 }
 
+export async function getServiceAgent(agentId) {
+  return request(`/agents/${encodeURIComponent(agentId)}`);
+}
+
+export async function listServiceProjects() {
+  return (await request("/projects")) ?? [];
+}
+
+export async function getServiceAgentAccess() {
+  return request("/agents");
+}
+
 export async function createServiceAgent({ name, projectId } = {}) {
-  const agent = await request("/agents", {
+  let agent = await request("/agents", {
     method: "POST",
     body: JSON.stringify({
       ...(name ? { name } : {}),
       ...(projectId ? { project_id: projectId } : {}),
     }),
   });
+  // The Slurm job is asynchronous. Wait until OpenCode answers before the
+  // dialog tries to create a session through the agent's OpenCode proxy.
+  for (let attempt = 0; attempt < 45 && agent?.status !== "running"; attempt += 1) {
+    if (agent?.status === "failed" || agent?.status === "terminated") {
+      throw new Error(
+        agent?.last_error ||
+          `the agent service reports status ${agent?.status ?? "unknown"}`,
+      );
+    }
+    await new Promise((resolve) => setTimeout(resolve, 2000));
+    agent = await getServiceAgent(agent.id);
+  }
   if (agent?.status !== "running") {
     throw new Error(
       agent?.last_error ||
@@ -130,6 +163,13 @@ export async function createServiceAgent({ name, projectId } = {}) {
     apiVersion: agent.api_version || "v1",
     serviceStatus: agent.status,
   };
+}
+
+export async function stopServiceAgent(agentId) {
+  const agent = await request(`/agents/${encodeURIComponent(agentId)}/stop`, {
+    method: "POST",
+  });
+  return agent;
 }
 
 export async function startServiceAgent(agentId) {

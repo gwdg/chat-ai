@@ -99,7 +99,7 @@ describe("AgentConflictWatcher", () => {
     );
   });
 
-  it("stays on an unrelated page", async () => {
+  it("keeps a terminated agent so it can be continued", async () => {
     addServiceAgent("agent-2", "service-2", "Researcher");
     renderWatcher("/chat");
 
@@ -109,7 +109,9 @@ describe("AgentConflictWatcher", () => {
       status: "terminated",
     });
 
-    await waitFor(() => expect(getAgent("agent-2")).toBeUndefined());
+    await Promise.resolve();
+    expect(getAgent("agent-2")).toBeDefined();
+    expect(mocks.deleteServiceAgent).not.toHaveBeenCalled();
     expect(screen.getByTestId("path").textContent).toBe("/chat");
   });
 

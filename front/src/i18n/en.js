@@ -1905,6 +1905,7 @@ export default {
     connection_label: "Connection",
     mode_service: "GWDG HPC agentic service",
     mode_external: "OpenCode server",
+    hpc_projects_loading: "Loading HPC projects…",
     hpc_project_hint: "Select one of the HPC projects available to you.",
     default_name: "OpenCode agent",
     service_hint:
@@ -1927,6 +1928,8 @@ export default {
     add: "Add agent",
     empty: "No agents yet.",
     not_found: "Agent not found.",
+    close_action: "Close agent",
+    start_action: "Start agent",
     remove: "Remove agent",
     clear_history: "Clear agent history",
     removed_locally: "Agent removed locally; its server could not be reached or authenticated.",

@@ -12,9 +12,30 @@ const apiMocks = vi.hoisted(() => ({
   },
 }));
 
+const PROJECTS = [
+  { id: "hpc-project-1", name: "HPC project 1" },
+  { id: "hpc-project-2", name: "HPC project 2" },
+  { id: "fake-project", name: "Fake project" },
+];
+
+const syncProjects = () => ({
+  then(resolve) {
+    resolve(PROJECTS);
+    return {
+      catch() {
+        return this;
+      },
+      finally(done) {
+        done();
+      },
+    };
+  },
+});
+
 const serviceMocks = vi.hoisted(() => ({
   create: vi.fn(),
   remove: vi.fn(),
+  projects: vi.fn(),
 }));
 
 // jsdom runs on localhost, which allows direct connections. A deployment is
@@ -55,6 +76,7 @@ vi.mock("../../../apis/opencodeAgents", () => ({
 vi.mock("../../../apis/agentService", () => ({
   createServiceAgent: (...args) => serviceMocks.create(...args),
   deleteServiceAgent: (...args) => serviceMocks.remove(...args),
+  listServiceProjects: (...args) => serviceMocks.projects(...args),
 }));
 
 beforeEach(() => {
@@ -64,6 +86,8 @@ beforeEach(() => {
   apiMocks.createSession.mockResolvedValue({ id: "session-1" });
   serviceMocks.create.mockReset();
   serviceMocks.remove.mockReset();
+  serviceMocks.projects.mockReset();
+  serviceMocks.projects.mockImplementation(syncProjects);
   accessMocks.direct = true;
   serviceAccess.value = "granted";
   storeMocks.update.mockReset();
@@ -119,7 +143,10 @@ describe("AddAgentModal", () => {
     fireEvent.click(screen.getByRole("button", { name: "Add agent" }));
 
     await waitFor(() => expect(onCreate).toHaveBeenCalledTimes(1));
-    expect(serviceMocks.create).toHaveBeenCalledWith({ name: "HPC project 1" });
+    expect(serviceMocks.create).toHaveBeenCalledWith({
+      name: "HPC project 1",
+      projectId: "hpc-project-1",
+    });
     expect(apiMocks.getInfo).toHaveBeenCalledWith(
       expect.objectContaining({
         serverUrl: "/agents/svc-1/opencode",
@@ -245,7 +272,10 @@ describe("AddAgentModal", () => {
     fireEvent.click(screen.getByRole("button", { name: "Add agent" }));
 
     await waitFor(() => expect(onCreate).toHaveBeenCalledTimes(1));
-    expect(serviceMocks.create).toHaveBeenCalledWith({ name: "HPC project 1" });
+    expect(serviceMocks.create).toHaveBeenCalledWith({
+      name: "HPC project 1",
+      projectId: "hpc-project-1",
+    });
     expect(onCreate).toHaveBeenCalledWith(
       expect.objectContaining({
         serviceAgentId: "svc-3",
@@ -286,7 +316,10 @@ describe("AddAgentModal", () => {
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
 
     await waitFor(() => expect(storeMocks.update).toHaveBeenCalledTimes(1));
-    expect(serviceMocks.create).toHaveBeenCalledWith({ name: "Direct agent" });
+    expect(serviceMocks.create).toHaveBeenCalledWith({
+      name: "Direct agent",
+      projectId: "hpc-project-1",
+    });
     expect(storeMocks.update).toHaveBeenCalledWith(
       "agent-direct",
       expect.objectContaining({

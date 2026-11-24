@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faCircleInfo } from "@fortawesome/free-solid-svg-icons";
@@ -14,6 +14,7 @@ import {
 import {
   createServiceAgent,
   deleteServiceAgent,
+  listServiceProjects,
 } from "../../apis/agentService";
 import { directAgentAccessAllowed } from "../../apis/agentAccess";
 import {
@@ -21,9 +22,6 @@ import {
   AGENT_SERVICE_DENIED,
   useAgentServiceAccess,
 } from "../../hooks/useAgentServiceAccess";
-
-// Placeholder project list; the real projects will come from the GWDG backend.
-const PROJECT_COUNT = 3;
 
 // The two connection kinds this dialog offers: an agent running on the GWDG HPC
 // agentic service, or an OpenCode server the user runs and points at itself.
@@ -33,18 +31,11 @@ export default function AddAgentModal({ isOpen, onClose, onCreate, agent }) {
   const { t } = useTranslation();
   const editing = Boolean(agent?.id);
   const defaults = useMemo(() => opencodeDefaults(), []);
-  const projects = useMemo(
-    () =>
-      Array.from({ length: PROJECT_COUNT }, (_, index) => ({
-        id: `hpc-project-${index + 1}`,
-        name: t("agents.hpc_project", { n: index + 1 }),
-      })),
-    [t],
-  );
+  const [projects, setProjects] = useState([]);
+  const [projectsLoading, setProjectsLoading] = useState(false);
+  const [projectsError, setProjectsError] = useState("");
   const [name, setName] = useState(agent?.name ?? "");
-  const [projectId, setProjectId] = useState(
-    agent?.projectId ?? projects[0]?.id ?? "",
-  );
+  const [projectId, setProjectId] = useState(agent?.projectId ?? "");
   // New agents run on the GWDG HPC agentic service (the default deployment
   // path); an existing agent keeps the mode it was created with so editing never
   // migrates it silently.
@@ -76,6 +67,37 @@ export default function AddAgentModal({ isOpen, onClose, onCreate, agent }) {
   const serviceLocked =
     serviceMode &&
     (access === AGENT_SERVICE_CHECKING || access === AGENT_SERVICE_DENIED);
+
+  useEffect(() => {
+    if (!isOpen || !serviceMode || access === AGENT_SERVICE_DENIED) return;
+    let cancelled = false;
+    setProjectsLoading(true);
+    setProjectsError("");
+    listServiceProjects()
+      .then((rows) => {
+        if (cancelled) return;
+        setProjects(rows);
+        setProjectId((current) =>
+          rows.some((item) => item.id === current)
+            ? current
+            : rows[0]?.id ?? "",
+        );
+      })
+      .catch((reason) => {
+        if (!cancelled) {
+          setProjects([]);
+          setProjectsError(
+            reason instanceof Error ? reason.message : String(reason),
+          );
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setProjectsLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [isOpen, serviceMode, access]);
 
   const submit = async () => {
     if (saving || serviceLocked || (serviceMode && !project)) return;
@@ -234,9 +256,12 @@ export default function AddAgentModal({ isOpen, onClose, onCreate, agent }) {
                 <select
                   value={projectId}
                   onChange={(event) => setProjectId(event.target.value)}
-                  disabled={serviceLocked}
+                  disabled={serviceLocked || projectsLoading}
                   className="select select-bordered w-full"
                 >
+                  {projectsLoading ? (
+                    <option value="">{t("agents.hpc_projects_loading")}</option>
+                  ) : null}
                   {projects.map((item) => (
                     <option key={item.id} value={item.id}>
                       {item.name}
@@ -248,7 +273,7 @@ export default function AddAgentModal({ isOpen, onClose, onCreate, agent }) {
                   do; the warning below says why instead. */}
               {access !== AGENT_SERVICE_DENIED && (
                 <p className="text-[11px] leading-relaxed text-base-content/50">
-                  {t("agents.hpc_project_hint")}
+                  {projectsError || t("agents.hpc_project_hint")}
                 </p>
               )}
             </div>
@@ -312,7 +337,11 @@ export default function AddAgentModal({ isOpen, onClose, onCreate, agent }) {
             type="button"
             className="btn btn-accent"
             onClick={submit}
-            disabled={saving || serviceLocked || (serviceMode && !project)}
+            disabled={
+              saving ||
+              serviceLocked ||
+              (serviceMode && (!project || projectsLoading))
+            }
           >
             {saving
               ? t("agents.connecting")

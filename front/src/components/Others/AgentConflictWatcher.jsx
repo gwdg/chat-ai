@@ -16,11 +16,10 @@ const removed = new Set();
 /**
  * Drop service-managed agents that the agent service refuses to run.
  *
- * A 409 `conflict` means the service will not serve that row (failed,
- * terminated, …), and this client has no lifecycle control that could repair it.
- * Keeping the agent only repeats the same error on every poll, so the user is
- * told why, the local entry is removed and the service-side agent is deleted
- * (which also frees its process).
+ * A 409 `conflict` for a failed or otherwise unusable row means this client has
+ * no lifecycle control that could repair it. A queued, starting, stopping or
+ * terminated row is different: those are transitions or an intentional Close,
+ * and the row must stay so Continue can start it again.
  */
 const AgentConflictWatcher = () => {
   const { t } = useTranslation();
@@ -34,7 +33,16 @@ const AgentConflictWatcher = () => {
       if (!serviceAgentId || removed.has(serviceAgentId)) return;
       // A transition ends on its own; deleting a healthy agent would be worse
       // than the error the caller already reports.
-      if (status === "starting" || status === "stopping") return;
+      // A stopped agent is kept for Continue; the data plane will answer 409
+      // until it is started again, but deleting it would defeat Close.
+      if (
+        status === "queued" ||
+        status === "starting" ||
+        status === "stopping" ||
+        status === "terminated"
+      ) {
+        return;
+      }
 
       removed.add(serviceAgentId);
       const agent = getAgents().find(

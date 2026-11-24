@@ -202,6 +202,7 @@ const oidcProxy = {
 // service is listening on a fixed local port. Preview/production builds get the
 // prefix from the gateway, never from this proxy.
 const AGENT_SERVICE_DEV_TARGET = (process.env.AGENT_SERVICE_DEV_PROXY || "").trim();
+const AGENT_SERVICE_DEV_USER = (process.env.AGENT_SERVICE_DEV_USER || "tester").trim();
 
 // pi's tool modules, and some of their dependencies, import Node built-ins at load time even
 // though the agent replaces their file access (see src/agent/tools.ts). Map them to browser
@@ -265,6 +266,11 @@ export default defineConfig(({ mode }) => {
     ...(oidcProxy ?? {}),
     ...(mode === "development"
       ? {
+          "/engine/agents": {
+            target: ENGINE_ORIGIN,
+            changeOrigin: true,
+            rewrite: (path) => path.replace(/^\/engine\/agents/, "/public/agents"),
+          },
           "/engine": {
             target: ENGINE_ORIGIN,
             changeOrigin: true,
@@ -277,6 +283,9 @@ export default defineConfig(({ mode }) => {
           "/agents": {
             target: AGENT_SERVICE_DEV_TARGET,
             changeOrigin: true,
+            // The dev proxy stands in for the gateway; give the direct
+            // OpenCode data plane the same owner the engine resolved.
+            headers: { "x-auth-claim-uid": AGENT_SERVICE_DEV_USER },
             // The browser bridge keeps a WebSocket open under this prefix.
             ws: true,
           },

@@ -15,8 +15,7 @@
 //               not knowable here and the dialog must not claim it is missing.
 import { useEffect, useState } from "react";
 
-import { AGENT_SERVICE_MODEL } from "../apis/agentService";
-import { getModelsData } from "../apis/getModelsData";
+import { getServiceAgentAccess } from "../apis/agentService";
 
 export const AGENT_SERVICE_CHECKING = "checking";
 export const AGENT_SERVICE_GRANTED = "granted";
@@ -29,20 +28,9 @@ export function useAgentServiceAccess() {
 
   useEffect(() => {
     let cancelled = false;
-    getModelsData()
-      .then((models) => {
-        if (cancelled) return;
-        // `getModelsData` answers with a `Response` when the endpoint refuses and
-        // with an empty array when it fails entirely. Neither says anything about
-        // this user's grants.
-        if (!Array.isArray(models) || models.length === 0) {
-          setAccess(AGENT_SERVICE_UNKNOWN);
-          return;
-        }
-        const granted = models.some(
-          (model) => model?.id === AGENT_SERVICE_MODEL,
-        );
-        setAccess(granted ? AGENT_SERVICE_GRANTED : AGENT_SERVICE_DENIED);
+    getServiceAgentAccess()
+      .then(() => {
+        if (!cancelled) setAccess(AGENT_SERVICE_GRANTED);
       })
       // A failed read is not a refusal either, and a rejected promise would
       // otherwise leave the dialog stuck on `checking` forever.

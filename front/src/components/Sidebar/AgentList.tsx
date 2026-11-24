@@ -15,6 +15,8 @@ import {
   OverflowMenuVertical,
   Pin,
   PinFilled,
+  Play,
+  Stop,
   TrashCan,
 } from "@carbon/icons-react";
 
@@ -30,11 +32,14 @@ import {
 import {
   deleteServiceAgent,
   getHarnessStatus,
+  startServiceAgent,
+  stopServiceAgent,
 } from "../../apis/agentService";
 import {
   addAgent,
   removeAgent,
   setAgentPinned,
+  updateAgent,
   useAgents,
 } from "../../agents/agentStore";
 import {
@@ -124,6 +129,7 @@ export default function AgentList({
     [agents, variant],
   );
   const [removing, setRemoving] = useState<string | null>(null);
+  const [lifecycleBusy, setLifecycleBusy] = useState<string | null>(null);
   const [sessionsByAgent, setSessionsByAgent] = useState<Record<string, any>>(
     {},
   );
@@ -339,6 +345,34 @@ export default function AgentList({
     }
   };
 
+  const closeAgent = async (agent) => {
+    if (lifecycleBusy || !agent.serviceAgentId) return;
+    setLifecycleBusy(agent.id);
+    try {
+      await stopServiceAgent(agent.serviceAgentId);
+      updateAgent(agent.id, { serviceStatus: "terminated" });
+    } catch (reason) {
+      notifyError(reason instanceof Error ? reason.message : String(reason));
+    } finally {
+      setLifecycleBusy(null);
+    }
+  };
+
+  const resumeAgent = async (agent) => {
+    if (lifecycleBusy || !agent.serviceAgentId) return;
+    setLifecycleBusy(agent.id);
+    try {
+      const started = await startServiceAgent(agent.serviceAgentId);
+      updateAgent(agent.id, {
+        serviceStatus: started?.status || "starting",
+      });
+    } catch (reason) {
+      notifyError(reason instanceof Error ? reason.message : String(reason));
+    } finally {
+      setLifecycleBusy(null);
+    }
+  };
+
   const createSession = async (agent, workspaceId?: string) => {
     if (creatingSession) return;
     setCreatingSession(agent.id);
@@ -539,6 +573,35 @@ export default function AgentList({
                               : "agents.pin_action",
                           )}
                         </button>
+                        {agent.serviceAgentId ? (
+                          agent.serviceStatus === "terminated" ? (
+                            <button
+                              type="button"
+                              disabled={lifecycleBusy === agent.id}
+                              onClick={() => {
+                                close();
+                                void resumeAgent(agent);
+                              }}
+                              className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-xs text-base-content/80 transition hover:bg-base-200 disabled:opacity-50"
+                            >
+                              <Play size={14} />
+                              {t("agents.start_action")}
+                            </button>
+                          ) : (
+                            <button
+                              type="button"
+                              disabled={lifecycleBusy === agent.id}
+                              onClick={() => {
+                                close();
+                                void closeAgent(agent);
+                              }}
+                              className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-xs text-base-content/80 transition hover:bg-base-200 disabled:opacity-50"
+                            >
+                              <Stop size={14} />
+                              {t("agents.close_action")}
+                            </button>
+                          )
+                        ) : null}
                         <button
                           type="button"
                           onClick={() => {
