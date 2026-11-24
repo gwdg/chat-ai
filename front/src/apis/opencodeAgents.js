@@ -458,6 +458,22 @@ export async function getOpencodeSessionStatus(agent) {
   }
 }
 
+export async function getOpencodeLastUserAt(agent, sessionId) {
+  const result = await request(
+    agent,
+    `/session/${encodeURIComponent(sessionId)}/message?order=desc&limit=50`,
+  );
+  const messages = Array.isArray(result?.data) ? result.data : [];
+  for (const message of messages) {
+    if (message?.type !== "user" && message?.role !== "user") continue;
+    const timestamp = Number(
+      message?.time?.created ?? message?.time?.updated ?? 0,
+    );
+    if (timestamp > 0) return timestamp;
+  }
+  return null;
+}
+
 export async function getOpencodeSession(agent, sessionId) {
   const result = await request(
     agent,

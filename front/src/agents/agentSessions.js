@@ -315,7 +315,10 @@ export async function fetchAgentSessions(agent) {
 }
 
 export async function createAgentSession(agent, title) {
-  const existing = await loadAgentSessions(agent.id).catch(() => []);
+  let existing = await loadAgentSessions(agent.id).catch(() => []);
+  if (!existing.length) {
+    existing = (await fetchAgentSessions(agent).catch(() => ({ all: [] }))).all;
+  }
   const highest = existing.reduce((max, item) => {
     const match = /^Session (\d+)$/.exec(String(item?.title || ""));
     return match ? Math.max(max, Number(match[1])) : max;

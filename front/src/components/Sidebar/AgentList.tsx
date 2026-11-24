@@ -26,12 +26,12 @@ import { useToast } from "../../hooks/useToast";
 import {
   deleteOpencodeSession,
   getOpencodeInfo,
+  getOpencodeLastUserAt,
   getOpencodeSessionStatus,
   interruptOpencodeSession,
 } from "../../apis/opencodeAgents";
 import {
   deleteServiceAgent,
-  getHarnessStatus,
   startServiceAgent,
   stopServiceAgent,
 } from "../../apis/agentService";
@@ -138,12 +138,10 @@ export default function AgentList({
   const [statuses, setStatuses] = useState<
     Record<string, "ready" | "working" | "error" | "checking">
   >({});
-  const [harness, setHarness] = useState<
-    Record<string, { connected: boolean; events: number } | null>
-  >({});
   const [lastUserAt, setLastUserAt] = useState<
     Record<string, Record<string, number | null>>
   >({});
+  const lastUserLookupRef = useRef<Map<string, string>>(new Map());
   const [sessionStatuses, setSessionStatuses] = useState<
     Record<string, Record<string, "ready" | "working" | "error">>
   >({});
@@ -189,17 +187,8 @@ export default function AgentList({
         string,
         Record<string, "ready" | "working" | "error">
       > = {};
-      const nextHarness: Record<
-        string,
-        { connected: boolean; events: number } | null
-      > = {};
       await Promise.all(
         listedAgents.map(async (agent) => {
-          if (agent.serviceAgentId) {
-            nextHarness[agent.id] = await getHarnessStatus(
-              agent.serviceAgentId,
-            ).catch(() => null);
-          }
           if (!agent.sessionId) {
             next[agent.id] = "error";
             return;
@@ -228,7 +217,6 @@ export default function AgentList({
       if (!cancelled) {
         setStatuses(next);
         setSessionStatuses(nextSessions);
-        setHarness(nextHarness);
       }
     };
     const poll = async () => {
@@ -272,10 +260,24 @@ export default function AgentList({
             next[agent.id] = tree;
             const times = await Promise.all(
               (tree?.all || []).map(async (session: any) => {
-                const value = await loadLastUserMessageAt(
+                let value = await loadLastUserMessageAt(
                   agent.id,
                   session.id,
                 ).catch(() => null);
+                const lookupKey = `${agent.id}:${session.id}`;
+                const stamp = String(
+                  session.time?.updated ?? session.time?.created ?? 0,
+                );
+                if (
+                  value == null &&
+                  lastUserLookupRef.current.get(lookupKey) !== stamp
+                ) {
+                  lastUserLookupRef.current.set(lookupKey, stamp);
+                  value = await getOpencodeLastUserAt(
+                    agent,
+                    session.id,
+                  ).catch(() => null);
+                }
                 return [session.id, value] as const;
               }),
             );
@@ -528,13 +530,6 @@ export default function AgentList({
                   <span className="block truncate text-[10px] leading-tight text-base-content/70">
                     {agent.serverUrl}
                   </span>
-                  {harness[agent.id]?.connected ? (
-                    <span className="block truncate text-[9px] leading-tight text-success">
-                      {t("agents.harness_connected", {
-                        count: harness[agent.id].events,
-                      })}
-                    </span>
-                  ) : null}
                 </span>
               </button>
               <button

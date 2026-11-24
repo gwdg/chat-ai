@@ -437,6 +437,19 @@ describe("session labels", () => {
 });
 
 describe("createAgentSession", () => {
+  it("reads server sessions when the cache is cold", async () => {
+    addAgent({ id: "agent-cold", name: "One", sessionId: "s1" });
+    apiMocks.sessions.mockResolvedValue([{ id: "s1", title: "Session 1" }]);
+    apiMocks.children.mockResolvedValue([]);
+
+    await createAgentSession(getAgent("agent-cold"));
+
+    expect(apiMocks.create).toHaveBeenCalledWith(
+      expect.objectContaining({ id: "agent-cold" }),
+      "Session 2",
+    );
+  });
+
   it("uses the next stable default session number", async () => {
     addAgent({ id: "agent-number", name: "One", sessionId: "s1" });
     await saveAgentSessions("agent-number", [

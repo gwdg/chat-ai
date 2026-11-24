@@ -76,7 +76,10 @@ export async function loadLastUserMessageAt(
     const message = rows[index]?.data;
     if (message?.type !== "user" && message?.role !== "user") continue;
     const timestamp = Number(message?.time?.created ?? message?.time?.updated ?? 0);
-    if (timestamp > 0) return timestamp;
+    if (timestamp > 0) {
+      if (meta) await db.agent_sessions.update(meta.id, { lastUserAt: timestamp });
+      return timestamp;
+    }
   }
   return null;
 }
