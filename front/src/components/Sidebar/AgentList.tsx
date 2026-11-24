@@ -502,19 +502,11 @@ export default function AgentList({
                   <span className="block truncate text-[10px] leading-tight text-base-content/70">
                     {agent.serverUrl}
                   </span>
-                  {harness[agent.id] ? (
-                    <span
-                      className={`block truncate text-[9px] leading-tight ${
-                        harness[agent.id].connected
-                          ? "text-success"
-                          : "text-base-content/45"
-                      }`}
-                    >
-                      {harness[agent.id].connected
-                        ? t("agents.harness_connected", {
-                            count: harness[agent.id].events,
-                          })
-                        : t("agents.harness_disconnected")}
+                  {harness[agent.id]?.connected ? (
+                    <span className="block truncate text-[9px] leading-tight text-success">
+                      {t("agents.harness_connected", {
+                        count: harness[agent.id].events,
+                      })}
                     </span>
                   ) : null}
                 </span>
