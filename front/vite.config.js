@@ -74,6 +74,7 @@ const CONFIG_LOCATION = process.env.CONFIG_LOCATION || "../secrets/front.json";
 
 // Default port if config file is missing or invalid
 let port = 8080;
+let engineApiKey = "";
 
 try {
   // Read and parse the JSON file
@@ -108,6 +109,7 @@ try {
       // Optional bearer token for endpoints without the OIDC proxy. Never log
       // the value: config output ends up in logs and terminals.
       process.env["VITE_API_KEY"] = value;
+      engineApiKey = value || "";
       console.log("API key configured:", Boolean(value));
     } else if (key == "fakeAuthHeaders") {
       // Fixed identity headers for a direct endpoint, e.g. the oidc_claim_*
@@ -203,6 +205,8 @@ const oidcProxy = {
 // prefix from the gateway, never from this proxy.
 const AGENT_SERVICE_DEV_TARGET = (process.env.AGENT_SERVICE_DEV_PROXY || "").trim();
 const AGENT_SERVICE_DEV_USER = (process.env.AGENT_SERVICE_DEV_USER || "tester").trim();
+const AGENT_SERVICE_DEV_VIA_ENGINE =
+  (process.env.AGENT_SERVICE_DEV_VIA_ENGINE || "").trim().toLowerCase() === "true";
 
 // pi's tool modules, and some of their dependencies, import Node built-ins at load time even
 // though the agent replaces their file access (see src/agent/tools.ts). Map them to browser
@@ -283,11 +287,17 @@ export default defineConfig(({ mode }) => {
           "/agents": {
             target: AGENT_SERVICE_DEV_TARGET,
             changeOrigin: true,
-            // The dev proxy stands in for the gateway; give the direct
-            // OpenCode data plane the same owner the engine resolved.
-            headers: { "x-auth-claim-uid": AGENT_SERVICE_DEV_USER },
-            // The browser bridge keeps a WebSocket open under this prefix.
-            ws: true,
+            rewrite: AGENT_SERVICE_DEV_VIA_ENGINE
+              ? (path) => path.replace(/^\/agents/, "/public/agents")
+              : undefined,
+            // The engine route authenticates with the user's API key and
+            // forwards the Basic OpenCode credential. The direct service route
+            // stands in for the gateway and needs the resolved owner.
+            headers: AGENT_SERVICE_DEV_VIA_ENGINE
+              ? { Authorization: `Bearer ${engineApiKey}` }
+              : { "x-auth-claim-uid": AGENT_SERVICE_DEV_USER },
+            // The engine data route is HTTP/SSE only in v0.2.
+            ws: !AGENT_SERVICE_DEV_VIA_ENGINE,
           },
         }
       : {}),
