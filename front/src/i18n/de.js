@@ -1885,6 +1885,7 @@ export default {
     session_name_placeholder: "Sitzungsname",
     tooltip: "Remote-Agenten, die auf der GWDG-Infrastruktur laufen.",
     harness_connected: "Harness verbunden · {{count}} Ereignisse",
+    last_user_message: "Letzte Nutzernachricht",
     harness_disconnected: "Harness getrennt",
     status_ready: "Verbunden und bereit",
     status_working: "Arbeitet",

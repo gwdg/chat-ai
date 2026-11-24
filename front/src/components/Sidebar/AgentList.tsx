@@ -42,6 +42,7 @@ import {
   updateAgent,
   useAgents,
 } from "../../agents/agentStore";
+import { loadLastUserMessageAt } from "../../db/agentSessionCache";
 import {
   createAgentSession,
   fetchAgentSessions,
@@ -139,6 +140,9 @@ export default function AgentList({
   >({});
   const [harness, setHarness] = useState<
     Record<string, { connected: boolean; events: number } | null>
+  >({});
+  const [lastUserAt, setLastUserAt] = useState<
+    Record<string, Record<string, number | null>>
   >({});
   const [sessionStatuses, setSessionStatuses] = useState<
     Record<string, Record<string, "ready" | "working" | "error">>
@@ -260,16 +264,32 @@ export default function AgentList({
     const load = async () => {
       if (document.visibilityState === "hidden") return;
       const next: Record<string, any[]> = {};
+      const lastUser: Record<string, Record<string, number | null>> = {};
       await Promise.all(
         listedAgents.map(async (agent) => {
           try {
-            next[agent.id] = await fetchAgentSessions(agent);
+            const tree = await fetchAgentSessions(agent);
+            next[agent.id] = tree;
+            const times = await Promise.all(
+              (tree?.all || []).map(async (session: any) => {
+                const value = await loadLastUserMessageAt(
+                  agent.id,
+                  session.id,
+                ).catch(() => null);
+                return [session.id, value] as const;
+              }),
+            );
+            lastUser[agent.id] = Object.fromEntries(times);
           } catch {
             next[agent.id] = [];
+            lastUser[agent.id] = {};
           }
         }),
       );
-      if (!cancelled) setSessionsByAgent(next);
+      if (!cancelled) {
+        setSessionsByAgent(next);
+        setLastUserAt(lastUser);
+      }
     };
     void load();
     const timer = window.setInterval(load, 10000);
@@ -297,6 +317,12 @@ export default function AgentList({
     return () =>
       window.removeEventListener("chatai:agent-sessions-changed", refresh);
   }, [listedAgents]);
+
+  const fallbackStatus = (agentId: string) => {
+    const status = statuses[agentId];
+    if (!status) return "checking";
+    return status === "error" ? "error" : "ready";
+  };
 
   const spawn = () =>
     openModal("agentAdd", {
@@ -643,6 +669,8 @@ export default function AgentList({
                     tree={sessionTree}
                     activeSessionId={activeSessionIdFor(openAgent, agent)}
                     statuses={sessionStatuses[agent.id]}
+                    fallbackStatus={fallbackStatus(agent.id)}
+                    lastUserAt={lastUserAt[agent.id]}
                     summaries={sessionSummariesFor(agent)}
                     onSelect={(session) => switchSession(agent, session)}
                     onCreate={createSession}
@@ -704,6 +732,8 @@ export default function AgentList({
                           tree={filterSessionTree(sessionTree, sessionIds)}
                           activeSessionId={activeSessionIdFor(openAgent, agent)}
                           statuses={sessionStatuses[agent.id]}
+                          fallbackStatus={fallbackStatus(agent.id)}
+                          lastUserAt={lastUserAt[agent.id]}
                           summaries={sessionSummariesFor(agent)}
                           onSelect={(session) =>
                             switchSession(agent, session, workspace.id)
@@ -742,6 +772,8 @@ export default function AgentList({
                         tree={filterSessionTree(sessionTree, unassigned)}
                         activeSessionId={activeSessionIdFor(openAgent, agent)}
                         statuses={sessionStatuses[agent.id]}
+                        fallbackStatus={fallbackStatus(agent.id)}
+                        lastUserAt={lastUserAt[agent.id]}
                         summaries={sessionSummariesFor(agent)}
                         onSelect={(session) => switchSession(agent, session)}
                         showHeader={false}

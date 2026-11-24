@@ -19,6 +19,24 @@ const treeOf = (sessions) => ({
 });
 
 describe("AgentSessionList workspace view", () => {
+  it("shows idle sessions with their last user time", () => {
+    render(
+      <AgentSessionList
+        agent={{ id: "agent-1", name: "test", sessionId: "session-1" }}
+        tree={treeOf([{ ...session, title: "test session" }])}
+        activeSessionId="session-1"
+        statuses={{}}
+        fallbackStatus="ready"
+        lastUserAt={{ "session-1": Date.now() - 5 * 60_000 }}
+        onSelect={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByLabelText("Connected and idle")).toHaveClass("bg-success");
+    expect(screen.getByText("Session 1")).toBeInTheDocument();
+    expect(screen.getByText("5m")).toBeInTheDocument();
+  });
+
   it("offers removing a session from the workspace", () => {
     const onDetach = vi.fn();
     render(

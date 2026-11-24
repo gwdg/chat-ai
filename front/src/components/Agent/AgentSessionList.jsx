@@ -16,7 +16,8 @@ import { CloudOff, GitBranch } from "lucide-react";
 
 import {
   deleteAgentSession,
-  sessionLabel,
+  formatRelativeTime,
+  sessionDisplayLabel,
 } from "../../agents/agentSessions";
 import { useModal } from "../../modals/ModalContext";
 import { useToast } from "../../hooks/useToast";
@@ -28,21 +29,26 @@ const SessionRow = ({
   depth,
   active,
   status,
+  fallbackStatus,
+  lastUserAt,
+  ordinal,
   summary,
   onSelect,
   onRename,
   onClose,
   onDetach,
   subLabel,
+  agent,
 }) => {
   const { t } = useTranslation();
   const Icon = depth > 0 ? GitBranch : Bot;
+  const effectiveStatus = status || fallbackStatus || "checking";
   const statusClass =
-    status === "working"
+    effectiveStatus === "working"
       ? "bg-warning animate-pulse"
-      : status === "error"
+      : effectiveStatus === "error"
         ? "bg-error"
-        : status === "ready"
+        : effectiveStatus === "ready"
           ? "bg-success"
           : "bg-base-content/20";
   const row = (
@@ -65,11 +71,21 @@ const SessionRow = ({
       >
         <span
           className={`h-1.5 w-1.5 shrink-0 rounded-full ${statusClass}`}
-          title={t(`agents.status_${status || "checking"}`)}
-          aria-label={t(`agents.status_${status || "checking"}`)}
+          title={t(`agents.status_${effectiveStatus}`)}
+          aria-label={t(`agents.status_${effectiveStatus}`)}
         />
         <Icon size={11} className="shrink-0 text-base-content/45" />
-        <span className="min-w-0 flex-1 truncate">{sessionLabel(session)}</span>
+        <span className="min-w-0 flex-1 truncate">
+          {sessionDisplayLabel(agent, session, ordinal)}
+        </span>
+        {lastUserAt ? (
+          <span
+            className="shrink-0 text-[9px] tabular-nums text-base-content/45"
+            title={t("agents.last_user_message")}
+          >
+            {formatRelativeTime(lastUserAt)}
+          </span>
+        ) : null}
         {depth > 0 && (
           <span className="shrink-0 rounded bg-base-300 px-1 text-[9px] text-base-content/60">
             {subLabel}
@@ -150,6 +166,8 @@ export default function AgentSessionList({
   tree,
   activeSessionId,
   statuses = {},
+  fallbackStatus = "checking",
+  lastUserAt = {},
   summaries = {},
   onSelect,
   onCreate = undefined,
@@ -166,18 +184,29 @@ export default function AgentSessionList({
   const subLabel = t("agents.subagent_short");
   const roots = tree?.roots ?? [];
   const children = tree?.children ?? new Map();
+  const created = (session) =>
+    Number(session?.time?.created ?? session?.time?.updated ?? 0);
+  const rootOrdinals = new Map(
+    [...roots]
+      .sort((left, right) => created(left) - created(right))
+      .map((session, index) => [session.id, index + 1]),
+  );
 
   const renameSession = (session) => {
     openModal("agentSessionRename", { agent, session });
   };
 
-  const renderSession = (session, depth = 0) => (
+  const renderSession = (session, depth = 0, ordinal = null) => (
     <div key={session.id}>
       <SessionRow
+        agent={agent}
         session={session}
         depth={depth}
+        ordinal={ordinal}
         active={activeSessionId === session.id}
         status={statuses[session.id]}
+        fallbackStatus={fallbackStatus}
+        lastUserAt={lastUserAt[session.id]}
         summary={summaries[session.id]?.summary}
         onSelect={onSelect}
         onRename={renameSession}
@@ -185,8 +214,8 @@ export default function AgentSessionList({
         onDetach={onDetach}
         subLabel={subLabel}
       />
-      {(children.get(session.id) || []).map((child) =>
-        renderSession(child, depth + 1),
+      {(children.get(session.id) || []).map((child, index) =>
+        renderSession(child, depth + 1, ordinal ? `${ordinal}.${index + 1}` : null),
       )}
     </div>
   );
@@ -258,7 +287,9 @@ export default function AgentSessionList({
             {t(emptyKey)}
           </p>
         )}
-        {roots.map((session) => renderSession(session))}
+        {roots.map((session) =>
+          renderSession(session, 0, rootOrdinals.get(session.id) ?? null),
+        )}
       </div>
     </div>
   );

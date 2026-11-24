@@ -23,6 +23,36 @@ const byRecent = (left, right) => sessionTime(right) - sessionTime(left);
 export const sessionLabel = (session, fallback = "Session") =>
   String(session?.title || session?.id || fallback).trim();
 
+const isDefaultSessionTitle = (agent, session) => {
+  const title = String(session?.title || "").trim();
+  if (!title) return true;
+  const name = String(agent?.name || "Agent").trim();
+  return (
+    title === `${name} session` ||
+    title === `${name} agent` ||
+    title === "Agent session" ||
+    title === "Session"
+  );
+};
+
+/** Number old default titles and keep user-chosen names untouched. */
+export const sessionDisplayLabel = (agent, session, ordinal) =>
+  ordinal && isDefaultSessionTitle(agent, session)
+    ? `Session ${ordinal}`
+    : sessionLabel(session);
+
+export const formatRelativeTime = (value, now = Date.now()) => {
+  const timestamp = Number(value);
+  if (!Number.isFinite(timestamp) || timestamp <= 0) return "";
+  const seconds = Math.max(0, Math.floor((now - timestamp) / 1000));
+  if (seconds < 60) return "now";
+  const minutes = Math.floor(seconds / 60);
+  if (minutes < 60) return `${minutes}m`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `${hours}h`;
+  return `${Math.floor(hours / 24)}d`;
+};
+
 export const sessionSummariesFor = (agent) => {
   const summaries = { ...(agent?.sessionSummaries || {}) };
   if (agent?.summary && agent?.sessionId && !summaries[agent.sessionId]) {
@@ -285,9 +315,14 @@ export async function fetchAgentSessions(agent) {
 }
 
 export async function createAgentSession(agent, title) {
+  const existing = await loadAgentSessions(agent.id).catch(() => []);
+  const highest = existing.reduce((max, item) => {
+    const match = /^Session (\d+)$/.exec(String(item?.title || ""));
+    return match ? Math.max(max, Number(match[1])) : max;
+  }, 0);
   const session = await createOpencodeSession(
     agent,
-    title || `${agent.name || "Agent"} session`,
+    title || `Session ${Math.max(existing.length, highest) + 1}`,
   );
   if (session?.id) updateAgent(agent.id, { sessionId: session.id });
   return session;

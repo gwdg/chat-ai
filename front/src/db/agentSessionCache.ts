@@ -56,6 +56,25 @@ export async function loadAgentSessionMessages(
   };
 }
 
+/** Timestamp of the newest user message in the cached history, if known. */
+export async function loadLastUserMessageAt(
+  agentId?: string,
+  sessionId?: string,
+): Promise<number | null> {
+  if (!agentId || !sessionId) return null;
+  const rows = await db.agent_session_messages
+    .where("[agentId+sessionId]")
+    .equals([agentId, sessionId])
+    .toArray();
+  for (let index = rows.length - 1; index >= 0; index -= 1) {
+    const message = rows[index]?.data;
+    if (message?.type !== "user" && message?.role !== "user") continue;
+    const timestamp = Number(message?.time?.created ?? message?.time?.updated ?? 0);
+    if (timestamp > 0) return timestamp;
+  }
+  return null;
+}
+
 export type SaveAgentSessionMessagesOptions = {
   /** Index of the first message in the complete history. */
   startIndex?: number;
