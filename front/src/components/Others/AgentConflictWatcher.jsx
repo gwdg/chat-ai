@@ -5,6 +5,7 @@ import { useLocation, useNavigate } from "react-router";
 import {
   AGENT_SERVICE_CONFLICT_EVENT,
   deleteServiceAgent,
+  listServiceAgents,
 } from "../../apis/agentService";
 import { getAgents, removeAgent } from "../../agents/agentStore";
 import { useToast } from "../../hooks/useToast";
@@ -68,6 +69,34 @@ const AgentConflictWatcher = () => {
     return () =>
       window.removeEventListener(AGENT_SERVICE_CONFLICT_EVENT, onConflict);
   }, [navigate, notifyError, pathname, t]);
+
+  useEffect(() => {
+    let cancelled = false;
+    listServiceAgents()
+      .then((rows) => {
+        if (cancelled) return;
+        const ids = new Set(rows.map((row) => row.id));
+        for (const agent of getAgents()) {
+          if (
+            !agent.serviceManaged ||
+            !agent.serviceAgentId ||
+            ids.has(agent.serviceAgentId)
+          ) {
+            continue;
+          }
+          removeAgent(agent.id);
+          if (pathname === `/agent/${agent.id}`) {
+            navigate("/chat", { replace: true });
+          }
+        }
+      })
+      .catch(() => {
+        // A temporary service failure must not delete local agents.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [navigate, pathname]);
 
   return null;
 };

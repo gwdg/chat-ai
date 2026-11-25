@@ -13,16 +13,6 @@ const MAX_UPLOAD_BYTES = 100 * 1024 * 1024;
 const join = (base, name) => (base ? `${base}/${name}` : name);
 const parent = (path) => path.split("/").filter(Boolean).slice(0, -1).join("/");
 
-async function toBase64(file) {
-  const buffer = new Uint8Array(await file.arrayBuffer());
-  let binary = "";
-  const chunk = 0x8000;
-  for (let offset = 0; offset < buffer.length; offset += chunk) {
-    binary += String.fromCharCode(...buffer.subarray(offset, offset + chunk));
-  }
-  return btoa(binary);
-}
-
 function fromBase64(value) {
   const binary = atob(value);
   const bytes = new Uint8Array(binary.length);
@@ -106,8 +96,7 @@ export default function ProjectFilesPanel({ agent }) {
       return;
     }
     try {
-      const content = await toBase64(file);
-      await uploadProjectFile(project, join(path, file.name), content, true);
+      await uploadProjectFile(project, join(path, file.name), file, true);
       await load(path);
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : String(reason));

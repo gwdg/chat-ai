@@ -201,7 +201,7 @@ export async function deleteServiceAgent(agentId) {
 }
 
 export async function listServiceAgents() {
-  return (await request("/agents")) ?? [];
+  return (await request("/agents?include_stopped=true")) ?? [];
 }
 
 export async function getHarnessStatus(agentId) {

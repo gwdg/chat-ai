@@ -15,24 +15,39 @@ afterEach(() => {
 });
 
 describe("projectFiles", () => {
-  it("keeps the project on the query for write operations", async () => {
+  it("uploads in bounded chunks", async () => {
+    const fetch = vi.fn(async () => ok());
+    vi.stubGlobal("fetch", fetch);
+    const file = new File(["hello"], "a.txt");
+
+    await uploadProjectFile("project-1", "a.txt", file, true);
+
+    expect(fetch.mock.calls.map(([url]) => url.split("?")[0])).toEqual([
+      "/fs/upload/start",
+      "/fs/upload/chunk",
+      "/fs/upload/finish",
+    ]);
+    expect(JSON.parse(fetch.mock.calls[0][1].body)).toMatchObject({
+      path: "a.txt",
+      overwrite: true,
+    });
+    const chunkQuery = new URLSearchParams(fetch.mock.calls[1][0].split("?")[1]);
+    expect(chunkQuery.get("project")).toBe("project-1");
+    expect(chunkQuery.get("path")).toBe("a.txt");
+    expect(chunkQuery.get("offset")).toBe("0");
+  });
+
+  it("keeps projects on the query for folder and move operations", async () => {
     const fetch = vi.fn(async () => ok());
     vi.stubGlobal("fetch", fetch);
 
-    await uploadProjectFile("project-1", "a.txt", "eA==", true);
     await createProjectFolder("project-1", "dir");
     await moveProjectEntry("project-1", "a.txt", "dir/a.txt");
 
     expect(fetch.mock.calls.map(([url]) => url)).toEqual([
-      "/fs/upload?project=project-1",
       "/fs/mkdir?project=project-1",
       "/fs/move?project=project-1",
     ]);
-    expect(JSON.parse(fetch.mock.calls[0][1].body)).toEqual({
-      path: "a.txt",
-      content: "eA==",
-      overwrite: true,
-    });
   });
 
   it("retries transient list failures", async () => {

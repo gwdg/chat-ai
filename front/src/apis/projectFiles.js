@@ -53,17 +53,14 @@ const query = (project, path, extra = {}) => {
   return params.toString();
 };
 
-export async function listProjectFiles(
-  project,
-  path = "",
-  { hidden = false, retryMs = 15000 } = {},
-) {
+async function requestWithRetry(path, init = {}, { retryMs = 15000, timeoutMs = 6000 } = {}) {
   let attempt = 0;
   const deadline = Date.now() + retryMs;
   for (;;) {
     try {
-      return await request(`/list?${query(project, path, { hidden: String(hidden) })}`, {
-        timeoutMs: Math.max(1, Math.min(6000, deadline - Date.now())),
+      return await request(path, {
+        ...init,
+        timeoutMs: Math.max(1, Math.min(timeoutMs, deadline - Date.now())),
       });
     } catch (error) {
       const retryable =
@@ -78,15 +75,57 @@ export async function listProjectFiles(
   }
 }
 
+export async function listProjectFiles(
+  project,
+  path = "",
+  { hidden = false, retryMs = 15000 } = {},
+) {
+  return requestWithRetry(`/list?${query(project, path, { hidden: String(hidden) })}`, {}, { retryMs });
+}
+
 export async function readProjectFile(project, path) {
   return request(`/read?${query(project, path)}`);
 }
 
-export async function uploadProjectFile(project, path, content, overwrite = true) {
-  return request(`/upload?project=${encodeURIComponent(project)}`, {
-    method: "POST",
-    body: JSON.stringify({ path, content, overwrite }),
-  });
+const UPLOAD_CHUNK_BYTES = 4 * 1024 * 1024;
+
+export async function uploadProjectFile(project, path, file, overwrite = true) {
+  const uploadId = crypto.randomUUID().replaceAll("-", "");
+  const projectQuery = `project=${encodeURIComponent(project)}`;
+  try {
+    await requestWithRetry(`/upload/start?${projectQuery}`, {
+      method: "POST",
+      body: JSON.stringify({ path, upload_id: uploadId, overwrite }),
+    });
+    for (let offset = 0; offset < file.size; offset += UPLOAD_CHUNK_BYTES) {
+      const chunk = file.slice(offset, offset + UPLOAD_CHUNK_BYTES);
+      const query = new URLSearchParams({
+        project,
+        path,
+        upload_id: uploadId,
+        offset: String(offset),
+      });
+      await requestWithRetry(
+        `/upload/chunk?${query}`,
+        {
+          method: "POST",
+          headers: { "content-type": "application/octet-stream" },
+          body: chunk,
+        },
+        { timeoutMs: 10000 },
+      );
+    }
+    return await requestWithRetry(`/upload/finish?${projectQuery}`, {
+      method: "POST",
+      body: JSON.stringify({ path, upload_id: uploadId, overwrite, size: file.size }),
+    });
+  } catch (error) {
+    await request(`/upload/abort?${projectQuery}`, {
+      method: "POST",
+      body: JSON.stringify({ path, upload_id: uploadId }),
+    }).catch(() => {});
+    throw error;
+  }
 }
 
 export async function deleteProjectEntry(project, path, recursive = false) {
