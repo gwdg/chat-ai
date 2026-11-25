@@ -47,7 +47,7 @@ export default function ProjectFilesPanel({ agent }) {
       setLoading(true);
       setError("");
       try {
-        const body = await listProjectFiles(project, nextPath, { hidden });
+        const body = await listProjectFiles(project, nextPath, { hidden: false });
         if (seq !== loadSeq.current) return;
         setEntries(Array.isArray(body?.entries) ? body.entries : []);
       } catch (reason) {
@@ -58,7 +58,7 @@ export default function ProjectFilesPanel({ agent }) {
         if (seq === loadSeq.current) setLoading(false);
       }
     },
-    [hidden, path, project],
+    [path, project],
   );
 
   useEffect(() => {
@@ -73,6 +73,10 @@ export default function ProjectFilesPanel({ agent }) {
   }, [load, path]);
 
   if (!project) return null;
+
+  const visibleEntries = hidden
+    ? entries.filter((entry) => !entry.name.startsWith("."))
+    : entries;
 
   const open = (entry) => {
     const next = join(path, entry.name);
@@ -190,10 +194,10 @@ export default function ProjectFilesPanel({ agent }) {
               Retry
             </button>
           </div>
-        ) : entries.length === 0 ? (
+        ) : visibleEntries.length === 0 ? (
           <div className="p-2 text-base-content/50">Empty folder</div>
         ) : (
-          entries.map((entry) => (
+          visibleEntries.map((entry) => (
             <div key={entry.name} className="group flex items-center gap-1 rounded px-1 py-0.5 hover:bg-base-200">
               <button
                 type="button"

@@ -18,7 +18,10 @@ vi.mock("../../../apis/projectFiles", () => ({
 beforeEach(() => {
   mocks.list.mockReset();
   mocks.list.mockResolvedValue({
-    entries: [{ name: "README.md", type: "file", size: 1 }],
+    entries: [
+      { name: ".env", type: "file", size: 1 },
+      { name: "README.md", type: "file", size: 1 },
+    ],
   });
 });
 
@@ -38,17 +41,17 @@ describe("ProjectFilesPanel", () => {
     );
 
     await waitFor(() =>
-      expect(mocks.list).toHaveBeenCalledWith("project-1", "", { hidden: true }),
+      expect(mocks.list).toHaveBeenCalledWith("project-1", "", { hidden: false }),
     );
     const toggle = screen.getByRole("checkbox", { name: "Hide dotfiles" });
     expect(toggle).toBeChecked();
     expect(await screen.findByText("README.md")).toBeInTheDocument();
+    expect(screen.queryByText(".env")).not.toBeInTheDocument();
 
     fireEvent.click(toggle);
 
-    await waitFor(() =>
-      expect(mocks.list).toHaveBeenLastCalledWith("project-1", "", { hidden: false }),
-    );
     expect(toggle).not.toBeChecked();
+    expect(await screen.findByText(".env")).toBeInTheDocument();
+    expect(mocks.list).toHaveBeenCalledTimes(1);
   });
 });
