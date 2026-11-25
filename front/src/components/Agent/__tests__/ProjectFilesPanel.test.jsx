@@ -13,6 +13,9 @@ vi.mock("../../../apis/projectFiles", () => ({
   uploadProjectFile: vi.fn(),
   deleteProjectEntry: vi.fn(),
   createProjectFolder: vi.fn(),
+  moveProjectEntry: vi.fn(),
+  projectQuota: vi.fn(async () => null),
+  projectTransfer: vi.fn(),
 }));
 
 beforeEach(() => {

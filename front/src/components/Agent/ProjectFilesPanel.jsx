@@ -5,11 +5,15 @@ import {
   createProjectFolder,
   deleteProjectEntry,
   listProjectFiles,
+  moveProjectEntry,
+  projectQuota,
+  projectTransfer,
   readProjectFile,
   uploadProjectFile,
 } from "../../apis/projectFiles";
 
 const MAX_UPLOAD_BYTES = 100 * 1024 * 1024;
+const MAX_PREVIEW_BYTES = 10 * 1024 * 1024;
 const join = (base, name) => (base ? `${base}/${name}` : name);
 const parent = (path) => path.split("/").filter(Boolean).slice(0, -1).join("/");
 
@@ -27,8 +31,12 @@ export default function ProjectFilesPanel({ agent }) {
   const [hidden, setHidden] = useState(true);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [upload, setUpload] = useState(null);
+  const [quota, setQuota] = useState(null);
+  const [transfer, setTransfer] = useState(null);
   const uploadRef = useRef(null);
   const loadSeq = useRef(0);
+  const lastRefresh = useRef(0);
 
   const load = useCallback(
     async (nextPath = path) => {
@@ -62,6 +70,26 @@ export default function ProjectFilesPanel({ agent }) {
     };
   }, [load, path]);
 
+  useEffect(() => {
+    if (!project) return;
+    void projectQuota(project).then(setQuota).catch(() => setQuota(null));
+  }, [project]);
+
+  const refresh = () => {
+    const now = Date.now();
+    if (now - lastRefresh.current < 5000) return;
+    lastRefresh.current = now;
+    void load(path);
+  };
+
+  useEffect(() => {
+    if (!project) return;
+    const timer = setInterval(() => {
+      if (document.visibilityState === "visible") void load(path);
+    }, 10 * 60 * 1000);
+    return () => clearInterval(timer);
+  }, [load, path, project]);
+
   if (!project) return null;
 
   const visibleEntries = hidden
@@ -90,16 +118,67 @@ export default function ProjectFilesPanel({ agent }) {
     }
   };
 
-  const upload = async (file) => {
+  const preview = async (entry) => {
+    const tab = window.open("", "_blank");
+    try {
+      const body = await readProjectFile(project, join(path, entry.name));
+      if (body?.code === "too_large" || body?.size > MAX_PREVIEW_BYTES) {
+        tab?.close();
+        setTransfer(await projectTransfer(project, join(path, entry.name)));
+        return;
+      }
+      const extension = entry.name.split(".").pop()?.toLowerCase();
+      const type =
+        extension === "pdf"
+          ? "application/pdf"
+          : ["png", "jpg", "jpeg", "gif", "webp"].includes(extension)
+            ? `image/${extension === "jpg" ? "jpeg" : extension}`
+            : "text/plain";
+      const blob = new Blob([fromBase64(body.content)], { type });
+      const url = URL.createObjectURL(blob);
+      if (tab) {
+        tab.location.href = url;
+      } else {
+        window.open(url, "_blank", "noopener,noreferrer");
+      }
+      setTimeout(() => URL.revokeObjectURL(url), 60000);
+    } catch (reason) {
+      tab?.close();
+      setError(reason instanceof Error ? reason.message : String(reason));
+    }
+  };
+
+  const move = async (entry) => {
+    const from = join(path, entry.name);
+    const to = window.prompt("Move to", from);
+    if (!to || to === from || !window.confirm(`Move ${from} to ${to}?`)) return;
+    try {
+      await moveProjectEntry(project, from, to);
+      await load(path);
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : String(reason));
+    }
+  };
+
+  const uploadFile = async (file) => {
     if (file.size > MAX_UPLOAD_BYTES) {
       setError(`${file.name} is larger than 100 MB`);
       return;
     }
+    const controller = new AbortController();
+    setUpload({ name: file.name, loaded: 0, total: file.size, controller });
     try {
-      await uploadProjectFile(project, join(path, file.name), file, true);
+      await uploadProjectFile(project, join(path, file.name), file, true, {
+        signal: controller.signal,
+        onProgress: (loaded, total) => setUpload({ name: file.name, loaded, total, controller }),
+      });
       await load(path);
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : String(reason));
+      if (reason?.name !== "AbortError") {
+        setError(reason instanceof Error ? reason.message : String(reason));
+      }
+    } finally {
+      setUpload(null);
     }
   };
 
@@ -129,10 +208,13 @@ export default function ProjectFilesPanel({ agent }) {
       <div className="flex items-center justify-between border-b border-base-300 px-2 py-1.5">
         <span className="font-semibold">Project files</span>
         <div className="flex items-center gap-1">
+          <button type="button" title="Refresh" disabled={loading} onClick={refresh}>
+            ↻
+          </button>
           <button type="button" title="New folder" onClick={createFolder}>
             <Add size={14} />
           </button>
-          <button type="button" title="Upload" onClick={() => uploadRef.current?.click()}>
+          <button type="button" title="Upload" disabled={Boolean(upload)} onClick={() => uploadRef.current?.click()}>
             <Upload size={14} />
           </button>
           <input
@@ -141,7 +223,7 @@ export default function ProjectFilesPanel({ agent }) {
             type="file"
             multiple
             onChange={async (event) => {
-              for (const file of event.target.files ?? []) await upload(file);
+              for (const file of event.target.files ?? []) await uploadFile(file);
               event.target.value = "";
             }}
           />
@@ -163,6 +245,30 @@ export default function ProjectFilesPanel({ agent }) {
           Hide dotfiles
         </label>
       </div>
+      {transfer ? (
+        <div className="flex flex-col gap-1 border-b border-base-300 p-2 text-[10px]">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-error">File is larger than 100 MB.</span>
+            <button type="button" className="rounded border border-base-300 px-1" onClick={() => setTransfer(null)}>
+              Close
+            </button>
+          </div>
+          <pre className="overflow-x-auto rounded bg-base-200 p-1">
+            {transfer.rsync}
+            {"\n"}
+            {transfer.scp}
+          </pre>
+        </div>
+      ) : null}
+      {upload ? (
+        <div className="flex items-center gap-1 border-b border-base-300 px-2 py-1 text-[10px] text-base-content/60">
+          <span className="min-w-0 flex-1 truncate">{upload.name}</span>
+          <span>{Math.round((upload.loaded / Math.max(upload.total, 1)) * 100)}%</span>
+          <button type="button" className="rounded border border-base-300 px-1" onClick={() => upload.controller.abort()}>
+            Cancel
+          </button>
+        </div>
+      ) : null}
       <div className="min-h-0 flex-1 overflow-auto p-1">
         {loading ? (
           <div role="status" className="flex items-center gap-2 p-2 text-base-content/50">
@@ -173,15 +279,22 @@ export default function ProjectFilesPanel({ agent }) {
             Loading…
           </div>
         ) : error ? (
-          <div className="flex items-start justify-between gap-2 p-2 text-error">
-            <span className="min-w-0 break-words">{error}</span>
-            <button
-              type="button"
-              className="shrink-0 rounded border border-current px-1.5 py-0.5 text-[10px]"
-              onClick={() => void load(path)}
-            >
-              Retry
-            </button>
+          <div className="flex flex-col gap-1 p-2 text-error">
+            <div className="flex items-start justify-between gap-2">
+              <span className="min-w-0 break-words">{error}</span>
+              <button
+                type="button"
+                className="shrink-0 rounded border border-current px-1.5 py-0.5 text-[10px]"
+                onClick={() => void load(path)}
+              >
+                Retry
+              </button>
+            </div>
+            {path && /not found|missing|workspace/i.test(error) ? (
+              <button type="button" className="self-start rounded border border-current px-1.5 py-0.5 text-[10px]" onClick={() => setPath("")}>
+                Open project root
+              </button>
+            ) : null}
           </div>
         ) : visibleEntries.length === 0 ? (
           <div className="p-2 text-base-content/50">Empty folder</div>
@@ -197,16 +310,29 @@ export default function ProjectFilesPanel({ agent }) {
                 <span className="truncate">{entry.name}</span>
               </button>
               {entry.type === "file" && (
-                <button type="button" title="Download" onClick={() => void download(entry)}>
-                  <Download size={12} />
-                </button>
+                <>
+                  <button type="button" title="Preview" onClick={() => void preview(entry)}>
+                    ↗
+                  </button>
+                  <button type="button" title="Download" onClick={() => void download(entry)}>
+                    <Download size={12} />
+                  </button>
+                </>
               )}
+              <button type="button" title="Move" onClick={() => void move(entry)}>
+                →
+              </button>
               <button type="button" title="Delete" onClick={() => void remove(entry)}>
                 <TrashCan size={12} />
               </button>
             </div>
           ))
         )}
+      </div>
+      <div className="border-t border-base-300 px-2 py-1 text-[10px] text-base-content/50">
+        {quota
+          ? `Project: ${Math.round(quota.project.used / 1024 / 1024)} MB / ${Math.round(quota.project.limit / 1024 / 1024)} MB`
+          : "Quota data unavailable"}
       </div>
     </section>
   );

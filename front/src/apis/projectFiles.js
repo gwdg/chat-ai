@@ -1,8 +1,11 @@
 // Project filesystem API, proxied same-origin through SAIA-Engine to SAIA-FS.
 const BASE = "/fs";
 
-async function request(path, { timeoutMs = 0, ...init } = {}) {
+async function request(path, { timeoutMs = 0, signal: externalSignal, ...init } = {}) {
   const controller = new AbortController();
+  const onAbort = () => controller.abort(externalSignal?.reason);
+  externalSignal?.addEventListener("abort", onAbort, { once: true });
+  if (externalSignal?.aborted) controller.abort(externalSignal.reason);
   const timer = timeoutMs
     ? setTimeout(() => controller.abort(new Error("request timed out")), timeoutMs)
     : null;
@@ -17,6 +20,11 @@ async function request(path, { timeoutMs = 0, ...init } = {}) {
       },
     });
   } catch (error) {
+    if (externalSignal?.aborted) {
+      const abort = new Error("Upload cancelled");
+      abort.name = "AbortError";
+      throw abort;
+    }
     if (controller.signal.aborted) {
       const timeout = new Error("Request timed out");
       timeout.status = 504;
@@ -25,6 +33,7 @@ async function request(path, { timeoutMs = 0, ...init } = {}) {
     throw error;
   } finally {
     if (timer) clearTimeout(timer);
+    externalSignal?.removeEventListener("abort", onAbort);
   }
   const text = await response.text();
   let body = null;
@@ -63,6 +72,7 @@ async function requestWithRetry(path, init = {}, { retryMs = 15000, timeoutMs = 
         timeoutMs: Math.max(1, Math.min(timeoutMs, deadline - Date.now())),
       });
     } catch (error) {
+      if (error?.name === "AbortError") throw error;
       const retryable =
         RETRYABLE_STATUS.has(error?.status) ||
         RETRYABLE_MESSAGE.test(String(error?.message));
@@ -84,18 +94,25 @@ export async function listProjectFiles(
 }
 
 export async function readProjectFile(project, path) {
-  return request(`/read?${query(project, path)}`);
+  return requestWithRetry(`/read?${query(project, path)}`, {}, { timeoutMs: 10000 });
 }
 
 const UPLOAD_CHUNK_BYTES = 4 * 1024 * 1024;
 
-export async function uploadProjectFile(project, path, file, overwrite = true) {
+export async function uploadProjectFile(
+  project,
+  path,
+  file,
+  overwrite = true,
+  { signal, onProgress } = {},
+) {
   const uploadId = crypto.randomUUID().replaceAll("-", "");
   const projectQuery = `project=${encodeURIComponent(project)}`;
   try {
     await requestWithRetry(`/upload/start?${projectQuery}`, {
       method: "POST",
       body: JSON.stringify({ path, upload_id: uploadId, overwrite }),
+      signal,
     });
     for (let offset = 0; offset < file.size; offset += UPLOAD_CHUNK_BYTES) {
       const chunk = file.slice(offset, offset + UPLOAD_CHUNK_BYTES);
@@ -111,13 +128,16 @@ export async function uploadProjectFile(project, path, file, overwrite = true) {
           method: "POST",
           headers: { "content-type": "application/octet-stream" },
           body: chunk,
+          signal,
         },
         { timeoutMs: 10000 },
       );
+      onProgress?.(Math.min(offset + chunk.size, file.size), file.size);
     }
     return await requestWithRetry(`/upload/finish?${projectQuery}`, {
       method: "POST",
       body: JSON.stringify({ path, upload_id: uploadId, overwrite, size: file.size }),
+      signal,
     });
   } catch (error) {
     await request(`/upload/abort?${projectQuery}`, {
@@ -129,25 +149,34 @@ export async function uploadProjectFile(project, path, file, overwrite = true) {
 }
 
 export async function deleteProjectEntry(project, path, recursive = false) {
-  return request(`/delete?${query(project, path, { recursive: String(recursive) })}`, {
-    method: "DELETE",
-  });
+  try {
+    return await requestWithRetry(`/delete?${query(project, path, { recursive: String(recursive) })}`, {
+      method: "DELETE",
+    });
+  } catch (error) {
+    if (/not found/i.test(String(error?.message))) return { deleted: true };
+    throw error;
+  }
 }
 
 export async function createProjectFolder(project, path) {
-  return request(`/mkdir?project=${encodeURIComponent(project)}`, {
+  return requestWithRetry(`/mkdir?project=${encodeURIComponent(project)}`, {
     method: "POST",
     body: JSON.stringify({ path }),
   });
 }
 
 export async function moveProjectEntry(project, from, to) {
-  return request(`/move?project=${encodeURIComponent(project)}`, {
+  return requestWithRetry(`/move?project=${encodeURIComponent(project)}`, {
     method: "POST",
     body: JSON.stringify({ from, to }),
   });
 }
 
 export async function projectQuota(project) {
-  return request(`/quota?project=${encodeURIComponent(project)}`);
+  return requestWithRetry(`/quota?project=${encodeURIComponent(project)}`);
+}
+
+export async function projectTransfer(project, path) {
+  return requestWithRetry(`/transfer?${query(project, path)}`);
 }
