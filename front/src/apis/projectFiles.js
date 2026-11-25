@@ -1,14 +1,31 @@
 // Project filesystem API, proxied same-origin through SAIA-Engine to SAIA-FS.
 const BASE = "/fs";
 
-async function request(path, init = {}) {
-  const response = await fetch(`${BASE}${path}`, {
-    ...init,
-    headers: {
-      ...(init.body ? { "content-type": "application/json" } : {}),
-      ...init.headers,
-    },
-  });
+async function request(path, { timeoutMs = 0, ...init } = {}) {
+  const controller = new AbortController();
+  const timer = timeoutMs
+    ? setTimeout(() => controller.abort(new Error("request timed out")), timeoutMs)
+    : null;
+  let response;
+  try {
+    response = await fetch(`${BASE}${path}`, {
+      ...init,
+      signal: controller.signal,
+      headers: {
+        ...(init.body ? { "content-type": "application/json" } : {}),
+        ...init.headers,
+      },
+    });
+  } catch (error) {
+    if (controller.signal.aborted) {
+      const timeout = new Error("Request timed out");
+      timeout.status = 504;
+      throw timeout;
+    }
+    throw error;
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
   const text = await response.text();
   let body = null;
   try {
@@ -45,7 +62,9 @@ export async function listProjectFiles(
   const deadline = Date.now() + retryMs;
   for (;;) {
     try {
-      return await request(`/list?${query(project, path, { hidden: String(hidden) })}`);
+      return await request(`/list?${query(project, path, { hidden: String(hidden) })}`, {
+        timeoutMs: Math.max(1, Math.min(6000, deadline - Date.now())),
+      });
     } catch (error) {
       const retryable =
         RETRYABLE_STATUS.has(error?.status) ||
