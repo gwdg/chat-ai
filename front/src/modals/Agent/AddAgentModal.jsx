@@ -414,7 +414,14 @@ export default function AddAgentModal({ isOpen, onClose, onCreate, agent }) {
               </div>
               <div className="max-h-32 overflow-auto rounded-lg border border-base-300 p-1">
                 {workspaceLoading ? (
-                  <p className="px-1 text-[11px] text-base-content/50">
+                  <p
+                    role="status"
+                    className="flex items-center gap-2 px-1 text-[11px] text-base-content/50"
+                  >
+                    <span
+                      className="h-3 w-3 animate-spin rounded-full border-2 border-current border-t-transparent"
+                      aria-hidden="true"
+                    />
                     {t("agents.hpc_projects_loading")}
                   </p>
                 ) : workspaceError ? (

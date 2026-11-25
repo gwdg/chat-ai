@@ -23,6 +23,15 @@ beforeEach(() => {
 });
 
 describe("ProjectFilesPanel", () => {
+  it("shows a loading status while the listing is pending", () => {
+    mocks.list.mockReturnValue(new Promise(() => {}));
+    render(
+      <ProjectFilesPanel agent={{ id: "a1", projectId: "project-1", workspaceRoot: "" }} />,
+    );
+
+    expect(screen.getByRole("status")).toHaveTextContent("Loading");
+  });
+
   it("hides dotfiles by default and exposes the toggle", async () => {
     render(
       <ProjectFilesPanel agent={{ id: "a1", projectId: "project-1", workspaceRoot: "" }} />,

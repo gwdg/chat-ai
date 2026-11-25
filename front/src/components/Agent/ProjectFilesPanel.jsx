@@ -38,20 +38,24 @@ export default function ProjectFilesPanel({ agent }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const uploadRef = useRef(null);
+  const loadSeq = useRef(0);
 
   const load = useCallback(
     async (nextPath = path) => {
       if (!project) return;
+      const seq = ++loadSeq.current;
       setLoading(true);
       setError("");
       try {
         const body = await listProjectFiles(project, nextPath, { hidden });
+        if (seq !== loadSeq.current) return;
         setEntries(Array.isArray(body?.entries) ? body.entries : []);
       } catch (reason) {
+        if (seq !== loadSeq.current) return;
         setEntries([]);
         setError(reason instanceof Error ? reason.message : String(reason));
       } finally {
-        setLoading(false);
+        if (seq === loadSeq.current) setLoading(false);
       }
     },
     [hidden, path, project],
@@ -63,6 +67,9 @@ export default function ProjectFilesPanel({ agent }) {
 
   useEffect(() => {
     void load(path);
+    return () => {
+      loadSeq.current += 1;
+    };
   }, [load, path]);
 
   if (!project) return null;
@@ -165,9 +172,24 @@ export default function ProjectFilesPanel({ agent }) {
       </div>
       <div className="min-h-0 flex-1 overflow-auto p-1">
         {loading ? (
-          <div className="p-2 text-base-content/50">Loading…</div>
+          <div role="status" className="flex items-center gap-2 p-2 text-base-content/50">
+            <span
+              className="h-3 w-3 animate-spin rounded-full border-2 border-current border-t-transparent"
+              aria-hidden="true"
+            />
+            Loading…
+          </div>
         ) : error ? (
-          <div className="p-2 text-error">{error}</div>
+          <div className="flex items-start justify-between gap-2 p-2 text-error">
+            <span className="min-w-0 break-words">{error}</span>
+            <button
+              type="button"
+              className="shrink-0 rounded border border-current px-1.5 py-0.5 text-[10px]"
+              onClick={() => void load(path)}
+            >
+              Retry
+            </button>
+          </div>
         ) : entries.length === 0 ? (
           <div className="p-2 text-base-content/50">Empty folder</div>
         ) : (

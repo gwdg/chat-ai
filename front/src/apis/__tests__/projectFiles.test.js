@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
   createProjectFolder,
+  listProjectFiles,
   moveProjectEntry,
   uploadProjectFile,
 } from "../projectFiles";
@@ -9,6 +10,7 @@ import {
 const ok = () => ({ ok: true, text: async () => "{}" });
 
 afterEach(() => {
+  vi.useRealTimers();
   vi.unstubAllGlobals();
 });
 
@@ -31,5 +33,25 @@ describe("projectFiles", () => {
       content: "eA==",
       overwrite: true,
     });
+  });
+
+  it("retries transient list failures", async () => {
+    vi.useFakeTimers();
+    const fetch = vi
+      .fn()
+      .mockResolvedValueOnce({
+        ok: false,
+        status: 503,
+        text: async () => '{"detail":"No instance available"}',
+      })
+      .mockResolvedValueOnce({ ok: true, text: async () => '{"entries":[]}' });
+    vi.stubGlobal("fetch", fetch);
+
+    const pending = listProjectFiles("project-1");
+    await Promise.resolve();
+    await vi.advanceTimersByTimeAsync(400);
+
+    await expect(pending).resolves.toEqual({ entries: [] });
+    expect(fetch).toHaveBeenCalledTimes(2);
   });
 });
