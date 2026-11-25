@@ -133,7 +133,7 @@ export default function AddAgentModal({ isOpen, onClose, onCreate, agent }) {
     let cancelled = false;
     setWorkspaceLoading(true);
     setWorkspaceError("");
-    listProjectFiles(projectId, workspaceRoot, { hidden: false })
+    listProjectFiles(projectId, workspaceRoot, { hidden: true })
       .then((body) => {
         if (cancelled) return;
         setWorkspaceEntries(
