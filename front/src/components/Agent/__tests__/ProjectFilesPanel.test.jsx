@@ -5,17 +5,19 @@ import ProjectFilesPanel from "../ProjectFilesPanel";
 
 const mocks = vi.hoisted(() => ({
   list: vi.fn(),
+  read: vi.fn(),
+  transfer: vi.fn(),
 }));
 
 vi.mock("../../../apis/projectFiles", () => ({
   listProjectFiles: (...args) => mocks.list(...args),
-  readProjectFile: vi.fn(),
+  readProjectFile: (...args) => mocks.read(...args),
   uploadProjectFile: vi.fn(),
   deleteProjectEntry: vi.fn(),
   createProjectFolder: vi.fn(),
   moveProjectEntry: vi.fn(),
   projectQuota: vi.fn(async () => null),
-  projectTransfer: vi.fn(),
+  projectTransfer: (...args) => mocks.transfer(...args),
 }));
 
 beforeEach(() => {
@@ -44,7 +46,10 @@ describe("ProjectFilesPanel", () => {
     );
 
     await waitFor(() =>
-      expect(mocks.list).toHaveBeenCalledWith("project-1", "", { hidden: false }),
+      expect(mocks.list).toHaveBeenCalledWith("project-1", "", {
+        hidden: false,
+        limit: 201,
+      }),
     );
     const toggle = screen.getByRole("checkbox", { name: "Hide dotfiles" });
     expect(toggle).toBeChecked();
@@ -56,5 +61,18 @@ describe("ProjectFilesPanel", () => {
     expect(toggle).not.toBeChecked();
     expect(await screen.findByText(".env")).toBeInTheDocument();
     expect(mocks.list).toHaveBeenCalledTimes(1);
+  });
+
+  it("shows transfer commands when a file is too large", async () => {
+    mocks.read.mockRejectedValue({ body: { code: "too_large" } });
+    mocks.transfer.mockResolvedValue({ rsync: "rsync-file", scp: "scp-file" });
+    render(
+      <ProjectFilesPanel agent={{ id: "a1", projectId: "project-1", workspaceRoot: "" }} />,
+    );
+
+    fireEvent.click(await screen.findByTitle("Preview"));
+
+    expect(await screen.findByText(/rsync-file/)).toBeInTheDocument();
+    expect(screen.getByText(/scp-file/)).toBeInTheDocument();
   });
 });

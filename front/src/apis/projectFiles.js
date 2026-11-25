@@ -10,6 +10,7 @@ async function request(path, { timeoutMs = 0, signal: externalSignal, ...init } 
     ? setTimeout(() => controller.abort(new Error("request timed out")), timeoutMs)
     : null;
   let response;
+  let text;
   try {
     response = await fetch(`${BASE}${path}`, {
       ...init,
@@ -19,6 +20,7 @@ async function request(path, { timeoutMs = 0, signal: externalSignal, ...init } 
         ...init.headers,
       },
     });
+    text = await response.text();
   } catch (error) {
     if (externalSignal?.aborted) {
       const abort = new Error("Upload cancelled");
@@ -35,7 +37,6 @@ async function request(path, { timeoutMs = 0, signal: externalSignal, ...init } 
     if (timer) clearTimeout(timer);
     externalSignal?.removeEventListener("abort", onAbort);
   }
-  const text = await response.text();
   let body = null;
   try {
     body = text ? JSON.parse(text) : null;
@@ -88,13 +89,20 @@ async function requestWithRetry(path, init = {}, { retryMs = 15000, timeoutMs = 
 export async function listProjectFiles(
   project,
   path = "",
-  { hidden = false, retryMs = 15000 } = {},
+  { hidden = false, retryMs = 15000, limit = 0, cursor = "" } = {},
 ) {
-  return requestWithRetry(`/list?${query(project, path, { hidden: String(hidden) })}`, {}, { retryMs });
+  const params = { hidden: String(hidden) };
+  if (limit) params.limit = String(limit);
+  if (cursor) params.cursor = cursor;
+  return requestWithRetry(`/list?${query(project, path, params)}`, {}, { retryMs });
 }
 
 export async function readProjectFile(project, path) {
-  return requestWithRetry(`/read?${query(project, path)}`, {}, { timeoutMs: 10000 });
+  return requestWithRetry(
+    `/read?${query(project, path)}`,
+    {},
+    { retryMs: 125000, timeoutMs: 120000 },
+  );
 }
 
 const UPLOAD_CHUNK_BYTES = 4 * 1024 * 1024;
@@ -167,8 +175,11 @@ export async function createProjectFolder(project, path) {
 }
 
 export async function moveProjectEntry(project, from, to) {
-  return requestWithRetry(`/move?project=${encodeURIComponent(project)}`, {
+  // A retry after a lost response would find the source gone and report a
+  // false failure. Let the user refresh and retry with the actual state.
+  return request(`/move?project=${encodeURIComponent(project)}`, {
     method: "POST",
+    timeoutMs: 10000,
     body: JSON.stringify({ from, to }),
   });
 }

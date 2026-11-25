@@ -34,9 +34,14 @@ export default function ProjectFilesPanel({ agent }) {
   const [upload, setUpload] = useState(null);
   const [quota, setQuota] = useState(null);
   const [transfer, setTransfer] = useState(null);
+  const [paged, setPaged] = useState(false);
+  const [nextCursor, setNextCursor] = useState("");
+  const [loadingMore, setLoadingMore] = useState(false);
   const uploadRef = useRef(null);
   const loadSeq = useRef(0);
   const lastRefresh = useRef(0);
+  const hiddenRef = useRef(hidden);
+  const pagedRef = useRef(false);
 
   const load = useCallback(
     async (nextPath = path) => {
@@ -45,9 +50,20 @@ export default function ProjectFilesPanel({ agent }) {
       setLoading(true);
       setError("");
       try {
-        const body = await listProjectFiles(project, nextPath, { hidden: false });
+        const probe = await listProjectFiles(project, nextPath, { hidden: false, limit: 201 });
+        let body = probe;
+        const isPaged = Boolean(probe?.next);
+        if (isPaged) {
+          body = await listProjectFiles(project, nextPath, {
+            hidden: hiddenRef.current,
+            limit: 200,
+          });
+        }
         if (seq !== loadSeq.current) return;
+        pagedRef.current = isPaged;
+        setPaged(isPaged);
         setEntries(Array.isArray(body?.entries) ? body.entries : []);
+        setNextCursor(isPaged ? body?.next ?? "" : "");
       } catch (reason) {
         if (seq !== loadSeq.current) return;
         setEntries([]);
@@ -62,6 +78,11 @@ export default function ProjectFilesPanel({ agent }) {
   useEffect(() => {
     setPath(agent?.workspaceRoot ?? "");
   }, [agent?.id, agent?.workspaceRoot]);
+
+  useEffect(() => {
+    hiddenRef.current = hidden;
+    if (pagedRef.current) void load(path);
+  }, [hidden]);
 
   useEffect(() => {
     void load(path);
@@ -92,13 +113,41 @@ export default function ProjectFilesPanel({ agent }) {
 
   if (!project) return null;
 
-  const visibleEntries = hidden
-    ? entries.filter((entry) => !entry.name.startsWith("."))
-    : entries;
+  const visibleEntries = paged
+    ? entries
+    : hidden
+      ? entries.filter((entry) => !entry.name.startsWith("."))
+      : entries;
+
+  const loadMore = async () => {
+    if (!paged || !nextCursor || loadingMore) return;
+    setLoadingMore(true);
+    try {
+      const body = await listProjectFiles(project, path, {
+        hidden: hiddenRef.current,
+        limit: 200,
+        cursor: nextCursor,
+      });
+      setEntries((current) => [...current, ...(body?.entries ?? [])]);
+      setNextCursor(body?.next ?? "");
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : String(reason));
+    } finally {
+      setLoadingMore(false);
+    }
+  };
 
   const open = (entry) => {
     const next = join(path, entry.name);
     if (entry.type === "dir") setPath(next);
+  };
+
+  const showTransfer = async (entry) => {
+    try {
+      setTransfer(await projectTransfer(project, join(path, entry.name)));
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : String(reason));
+    }
   };
 
   const download = async (entry) => {
@@ -114,6 +163,10 @@ export default function ProjectFilesPanel({ agent }) {
       link.click();
       URL.revokeObjectURL(url);
     } catch (reason) {
+      if (reason?.body?.code === "too_large") {
+        await showTransfer(entry);
+        return;
+      }
       setError(reason instanceof Error ? reason.message : String(reason));
     }
   };
@@ -144,6 +197,10 @@ export default function ProjectFilesPanel({ agent }) {
       setTimeout(() => URL.revokeObjectURL(url), 60000);
     } catch (reason) {
       tab?.close();
+      if (reason?.body?.code === "too_large") {
+        await showTransfer(entry);
+        return;
+      }
       setError(reason instanceof Error ? reason.message : String(reason));
     }
   };
@@ -269,7 +326,15 @@ export default function ProjectFilesPanel({ agent }) {
           </button>
         </div>
       ) : null}
-      <div className="min-h-0 flex-1 overflow-auto p-1">
+      <div
+        className="min-h-0 flex-1 overflow-auto p-1"
+        onScroll={(event) => {
+          const element = event.currentTarget;
+          if (element.scrollTop + element.clientHeight >= element.scrollHeight - 40) {
+            void loadMore();
+          }
+        }}
+      >
         {loading ? (
           <div role="status" className="flex items-center gap-2 p-2 text-base-content/50">
             <span
@@ -328,6 +393,12 @@ export default function ProjectFilesPanel({ agent }) {
             </div>
           ))
         )}
+        {loadingMore ? (
+          <div role="status" className="flex items-center gap-2 p-2 text-[10px] text-base-content/50">
+            <span className="h-3 w-3 animate-spin rounded-full border-2 border-current border-t-transparent" />
+            Loading more…
+          </div>
+        ) : null}
       </div>
       <div className="border-t border-base-300 px-2 py-1 text-[10px] text-base-content/50">
         {quota
