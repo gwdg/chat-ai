@@ -34,7 +34,7 @@ export default function ProjectFilesPanel({ agent }) {
   const project = agent?.projectId;
   const [path, setPath] = useState(agent?.workspaceRoot ?? "");
   const [entries, setEntries] = useState([]);
-  const [hidden, setHidden] = useState(false);
+  const [hidden, setHidden] = useState(true);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const uploadRef = useRef(null);
@@ -160,7 +160,7 @@ export default function ProjectFilesPanel({ agent }) {
             checked={hidden}
             onChange={(event) => setHidden(event.target.checked)}
           />
-          dotfiles
+          Hide dotfiles
         </label>
       </div>
       <div className="min-h-0 flex-1 overflow-auto p-1">
