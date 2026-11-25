@@ -1917,6 +1917,8 @@ export default {
       "Checking whether the GWDG HPC agentic service is available for your account…",
     service_forced_hint:
       "In a deployment agents run through the agent service (SAIA). Direct OpenCode connections are only possible when Chat AI runs locally.",
+    workspace_up: "Up one level",
+    workspace_root: "Project root",
     workspace_folder: "Workspace folder",
     new_folder: "New folder",
     new_folder_prompt: "Folder name",

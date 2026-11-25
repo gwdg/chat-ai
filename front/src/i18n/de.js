@@ -1944,6 +1944,8 @@ export default {
       "Es wird geprüft, ob der GWDG HPC-Agenten-Dienst für Ihr Konto verfügbar ist…",
     service_forced_hint:
       "Im Deployment laufen Agenten über den Agenten-Dienst (SAIA). Direkte OpenCode-Verbindungen sind nur möglich, wenn Chat AI lokal läuft.",
+    workspace_up: "Eine Ebene nach oben",
+    workspace_root: "Projektstamm",
     workspace_folder: "Arbeitsordner",
     new_folder: "Neuer Ordner",
     new_folder_prompt: "Ordnername",

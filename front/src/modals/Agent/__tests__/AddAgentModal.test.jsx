@@ -38,6 +38,11 @@ const serviceMocks = vi.hoisted(() => ({
   projects: vi.fn(),
 }));
 
+const projectFileMocks = vi.hoisted(() => ({
+  list: vi.fn(),
+  createFolder: vi.fn(),
+}));
+
 // jsdom runs on localhost, which allows direct connections. A deployment is
 // simulated by flipping this for the hosted cases below.
 const accessMocks = vi.hoisted(() => ({ direct: true }));
@@ -64,6 +69,7 @@ vi.mock("../../../db", () => ({
 }));
 vi.mock("../../../agents/agentStore", () => ({
   updateAgent: (...args) => storeMocks.update(...args),
+  useAgents: () => [],
 }));
 vi.mock("../../../apis/agentAccess", () => ({
   directAgentAccessAllowed: () => accessMocks.direct,
@@ -78,6 +84,10 @@ vi.mock("../../../apis/agentService", () => ({
   deleteServiceAgent: (...args) => serviceMocks.remove(...args),
   listServiceProjects: (...args) => serviceMocks.projects(...args),
 }));
+vi.mock("../../../apis/projectFiles", () => ({
+  createProjectFolder: (...args) => projectFileMocks.createFolder(...args),
+  listProjectFiles: (...args) => projectFileMocks.list(...args),
+}));
 
 beforeEach(() => {
   apiMocks.getInfo.mockReset();
@@ -88,6 +98,11 @@ beforeEach(() => {
   serviceMocks.remove.mockReset();
   serviceMocks.projects.mockReset();
   serviceMocks.projects.mockImplementation(syncProjects);
+  projectFileMocks.list.mockReset();
+  projectFileMocks.list.mockImplementation(async (_project, path) => ({
+    entries: path ? [{ name: "nested", type: "dir" }] : [{ name: "src", type: "dir" }],
+  }));
+  projectFileMocks.createFolder.mockReset();
   accessMocks.direct = true;
   serviceAccess.value = "granted";
   storeMocks.update.mockReset();
@@ -129,6 +144,27 @@ describe("AddAgentModal", () => {
     expect(screen.queryByLabelText("HPC project")).toBeNull();
   });
 
+  it("shows the workspace breadcrumb and navigates up", async () => {
+    render(<AddAgentModal isOpen onClose={vi.fn()} onCreate={vi.fn()} />);
+
+    fireEvent.click(await screen.findByRole("button", { name: "src/" }));
+    await waitFor(() => expect(screen.getByTitle("/src")).toHaveTextContent("/src"));
+    expect(screen.getByRole("navigation", { name: "Workspace folder" })).toHaveTextContent(
+      "HPC project 1/src",
+    );
+    expect(screen.getByRole("button", { name: "Up one level" })).toBeEnabled();
+
+    fireEvent.click(screen.getByRole("button", { name: "Up one level" }));
+
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Up one level" })).toBeDisabled(),
+    );
+    expect(screen.getByTitle("/")).toHaveTextContent("/");
+    expect(
+      screen.getByRole("navigation", { name: "Workspace folder" }),
+    ).toHaveTextContent("HPC project 1");
+  });
+
   it("creates a service agent for the selected HPC project", async () => {
     serviceMocks.create.mockResolvedValue({
       serviceAgentId: "svc-1",
@@ -146,6 +182,7 @@ describe("AddAgentModal", () => {
     expect(serviceMocks.create).toHaveBeenCalledWith({
       name: "HPC project 1",
       projectId: "hpc-project-1",
+      workspaceRoot: "",
     });
     expect(apiMocks.getInfo).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -275,6 +312,7 @@ describe("AddAgentModal", () => {
     expect(serviceMocks.create).toHaveBeenCalledWith({
       name: "HPC project 1",
       projectId: "hpc-project-1",
+      workspaceRoot: "",
     });
     expect(onCreate).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -319,6 +357,7 @@ describe("AddAgentModal", () => {
     expect(serviceMocks.create).toHaveBeenCalledWith({
       name: "Direct agent",
       projectId: "hpc-project-1",
+      workspaceRoot: "",
     });
     expect(storeMocks.update).toHaveBeenCalledWith(
       "agent-direct",

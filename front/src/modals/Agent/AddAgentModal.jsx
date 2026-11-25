@@ -345,16 +345,54 @@ export default function AddAgentModal({ isOpen, onClose, onCreate, agent }) {
               <div className="flex items-center gap-1 rounded-lg border border-base-300 px-2 py-1">
                 <button
                   type="button"
+                  className="shrink-0 rounded px-1.5 py-0.5 hover:bg-base-200 disabled:opacity-40"
                   disabled={!workspaceRoot}
+                  title={t("agents.workspace_up")}
+                  aria-label={t("agents.workspace_up")}
                   onClick={() => setWorkspaceRoot(parentPath(workspaceRoot))}
                 >
-                  ..
+                  ↑
                 </button>
-                <span className="min-w-0 flex-1 truncate" title={workspaceRoot || "/"}>
-                  /{workspaceRoot}
+                <nav
+                  aria-label={t("agents.workspace_folder")}
+                  className="flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto whitespace-nowrap text-[11px]"
+                >
+                  <button
+                    type="button"
+                    className={`shrink-0 rounded px-1 py-0.5 hover:bg-base-200 ${workspaceRoot ? "text-base-content/60" : "font-medium"}`}
+                    aria-current={workspaceRoot ? undefined : "page"}
+                    onClick={() => setWorkspaceRoot("")}
+                    title={t("agents.workspace_root")}
+                  >
+                    {project?.name || t("agents.workspace_root")}
+                  </button>
+                  {workspaceRoot.split("/").filter(Boolean).map((segment, index, parts) => {
+                    const path = parts.slice(0, index + 1).join("/");
+                    const current = path === workspaceRoot;
+                    return (
+                      <span key={path} className="flex shrink-0 items-center gap-0.5">
+                        <span className="text-base-content/30">/</span>
+                        <button
+                          type="button"
+                          className={`rounded px-1 py-0.5 hover:bg-base-200 ${current ? "font-medium" : "text-base-content/60"}`}
+                          aria-current={current ? "page" : undefined}
+                          onClick={() => setWorkspaceRoot(path)}
+                        >
+                          {segment}
+                        </button>
+                      </span>
+                    );
+                  })}
+                </nav>
+                <span
+                  className="max-w-36 shrink-0 truncate font-mono text-[10px] text-base-content/40"
+                  title={`/${workspaceRoot}`}
+                >
+                  /{workspaceRoot || ""}
                 </span>
                 <button
                   type="button"
+                  className="shrink-0 rounded px-1.5 py-0.5 hover:bg-base-200"
                   onClick={async () => {
                     const name = window.prompt(t("agents.new_folder_prompt"));
                     if (!name?.trim()) return;
