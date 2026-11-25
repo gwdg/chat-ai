@@ -131,12 +131,13 @@ export async function getServiceAgentAccess() {
   return request("/agents");
 }
 
-export async function createServiceAgent({ name, projectId } = {}) {
+export async function createServiceAgent({ name, projectId, workspaceRoot } = {}) {
   let agent = await request("/agents", {
     method: "POST",
     body: JSON.stringify({
       ...(name ? { name } : {}),
       ...(projectId ? { project_id: projectId } : {}),
+      ...(workspaceRoot !== undefined ? { workspace_root: workspaceRoot } : {}),
     }),
   });
   // The Slurm job is asynchronous. Wait until OpenCode answers before the
@@ -162,6 +163,8 @@ export async function createServiceAgent({ name, projectId } = {}) {
     serverUrl: serviceOpencodeUrl(agent.id, agent.api_version),
     apiVersion: agent.api_version || "v1",
     serviceStatus: agent.status,
+    workspaceRoot: agent.workspace_root || "",
+    projectId: agent.project_id || "",
   };
 }
 

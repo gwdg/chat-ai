@@ -8,6 +8,7 @@ import SidebarWrapper from "../components/Sidebar/SidebarWrapper";
 import CollapsibleFooter from "../components/Footer/CollapsibleFooter";
 import AgentConversation from "../components/Agent/AgentConversation";
 import AgentFilesPanel from "../components/Agent/AgentFilesPanel";
+import ProjectFilesPanel from "../components/Agent/ProjectFilesPanel";
 import FilePreviewPanel from "../components/DocumentPanel/FilePreviewPanel";
 import { updateAgent, useAgent } from "../agents/agentStore";
 import {
@@ -162,13 +163,16 @@ export default function AgentPage() {
           modelsData={modelsData}
         />
         <div className="flex min-h-0 min-w-0 gap-2">
-          {agent && (
-            <AgentFilesPanel
-              agent={agent}
-              onOpenFile={toggleFile}
-              onShowText={openText}
-            />
-          )}
+          {agent &&
+            (agent.projectId ? (
+              <ProjectFilesPanel agent={agent} />
+            ) : (
+              <AgentFilesPanel
+                agent={agent}
+                onOpenFile={toggleFile}
+                onShowText={openText}
+              />
+            ))}
           <div className="flex min-h-0 min-w-0 flex-1 flex-col">
             {agent ? (
               <AgentConversation

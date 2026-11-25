@@ -5,7 +5,7 @@ import { faCircleInfo } from "@fortawesome/free-solid-svg-icons";
 
 import BaseModal from "../BaseModal";
 import { newId } from "../../db";
-import { updateAgent } from "../../agents/agentStore";
+import { updateAgent, useAgents } from "../../agents/agentStore";
 import {
   createOpencodeSession,
   getOpencodeInfo,
@@ -16,6 +16,10 @@ import {
   deleteServiceAgent,
   listServiceProjects,
 } from "../../apis/agentService";
+import {
+  createProjectFolder,
+  listProjectFiles,
+} from "../../apis/projectFiles";
 import { directAgentAccessAllowed } from "../../apis/agentAccess";
 import {
   AGENT_SERVICE_CHECKING,
@@ -36,6 +40,11 @@ export default function AddAgentModal({ isOpen, onClose, onCreate, agent }) {
   const [projectsError, setProjectsError] = useState("");
   const [name, setName] = useState(agent?.name ?? "");
   const [projectId, setProjectId] = useState(agent?.projectId ?? "");
+  const [workspaceRoot, setWorkspaceRoot] = useState(agent?.workspaceRoot ?? "");
+  const [workspaceEntries, setWorkspaceEntries] = useState([]);
+  const [workspaceLoading, setWorkspaceLoading] = useState(false);
+  const [workspaceError, setWorkspaceError] = useState("");
+  const agents = useAgents();
   // New agents run on the GWDG HPC agentic service (the default deployment
   // path); an existing agent keeps the mode it was created with so editing never
   // migrates it silently.
@@ -58,6 +67,22 @@ export default function AddAgentModal({ isOpen, onClose, onCreate, agent }) {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const project = projects.find((item) => item.id === projectId);
+  const joined = (base, name) => (base ? `${base}/${name}` : name);
+  const parentPath = (value) => value.split("/").filter(Boolean).slice(0, -1).join("/");
+  const overlap =
+    serviceMode && projectId
+      ? agents.find((item) => {
+          if (item.id === agent?.id || item.projectId !== projectId) return false;
+          const other = String(item.workspaceRoot ?? "");
+          const current = String(workspaceRoot ?? "");
+          if (!other || !current) return true;
+          return (
+            other === current ||
+            other.startsWith(`${current}/`) ||
+            current.startsWith(`${other}/`)
+          );
+        })
+      : null;
 
   // The HPC service exists per user and is granted through an engine access
   // group, so a user without the grant cannot create one at all: the model list
@@ -99,6 +124,40 @@ export default function AddAgentModal({ isOpen, onClose, onCreate, agent }) {
     };
   }, [isOpen, serviceMode, access]);
 
+  useEffect(() => {
+    setWorkspaceRoot(agent?.workspaceRoot ?? "");
+  }, [projectId, agent?.workspaceRoot]);
+
+  useEffect(() => {
+    if (!isOpen || !serviceMode || !projectId) return;
+    let cancelled = false;
+    setWorkspaceLoading(true);
+    setWorkspaceError("");
+    listProjectFiles(projectId, workspaceRoot, { hidden: false })
+      .then((body) => {
+        if (cancelled) return;
+        setWorkspaceEntries(
+          (Array.isArray(body?.entries) ? body.entries : []).filter(
+            (entry) => entry.type === "dir",
+          ),
+        );
+      })
+      .catch((reason) => {
+        if (!cancelled) {
+          setWorkspaceEntries([]);
+          setWorkspaceError(
+            reason instanceof Error ? reason.message : String(reason),
+          );
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setWorkspaceLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [isOpen, serviceMode, projectId, workspaceRoot]);
+
   const submit = async () => {
     if (saving || serviceLocked || (serviceMode && !project)) return;
     setSaving(true);
@@ -128,6 +187,7 @@ export default function AddAgentModal({ isOpen, onClose, onCreate, agent }) {
           const created = await createServiceAgent({
             name: next.name,
             projectId: project.id,
+            workspaceRoot,
           });
           serviceAgentId = created.serviceAgentId;
           createdServiceId = serviceAgentId;
@@ -137,6 +197,7 @@ export default function AddAgentModal({ isOpen, onClose, onCreate, agent }) {
         next = {
           ...next,
           projectId: project.id,
+          workspaceRoot,
           serviceAgentId,
           apiVersion,
           serviceManaged: true,
@@ -276,6 +337,72 @@ export default function AddAgentModal({ isOpen, onClose, onCreate, agent }) {
                   {projectsError || t("agents.hpc_project_hint")}
                 </p>
               )}
+            </div>
+            <div className="flex flex-col gap-1">
+              <span className="text-xs font-medium text-base-content/70">
+                {t("agents.workspace_folder")}
+              </span>
+              <div className="flex items-center gap-1 rounded-lg border border-base-300 px-2 py-1">
+                <button
+                  type="button"
+                  disabled={!workspaceRoot}
+                  onClick={() => setWorkspaceRoot(parentPath(workspaceRoot))}
+                >
+                  ..
+                </button>
+                <span className="min-w-0 flex-1 truncate" title={workspaceRoot || "/"}>
+                  /{workspaceRoot}
+                </span>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    const name = window.prompt(t("agents.new_folder_prompt"));
+                    if (!name?.trim()) return;
+                    try {
+                      await createProjectFolder(
+                        projectId,
+                        joined(workspaceRoot, name.trim()),
+                      );
+                      setWorkspaceRoot(joined(workspaceRoot, name.trim()));
+                    } catch (reason) {
+                      setWorkspaceError(
+                        reason instanceof Error ? reason.message : String(reason),
+                      );
+                    }
+                  }}
+                >
+                  {t("agents.new_folder")}
+                </button>
+              </div>
+              <div className="max-h-32 overflow-auto rounded-lg border border-base-300 p-1">
+                {workspaceLoading ? (
+                  <p className="px-1 text-[11px] text-base-content/50">
+                    {t("agents.hpc_projects_loading")}
+                  </p>
+                ) : workspaceError ? (
+                  <p className="px-1 text-[11px] text-error">{workspaceError}</p>
+                ) : workspaceEntries.length === 0 ? (
+                  <p className="px-1 text-[11px] text-base-content/50">
+                    {t("agents.no_subfolders")}
+                  </p>
+                ) : (
+                  workspaceEntries.map((entry) => (
+                    <button
+                      key={entry.name}
+                      type="button"
+                      className="block w-full truncate rounded px-1 py-0.5 text-left hover:bg-base-200"
+                      onClick={() => setWorkspaceRoot(joined(workspaceRoot, entry.name))}
+                    >
+                      {entry.name}/
+                    </button>
+                  ))
+                )}
+              </div>
+              {overlap ? (
+                <div role="alert" className="alert alert-warning text-[11px]">
+                  {t("agents.workspace_overlap", { name: overlap.name })}
+                </div>
+              ) : null}
             </div>
             {access === AGENT_SERVICE_DENIED ? (
               <div role="alert" className="alert alert-warning text-xs">

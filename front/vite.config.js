@@ -280,6 +280,12 @@ export default defineConfig(({ mode }) => {
             changeOrigin: true,
             rewrite: (path) => path.replace(/^\/engine/, "/public/v1"),
           },
+          "/fs": {
+            target: ENGINE_ORIGIN,
+            changeOrigin: true,
+            rewrite: (path) => path.replace(/^\/fs/, "/public/fs"),
+            headers: { Authorization: `Bearer ${engineApiKey}` },
+          },
         }
       : {}),
     ...(mode === "development" && AGENT_SERVICE_DEV_TARGET
