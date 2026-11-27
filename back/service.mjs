@@ -13,6 +13,14 @@ import { WebSocketServer } from "ws";
 import OpenAI from "openai";
 
 const app = express();
+const backHost = process.env.BACK_HOST || "127.0.0.1";
+const allowedOrigins = (
+  process.env.BACK_CORS_ORIGIN ||
+  "http://localhost:8080,http://localhost:8088,http://127.0.0.1:8088"
+)
+  .split(",")
+  .map((origin) => origin.trim())
+  .filter(Boolean);
 
 // Path to the external config file
 const CONFIG_LOCATION = process.env.CONFIG_LOCATION || "../secrets/back.json";
@@ -143,7 +151,14 @@ app.use((err, req, res, next) => {
 });
 app.use(bodyParser.json());
 app.use(bodyParser.urlencoded({ extended: false }));
-app.use(cors());
+app.use(
+  cors({
+    origin: (origin, callback) =>
+      allowedOrigins.includes(origin || "") || !origin
+        ? callback(null, true)
+        : callback(new Error("origin is not allowed")),
+  })
+);
 
 // Function to process file with docling
 async function processFile(file, inference_id) {
@@ -1715,7 +1730,7 @@ app.post("/bridge/mcp/:id", async (req, res) => {
 });
 
 // Start Chat AI Backend App
-const server = app.listen(port, () => {
+const server = app.listen(port, backHost, () => {
   console.log(`Chat AI backend listening on port ${port}`);
 });
 

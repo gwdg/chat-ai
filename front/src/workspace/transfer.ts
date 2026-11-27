@@ -130,21 +130,23 @@ export async function runTransfer(input: RunTransferInput) {
 
   let copiedBytes = 0;
   try {
+    const rootName = baseName(entry.path);
     for (const dir of dirs) {
-      const relative = dir.path.slice(normalizePath(entry.path).length);
-      await to.mkdir(joinPath(targetDir, relative || ""));
+      const relative = dir.path.slice(normalizePath(entry.path).length).replace(/^\/+/, "");
+      await to.mkdir(joinPath(targetDir, rootName, relative));
     }
 
     for (const file of files) {
       if (signal?.aborted) throw new WorkspaceError("CANCELLED");
-      const relative = file.path.slice(normalizePath(entry.path).length);
+      const relative = file.path.slice(normalizePath(entry.path).length).replace(/^\/+/, "");
       const targetName = await findAvailableName(
         to,
-        joinPath(targetDir, relative.split("/").slice(0, -1).join("/")),
+        joinPath(targetDir, rootName, relative.split("/").slice(0, -1).join("/")),
         baseName(file.path),
       );
       const targetPath = joinPath(
         targetDir,
+        rootName,
         relative.split("/").slice(0, -1).join("/"),
         targetName,
       );
