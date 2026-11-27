@@ -43,6 +43,7 @@ const interfaceSettingsSlice = createSlice({
     agree_web_search: false,
     show_usage_in_sidebar: true,
     collapsed_topics: [],
+    topic_sort: "created",
     expanded_agents: [],
     conversation_sort: "created_desc",
     conversation_grouping: "topic",
@@ -153,6 +154,10 @@ const interfaceSettingsSlice = createSlice({
       if (["topic", "date", "created", "size"].includes(action.payload)) {
         state.conversation_grouping = action.payload;
       }
+    },
+    // Order of topics in the sidebar: "created" | "activity" | "name".
+    setTopicSort: (state, action) => {
+      state.topic_sort = action.payload;
     },
     markTutorialCompleted: (state, action) => {
       if (!action.payload) return;
@@ -272,6 +277,9 @@ export const selectShowUsageInSidebar = (state) =>
 export const selectWarning = (key) => (state) =>
   state.interface_settings[key] ?? true;
 export const selectCollapsedTopics = (state) => state.interface_settings.collapsed_topics;
+// Persisted state from before this key existed lacks it, hence the fallback.
+export const selectTopicSort = (state) =>
+  state.interface_settings.topic_sort ?? "created";
 export const selectConversationSort = (state) =>
   state.interface_settings.conversation_sort ?? "created_desc";
 export const selectConversationGrouping = (state) => {
@@ -305,7 +313,8 @@ export const {
   closeAnnouncement, closeHallucination, agreeWebSearch, closeTour,
   setShowUsageInSidebar, setWarning, toggleTopic, collapseTopics, expandTopics,
   toggleExpandedAgent,
-  setConversationSort, setConversationGrouping, markTutorialCompleted, markUseCaseCompleted,
+  setConversationSort, setConversationGrouping, setTopicSort,
+  markTutorialCompleted, markUseCaseCompleted,
   suppressTutorial, dismissSyncOnboarding, importInterfaceSettings,
   setBrandTheme, acceptBrandConsent,
 } = interfaceSettingsSlice.actions;

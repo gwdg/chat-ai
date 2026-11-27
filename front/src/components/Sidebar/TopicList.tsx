@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { useDispatch, useSelector } from "react-redux";
 import { useLocation } from "react-router";
 import {
+  ArrowsVertical,
   BookmarkAdd,
   Calendar,
   ChevronDown,
@@ -34,6 +35,8 @@ import {
   collapseTopics,
   expandTopics,
   selectCollapsedTopics,
+  selectTopicSort,
+  setTopicSort,
   toggleTopic,
 } from "../../Redux/reducers/interfaceSettingsSlice";
 
@@ -60,6 +63,17 @@ type DateGroup = { key: string; conversations: any[] };
 
 export const dateBucketCollapseId = (parentId: string, key: string) =>
   `${parentId}:${key}`;
+
+const TOPIC_SORTS = ["created", "activity", "name"] as const;
+type TopicSort = (typeof TOPIC_SORTS)[number];
+
+// Latest change inside a topic; an empty topic counts from its creation.
+function lastActivity(topic: FolderRow, conversations: any[] = []) {
+  return conversations.reduce(
+    (latest, conv) => Math.max(latest, conv.lastModified ?? 0),
+    topic.createdAt ?? 0,
+  );
+}
 
 /**
  * The trailing fold control of a list heading. Every Chats heading owns one so
@@ -219,6 +233,32 @@ export default function TopicList({
     : null;
 
   const collapsedTopicIds = useSelector(selectCollapsedTopics) || [];
+  const storedSort = useSelector(selectTopicSort);
+  const topicSort: TopicSort = TOPIC_SORTS.includes(storedSort)
+    ? storedSort
+    : "created";
+
+  const cycleTopicSort = () => {
+    const next = TOPIC_SORTS[(TOPIC_SORTS.indexOf(topicSort) + 1) % TOPIC_SORTS.length];
+    dispatch(setTopicSort(next));
+  };
+
+  // `topics` arrives newest-first from useFolderList, which is the "created" order.
+  const sortedTopics = useMemo(() => {
+    if (topicSort === "name") {
+      return [...topics].sort((a, b) =>
+        a.name.localeCompare(b.name, undefined, { sensitivity: "base", numeric: true }),
+      );
+    }
+    if (topicSort === "activity") {
+      return [...topics].sort(
+        (a, b) =>
+          lastActivity(b, conversationsByTopic.get(b.id)) -
+          lastActivity(a, conversationsByTopic.get(a.id)),
+      );
+    }
+    return topics;
+  }, [topics, conversationsByTopic, topicSort]);
 
   const [menuTopicId, setMenuTopicId] = useState<string | null>(null);
   const [menuPosition, setMenuPosition] = useState({ x: 0, y: 0 });
@@ -722,23 +762,37 @@ export default function TopicList({
             collapseLabel={t("folders.collapse_all_topics")}
             dataGuide="collapse-all-topics"
             actions={
-              <button
-                type="button"
-                ref={createButtonRef}
-                onClick={() => {
-                  const rect = createButtonRef.current?.getBoundingClientRect();
-                  onCreateTopic({ x: rect?.right ?? 0, y: rect?.top ?? 0 });
-                }}
-                data-guide="create-topic"
-                aria-label={t("folders.create_button")}
-                title={t("folders.create_button")}
-                className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg text-secondary transition-colors hover:bg-base-300 dark:text-primary"
-              >
-                <BookmarkAdd size={16} />
-              </button>
+              <>
+                <button
+                  type="button"
+                  onClick={cycleTopicSort}
+                  title={t("folders.sort_label")}
+                  aria-label={`${t("folders.sort_label")}: ${t(`folders.sort_${topicSort}`)}`}
+                  className="flex flex-shrink-0 items-center gap-1 px-1 rounded-lg text-[11px] text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 transition cursor-pointer"
+                >
+                  <ArrowsVertical size={12} className="flex-shrink-0" />
+                  <span className="whitespace-nowrap">
+                    {t(`folders.sort_${topicSort}`)}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  ref={createButtonRef}
+                  onClick={() => {
+                    const rect = createButtonRef.current?.getBoundingClientRect();
+                    onCreateTopic({ x: rect?.right ?? 0, y: rect?.top ?? 0 });
+                  }}
+                  data-guide="create-topic"
+                  aria-label={t("folders.create_button")}
+                  title={t("folders.create_button")}
+                  className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg text-secondary transition-colors hover:bg-base-300 dark:text-primary"
+                >
+                  <BookmarkAdd size={16} />
+                </button>
+              </>
             }
           />
-      {topics.map((topic) => {
+      {sortedTopics.map((topic) => {
         const color = topicColor(topic);
         const emoji =
           topic.icon && !isTopicIconId(topic.icon) ? topic.icon : null;
