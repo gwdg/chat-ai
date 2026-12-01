@@ -27,6 +27,11 @@ ensure_dependencies() {
 # vite empties its output directory before rendering, so a failed build leaves
 # a half-written bundle behind for the web server to serve. Build beside dist
 # and swap only after the build succeeded.
+# A deployment may mount `dist` from the host so a front proxy can serve it. A
+# mount point cannot be renamed — mv fails with EBUSY ("Device or Resource
+# busy"), and that used to abort the start-up after a successful build, leaving
+# the previous bundle for the proxy to keep serving. When the rename fails,
+# replace the contents instead of the directory.
 build_atomically() {
   rm -rf dist.next dist.old
   npm run build -- --outDir dist.next
@@ -34,7 +39,13 @@ build_atomically() {
     echo "Build produced no bundle in dist.next"
     return 1
   fi
-  if [ -d dist ]; then mv dist dist.old; fi
+  if [ -d dist ] && ! mv dist dist.old; then
+    echo "dist cannot be renamed; replacing its contents"
+    find dist -mindepth 1 -delete
+    cp -a dist.next/. dist/
+    rm -rf dist.next
+    return 0
+  fi
   if ! mv dist.next dist; then
     if [ -d dist.old ]; then mv dist.old dist; fi
     return 1
