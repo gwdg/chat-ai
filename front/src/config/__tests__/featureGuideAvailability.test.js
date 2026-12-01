@@ -9,6 +9,7 @@ const state = vi.hoisted(() => ({
   agents: true,
   arcanas: true,
   feedback: false,
+  receiver: false,
   speech: false,
   sync: false,
   features: {},
@@ -24,12 +25,22 @@ vi.mock("../../utils/modules.js", () => ({
   isSyncEnabled: () => state.sync,
 }));
 
+// The feedback controls exist only when the module is on *and* the deployment
+// has a receiver, so one flag is not enough to render the guide's targets.
+vi.mock("../../apis/feedback.js", () => ({
+  feedbackEndpoint: () => (state.receiver ? "http://receiver.test/feedback" : ""),
+  isFeedbackReportEnabled: () => state.receiver,
+  isChatFeedbackEnabled: () => state.feedback && state.receiver,
+}));
+
 vi.mock("../deployment.js", () => ({
   isFeatureEnabled: (name) => state.features[name] !== false,
 }));
 
 const {
+  FEATURE_CATEGORIES,
   buildFeatureGuidePrompt,
+  featureGuides,
   getFeatureGuideMarker,
   isFeatureGuideAvailable,
 } = await import("../featureGuides.js");
@@ -46,6 +57,7 @@ const reset = () => {
   state.agents = true;
   state.arcanas = true;
   state.feedback = false;
+  state.receiver = false;
   state.speech = false;
   state.sync = false;
   state.features = {};
@@ -116,6 +128,10 @@ describe("feature guide availability", () => {
     state.feedback = true;
     state.speech = true;
     state.sync = true;
+    // The module alone is not enough: without a receiver the controls (and so
+    // the guide's targets) are not rendered.
+    expect(isFeatureGuideAvailable("feedback")).toBe(false);
+    state.receiver = true;
     expect(isFeatureGuideAvailable("feedback")).toBe(true);
     expect(isFeatureGuideAvailable("speech_output")).toBe(true);
     expect(isFeatureGuideAvailable("sync_setup")).toBe(true);
@@ -213,5 +229,60 @@ describe("feature guide availability", () => {
     expect(guide).not.toBeNull();
     expect(guide.steps).toHaveLength(4);
     expect(buildUseCasePrompt()).toContain("backup_migration:");
+  });
+
+  it("gates the workspace editor, Git and Typst guides on workspaces", () => {
+    for (const id of [
+      "workspace_edit_file",
+      "workspace_git",
+      "workspace_typst_preview",
+    ]) {
+      expect(isFeatureGuideAvailable(id)).toBe(true);
+      expect(FEATURE_CATEGORIES.workspace).toContain(id);
+    }
+
+    state.features = { workspaces: false };
+    for (const id of [
+      "workspace_edit_file",
+      "workspace_git",
+      "workspace_typst_preview",
+    ]) {
+      expect(isFeatureGuideAvailable(id)).toBe(false);
+    }
+  });
+
+  it("walks through the editor and the Typst preview step by step", () => {
+    expect(featureGuides.workspace_edit_file.steps.map((step) => step.target)).toEqual([
+      '[data-guide="meta-tab-files"]',
+      '[data-guide="workspace-row"]',
+      '[data-guide="workspace-edit-toggle"]',
+      '[data-guide="workspace-dirty"]',
+      '[data-guide="workspace-save"]',
+    ]);
+
+    expect(
+      featureGuides.workspace_typst_preview.steps.map((step) => step.target),
+    ).toEqual([
+      '[data-guide="meta-tab-files"]',
+      '[data-guide="workspace-row"]',
+      '[data-guide="workspace-render-typst"]',
+      '[data-guide="workspace-typst-panel"]',
+      '[data-guide="preview-zoom"]',
+    ]);
+  });
+
+  it("covers the Git menu, its dialogs and the commit box", () => {
+    const targets = featureGuides.workspace_git.steps.map((step) => step.target);
+    expect(targets).toContain('[data-guide="workspace-git"]');
+    expect(targets).toContain('[data-guide="git-menu"]');
+    expect(targets).toContainEqual([
+      '[data-guide="git-menu-changes"]',
+      '[data-guide="git-menu-branches"]',
+    ]);
+    expect(targets).toContainEqual([
+      '[data-guide="git-menu-remote"]',
+      '[data-guide="git-menu-history"]',
+    ]);
+    expect(targets[targets.length - 1]).toBe('[data-guide="git-commit-box"]');
   });
 });

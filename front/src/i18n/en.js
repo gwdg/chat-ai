@@ -86,7 +86,12 @@ export default {
   feedback:{
     thumbsup:"The response is good.",
     thumbsdown: "The response is not so good.",
-    send: "Send a detailed feedback describing your observation."
+    send: "Send a detailed feedback describing your observation.",
+    data_notice: "Your rating and this conversation are sent to the server for analysis.",
+    comment_placeholder: "Describe what was wrong or what helped…",
+    save_and_send: "Save and send",
+    send_failed: "The feedback could not be sent: {{error}}",
+    unknown_error: "unknown error"
   },
   // Sidebar
   sidebar: {
@@ -336,6 +341,7 @@ export default {
     setting_on: "on",
     setting_off: "off",
     setting_device_default: "device default",
+    setting_deployment_default: "deployment default",
     unsorted_topic: "Unsorted",
     error: "Could not answer. Please try again.",
     no_model: "No default model is configured.",
@@ -494,10 +500,52 @@ export default {
       title: "Import a Git repository",
       step1: "Open Create workspace, pick Git repository on the left, choose the local agent that runs the clone, then press Create.",
     },
+    workspace_git: {
+      title: "Version files with Git",
+      step1:
+        "Git lives in the file manager: open the Files tab of a workspace (or of a chat attached to one) and click the folder the repository should live in. Without a selection the Git button acts on the workspace root. The workspace's own storage, a folder from this device and the SAIA filesystem can hold a repository; read-only sources and mounts cannot.",
+      step2:
+        "Click Git in the file toolbar. It opens a dialog rather than a dropdown, so nothing is clipped by the file list.",
+      step3:
+        "The menu names the folder and reads its state: the current branch and the number of changed files. While the folder is not a repository yet it instead offers to initialise one or to clone a public repository into the empty folder. Refresh re-reads the state.",
+      step4:
+        "Changes stages, unstages and discards files and writes the commit. Branches creates a branch, switches to a local or remote branch, and deletes one that is not checked out.",
+      step5:
+        "Remote keeps the URL and the credentials and runs Fetch, Pull and Push; a token stays in memory for this browser session and is refused through the public CORS proxy. History lists the last 50 commits, newest first.",
+      step6: "Open Changes to write the commit.",
+      step7:
+        "Stage the file in the list, type the message and check the author name and email — they are remembered in this browser. Commit then writes it, and the dialog reloads its state after every action.",
+    },
     workspace_upload: {
       title: "Upload files into a workspace",
       step1: "Open a workspace, pick the Files tab on the right and choose Add file; the browser asks for a file from this computer.",
       step2: "The uploaded file appears in the folder you are viewing.",
+    },
+    workspace_edit_file: {
+      title: "Edit a file in a workspace",
+      step1:
+        "The Files tab beside a chat lists everything a workspace stores. Files and folders in the workspace's own storage, a folder from this device, an Arcana and the SAIA filesystem all appear in the same tree.",
+      step2:
+        "Click a text or code file. It opens in the Preview tab, which stays read-only: source code and plain text appear with syntax highlighting, while Markdown, HTML and CSV are rendered.",
+      step3:
+        "Press Edit beside Preview to unlock typing. Preview and Edit share one editor, so the cursor position survives the switch. A read-only source shows a Read-only badge instead and offers no Edit toggle.",
+      step4:
+        "As soon as the text differs from the stored file, the dot beside the name and Revert appear. Revert throws the draft away and reloads the stored bytes; an unsaved draft survives switching to another file until the tab or the page is reloaded.",
+      step5:
+        "Save writes through the folder's own storage, and Ctrl/Cmd+S does the same. A failed write stays visible above the editor instead of losing the change.",
+    },
+    workspace_typst_preview: {
+      title: "Render a Typst file",
+      step1:
+        "Open the Files tab of a workspace that stores a Typst file (.typ or .typst) in its own storage, on this device or on the SAIA filesystem.",
+      step2:
+        "Click the Typst file. It opens in the Preview tab as source, and a Typst file additionally offers Render Typst beside the mode toggle.",
+      step3:
+        "Press Render Typst. The compiled document opens in a pane of its own beside the source — tree, source and document side by side — and follows the text as it changes, also while you edit. Show source swaps back to the code alone.",
+      step4:
+        "The document is compiled in the browser, so nothing is uploaded. Files it includes, imports or reads resolve relative to the open file, and a missing one is reported under the document instead of failing silently.",
+      step5:
+        "Zoom the document with −, the percentage and +; the percentage resets to 100 % and one step is 25 %. The same controls zoom a PDF preview. The content grows instead of being scaled, so the pane scrolls rather than clipping it.",
     },
     workspace_multiselect: {
       title: "Remove a file from a workspace",
@@ -797,6 +845,21 @@ export default {
       step3:
         "Click a persona to start a new chat with its title, model, and system prompt.",
     },
+    course_view: {
+      title: "Open a course",
+      step1:
+        "Click Chat with Persona in the sidebar to open the persona library.",
+      step2: "Choose the Courses folder on the left.",
+      step3:
+        "Click a course persona. The course page opens with the Learn and Review views.",
+    },
+    course_quiz_chat: {
+      title: "Practise inside the course chat",
+      step1:
+        "Click Ask for a quiz question in the course chat banner. The tutor answers with an interactive quiz question that you can answer right here.",
+      step2:
+        "Click Show a learning page in the banner. The tutor embeds one of the course's own learning pages in its reply, where you can read and interact with it without leaving the chat.",
+    },
     share_conversation: {
       title: "Share conversation settings",
       step1: "Open the conversation settings panel.",
@@ -943,14 +1006,18 @@ export default {
     brand_consent: {
       title: "Review your consents",
       step1: "Open your user settings.",
-      step2: "Choose the Advanced tab.",
+      step2: "Choose the Profile tab, then its Consents section.",
       step3:
         "Change the voluntary consents here; the terms of use and privacy links sit below the switches.",
     },
     feedback: {
       title: "Send feedback",
       step1:
-        "Use the feedback buttons under an assistant message when the feedback module is enabled.",
+        "Use the feedback buttons under an assistant message to rate an answer. A changed conversation is also sent to the feedback service for analysis while chat transcripts are on; a deployment that asks for chat-content consent collects it in Profile → Consents first.",
+      step2:
+        "Under Profile → Feedback you can switch answer ratings and chat transcripts on or off. Transcripts are sent as only the new messages, which the feedback service appends to the chat it already holds; switched off, a rating carries no chat text, only the thumbs value and your comment.",
+      step3:
+        "The same section lists everything this account sent, and deletes it again.",
     },
     speech_output: {
       title: "Read answers aloud",
@@ -1438,7 +1505,7 @@ export default {
       },
       data: {
         label: "Data",
-        title: "Data and privacy",
+        title: "Data",
         description:
           "Manage local data, download an encrypted backup, and keep your devices in step with encrypted server synchronization.",
       },
@@ -1448,6 +1515,37 @@ export default {
         label: "Profile sections",
         user: "User",
         institution: "Institution",
+        feedback: "Feedback",
+        consents: "Consents",
+      },
+      feedback: {
+        label: "Feedback sent from this account",
+        description:
+          "See the ratings, reports and conversations this account sent to the feedback service, and delete them.",
+        open: "View collected feedback",
+        modal_title: "Collected feedback",
+        modal_intro:
+          "Everything this account sent to the feedback service, newest first. Only your own submissions are listed.",
+        loading: "Loading feedback…",
+        load_failed: "The feedback could not be loaded.",
+        retry: "Try again",
+        empty: "This account has not sent any feedback yet.",
+        count: "{{count}} entries",
+        kind_report: "Report",
+        kind_rating: "Rating",
+        type_bug: "Bug",
+        type_feedback: "Feedback",
+        type_accessibility: "Accessibility",
+        type_other: "Other",
+        rating_up: "Thumbs up",
+        rating_down: "Thumbs down",
+        delete_all: "Delete all feedback",
+        delete_confirm:
+          "Delete all {{count}} entries? Ratings, reports and the conversations sent for analysis are removed permanently.",
+        delete_confirm_action: "Delete permanently",
+        deleting: "Deleting…",
+        deleted: "Deleted {{count}} entries.",
+        delete_failed: "The feedback could not be deleted: {{error}}",
       },
     },
     account: {
@@ -1466,6 +1564,8 @@ export default {
         modules_label: "Disabled modules",
         features_label: "Disabled features",
         external_label: "Blocked external communication",
+        locks_label: "Fixed settings",
+        ui_label: "Hidden controls",
         modules: {
           tools: "Tools",
           feedback: "Feedback",
@@ -1489,6 +1589,15 @@ export default {
           external_models: "External models",
           mcp: "MCP servers",
           external_references: "External references in rendered content",
+        },
+        locks: {
+          model: "Model choice",
+          tools: "GWDG Tools",
+          chat_settings: "Chat settings",
+        },
+        ui: {
+          model_selector: "Model name",
+          external_warning: "Data-safety warning",
         },
       },
     },
@@ -1524,7 +1633,9 @@ export default {
       },
     },
     monthly_usage: "Monthly Usage",
+    total_usage: "Total Usage",
     org_usage: "Organization Budget Usage",
+    org_total_usage: "Organization Total Usage",
     sidebar_usage: {
       label: "Show usage in sidebar",
       description: "Keep your current usage visible while chatting.",
@@ -1602,6 +1713,18 @@ export default {
           label: "Show message timestamps",
           description:
             "Display the date and time each message was sent below the message.",
+        },
+      },
+      feedback: {
+        label: "Send feedback to the operator",
+        description:
+          "Show thumbs up/down under each answer. Turning this off removes the rating buttons and stops chat transcripts as well.",
+        transcript: {
+          label: "Send chat transcripts",
+          description:
+            "Send the chat for analysis whenever it changes, as only the new messages, which the feedback service appends to the stored conversation. Turned off, ratings carry no chat text: only the thumbs value and your comment are sent.",
+          consent_required:
+            "Chat transcripts need the \"Contents of chats and documents\" consent. Grant it under Profile → Consents first.",
         },
       },
       submission: {
@@ -1963,6 +2086,112 @@ export default {
     startingChat: "Starting…",
     startError: "Could not load this persona. Please try again.",
   },
+  course: {
+    title: "Course",
+    badge: "Course",
+    open_course: "Open course",
+    open_named: "Open the course {{title}}",
+    banner_label: "Course chat",
+    loading: "Loading course…",
+    load_error: "The course could not be loaded.",
+    load_error_detail: "Details:",
+    not_a_course: "This persona is not a course.",
+    retry: "Retry",
+    chat_error: "The course chat could not be started.",
+    start_chat: "Start course chat",
+    starting_chat: "Starting…",
+    mode_label: "View",
+    mode_learn: "Learn",
+    mode_review: "Review",
+    tabs_label: "Course sections",
+    tab_skills: "Skills",
+    tab_quiz: "Quiz",
+    tab_lernseiten: "Learning pages",
+    tab_skills_review: "Skills (review)",
+    tab_quiz_review: "Quiz (review)",
+    stat_topics: "{{n}} topics",
+    stat_skills: "{{n}} skills",
+    stat_questions: "{{n}} questions",
+    stat_lernseiten: "{{n}} learning pages",
+    skills: {
+      search: "Search skills",
+      empty: "No skills found.",
+      questions: "{{n}} questions",
+      needs: "Needs: {{names}}",
+      lernseite: "Learning page",
+      open_lernseite: "Open learning page",
+      quiz: "Practise",
+      chat: "Ask",
+      chat_about: "Ask the course tutor about this skill",
+      chat_prompt:
+        "Explain the skill “{{name}}” from this course to me.\n\n{{description}}",
+    },
+    quiz: {
+      empty: "There are no questions for this filter.",
+      filter_label: "Skill:",
+      all_skills: "All skills",
+      draft: "Draft",
+      progress: "Question {{current}} of {{total}}",
+      question_label: "Answer",
+      sample_answer: "Sample answer",
+      open_note:
+        "Open questions are not graded automatically. Compare your answer with the sample answer.",
+      correct: "Correct.",
+      incorrect: "Not correct yet.",
+      explanation: "Explanation",
+      check: "Check",
+      show_solution: "Show solution",
+      reset: "Reset",
+      previous: "Previous",
+      next: "Next",
+      type_single: "Single answer",
+      type_multiple: "Multiple answers",
+      type_open: "Open question",
+    },
+    material_chat: {
+      hint: "The tutor can show a quiz question or a learning page from this course here in the chat.",
+    },
+    quiz_chat: {
+      button: "Ask for a quiz question",
+      prompt: "Please give me an example quiz question from this course to practise.",
+      block_error: "This quiz question could not be loaded.",
+      block_missing: "This question is no longer part of the course.",
+      block_loading: "Loading quiz question…",
+    },
+    page_chat: {
+      button: "Show a learning page",
+      prompt: "Please show me an example learning page from this course.",
+      block_loading: "Loading learning page…",
+      block_error: "This learning page could not be loaded.",
+      block_missing: "This learning page is no longer part of the course.",
+    },
+    lernseiten: {
+      title: "Learning pages",
+      description:
+        "Interactive explanations that build a skill step by step.",
+      empty: "This course has no learning pages yet.",
+      loading: "Loading learning page…",
+      load_error: "The learning page could not be loaded.",
+      belongs_to: "Belongs to: {{name}}",
+      unknown_skill: "No skill assigned",
+      close: "Close",
+      pick: "Pick a learning page above.",
+    },
+    review: {
+      description:
+        "The review view shows the solutions and the course coverage. It is meant for lecturers, not for practising.",
+      coverage: "Coverage",
+      skills_with_lernseite: "{{with}} of {{total}} skills have a learning page.",
+      questions_by_type:
+        "{{single}} single choice, {{multiple}} multiple choice, {{open}} open questions.",
+      drafts: "{{n}} questions are still marked as draft.",
+      no_explanations:
+        "No question has an explanation, so checking only shows correct/incorrect.",
+      missing: "This course has no review view yet.",
+      loading: "Loading review view…",
+      load_error: "The review view could not be loaded.",
+    },
+  },
   // Memory Modal
   memory: {
     userMemory: "User Memory",
@@ -2050,6 +2279,7 @@ export default {
   },
   model_selector: {
     change_model: "Change model",
+    locked: "The model is set by your institution",
     docs_hint_text: "Need help deciding which model fits best?",
     docs_hint_link: "Read the model overview.",
     scope_filter: "Filter models",
@@ -2867,6 +3097,16 @@ export default {
     downloading: "Saving files…",
     preview_too_large: "This file is too large to preview.",
     preview_unavailable: "No preview is available for this file type.",
+    mode_preview: "Preview",
+    mode_edit: "Edit",
+    render_typst: "Render Typst",
+    show_source: "Show source",
+    unsaved_changes: "Unsaved changes",
+    no_unsaved_changes: "All changes saved",
+    revert_changes: "Revert changes",
+    read_only_file: "This file is read-only.",
+    read_only_badge: "Read-only",
+    save_failed: "Could not save: {{message}}",
     remove_source: "Remove source",
     remove_source_confirm:
       "Remove this source from the workspace? Files themselves are not deleted.",
@@ -2904,6 +3144,115 @@ export default {
     transfer_conflict_many:
       "{{count}} items already exist at the destination.",
     transfer_multiple_sources: "several sources",
+    git: {
+      button: "Git",
+      button_hint: "Git actions for {{path}}",
+      button_unsupported: "Git needs a writable browser, device or SAIA filesystem folder.",
+      menu_title: "Git",
+      folder_label: "Folder",
+      reading_status: "Reading repository…",
+      unsupported_source:
+        "Git works in the workspace's own storage, a folder from this device and the SAIA filesystem.",
+      not_a_repository: "This folder is not a Git repository yet.",
+      changes: "Changes",
+      changes_hint: "Stage, discard and commit",
+      branches: "Branches",
+      branches_hint: "Create, switch and delete branches",
+      remote: "Remote",
+      remote_hint: "URL, credentials, fetch, pull and push",
+      history: "History",
+      history_hint: "Commits of this branch",
+      refresh: "Refresh",
+      refresh_hint: "Read the status again",
+      init: "Initialise repository",
+      init_hint: "Create a new .git folder here",
+      init_done: "Repository initialised.",
+      clone: "Clone repository",
+      clone_hint: "Copy an existing repository into this folder",
+      clone_action: "Clone",
+      clone_done: "Repository cloned.",
+      folder_scope:
+        "Git acts on the folder selected in the file manager, not on a single file.",
+      detached: "detached HEAD",
+      clean: "Nothing to commit, working tree clean.",
+      change_count_one: "{{count}} change",
+      change_count_other: "{{count}} changes",
+      working: "Working…",
+      staged_section_one: "Staged ({{count}})",
+      staged_section_other: "Staged ({{count}})",
+      unstaged_section_one: "Changes ({{count}})",
+      unstaged_section_other: "Changes ({{count}})",
+      stage: "Stage",
+      unstage: "Unstage",
+      stage_all: "Stage all",
+      unstage_all: "Unstage all",
+      nothing_staged: "Nothing is staged.",
+      nothing_unstaged: "No unstaged changes.",
+      discard: "Discard",
+      discard_confirm: "Discard the changes in “{{name}}”?",
+      discard_untracked_confirm:
+        "Delete the untracked file “{{name}}”? This cannot be undone.",
+      commit_message: "Commit message",
+      commit_message_placeholder: "Describe the change",
+      author_name: "Author name",
+      author_email: "Author email",
+      commit: "Commit {{count}}",
+      commit_done: "Committed.",
+      repository_url: "Repository URL",
+      branch_optional: "Branch (optional)",
+      shallow: "Shallow clone",
+      credentials_optional: "Credentials (optional)",
+      credentials_this_session: "Credentials for this session",
+      credentials_remembered:
+        "Credentials are kept in memory until you close the app.",
+      forget_credentials: "Forget",
+      credentials_memory_only:
+        "Credentials stay in memory for this session and are never stored.",
+      public_proxy_no_credentials:
+        "A public CORS proxy is configured, so credentials cannot be sent. Set gitCorsProxy to your own proxy to use a token.",
+      username: "Username",
+      token: "Token or password",
+      current_branch: "Current branch:",
+      local_branches: "Local branches",
+      remote_branches: "Remote branches",
+      no_branches: "No local branches yet.",
+      head: "current",
+      delete_branch: "Delete branch",
+      new_branch: "Create a branch",
+      create_branch: "Create",
+      checkout_new_branch: "Switch to it right away",
+      branch_created: "Created branch {{name}}.",
+      branch_checked_out: "Switched to {{name}}.",
+      branch_deleted: "Deleted branch {{name}}.",
+      remote_url: "Remote URL",
+      remote_saved: "Remote saved.",
+      no_remote: "Add a remote URL to fetch, pull or push.",
+      fetch: "Fetch",
+      pull: "Pull",
+      push: "Push",
+      fetch_done: "Fetched the remote.",
+      pull_done: "Pulled the remote.",
+      push_done: "Pushed the branch.",
+      commit_total_one: "{{count}} commit",
+      commit_total_other: "{{count}} commits",
+      history_empty: "This branch has no commits yet.",
+      no_message: "(no message)",
+      unknown_author: "Unknown author",
+      error: {
+        generic: "The Git operation failed.",
+        unsupported_provider: "This source does not support Git.",
+        read_only_provider: "This folder is read-only, so Git cannot write to it.",
+        not_a_repository: "This folder is already a Git repository.",
+        empty_folder: "Clone needs an empty folder.",
+        auth_required: "The remote rejected the credentials.",
+        proxy_credentials:
+          "Credentials are not sent through the public CORS proxy. Configure your own proxy first.",
+        empty_commit: "There is nothing staged to commit.",
+        provider_error: "The source reported an error.",
+        git_unavailable:
+          "The Git client cannot be loaded: this front-end build is missing its Git library. Reload after the deployment has been rebuilt.",
+      },
+    },
   },
 
   // Landing page
@@ -2960,6 +3309,9 @@ export default {
     pdf_original_hint: "This PDF hasn't been processed yet. Click \"Process\" to extract text content.",
     pdf_missing_title: "PDF content not available",
     pdf_missing_hint: "The original PDF file data is not available for preview",
+    zoom_in: "Zoom in",
+    zoom_out: "Zoom out",
+    zoom_reset: "Reset zoom to 100%",
     docx_failed: "Failed to display Word document",
     describe_image: "Describe image",
     describe_unavailable: "No vision model is available for this deployment",
@@ -2977,6 +3329,10 @@ export default {
     rendering: "Rendering Typst document...",
     render_error:
       "Failed to render Typst document. Showing source instead:",
+    missing_files:
+      "These referenced files could not be read: {{files}}",
+    files_truncated:
+      "Some referenced files were skipped because the document loads too many or too large files.",
   },
   latex: {
     download_failed: "Failed to download the LaTeX document.",

@@ -5,11 +5,17 @@ import fs from "fs";
 import path from "path";
 import { createRequire } from "module";
 import { servePrecompressed, staticAssetsBuild } from "./vite-plugins/staticAssets.js";
+import { assertInstalledDependencies } from "./vite-plugins/installedDeps.js";
 
 const require = createRequire(import.meta.url);
 const fasterLatexRoot = path.dirname(
   require.resolve("faster-latex/package.json")
 );
+
+// Reading the config happens before Vite empties the output directory, so a
+// dependency tree older than the lockfile stops the build here instead of
+// leaving a bundle whose dynamic imports the browser cannot resolve.
+assertInstalledDependencies(__dirname);
 
 const TIKZ_CONTENT_TYPES = {
   ".css": "text/css; charset=utf-8",
@@ -108,10 +114,12 @@ try {
       process.env["VITE_USERDATA_ENDPOINT"] = value;
       console.log("User data path:", value);
     } else if (key == "feedbackPath") {
-      // Where the footer's bug report form posts. Empty hides the entry point;
+      // Where the footer's bug report form posts. Empty hides the entry point.
       // `back` serves `/feedback` and forwards the body to `feedbackEndpoint`
-      // from back.json, so a deployment does not put a third-party URL (or its
-      // token) in the bundle.
+      // from back.json; a SAIA deployment points this at an app-visible path
+      // that its gateway forwards to the registry's `saia-feedback` tunnel,
+      // exactly like `saia-fs`. Either way a third-party URL (and its token)
+      // stays out of the bundle.
       process.env["VITE_FEEDBACK_ENDPOINT"] = String(value ?? "");
       console.log("Feedback path:", value || "none (bug report hidden)");
     } else if (key == "apiKey") {
@@ -206,6 +214,12 @@ try {
       // reads it, and the compression/static pipeline does not touch it.
       process.env["VITE_E2EE_KEY_URL"] = value;
       console.log("E2EE key URL:", value);
+    } else if (key == "gitCorsProxy") {
+      // The workspace's Git clone/fetch needs a CORS proxy for every remote that
+      // does not answer the preflight itself. Empty disables it and makes Git
+      // talk to the remote directly; absent uses isomorphic-git's public one.
+      process.env["VITE_GIT_CORS_PROXY"] = String(value ?? "");
+      console.log("Git CORS proxy:", value ? value : "none");
     } else if (key == "announcement") {
       process.env["VITE_ANNOUNCEMENT"] = value;
       console.log("Announcement:", value);

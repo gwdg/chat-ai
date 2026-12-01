@@ -84,9 +84,14 @@ export default {
     upgrade_chat_ai: "Chat AI aktualisieren",
   },
   feedback:{
-    thumbsup:"The response is good.",
-    thumbsdown: "The response is not so good.",
-    send: "Send a detailed feedback describing your observation."
+    thumbsup:"Die Antwort ist gut.",
+    thumbsdown: "Die Antwort ist nicht so gut.",
+    send: "Ausführliches Feedback zu Ihrer Beobachtung senden.",
+    data_notice: "Ihre Bewertung und dieser Chat werden zur Auswertung an den Server gesendet.",
+    comment_placeholder: "Beschreiben Sie, was falsch war oder geholfen hat…",
+    save_and_send: "Speichern und senden",
+    send_failed: "Das Feedback konnte nicht gesendet werden: {{error}}",
+    unknown_error: "unbekannter Fehler"
   },
   // Sidebar
   sidebar: {
@@ -343,6 +348,7 @@ export default {
     setting_on: "an",
     setting_off: "aus",
     setting_device_default: "Gerätestandard",
+    setting_deployment_default: "Bereitstellungsstandard",
     unsorted_topic: "Nicht zugeordnet",
     error: "Antwort fehlgeschlagen. Bitte versuchen Sie es erneut.",
     no_model: "Kein Standardmodell konfiguriert.",
@@ -504,10 +510,52 @@ export default {
       title: "Git-Repository importieren",
       step1: "Öffnen Sie „Arbeitsbereich erstellen“, wählen Sie links „Git-Repository“, den lokalen Agenten für den Klon und drücken Sie dann „Erstellen“.",
     },
+    workspace_git: {
+      title: "Dateien mit Git versionieren",
+      step1:
+        "Git lebt im Dateimanager: Öffnen Sie den Reiter Dateien eines Arbeitsbereichs (oder eines damit verknüpften Chats) und klicken Sie den Ordner an, in dem das Repository liegen soll. Ohne Auswahl wirkt die Git-Schaltfläche auf die Wurzel des Arbeitsbereichs. Der eigene Speicher des Arbeitsbereichs, ein Ordner von diesem Gerät und das SAIA-Dateisystem können ein Repository enthalten; schreibgeschützte Quellen und Einhängepunkte nicht.",
+      step2:
+        "Klicken Sie in der Dateileiste auf Git. Es öffnet einen Dialog statt eines Aufklappmenüs, damit die Dateiliste nichts abschneidet.",
+      step3:
+        "Das Menü nennt den Ordner und liest seinen Zustand: den aktuellen Branch und die Zahl geänderter Dateien. Ist der Ordner noch kein Repository, bietet es stattdessen an, eines zu initialisieren oder ein öffentliches Repository in den leeren Ordner zu klonen. Aktualisieren liest den Zustand neu.",
+      step4:
+        "Änderungen stagt, entstagt und verwirft Dateien und schreibt den Commit. Branches legt einen Branch an, wechselt auf einen lokalen oder entfernten Branch und löscht einen, der nicht ausgecheckt ist.",
+      step5:
+        "Remote hält URL und Zugangsdaten und führt Fetch, Pull und Push aus; ein Token bleibt für diese Browsersitzung im Speicher und wird über den öffentlichen CORS-Proxy abgelehnt. Verlauf listet die letzten 50 Commits, den neuesten zuerst.",
+      step6: "Öffnen Sie Änderungen, um den Commit zu schreiben.",
+      step7:
+        "Stagen Sie die Datei in der Liste, tippen Sie die Nachricht und prüfen Sie Name und E-Mail des Autors — beides merkt sich dieser Browser. Commit schreibt ihn, und der Dialog liest seinen Zustand nach jeder Aktion neu.",
+    },
     workspace_upload: {
       title: "Dateien in einen Arbeitsbereich hochladen",
       step1: "Öffnen Sie einen Arbeitsbereich, wählen Sie rechts den Reiter Dateien und dort Datei hinzufügen; der Browser fragt nach einer Datei von diesem Computer.",
       step2: "Die hochgeladene Datei erscheint in dem Ordner, den Sie gerade ansehen.",
+    },
+    workspace_edit_file: {
+      title: "Eine Datei in einem Arbeitsbereich bearbeiten",
+      step1:
+        "Der Reiter Dateien neben einem Chat listet alles, was ein Arbeitsbereich speichert. Dateien und Ordner im eigenen Speicher des Arbeitsbereichs, ein Ordner von diesem Gerät, eine Arcana und das SAIA-Dateisystem erscheinen im selben Baum.",
+      step2:
+        "Klicken Sie eine Text- oder Codedatei an. Sie öffnet sich im Reiter Vorschau, der schreibgeschützt bleibt: Quellcode und reiner Text erscheinen mit Syntaxhervorhebung, Markdown, HTML und CSV werden gerendert.",
+      step3:
+        "Drücken Sie neben Vorschau auf Bearbeiten, um das Tippen freizugeben. Vorschau und Bearbeiten teilen sich einen Editor, die Cursorposition bleibt beim Wechsel erhalten. Eine schreibgeschützte Quelle zeigt stattdessen die Marke „Schreibgeschützt“ und keinen Bearbeiten-Schalter.",
+      step4:
+        "Sobald sich der Text von der gespeicherten Datei unterscheidet, erscheinen der Punkt neben dem Namen und „Änderungen verwerfen“. Verwerfen wirft den Entwurf weg und lädt die gespeicherten Bytes neu; ein ungespeicherter Entwurf bleibt beim Wechsel zu einer anderen Datei erhalten, bis der Tab oder die Seite neu geladen wird.",
+      step5:
+        "Speichern schreibt über den Speicher des Ordners selbst, Strg/Cmd+S ebenso. Ein fehlgeschlagenes Schreiben bleibt über dem Editor sichtbar, statt die Änderung zu verlieren.",
+    },
+    workspace_typst_preview: {
+      title: "Eine Typst-Datei rendern",
+      step1:
+        "Öffnen Sie den Reiter Dateien eines Arbeitsbereichs, der eine Typst-Datei (.typ oder .typst) im eigenen Speicher, auf diesem Gerät oder im SAIA-Dateisystem enthält.",
+      step2:
+        "Klicken Sie die Typst-Datei an. Sie öffnet sich im Reiter Vorschau als Quelltext, und eine Typst-Datei bietet zusätzlich „Typst rendern“ neben dem Modusschalter an.",
+      step3:
+        "Drücken Sie „Typst rendern“. Das kompilierte Dokument öffnet sich in einem eigenen Bereich neben dem Quelltext — Baum, Quelltext und Dokument nebeneinander — und folgt dem Text, während er sich ändert, auch beim Bearbeiten. „Quelltext anzeigen“ wechselt zurück zum reinen Code.",
+      step4:
+        "Das Dokument wird im Browser kompiliert, nichts wird hochgeladen. Dateien, die es einbindet, importiert oder liest, werden relativ zur geöffneten Datei aufgelöst; eine fehlende wird unter dem Dokument gemeldet, statt stillschweigend zu scheitern.",
+      step5:
+        "Zoomen Sie das Dokument mit −, der Prozentangabe und +; die Prozentangabe setzt auf 100 % zurück, eine Stufe sind 25 %. Dieselben Schaltflächen zoomen eine PDF-Vorschau. Der Inhalt wächst, statt skaliert zu werden, damit der Bereich scrollt und nichts abschneidet.",
     },
     workspace_multiselect: {
       title: "Eine Datei aus einem Arbeitsbereich entfernen",
@@ -812,6 +860,22 @@ export default {
       step3:
         "Klicken Sie auf eine Persona, um einen neuen Chat mit Titel, Modell und Systemprompt zu starten.",
     },
+    course_view: {
+      title: "Einen Kurs öffnen",
+      step1:
+        "Klicken Sie in der Seitenleiste auf „Mit Persona chatten“, um die Persona-Bibliothek zu öffnen.",
+      step2:
+        "Wählen Sie links den Ordner „Courses“ (Kurse).",
+      step3:
+        "Klicken Sie auf eine Kurs-Persona. Die Kursseite öffnet sich mit den Ansichten Lernen und Prüfen.",
+    },
+    course_quiz_chat: {
+      title: "Im Kurs-Chat üben",
+      step1:
+        "Klicken Sie im Kurs-Chat-Banner auf „Nach einer Quizfrage fragen“. Der Tutor antwortet mit einer interaktiven Quizfrage, die Sie direkt hier beantworten können.",
+      step2:
+        "Klicken Sie im Banner auf „Lernseite anzeigen“. Der Tutor bettet eine Lernseite des Kurses direkt in seine Antwort ein, wo Sie sie lesen und bedienen können.",
+    },
     share_conversation: {
       title: "Unterhaltungseinstellungen teilen",
       step1: "Öffnen Sie die Unterhaltungseinstellungen.",
@@ -959,14 +1023,18 @@ export default {
     brand_consent: {
       title: "Einwilligungen prüfen",
       step1: "Öffnen Sie Ihre Benutzereinstellungen.",
-      step2: "Wählen Sie den Reiter Erweitert.",
+      step2: "Wählen Sie den Reiter Profil und dort den Bereich Einwilligungen.",
       step3:
         "Ändern Sie hier die freiwilligen Einwilligungen; die Links zu Nutzungsbedingungen und Datenschutz stehen unter den Schaltern.",
     },
     feedback: {
       title: "Feedback senden",
       step1:
-        "Verwenden Sie die Feedback-Schaltflächen unter einer Assistenten-Nachricht, wenn das Feedback-Modul aktiviert ist.",
+        "Bewerten Sie eine Antwort mit den Feedback-Schaltflächen unter einer Assistenten-Nachricht. Ein geänderter Chat wird bei aktivierten Chatverläufen zusätzlich zur Auswertung an den Feedback-Dienst gesendet; verlangt der Betrieb eine Einwilligung zur Chat-Auswertung, erteilen Sie sie zuerst unter Profil → Einwilligungen.",
+      step2:
+        "Unter Profil → Feedback können Sie Antwort-Bewertungen und Chatverläufe ein- oder ausschalten. Chatverläufe werden als nur die neuen Nachrichten gesendet, die der Feedback-Dienst an den bereits gespeicherten Chat anhängt; ausgeschaltet übertragen Bewertungen keinen Chattext, nur den Daumenwert und Ihren Kommentar.",
+      step3:
+        "Derselbe Bereich listet alles, was dieses Konto gesendet hat, und löscht es wieder.",
     },
     speech_output: {
       title: "Antworten vorlesen lassen",
@@ -1455,7 +1523,7 @@ export default {
       },
       data: {
         label: "Daten",
-        title: "Daten und Datenschutz",
+        title: "Daten",
         description:
           "Verwalten Sie lokale Daten, laden Sie eine verschlüsselte Sicherung herunter und halten Sie Ihre Geräte mit verschlüsselter Serversynchronisierung aktuell.",
       },
@@ -1465,6 +1533,37 @@ export default {
         label: "Profilbereiche",
         user: "Benutzer",
         institution: "Einrichtung",
+        feedback: "Feedback",
+        consents: "Einwilligungen",
+      },
+      feedback: {
+        label: "Feedback dieses Kontos",
+        description:
+          "Sehen Sie die Bewertungen, Berichte und Chats, die dieses Konto an den Feedback-Dienst gesendet hat, und löschen Sie sie.",
+        open: "Gesammeltes Feedback ansehen",
+        modal_title: "Gesammeltes Feedback",
+        modal_intro:
+          "Alles, was dieses Konto an den Feedback-Dienst gesendet hat, neueste zuerst. Es werden nur Ihre eigenen Einsendungen aufgelistet.",
+        loading: "Feedback wird geladen…",
+        load_failed: "Das Feedback konnte nicht geladen werden.",
+        retry: "Erneut versuchen",
+        empty: "Dieses Konto hat noch kein Feedback gesendet.",
+        count: "{{count}} Einträge",
+        kind_report: "Bericht",
+        kind_rating: "Bewertung",
+        type_bug: "Fehler",
+        type_feedback: "Rückmeldung",
+        type_accessibility: "Barrierefreiheit",
+        type_other: "Sonstiges",
+        rating_up: "Daumen hoch",
+        rating_down: "Daumen runter",
+        delete_all: "Alles Feedback löschen",
+        delete_confirm:
+          "Alle {{count}} Einträge löschen? Bewertungen, Berichte und die zur Auswertung gesendeten Chats werden dauerhaft entfernt.",
+        delete_confirm_action: "Dauerhaft löschen",
+        deleting: "Wird gelöscht…",
+        deleted: "{{count}} Einträge gelöscht.",
+        delete_failed: "Das Feedback konnte nicht gelöscht werden: {{error}}",
       },
     },
     account: {
@@ -1483,6 +1582,8 @@ export default {
         modules_label: "Deaktivierte Module",
         features_label: "Deaktivierte Funktionen",
         external_label: "Blockierte externe Kommunikation",
+        locks_label: "Fest vorgegebene Einstellungen",
+        ui_label: "Ausgeblendete Bedienelemente",
         modules: {
           tools: "Werkzeuge",
           feedback: "Feedback",
@@ -1506,6 +1607,15 @@ export default {
           external_models: "Externe Modelle",
           mcp: "MCP-Server",
           external_references: "Externe Verweise in gerenderten Inhalten",
+        },
+        locks: {
+          model: "Modellauswahl",
+          tools: "GWDG-Werkzeuge",
+          chat_settings: "Chat-Einstellungen",
+        },
+        ui: {
+          model_selector: "Modellname",
+          external_warning: "Datenschutz-Hinweis",
         },
       },
     },
@@ -1541,7 +1651,9 @@ export default {
       },
     },
     monthly_usage: "Monatliche Nutzung",
+    total_usage: "Gesamtnutzung",
     org_usage: "Nutzung des Organisationsbudgets",
+    org_total_usage: "Gesamtnutzung der Organisation",
     sidebar_usage: {
       label: "Nutzung in der Seitenleiste anzeigen",
       description:
@@ -1623,6 +1735,18 @@ export default {
           label: "Zeitstempel für Nachrichten anzeigen",
           description:
             "Zeigt Datum und Uhrzeit unter jeder Nachricht an, zu der sie gesendet wurde.",
+        },
+      },
+      feedback: {
+        label: "Feedback an den Betrieb senden",
+        description:
+          "Zeigt unter jeder Antwort Daumen hoch/runter. Wenn Sie dies ausschalten, verschwinden die Bewertungsschaltflächen und es werden auch keine Chatverläufe mehr gesendet.",
+        transcript: {
+          label: "Chatverläufe senden",
+          description:
+            "Sendet den Chat bei jeder Änderung zur Auswertung, und zwar nur die neuen Nachrichten, die der Feedback-Dienst an den gespeicherten Chat anhängt. Ausgeschaltet übertragen Bewertungen keinen Chattext, nur den Daumenwert und Ihren Kommentar.",
+          consent_required:
+            "Chatverläufe setzen die Einwilligung „Inhalte von Chats und Dokumenten“ voraus. Erteilen Sie sie zuerst unter Profil → Einwilligungen.",
         },
       },
       submission: {
@@ -1984,6 +2108,112 @@ export default {
     startingChat: "Wird gestartet…",
     startError: "Diese Persona konnte nicht geladen werden. Bitte versuchen Sie es erneut.",
   },
+  course: {
+    title: "Kurs",
+    badge: "Kurs",
+    open_course: "Kurs öffnen",
+    open_named: "Kurs {{title}} öffnen",
+    banner_label: "Kurs-Chat",
+    loading: "Kurs wird geladen…",
+    load_error: "Der Kurs konnte nicht geladen werden.",
+    load_error_detail: "Details:",
+    not_a_course: "Diese Persona ist kein Kurs.",
+    retry: "Erneut versuchen",
+    chat_error: "Der Kurs-Chat konnte nicht gestartet werden.",
+    start_chat: "Kurs-Chat starten",
+    starting_chat: "Wird gestartet…",
+    mode_label: "Ansicht",
+    mode_learn: "Lernen",
+    mode_review: "Prüfen",
+    tabs_label: "Kursbereiche",
+    tab_skills: "Skills",
+    tab_quiz: "Quiz",
+    tab_lernseiten: "Lernseiten",
+    tab_skills_review: "Skills (Prüfansicht)",
+    tab_quiz_review: "Quiz (Prüfansicht)",
+    stat_topics: "{{n}} Themen",
+    stat_skills: "{{n}} Skills",
+    stat_questions: "{{n}} Fragen",
+    stat_lernseiten: "{{n}} Lernseiten",
+    skills: {
+      search: "Skills durchsuchen",
+      empty: "Keine Skills gefunden.",
+      questions: "{{n}} Fragen",
+      needs: "Braucht: {{names}}",
+      lernseite: "Lernseite",
+      open_lernseite: "Lernseite öffnen",
+      quiz: "Üben",
+      chat: "Fragen",
+      chat_about: "Den Kurs-Tutor zu diesem Skill fragen",
+      chat_prompt:
+        "Erkläre mir den Skill „{{name}}“ aus diesem Kurs.\n\n{{description}}",
+    },
+    quiz: {
+      empty: "Für diesen Filter sind keine Fragen vorhanden.",
+      filter_label: "Skill:",
+      all_skills: "Alle Skills",
+      draft: "Entwurf",
+      progress: "Frage {{current}} von {{total}}",
+      question_label: "Antwort",
+      sample_answer: "Musterantwort",
+      open_note:
+        "Offene Fragen werden nicht automatisch bewertet. Vergleichen Sie Ihre Antwort mit der Musterantwort.",
+      correct: "Richtig.",
+      incorrect: "Noch nicht richtig.",
+      explanation: "Erklärung",
+      check: "Prüfen",
+      show_solution: "Lösung zeigen",
+      reset: "Zurücksetzen",
+      previous: "Zurück",
+      next: "Weiter",
+      type_single: "Eine Antwort",
+      type_multiple: "Mehrere Antworten",
+      type_open: "Offene Frage",
+    },
+    material_chat: {
+      hint: "Der Tutor kann dir hier im Chat eine Quizfrage oder eine Lernseite aus diesem Kurs zeigen.",
+    },
+    quiz_chat: {
+      button: "Nach einer Quizfrage fragen",
+      prompt: "Gib mir bitte eine Beispiel-Quizfrage aus diesem Kurs zum Üben.",
+      block_error: "Diese Quizfrage konnte nicht geladen werden.",
+      block_missing: "Diese Frage gehört nicht mehr zum Kurs.",
+      block_loading: "Quizfrage wird geladen…",
+    },
+    page_chat: {
+      button: "Lernseite anzeigen",
+      prompt: "Zeig mir bitte eine Beispiel-Lernseite aus diesem Kurs.",
+      block_loading: "Lernseite wird geladen…",
+      block_error: "Diese Lernseite konnte nicht geladen werden.",
+      block_missing: "Diese Lernseite gehört nicht mehr zum Kurs.",
+    },
+    lernseiten: {
+      title: "Lernseiten",
+      description:
+        "Interaktive Erklärungen, die einen Skill Schritt für Schritt aufbauen.",
+      empty: "Für diesen Kurs sind noch keine Lernseiten hinterlegt.",
+      loading: "Lernseite wird geladen…",
+      load_error: "Die Lernseite konnte nicht geladen werden.",
+      belongs_to: "Gehört zu: {{name}}",
+      unknown_skill: "Kein Skill zugeordnet",
+      close: "Schließen",
+      pick: "Wählen Sie oben eine Lernseite aus.",
+    },
+    review: {
+      description:
+        "Die Prüfansicht zeigt die Lösungen und die Abdeckung des Kurses. Sie ist für Lehrende gedacht, nicht zum Üben.",
+      coverage: "Abdeckung",
+      skills_with_lernseite: "{{with}} von {{total}} Skills haben eine Lernseite.",
+      questions_by_type:
+        "{{single}} Einzelwahl, {{multiple}} Mehrfachwahl, {{open}} offene Fragen.",
+      drafts: "{{n}} Fragen sind noch als Entwurf markiert.",
+      no_explanations:
+        "Keine Frage hat eine Erklärung; nach dem Prüfen erscheint nur richtig/falsch.",
+      missing: "Für diesen Kurs ist keine Prüfansicht hinterlegt.",
+      loading: "Prüfansicht wird geladen…",
+      load_error: "Die Prüfansicht konnte nicht geladen werden.",
+    },
+  },
   // Memory Modal
   memory: {
     userMemory: "Erinnerungen",
@@ -2070,6 +2300,7 @@ export default {
   },
   model_selector: {
     change_model: "Modell wechseln",
+    locked: "Das Modell wird von Ihrer Einrichtung vorgegeben",
     docs_hint_text: "Unsicher, welches Modell Sie wählen sollen?",
     docs_hint_link: "Lesen Sie die Modellübersicht.",
     scope_filter: "Modelle filtern",
@@ -2897,6 +3128,16 @@ export default {
     downloading: "Dateien werden gespeichert…",
     preview_too_large: "Diese Datei ist zu groß für die Vorschau.",
     preview_unavailable: "Für diesen Dateityp gibt es keine Vorschau.",
+    mode_preview: "Vorschau",
+    mode_edit: "Bearbeiten",
+    render_typst: "Typst rendern",
+    show_source: "Quelltext anzeigen",
+    unsaved_changes: "Ungespeicherte Änderungen",
+    no_unsaved_changes: "Alle Änderungen gespeichert",
+    revert_changes: "Änderungen verwerfen",
+    read_only_file: "Diese Datei ist schreibgeschützt.",
+    read_only_badge: "Schreibgeschützt",
+    save_failed: "Speichern fehlgeschlagen: {{message}}",
     remove_source: "Quelle entfernen",
     remove_source_confirm:
       "Diese Quelle aus dem Arbeitsbereich entfernen? Die Dateien selbst werden nicht gelöscht.",
@@ -2935,6 +3176,117 @@ export default {
     transfer_conflict_many:
       "{{count}} Elemente existieren am Ziel bereits.",
     transfer_multiple_sources: "mehreren Quellen",
+    git: {
+      button: "Git",
+      button_hint: "Git-Aktionen für {{path}}",
+      button_unsupported:
+        "Git braucht einen beschreibbaren Ordner im Browser, auf diesem Gerät oder im SAIA-Dateisystem.",
+      menu_title: "Git",
+      folder_label: "Ordner",
+      reading_status: "Repository wird gelesen…",
+      unsupported_source:
+        "Git funktioniert im eigenen Speicher des Workspace, in einem Ordner dieses Geräts und im SAIA-Dateisystem.",
+      not_a_repository: "Dieser Ordner ist noch kein Git-Repository.",
+      changes: "Änderungen",
+      changes_hint: "Stagen, verwerfen und committen",
+      branches: "Branches",
+      branches_hint: "Branches anlegen, wechseln und löschen",
+      remote: "Remote",
+      remote_hint: "URL, Zugangsdaten, Fetch, Pull und Push",
+      history: "Verlauf",
+      history_hint: "Commits dieses Branches",
+      refresh: "Aktualisieren",
+      refresh_hint: "Status neu lesen",
+      init: "Repository initialisieren",
+      init_hint: "Hier einen neuen .git-Ordner anlegen",
+      init_done: "Repository initialisiert.",
+      clone: "Repository klonen",
+      clone_hint: "Ein vorhandenes Repository in diesen Ordner kopieren",
+      clone_action: "Klonen",
+      clone_done: "Repository geklont.",
+      folder_scope:
+        "Git wirkt auf den im Dateimanager ausgewählten Ordner, nicht auf eine einzelne Datei.",
+      detached: "losgelöster HEAD",
+      clean: "Nichts zu committen, Arbeitsbaum ist sauber.",
+      change_count_one: "{{count}} Änderung",
+      change_count_other: "{{count}} Änderungen",
+      working: "Arbeitet…",
+      staged_section_one: "Gestagt ({{count}})",
+      staged_section_other: "Gestagt ({{count}})",
+      unstaged_section_one: "Änderungen ({{count}})",
+      unstaged_section_other: "Änderungen ({{count}})",
+      stage: "Stagen",
+      unstage: "Unstagen",
+      stage_all: "Alle stagen",
+      unstage_all: "Alle unstagen",
+      nothing_staged: "Nichts gestagt.",
+      nothing_unstaged: "Keine ungestagten Änderungen.",
+      discard: "Verwerfen",
+      discard_confirm: "Die Änderungen in „{{name}}“ verwerfen?",
+      discard_untracked_confirm:
+        "Die unversionierte Datei „{{name}}“ löschen? Das lässt sich nicht rückgängig machen.",
+      commit_message: "Commit-Nachricht",
+      commit_message_placeholder: "Die Änderung beschreiben",
+      author_name: "Name des Autors",
+      author_email: "E-Mail des Autors",
+      commit: "{{count}} committen",
+      commit_done: "Committet.",
+      repository_url: "Repository-URL",
+      branch_optional: "Branch (optional)",
+      shallow: "Flacher Klon",
+      credentials_optional: "Zugangsdaten (optional)",
+      credentials_this_session: "Zugangsdaten für diese Sitzung",
+      credentials_remembered:
+        "Zugangsdaten bleiben im Speicher, bis du die App schließt.",
+      forget_credentials: "Vergessen",
+      credentials_memory_only:
+        "Zugangsdaten bleiben nur für diese Sitzung im Speicher und werden nie gespeichert.",
+      public_proxy_no_credentials:
+        "Es ist ein öffentlicher CORS-Proxy eingestellt, daher können keine Zugangsdaten gesendet werden. Setze gitCorsProxy auf einen eigenen Proxy, um ein Token zu verwenden.",
+      username: "Benutzername",
+      token: "Token oder Passwort",
+      current_branch: "Aktueller Branch:",
+      local_branches: "Lokale Branches",
+      remote_branches: "Remote-Branches",
+      no_branches: "Noch keine lokalen Branches.",
+      head: "aktuell",
+      delete_branch: "Branch löschen",
+      new_branch: "Branch anlegen",
+      create_branch: "Anlegen",
+      checkout_new_branch: "Direkt dorthin wechseln",
+      branch_created: "Branch {{name}} angelegt.",
+      branch_checked_out: "Zu {{name}} gewechselt.",
+      branch_deleted: "Branch {{name}} gelöscht.",
+      remote_url: "Remote-URL",
+      remote_saved: "Remote gespeichert.",
+      no_remote: "Lege eine Remote-URL an, um Fetch, Pull oder Push zu nutzen.",
+      fetch: "Fetch",
+      pull: "Pull",
+      push: "Push",
+      fetch_done: "Remote abgerufen.",
+      pull_done: "Remote gepullt.",
+      push_done: "Branch gepusht.",
+      commit_total_one: "{{count}} Commit",
+      commit_total_other: "{{count}} Commits",
+      history_empty: "Dieser Branch hat noch keine Commits.",
+      no_message: "(keine Nachricht)",
+      unknown_author: "Unbekannter Autor",
+      error: {
+        generic: "Die Git-Operation ist fehlgeschlagen.",
+        unsupported_provider: "Diese Quelle unterstützt kein Git.",
+        read_only_provider:
+          "Dieser Ordner ist schreibgeschützt, Git kann nicht hineinschreiben.",
+        not_a_repository: "Dieser Ordner ist bereits ein Git-Repository.",
+        empty_folder: "Klonen braucht einen leeren Ordner.",
+        auth_required: "Das Remote hat die Zugangsdaten abgelehnt.",
+        proxy_credentials:
+          "Zugangsdaten werden nicht über den öffentlichen CORS-Proxy gesendet. Richte zuerst einen eigenen Proxy ein.",
+        empty_commit: "Es ist nichts gestagt, was committet werden könnte.",
+        provider_error: "Die Quelle hat einen Fehler gemeldet.",
+        git_unavailable:
+          "Der Git-Client lässt sich nicht laden: In diesem Frontend-Build fehlt die Git-Bibliothek. Nach dem Neubau der Bereitstellung neu laden.",
+      },
+    },
   },
 
   // Landing page
@@ -2992,6 +3344,9 @@ export default {
     pdf_original_hint: "Dieses PDF wurde noch nicht verarbeitet. Klicken Sie auf \"Verarbeiten\", um den Text zu extrahieren.",
     pdf_missing_title: "PDF-Inhalt nicht verfügbar",
     pdf_missing_hint: "Die Daten des Original-PDFs sind für die Vorschau nicht verfügbar",
+    zoom_in: "Vergrößern",
+    zoom_out: "Verkleinern",
+    zoom_reset: "Zoom auf 100 % zurücksetzen",
     docx_failed: "Word-Dokument konnte nicht angezeigt werden",
     describe_image: "Bild beschreiben",
     describe_unavailable:
@@ -3010,6 +3365,10 @@ export default {
     rendering: "Typst-Dokument wird gerendert...",
     render_error:
       "Typst-Dokument konnte nicht gerendert werden. Quelle wird stattdessen angezeigt:",
+    missing_files:
+      "Diese referenzierten Dateien konnten nicht gelesen werden: {{files}}",
+    files_truncated:
+      "Einige referenzierte Dateien wurden übersprungen, weil das Dokument zu viele oder zu große Dateien lädt.",
   },
   latex: {
     download_failed: "Das LaTeX-Dokument konnte nicht heruntergeladen werden.",

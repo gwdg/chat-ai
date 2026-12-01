@@ -68,6 +68,38 @@ describe("brand lookup", () => {
     expect(getBrandProfile("chat-ai")?.pages).toBeUndefined();
   });
 
+  it("keeps the Chat AI docs link in both languages", () => {
+    const docs = getBrandProfile("chat-ai")?.links?.docs;
+    expect(localizeBrandValue(docs, "de")).toBe(
+      "https://docs.ai.gwdg.de/user/ai-services/chat-ai/index.html",
+    );
+    expect(localizeBrandValue(docs, "en-GB")).toBe(
+      "https://docs.ai.gwdg.de/en/user/ai-services/chat-ai/index.html",
+    );
+  });
+
+  it("keeps the Chat AI legal and model links in both languages", () => {
+    const links = getBrandProfile("chat-ai")?.links;
+    expect(localizeBrandValue(links.privacy, "de")).toBe(
+      "https://docs.ai.gwdg.de/user/ai-services/chat-ai/features/data-and-privacy/index.html",
+    );
+    expect(localizeBrandValue(links.privacy, "en")).toBe(
+      "https://docs.ai.gwdg.de/en/user/ai-services/chat-ai/features/data-and-privacy/index.html",
+    );
+    expect(localizeBrandValue(links.terms, "de")).toBe(
+      "https://docs.ai.gwdg.de/user/terms-and-conditions/index.html",
+    );
+    expect(localizeBrandValue(links.terms, "en-GB")).toBe(
+      "https://docs.ai.gwdg.de/en/user/terms-and-conditions/index.html",
+    );
+    expect(localizeBrandValue(links.models, "de")).toBe(
+      "https://docs.ai.gwdg.de/user/ai-services/chat-ai/models/index.html",
+    );
+    expect(localizeBrandValue(links.models, "en")).toBe(
+      "https://docs.ai.gwdg.de/en/user/ai-services/chat-ai/models/index.html",
+    );
+  });
+
   it("matches the UGOE brand case-insensitively and by alias", () => {
     expect(matchBrandId("UGOE")).toBe("ugoe");
     expect(matchBrandId("ugoe")).toBe("ugoe");

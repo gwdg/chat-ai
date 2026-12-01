@@ -1,5 +1,6 @@
 import { useTranslation } from "react-i18next";
 import UsageProgressBar from "./UsageProgressBar";
+import TotalUsageBar from "./TotalUsageBar";
 
 export default function OrgLimitsDisplay({ limits, variant = "profile" }) {
   const { t } = useTranslation();
@@ -33,13 +34,20 @@ export default function OrgLimitsDisplay({ limits, variant = "profile" }) {
         ? `€${usageFormatted} / €${limitFormatted}`
         : `€${usageFormatted}`;
       return (
-        <UsageProgressBar
-          label={label}
-          value={value}
-          percent={progressPercent}
-          variant={variant}
-          ariaLabel={label}
-        />
+        <>
+          <UsageProgressBar
+            label={label}
+            value={value}
+            percent={progressPercent}
+            variant={variant}
+            ariaLabel={label}
+          />
+          <TotalUsageBar
+            entry={orgLimits}
+            label={t("user_settings.org_total_usage")}
+            variant={variant}
+          />
+        </>
       );
   } else if (
     (orgLimits?.monthly_usage_percent !== null && orgLimits?.monthly_usage_percent !== undefined)
@@ -51,13 +59,20 @@ export default function OrgLimitsDisplay({ limits, variant = "profile" }) {
     const label = t("user_settings.org_usage");
 
     return (
-      <UsageProgressBar
-        label={label}
-        value={`${monthlyPercent.toFixed(2)}%`}
-        percent={monthlyPercent}
-        variant={variant}
-        ariaLabel={label}
-      />
+      <>
+        <UsageProgressBar
+          label={label}
+          value={`${monthlyPercent.toFixed(2)}%`}
+          percent={monthlyPercent}
+          variant={variant}
+          ariaLabel={label}
+        />
+        <TotalUsageBar
+          entry={orgLimits}
+          label={t("user_settings.org_total_usage")}
+          variant={variant}
+        />
+      </>
     );
   }
   return null;

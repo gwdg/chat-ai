@@ -128,8 +128,9 @@ lint in your verification loop until that is fixed, and don't report it as passi
 `src/test/setup.js`). Put tests next to the code as `*.test.js|jsx|ts|tsx`. `back` has no suite
 either (`npm test` is still `exit 1`), only standalone files run with `node --test`: `test-bridge.mjs`
 (the bridge host protocol), `test-bridge-direct.mjs` (a direct agent end to end, with an opt-in live
-leg — `npm run test:bridge` / `test:bridge-direct`), `test-bridge-resources.mjs` (MCP resources) and
-`test-remote-files.mjs`. `.github/` contains only issue templates, so there is no
+leg — `npm run test:bridge` / `test:bridge-direct`), `test-bridge-resources.mjs` (MCP resources),
+`test-remote-files.mjs` and `test-feedback.mjs` (`npm run test:feedback`, the `/feedback` relay
+end to end against a dummy receiver). `.github/` contains only issue templates, so there is no
 CI. A passing build or unit test is not evidence that the full UI works; exercise changes in a
 browser when behaviour matters. **Include tests with new features:** add at least one focused
 `*.test.js|jsx|ts|tsx` covering the new behavior, plus regression coverage for bugs you fix.
@@ -293,11 +294,35 @@ restart. Read values via `import.meta.env.VITE_*`; they arrive as strings, hence
 `apis/feedback.js#feedbackEndpoint()` returns it, and `isFeedbackReportEnabled()` guards the
 footer's bug-report button and the `bug_report` feature guide's availability, so a deployment
 without a receiver shows no dead entry point. The browser posts GAIA's multipart shape (`payload`
-JSON plus up to three `screenshots`) to it; `back` `/feedback` forwards the body to
-`feedbackEndpoint` from `back.json` (with the caller's identity headers and an optional
-`feedbackToken`), because the receiver's address and token must not ship in the bundle. An unset
-`feedbackEndpoint` makes the route answer 501, which the dialog turns into a "copy the report"
-fallback.
+JSON plus up to three `screenshots`) to it. Two receivers exist, and the value names one of them:
+
+- **`back`** serves `/feedback` and forwards the body to `feedbackEndpoint` from `back.json` (with
+  the caller's identity headers and an optional `feedbackToken`), because the receiver's address and
+  token must not ship in the bundle. An unset `feedbackEndpoint` makes the route answer 501, which
+  the dialog turns into a "copy the report" fallback.
+- **The SAIA registry tunnel**, exactly like `saia-fs` (§4.31). `saia-feedback` registers a
+  connector and the registry proxies any path per service
+  (`/services/saia-feedback/<path>`), so **the engine has no feedback route**: nothing is added to
+  `chat_ai_ui_back.py` and nothing is written into the engine's database. A deployment forwards an
+  app-visible, same-origin path (`<backend>/saia-feedback`) to that tunnel and stamps
+  `x-auth-claim-uid` from the OIDC user it authenticated; `feedbackPath` then names that path plus
+  `/feedback`. A stack without the hop (the local test stack) sets `feedbackPath` to the tunnel
+  itself, e.g. `http://localhost:5000/services/saia-feedback/feedback`, carries `x-auth-claim-uid` in
+  `fakeAuthHeaders`, and relies on `saia-feedback`'s CORS default (loopback origins) — that direct
+  call is the only case where the browser names the registry.
+
+The receiver reads the caller as `x-auth-claim-uid` (falling back to `x-consumer-custom-id`), because
+`saia-feedback` — like `saia-fs` — reads no other identity header. Which arcana a report lands in is
+the receiver's decision, not the app's: `saia-feedback`'s `DEFAULT_ARCANA` accepts an `owner/arcana`
+ref (e.g. `gwdg/chat-ai`), files every submission into that team arcana, and creates the folder at
+startup.
+
+The feedback pipeline has two channels with different data: a thumbs rating (and a comment) never
+carries chat text unless the user's transcript switch is on and, for a brand with a consent gate,
+the `advanced_logging` purpose is granted; only then do the last two turns travel with it. The
+changed-chat sync (`hooks/useFeedbackConversationSync.ts`) is gated the same way and sends one
+delivery at a time. `back` trusts its identity headers, so `GET`/`DELETE /feedback` may only be
+published behind an edge that overwrites them — verify that on the deployment, not in the UI.
 
 `userSettings` maps to `VITE_USER_SETTINGS` (JSON) and seeds the Redux `user_settings` store through
 `Redux/reducers/userSettingsReducer.jsx#getDefaultUserSettings()`, which reuses the validation of a
@@ -632,10 +657,19 @@ with a brief highlight. Its tabs are Profile, Usage (`UsageSettings.jsx` — the
 organization limits plus the sidebar switch), Chat, Advanced (`AdvancedModePreference` and
 `RenderingPreferences`, including the reasoning-streaming switch), Memories, Encryption and Data;
 every rendering setting lives in Advanced, never in Chat. Profile is itself
-`ProfileSettings.jsx` with two sections, **User** (`UserInfoContainer`) and **Institution**
-(`InstituteSection`, brand data that also renders while `/user` is loading), and the Institution
-section is absent for a brand that neither describes itself nor narrows anything. `get_user_settings`
-returns the module flags and global preferences.
+`ProfileSettings.jsx` with four sections: **User** (`UserInfoContainer`), **Institution**
+(`InstituteSection`, brand data that also renders while `/user` is loading), **Feedback**
+(the switch for `feedback_enabled` above the collected-feedback card, only while a receiver is
+configured) and **Consents** (`BrandConsentSettings`, the brand's `consentGate` switches). The
+Institution section is absent for a brand that neither describes itself nor narrows anything,
+Feedback without `feedbackPath`, and Consents for a brand without a `consentGate`; the consent
+switches are not in the Advanced tab.
+A brand that records chat-content consent (GAIA's `advanced_logging` purpose) gates the transcript
+switch on it: until that purpose is granted, the switch is disabled and nothing is uploaded but a
+thumbs value and a comment the user typed. `hooks/useFeedbackTranscriptConsent.js` answers the
+question for the sync hook and for a rating, so a declined consent can never turn into a chat
+upload.
+`get_user_settings` returns the module flags and global preferences.
 
 Tutorials and use cases start through the `start_tutorial` / `start_use_case` tools, which dispatch
 `chatai:start-feature-guide` / `chatai:start-use-case`, or through inline links
@@ -1166,7 +1200,16 @@ workspace in the sidebar and in the workspace's Chats panel, and toggled from th
 left of the Local tools icon in the prompt box. The `+` on a workspace row in the sidebar and the
 `+` in the workspace page's Chats panel both start a new chat that is linked right away; an
 existing chat is linked with the link control in the workspace page's Chats panel, not from the
-sidebar row. Dragging is the third way to link one: `Sidebar/chatDrop.ts` writes the chat id under
+sidebar row. The sidebar's own **New chat**, **Import** and **Persona** entries follow the same
+rule once a workspace is selected: `hooks/useActiveWorkspaceId.ts` returns the workspace page's id
+(`/workspace/<id>`, `/workspace/<id>/files`) or, outside it, the oldest `workspace_chats` link of
+the open chat — the same resolution `getChatWorkspaceId` uses. `SidebarWrapper` then creates the
+chat through `workspace/newChat.ts#createNewChatConversation` (`createAttachedChat`, plus the
+`openWorkspacePanel` navigation state), and the import path receives it as
+`options.workspaceId` and calls `attachWorkspaceChat` after `createConversation`. Nothing is
+attached while the synthetic `meta-chat` is imported. A chat created this way still appears in the
+general Chats list: the lists are views, not moves. Dragging is the third way to link one:
+`Sidebar/chatDrop.ts` writes the chat id under
 the private MIME `application/x-chatai-chat` (plus `application/x-chatai-chat-workspace` when the row
 came out of a workspace), so only the sidebar's own chat drags light up a target. Dropping a chat on
 a workspace row calls `attachWorkspaceChat`; a row dragged out of another workspace is detached from
@@ -1300,6 +1343,65 @@ document's own CSS; relaxed adds `allow-scripts` so an interactive file behaves 
 HTML block. Both modes take the CSP from `utils/htmlPreview.js#buildHtmlCsp` — the same policy the
 fenced HTML block uses — and drop external references according to `html_load_external`.
 
+`autoHeight` (used by the course learning page embedded in a chat reply) instead sizes the frame to
+the document: the frame's opaque origin means the parent cannot read its size, so a reporter script
+appended after sanitization posts the height of the body's in-flow children up and the frame follows
+it. It cannot use `scrollHeight` (that never drops below the frame's own viewport, so a page would only
+grow) and it only works while scripts run, so `heightClass` stays the height until the first
+measurement and in strict mode.
+
+**Text and code files open read-only in the Preview tab.** `WorkspaceStorageTree#openFile` attaches an
+`editor` to a preview request when the provider returned text and the file is at most
+`MAX_EDIT_BYTES` (512 KB, `workspace/filePreview.ts`); bigger text keeps the `<pre>` preview.
+`WorkspacePreviewTab` then shows `WorkspaceCodeEditor` — a CodeMirror 6 wrapper that is
+`React.lazy`-imported, so neither the core nor a grammar is in the entry chunk, and whose grammar is
+picked from the file name by `workspace/editorLanguages.ts` (each Lezer package and each legacy mode
+is its own import) — **in read-only mode**. Reading a file must not put the user one keystroke away
+from changing it: Preview renders Markdown, HTML and CSV, and shows every other text file as
+highlighted read-only source. Only the Edit button beside Preview unlocks typing, and Preview and
+Edit share the same CodeMirror instance, so switching modes keeps the position. The theme is
+`workspace/editorTheme.ts`, written against the daisyUI CSS variables, so dark mode and a brand
+palette apply without a second stylesheet.
+
+A `.typ`/`.typst` file is source too, and its Preview additionally offers **Render Typst**. The
+document opens in a pane of its own beside the source — `tree | source | document` in the file
+manager, squeezed to one column below `lg` — and never replaces the source, because the pane follows
+the text as it is typed (the editor is kept while Edit is active; the offer is not hidden there).
+That is a `typst watch`: every change re-renders after the hook's 400 ms debounce, through the shared
+compile queue. The rendered document is zoomable (- / 125 % / +, `ZoomControls` in `DocumentPanel/`,
+reset per open), as is a PDF preview. The zoom grows the rendered content's own width (the SVG's
+width in the shadow root, the PDF iframe's size), never a `transform`: a transform paints outside the
+layout box, so the pane would clip everything beside the top-left corner and show no scrollbar. The
+compiler, the ~38 MB consent prompt, the shared SVG cache and the shadow-root crop live in one
+module, `Conversation/MessageAssistant/TypstDocument.jsx`, which the fenced ` ```typst ` block uses
+too — do not duplicate them in the preview. The offer is per open and never driven by
+`user_settings.render_typst`.
+
+A rendered file may load its siblings (`#include`, `#import`, `#image`, `#read`, `#csv`/`#json`/…,
+`#bibliography`), so the compile has a **root of its own**. `$typst.svg({ mainContent })` is not
+usable here: it mounts the source at `/tmp/<random>.typ`, which makes `/tmp` the project root, and
+every reference then fails with `failed to load file (access denied) … cannot read file outside of
+project root`. The compile therefore mounts the source at `/main.typ`, compiles with
+`$typst.vector({ mainFilePath: "/main.typ", root: "/" })` and renders the artifact with
+`$typst.svg({ vectorData })`. `utils/typstFiles.ts` parses the references (each resolved against the
+referencing file's directory, URLs and `@preview` packages skipped, `..` above the root refused,
+200 files / 8 MiB cap) because typst.ts' filesystem hook `FsAccessModel.readAll` is synchronous: a
+provider's async reads cannot happen during compilation. The tree hands the pane a `resolveFile`
+through the preview request's `typst` field, which reads `<folder of the open file>/<virtual path>`
+from the same provider, so no file leaves the browser. The artifact SVG cache is keyed by the source
+**plus** a hash of the loaded files; a missing reference is reported in the error view
+(`typst.missing_files`) instead of only leaving Typst's own "access denied".
+
+Saving is the row's own provider, not a second code path: `openFile` builds `editor.save` from
+`provider.write(sourcePath, streamOf(utf8), { size, overwrite: true })` and calls
+`notifyWorkspaceFilesChanged`, and it only exists when `!readOnlyFor(node)` and the provider reports
+`capabilities.write`. A read-only source therefore opens the file with `readOnly` and **no** `save`;
+the tab then shows a read-only badge instead of the Edit toggle. Unsaved text lives in `workspace/editorDrafts.ts`
+(module-level, keyed by `editorDraftKey(workspaceId, sourceId, providerPath)`) so clicking another
+file does not drop it; the tree subscribes through `useSyncExternalStore` and paints a steady dot on a
+row with a draft. Nothing is persisted: a reload clears every draft. `WorkspaceRightPanel` keys the
+preview tab by `request.key`, so the editor — undo history, cursor, scroll — belongs to one file.
+
 The tree selects a **set**: a plain click selects one row, Shift extends from the row clicked last
 (the DOM order of `[data-row-key]`), and Ctrl/Cmd toggles one row in or out of it. `selection` holds a
 `describeNode()` record per row — provider, source path, and what may be done to it — and `selected`
@@ -1423,6 +1525,22 @@ prompt. The local example repository is
 `chat-ai-manifest.json`, is
 [`hpc-team-public/gaia-teaching-example`](https://gitlab-ce.gwdg.de/hpc-team-public/gaia-teaching-example.git).
 The schema is documented in `docs/workspace-manifests.md`.
+
+Git in the file manager is a **browser-side client over the source**, not an agent shell: workspace files live
+in IndexedDB, in a picked local folder or on saia-fs, where no OpenCode agent can see them.
+`components/Workspace/WorkspaceGitButton.jsx` sits in the `WorkspaceStorageTree` toolbar and acts on the
+folder selected in the tree (the workspace root while nothing is selected). It opens the `gitMenu` modal, which
+links to `gitChanges`, `gitBranches`, `gitRemote` and `gitHistory`, and offers initialise and `gitClone` in the
+menu itself for a folder that is not a repository yet. `workspace/git/providerFs.ts` is a Node-style `fs` on top of a
+`FileProvider`: Git runs with `dir = "/"`, the adapter prefixes the selected folder's provider path, and every
+path Git sees stays repo-relative, so the same client works on browser storage, a local folder and saia-fs.
+`workspace/git/repo.ts` is the only caller; `isomorphic-git` and `isomorphic-git/http/web` are imported on first
+use and a global `Buffer` is installed from the `buffer` package. Git is offered only for `browser`, `local` and
+`saia-fs` sources that report read/write/delete/mkdir; read-only sources and mounts throw
+`READ_ONLY_PROVIDER`. Clone refuses a folder that already has entries (`EMPTY_FOLDER`). The CORS proxy is
+`gitCorsProxy` in `front.json` (`VITE_GIT_CORS_PROXY`, default `https://cors.isomorphic-git.org`; empty disables
+it); credentials are refused through the public proxy (`PROXY_CREDENTIALS`) and are kept only in module memory,
+never in storage. The author identity is in `localStorage["chatai.git.identity"]`.
 
 
 ### 4.25 MCP servers are configured globally and selected per chat
@@ -2125,18 +2243,55 @@ while editing:
   `config/brandPolicy.js` it may switch modules/features off (`restrictions.modules` /
   `.features`), fix or allowlist the models (`restrictions.models`) and forbid the four
   external capabilities (`restrictions.external`: `web_search`, `external_models`, `mcp`,
-  `external_references`). Only `false` / `"false"` / `null` is honoured, so a restriction
-  can only disable. `deployment.js` and `utils/modules.js` consult the brand, so
-  `isFeatureEnabled()` / `moduleValue()` return the effective value; enforcement lives in
+  `external_references`). It may also keep controls fixed (`restrictions.locks`:
+  `tools`, `chat_settings`, plus `model` implied by `models.fixed`) and hide the two
+  presentation-only controls (`restrictions.ui`: `model_selector`, `external_warning`);
+  only `true` locks, only `false` hides. A locked tools block is reset to the deployment
+  defaults in `getDefaultSettings`, a fixed model narrows the model list to one, and the
+  Meta chat drops `SET_CONVERSATION_SETTING` / `CREATE_CHAT` overrides for a locked key.
+  `config/branding/gaia/brand.json` is the worked example: it pins
+  `deepseek-v4.1-flash-1017`, locks GWDG Tools and the chat settings, and hides the model
+  control and the data-safety indicator. Only `false` / `"false"` / `null` is honoured, so
+  a restriction can only disable. `deployment.js` and `utils/modules.js` consult the brand,
+  so `isFeatureEnabled()` / `moduleValue()` return the effective value; enforcement lives in
   the request and UI paths (`useUpdateModelsData`, `getDefaultSettings`, `sendMessage`,
-  `agent/tools.ts`, `agent/mcp.ts`, `ToolsContainer`, `SidebarContent`, `ChatPreferences`,
-  `AgentPage`, `AddSourceModal`). `InstituteSection` in Profile shows the institute and
-  every narrowing, and `metaTools.js#buildSettingsLines` reports them to the Meta chat.
+  `agent/tools.ts`, `agent/mcp.ts`, `ToolsContainer`, `SettingsButton`, `SidebarContent`,
+  `ChatPreferences`, `AgentPage`, `AddSourceModal`, `WarningExternalModel`). `InstituteSection`
+  in Profile shows the institute and every narrowing, and `metaTools.js#buildSettingsLines`
+  reports them to the Meta chat.
   Brand objects are otherwise presentation only (`BrandLogo`, `BrandHeader`,
   `BrandDisclaimer`, `BrandChatWarning`, `AiServicesMenu`, `LogoContainer`, `useTabTitle`,
   `CollapsibleFooter`, the `brand-sidebar` surface). By exception a brand may own its own
   disclaimers (`disclaimer`, `chatDisclaimer`) and default system prompt (`systemPrompt`)
   — the admin approved these on 2026-11-19. Never let a brand value turn something on.
+- **A brand may ship its own UI and app-side chat tools from its folder.** This is the
+  narrow exception to "presentation only": `brand.json` sets `ui.<key>: true`, and
+  `config/branding/<folder>/features/<feature-key>/index.js` exports
+  `{ key, fences?, personaBanner?, chatTool? }`. `config/brandFeatures.js` globs those
+  folders, keeps only features the **merged** profile enables (`ui.<key> === true`, so
+  `extends` inherits flag and module together) and exposes `brandFence`,
+  `brandPersonaBanners`, `brandChatTool` and `brandFeatureFlag`. The gate uses the
+  module's declared `key`, not the folder name (`course-material` vs `course_material`).
+  `MarkdownRenderer` checks `brandFence(language)` before the built-in fences (and its
+  `pre()` bypass); `PersonaChatBanner` renders `brandPersonaBanners()`. A contributed
+  `chatTool` runs inside the app in a bounded function-tool loop on the plain chat path
+  (`utils/sendMessage.jsx`) and as a pi `AgentTool` in `agent/runAgent.ts`;
+  `utils/brandChatTools.js` returns nothing for a model without tool support, a
+  `speech` turn, or a request that goes to the tool gateway (`enable_tools`), which drops
+  function tools. A brand still cannot add a module, feature flag, route or setting; its
+  `features/` code is presentation plus app-side tools only. The GAIA course material
+  (`branding/gaia/features/course-material/`) is the worked example: one folder registers a
+  quiz card and a learning-page block (two fences) and both of their tools through
+  `combineTools`. They are GAIA files, never generic `components/` code, and both tool results
+  carry only ids: the quiz result must not include answer options, `correct` or
+  `explanation`, and the page result must not include the page's HTML. The quiz card keeps the
+  answer the user gave on the assistant message (`meta.quizAnswers[questionId]`, through the
+  `AssistantMessageContext` a fence reads), so it survives a reload and travels in the sync/backup
+  payload; the course page's practice quiz stays in memory. A reply streamed in the open tab has no
+  `id` until the store writes its row (and the next save can assign another one), so that context
+  identifies the message by `id` when it has one and by its position in `messages` otherwise
+  (`resolveMessageIndex`); keying it on `id` alone silently drops everything a fence stores for the
+  reply currently on screen.
 - **The brand's model/feature policy is read from module state.** `BrandProvider` is
   mounted in `main.jsx`; it calls `setCurrentBrand(brand)` during render and `App` calls
   `useBrand()` so a claim-resolved brand re-renders the tree. Non-React accessors read
