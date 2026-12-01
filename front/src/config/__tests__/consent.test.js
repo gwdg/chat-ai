@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  brandConsentPurposeState,
   brandConsentGate,
+  CHAT_CONTENT_CONSENT_PURPOSE,
   consentPurposes,
   consentText,
   defaultConsentAnswers,
@@ -58,6 +60,42 @@ describe("brand consent helpers", () => {
   it("requires nothing when the brand has no gate", () => {
     expect(requiresBrandConsent({}, null)).toBe(false);
     expect(requiresBrandConsent({}, { version: "1" })).toBe(false);
+  });
+
+  it("grants a purpose only when the matching record answers true", () => {
+    const brand = { consentGate: gate };
+    expect(
+      brandConsentPurposeState(brand, null, CHAT_CONTENT_CONSENT_PURPOSE),
+    ).toEqual({ required: false, granted: true });
+
+    const chatGate = {
+      version: "2026-02",
+      purposes: [{ id: CHAT_CONTENT_CONSENT_PURPOSE }],
+    };
+    const chatBrand = { consentGate: chatGate };
+    expect(brandConsentPurposeState(chatBrand, null, CHAT_CONTENT_CONSENT_PURPOSE))
+      .toEqual({ required: true, granted: false });
+    expect(
+      brandConsentPurposeState(
+        chatBrand,
+        { version: "2026-01", answers: { advanced_logging: true } },
+        CHAT_CONTENT_CONSENT_PURPOSE,
+      ),
+    ).toEqual({ required: true, granted: false });
+    expect(
+      brandConsentPurposeState(
+        chatBrand,
+        { version: "2026-02", answers: { advanced_logging: false } },
+        CHAT_CONTENT_CONSENT_PURPOSE,
+      ),
+    ).toEqual({ required: true, granted: false });
+    expect(
+      brandConsentPurposeState(
+        chatBrand,
+        { version: "2026-02", answers: { advanced_logging: true } },
+        CHAT_CONTENT_CONSENT_PURPOSE,
+      ),
+    ).toEqual({ required: true, granted: true });
   });
 
   it("localizes a brand text value", () => {
