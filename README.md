@@ -9,7 +9,7 @@ A Seamless Slurm-Native Solution for HPC-Based Services
 </h3>
 
 <p align="center">
-<a href="https://docs.hpc.gwdg.de/services/chat-ai"><b>Documentation</b></a> | <a href="https://doi.org/10.1007/s11227-026-08508-3"><b>Paper</b></a>
+<a href="https://docs.ai.gwdg.de/user/ai-services/chat-ai/index.html"><b>Documentation</b></a> | <a href="https://doi.org/10.1007/s11227-026-08508-3"><b>Paper</b></a>
 </p>
 
 This repository contains the stand-alone web interface of Chat AI. The implementation of the remaining components of the complete architecture can be found in two other repos:
