@@ -1566,7 +1566,9 @@ export default {
       },
     },
     monthly_usage: "Monthly Usage",
+    total_usage: "Total Usage",
     org_usage: "Organization Budget Usage",
+    org_total_usage: "Organization Total Usage",
     sidebar_usage: {
       label: "Show usage in sidebar",
       description: "Keep your current usage visible while chatting.",
