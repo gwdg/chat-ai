@@ -19,6 +19,8 @@ import { memo, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { BaseModelInfo } from "../../types/models";
 import { modelSupportsReasoning } from "../../utils/modelCapabilities";
+import { useBrand } from "../../config/BrandProvider";
+import { localizeBrandValue } from "../../config/brands";
 import Tooltip from "../Others/Tooltip";
 import E2eeLock from "../Others/E2eeLock";
 import DemandIndicator from "./DemandIndicator";
@@ -38,7 +40,9 @@ const scopeOptions = [
 
 export default function ModelSelectorSimple({ selectedModel, modelsData, onChange, inHeader = false, listOnly = false, onSelected }: { selectedModel: BaseModelInfo | null, modelsData: BaseModelInfo[], inHeader: boolean, onChange: (model: BaseModelInfo) => void, listOnly?: boolean, onSelected?: () => void }) {
   
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const { brand } = useBrand();
+  const modelsDocsUrl = localizeBrandValue(brand?.links?.models, i18n.language);
 
   function setSelectedModel(model: BaseModelInfo | null) {
     onChange && onChange(model);
@@ -205,7 +209,7 @@ export default function ModelSelectorSimple({ selectedModel, modelsData, onChang
               {t("model_selector.docs_hint_text")}{" "}
               <a
                 className="text-accent underline font-medium"
-                href="https://docs.hpc.gwdg.de/services/chat-ai/models/index.html"
+                href={modelsDocsUrl}
                 target="_blank"
                 rel="noreferrer noopener"
               >

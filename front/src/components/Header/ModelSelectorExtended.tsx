@@ -4,6 +4,8 @@ import Tooltip from "../Others/Tooltip";
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { Menu, MenuButton, MenuItem, MenuItems } from '@headlessui/react'
 import { useTranslation } from "react-i18next";
+import { useBrand } from "../../config/BrandProvider";
+import { localizeBrandValue } from "../../config/brands";
 
 import {
   faChevronDown, faChevronRight, faFolder, faList, faTableCells, faMagnifyingGlass, faBrain,
@@ -37,7 +39,9 @@ const sortOptions = [
 
 export default function ModelSelectorSimple({ selectedModel, modelsData, onChange, inHeader = false, listOnly = false, onSelected }: { selectedModel: Object | undefined, modelsData: ExtendedModelInfo[], onChange?: (model: ExtendedModelInfo) => void, inHeader?: boolean, listOnly?: boolean, onSelected?: () => void }) {
 
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const { brand } = useBrand();
+  const modelsDocsUrl = localizeBrandValue(brand?.links?.models, i18n.language);
   const [searchQuery, setSearchQuery] = useState("");
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const [resultViewMode, setResultViewMode] = useState("list"); // list, expanded, grid
@@ -409,7 +413,7 @@ export default function ModelSelectorSimple({ selectedModel, modelsData, onChang
               {t("model_selector.docs_hint_text")}{" "}
               <a
                 className="text-accent underline font-medium"
-                href="https://docs.hpc.gwdg.de/services/chat-ai/models/index.html"
+                href={modelsDocsUrl}
                 target="_blank"
                 rel="noreferrer noopener"
               >

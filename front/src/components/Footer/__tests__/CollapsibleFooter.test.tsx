@@ -47,7 +47,7 @@ describe("CollapsibleFooter", () => {
 
     expect(linkFor("Data Privacy (ChatAI)")).toHaveAttribute(
       "href",
-      "https://docs.hpc.gwdg.de/services/chat-ai/data-privacy.de/index.html",
+      "https://docs.ai.gwdg.de/en/user/ai-services/chat-ai/features/data-and-privacy/index.html",
     );
     expect(linkFor("Imprint")).toHaveAttribute("href", "https://gwdg.de/imprint/");
     expect(screen.getByText("ISO 27001 Certified")).toBeInTheDocument();
@@ -83,6 +83,14 @@ describe("CollapsibleFooter", () => {
       "href",
       "https://docs.ai.gwdg.de/en/user/ai-services/chat-ai/index.html",
     );
+    expect(linkFor("Data Privacy (ChatAI)")).toHaveAttribute(
+      "href",
+      "https://docs.ai.gwdg.de/en/user/ai-services/chat-ai/features/data-and-privacy/index.html",
+    );
+    expect(linkFor("Terms of Use")).toHaveAttribute(
+      "href",
+      "https://docs.ai.gwdg.de/en/user/terms-and-conditions/index.html",
+    );
     unmount();
 
     await i18n.changeLanguage("de");
@@ -90,6 +98,14 @@ describe("CollapsibleFooter", () => {
     expect(linkFor("Doku")).toHaveAttribute(
       "href",
       "https://docs.ai.gwdg.de/user/ai-services/chat-ai/index.html",
+    );
+    expect(linkFor("Datenschutz (ChatAI)")).toHaveAttribute(
+      "href",
+      "https://docs.ai.gwdg.de/user/ai-services/chat-ai/features/data-and-privacy/index.html",
+    );
+    expect(linkFor("Nutzungsbedingungen")).toHaveAttribute(
+      "href",
+      "https://docs.ai.gwdg.de/user/terms-and-conditions/index.html",
     );
   });
 
