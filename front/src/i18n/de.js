@@ -1583,7 +1583,9 @@ export default {
       },
     },
     monthly_usage: "Monatliche Nutzung",
+    total_usage: "Gesamtnutzung",
     org_usage: "Nutzung des Organisationsbudgets",
+    org_total_usage: "Gesamtnutzung der Organisation",
     sidebar_usage: {
       label: "Nutzung in der Seitenleiste anzeigen",
       description:
