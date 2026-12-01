@@ -10,6 +10,8 @@ import {
   transcriptHash,
   writeFeedbackCursor,
 } from "../../utils/feedbackCursor";
+import { setCurrentBrand } from "../../config/brands";
+import { CHAT_CONTENT_CONSENT_PURPOSE } from "../../config/consent";
 import { useFeedbackConversationSync } from "../useFeedbackConversationSync";
 
 const api = vi.hoisted(() => ({
@@ -55,15 +57,23 @@ const conversation = (overrides = {}) => ({
   ...overrides,
 });
 
-const storeFor = (feedbackEnabled = true, sendTranscripts = true) =>
+const storeFor = (
+  feedbackEnabled = true,
+  sendTranscripts = true,
+  interfaceSettings = {},
+) =>
   configureStore({
-    reducer: { user_settings: userSettingsReducer },
+    reducer: {
+      user_settings: userSettingsReducer,
+      interface_settings: (state = {}) => state,
+    },
     preloadedState: {
       user_settings: {
         ...userSettingsReducer(undefined, { type: "@@INIT" }),
         feedback_enabled: feedbackEnabled,
         feedback_send_transcripts: sendTranscripts,
       },
+      interface_settings: interfaceSettings,
     },
   });
 
@@ -83,9 +93,79 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.useRealTimers();
+  setCurrentBrand(null);
 });
 
 describe("useFeedbackConversationSync", () => {
+  it("waits for the brand's chat-content consent before sending", async () => {
+    setCurrentBrand({
+      id: "gaia-test",
+      consentGate: {
+        version: "2026-02",
+        purposes: [{ id: CHAT_CONTENT_CONSENT_PURPOSE }],
+      },
+    });
+    const store = storeFor(true, true, { consent_acceptance: {} });
+    const { rerender } = renderHook(
+      ({ state }) => useFeedbackConversationSync(state),
+      {
+        wrapper: wrapperForStore(store),
+        initialProps: { state: conversation() },
+      },
+    );
+
+    rerender({
+      state: conversation({
+        messages: [
+          ...conversation().messages,
+          { id: "m3", role: "user", content: "Follow-up" },
+        ],
+      }),
+    });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(5000);
+    });
+    expect(api.submitConversationAnalysis).not.toHaveBeenCalled();
+  });
+
+  it("sends once the chat-content consent is granted", async () => {
+    setCurrentBrand({
+      id: "gaia-test",
+      consentGate: {
+        version: "2026-02",
+        purposes: [{ id: CHAT_CONTENT_CONSENT_PURPOSE }],
+      },
+    });
+    const store = storeFor(true, true, {
+      consent_acceptance: {
+        "gaia-test": {
+          version: "2026-02",
+          answers: { [CHAT_CONTENT_CONSENT_PURPOSE]: true },
+        },
+      },
+    });
+    const { rerender } = renderHook(
+      ({ state }) => useFeedbackConversationSync(state),
+      {
+        wrapper: wrapperForStore(store),
+        initialProps: { state: conversation() },
+      },
+    );
+
+    rerender({
+      state: conversation({
+        messages: [
+          ...conversation().messages,
+          { id: "m3", role: "user", content: "Follow-up" },
+        ],
+      }),
+    });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(4000);
+    });
+    expect(api.submitConversationAnalysis).toHaveBeenCalledTimes(1);
+  });
+
   it("does not send the conversation it was opened with", async () => {
     const { rerender } = renderHook(
       ({ state }) => useFeedbackConversationSync(state),
@@ -133,6 +213,54 @@ describe("useFeedbackConversationSync", () => {
       await vi.advanceTimersByTimeAsync(5000);
     });
     expect(api.submitConversationAnalysis).toHaveBeenCalledTimes(1);
+  });
+
+  it("waits for an in-flight delivery before sending the next one", async () => {
+    let releaseFirst;
+    api.submitConversationAnalysis.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          releaseFirst = resolve;
+        }),
+    );
+    const { rerender } = renderHook(
+      ({ state }) => useFeedbackConversationSync(state),
+      { wrapper: wrapperFor(true), initialProps: { state: conversation() } },
+    );
+
+    const first = conversation({
+      messages: [
+        ...conversation().messages,
+        { id: "m3", role: "user", content: "First follow-up" },
+      ],
+    });
+    rerender({ state: first });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(4000);
+    });
+    expect(api.submitConversationAnalysis).toHaveBeenCalledTimes(1);
+
+    // The first delivery is still open, so this change must wait rather than
+    // write a cursor the receiver has not caught up with.
+    const second = conversation({
+      messages: [
+        ...first.messages,
+        { id: "m4", role: "assistant", content: "Second answer" },
+      ],
+    });
+    rerender({ state: second });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(4000);
+    });
+    expect(api.submitConversationAnalysis).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      releaseFirst({ id: "first" });
+    });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(4000);
+    });
+    expect(api.submitConversationAnalysis).toHaveBeenCalledTimes(2);
   });
 
   it("waits for a streaming reply to finish", async () => {

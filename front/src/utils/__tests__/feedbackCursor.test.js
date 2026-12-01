@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 
 import {
+  clearAllFeedbackCursors,
   clearFeedbackCursor,
   feedbackDelta,
   readFeedbackCursor,
@@ -81,6 +82,16 @@ describe("feedback cursor storage", () => {
       count: 209,
       hash: "cccccccc",
     });
+  });
+
+  it("clears every conversation after the receiver dropped the history", () => {
+    writeFeedbackCursor("conv-1", { count: 2, hash: "aaaaaaaa" });
+    writeFeedbackCursor("conv-2", { count: 4, hash: "bbbbbbbb" });
+
+    clearAllFeedbackCursors();
+
+    expect(readFeedbackCursor("conv-1")).toBeNull();
+    expect(readFeedbackCursor("conv-2")).toBeNull();
   });
 });
 

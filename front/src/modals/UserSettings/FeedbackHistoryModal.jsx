@@ -8,6 +8,7 @@ import {
   FeedbackError,
   listFeedback,
 } from "../../apis/feedback";
+import { clearAllFeedbackCursors } from "../../utils/feedbackCursor";
 import { useToast } from "../../hooks/useToast";
 
 const formatDate = (value, language) => {
@@ -63,6 +64,9 @@ export default function FeedbackHistoryModal({ isOpen, onClose }) {
     setDeleting(true);
     try {
       const deleted = await deleteAllFeedback();
+      // The receiver no longer holds these chats, so a stored delta position
+      // would make the next change resume in the middle of a deleted row.
+      clearAllFeedbackCursors();
       setItems([]);
       setConfirming(false);
       notifySuccess(

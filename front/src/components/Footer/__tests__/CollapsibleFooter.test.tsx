@@ -47,7 +47,7 @@ describe("CollapsibleFooter", () => {
 
     expect(linkFor("Data Privacy (ChatAI)")).toHaveAttribute(
       "href",
-      "https://docs.hpc.gwdg.de/services/chat-ai/data-privacy.de/index.html",
+      "https://docs.ai.gwdg.de/en/user/ai-services/chat-ai/features/data-and-privacy/index.html",
     );
     expect(linkFor("Imprint")).toHaveAttribute("href", "https://gwdg.de/imprint/");
     expect(screen.getByText("ISO 27001 Certified")).toBeInTheDocument();
@@ -73,6 +73,40 @@ describe("CollapsibleFooter", () => {
 
     expect(screen.getByText("Datenschutz für UGOE")).toBeInTheDocument();
     expect(linkFor("Impressum")).toHaveAttribute("href", "https://gwdg.de/imprint/");
+  });
+
+  it("points the docs link at the language-specific manual", async () => {
+    currentBrand.current = getBrandProfile("chat-ai");
+
+    const { unmount } = renderFooter();
+    expect(linkFor("Docs")).toHaveAttribute(
+      "href",
+      "https://docs.ai.gwdg.de/en/user/ai-services/chat-ai/index.html",
+    );
+    expect(linkFor("Data Privacy (ChatAI)")).toHaveAttribute(
+      "href",
+      "https://docs.ai.gwdg.de/en/user/ai-services/chat-ai/features/data-and-privacy/index.html",
+    );
+    expect(linkFor("Terms of Use")).toHaveAttribute(
+      "href",
+      "https://docs.ai.gwdg.de/en/user/terms-and-conditions/index.html",
+    );
+    unmount();
+
+    await i18n.changeLanguage("de");
+    renderFooter();
+    expect(linkFor("Doku")).toHaveAttribute(
+      "href",
+      "https://docs.ai.gwdg.de/user/ai-services/chat-ai/index.html",
+    );
+    expect(linkFor("Datenschutz (ChatAI)")).toHaveAttribute(
+      "href",
+      "https://docs.ai.gwdg.de/user/ai-services/chat-ai/features/data-and-privacy/index.html",
+    );
+    expect(linkFor("Nutzungsbedingungen")).toHaveAttribute(
+      "href",
+      "https://docs.ai.gwdg.de/user/terms-and-conditions/index.html",
+    );
   });
 
   it("opens an app route in place and an external link in a new tab", async () => {

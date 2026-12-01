@@ -93,7 +93,7 @@ export default function CollapsibleFooter({ className }: { className?: string })
     .map(([id, entry]: [string, any]) => ({
       id,
       label: footerLabel(entry, id, t, i18n.language),
-      url: entry?.url ?? brand?.links?.[id],
+      url: localizeBrandValue(entry?.url ?? brand?.links?.[id], i18n.language),
       visible: entry?.visible !== false,
     }))
     .filter((link) => link.visible && Boolean(link.url));

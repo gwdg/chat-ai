@@ -4,6 +4,8 @@ import Tooltip from "../Others/Tooltip";
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { Menu, MenuButton, MenuItem, MenuItems } from '@headlessui/react'
 import { useTranslation } from "react-i18next";
+import { useBrand } from "../../config/BrandProvider";
+import { localizeBrandValue } from "../../config/brands";
 
 import {
   faChevronDown, faChevronRight, faFolder, faList, faTableCells, faMagnifyingGlass, faBrain,
@@ -16,6 +18,7 @@ import { faCalendar, faRectangleList } from '@fortawesome/free-regular-svg-icons
 
 import DemandIndicator from "./DemandIndicator";
 import E2eeLock from "../Others/E2eeLock";
+import { modelSupportsReasoning } from "../../utils/modelCapabilities";
 
 import type { ExtendedModelInfo } from "../../types/models";
 
@@ -36,7 +39,9 @@ const sortOptions = [
 
 export default function ModelSelectorSimple({ selectedModel, modelsData, onChange, inHeader = false, listOnly = false, onSelected }: { selectedModel: Object | undefined, modelsData: ExtendedModelInfo[], onChange?: (model: ExtendedModelInfo) => void, inHeader?: boolean, listOnly?: boolean, onSelected?: () => void }) {
 
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const { brand } = useBrand();
+  const modelsDocsUrl = localizeBrandValue(brand?.links?.models, i18n.language);
   const [searchQuery, setSearchQuery] = useState("");
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const [resultViewMode, setResultViewMode] = useState("list"); // list, expanded, grid
@@ -218,7 +223,7 @@ export default function ModelSelectorSimple({ selectedModel, modelsData, onChang
               {model.input.includes("image") && <Tooltip text={"Image Input"}><FontAwesomeIcon icon={faImage} /></Tooltip>}
               {model.input.includes("video") && <Tooltip text={"Video Input"}><FontAwesomeIcon icon={faVideo} /></Tooltip>}
               {model.input.includes("audio") && <Tooltip text={"Audio Input"}><FontAwesomeIcon icon={faMicrophone} /></Tooltip>}
-              {model.output.includes("thought") && <Tooltip text={"Thinking"}><FontAwesomeIcon icon={faBrain} /></Tooltip>}
+              {modelSupportsReasoning(model) && <Tooltip text={"Thinking"}><FontAwesomeIcon icon={faBrain} /></Tooltip>}
               
             </div>
           </div>
@@ -258,7 +263,7 @@ export default function ModelSelectorSimple({ selectedModel, modelsData, onChang
             {model.input.includes("image") && <Tooltip text={"Image Input"}><FontAwesomeIcon icon={faImage} /></Tooltip>}
             {model.input.includes("video") && <Tooltip text={"Video Input"}><FontAwesomeIcon icon={faVideo} /></Tooltip>}
             {model.input.includes("audio") && <Tooltip text={"Audio Input"}><FontAwesomeIcon icon={faMicrophone} /></Tooltip>}
-            {model.output.includes("thought") && <Tooltip text={"Thinking"}><FontAwesomeIcon icon={faBrain} /></Tooltip>}
+            {modelSupportsReasoning(model) && <Tooltip text={"Thinking"}><FontAwesomeIcon icon={faBrain} /></Tooltip>}
           </div>
           {/*
             <span className="text-xs text-base-content/70">
@@ -308,7 +313,7 @@ export default function ModelSelectorSimple({ selectedModel, modelsData, onChang
             </span>*/}
           </div>
           <div className="flex items-center gap-1">
-            {model.output.includes("thought") && (
+            {modelSupportsReasoning(model) && (
               <Tooltip text={"Thinking"}>
                 <div className="text-accent size-9 inline-grid place-items-center rounded-xl border border-base-300" aria-label="Text input">
                   <FontAwesomeIcon icon={faBrain} />
@@ -384,7 +389,7 @@ export default function ModelSelectorSimple({ selectedModel, modelsData, onChang
             <div className="ml-2 flex items-center gap-1 text-accent">
               {selectedModel?.input.includes("image") && <Tooltip text={"Image Input"}><FontAwesomeIcon icon={faImage} /></Tooltip>}
               {selectedModel?.input.includes("video") && <Tooltip text={"Video Input"}><FontAwesomeIcon icon={faVideo} /></Tooltip>}
-              {selectedModel?.output.includes("thought") && <Tooltip text={"Thinking"}><FontAwesomeIcon icon={faBrain} /></Tooltip>}
+              {modelSupportsReasoning(selectedModel) && <Tooltip text={"Thinking"}><FontAwesomeIcon icon={faBrain} /></Tooltip>}
 
             </div>
             <FontAwesomeIcon icon={faChevronDown} />
@@ -408,7 +413,7 @@ export default function ModelSelectorSimple({ selectedModel, modelsData, onChang
               {t("model_selector.docs_hint_text")}{" "}
               <a
                 className="text-accent underline font-medium"
-                href="https://docs.hpc.gwdg.de/services/chat-ai/models/index.html"
+                href={modelsDocsUrl}
                 target="_blank"
                 rel="noreferrer noopener"
               >

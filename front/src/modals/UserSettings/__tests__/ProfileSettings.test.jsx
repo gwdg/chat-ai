@@ -8,13 +8,20 @@ import {
 } from "../../../Redux/reducers/userSettingsReducer";
 
 const api = vi.hoisted(() => ({
-  brand: { value: null },
+  brand: { value: null, current: null },
   feedback: { enabled: false },
   dispatch: vi.fn(),
 }));
 
 vi.mock("../../../config/BrandProvider", () => ({
   useBrand: () => ({ brand: api.brand.value }),
+}));
+
+// The transcript switch asks the active brand for its consent gate, which the
+// module-level accessor answers (not the React context the mock above fakes).
+vi.mock("../../../config/brands", async (importOriginal) => ({
+  ...(await importOriginal()),
+  currentBrand: () => api.brand.current,
 }));
 
 // The feedback switch reads its preference from Redux; the section around it
@@ -51,6 +58,7 @@ const userData = {
 
 beforeEach(() => {
   api.brand.value = { id: "chat-ai", name: "Chat AI" };
+  api.brand.current = { id: "chat-ai", name: "Chat AI" };
   api.feedback.enabled = false;
   api.dispatch.mockClear();
 });
@@ -150,6 +158,32 @@ describe("ProfileSettings", () => {
     ).toBeInTheDocument();
     expect(
       screen.getByRole("button", { name: "View collected feedback" }),
+    ).toBeInTheDocument();
+  });
+
+  it("keeps transcripts off until the chat-content consent is granted", () => {
+    api.feedback.enabled = true;
+    const gated = {
+      id: "gaia",
+      name: "GAIA",
+      consentGate: { version: "2026-02", purposes: [{ id: "advanced_logging" }] },
+    };
+    api.brand.value = gated;
+    api.brand.current = gated;
+
+    render(<ProfileSettings userData={userData} />);
+    fireEvent.click(screen.getByRole("tab", { name: "Feedback" }));
+
+    // Select the switch through the section that owns it; its composed
+    // accessible name is not stable enough to query by here.
+    const transcript = document.querySelector(
+      '[data-guide="feedback-transcript-preference"] [role="switch"]',
+    );
+    expect(transcript).not.toBeNull();
+    expect(transcript).toBeDisabled();
+    expect(transcript).toHaveAttribute("aria-checked", "false");
+    expect(
+      screen.getByText(/Contents of chats and documents.*consent/),
     ).toBeInTheDocument();
   });
 
