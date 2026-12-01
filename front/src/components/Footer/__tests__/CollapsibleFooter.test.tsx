@@ -75,6 +75,24 @@ describe("CollapsibleFooter", () => {
     expect(linkFor("Impressum")).toHaveAttribute("href", "https://gwdg.de/imprint/");
   });
 
+  it("points the docs link at the language-specific manual", async () => {
+    currentBrand.current = getBrandProfile("chat-ai");
+
+    const { unmount } = renderFooter();
+    expect(linkFor("Docs")).toHaveAttribute(
+      "href",
+      "https://docs.ai.gwdg.de/en/user/ai-services/chat-ai/index.html",
+    );
+    unmount();
+
+    await i18n.changeLanguage("de");
+    renderFooter();
+    expect(linkFor("Doku")).toHaveAttribute(
+      "href",
+      "https://docs.ai.gwdg.de/user/ai-services/chat-ai/index.html",
+    );
+  });
+
   it("opens an app route in place and an external link in a new tab", async () => {
     await i18n.changeLanguage("en");
     currentBrand.current = {
