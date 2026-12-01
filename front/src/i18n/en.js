@@ -1013,9 +1013,9 @@ export default {
     feedback: {
       title: "Send feedback",
       step1:
-        "Use the feedback buttons under an assistant message to rate an answer. A changed conversation is also sent to the feedback service for analysis while chat transcripts are on.",
+        "Use the feedback buttons under an assistant message to rate an answer. A changed conversation is also sent to the feedback service for analysis while chat transcripts are on; a deployment that asks for chat-content consent collects it in Profile → Consents first.",
       step2:
-        "Under Profile → Feedback you can switch answer ratings and chat transcripts on or off. Transcripts are sent as only the new messages, which the feedback service appends to the chat it already holds; switched off, no chat transcripts are sent.",
+        "Under Profile → Feedback you can switch answer ratings and chat transcripts on or off. Transcripts are sent as only the new messages, which the feedback service appends to the chat it already holds; switched off, a rating carries no chat text, only the thumbs value and your comment.",
       step3:
         "The same section lists everything this account sent, and deletes it again.",
     },
@@ -1720,7 +1720,9 @@ export default {
         transcript: {
           label: "Send chat transcripts",
           description:
-            "Send the chat for analysis whenever it changes, as only the new messages, which the feedback service appends to the stored conversation. Turned off, no chat transcripts are sent.",
+            "Send the chat for analysis whenever it changes, as only the new messages, which the feedback service appends to the stored conversation. Turned off, ratings carry no chat text: only the thumbs value and your comment are sent.",
+          consent_required:
+            "Chat transcripts need the \"Contents of chats and documents\" consent. Grant it under Profile → Consents first.",
         },
       },
       submission: {

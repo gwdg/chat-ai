@@ -318,6 +318,7 @@ export const submitFeedbackRating = async ({
   result = "",
   comment = "",
   messages = [],
+  includeTranscript = true,
   model,
   conversationId,
   title,
@@ -333,9 +334,13 @@ export const submitFeedbackRating = async ({
     {
       kind: "rating",
       rating: value,
-      result: clip(result, MAX_FEEDBACK_TEXT_CHARS) || undefined,
+      // With transcripts switched off the rating carries no chat text at all:
+      // only the thumbs value, the comment the user wrote, and the chat id.
+      result: includeTranscript
+        ? clip(result, MAX_FEEDBACK_TEXT_CHARS) || undefined
+        : undefined,
       comment: clip(comment, MAX_FEEDBACK_TEXT_CHARS) || undefined,
-      messages: messages.length ? messages : undefined,
+      messages: includeTranscript && messages.length ? messages : undefined,
       model: clip(modelLabel(model), 200) || undefined,
       // The same chat id a transcript report carries, so the receiver can file
       // this rating with its conversation (`context` repeats it for older
@@ -403,6 +408,7 @@ export const MIN_FEEDBACK_MESSAGE_CHARS = 10;
 export const submitFeedbackComment = async ({
   comment,
   messages = [],
+  includeTranscript = true,
   model,
   conversationId,
   title,
@@ -422,7 +428,7 @@ export const submitFeedbackComment = async ({
       kind: "report",
       type: "feedback",
       message: text,
-      messages: messages.length ? messages : undefined,
+      messages: includeTranscript && messages.length ? messages : undefined,
       model: clip(modelLabel(model), 200) || undefined,
       context: feedbackContext({ conversationId, title, route, appVersion }),
     },

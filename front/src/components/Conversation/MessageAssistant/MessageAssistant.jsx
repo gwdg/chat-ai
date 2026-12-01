@@ -35,7 +35,11 @@ import {
   submitFeedbackComment,
   submitFeedbackRating,
 } from "../../../apis/feedback";
-import { selectFeedbackEnabled } from "../../../Redux/reducers/userSettingsReducer";
+import {
+  selectFeedbackEnabled,
+  selectFeedbackSendTranscripts,
+} from "../../../Redux/reducers/userSettingsReducer";
+import { useFeedbackTranscriptConsent } from "../../../hooks/useFeedbackTranscriptConsent";
 import { useToast } from "../../../hooks/useToast";
 import { stripThinking } from "../../../utils/thinking";
 import { useBrand } from "../../../config/BrandProvider";
@@ -120,6 +124,12 @@ export default React.memo(({ localState, setLocalState, message_index, modelsDat
   const { confirmAction } = useModal();
   const feedbackEnabled = useSelector(selectFeedbackEnabled);
   const feedbackModule = feedbackEnabled && isChatFeedbackEnabled();
+  // A rating always carries the thumbs value (and a comment, when written). The
+  // surrounding chat only travels with it while transcripts are switched on and
+  // the brand's chat-content consent, if it has one, has been granted.
+  const sendTranscripts = useSelector(selectFeedbackSendTranscripts);
+  const transcriptConsent = useFeedbackTranscriptConsent();
+  const shareTranscript = sendTranscripts && transcriptConsent;
   const { notifyError } = useToast();
   const { i18n, t } = useTranslation();
   const { brand } = useBrand();
@@ -180,11 +190,13 @@ export default React.memo(({ localState, setLocalState, message_index, modelsDat
       return { ...prev, messages };
     });
 
-    const ratedMessages = (
-      await enrichedFeedbackMessagesFromConversation(
-        localState.messages.slice(0, message_index + 1),
-      )
-    ).slice(-2);
+    const ratedMessages = shareTranscript
+      ? (
+          await enrichedFeedbackMessagesFromConversation(
+            localState.messages.slice(0, message_index + 1),
+          )
+        ).slice(-2)
+      : [];
 
     if (!rated) {
       // Only the comment box asks for this; a thumb that was clicked off must
@@ -194,6 +206,7 @@ export default React.memo(({ localState, setLocalState, message_index, modelsDat
         await submitFeedbackComment({
           comment: feedback.comment,
           messages: ratedMessages,
+          includeTranscript: shareTranscript,
           model: localState.settings?.model,
           conversationId: localState.id,
           title: localState.title,
@@ -213,6 +226,7 @@ export default React.memo(({ localState, setLocalState, message_index, modelsDat
         result: resultText,
         comment: commentStr || "",
         messages: ratedMessages,
+        includeTranscript: shareTranscript,
         model: localState.settings?.model,
         conversationId: localState.id,
         title: localState.title,

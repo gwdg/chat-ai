@@ -317,6 +317,13 @@ the receiver's decision, not the app's: `saia-feedback`'s `DEFAULT_ARCANA` accep
 ref (e.g. `gwdg/chat-ai`), files every submission into that team arcana, and creates the folder at
 startup.
 
+The feedback pipeline has two channels with different data: a thumbs rating (and a comment) never
+carries chat text unless the user's transcript switch is on and, for a brand with a consent gate,
+the `advanced_logging` purpose is granted; only then do the last two turns travel with it. The
+changed-chat sync (`hooks/useFeedbackConversationSync.ts`) is gated the same way and sends one
+delivery at a time. `back` trusts its identity headers, so `GET`/`DELETE /feedback` may only be
+published behind an edge that overwrites them — verify that on the deployment, not in the UI.
+
 `userSettings` maps to `VITE_USER_SETTINGS` (JSON) and seeds the Redux `user_settings` store through
 `Redux/reducers/userSettingsReducer.jsx#getDefaultUserSettings()`, which reuses the validation of a
 settings import. redux-persist rehydrates a profile's stored settings over that initial state, so
@@ -657,6 +664,11 @@ configured) and **Consents** (`BrandConsentSettings`, the brand's `consentGate` 
 Institution section is absent for a brand that neither describes itself nor narrows anything,
 Feedback without `feedbackPath`, and Consents for a brand without a `consentGate`; the consent
 switches are not in the Advanced tab.
+A brand that records chat-content consent (GAIA's `advanced_logging` purpose) gates the transcript
+switch on it: until that purpose is granted, the switch is disabled and nothing is uploaded but a
+thumbs value and a comment the user typed. `hooks/useFeedbackTranscriptConsent.js` answers the
+question for the sync hook and for a rating, so a declined consent can never turn into a chat
+upload.
 `get_user_settings` returns the module flags and global preferences.
 
 Tutorials and use cases start through the `start_tutorial` / `start_use_case` tools, which dispatch

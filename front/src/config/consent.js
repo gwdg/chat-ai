@@ -35,6 +35,39 @@ export const requiresBrandConsent = (brand, record) => {
   return version !== String(record.version ?? "");
 };
 
+/**
+ * The purpose a brand uses for "the content of chats may be analysed". The
+ * feedback pipeline reads it, so a chat transcript is only uploaded while the
+ * user has actually granted that purpose.
+ */
+export const CHAT_CONTENT_CONSENT_PURPOSE = "advanced_logging";
+
+/**
+ * Whether the brand's consent gate requires a purpose, and whether the stored
+ * record grants it. A brand without a gate, or whose gate does not declare the
+ * purpose, does not gate the feature: the app's own switch still applies.
+ *
+ * The record only counts while it matches the gate's current version, exactly
+ * like `requiresBrandConsent`, so a rewritten consent text asks again.
+ */
+export const brandConsentPurposeState = (brand, record, purposeId) => {
+  const gate = brandConsentGate(brand);
+  if (!gate) return { required: false, granted: true };
+  const purpose = consentPurposes(gate).find(
+    (entry) => entry.id === purposeId,
+  );
+  if (!purpose) return { required: false, granted: true };
+  if (!record) return { required: true, granted: false };
+  const version = gate.version == null ? "" : String(gate.version);
+  if (version !== String(record.version ?? "")) {
+    return { required: true, granted: false };
+  }
+  return {
+    required: true,
+    granted: record.answers?.[purposeId] === true,
+  };
+};
+
 /** One localized string from a brand value (plain string or `{en, de}`). */
 export const consentText = (value, language) =>
   localizeBrandValue(value, language);

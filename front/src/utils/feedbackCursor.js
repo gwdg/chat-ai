@@ -100,6 +100,22 @@ export const clearFeedbackCursor = (conversationId) => {
   writeAll(all);
 };
 
+/**
+ * Forget every conversation's position. The feedback history's "delete all"
+ * removes the receiver's rows, so a surviving cursor would claim the receiver
+ * already holds a transcript that no longer exists; the next change must start
+ * from the beginning instead of sending a delta at a stale offset.
+ */
+export const clearAllFeedbackCursors = () => {
+  const local = storage();
+  if (!local) return;
+  try {
+    local.removeItem(STORAGE_KEY);
+  } catch {
+    // Nothing to clear when storage refuses the write.
+  }
+};
+
 /** The turns after the stored cursor, or `null` when the transcript diverged. */
 export const feedbackDelta = (messages, cursor) => {
   if (!cursor || cursor.count <= 0 || cursor.count > messages.length) {

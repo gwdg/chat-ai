@@ -135,14 +135,24 @@ try {
   assert.equal(seen.headers["content-type"], "application/json");
   assert.match(seen.body, /"rating":"down"/, "the JSON body was rebuilt instead of forwarded");
 
-  // The Profile screen's history: the query string and identity pass through.
+  // The Profile screen's history: the page size passes through (clamped) and
+  // nothing else does, so the browser cannot name a receiver-side selector.
   response = await fetch(`${base}?limit=200&kind=report`, {
     headers: { oidc_claim_uid: "alice" },
   });
   assert.equal(response.status, 200, "listing failed");
   seen = received.at(-1);
   assert.equal(seen.method, "GET");
-  assert.equal(seen.url, "/feedback?limit=200&kind=report");
+  assert.equal(seen.url, "/feedback?limit=200");
+
+  // A crafted query is reduced to the same bounded page size.
+  response = await fetch(`${base}?limit=99999&uid=bob&arcana=secret`, {
+    method: "GET",
+    headers: { oidc_claim_uid: "alice" },
+  });
+  assert.equal(response.status, 200);
+  seen = received.at(-1);
+  assert.equal(seen.url, "/feedback?limit=200");
   assert.equal(seen.headers["x-auth-claim-uid"], "alice");
 
   // Deleting everything the caller sent goes to the same receiver.

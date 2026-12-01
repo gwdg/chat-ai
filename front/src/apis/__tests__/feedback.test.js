@@ -85,6 +85,29 @@ describe("feedback delivery", () => {
     });
   });
 
+  it("keeps chat text out of a rating when transcripts are off", async () => {
+    const fetchImpl = vi.fn(async () => jsonResponse({ id: "x" }));
+
+    await submitFeedbackRating({
+      rating: -1,
+      result: "The answer that must not travel",
+      comment: "Wrong number",
+      messages: [{ role: "user", content: "Hi" }],
+      includeTranscript: false,
+      conversationId: "conv-1",
+      fetchImpl,
+    });
+
+    const body = JSON.parse(callArgs(fetchImpl)[1].body);
+    expect(body.kind).toBe("rating");
+    expect(body.rating).toBe("down");
+    expect(body.comment).toBe("Wrong number");
+    expect(body).not.toHaveProperty("result");
+    expect(body).not.toHaveProperty("messages");
+    // The chat id is metadata the receiver uses to group the rating, not text.
+    expect(body.conversation_id).toBe("conv-1");
+  });
+
   it("sends the conversation for analysis as a report", async () => {
     const fetchImpl = vi.fn(async () => jsonResponse({ id: "x" }));
 
@@ -175,6 +198,19 @@ describe("feedback delivery", () => {
       type: "feedback",
       message: "The answer missed the second step.",
     });
+  });
+
+  it("keeps chat turns out of a comment report when transcripts are off", async () => {
+    const fetchImpl = vi.fn(async () => jsonResponse({ id: "x" }));
+    await submitFeedbackComment({
+      comment: "The explanation skipped a step.",
+      messages: [{ role: "user", content: "Hi" }],
+      includeTranscript: false,
+      fetchImpl,
+    });
+    const body = JSON.parse(callArgs(fetchImpl)[1].body);
+    expect(body.message).toBe("The explanation skipped a step.");
+    expect(body).not.toHaveProperty("messages");
   });
 
   it("refuses a comment shorter than the receiver's minimum", async () => {

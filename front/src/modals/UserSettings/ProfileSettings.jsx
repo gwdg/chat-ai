@@ -23,6 +23,7 @@ import BrandConsentSettings from "./BrandConsentSettings";
 import InstituteSection from "./InstituteSection";
 import ProfilePreferenceSwitch from "./ProfilePreferenceSwitch";
 import UserInfoContainer from "./UserInfoContainer";
+import { useFeedbackTranscriptConsent } from "../../hooks/useFeedbackTranscriptConsent";
 
 /**
  * The Profile tab has four screens, mirroring the Data tab: the user's own
@@ -75,6 +76,7 @@ function FeedbackPreference() {
   const { t } = useTranslation();
   const feedbackEnabled = useSelector(selectFeedbackEnabled);
   const sendTranscripts = useSelector(selectFeedbackSendTranscripts);
+  const transcriptConsent = useFeedbackTranscriptConsent();
 
   if (!isChatFeedbackEnabled()) return null;
 
@@ -90,10 +92,17 @@ function FeedbackPreference() {
         <div data-guide="feedback-transcript-preference">
           <ProfilePreferenceSwitch
             label={t("user_settings.chat_preferences.feedback.transcript.label")}
-            description={t(
-              "user_settings.chat_preferences.feedback.transcript.description",
-            )}
-            checked={sendTranscripts}
+            description={
+              transcriptConsent
+                ? t(
+                    "user_settings.chat_preferences.feedback.transcript.description",
+                  )
+                : t(
+                    "user_settings.chat_preferences.feedback.transcript.consent_required",
+                  )
+            }
+            checked={sendTranscripts && transcriptConsent}
+            disabled={!transcriptConsent}
             onChange={(checked) =>
               dispatch(setFeedbackSendTranscripts(checked))
             }

@@ -479,6 +479,11 @@ app.post("/websearch", (req, res) => forward(req, res, "/websearch", JSON.string
 // GET lists the caller's feedback and DELETE removes all of it, for the Profile
 // screen's feedback history. Both forward the same identity headers, so the
 // receiver decides whose rows are returned or deleted.
+//
+// `back` does not authenticate the caller itself: the deployment must put an
+// edge in front that terminates login and OVERWRITES these identity headers.
+// A directly reachable instance would otherwise take a client-supplied uid at
+// face value, which is why GET/DELETE must never be published on their own.
 function feedbackHeaders(req) {
   const headers = {};
   if (feedbackToken) headers.Authorization = `Bearer ${feedbackToken}`;
@@ -510,8 +515,15 @@ app.get("/feedback", async (req, res) => {
   res.on("close", () => controller.abort());
   try {
     const target = new URL(feedbackEndpoint);
-    for (const [name, value] of Object.entries(req.query ?? {})) {
-      if (typeof value === "string") target.searchParams.set(name, value);
+    // Forward only the page size the UI uses, clamped. Passing the caller's
+    // whole query through would let the browser name any receiver-side
+    // selector (`uid`, `owner`, `arcana`) or ask for an unbounded list.
+    const limit = Number(req.query?.limit);
+    if (Number.isFinite(limit)) {
+      target.searchParams.set(
+        "limit",
+        String(Math.min(200, Math.max(1, Math.trunc(limit)))),
+      );
     }
     const upstream = await globalThis.fetch(target, {
       method: "GET",
