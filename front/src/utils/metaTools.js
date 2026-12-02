@@ -280,7 +280,12 @@ export function buildConversationSettingsSummary(settings = {}) {
         : ""
     }`,
     `storage access ${browserStorage ? "enabled" : "disabled"}`,
-    `writing in this chat ${browserStorage ? "enabled" : "disabled"}; writing in attached workspaces ${workspaceWrite ? "enabled" : "disabled"}`,
+    `writing in this chat ${browserStorage ? "enabled" : "disabled"}`,
+    ...(isFeatureEnabled("workspaces")
+      ? [
+          `writing in attached workspaces ${workspaceWrite ? "enabled" : "disabled"}`,
+        ]
+      : []),
     `arcana ${arcanaId || "none"}`,
     `MCP ${tools.mcp ? "enabled" : "disabled"}${mcpDescription ? ` (${mcpDescription})` : ""}`,
   ].join("; ");
@@ -917,11 +922,13 @@ const TUTORIAL_TOOL_NAMES = new Set([
 export const getMetaToolDefinitions = (
   tutorials = isFeatureEnabled("tutorials"),
   memories = isFeatureEnabled("memories"),
+  workspaces = isFeatureEnabled("workspaces"),
 ) =>
   META_TOOL_DEFINITIONS.filter((definition) => {
     const { name } = definition.function;
     if (!tutorials && TUTORIAL_TOOL_NAMES.has(name)) return false;
     if (!memories && name === "list_memories") return false;
+    if (!workspaces && name === "list_workspaces") return false;
     return true;
   });
 
@@ -1525,6 +1532,9 @@ export function createMetaToolRunner({
       }
 
       case "list_workspaces": {
+        if (!isFeatureEnabled("workspaces")) {
+          return "Workspaces are not available.";
+        }
         const workspaces = await listWorkspaceSummaries();
         if (!workspaces.length) return "No workspaces configured.";
         return workspaces

@@ -15,6 +15,7 @@ vi.mock("../../db/workspaceDb", () => ({
 }));
 
 import { useActiveWorkspaceId } from "../useActiveWorkspaceId";
+import { getBrandProfile, setCurrentBrand } from "../../config/brands";
 
 describe("useActiveWorkspaceId", () => {
   beforeEach(() => {
@@ -58,5 +59,20 @@ describe("useActiveWorkspaceId", () => {
     const { result } = renderHook(() => useActiveWorkspaceId(undefined));
 
     expect(result.current).toBeNull();
+  });
+
+  it("ignores workspace context when the brand removes workspaces", () => {
+    mocks.params = { workspaceId: "ws-page" };
+    mocks.links = [
+      { workspaceId: "ws-chat", conversationId: "chat-1", createdAt: 1 },
+    ];
+    setCurrentBrand(getBrandProfile("a030"));
+    try {
+      const { result } = renderHook(() => useActiveWorkspaceId("chat-1"));
+
+      expect(result.current).toBeNull();
+    } finally {
+      setCurrentBrand(null);
+    }
   });
 });

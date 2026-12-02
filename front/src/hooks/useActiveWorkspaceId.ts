@@ -1,6 +1,7 @@
 import { useParams } from "react-router";
 
 import { useChatWorkspaces } from "../db/workspaceDb";
+import { isFeatureEnabled } from "../config/deployment";
 
 /**
  * The workspace a creation action belongs to.
@@ -17,6 +18,9 @@ export function useActiveWorkspaceId(conversationId?: string): string | null {
   const params = useParams<{ workspaceId?: string }>();
   const chatLinks = useChatWorkspaces(conversationId);
 
+  // A brand (or deployment) without workspaces has no workspace context: a new
+  // chat must not inherit an attachment that the UI can no longer show.
+  if (!isFeatureEnabled("workspaces")) return null;
   if (params.workspaceId) return params.workspaceId;
   const oldest = [...chatLinks].sort((a, b) => a.createdAt - b.createdAt)[0];
   return oldest?.workspaceId ?? null;

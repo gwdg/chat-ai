@@ -312,11 +312,37 @@ export function brandFromSearch(search) {
   }
 }
 
+// A rule may mark its brand as pinned (`"pin": true`). A pinned match is not an
+// ordinary claim rule: it outranks the testing override and the gateway field,
+// because the identity behind it must not be able to switch the brand away. An
+// unknown brand id is ignored, exactly like an unknown rule target.
+const pinnedRuleBrand = (userData) => {
+  for (const rule of brandConfig.rules) {
+    if (rule?.pin !== true || !ruleMatches(rule, userData)) continue;
+    const brandId = matchBrandId(rule.brand);
+    if (brandId) return brandId;
+  }
+  return null;
+};
+
 /**
- * Precedence: testing override (query/session) > gateway field > claim rules >
- * deployment default. An unknown id never breaks the page.
+ * The brand and whether its claim rule pins it.
+ *
+ * Precedence for an unpinned user: testing override (query/session) > gateway
+ * field > claim rules > deployment default. A pinned claim rule is checked
+ * first, because the user may not change the brand at all. An unknown id never
+ * breaks the page.
  */
-export function resolveBrandId({ userData, search, override } = {}) {
+export function resolveBrand({ userData, search, override } = {}) {
+  const pinned = pinnedRuleBrand(userData);
+  if (pinned) return { brandId: pinned, pinned: true };
+  return {
+    brandId: resolveUnpinnedBrandId({ userData, search, override }),
+    pinned: false,
+  };
+}
+
+function resolveUnpinnedBrandId({ userData, search, override } = {}) {
   return (
     brandFromSearch(search) ??
     matchBrandId(override) ??
@@ -330,12 +356,19 @@ export function resolveBrandId({ userData, search, override } = {}) {
   );
 }
 
+/** The resolved brand id, without the pin flag (kept for existing callers). */
+export function resolveBrandId(options = {}) {
+  return resolveBrand(options).brandId;
+}
+
 // Non-React callers (getDefaultConversation) cannot read context. BrandProvider
 // applies its claim-resolved brand here after the profile request answers.
 let appliedBrand = null;
+let appliedBrandPinned = false;
 
-export function setCurrentBrand(brand) {
+export function setCurrentBrand(brand, { pinned = false } = {}) {
   appliedBrand = brand ?? null;
+  appliedBrandPinned = Boolean(brand && pinned);
 }
 
 /**
@@ -344,6 +377,9 @@ export function setCurrentBrand(brand) {
  * deployment default — the same precedence, without the async user claims.
  */
 export function currentBrand() {
+  // A pinned brand outranks every override, including a `?brand=` still in the
+  // URL or a value left in sessionStorage by an earlier visit.
+  if (appliedBrandPinned && appliedBrand) return appliedBrand;
   const search = typeof window === "undefined" ? "" : window.location.search;
   let stored = null;
   try {

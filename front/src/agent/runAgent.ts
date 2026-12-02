@@ -28,6 +28,7 @@ import { type Change, observe } from "./vfs";
 import { getWorkspace, listMounts } from "./workspace";
 import { WorkspaceAgentVfs } from "../workspace/agentVfs";
 import { getChatWorkspaceBundle } from "../workspace/agentBridge";
+import { isFeatureEnabled } from "../config/deployment";
 import { brandChatTool } from "../config/brandFeatures";
 
 const PROVIDER = "chat-ai";
@@ -285,9 +286,9 @@ export async function runAgentTurn({
   const vision = model.input.includes("image");
 
   const storage = await getWorkspace(conversationId);
-  const attachedWorkspace = await getChatWorkspaceBundle(conversationId).catch(
-    () => null,
-  );
+  const attachedWorkspace = isFeatureEnabled("workspaces")
+    ? await getChatWorkspaceBundle(conversationId).catch(() => null)
+    : null;
   try {
     // Writing is always on in the chat's own storage; an attached workspace has its own switch.
     const writeAccess =

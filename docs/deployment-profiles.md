@@ -230,18 +230,29 @@ like lives in its own folder, `front/src/config/branding/<folder>/brand.json`
 
 Precedence, first hit wins (as implemented, see section 15):
 
-1. A `?brand=<id>` query parameter, kept for the visit in `sessionStorage` so
+1. A matching `brands.rules` entry with `"pin": true`. A pinned identity cannot
+   change the brand at all: this outranks the query parameter, the stored
+   override and `trustedField`. Use it for an organisational unit that must
+   always receive one brand (and its feature restrictions).
+2. A `?brand=<id>` query parameter, kept for the visit in `sessionStorage` so
    client-side navigation does not drop it, and removed before the logout
    redirect. Testing override only.
-2. `userData.brand` / the deployment's `trustedField`, if it names a known profile.
-3. The first matching rule in `brands.rules`.
-4. `brands.default`.
+3. `userData.brand` / the deployment's `trustedField`, if it names a known profile.
+4. The first matching rule in `brands.rules`.
+5. `brands.default`.
 
 Rules support `equals`, `contains`, `suffix` and `oneOf` on one claim or a list of
 claims. `contains` is what matches a group list such as
 `oidc_claim_groups: ["UGOE:members"]`. No regular expressions: they are
 unnecessary here and easy to get wrong. An unknown brand id never breaks the page;
 it falls back to the default.
+
+A rule with `"pin": true` behaves like the other rules until it matches, and then
+also removes the testing override for that visit. A user outside the pin still
+sees the brand through `?brand=<id>`, so a support person can preview it without
+impersonating the identity. The Chat AI deployment uses this for `ou=A030`:
+`A030` keeps the Chat AI look but its brand profile disables `workspaces`
+entirely, with no control to switch the brand back.
 
 Brands are merged over Chat AI when the profile is read, and the deployment table
 only names the default brand and the claim rules, so runtime resolution is a
@@ -731,7 +742,7 @@ content itself lives in `front/src/config/branding/<folder>/`. Both contain no
 secrets, so inlining all of them is harmless and keeps `useBrand()` synchronous.
 
 - `deployments/chat-ai/index.json` — every feature on, the default brand
-  (`chat-ai`), and the claim rules (`contains "UGOE"` over `brand`, `groups`,
+  (`chat-ai`), a pinned `ou=A030` rule, and the claim rules (`contains "UGOE"` over `brand`, `groups`,
   `entitlements`, `oidc_claim_groups`, `oidc_claim_entitlements`,
   `oidc_claim_ou`; and an `@uni-goettingen.de` mail-domain rule).
 - `deployments/minimal/index.json` — `tools`, `feedback`, `choices`, `agent`,

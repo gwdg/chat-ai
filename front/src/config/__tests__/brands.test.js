@@ -7,6 +7,7 @@ import {
   getBrandProfile,
   localizeBrandValue,
   matchBrandId,
+  resolveBrand,
   resolveBrandId,
   ruleMatches,
   setCurrentBrand,
@@ -200,6 +201,60 @@ describe("brand resolution", () => {
     expect(ruleMatches({ claim: "groups", equals: "UGOE" }, { groups: [] })).toBe(
       false,
     );
+  });
+});
+
+describe("pinned brand rules", () => {
+  it("shows A030 to an A030 user and ignores every override", () => {
+    const userData = { oidc_claim_ou: "A030" };
+    expect(resolveBrand({ userData, search: "?brand=UGOE" })).toEqual({
+      brandId: "a030",
+      pinned: true,
+    });
+    expect(resolveBrand({ userData, override: "ugoe" })).toEqual({
+      brandId: "a030",
+      pinned: true,
+    });
+    expect(resolveBrand({ userData: { ou: "A030" } })).toEqual({
+      brandId: "a030",
+      pinned: true,
+    });
+    expect(resolveBrandId({ userData })).toBe("a030");
+  });
+
+  it("matches the OU exactly, not a substring", () => {
+    expect(resolveBrand({ userData: { oidc_claim_ou: "A0300" } })).toEqual({
+      brandId: "chat-ai",
+      pinned: false,
+    });
+  });
+
+  it("lets a user outside A030 preview the brand without pinning it", () => {
+    expect(resolveBrand({ search: "?brand=A030" })).toEqual({
+      brandId: "a030",
+      pinned: false,
+    });
+    const brand = getBrandProfile("a030");
+    expect(brand.restrictions.features).toEqual({ workspaces: false });
+    // The brand changes no visual identity: it inherits Chat AI's logo and name.
+    expect(brand.name).toBe("Chat AI");
+    expect(brand.assets.full).toContain("branding/chatai/logo.svg");
+  });
+
+  it("keeps currentBrand on the pinned brand despite a query override", () => {
+    const previousSearch = window.location.search;
+    window.history.replaceState({}, "", "/?brand=ugoe");
+    try {
+      setCurrentBrand(getBrandProfile("a030"), { pinned: true });
+      expect(currentBrand().id).toBe("a030");
+    } finally {
+      setCurrentBrand(null);
+      window.history.replaceState(
+        {},
+        "",
+        previousSearch ? `/${previousSearch}` : "/",
+      );
+    }
   });
 });
 

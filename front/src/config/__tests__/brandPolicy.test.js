@@ -79,6 +79,16 @@ describe("brand restrictions", () => {
     expect(brandCss(brand)).toBe("");
   });
 
+  it("removes workspaces for the A030 brand", () => {
+    const brand = getBrandProfile("a030");
+    expect(brandRestrictionSummary(brand).features).toEqual(["workspaces"]);
+    setCurrentBrand(brand);
+    expect(isFeatureEnabled("workspaces")).toBe(false);
+    // The rest of the deployment is unchanged: only this feature is narrowed.
+    expect(isFeatureEnabled("meta_chat")).toBe(true);
+    expect(isFeatureEnabled("mcp_servers")).toBe(true);
+  });
+
   it("gives an institute-only brand the Institution screen", () => {
     // Describing who provides the service is enough; it need not narrow anything.
     expect(hasBrandInstitute({ institute: { name: "Example" } })).toBe(true);

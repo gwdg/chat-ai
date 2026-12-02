@@ -130,6 +130,26 @@ describe("Meta chat action markers", () => {
     expect(proposals).toEqual([]);
   });
 
+  it("drops workspace proposals when the brand has no workspaces", () => {
+    setCurrentBrand(getBrandProfile("a030"));
+    try {
+      const proposals = getMetaActionProposals(
+        [
+          '[[PIN_WORKSPACE:{"id":"w1","pinned":true}]]',
+          '[[WORKSPACE_LINK:{"op":"attach","workspaceId":"w1","agentId":"a1"}]]',
+          '[[SET_CONVERSATION_SETTING:{"id":"c1","key":"workspace_write_access","value":true}]]',
+          '[[PIN_AGENT:{"id":"a1","pinned":true}]]',
+        ].join("\n"),
+      );
+
+      expect(proposals).toEqual([
+        { type: "pin_agent", agentId: "a1", pinned: true },
+      ]);
+    } finally {
+      setCurrentBrand(null);
+    }
+  });
+
   it("parses well-formed CREATE_CHAT proposals", () => {
     const proposals = getMetaActionProposals(
       '[[CREATE_CHAT:{"title":"Plan","folderName":"Work","settings":{"model":"m1","temperature":0.7,"tools":{"web_search":true}},"messages":[{"role":"system","content":"Be concise"},{"role":"user","content":"Start"}]}]]',

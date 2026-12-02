@@ -418,8 +418,10 @@ describe("Meta chat local tools", () => {
   });
 
   it("only offers tour tools when the deployment renders tours", () => {
-    const names = (tutorials) =>
-      getMetaToolDefinitions(tutorials).map((tool) => tool.function.name);
+    const names = (tutorials, memories, workspaces) =>
+      getMetaToolDefinitions(tutorials, memories, workspaces).map(
+        (tool) => tool.function.name,
+      );
 
     expect(names(true)).toEqual(META_TOOL_DEFINITIONS.map((tool) => tool.function.name));
     expect(names(false)).toContain("list_chats");
@@ -427,5 +429,16 @@ describe("Meta chat local tools", () => {
     expect(names(false)).not.toContain("list_tutorials");
     expect(names(false)).not.toContain("start_tutorial");
     expect(names(false)).not.toContain("start_use_case");
+  });
+
+  it("omits the workspace tool when the feature is absent", () => {
+    const names = getMetaToolDefinitions(true, true, false).map(
+      (tool) => tool.function.name,
+    );
+    expect(names).not.toContain("list_workspaces");
+    expect(names).toContain("list_agents");
+    expect(getMetaToolDefinitions(true, true, true).map(
+      (tool) => tool.function.name,
+    )).toContain("list_workspaces");
   });
 });
