@@ -205,36 +205,36 @@ describe("brand resolution", () => {
 });
 
 describe("pinned brand rules", () => {
-  it("shows A020 to an A020 user and ignores every override", () => {
-    const userData = { oidc_claim_ou: "A020" };
+  it("shows A030 to an A030 user and ignores every override", () => {
+    const userData = { oidc_claim_ou: "A030" };
     expect(resolveBrand({ userData, search: "?brand=UGOE" })).toEqual({
-      brandId: "a020",
+      brandId: "a030",
       pinned: true,
     });
     expect(resolveBrand({ userData, override: "ugoe" })).toEqual({
-      brandId: "a020",
+      brandId: "a030",
       pinned: true,
     });
-    expect(resolveBrand({ userData: { ou: "A020" } })).toEqual({
-      brandId: "a020",
+    expect(resolveBrand({ userData: { ou: "A030" } })).toEqual({
+      brandId: "a030",
       pinned: true,
     });
-    expect(resolveBrandId({ userData })).toBe("a020");
+    expect(resolveBrandId({ userData })).toBe("a030");
   });
 
   it("matches the OU exactly, not a substring", () => {
-    expect(resolveBrand({ userData: { oidc_claim_ou: "A0200" } })).toEqual({
+    expect(resolveBrand({ userData: { oidc_claim_ou: "A0300" } })).toEqual({
       brandId: "chat-ai",
       pinned: false,
     });
   });
 
-  it("lets a user outside A020 preview the brand without pinning it", () => {
-    expect(resolveBrand({ search: "?brand=A020" })).toEqual({
-      brandId: "a020",
+  it("lets a user outside A030 preview the brand without pinning it", () => {
+    expect(resolveBrand({ search: "?brand=A030" })).toEqual({
+      brandId: "a030",
       pinned: false,
     });
-    const brand = getBrandProfile("a020");
+    const brand = getBrandProfile("a030");
     expect(brand.restrictions.features).toEqual({ workspaces: false });
     // The brand changes no visual identity: it inherits Chat AI's logo and name.
     expect(brand.name).toBe("Chat AI");
@@ -245,8 +245,8 @@ describe("pinned brand rules", () => {
     const previousSearch = window.location.search;
     window.history.replaceState({}, "", "/?brand=ugoe");
     try {
-      setCurrentBrand(getBrandProfile("a020"), { pinned: true });
-      expect(currentBrand().id).toBe("a020");
+      setCurrentBrand(getBrandProfile("a030"), { pinned: true });
+      expect(currentBrand().id).toBe("a030");
     } finally {
       setCurrentBrand(null);
       window.history.replaceState(

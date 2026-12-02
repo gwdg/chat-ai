@@ -131,7 +131,7 @@ describe("Meta chat action markers", () => {
   });
 
   it("drops workspace proposals when the brand has no workspaces", () => {
-    setCurrentBrand(getBrandProfile("a020"));
+    setCurrentBrand(getBrandProfile("a030"));
     try {
       const proposals = getMetaActionProposals(
         [

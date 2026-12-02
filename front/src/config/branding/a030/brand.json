@@ -1,6 +1,6 @@
 {
-  "id": "a020",
-  "aliases": ["A020"],
+  "id": "a030",
+  "aliases": ["A030"],
   "restrictions": {
     "features": {
       "workspaces": false

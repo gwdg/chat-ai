@@ -73,7 +73,7 @@ describe("BrandProvider", () => {
 
   it("pins a claim-rule brand and refuses the query override", async () => {
     const { getUserDataCached } = await import("../../apis/getUserData");
-    getUserDataCached.mockResolvedValueOnce({ oidc_claim_ou: "A020" });
+    getUserDataCached.mockResolvedValueOnce({ oidc_claim_ou: "A030" });
     window.history.replaceState({}, "", "/?brand=ugoe");
 
     render(
@@ -84,7 +84,7 @@ describe("BrandProvider", () => {
     );
 
     await waitFor(() =>
-      expect(screen.getByTestId("probe")).toHaveTextContent("a020:Chat AI"),
+      expect(screen.getByTestId("probe")).toHaveTextContent("a030:Chat AI"),
     );
     expect(screen.getByTestId("pin")).toHaveTextContent("true:false");
     await waitFor(() =>

@@ -250,8 +250,8 @@ it falls back to the default.
 A rule with `"pin": true` behaves like the other rules until it matches, and then
 also removes the testing override for that visit. A user outside the pin still
 sees the brand through `?brand=<id>`, so a support person can preview it without
-impersonating the identity. The Chat AI deployment uses this for `ou=A020`:
-`A020` keeps the Chat AI look but its brand profile disables `workspaces`
+impersonating the identity. The Chat AI deployment uses this for `ou=A030`:
+`A030` keeps the Chat AI look but its brand profile disables `workspaces`
 entirely, with no control to switch the brand back.
 
 Brands are merged over Chat AI when the profile is read, and the deployment table
@@ -742,7 +742,7 @@ content itself lives in `front/src/config/branding/<folder>/`. Both contain no
 secrets, so inlining all of them is harmless and keeps `useBrand()` synchronous.
 
 - `deployments/chat-ai/index.json` — every feature on, the default brand
-  (`chat-ai`), a pinned `ou=A020` rule, and the claim rules (`contains "UGOE"` over `brand`, `groups`,
+  (`chat-ai`), a pinned `ou=A030` rule, and the claim rules (`contains "UGOE"` over `brand`, `groups`,
   `entitlements`, `oidc_claim_groups`, `oidc_claim_entitlements`,
   `oidc_claim_ou`; and an `@uni-goettingen.de` mail-domain rule).
 - `deployments/minimal/index.json` — `tools`, `feedback`, `choices`, `agent`,

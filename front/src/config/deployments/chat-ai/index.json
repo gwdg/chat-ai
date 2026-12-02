@@ -14,8 +14,8 @@
     "rules": [
       {
         "claims": ["ou", "oidc_claim_ou"],
-        "equals": "A020",
-        "brand": "a020",
+        "equals": "A030",
+        "brand": "a030",
         "pin": true
       },
       {
