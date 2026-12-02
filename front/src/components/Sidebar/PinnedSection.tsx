@@ -10,6 +10,7 @@ import {
 import { useAgents } from "../../agents/agentStore";
 import { isAgentsEnabled } from "../../utils/modules";
 import { useWorkspaceList } from "../../db/workspaceDb";
+import { isFeatureEnabled } from "../../config/deployment";
 import { PINNED_COLLAPSE_ID } from "./TopicList";
 import { SECTION_RHYTHM } from "./sectionSpacing";
 
@@ -37,9 +38,9 @@ export default function PinnedSection({
   const agents = useAgents();
   const collapsedTopicIds = useSelector(selectCollapsedTopics) ?? [];
 
-  const pinnedWorkspaceCount = workspaces.filter(
-    (workspace) => workspace.pinned === true,
-  ).length;
+  const pinnedWorkspaceCount = isFeatureEnabled("workspaces")
+    ? workspaces.filter((workspace) => workspace.pinned === true).length
+    : 0;
   const pinnedAgentCount = showAgents
     ? agents.filter((agent) => agent.pinned === true).length
     : 0;

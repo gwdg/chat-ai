@@ -35,6 +35,7 @@ import {
 import { useWorkspaceProviders } from "../workspace/useWorkspaceProviders";
 import { createWorkspaceRootProvider } from "../workspace/workspaceRoot";
 import { isBrandExternalAllowed } from "../config/brandPolicy";
+import { isFeatureEnabled } from "../config/deployment";
 
 export default function AgentPage() {
   const { t } = useTranslation();
@@ -94,9 +95,13 @@ export default function AgentPage() {
   const agentLinksState = useAgentWorkspaceLinksState(agent?.id);
   // Only attached workspaces can be exposed: the bridge must never fall back to another
   // workspace of the account, or the agent would read files the user never connected to it.
+  const workspacesEnabled = isFeatureEnabled("workspaces");
   const bridgeCandidates = useMemo(
-    () => attachedWorkspaces(workspaces, agentLinksState ?? []),
-    [agentLinksState, workspaces],
+    () =>
+      workspacesEnabled
+        ? attachedWorkspaces(workspaces, agentLinksState ?? [])
+        : [],
+    [agentLinksState, workspaces, workspacesEnabled],
   );
   const bridgeWorkspace = resolveBridgeWorkspace(agent, bridgeCandidates);
   const bridgeEnabled = isAgentBridgeEnabled(agent) && !!bridgeWorkspace;

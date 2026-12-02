@@ -124,12 +124,22 @@ For any other setting, do not propose a marker; use get_user_settings to find th
 
 Answer in the same language as the user's question. Be concise and concrete.`;
 
+  const additions = [];
+  // A deployment or brand can remove workspaces; then the Meta chat must not
+  // mention a feature that has no route, list, panel or tool in this build.
+  if (!isFeatureEnabled("workspaces")) {
+    additions.push(
+      "Workspaces are disabled in this deployment: do not call list_workspaces, do not propose WORKSPACE_LINK or PIN_WORKSPACE, do not offer /workspace/ links, and do not describe workspaces as an available feature. Ignore the workspace sentences above.",
+    );
+  }
   // A deployment can switch the tour runtime off; then the Meta chat must not
   // promise a walkthrough it cannot start.
-  if (isFeatureEnabled("tutorials")) return prompt;
-  return `${prompt}
-
-Feature guides and use-case walkthroughs are disabled in this deployment: do not call start_tutorial or start_use_case, do not offer /tutorial/ or /use-case/ links, and tell the user that guided tours are unavailable.`;
+  if (!isFeatureEnabled("tutorials")) {
+    additions.push(
+      "Feature guides and use-case walkthroughs are disabled in this deployment: do not call start_tutorial or start_use_case, do not offer /tutorial/ or /use-case/ links, and tell the user that guided tours are unavailable.",
+    );
+  }
+  return additions.length ? `${prompt}\n\n${additions.join("\n\n")}` : prompt;
 }
 
 export function useMetaChatSend(modelsData = []) {
