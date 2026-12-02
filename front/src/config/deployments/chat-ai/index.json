@@ -13,6 +13,12 @@
     "trustedField": "brand",
     "rules": [
       {
+        "claims": ["ou", "oidc_claim_ou"],
+        "equals": "A020",
+        "brand": "a020",
+        "pin": true
+      },
+      {
         "claims": [
           "brand",
           "groups",

@@ -12,6 +12,7 @@ import { getChatWorkspaceId } from "../db/workspaceDb";
 import { workspaceBrowserStorageId } from "../workspace/browserStorage";
 import { getSourceBlob, getSourceNode, writeSourceFile } from "../db/workspaceVfs";
 import { ARTEFACTS, uploadPath } from "./artefacts";
+import { isFeatureEnabled } from "../config/deployment";
 
 export { ARTEFACTS, uploadPath };
 
@@ -48,7 +49,9 @@ export async function prepareAttachment(
   fileId: string,
   file?: File,
 ): Promise<string | null> {
-  const workspaceId = await getChatWorkspaceId(conversationId);
+  const workspaceId = isFeatureEnabled("workspaces")
+    ? await getChatWorkspaceId(conversationId)
+    : null;
   const key = `${fileId}:${workspaceId ?? ""}`;
   let job = jobs.get(key);
   if (!job) {

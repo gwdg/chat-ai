@@ -89,6 +89,7 @@ import AgentFormCard from "./AgentFormCard";
 import AgentFormResultCard from "./AgentFormResultCard";
 import { useModal } from "../../modals/ModalContext";
 import { useToast } from "../../hooks/useToast";
+import { isFeatureEnabled } from "../../config/deployment";
 import generateConversationSummary from "../../apis/generateConversationSummary";
 import { conversationSummarySignature } from "../../utils/conversationSummary";
 import {
@@ -2136,16 +2137,18 @@ export default function AgentConversation({
                 ))}
               </select>
             </Tooltip>
-            <AgentWorkspaceButton
-              agent={agent}
-              bridgeStatus={bridgeStatus}
-              bridgeError={bridgeError}
-              bridgeFailure={bridgeFailure}
-              bridgeUnavailable={bridgeUnavailable}
-              mcpInjection={mcpInjection}
-              wrappedMcp={wrappedMcp}
-              wrappedMcpFailed={wrappedMcpFailed}
-            />
+            {isFeatureEnabled("workspaces") && (
+              <AgentWorkspaceButton
+                agent={agent}
+                bridgeStatus={bridgeStatus}
+                bridgeError={bridgeError}
+                bridgeFailure={bridgeFailure}
+                bridgeUnavailable={bridgeUnavailable}
+                mcpInjection={mcpInjection}
+                wrappedMcp={wrappedMcp}
+                wrappedMcpFailed={wrappedMcpFailed}
+              />
+            )}
             <button
               type="button"
               data-guide="agent-tools-button"

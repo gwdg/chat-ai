@@ -14,7 +14,7 @@ import {
   defaultBrandId,
   defaultBrandProfile,
   getBrandProfile,
-  resolveBrandId,
+  resolveBrand,
   setCurrentBrand,
 } from "./brands";
 import { applyBrandManifest } from "./pwaManifest";
@@ -62,8 +62,8 @@ export function BrandProvider({ children }) {
     };
   }, []);
 
-  const brandId = useMemo(
-    () => resolveBrandId({ userData, override }),
+  const { brandId, pinned } = useMemo(
+    () => resolveBrand({ userData, override }),
     [userData, override],
   );
   const brand = useMemo(
@@ -75,7 +75,20 @@ export function BrandProvider({ children }) {
   // accessors (isFeatureEnabled, moduleValue, applyBrandModelPolicy, …) cannot use
   // a hook. App subscribes with `useBrand()`, so assigning here covers the same
   // render pass; doing it in an effect would leave one render on the old brand.
-  setCurrentBrand(brand);
+  setCurrentBrand(brand, { pinned });
+
+  useEffect(() => {
+    // A pinned identity may not carry an override into the next page or the
+    // next account. The URL keeps its parameter (harmless, it is ignored), but
+    // the stored copy is dropped as soon as the profile proves the pin.
+    if (!pinned) return;
+    try {
+      sessionStorage.removeItem(BRAND_OVERRIDE_KEY);
+    } catch {
+      // Private mode or blocked storage: nothing was stored either.
+    }
+    setOverride(null);
+  }, [pinned]);
 
   useEffect(() => {
     // App applies the active brand theme before this effect (child effects run
@@ -89,7 +102,10 @@ export function BrandProvider({ children }) {
     () => ({
       brand,
       brandId,
+      pinned,
+      canChangeBrand: !pinned,
       setOverride: (id) => {
+        if (pinned) return;
         if (!id) {
           try {
             sessionStorage.removeItem(BRAND_OVERRIDE_KEY);
@@ -103,7 +119,7 @@ export function BrandProvider({ children }) {
         setOverride(id);
       },
     }),
-    [brand, brandId],
+    [brand, brandId, pinned],
   );
 
   return <BrandContext.Provider value={value}>{children}</BrandContext.Provider>;
@@ -112,6 +128,8 @@ export function BrandProvider({ children }) {
 const fallback = () => ({
   brand: defaultBrandProfile(),
   brandId: defaultBrandId(),
+  pinned: false,
+  canChangeBrand: true,
   setOverride: () => {},
 });
 

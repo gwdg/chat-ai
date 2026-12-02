@@ -228,6 +228,7 @@ export function getMetaActionProposals(text) {
   const pattern = new RegExp(ACTION_SOURCE, "gi");
   const proposals = new Map();
   const memoriesEnabled = isFeatureEnabled("memories");
+  const workspacesEnabled = isFeatureEnabled("workspaces");
   let match;
 
   if (memoriesEnabled && new RegExp(BARE_CLEAR_SOURCE, "i").test(value)) {
@@ -251,6 +252,14 @@ export function getMetaActionProposals(text) {
       ["ADD_MEMORY", "UPDATE_MEMORY", "DELETE_MEMORY", "CLEAR_MEMORIES"].includes(
         type,
       )
+    ) {
+      continue;
+    }
+
+    // Workspace links and pins have no meaning when the feature is absent.
+    if (
+      !workspacesEnabled &&
+      ["WORKSPACE_LINK", "PIN_WORKSPACE"].includes(type)
     ) {
       continue;
     }
@@ -320,6 +329,7 @@ export function getMetaActionProposals(text) {
       const key = String(payload.key || "").trim();
       if (!SUPPORTED_CONVERSATION_SETTING_KEYS.has(key)) continue;
       if (key === "memory_mode_override" && !memoriesEnabled) continue;
+      if (key === "workspace_write_access" && !workspacesEnabled) continue;
       if (!Object.prototype.hasOwnProperty.call(payload, "value")) continue;
       if (!isValidConversationSetting(key, payload.value)) continue;
       // A locked setting keeps the deployment's value; the proposal is dropped
