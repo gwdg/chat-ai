@@ -395,13 +395,13 @@ describe("brand content", () => {
 describe("current brand", () => {
   beforeEach(() => {
     setCurrentBrand(null);
-    sessionStorage.clear();
+    localStorage.clear();
     window.history.replaceState({}, "", "/");
   });
 
   afterEach(() => {
     setCurrentBrand(null);
-    sessionStorage.clear();
+    localStorage.clear();
     window.history.replaceState({}, "", "/");
   });
 
@@ -410,12 +410,12 @@ describe("current brand", () => {
   });
 
   it("uses the stored testing override", () => {
-    sessionStorage.setItem("chatai.brand.override", "ugoe");
+    localStorage.setItem("chatai.brand.override", "ugoe");
     expect(currentBrand().id).toBe("ugoe");
   });
 
   it("prefers ?brand= over the stored override", () => {
-    sessionStorage.setItem("chatai.brand.override", "ugoe");
+    localStorage.setItem("chatai.brand.override", "ugoe");
     window.history.replaceState({}, "", "/?brand=MPG");
     expect(currentBrand().id).toBe("mpg");
   });

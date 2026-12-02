@@ -234,9 +234,12 @@ Precedence, first hit wins (as implemented, see section 15):
    change the brand at all: this outranks the query parameter, the stored
    override and `trustedField`. Use it for an organisational unit that must
    always receive one brand (and its feature restrictions).
-2. A `?brand=<id>` query parameter, kept for the visit in `sessionStorage` so
-   client-side navigation does not drop it, and removed before the logout
-   redirect. Testing override only.
+2. A `?brand=<id>` query parameter, kept in `localStorage` so every tab of the
+   origin sees it — a link opened in a new tab starts with an empty
+   `sessionStorage`, which is why the preview used to disappear there. It is
+   dropped when the profile proves a pinned identity, and another `?brand=`
+   replaces it (the deployment's default id returns to the normal brand).
+   Testing override only.
 3. `userData.brand` / the deployment's `trustedField`, if it names a known profile.
 4. The first matching rule in `brands.rules`.
 5. `brands.default`.
@@ -528,11 +531,12 @@ on in `gaia/brand.json` and inherited by `gaia-tutor`.
   `setCurrentBrand()` during render, which is what the non-React accessors
   (`isFeatureEnabled`, `moduleValue`, `brandPolicy`) read. Without that
   subscription a restriction would only apply on the next unrelated render.
-- The resolved brand is **not** persisted in Redux or `localStorage`. It is
-  derived from the session user; persisting it would leak one user's branding into
-  the next session on a shared machine, and would add a persisted key plus
-  migration surface. A `sessionStorage` entry may cache the last id for the first
-  paint and is cleared on logout, before the Keycloak redirect.
+- The resolved brand is **not** persisted in Redux or `localStorage`; it is
+  derived from the session user, and persisting it would leak one user's branding
+  into the next session on a shared machine. Only the explicit `?brand=` testing
+  override is stored (see 4.3) and it is dropped for a pinned identity. A
+  `sessionStorage` entry may cache the last resolved id for the first paint and is
+  cleared before the Keycloak redirect.
 - **CSS:** a brand's colours are written at runtime into a single
   `<style id="brand-theme">` element in `<head>` (built once per brand change, not
   one block per brand in the bundle):
