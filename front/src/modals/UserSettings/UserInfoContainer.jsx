@@ -1,7 +1,7 @@
 import { Building2, LogOut, Mail } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
-import { clearBrandOverride } from "../../config/brandIds";
+import { clearBrandOverride, clearBrandResolved } from "../../config/brandIds";
 
 export default function UserInfoContainer({ userData }) {
   const { t } = useTranslation();
@@ -11,8 +11,10 @@ export default function UserInfoContainer({ userData }) {
   const initials = `${firstName.charAt(0)}${lastName.charAt(0)}`.toUpperCase();
 
   const handleLogout = () => {
-    // The `?brand=` testing override must not follow another user into the tab.
+    // Neither the `?brand=` testing override nor the resolved-brand cache may
+    // follow another user into this browser.
     clearBrandOverride();
+    clearBrandResolved();
     window.location.href =
       "https://keycloak.sso.gwdg.de/auth/realms/academiccloud/protocol/openid-connect/logout";
   };

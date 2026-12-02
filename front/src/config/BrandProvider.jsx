@@ -7,7 +7,13 @@ import {
 } from "react";
 
 import { getUserDataCached } from "../apis/getUserData";
-import { BRAND_OVERRIDE_KEY } from "./brandIds";
+import {
+  BRAND_OVERRIDE_KEY,
+  BRAND_RESOLVED_KEY,
+  clearBrandOverride,
+  readBrandOverride,
+  storeBrandOverride,
+} from "./brandIds";
 import {
   applyBrandDocument,
   brandFromSearch,
@@ -25,22 +31,6 @@ export { BRAND_OVERRIDE_KEY };
 
 const BrandContext = createContext(null);
 
-const readStoredOverride = () => {
-  try {
-    return sessionStorage.getItem(BRAND_OVERRIDE_KEY);
-  } catch {
-    return null;
-  }
-};
-
-const storeOverride = (id) => {
-  try {
-    sessionStorage.setItem(BRAND_OVERRIDE_KEY, id);
-  } catch {
-    // Private mode or blocked storage: the override simply lasts one render.
-  }
-};
-
 // The profile request is asynchronous, and until it answers the deployment
 // default brand (Chat AI) is the only brand the app knows. That default has
 // Workspaces on, so an A030 user opening a deep link would paint the workspace
@@ -51,8 +41,6 @@ const storeOverride = (id) => {
 // - the last resolved brand is kept for the tab, so a reload or a link opened
 //   from an existing tab paints the pinned brand at once. sessionStorage is
 //   copied into a tab opened from a link, which is exactly the case here.
-const BRAND_RESOLVED_KEY = "chatai.brand.resolved";
-
 // A profile request that never answers must not blank the app forever; after
 // this long the deployment default (or the cached brand) is used.
 const PROFILE_TIMEOUT_MS = 4000;
@@ -83,8 +71,8 @@ const storeResolvedBrand = ({ brandId, pinned }) => {
 export function BrandProvider({ children }) {
   const [override, setOverride] = useState(() => {
     const fromQuery = brandFromSearch(window.location.search);
-    if (fromQuery) storeOverride(fromQuery);
-    return fromQuery ?? readStoredOverride();
+    if (fromQuery) storeBrandOverride(fromQuery);
+    return fromQuery ?? readBrandOverride();
   });
   // undefined = the profile request has not settled yet; null = there is no
   // profile route or the request failed. The two must not be confused: the
@@ -157,11 +145,7 @@ export function BrandProvider({ children }) {
     // next account. The URL keeps its parameter (harmless, it is ignored), but
     // the stored copy is dropped as soon as the profile proves the pin.
     if (!pinned) return;
-    try {
-      sessionStorage.removeItem(BRAND_OVERRIDE_KEY);
-    } catch {
-      // Private mode or blocked storage: nothing was stored either.
-    }
+    clearBrandOverride();
     setOverride(null);
   }, [pinned]);
 
@@ -182,15 +166,11 @@ export function BrandProvider({ children }) {
       setOverride: (id) => {
         if (pinned) return;
         if (!id) {
-          try {
-            sessionStorage.removeItem(BRAND_OVERRIDE_KEY);
-          } catch {
-            // ignore
-          }
+          clearBrandOverride();
           setOverride(null);
           return;
         }
-        storeOverride(id);
+        storeBrandOverride(id);
         setOverride(id);
       },
     }),

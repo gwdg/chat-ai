@@ -29,6 +29,7 @@ describe("BrandProvider", () => {
   afterEach(() => {
     window.history.replaceState({}, "", "/");
     sessionStorage.clear();
+    localStorage.clear();
   });
 
   it("resolves the brand from the user profile and applies the document", async () => {
@@ -93,7 +94,7 @@ describe("BrandProvider", () => {
     );
     expect(screen.getByTestId("pin")).toHaveTextContent("true:false");
     await waitFor(() =>
-      expect(sessionStorage.getItem(BRAND_OVERRIDE_KEY)).toBeNull(),
+      expect(localStorage.getItem(BRAND_OVERRIDE_KEY)).toBeNull(),
     );
   });
 
@@ -149,6 +150,45 @@ describe("BrandProvider", () => {
 
     expect(screen.getByTestId("probe")).toHaveTextContent("a030:Chat AI");
     expect(screen.getByTestId("pin")).toHaveTextContent("true:false");
+    expect(screen.getByTestId("ws")).toHaveTextContent("false");
+  });
+
+  it("keeps a ?brand= preview for a link opened in a new tab", async () => {
+    // Session storage is per tab. A link opened in a new tab (the app's links
+    // use rel="noreferrer"; a link from mail has no opener at all) starts with
+    // an empty sessionStorage, so the override must live in localStorage or the
+    // new tab falls back to the default brand and shows Workspaces again.
+    window.history.replaceState({}, "", "/?brand=a030");
+    const { getUserDataCached } = await import("../../apis/getUserData");
+    getUserDataCached.mockResolvedValueOnce({ organization: "Z999" });
+
+    const first = render(
+      <BrandProvider>
+        <Probe />
+        <WorkspacesProbe />
+      </BrandProvider>,
+    );
+    await waitFor(() =>
+      expect(screen.getByTestId("probe")).toHaveTextContent("a030:Chat AI"),
+    );
+    expect(screen.getByTestId("ws")).toHaveTextContent("false");
+    expect(localStorage.getItem(BRAND_OVERRIDE_KEY)).toBe("a030");
+    first.unmount();
+
+    // The new tab: no query parameter, its own empty sessionStorage.
+    sessionStorage.clear();
+    window.history.replaceState({}, "", "/chat/abc");
+    getUserDataCached.mockResolvedValueOnce({ organization: "Z999" });
+
+    render(
+      <BrandProvider>
+        <Probe />
+        <WorkspacesProbe />
+      </BrandProvider>,
+    );
+    await waitFor(() =>
+      expect(screen.getByTestId("probe")).toHaveTextContent("a030:Chat AI"),
+    );
     expect(screen.getByTestId("ws")).toHaveTextContent("false");
   });
 });
