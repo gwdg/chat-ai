@@ -14,6 +14,14 @@ import OpenAI from "openai";
 
 const app = express();
 const backHost = process.env.BACK_HOST || "127.0.0.1";
+const backToken = process.env.BACK_AUTH_TOKEN || "";
+const loopbackHost = new Set(["127.0.0.1", "::1", "localhost"]);
+if (!loopbackHost.has(backHost) && !backToken) {
+  console.error(
+    `Refusing to listen on ${backHost} without BACK_AUTH_TOKEN; use 127.0.0.1 or configure an authenticated gateway.`,
+  );
+  process.exit(1);
+}
 const allowedOrigins = (
   process.env.BACK_CORS_ORIGIN ||
   "http://localhost:8080,http://localhost:8088,http://127.0.0.1:8088"
@@ -127,6 +135,27 @@ function multipart(req) {
   return form;
 }
 
+app.use(
+  cors({
+    origin: (origin, callback) =>
+      allowedOrigins.includes(origin || "") || !origin
+        ? callback(null, true)
+        : callback(new Error("origin is not allowed")),
+  })
+);
+if (backToken) {
+  app.use((req, res, next) => {
+    if (req.method === "OPTIONS") return next();
+    if (
+      req.headers.authorization !== `Bearer ${backToken}` &&
+      req.headers["x-back-token"] !== backToken
+    ) {
+      return res.status(401).json({ error: "unauthorized" });
+    }
+    next();
+  });
+}
+
 // Global request limitations
 app.use(bodyParser.json({ limit: "50mb" }));
 app.use(bodyParser.urlencoded({ extended: true, limit: "50mb" }));
@@ -151,14 +180,6 @@ app.use((err, req, res, next) => {
 });
 app.use(bodyParser.json());
 app.use(bodyParser.urlencoded({ extended: false }));
-app.use(
-  cors({
-    origin: (origin, callback) =>
-      allowedOrigins.includes(origin || "") || !origin
-        ? callback(null, true)
-        : callback(new Error("origin is not allowed")),
-  })
-);
 
 // Function to process file with docling
 async function processFile(file, inference_id) {

@@ -5,13 +5,15 @@ import ProjectFilesPanel from "../ProjectFilesPanel";
 
 const mocks = vi.hoisted(() => ({
   list: vi.fn(),
-  read: vi.fn(),
+  raw: vi.fn(),
+  save: vi.fn(),
   transfer: vi.fn(),
 }));
 
 vi.mock("../../../apis/projectFiles", () => ({
   listProjectFiles: (...args) => mocks.list(...args),
-  readProjectFile: (...args) => mocks.read(...args),
+  downloadProjectFileRaw: (...args) => mocks.raw(...args),
+  saveProjectFileRaw: (...args) => mocks.save(...args),
   uploadProjectFile: vi.fn(),
   deleteProjectEntry: vi.fn(),
   createProjectFolder: vi.fn(),
@@ -64,7 +66,7 @@ describe("ProjectFilesPanel", () => {
   });
 
   it("shows transfer commands when a file is too large", async () => {
-    mocks.read.mockRejectedValue({ body: { code: "too_large" } });
+    mocks.raw.mockRejectedValue({ body: { code: "too_large" } });
     mocks.transfer.mockResolvedValue({ rsync: "rsync-file", scp: "scp-file" });
     render(
       <ProjectFilesPanel agent={{ id: "a1", projectId: "project-1", workspaceRoot: "" }} />,

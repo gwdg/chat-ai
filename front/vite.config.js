@@ -105,7 +105,7 @@ try {
     } else if (key == "userDataPath") {
       process.env["VITE_USERDATA_ENDPOINT"] = value;
       console.log("User data path:", value);
-    } else if (key == "apiKey") {
+    } else if (key === "apiKey") {
       // Optional bearer token for endpoints without the OIDC proxy. Never log
       // the value: config output ends up in logs and terminals.
       process.env["VITE_API_KEY"] = value;

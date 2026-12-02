@@ -14,7 +14,6 @@ import {
   selectConversationSummaries,
   selectUserSettings,
 } from "../Redux/reducers/userSettingsReducer";
-import { selectDarkMode } from "../Redux/reducers/interfaceSettingsSlice";
 
 import AnnouncementBar from "../components/Header/AnnouncementBar";
 import CollapsibleFooter from "../components/Footer/CollapsibleFooter";
@@ -37,7 +36,6 @@ export default function TopicMasterPage() {
   const { t, i18n } = useTranslation();
   const userSettings = useSelector(selectUserSettings);
   const showSummaries = useSelector(selectConversationSummaries);
-  const isDark = useSelector(selectDarkMode);
   const modelsData = useUpdateModelsData();
   const userData = useUpdateUserData();
 
@@ -96,8 +94,8 @@ export default function TopicMasterPage() {
 
   const emoji = topic?.icon && !isTopicIconId(topic.icon) ? topic.icon : null;
   const TopicIcon = topic ? topicIcon(topic) : Folder;
-  const unsortedHex = isDark ? "#94A3B8" : "#64748B";
-  const colorHex = topic ? topicColor(topic).hex : isUnsorted ? unsortedHex : undefined;
+  const unsortedColor = "color-mix(in oklab, var(--color-base-content) 60%, transparent)";
+  const colorHex = topic ? topicColor(topic).hex : isUnsorted ? unsortedColor : undefined;
 
   return (
     <div className="grid h-dvh grid-rows-[auto_1fr]">
@@ -166,7 +164,7 @@ export default function TopicMasterPage() {
                       <span
                         aria-hidden="true"
                         className="h-2.5 w-2.5 rounded-full"
-                        style={{ backgroundColor: unsortedHex }}
+                        style={{ backgroundColor: unsortedColor }}
                       />
                     ) : (
                       <TopicIcon

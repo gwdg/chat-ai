@@ -185,6 +185,7 @@ export default function ImportChatButton({
           onClick={handleClickJSON}
           disabled={loading}
           data-guide="import-chat"
+          aria-label={t("common.import")}
           className={`cursor-pointer flex-shrink-0 p-2 rounded-2xl transition-all duration-200 flex items-center justify-center
  hover:bg-base-200 text-base-content transition-all duration-100 ${
             loading ? "cursor-not-allowed opacity-50" : ""

@@ -281,7 +281,7 @@ export default function TopicList({
                 ? t("folders.expand_topic")
                 : t("folders.collapse_topic")
             }
-            className="flex-shrink-0 rounded-lg p-1 text-base-content/50 transition-colors hover:bg-base-300"
+            className="flex min-h-6 min-w-6 flex-shrink-0 items-center justify-center rounded-lg p-1 text-base-content/50 transition-colors hover:bg-base-300"
           >
             <ChevronDown
               size={12}
@@ -407,7 +407,7 @@ export default function TopicList({
           onCreateTopic({ x: rect?.right ?? 0, y: rect?.top ?? 0 });
         }}
         data-guide="create-topic"
-        className="flex-1 min-w-0 flex items-center text-xs text-secondary dark:text-primary font-semibold cursor-pointer"
+        className="flex min-h-6 flex-1 min-w-0 items-center text-xs text-secondary dark:text-primary font-semibold cursor-pointer"
       >
         <BookmarkAdd size={18} className="flex-shrink-0" />
           <span className="truncate px-2">{t("folders.create_button")}</span>

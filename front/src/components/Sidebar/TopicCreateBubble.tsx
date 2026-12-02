@@ -264,7 +264,7 @@ export default function TopicCreateBubble({
               spellCheck={false}
               placeholder={t("folders.name_placeholder")}
               className="flex-1 min-w-0 bg-transparent text-sm text-base-content
-                         placeholder:text-base-content/50 focus:outline-none disabled:opacity-50"
+                         placeholder:text-base-content/50 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 disabled:opacity-50"
             />
           </div>
           <p className="text-xs leading-5 text-base-content/70">

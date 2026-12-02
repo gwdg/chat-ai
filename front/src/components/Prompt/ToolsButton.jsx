@@ -15,7 +15,7 @@ export default function ToolsButton({ localState, setLocalState }) {
     return (
         <Popover className="relative flex">
             <Tooltip text={t("settings.tools_title")}>
-                <PopoverButton className="flex cursor-pointer focus:outline-none" data-guide="tools">
+                <PopoverButton aria-label={t("settings.tools_title")} className="flex cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/50" data-guide="tools">
                     <Tools size={24} className="cursor-pointer text-accent" />
                 </PopoverButton>
             </Tooltip>

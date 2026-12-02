@@ -441,7 +441,7 @@ export default function AgentList({
       <button
         type="button"
         onClick={() => dispatch(toggleTopic("__agents__"))}
-        className="flex min-w-0 flex-1 items-center gap-1 rounded-md text-left text-[11px] font-semibold uppercase tracking-wide text-base-content/70 transition hover:text-base-content"
+        className="flex min-h-6 min-w-0 flex-1 items-center gap-1 rounded-md text-left text-[11px] font-semibold uppercase tracking-wide text-base-content/70 transition hover:text-base-content"
         aria-expanded={!collapsed}
       >
         <ChevronDown
@@ -480,7 +480,7 @@ export default function AgentList({
           status === "ready"
             ? "bg-success"
             : status === "working"
-              ? "bg-warning animate-pulse"
+              ? "bg-warning animate-pulse motion-reduce:animate-none"
               : status === "error"
                 ? "bg-error"
                 : "bg-base-content/20";

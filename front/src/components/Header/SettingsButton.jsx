@@ -10,7 +10,7 @@ export default function SettingsButton({ localState, setLocalState, userData, mo
     return (
         <Popover className="settings-toggle relative flex">
             <Tooltip text={t("settings.chat_settings")}>
-                <PopoverButton className="flex cursor-pointer focus:outline-none">
+                <PopoverButton aria-label={t("settings.chat_settings")} className="flex cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/50">
                     <SettingsAdjust size={24} className="cursor-pointer text-accent" />
                 </PopoverButton>
             </Tooltip>

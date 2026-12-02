@@ -45,7 +45,7 @@ const SessionRow = ({
   const effectiveStatus = status || fallbackStatus || "checking";
   const statusClass =
     effectiveStatus === "working"
-      ? "bg-warning animate-pulse"
+      ? "bg-warning animate-pulse motion-reduce:animate-none"
       : effectiveStatus === "error"
         ? "bg-error"
         : effectiveStatus === "ready"

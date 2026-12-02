@@ -31,7 +31,7 @@ export default function AttachFromWorkspaceButton({
       <Tooltip text={t("workspace.attach_from_workspace")}>
         <PopoverButton
           data-guide="attach-from-workspace"
-          className="h-[30px] w-[30px] flex items-center justify-center cursor-pointer focus:outline-none"
+          className="h-[30px] w-[30px] flex items-center justify-center cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
           aria-label={t("workspace.attach_from_workspace")}
         >
           <FolderOpen size={24} className="text-accent" />

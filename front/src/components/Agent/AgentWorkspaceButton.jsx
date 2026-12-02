@@ -140,7 +140,7 @@ export default function AgentWorkspaceButton({
       <Tooltip text={t("agents.workspaces")}>
         <PopoverButton
           data-guide="agent-workspaces"
-          className="flex h-7 w-7 items-center justify-center rounded-md text-accent hover:bg-base-200 focus:outline-none"
+          className="flex h-7 w-7 items-center justify-center rounded-md text-accent hover:bg-base-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
           aria-label={t("agents.workspaces")}
         >
           <Workspace size={20} />

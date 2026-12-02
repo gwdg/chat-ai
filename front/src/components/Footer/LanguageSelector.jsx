@@ -5,7 +5,7 @@ import flag_german from "../../assets/flags/german.svg";
 
 export default function LanguageSelector() {
   // Initialize internationalization hooks
-  const { i18n } = useTranslation();
+  const { t, i18n } = useTranslation();
   // Language configuration object mapping language codes to their flag icons
   const lngs = {
     en: flag_english,
@@ -20,14 +20,15 @@ export default function LanguageSelector() {
         .map((lng) => (
           <button
             key={lng}
-            type="submit"
+            type="button"
+            aria-label={t("common.switch_language", { language: t(lng === "de" ? "common.language_german" : "common.language_english") })}
             onClick={() => {
               console.log("Language changed to:", lng);
               i18n.changeLanguage(lng);
             }}
-            className="cursor-pointer"
+            className="inline-flex min-h-6 min-w-6 cursor-pointer items-center justify-center"
           >
-            <img src={lngs[lng]} alt={`${lng} language flag`} />
+            <img src={lngs[lng]} alt="" />
           </button>
         ))}
     </div>

@@ -97,12 +97,42 @@ export async function listProjectFiles(
   return requestWithRetry(`/list?${query(project, path, params)}`, {}, { retryMs });
 }
 
-export async function readProjectFile(project, path) {
-  return requestWithRetry(
-    `/read?${query(project, path)}`,
-    {},
-    { retryMs: 125000, timeoutMs: 120000 },
-  );
+async function fetchRawProjectFile(project, path, { signal, retryMs = 15000, timeoutMs = 120000 } = {}) {
+  const deadline = Date.now() + retryMs;
+  for (let attempt = 0; ; attempt += 1) {
+    const controller = new AbortController();
+    const abort = () => controller.abort(signal?.reason);
+    signal?.addEventListener("abort", abort, { once: true });
+    const timer = setTimeout(() => controller.abort(new Error("download timed out")), Math.min(timeoutMs, Math.max(1, deadline - Date.now())));
+    try {
+      const response = await fetch(`${BASE}/download/raw?${query(project, path)}`, { signal: controller.signal });
+      if (response.ok) return response;
+      const text = await response.text();
+      const error = new Error(text || `HTTP ${response.status}`);
+      error.status = response.status;
+      if (!RETRYABLE_STATUS.has(response.status) || Date.now() >= deadline) throw error;
+    } catch (error) {
+      if (signal?.aborted) throw error;
+      if (Date.now() >= deadline || !(error.status ? RETRYABLE_STATUS.has(error.status) : true)) throw error;
+    } finally {
+      clearTimeout(timer);
+      signal?.removeEventListener("abort", abort);
+    }
+    await sleep(Math.min(400 * 2 ** attempt, 2500));
+  }
+}
+
+export async function downloadProjectFileRaw(project, path, options = {}) {
+  return (await fetchRawProjectFile(project, path, options)).blob();
+}
+
+export async function saveProjectFileRaw(project, path, { suggestedName, signal } = {}) {
+  const response = await fetchRawProjectFile(project, path, { signal });
+  if (!globalThis.showSaveFilePicker || !response.body) return response.blob();
+  const handle = await globalThis.showSaveFilePicker({ suggestedName });
+  const writable = await handle.createWritable();
+  await response.body.pipeTo(writable);
+  return true;
 }
 
 const UPLOAD_CHUNK_BYTES = 4 * 1024 * 1024;

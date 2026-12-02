@@ -8,7 +8,8 @@ import {
   moveProjectEntry,
   projectQuota,
   projectTransfer,
-  readProjectFile,
+  downloadProjectFileRaw,
+  saveProjectFileRaw,
   uploadProjectFile,
 } from "../../apis/projectFiles";
 
@@ -17,12 +18,6 @@ const MAX_PREVIEW_BYTES = 10 * 1024 * 1024;
 const join = (base, name) => (base ? `${base}/${name}` : name);
 const parent = (path) => path.split("/").filter(Boolean).slice(0, -1).join("/");
 
-function fromBase64(value) {
-  const binary = atob(value);
-  const bytes = new Uint8Array(binary.length);
-  for (let i = 0; i < binary.length; i += 1) bytes[i] = binary.charCodeAt(i);
-  return bytes;
-}
 
 export default function ProjectFilesPanel({ agent }) {
   const project = agent?.projectId;
@@ -151,12 +146,16 @@ export default function ProjectFilesPanel({ agent }) {
   };
 
   const download = async (entry) => {
+    if (entry.size > MAX_PREVIEW_BYTES) {
+      await showTransfer(entry);
+      return;
+    }
     try {
-      const body = await readProjectFile(project, join(path, entry.name));
-      const blob = new Blob([fromBase64(body.content)], {
-        type: "application/octet-stream",
+      const saved = await saveProjectFileRaw(project, join(path, entry.name), {
+        suggestedName: entry.name,
       });
-      const url = URL.createObjectURL(blob);
+      if (saved === true) return;
+      const url = URL.createObjectURL(saved);
       const link = document.createElement("a");
       link.href = url;
       link.download = entry.name;
@@ -173,13 +172,13 @@ export default function ProjectFilesPanel({ agent }) {
 
   const preview = async (entry) => {
     const tab = window.open("", "_blank");
+    if (entry.size > MAX_PREVIEW_BYTES) {
+      tab?.close();
+      await showTransfer(entry);
+      return;
+    }
     try {
-      const body = await readProjectFile(project, join(path, entry.name));
-      if (body?.code === "too_large" || body?.size > MAX_PREVIEW_BYTES) {
-        tab?.close();
-        setTransfer(await projectTransfer(project, join(path, entry.name)));
-        return;
-      }
+      const blob = await downloadProjectFileRaw(project, join(path, entry.name));
       const extension = entry.name.split(".").pop()?.toLowerCase();
       const type =
         extension === "pdf"
@@ -187,8 +186,8 @@ export default function ProjectFilesPanel({ agent }) {
           : ["png", "jpg", "jpeg", "gif", "webp"].includes(extension)
             ? `image/${extension === "jpg" ? "jpeg" : extension}`
             : "text/plain";
-      const blob = new Blob([fromBase64(body.content)], { type });
-      const url = URL.createObjectURL(blob);
+      const typed = blob.slice(0, blob.size, type);
+      const url = URL.createObjectURL(typed);
       if (tab) {
         tab.location.href = url;
       } else {
@@ -338,7 +337,7 @@ export default function ProjectFilesPanel({ agent }) {
         {loading ? (
           <div role="status" className="flex items-center gap-2 p-2 text-base-content/50">
             <span
-              className="h-3 w-3 animate-spin rounded-full border-2 border-current border-t-transparent"
+              className="h-3 w-3 animate-spin motion-reduce:animate-none rounded-full border-2 border-current border-t-transparent"
               aria-hidden="true"
             />
             Loading…
@@ -395,7 +394,7 @@ export default function ProjectFilesPanel({ agent }) {
         )}
         {loadingMore ? (
           <div role="status" className="flex items-center gap-2 p-2 text-[10px] text-base-content/50">
-            <span className="h-3 w-3 animate-spin rounded-full border-2 border-current border-t-transparent" />
+            <span className="h-3 w-3 animate-spin motion-reduce:animate-none rounded-full border-2 border-current border-t-transparent" />
             Loading more…
           </div>
         ) : null}
