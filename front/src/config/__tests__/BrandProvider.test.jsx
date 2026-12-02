@@ -7,6 +7,7 @@ vi.mock("../../apis/getUserData", () => ({
 
 import { BRAND_OVERRIDE_KEY, BrandProvider, useBrand } from "../BrandProvider";
 import BrandLogo from "../../components/Others/BrandLogo";
+import { isFeatureEnabled } from "../deployment";
 
 function Probe() {
   const { brand, brandId } = useBrand();
@@ -18,6 +19,10 @@ function PinProbe() {
   return (
     <span data-testid="pin">{`${pinned}:${canChangeBrand}`}</span>
   );
+}
+
+function WorkspacesProbe() {
+  return <span data-testid="ws">{String(isFeatureEnabled("workspaces"))}</span>;
 }
 
 describe("BrandProvider", () => {
@@ -90,5 +95,60 @@ describe("BrandProvider", () => {
     await waitFor(() =>
       expect(sessionStorage.getItem(BRAND_OVERRIDE_KEY)).toBeNull(),
     );
+  });
+
+  it("waits for the profile before painting brand-gated UI", async () => {
+    const { getUserDataCached } = await import("../../apis/getUserData");
+    let answer;
+    getUserDataCached.mockReturnValueOnce(
+      new Promise((resolve) => {
+        answer = resolve;
+      }),
+    );
+
+    render(
+      <BrandProvider>
+        <Probe />
+        <WorkspacesProbe />
+      </BrandProvider>,
+    );
+
+    // The deployment default has Workspaces on; nothing may paint until the
+    // profile has proven whether a pin applies to this identity.
+    expect(screen.queryByTestId("probe")).toBeNull();
+    expect(screen.queryByTestId("ws")).toBeNull();
+
+    answer({ organization: "A030" });
+    await waitFor(() =>
+      expect(screen.getByTestId("probe")).toHaveTextContent("a030:Chat AI"),
+    );
+    expect(screen.getByTestId("ws")).toHaveTextContent("false");
+    expect(JSON.parse(sessionStorage.getItem("chatai.brand.resolved"))).toEqual({
+      brandId: "a030",
+      pinned: true,
+    });
+  });
+
+  it("paints the tab's pinned brand before its own profile answers", async () => {
+    // sessionStorage is copied into a tab opened from a link, so the resolved
+    // pin must survive that new tab even while its profile request is in flight.
+    sessionStorage.setItem(
+      "chatai.brand.resolved",
+      JSON.stringify({ brandId: "a030", pinned: true }),
+    );
+    const { getUserDataCached } = await import("../../apis/getUserData");
+    getUserDataCached.mockReturnValueOnce(new Promise(() => {}));
+
+    render(
+      <BrandProvider>
+        <Probe />
+        <PinProbe />
+        <WorkspacesProbe />
+      </BrandProvider>,
+    );
+
+    expect(screen.getByTestId("probe")).toHaveTextContent("a030:Chat AI");
+    expect(screen.getByTestId("pin")).toHaveTextContent("true:false");
+    expect(screen.getByTestId("ws")).toHaveTextContent("false");
   });
 });
