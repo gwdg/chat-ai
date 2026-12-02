@@ -66,7 +66,7 @@ describe("useActiveWorkspaceId", () => {
     mocks.links = [
       { workspaceId: "ws-chat", conversationId: "chat-1", createdAt: 1 },
     ];
-    setCurrentBrand(getBrandProfile("a020"));
+    setCurrentBrand(getBrandProfile("a030"));
     try {
       const { result } = renderHook(() => useActiveWorkspaceId("chat-1"));
 

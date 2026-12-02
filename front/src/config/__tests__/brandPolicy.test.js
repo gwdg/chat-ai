@@ -79,8 +79,8 @@ describe("brand restrictions", () => {
     expect(brandCss(brand)).toBe("");
   });
 
-  it("removes workspaces for the A020 brand", () => {
-    const brand = getBrandProfile("a020");
+  it("removes workspaces for the A030 brand", () => {
+    const brand = getBrandProfile("a030");
     expect(brandRestrictionSummary(brand).features).toEqual(["workspaces"]);
     setCurrentBrand(brand);
     expect(isFeatureEnabled("workspaces")).toBe(false);
