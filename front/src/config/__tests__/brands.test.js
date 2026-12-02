@@ -219,6 +219,16 @@ describe("pinned brand rules", () => {
       brandId: "a030",
       pinned: true,
     });
+    expect(resolveBrand({ userData: { org: "A030" } })).toEqual({
+      brandId: "a030",
+      pinned: true,
+    });
+    // The `/user` payload is displayed as `organization`; this is the field a
+    // real deployment actually returns for the organisational unit.
+    expect(resolveBrand({ userData: { organization: "A030" } })).toEqual({
+      brandId: "a030",
+      pinned: true,
+    });
     expect(resolveBrandId({ userData })).toBe("a030");
   });
 
@@ -227,6 +237,26 @@ describe("pinned brand rules", () => {
       brandId: "chat-ai",
       pinned: false,
     });
+  });
+
+  it("pins A030 by the hs-esslingen.de email domain", () => {
+    for (const email of [
+      "student@hs-esslingen.de",
+      "Student@HS-Esslingen.DE",
+      "student@mail.hs-esslingen.de",
+    ]) {
+      expect(resolveBrand({ userData: { email }, search: "?brand=UGOE" })).toEqual({
+        brandId: "a030",
+        pinned: true,
+      });
+    }
+    expect(
+      resolveBrand({ userData: { oidc_claim_email: "x@hs-esslingen.de" } }),
+    ).toEqual({ brandId: "a030", pinned: true });
+    // A lookalike domain must not be captured by the suffix rule.
+    expect(
+      resolveBrand({ userData: { email: "student@evil-hs-esslingen.de" } }),
+    ).toEqual({ brandId: "chat-ai", pinned: false });
   });
 
   it("lets a user outside A030 preview the brand without pinning it", () => {
@@ -365,13 +395,13 @@ describe("brand content", () => {
 describe("current brand", () => {
   beforeEach(() => {
     setCurrentBrand(null);
-    sessionStorage.clear();
+    localStorage.clear();
     window.history.replaceState({}, "", "/");
   });
 
   afterEach(() => {
     setCurrentBrand(null);
-    sessionStorage.clear();
+    localStorage.clear();
     window.history.replaceState({}, "", "/");
   });
 
@@ -380,12 +410,12 @@ describe("current brand", () => {
   });
 
   it("uses the stored testing override", () => {
-    sessionStorage.setItem("chatai.brand.override", "ugoe");
+    localStorage.setItem("chatai.brand.override", "ugoe");
     expect(currentBrand().id).toBe("ugoe");
   });
 
   it("prefers ?brand= over the stored override", () => {
-    sessionStorage.setItem("chatai.brand.override", "ugoe");
+    localStorage.setItem("chatai.brand.override", "ugoe");
     window.history.replaceState({}, "", "/?brand=MPG");
     expect(currentBrand().id).toBe("mpg");
   });

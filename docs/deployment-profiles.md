@@ -234,9 +234,12 @@ Precedence, first hit wins (as implemented, see section 15):
    change the brand at all: this outranks the query parameter, the stored
    override and `trustedField`. Use it for an organisational unit that must
    always receive one brand (and its feature restrictions).
-2. A `?brand=<id>` query parameter, kept for the visit in `sessionStorage` so
-   client-side navigation does not drop it, and removed before the logout
-   redirect. Testing override only.
+2. A `?brand=<id>` query parameter, kept in `localStorage` so every tab of the
+   origin sees it — a link opened in a new tab starts with an empty
+   `sessionStorage`, which is why the preview used to disappear there. It is
+   dropped when the profile proves a pinned identity, and another `?brand=`
+   replaces it (the deployment's default id returns to the normal brand).
+   Testing override only.
 3. `userData.brand` / the deployment's `trustedField`, if it names a known profile.
 4. The first matching rule in `brands.rules`.
 5. `brands.default`.
@@ -250,9 +253,11 @@ it falls back to the default.
 A rule with `"pin": true` behaves like the other rules until it matches, and then
 also removes the testing override for that visit. A user outside the pin still
 sees the brand through `?brand=<id>`, so a support person can preview it without
-impersonating the identity. The Chat AI deployment uses this for `ou=A030`:
-`A030` keeps the Chat AI look but its brand profile disables `workspaces`
-entirely, with no control to switch the brand back.
+impersonating the identity. The Chat AI deployment uses this for the `A030`
+tenant: `ou`, `oidc_claim_ou`, `org` or `organization` equal to `A030`, or an
+email address whose domain matches the tenant's configured mail suffix, receives
+the `a030` brand. It keeps the Chat AI look but its brand profile disables
+`workspaces` entirely, with no control to switch the brand back.
 
 Brands are merged over Chat AI when the profile is read, and the deployment table
 only names the default brand and the claim rules, so runtime resolution is a
@@ -526,11 +531,12 @@ on in `gaia/brand.json` and inherited by `gaia-tutor`.
   `setCurrentBrand()` during render, which is what the non-React accessors
   (`isFeatureEnabled`, `moduleValue`, `brandPolicy`) read. Without that
   subscription a restriction would only apply on the next unrelated render.
-- The resolved brand is **not** persisted in Redux or `localStorage`. It is
-  derived from the session user; persisting it would leak one user's branding into
-  the next session on a shared machine, and would add a persisted key plus
-  migration surface. A `sessionStorage` entry may cache the last id for the first
-  paint and is cleared on logout, before the Keycloak redirect.
+- The resolved brand is **not** persisted in Redux or `localStorage`; it is
+  derived from the session user, and persisting it would leak one user's branding
+  into the next session on a shared machine. Only the explicit `?brand=` testing
+  override is stored (see 4.3) and it is dropped for a pinned identity. A
+  `sessionStorage` entry may cache the last resolved id for the first paint and is
+  cleared before the Keycloak redirect.
 - **CSS:** a brand's colours are written at runtime into a single
   `<style id="brand-theme">` element in `<head>` (built once per brand change, not
   one block per brand in the bundle):
@@ -742,9 +748,11 @@ content itself lives in `front/src/config/branding/<folder>/`. Both contain no
 secrets, so inlining all of them is harmless and keeps `useBrand()` synchronous.
 
 - `deployments/chat-ai/index.json` — every feature on, the default brand
-  (`chat-ai`), a pinned `ou=A030` rule, and the claim rules (`contains "UGOE"` over `brand`, `groups`,
-  `entitlements`, `oidc_claim_groups`, `oidc_claim_entitlements`,
-  `oidc_claim_ou`; and an `@uni-goettingen.de` mail-domain rule).
+  (`chat-ai`), pinned A030 rules (`ou`/`oidc_claim_ou`/`org`/`organization`, and
+  the tenant's mail-domain suffix), and the claim rules (`contains "UGOE"` over
+  `brand`, `groups`, `entitlements`, `oidc_claim_groups`,
+  `oidc_claim_entitlements`, `oidc_claim_ou`; and an `@uni-goettingen.de`
+  mail-domain rule).
 - `deployments/minimal/index.json` — `tools`, `feedback`, `choices`, `agent`,
   `agents`, `arcanas` and `speech` off; `workspaces`, `mcp_servers`, `e2ee`,
   `tutorials` and `import_git` off. `meta_chat` stays on: the Meta chat runs on

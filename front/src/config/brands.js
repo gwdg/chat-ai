@@ -1,5 +1,5 @@
 import { brandConfig } from "./brandConfig.js";
-import { BRAND_OVERRIDE_KEY } from "./brandIds.js";
+import { readBrandOverride } from "./brandIds.js";
 
 const isPlainObject = (value) =>
   Boolean(value) && typeof value === "object" && !Array.isArray(value);
@@ -381,12 +381,7 @@ export function currentBrand() {
   // URL or a value left in sessionStorage by an earlier visit.
   if (appliedBrandPinned && appliedBrand) return appliedBrand;
   const search = typeof window === "undefined" ? "" : window.location.search;
-  let stored = null;
-  try {
-    stored = matchBrandId(sessionStorage.getItem(BRAND_OVERRIDE_KEY));
-  } catch {
-    // Private mode or blocked storage: no override.
-  }
+  const stored = matchBrandId(readBrandOverride());
   const overrideId = brandFromSearch(search) ?? stored;
   if (overrideId) return getBrandProfile(overrideId) ?? defaultBrandProfile();
   return appliedBrand ?? defaultBrandProfile();
