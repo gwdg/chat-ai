@@ -323,7 +323,7 @@ export default function ToolsContainer({ localState, setLocalState }) {
     key === "web_search" ? t("alert.web_search_usage") : t("alert.mcp_usage");
 
   return (
-    <div className="w-full space-y-3">
+    <div className="w-full space-y-3" data-guide="tools-panel">
       {/* Header */}
       <div className="flex flex-row flex-wrap md:gap-4 gap-3 w-full md:items-center">
         <div className="flex-shrink-0 flex items-center gap-2">

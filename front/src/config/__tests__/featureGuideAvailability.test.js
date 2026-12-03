@@ -83,6 +83,32 @@ describe("feature guide availability", () => {
     expect(isFeatureGuideAvailable("tools_overview")).toBe(true);
   });
 
+  it("shows the analyze-images guide only where its row exists", () => {
+    state.tools = true;
+    // A plain chat panel has no Analyze images row; the browser agent adds it.
+    expect(isFeatureGuideAvailable("image_analysis")).toBe(false);
+    state.agent = true;
+    expect(isFeatureGuideAvailable("image_analysis")).toBe(true);
+  });
+
+  it("starts every tool guide in a chat, without the old enable step", () => {
+    state.tools = true;
+    for (const id of [
+      "web_search",
+      "arcana",
+      "image_generation",
+      "image_modification",
+      "audio_generation",
+      "arcana_tools",
+      "tools_overview",
+    ]) {
+      const targets = featureGuides[id].steps.map((step) => step.target);
+      expect(targets[0], id).toBe('[data-guide="new-chat"]');
+      expect(targets, id).not.toContain('[data-guide="tools-enable"]');
+      expect(targets, id).toContain('[data-guide="tools"]');
+    }
+  });
+
   it("needs the arcanas module for the Arcana guides only", () => {
     state.tools = true;
     state.arcanas = false;
@@ -148,6 +174,12 @@ describe("feature guide availability", () => {
     state.features = { meta_chat: false };
     expect(isFeatureGuideAvailable("meta_chat_usage")).toBe(false);
     expect(isFeatureGuideAvailable("meta_chat_catalogs")).toBe(false);
+
+    // The catalog buttons live in the tutorial strip, which the tutorials
+    // feature renders; the plain Meta-chat guides do not need it.
+    state.features = { tutorials: false };
+    expect(isFeatureGuideAvailable("meta_chat_catalogs")).toBe(false);
+    expect(isFeatureGuideAvailable("meta_chat_usage")).toBe(true);
 
     state.features = { mcp_servers: false, workspaces: false };
     state.agents = false;

@@ -17,14 +17,12 @@ import {
   openTopicCreate,
   openTopicMenu,
   openWorkspaceMenu,
-  openWorkspaceAgents,
   openWorkspaceFiles,
   openUserSettings,
   searchHasQuery,
   selectDataSection,
   selectProfileSection,
   selectSettingsTab,
-  toolsAreEnabled,
   topicNameEntered,
 } from "./featureGuideActions.js";
 import {
@@ -47,7 +45,7 @@ export const featureGuides = {
   workspace_overview: {
     titleKey: "feature_guide.workspace_overview.title",
     prompt:
-      "Open a workspace from the sidebar. A workspace is the home of the chats you run there: the prompt box, and the sidebar's New chat, Import and Persona buttons, all create their chat in the workspace that is open instead of an unassigned chat. The list holds the chats already in it, and the right-hand panel shows what's new, the files the workspace stores, and the agent it runs.",
+      "Open a workspace from the sidebar. A workspace is the home of the chats you run there: the prompt box, and the sidebar's New chat, Import and Persona buttons, all create their chat in the workspace that is open instead of an unassigned chat. The list holds the chats already in it, and the right-hand panel shows what's new and the files the workspace stores.",
     keywords: ["workspace", "workspaces", "files", "browser storage", "local folder", "arcana files", "mcp files"],
     steps: [
       {
@@ -64,11 +62,6 @@ export const featureGuides = {
         target: '[data-guide="workspace-files"]',
         textKey: "feature_guide.workspace_overview.step3",
         prepare: openWorkspaceFiles,
-      },
-      {
-        target: '[data-guide="workspace-agent"]',
-        textKey: "feature_guide.workspace_overview.step4",
-        prepare: openWorkspaceAgents,
       },
     ],
   },
@@ -208,7 +201,7 @@ export const featureGuides = {
   workspace_multiselect: {
     titleKey: "feature_guide.workspace_multiselect.title",
     prompt:
-      "Select several files or folders in a workspace browser to delete or move them at once. Tick the checkbox that appears next to each entry, or use Select all in the toolbar, then move or delete the whole selection from the bar above the list.",
+      "Select several files or folders in a workspace browser to rename, download, detach or delete them at once. Click one row, then Shift-click another to select a range, or Ctrl/Cmd-click single rows; the toolbar above the list then acts on the whole selection.",
     keywords: [
       "delete workspace file",
       "remove file from workspace",
@@ -222,9 +215,14 @@ export const featureGuides = {
         completeOnTargetClick: true,
       },
       {
-        target: '[data-guide="workspace-files"]',
+        target: '[data-guide="workspace-row"]',
         textKey: "feature_guide.workspace_multiselect.step2",
+        completeOnTargetClick: true,
         prepare: openWorkspaceFiles,
+      },
+      {
+        target: '[data-guide="workspace-delete"]',
+        textKey: "feature_guide.workspace_multiselect.step3",
       },
     ],
   },
@@ -418,7 +416,7 @@ export const featureGuides = {
         textKey: "feature_guide.remote_agents.step2",
       },
       {
-        target: '[data-guide="agent-clear-history"]',
+        target: '[data-guide="agent-session-group"]',
         textKey: "feature_guide.remote_agents.step3",
       },
     ],
@@ -650,30 +648,29 @@ export const featureGuides = {
   arcana: {
     titleKey: "feature_guide.arcana.title",
     prompt:
-      "Use Arcana for retrieval-augmented generation (RAG). Open Tools, enable tools, select Arcana, then enter the Arcana ID and key.",
+      "Use Arcana for retrieval-augmented generation (RAG). In a chat, open GWDG Tools, switch Arcana on and enter the Arcana ID.",
     keywords: ["arcana", "rag", "retrieval", "knowledge base", "knowledge"],
     steps: [
+      {
+        target: '[data-guide="new-chat"]',
+        textKey: "feature_guide.common.start_chat",
+        completeOnTargetClick: true,
+      },
       {
         target: '[data-guide="tools"]',
         textKey: "feature_guide.arcana.step1",
         completeOnTargetClick: true,
       },
       {
-        target: '[data-guide="tools-enable"]',
-        prepare: openTools,
-        textKey: "feature_guide.arcana.step2",
-        check: toolsAreEnabled,
-      },
-      {
         target: '[data-guide="tool-arcana"]',
-        prepare: ensureToolsEnabled,
-        textKey: "feature_guide.arcana.step3",
+        prepare: () => ensureTool("arcana"),
+        textKey: "feature_guide.arcana.step2",
         check: () => isToolActive("arcana"),
       },
       {
         target: '[data-guide="arcana-id"]',
         prepare: () => ensureTool("arcana"),
-        textKey: "feature_guide.arcana.step4",
+        textKey: "feature_guide.arcana.step3",
         check: arcanaIdEntered,
       },
     ],
@@ -681,24 +678,23 @@ export const featureGuides = {
   web_search: {
     titleKey: "feature_guide.web_search.title",
     prompt:
-      "Use Web Search from GWDG Tools. Enable tools first, then select Web Search and accept the disclaimer.",
+      "Use Web Search from GWDG Tools in a chat. Switch it on and accept the disclaimer.",
     keywords: ["web search", "search the web", "internet search"],
     steps: [
+      {
+        target: '[data-guide="new-chat"]',
+        textKey: "feature_guide.common.start_chat",
+        completeOnTargetClick: true,
+      },
       {
         target: '[data-guide="tools"]',
         textKey: "feature_guide.web_search.step1",
         completeOnTargetClick: true,
       },
       {
-        target: '[data-guide="tools-enable"]',
-        prepare: openTools,
-        textKey: "feature_guide.web_search.step2",
-        check: toolsAreEnabled,
-      },
-      {
         target: '[data-guide="tool-web_search"]',
         prepare: ensureToolsEnabled,
-        textKey: "feature_guide.web_search.step3",
+        textKey: "feature_guide.web_search.step2",
         check: () => isToolActive("web_search"),
       },
     ],
@@ -706,24 +702,23 @@ export const featureGuides = {
   image_generation: {
     titleKey: "feature_guide.image_generation.title",
     prompt:
-      "Generate images with GWDG Tools. Open Tools, enable tools, then select Image Generation.",
+      "Generate images with GWDG Tools in a chat. Switch on Image Generation, then describe the image.",
     keywords: ["image generation", "generate image", "create image", "text to image"],
     steps: [
+      {
+        target: '[data-guide="new-chat"]',
+        textKey: "feature_guide.common.start_chat",
+        completeOnTargetClick: true,
+      },
       {
         target: '[data-guide="tools"]',
         textKey: "feature_guide.image_generation.step1",
         completeOnTargetClick: true,
       },
       {
-        target: '[data-guide="tools-enable"]',
-        prepare: openTools,
-        textKey: "feature_guide.image_generation.step2",
-        check: toolsAreEnabled,
-      },
-      {
         target: '[data-guide="tool-image_generation"]',
         prepare: ensureToolsEnabled,
-        textKey: "feature_guide.image_generation.step3",
+        textKey: "feature_guide.image_generation.step2",
         check: () => isToolActive("image_generation"),
       },
     ],
@@ -731,24 +726,23 @@ export const featureGuides = {
   image_modification: {
     titleKey: "feature_guide.image_modification.title",
     prompt:
-      "Modify images with GWDG Tools. Open Tools, enable tools, then select Image Modification.",
+      "Modify images with GWDG Tools in a chat. Switch on Image Modification, then attach or describe the image.",
     keywords: ["image modification", "modify image", "edit image"],
     steps: [
+      {
+        target: '[data-guide="new-chat"]',
+        textKey: "feature_guide.common.start_chat",
+        completeOnTargetClick: true,
+      },
       {
         target: '[data-guide="tools"]',
         textKey: "feature_guide.image_modification.step1",
         completeOnTargetClick: true,
       },
       {
-        target: '[data-guide="tools-enable"]',
-        prepare: openTools,
-        textKey: "feature_guide.image_modification.step2",
-        check: toolsAreEnabled,
-      },
-      {
         target: '[data-guide="tool-image_modification"]',
         prepare: ensureToolsEnabled,
-        textKey: "feature_guide.image_modification.step3",
+        textKey: "feature_guide.image_modification.step2",
         check: () => isToolActive("image_modification"),
       },
     ],
@@ -756,9 +750,14 @@ export const featureGuides = {
   image_analysis: {
     titleKey: "feature_guide.image_analysis.title",
     prompt:
-      "Analyze images with SAIA's Gemma vision model. Open GWDG Tools from the prompt box, then select Analyze images.",
+      "Analyze images with SAIA's Gemma vision model. The browser agent runs this deployment's chats: in a chat, open GWDG Tools and switch on Analyze images.",
     keywords: ["analyze image", "analyse image", "read image", "image text", "vision"],
     steps: [
+      {
+        target: '[data-guide="new-chat"]',
+        textKey: "feature_guide.common.start_chat",
+        completeOnTargetClick: true,
+      },
       {
         target: '[data-guide="tools"]',
         textKey: "feature_guide.image_analysis.step1",
@@ -775,24 +774,23 @@ export const featureGuides = {
   audio_generation: {
     titleKey: "feature_guide.audio_generation.title",
     prompt:
-      "Generate audio with GWDG Tools. Open Tools, enable tools, then select Audio Generation.",
+      "Generate audio with GWDG Tools in a chat. Switch on Audio Generation, then describe the audio.",
     keywords: ["audio generation", "generate audio", "generate speech"],
     steps: [
+      {
+        target: '[data-guide="new-chat"]',
+        textKey: "feature_guide.common.start_chat",
+        completeOnTargetClick: true,
+      },
       {
         target: '[data-guide="tools"]',
         textKey: "feature_guide.audio_generation.step1",
         completeOnTargetClick: true,
       },
       {
-        target: '[data-guide="tools-enable"]',
-        prepare: openTools,
-        textKey: "feature_guide.audio_generation.step2",
-        check: toolsAreEnabled,
-      },
-      {
         target: '[data-guide="tool-audio_generation"]',
         prepare: ensureToolsEnabled,
-        textKey: "feature_guide.audio_generation.step3",
+        textKey: "feature_guide.audio_generation.step2",
         check: () => isToolActive("audio_generation"),
       },
     ],
@@ -800,7 +798,7 @@ export const featureGuides = {
   arcana_tools: {
     titleKey: "feature_guide.arcana_tools.title",
     prompt:
-      "Use Arcana Tools from GWDG Tools. Enable tools, then select Arcana Tools so the assistant can inspect Arcana collections, manage their files and indexes, and handle sharing.",
+      "Use Arcana Tools from GWDG Tools in a chat. Switch them on so the assistant can inspect Arcana collections, manage their files and indexes, and handle sharing.",
     keywords: [
       "arcana tools",
       "arcane tools",
@@ -812,20 +810,19 @@ export const featureGuides = {
     ],
     steps: [
       {
+        target: '[data-guide="new-chat"]',
+        textKey: "feature_guide.common.start_chat",
+        completeOnTargetClick: true,
+      },
+      {
         target: '[data-guide="tools"]',
         textKey: "feature_guide.arcana_tools.step1",
         completeOnTargetClick: true,
       },
       {
-        target: '[data-guide="tools-enable"]',
-        prepare: openTools,
-        textKey: "feature_guide.arcana_tools.step2",
-        check: toolsAreEnabled,
-      },
-      {
         target: '[data-guide="tool-arcana_tools"]',
         prepare: ensureToolsEnabled,
-        textKey: "feature_guide.arcana_tools.step3",
+        textKey: "feature_guide.arcana_tools.step2",
         check: () => isToolActive("arcana_tools"),
       },
     ],
@@ -836,6 +833,11 @@ export const featureGuides = {
       "Render diagrams and charts from fenced code blocks. Use ```dot or ```graphviz for Graphviz, ```vega-lite or ```vega for Vega-Lite, and ```chart or ```chartjs for a Chart.js JSON config. They are rendered locally in the browser.",
     keywords: ["graphviz", "dot graph", "vega-lite", "vega", "chart.js", "chartjs", "diagram", "chart"],
     steps: [
+      {
+        target: '[data-guide="new-chat"]',
+        textKey: "feature_guide.common.start_chat",
+        completeOnTargetClick: true,
+      },
       {
         target: ".prompt-area",
         textKey: "feature_guide.diagram_renderers.step1",
@@ -872,6 +874,11 @@ export const featureGuides = {
         textKey: "feature_guide.mcp_server.details",
       },
       {
+        target: '[data-guide="new-chat"]',
+        textKey: "feature_guide.common.start_chat",
+        completeOnTargetClick: true,
+      },
+      {
         target: '[data-guide="mcp-server-picker"]',
         prepare: () => ensureTool("mcp"),
         textKey: "feature_guide.mcp_server.step3",
@@ -886,24 +893,23 @@ export const featureGuides = {
   tools_overview: {
     titleKey: "feature_guide.tools_overview.title",
     prompt:
-      "GWDG Tools add web search, image, audio, and video generation, Arcana, Arcana Tools, and MCP servers. Open Tools and enable them to see the available buttons.",
+      "GWDG Tools add web search, image generation and editing, audio generation, image analysis, Arcana, Arcana Tools, and MCP servers. Open Tools in a chat and switch on what you need.",
     keywords: ["tools", "gwdg tools", "tool use"],
     steps: [
+      {
+        target: '[data-guide="new-chat"]',
+        textKey: "feature_guide.common.start_chat",
+        completeOnTargetClick: true,
+      },
       {
         target: '[data-guide="tools"]',
         textKey: "feature_guide.tools_overview.step1",
         completeOnTargetClick: true,
       },
       {
-        target: '[data-guide="tools-enable"]',
-        prepare: openTools,
-        textKey: "feature_guide.tools_overview.step2",
-        check: toolsAreEnabled,
-      },
-      {
         target: '[data-guide="tools-grid"]',
         prepare: ensureToolsEnabled,
-        textKey: "feature_guide.tools_overview.step3",
+        textKey: "feature_guide.tools_overview.step2",
         completeOnTargetClick: true,
       },
     ],
@@ -1563,7 +1569,7 @@ export const featureGuides = {
   rendering: {
     titleKey: "feature_guide.rendering.title",
     prompt:
-      "Enable Typst or LaTeX rendering in user settings under Chat preferences. Each code block still has its own render toggle.",
+      "Enable Typst or LaTeX rendering in user settings under the Advanced tab. Each code block still has its own render toggle.",
     keywords: ["typst", "latex", "rendering", "render code"],
     steps: [
       {
@@ -2229,7 +2235,9 @@ export const FEATURE_GUIDE_AVAILABILITY = {
   web_search: () => isToolPanelAvailable(),
   image_generation: () => isToolPanelAvailable(),
   image_modification: () => isToolPanelAvailable(),
-  image_analysis: () => isToolPanelAvailable(),
+  // Analyze images exists only in the browser agent's tool list; a plain chat
+  // panel has no such row, so the guide would point at nothing there.
+  image_analysis: () => isToolPanelAvailable() && isAgentEnabled(),
   audio_generation: () => isToolPanelAvailable(),
   arcana: () => isToolPanelAvailable() && isArcanasEnabled(),
   arcana_tools: () => isToolPanelAvailable() && isArcanasEnabled(),
@@ -2252,7 +2260,10 @@ export const FEATURE_GUIDE_AVAILABILITY = {
   // narrows something.
   institution: () => hasBrandInstitute(),
   meta_chat_usage: metaChatAvailable,
-  meta_chat_catalogs: metaChatAvailable,
+  // The catalog buttons live in the Meta page's tutorial strip, which the
+  // tutorials feature renders.
+  meta_chat_catalogs: () =>
+    metaChatAvailable() && isFeatureEnabled("tutorials"),
   meta_chat_search: metaChatAvailable,
   meta_chat_navigation: metaChatAvailable,
   meta_chat_actions: metaChatAvailable,
