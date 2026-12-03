@@ -338,7 +338,7 @@ building the GAIA backend, not extending Chat AI.
 | **RAG / course material** | `rag_documents`, `rag_document_versions`, `rag_ingestion_jobs`, `rag_document_images`; upload, ingestion jobs, versions, retry schedule, embeddings and vector store, the `search_material` tool, citations with page numbers and cited images |
 | **Learner analytics** | BKT knowledge tracing (`backend/src/knowledge_tracing/bkt_engine.py`, per-skill mastery), `question_attempts`, `knowledge_tracing` collection, course aggregate endpoint, the `logdata` service (FastAPI + PostgreSQL/TimescaleDB, `events.md` catalog: usage, learning, learner_model, course) |
 | **Server-enforced consents** | `users.consents` in PocketBase (`terms`, `usage_analysis`, `surveys`, `survey_linking`, `advanced_logging`, `data_linking`) with a `consent_events` audit collection, a `policy_version` stamped by a PocketBase hook, email consent (`email_consents`) and linking codes that join survey data to usage data — enforced on the server, so they follow the user across devices |
-| **Course administration** | `/course-admin/{course-data,documents,quiz,skills,worked-examples,access}` and the admin-only system-prompt editor (`manage/system-prompts/{system,chat,quiz,tutoring}`) |
+| **Course administration** | `/course-admin/{course-data,documents,quiz,skills,worked-examples,access}` and the course-admin-only system-prompt editor (`manage/system-prompts/{system,chat,quiz,tutoring}`) |
 | **Feedback delivery** | `/api/v1/feedback` → PocketBase `feedback` collection + `clients/matrix_client.py` room notification |
 
 ### 7.4 Out of scope by decision

@@ -4153,7 +4153,7 @@ curl -s -H <span class="s">"Authorization: Bearer $KEY"</span> -H <span class="s
           <b>Sync is fingerprint-driven.</b> A push happens when the catalogue's fingerprint changes, at
           most every <code>engine.sync_interval_seconds</code> (default 120 s), and a full resync runs
           hourly so a missed change cannot persist. Prices are not sent unless
-          <code>engine.pricing</code> is configured, so an admin's manual prices survive a resync.
+          <code>engine.pricing</code> is configured, so an organization administrator's manual prices survive a resync.
         </li>
         <li>
           <b>Forwarding is protocol-preserving.</b> <code>/v1/chat/completions</code>,

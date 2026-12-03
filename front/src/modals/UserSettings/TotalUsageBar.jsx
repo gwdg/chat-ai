@@ -5,7 +5,7 @@ import UsageProgressBar from "./UsageProgressBar";
 // One budget entry (`limits.user`, `limits.org`, or a scope inside a split
 // deployment) can report a monthly window, a total one, or both. The sidebar
 // already treats a percentage as the only figure a non-admin sees and the
-// currency pair as the admin form; the Usage tab has to read them the same way,
+// currency pair as the organization-admin form; the Usage tab has to read them the same way,
 // or the total appears in the sidebar and nowhere else.
 const hasValue = (value) => value !== null && value !== undefined;
 
