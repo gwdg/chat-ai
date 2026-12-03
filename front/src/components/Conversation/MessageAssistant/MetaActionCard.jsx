@@ -67,6 +67,14 @@ import {
 const cloneMcpServers = (servers) => JSON.parse(JSON.stringify(servers ?? []));
 
 const CONVERSATION_TOOL_SETTING_KEYS = new Set([
+  "web_search",
+  "image_generation",
+  "image_modification",
+  "audio_generation",
+  "image_analysis",
+  "create_docx",
+  "arcana",
+  "mcp",
   "browser_storage",
   "workspace_write_access",
   "arcana_tools",
@@ -381,6 +389,7 @@ export default function MetaActionCard({
   const settingLabels = {
     memory_mode: "user_settings.chat_preferences.memory.label",
     suggest_user_prompts: "user_settings.chat_preferences.suggestions.label",
+    advanced_mode: "user_settings.chat_preferences.sidebar.advanced.label",
     set_title_once:
       "user_settings.chat_preferences.suggestions.title_once.label",
     conversation_summaries: "user_settings.chat_preferences.summaries.label",
@@ -413,6 +422,14 @@ export default function MetaActionCard({
     memory_mode_override: "settings.memory_mode.label",
     enable_tools: "settings.tools_title",
     enable_web_search: "settings.label_web_search",
+    web_search: "settings.label_web_search",
+    image_generation: "settings.label_image_generation",
+    image_modification: "settings.label_image_modification",
+    audio_generation: "settings.label_audio_generation",
+    image_analysis: "settings.label_image_analysis",
+    create_docx: "settings.label_create_docx",
+    arcana: "settings.label_arcana",
+    mcp: "mcp.section_title",
     browser_storage: "settings.label_browser_storage",
     workspace_write_access: "settings.label_write_access",
     arcana_tools: "settings.label_arcana_tools",

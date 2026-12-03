@@ -74,6 +74,20 @@ describe("Meta chat action markers", () => {
     expect(invalid).toEqual([]);
   });
 
+  it("accepts advanced mode as a boolean setting and drops other values", () => {
+    const valid = getMetaActionProposals(
+      '[[SET_SETTING:{"key":"advanced_mode","value":true}]]',
+    );
+    expect(valid).toEqual([
+      { type: "setting", key: "advanced_mode", value: true },
+    ]);
+
+    const invalid = getMetaActionProposals(
+      '[[SET_SETTING:{"key":"advanced_mode","value":"yes"}]]',
+    );
+    expect(invalid).toEqual([]);
+  });
+
   it("drops a legacy gateway server proposal", () => {
     const proposals = getMetaActionProposals(
       '[[MCP_SERVER:{"op":"add","server":"remote","target":"all","serverId":"server-1"}]]',
@@ -223,6 +237,23 @@ describe("Meta chat action markers", () => {
       key: "arcana_tools",
       value: true,
     });
+  });
+
+  it("accepts the modern tool switches for image, audio and MCP", () => {
+    const proposals = getMetaActionProposals(
+      [
+        '[[SET_CONVERSATION_SETTING:{"id":"c1","key":"image_generation","value":true}]]',
+        '[[SET_CONVERSATION_SETTING:{"id":"c1","key":"audio_generation","value":false}]]',
+        '[[SET_CONVERSATION_SETTING:{"id":"c1","key":"mcp","value":true}]]',
+        '[[SET_CONVERSATION_SETTING:{"id":"c1","key":"web_search","value":true}]]',
+      ].join("\n"),
+    );
+    expect(proposals.map((proposal) => proposal.key)).toEqual([
+      "image_generation",
+      "audio_generation",
+      "mcp",
+      "web_search",
+    ]);
   });
 
   it("parses the whole-transcript feedback preference", () => {
