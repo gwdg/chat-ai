@@ -2299,6 +2299,8 @@ export default {
   model_selector: {
     change_model: "Modell wechseln",
     locked: "Das Modell wird von Ihrer Einrichtung vorgegeben",
+    unavailable:
+      "Das vorgegebene Modell ist auf diesem Server nicht verfügbar. Bitte wenden Sie sich an die Administration.",
     docs_hint_text: "Unsicher, welches Modell Sie wählen sollen?",
     docs_hint_link: "Lesen Sie die Modellübersicht.",
     scope_filter: "Modelle filtern",

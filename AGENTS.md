@@ -2247,11 +2247,14 @@ while editing:
   `tools`, `chat_settings`, plus `model` implied by `models.fixed`) and hide the two
   presentation-only controls (`restrictions.ui`: `model_selector`, `external_warning`);
   only `true` locks, only `false` hides. A locked tools block is reset to the deployment
-  defaults in `getDefaultSettings`, a fixed model narrows the model list to one, and the
-  Meta chat drops `SET_CONVERSATION_SETTING` / `CREATE_CHAT` overrides for a locked key.
+  defaults in `getDefaultSettings`, a fixed model narrows the model list to the offered ids
+  and the app reports a pinned model the server does not offer instead of falling back to
+  another (possibly external) one, and the Meta chat drops
+  `SET_CONVERSATION_SETTING` / `CREATE_CHAT` overrides for a locked key.
   `config/branding/gaia/brand.json` is the worked example: it pins
-  `deepseek-v4.1-flash-1017`, locks GWDG Tools and the chat settings, and hides the model
-  control and the data-safety indicator. Only `false` / `"false"` / `null` is honoured, so
+  `deepseek-v4.1-flash-1017` *and* its `bridge/deepseek-v4.1-flash-1017` alias (an ordered
+  array, so either gateway name works), locks GWDG Tools and the chat settings, and hides
+  the model control and the data-safety indicator. Only `false` / `"false"` / `null` is honoured, so
   a restriction can only disable. `deployment.js` and `utils/modules.js` consult the brand,
   so `isFeatureEnabled()` / `moduleValue()` return the effective value; enforcement lives in
   the request and UI paths (`useUpdateModelsData`, `getDefaultSettings`, `sendMessage`,

@@ -4509,8 +4509,10 @@ x-saia-bridge-depth: 2
           <b>A restriction is stated, not silent.</b> Profile → Institute names the institute and every
           narrowing it applies, and the Meta chat reports the same lines through
           <code>brandRestrictionLines()</code>, so a user who cannot find a model or a module can read why.
-          When a policy matches nothing (a pinned id the deployment does not serve), the unfiltered list is
-          kept so the app stays usable - and the section still says the brand restricts it.
+          <code>models.fixed</code> may name several equivalent ids in preference order (a gateway can
+          expose the same model under another name, such as a <code>bridge/</code> prefix). When none of
+          them is offered, the app reports the missing model and keeps the stored one instead of silently
+          switching to a different - possibly external - model.
         </li>
         <li>
           <b>One deliberate content exception.</b> A brand may own its own disclaimers and its default
@@ -4721,7 +4723,7 @@ x-saia-bridge-depth: 2
       <p>
         Sources: the repository at <span class="mono">gwdg/chat-ai</span>, its developer notes and the
         feature documents under <span class="mono">docs/</span>. Facts are checked against the code on
-        25 November 2026; this page is a reading aid, not a specification.
+        3 December 2026; this page is a reading aid, not a specification.
       </p>
       <p>
         Not covered here on purpose: visual polish and sidebar work, tutorial copy, and internal

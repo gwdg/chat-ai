@@ -50,15 +50,36 @@ export const isBrandExternalAllowed = (
   brand = currentBrand(),
 ) => !disables(brandRestrictions(brand).external?.[kind]);
 
-/** The model ids a brand pins or permits, normalized. */
+/**
+ * The model ids a brand pins or permits, normalized.
+ *
+ * `fixed` is one id or an ordered list of equivalent ids, because the same
+ * model can be exposed under different names by different gateways (for
+ * example `deepseek-v4.1-flash-1017` and `bridge/deepseek-v4.1-flash-1017`).
+ * `fixed` stays the first (preferred) id for callers that need one value;
+ * `candidates` is the whole list, in preference order.
+ */
 export function brandModelPolicy(brand = currentBrand()) {
   const policy = brandRestrictions(brand).models;
-  if (!asObject(policy)) return { fixed: null, allowed: null };
-  const fixed = typeof policy.fixed === "string" ? policy.fixed.trim() : "";
+  if (!asObject(policy)) return { fixed: null, candidates: [], allowed: null };
+  const raw = Array.isArray(policy.fixed)
+    ? policy.fixed
+    : typeof policy.fixed === "string"
+      ? [policy.fixed]
+      : [];
+  const candidates = [];
+  for (const entry of raw) {
+    const id = typeof entry === "string" ? entry.trim() : "";
+    if (id && !candidates.includes(id)) candidates.push(id);
+  }
   const allowed = Array.isArray(policy.allowed)
     ? policy.allowed.filter((id) => typeof id === "string" && id.trim())
     : null;
-  return { fixed: fixed || null, allowed: allowed?.length ? allowed : null };
+  return {
+    fixed: candidates[0] || null,
+    candidates,
+    allowed: allowed?.length ? allowed : null,
+  };
 }
 
 /** Same signal the data-safety warning uses for a model. */
@@ -68,22 +89,28 @@ export const isExternalModel = (model) =>
     model.name.toLowerCase().includes("external"));
 
 /**
- * The model list the UI may offer. `models.fixed` narrows to one id and
- * `models.allowed` to an allowlist; `external.external_models: false` drops the
- * models marked external. When a policy matches nothing (a deployment without
- * that id), the unfiltered list is kept so the app stays usable; the institute
- * section still names the restriction.
+ * The model list the UI may offer. `models.fixed` narrows to one id or an
+ * ordered set of equivalent ids and `models.allowed` to an allowlist;
+ * `external.external_models: false` drops the models marked external. When a
+ * policy matches nothing (a deployment without that id), the unfiltered list is
+ * kept so the app stays usable; the institute section still names the
+ * restriction, and the selector reports that no configured model is available
+ * instead of silently choosing another one.
  */
 export function applyBrandModelPolicy(models, brand = currentBrand()) {
   if (!Array.isArray(models)) return models;
-  const { fixed, allowed } = brandModelPolicy(brand);
+  const { candidates, allowed } = brandModelPolicy(brand);
   let next = models;
   if (!isBrandExternalAllowed("external_models", brand)) {
     next = next.filter((model) => !isExternalModel(model));
     if (!next.length) next = models;
   }
-  if (fixed) {
-    const pinned = next.filter((model) => model?.id === fixed);
+  if (candidates?.length) {
+    const pinned = [];
+    for (const id of candidates) {
+      const model = next.find((entry) => entry?.id === id);
+      if (model && !pinned.includes(model)) pinned.push(model);
+    }
     return pinned.length ? pinned : next;
   }
   if (allowed) {

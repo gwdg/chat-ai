@@ -2281,6 +2281,8 @@ export default {
   model_selector: {
     change_model: "Change model",
     locked: "The model is set by your institution",
+    unavailable:
+      "The configured model is not available from this server. Please contact your administrator.",
     docs_hint_text: "Need help deciding which model fits best?",
     docs_hint_link: "Read the model overview.",
     scope_filter: "Filter models",

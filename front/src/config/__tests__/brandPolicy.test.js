@@ -6,6 +6,7 @@ import {
   brandDisablesModule,
   brandFixedModel,
   brandInstituteLinks,
+  brandModelPolicy,
   brandRestrictionLines,
   brandRestrictionSummary,
   hasBrandInstitute,
@@ -109,6 +110,46 @@ describe("brand restrictions", () => {
       applyBrandModelPolicy(MODELS, allowlisted).map((model) => model.id),
     ).toEqual(["llama-4"]);
     expect(brandFixedModel(allowlisted)).toBeNull();
+  });
+
+  it("accepts several equivalent fixed model ids, in preference order", () => {
+    const ordered = {
+      restrictions: {
+        models: {
+          fixed: ["not-offered", "llama-4", "qwen3-30b-a3b-instruct-2507"],
+        },
+      },
+    };
+    // The whole list is kept for selection; `fixed` stays the first id so
+    // callers that only need one value are unchanged.
+    expect(brandModelPolicy(ordered).candidates).toEqual([
+      "not-offered",
+      "llama-4",
+      "qwen3-30b-a3b-instruct-2507",
+    ]);
+    expect(brandModelPolicy(ordered).fixed).toBe("not-offered");
+    expect(brandFixedModel(ordered)).toBe("not-offered");
+    // Only the ids the server actually offers survive, in the listed order.
+    expect(
+      applyBrandModelPolicy(MODELS, ordered).map((model) => model.id),
+    ).toEqual(["llama-4", "qwen3-30b-a3b-instruct-2507"]);
+    // A single string keeps working.
+    expect(
+      brandModelPolicy({ restrictions: { models: { fixed: "llama-4" } } }),
+    ).toEqual({ fixed: "llama-4", candidates: ["llama-4"], allowed: null });
+  });
+
+  it("resolves the GAIA pin through its bridge alias", () => {
+    // Regression: the local test gateway exposes the model only as
+    // `bridge/deepseek-v4.1-flash-1017`. The un-prefixed pin alone made the
+    // selector fall back to the first (external) model, which removed the
+    // course-material function tools.
+    const bridgeOnly = [{ id: "bridge/deepseek-v4.1-flash-1017", external: false }];
+    expect(
+      applyBrandModelPolicy(bridgeOnly, getBrandProfile("gaia")).map(
+        (model) => model.id,
+      ),
+    ).toEqual(["bridge/deepseek-v4.1-flash-1017"]);
   });
 
   it("drops external models and keeps the list usable when a pin is missing", () => {
