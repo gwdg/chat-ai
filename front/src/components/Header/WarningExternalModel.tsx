@@ -1,7 +1,15 @@
 import { Trans } from "react-i18next";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Locked, WarningAltFilled, Close } from "@carbon/icons-react";
+import { useSelector } from "react-redux";
+import { Link, Locked, WarningAltFilled, Close } from "@carbon/icons-react";
+import { isAgentEnabled } from "../../apis/agentEndpoints";
+import {
+  selectE2eeKeys,
+  selectE2eeModels,
+} from "../../Redux/reducers/userSettingsReducer";
+import { isModelKeyed } from "../../e2ee/registry";
+import { isBrandUiVisible } from "../../config/brandPolicy";
 
 function isSafeSettings(localState) {
   const modelName = localState?.settings?.model?.name;
@@ -9,7 +17,8 @@ function isSafeSettings(localState) {
     typeof modelName === "string" &&
     modelName.toLowerCase().includes("external");
 
-  const toolsEnabled = !!localState?.settings?.enable_tools;
+  // The agent does not use the gateway web search; it calls MCP servers itself (agent/mcp.ts)
+  const toolsEnabled = !!localState?.settings?.enable_tools && !isAgentEnabled();
   const tools = localState?.settings?.tools || {};
 
   // Web search should only trigger warnings when the toolset is active
@@ -19,18 +28,20 @@ function isSafeSettings(localState) {
       !!tools.web_search ||
       !!tools.fetch_url);
 
-  const mcpEnabled = toolsEnabled && !!tools.mcp;
+  const mcpEnabled = !!tools.mcp;
 
   return !(isExternalModel || webSearchEnabled || mcpEnabled);
 }
 
 export function DataSafetyText({ localState, userData }) {
+  // A brand may drop the data-safety indicator entirely.
+  if (!isBrandUiVisible("external_warning")) return null;
   const isSafe = isSafeSettings(localState);
   if(isSafe) return null;
   return (
-    <div className="bg-yellow-100 dark:bg-yellow-900/30 border border-yellow-300 dark:border-yellow-600 rounded-md text-yellow-800 dark:text-yellow-300">
-      <div className="flex items-center gap-2 p-2 text-sm text-yellow-700 dark:text-yellow-300 select-none">
-        <WarningAltFilled size={28} className="shrink-0 text-yellow-600 dark:text-yellow-400" />
+    <div className="bg-warning/10 border border-warning/30 rounded-md text-warning">
+      <div className="flex items-center gap-2 p-2 text-sm text-warning select-none">
+        <WarningAltFilled size={28} className="shrink-0 text-warning" />
         <Trans
         i18nKey={
             userData?.org === "MPG"
@@ -48,20 +59,21 @@ const TONES = {
   safe: {
     Icon: Locked,
     button:
-      `bg-green-100 hover:bg-green-200
-       dark:bg-green-900/30 dark:hover:bg-green-900/50
-       border-green-300 dark:border-green-600
-       text-green-800 dark:text-green-300`,
-    text: "text-green-600 dark:text-green-400",
+      `bg-success/10 hover:bg-success/20 border-success/30 text-success`,
+    text: "text-success",
+  },
+  // A keyed model keeps the same lock, but blue and with a chain link to show
+  // that an additional end-to-end layer sits between the browser and the model.
+  e2ee: {
+    Icon: Locked,
+    button: `bg-info/10 hover:bg-info/20 border-info/30 text-info`,
+    text: "text-info",
   },
   warning: {
     Icon: WarningAltFilled,
     button:
-      `bg-yellow-100 hover:bg-yellow-200
-       dark:bg-yellow-900/30 dark:hover:bg-yellow-900/50
-       border-yellow-300 dark:border-yellow-600
-       text-yellow-800 dark:text-yellow-300`,
-    text: "text-yellow-600 dark:text-yellow-400",
+      `bg-warning/10 hover:bg-warning/20 border-warning/30 text-warning`,
+    text: "text-warning",
   },
 };
 
@@ -78,13 +90,24 @@ export default function WarningExternalModel({
 }) {
   // Add safety check for model
   const isSafe = isSafeSettings(localState);
+  const modelId = localState?.settings?.model?.id;
+  const e2eeKeys = useSelector(selectE2eeKeys);
+  const e2eeModels = useSelector(selectE2eeModels);
+  const e2ee =
+    isSafe &&
+    Boolean(modelId) &&
+    isModelKeyed({ keys: e2eeKeys, models: e2eeModels }, modelId);
+
+  // The notice is an aid, not a dialog: it opens on hover or click, and an
+  // unsafe setting opens it once so the warning cannot be missed. Keeping the
+  // safe notice closed at mount and on every model change stops it covering
+  // the conversation (#123).
+  const [showTextBox, setShowTextBox] = useState(!isSafe);
 
   useEffect(() => {
-    setShowTextBox(true);
+    setShowTextBox(!isSafe);
     setSuppressHoverTooltip(false);
   }, [isSafe]);
-
-  const [showTextBox, setShowTextBox] = useState(true);
   const [isHovering, setIsHovering] = useState(false);
   const [suppressHoverTooltip, setSuppressHoverTooltip] = useState(false);
   const isPopoverVisible = (showTextBox && !isSafe) || (isHovering && !suppressHoverTooltip);
@@ -135,10 +158,12 @@ export default function WarningExternalModel({
     setShowTextBox((prev) => !prev);
   };
 
-  const tone = isSafe ? TONES.safe : TONES.warning;
+  const tone = isSafe ? (e2ee ? TONES.e2ee : TONES.safe) : TONES.warning;
   const ToneIcon = tone.Icon;
   const messageKey = isSafe
-    ? "alert.data_security_notice"
+    ? e2ee
+      ? "alert.data_security_notice_e2ee"
+      : "alert.data_security_notice"
     : userData?.org === "MPG"
       ? "alert.data_security_warning_mpg"
       : "alert.data_security_warning";
@@ -146,9 +171,9 @@ export default function WarningExternalModel({
   const panel = (
     <div
       className={`${
-        portalPanel ? "fixed z-[999999]" : "absolute right-0 bottom-full mb-2 z-20"
-      } p-4 bg-white dark:bg-gray-800
-         border border-gray-200 dark:border-gray-600
+        portalPanel ? "fixed z-[45]" : "absolute right-0 bottom-full mb-2 z-20"
+      } p-4 bg-base-100
+ border border-base-300
          rounded-lg shadow-xl w-56 max-w-[calc(100vw-2rem)]`}
       style={
         portalPanel
@@ -161,10 +186,7 @@ export default function WarningExternalModel({
       </div>
       <button
         onClick={handleCloseTooltip}
-        className="absolute top-2 right-2
-                   text-gray-500 hover:text-gray-700
-                   dark:text-gray-400 dark:hover:text-white
-                   transition-colors cursor-pointer"
+        className="btn btn-ghost btn-xs btn-square absolute top-2 right-2 text-base-content/70"
         title="Close"
       >
         <Close size={16} />
@@ -173,13 +195,17 @@ export default function WarningExternalModel({
       {!portalPanel && (
         <div
           className="absolute -bottom-1 right-17.5 md:right-6.5 w-2 h-2
-                        bg-white dark:bg-gray-800
-                        border-r border-b border-gray-200 dark:border-gray-600
+ bg-base-100
+ border-r border-b border-base-300
                         transform rotate-45"
         ></div>
       )}
     </div>
   );
+
+  // A brand may drop the data-safety indicator entirely (GAIA). Placed after the
+  // hooks so the hook order does not change when the brand resolves.
+  if (!isBrandUiVisible("external_warning")) return null;
 
   return (
     <div onMouseEnter={handleMouseEnter} onMouseLeave={handleMouseLeave}>
@@ -192,7 +218,14 @@ export default function WarningExternalModel({
                     ${compact ? "h-8 w-8 p-1.5" : "h-10 w-10 px-2 py-1"}
                     ${tone.button}`}
       >
-        <ToneIcon size={compact ? 20 : 24} />
+        <span className="relative inline-flex">
+          <ToneIcon size={compact ? 20 : 24} />
+          {e2ee && (
+            <span className="absolute -right-1 -bottom-1 rounded-full bg-base-100 p-[1px]">
+              <Link size={compact ? 12 : 14} aria-hidden="true" />
+            </span>
+          )}
+        </span>
       </button>
 
       {isPopoverVisible &&

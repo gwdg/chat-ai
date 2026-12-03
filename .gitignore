@@ -1,1 +1,7 @@
 *.env
+.serena/
+.claude/
+deploy.sh
+
+remote-example/
+keys/

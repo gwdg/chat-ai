@@ -1,5 +1,12 @@
-import React, { useState, useEffect, useCallback, useRef } from "react";
+import React, { useState, useEffect, useCallback, useMemo, useRef } from "react";
+import { useSelector } from "react-redux";
 import MarkdownRenderer from "./MarkdownRenderer";
+import {
+  AssistantMessageContext,
+  resolveMessageIndex,
+} from "./AssistantMessageContext";
+import FeatureGuideCard from "../../Others/FeatureGuideCard";
+import UseCaseGuideCard from "../../Others/UseCaseGuideCard";
 import Typing from "./Typing";
 import CopyButton from "./CopyButton";
 import Attachment from "../../Prompt/Attachment";
@@ -9,15 +16,41 @@ import { useSendMessage } from "../../../hooks/useSendMessage";
 import { useForkConversation } from "../../../hooks/useForkConversation";
 import { useModal } from "../../../modals/ModalContext";
 import MetaBox from "./MetaBox";
+import PersonaCard from "../../Others/PersonaCard";
+import MetaActionCard from "./MetaActionCard";
 import FeedbackButtons from "./FeedbackButtons";
 import ForkButton from "./ForkButton";
 import SpeakButton from "./SpeakButton";
+import AgentSteps from "./AgentSteps";
+import ToolForm from "./ToolForm";
+import MessageTimestamp from "../MessageTimestamp";
+import { getFeatureGuideMarker } from "../../../config/featureGuides";
+import { getUseCaseMarker } from "../../../config/useCases";
+import { getPersonaMarkers } from "../../../utils/personaCatalog";
+import { getMetaActionProposals } from "../../../utils/metaActions";
+import {
+  enrichedFeedbackMessagesFromConversation,
+  feedbackTextOf,
+  isChatFeedbackEnabled,
+  submitFeedbackComment,
+  submitFeedbackRating,
+} from "../../../apis/feedback";
+import {
+  selectFeedbackEnabled,
+  selectFeedbackSendTranscripts,
+} from "../../../Redux/reducers/userSettingsReducer";
+import { useFeedbackTranscriptConsent } from "../../../hooks/useFeedbackTranscriptConsent";
+import { useToast } from "../../../hooks/useToast";
+import { stripThinking } from "../../../utils/thinking";
+import { useBrand } from "../../../config/BrandProvider";
+import { localizeBrandValue, withBase } from "../../../config/brands";
+import { useTranslation } from "react-i18next";
 
 // Constants
 const MAX_HEIGHT = 200;
 const MIN_HEIGHT = 56;
 
-export default React.memo(({ localState, setLocalState, message_index }) => {
+export default React.memo(({ localState, setLocalState, message_index, modelsData }) => {
   //Refs
   const assistantMessage = useRef(null);
   const editBox = useRef(null);
@@ -25,14 +58,91 @@ export default React.memo(({ localState, setLocalState, message_index }) => {
   const textareaRefs = useRef([]);
   const message = localState.messages[message_index];
   const loading = message?.loading || false;
+  // The value a fence reads must stay stable while its own card updates the
+  // message: a changing context value would re-render the whole message (and
+  // parse its markdown again) on every quiz keystroke.
+  const latestLocalState = useRef(localState);
+  latestLocalState.current = localState;
+  // A streamed reply has no id until the store writes it, so the identity is
+  // the id when there is one and this position otherwise.
+  const assistantMessageId = message?.id ?? null;
+  const assistantMessageContext = useMemo(() => {
+    if (!message || typeof setLocalState !== "function") return null;
+    const locate = (messages) =>
+      resolveMessageIndex(messages, {
+        messageId: assistantMessageId,
+        fallbackIndex: message_index,
+      });
+    return {
+      messageId: assistantMessageId,
+      getMessage: () => {
+        const messages = latestLocalState.current?.messages || [];
+        const index = locate(messages);
+        return (index >= 0 && messages[index]) || null;
+      },
+      setMessageMeta: (patch) => {
+        setLocalState((previous) => {
+          const messages = Array.isArray(previous?.messages)
+            ? previous.messages
+            : [];
+          const index = locate(messages);
+          if (index < 0) return previous;
+          const current = messages[index];
+          const metaPatch =
+            typeof patch === "function" ? patch(current?.meta || {}) : patch;
+          if (!metaPatch || Object.keys(metaPatch).length === 0) {
+            return previous;
+          }
+          const nextMessages = [...messages];
+          nextMessages[index] = {
+            ...current,
+            meta: { ...(current?.meta || {}), ...metaPatch },
+          };
+          return { ...previous, messages: nextMessages };
+        });
+      },
+    };
+  }, [assistantMessageId, message_index, setLocalState]);
+  const guideFeatureId = loading
+    ? null
+    : getFeatureGuideMarker(message?.content?.[0]?.text);
+  const guideUseCaseId = loading
+    ? null
+    : getUseCaseMarker(message?.content?.[0]?.text);
+  const personaPaths = loading
+    ? []
+    : getPersonaMarkers(message?.content?.[0]?.text);
+  const metaActions = loading
+    ? []
+    : getMetaActionProposals(message?.content?.[0]?.text);
   const [renderMode, setRenderMode] = useState("Default");
   // Define render modes with better styling
-  const renderModes = ["Default", "Markdown", "LaTeX", "Plaintext"];
+  const renderModes = ["Default", "Markdown", "Plaintext"];
   
   const sendMessage = useSendMessage();
   const { forkConversation } = useForkConversation(localState);
   const { confirmAction } = useModal();
-  const feedbackModule = import.meta.env.VITE_MODULE_FEEDBACK === "true";
+  const feedbackEnabled = useSelector(selectFeedbackEnabled);
+  const feedbackModule = feedbackEnabled && isChatFeedbackEnabled();
+  // A rating always carries the thumbs value (and a comment, when written). The
+  // surrounding chat only travels with it while transcripts are switched on and
+  // the brand's chat-content consent, if it has one, has been granted.
+  const sendTranscripts = useSelector(selectFeedbackSendTranscripts);
+  const transcriptConsent = useFeedbackTranscriptConsent();
+  const shareTranscript = sendTranscripts && transcriptConsent;
+  const { notifyError } = useToast();
+  const { i18n, t } = useTranslation();
+  const { brand } = useBrand();
+  // The brand's AI marker (GAIA's "AI" label) beside every assistant message,
+  // and the sentence appended to copied text. Both are brand data, so a brand
+  // without an `aiMarker` renders neither.
+  const aiMarkerAsset = brand?.aiMarker?.asset
+    ? withBase(brand.aiMarker.asset)
+    : null;
+  const aiMarkerLabel = localizeBrandValue(brand?.aiMarker?.label, i18n.language);
+  const copyWatermark =
+    localizeBrandValue(brand?.aiMarker?.watermark, i18n.language) || "";
+  const aiMarkerInvert = brand?.aiMarker?.monochrome === true ? "dark:invert" : "";
 
   //Functions
   const adjustHeight = () => {
@@ -46,27 +156,88 @@ export default React.memo(({ localState, setLocalState, message_index }) => {
     }
   };
   
-  const sendFeedbackFunc = async (ratingInt, commentStr, expectedStr) => {
-    // Remove messages after current index
-    let newState;
+  // Rates the answer, or updates its comment. The feedback is stored on the
+  // message and sent straight to the deployment's receiver, so rating never
+  // starts a model turn. Clearing a thumb only clears the stored rating; a
+  // comment saved without a thumb is filed as a report of its own.
+  const sendFeedbackFunc = async (
+    ratingInt,
+    commentStr,
+    expectedStr,
+    { submitComment = false } = {},
+  ) => {
+    const target = localState.messages[message_index];
+    if (!target) return;
+    const rated = ratingInt === 1 || ratingInt === -1;
+    const resultText =
+      (typeof expectedStr === "string" && expectedStr) ||
+      stripThinking(feedbackTextOf(target.content));
+    const feedback = {};
+    if (rated) feedback.rating = ratingInt;
+    if (typeof commentStr === "string" && commentStr.trim()) {
+      feedback.comment = commentStr;
+    }
+    if (resultText) feedback.result = resultText;
+
     setLocalState((prev) => {
-      const newMessages = [...prev.messages];
-      const newMessagesWithFB = [...prev.messages];
-      newMessages.splice(message_index + 1);
-
-      newMessages[newMessages.length-1].feedback = {
-        rating : ratingInt,
-        comment: commentStr,
-        result : expectedStr
-      };
-      console.log("sending feedback");
-      console.log(newMessages[newMessages.length-1].feedback);
-
-      newMessagesWithFB[newMessages.length-1].feedback = newMessages[newMessages.length-1].feedback;
-      newState = { ...prev, messages: newMessages }
-      sendMessage({localState: newState});
-      return { ...prev, messages: newMessagesWithFB };
+      const messages = [...prev.messages];
+      const current = messages[message_index];
+      if (!current) return prev;
+      const { feedback: _previous, ...rest } = current;
+      messages[message_index] = Object.keys(feedback).length
+        ? { ...rest, feedback }
+        : rest;
+      return { ...prev, messages };
     });
+
+    const ratedMessages = shareTranscript
+      ? (
+          await enrichedFeedbackMessagesFromConversation(
+            localState.messages.slice(0, message_index + 1),
+          )
+        ).slice(-2)
+      : [];
+
+    if (!rated) {
+      // Only the comment box asks for this; a thumb that was clicked off must
+      // not send anything.
+      if (!submitComment || !feedback.comment) return;
+      try {
+        await submitFeedbackComment({
+          comment: feedback.comment,
+          messages: ratedMessages,
+          includeTranscript: shareTranscript,
+          model: localState.settings?.model,
+          conversationId: localState.id,
+          title: localState.title,
+        });
+      } catch (error) {
+        notifyError(
+          t("feedback.send_failed", {
+            error: error?.message || t("feedback.unknown_error"),
+          }),
+        );
+      }
+      return;
+    }
+    try {
+      await submitFeedbackRating({
+        rating: ratingInt,
+        result: resultText,
+        comment: commentStr || "",
+        messages: ratedMessages,
+        includeTranscript: shareTranscript,
+        model: localState.settings?.model,
+        conversationId: localState.id,
+        title: localState.title,
+      });
+    } catch (error) {
+      notifyError(
+        t("feedback.send_failed", {
+          error: error?.message || t("feedback.unknown_error"),
+        }),
+      );
+    }
   };
 
   const [feedbackMode, setFeedbackMode] = useState(false);  
@@ -120,6 +291,11 @@ export default React.memo(({ localState, setLocalState, message_index }) => {
     setLocalState((prev) => {
       let newMessages = [...prev.messages];
       newMessages[message_index].content[0].text = editedText;
+      // The edited text replaces the agent's transcript of this turn
+      if (newMessages[message_index].meta?.agent) {
+        const { agent, ...meta } = newMessages[message_index].meta;
+        newMessages[message_index].meta = meta;
+      }
       return { ...prev, messages: newMessages, flush: true };
     });
     setEditMode(false);
@@ -129,20 +305,19 @@ export default React.memo(({ localState, setLocalState, message_index }) => {
   const handleSaveFB = () => {    
     const msg = localState.messages[message_index];
     setFeedbackMode(false);    
-    sendFeedbackFunc(msg.feedback?.rating, feedbackText, msg?.feedback?.result);
+    sendFeedbackFunc(msg.feedback?.rating, feedbackText, msg?.feedback?.result, {
+      submitComment: true,
+    });
   };
 
   // Function to handle resending a previous message
   const handleRetry = async () => {
-    // Remove messages after current index
+    const newMessages = [...localState.messages];
+    newMessages.splice(message_index);
+    const newState = { ...localState, messages: newMessages };
 
-    setLocalState((prev) => {
-      const newMessages = [...prev.messages];
-      newMessages.splice(message_index);
-      let newState = { ...prev, messages: newMessages };
-      sendMessage({ localState: newState, setLocalState });
-      return { ...prev, messages: newMessages };
-    });
+    setLocalState(newState);
+    await sendMessage({ localState: newState, setLocalState });
   };
 
   const handleForkConversation = useCallback(
@@ -159,13 +334,33 @@ export default React.memo(({ localState, setLocalState, message_index }) => {
   );
 
   const content = message?.content?.[0]?.text ?? "";
-  const isContentEmpty = !content.trim();
+  // Agent turns are shown from the stored pi transcript, even before a tool call arrives
+  const isAgentTurn = Array.isArray(message?.meta?.agent) && message.meta.agent.length > 0;
+  
+  const hasForms = Array.isArray(message?.content) && message.content.some((i) => i?.type === "form");
+  const isContentEmpty = !content.trim() && !hasForms;
   const errorMessage = message?.meta?.error || "Unknown Error";
+
+  // Update the submitted/values of a form content item on this message
+  const updateFormContent = (formIndex, patch) => {
+    setLocalState((prev) => {
+      const messages = [...prev.messages];
+      const msg = { ...messages[message_index] };
+      const contentArr = Array.isArray(msg.content) ? [...msg.content] : [];
+      const item = { ...contentArr[formIndex] };
+      item.form = { ...item.form, ...patch };
+      contentArr[formIndex] = item;
+      msg.content = contentArr;
+      messages[message_index] = msg;
+      return { ...prev, messages, flush: true };
+    });
+  };
+
   return (
     <div
       key={message_index}
       ref={assistantMessage}
-      className={`text-black dark:text-white overflow-hidden
+      className={`text-base-content overflow-hidden
           ${editMode ? "px-1 pt-1" : "px-3 pt-3"}`}
     >
       {isContentEmpty ? (
@@ -176,12 +371,12 @@ export default React.memo(({ localState, setLocalState, message_index }) => {
           {loading && <Typing />}
           {!loading && (
             <div className="flex flex-col items-center justify-start gap-3 py-1">
-              <div className="text-red-500 dark:text-red-400 text-sm font-medium text-center">
+              <div className="text-error text-sm font-medium text-center">
               {errorMessage}
               </div>
               <button
                 onClick={handleRetry}
-                className="cursor-pointer flex items-center gap-2 px-4 py-3 text-sm opacity-100 text-black dark:text-white bg-red-500/40 rounded-full hover:bg-red-400/100 transition-all"
+                className="btn btn-error btn-soft rounded-full text-sm"
                 disabled={loading}
               >
                 <RotateCw className="w-4 h-4" />
@@ -212,7 +407,7 @@ export default React.memo(({ localState, setLocalState, message_index }) => {
                     setEditMode(false);
                   }
                 }}
-                className="p-2 outline-none rounded-sm w-full text-sm dark:text-white text-black bg-white dark:bg-bg_secondary_dark resize-y overflow-y-auto"
+                className="p-2 outline-none rounded-sm w-full text-sm text-base-content bg-base-100 resize-y overflow-y-auto"
                 placeholder="Edit response..."
                 style={{
                   minHeight: `${MIN_HEIGHT}px`,
@@ -222,13 +417,13 @@ export default React.memo(({ localState, setLocalState, message_index }) => {
               <div className="flex gap-4 justify-end w-full gap-2 pt-1 pb-2 px-2">
                 <button
                   onClick={() => setEditMode(false)}
-                  className="text-sm text-gray-500 dark:text-gray-400 px-2 py-1 rounded-full cursor-pointer"
+                  className="text-sm text-base-content/70 px-2 py-1 rounded-full cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   onClick={() => handleSave()}
-                  className="text-md text-primary border dark:text-tertiary rounded-full px-3 py-1 cursor-pointer"
+                  className="text-md text-primary border dark:text-accent rounded-full px-3 py-1 cursor-pointer"
                 >
                   Save
                 </button>
@@ -238,9 +433,8 @@ export default React.memo(({ localState, setLocalState, message_index }) => {
 
           {feedbackMode && (
             <div className="flex flex-col justify-between gap-1">
+              <div>{t("feedback.data_notice")}</div>
 
-              <div>WARNING: Your feedback will be sent to the server.</div>
-              
               <textarea
                 ref={feedbackBox}
                 value={feedbackText}
@@ -258,8 +452,8 @@ export default React.memo(({ localState, setLocalState, message_index }) => {
                     setFeedbackMode(false);
                   }
                 }}
-                className="p-2 outline-none rounded-sm w-full text-sm dark:text-white text-black bg-white dark:bg-bg_secondary_dark resize-y overflow-y-auto"
-                placeholder="Provide feedback..."
+                className="p-2 outline-none rounded-sm w-full text-sm text-base-content bg-base-100 resize-y overflow-y-auto"
+                placeholder={t("feedback.comment_placeholder")}
                 style={{
                   minHeight: `${MIN_HEIGHT}px`,
                   maxHeight: `${MAX_HEIGHT}px`,
@@ -268,29 +462,55 @@ export default React.memo(({ localState, setLocalState, message_index }) => {
               <div className="flex gap-4 justify-end w-full gap-2 pt-1 pb-2 px-2">
                 <button
                   onClick={() => setFeedbackMode(false)}
-                  className="text-sm text-gray-500 dark:text-gray-400 px-2 py-1 rounded-full cursor-pointer"
+                  className="text-sm text-base-content/70 px-2 py-1 rounded-full cursor-pointer"
                 >
-                  Cancel
+                  {t("common.cancel")}
                 </button>
                 <button
                   onClick={() => handleSaveFB()}
-                  className="text-md text-primary border dark:text-tertiary rounded-full px-3 py-1 cursor-pointer"
+                  className="text-md text-primary border dark:text-accent rounded-full px-3 py-1 cursor-pointer"
                 >
-                  Save & Send FB
+                  {t("feedback.save_and_send")}
                 </button>
               </div>
             </div>
-          )}          
+          )}
           {/* Display message content */}
           {!editMode && !feedbackMode && (
             <div className="flex flex-col gap-4">
-              <MarkdownRenderer isLoading={loading} renderMode={renderMode}>
-                {message.content[0]?.text}
-              </MarkdownRenderer>
+              <AssistantMessageContext.Provider
+                value={assistantMessageContext}
+              >
+                {isAgentTurn ? (
+                  <AgentSteps agentMessages={message.meta.agent} isLoading={loading} renderMode={renderMode} />
+                ) : (
+                  <MarkdownRenderer isLoading={loading} renderMode={renderMode}>
+                    {message.content[0]?.text}
+                  </MarkdownRenderer>
+                )}
+              </AssistantMessageContext.Provider>
+              {guideFeatureId && (
+                <FeatureGuideCard featureId={guideFeatureId} />
+              )}
+              {guideUseCaseId && (
+                <UseCaseGuideCard useCaseId={guideUseCaseId} />
+              )}
+              {personaPaths.map((path) => (
+                <PersonaCard key={path} path={path} />
+              ))}
+              {metaActions.length > 0 && (
+                <MetaActionCard
+                  actions={metaActions}
+                  localState={localState}
+                  setLocalState={setLocalState}
+                  modelsData={modelsData}
+                  message_index={message_index}
+                />
+              )}
               {/* Attachments Section */}
               {Array.isArray(message?.content) && message?.content.length > 1 && (
                 <div className="flex flex-wrap gap-2 pr-1 pb-1 max-h-24 sm:max-h-28 md:max-h-40 overflow-y-auto overflow-x-hidden scrollbar-thin scrollbar-thumb-gray-400 scrollbar-track-gray-200 dark:scrollbar-thumb-gray-600 dark:scrollbar-track-gray-800">
-                  {message.content.slice(1).map((attachment, i) => (
+                  {message.content.slice(1).filter((a) => a?.type !== "form").map((attachment, i) => (
                     <Attachment
                       key={i}
                       localState={localState}
@@ -303,18 +523,45 @@ export default React.memo(({ localState, setLocalState, message_index }) => {
                   ))}
                 </div>
               )}
+              {/* Editable tool forms */}
+              {Array.isArray(message?.content) &&
+                message.content.map((item, i) =>
+                  item?.type === "form" ? (
+                    <ToolForm
+                      key={i}
+                      form={item.form}
+                      localState={localState}
+                      setLocalState={setLocalState}
+                      onUpdate={(patch) => updateFormContent(i, patch)}
+                    />
+                  ) : null
+                )}
+              <MessageTimestamp message={message} className="pt-1" />
               {/* Bottom panel for message */}
               <div className="group flex justify-between w-full mt-1 gap-2">
                 {/* Buttons on the bottom right */}
                 <div className="flex items-center justify-end gap-3 overflow-hidden">
-                  <CopyButton message={message} />
+                  {aiMarkerAsset && (
+                    <span
+                      className="inline-flex h-[18px] items-center"
+                      title={aiMarkerLabel}
+                      aria-label={aiMarkerLabel}
+                    >
+                      <img
+                        src={aiMarkerAsset}
+                        alt={aiMarkerLabel || "AI"}
+                        className={`h-[18px] w-auto opacity-70 ${aiMarkerInvert}`}
+                      />
+                    </span>
+                  )}
+                  <CopyButton message={message} appendText={copyWatermark} />
                   <SpeakButton message={message} />
                   <ForkButton handleForkConversation={handleForkConversation} />
                   <EditButton setEditMode={setEditMode} />
                   {/* Vertical seperator like | */}
-                  <div className="hidden md:flex w-px h-6 bg-gray-200 dark:bg-gray-600 opacity-25 group-hover:opacity-100 transition-opacity duration-300"></div>
+                  <div className="hidden md:flex w-px h-6 bg-base-300 opacity-25 group-hover:opacity-100 transition-opacity duration-300"></div>
                   {/* Render Mode Selector on the bottom left*/}
-                  <div className="hidden md:flex h-6 bg-gray-200 dark:bg-gray-600 dark:bg-gray-700  rounded-xl overflow-hidden opacity-25 group-hover:opacity-100 transition-opacity duration-300 ">
+                  <div className="hidden md:flex h-6 bg-base-300 rounded-xl overflow-hidden opacity-25 group-hover:opacity-100 transition-opacity duration-300 ">
                     {renderModes.map((mode) => (
                       <button
                         key={mode}
@@ -323,8 +570,8 @@ export default React.memo(({ localState, setLocalState, message_index }) => {
                     ${loading ? "cursor-not-allowed opacity-25" : ""}
                     ${
                       renderMode === mode
-                        ? "bg-tertiary text-white rounded-xl"
-                        : "bg-gray-200 dark:bg-gray-600 text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-600"
+                        ? "bg-accent text-accent-content rounded-xl"
+                        : "bg-base-300 text-base-content/70 hover:bg-base-300"
                     }
                     `}
                         disabled={loading}
@@ -334,7 +581,7 @@ export default React.memo(({ localState, setLocalState, message_index }) => {
                     ))}
                   </div>
                   { /* Show message metadata */
-                  message?.meta && (<div className="w-px h-6 bg-gray-200 dark:bg-gray-600 opacity-25 group-hover:opacity-100 transition-opacity duration-300"></div>)}
+                  message?.meta && (<div className="w-px h-6 bg-base-300 opacity-25 group-hover:opacity-100 transition-opacity duration-300"></div>)}
                   {
                   message?.meta && (
                     <MetaBox meta={message.meta} /> 
@@ -344,9 +591,8 @@ export default React.memo(({ localState, setLocalState, message_index }) => {
                 {feedbackModule && (
                   <FeedbackButtons
                     localState={localState}
-                    setLocalState={setLocalState}
                     message_index={message_index}
-                    setFeedbackMode={setFeedbackMode} 
+                    setFeedbackMode={setFeedbackMode}
                     sendFeedbackFunc={sendFeedbackFunc}
                   />
                 )}

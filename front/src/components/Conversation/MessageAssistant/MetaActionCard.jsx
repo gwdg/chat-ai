@@ -1,0 +1,1771 @@
+import { useEffect, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
+import { useDispatch, useSelector } from "react-redux";
+import {
+  Brain,
+  Folder,
+  PencilLine,
+  Pin,
+  Server,
+  Settings,
+  SlidersHorizontal,
+  TriangleAlert,
+  Undo2,
+} from "lucide-react";
+import { normalizeMcpUrl } from "../../../agent/mcp";
+import {
+  getAgents,
+  setAgentPinned,
+  useAgents,
+} from "../../../agents/agentStore";
+import {
+  deleteOpencodeSession,
+  interruptOpencodeSession,
+  sendOpencodePrompt,
+} from "../../../apis/opencodeAgents";
+import {
+  createAgentSession,
+  deleteAgentSession,
+  switchAgentSession,
+} from "../../../agents/agentSessions";
+
+import {
+  assignConversationToFolder,
+  createConversation,
+  deleteConversation,
+  ensureFolder,
+  getConversation,
+  getConversationMeta,
+  getFolder,
+  newId,
+  setConversationPinned,
+  setFolderPinned,
+  updateConversationMeta,
+  useConversationList,
+  useFolderList,
+} from "../../../db";
+import {
+  attachWorkspaceAgent,
+  attachWorkspaceChat,
+  detachWorkspaceAgent,
+  detachWorkspaceChat,
+  getWorkspace,
+  hasWorkspaceAgentLink,
+  hasWorkspaceChatLink,
+  setWorkspacePinned,
+  useWorkspaceList,
+} from "../../../db/workspaceDb";
+import { getDefaultSettings } from "../../../utils/conversationUtils";
+import { isConversationSettingLocked } from "../../../utils/metaActions";
+import { useToast } from "../../../hooks/useToast";
+import {
+  importUserSettings,
+  selectAllMemories,
+  selectUserSettings,
+} from "../../../Redux/reducers/userSettingsReducer";
+
+const cloneMcpServers = (servers) => JSON.parse(JSON.stringify(servers ?? []));
+
+const CONVERSATION_TOOL_SETTING_KEYS = new Set([
+  "web_search",
+  "image_generation",
+  "image_modification",
+  "audio_generation",
+  "image_analysis",
+  "create_docx",
+  "arcana",
+  "mcp",
+  "browser_storage",
+  "workspace_write_access",
+  "arcana_tools",
+]);
+
+const readConversationSetting = (settings, key) =>
+  CONVERSATION_TOOL_SETTING_KEYS.has(key)
+    ? settings?.tools?.[key]
+    : settings?.[key];
+
+/** `user_settings` values a Meta proposal can read and write. */
+const readUserSetting = (settings, key) => {
+  if (key === "sync_enabled") return settings?.sync?.enabled === true;
+  if (key === "sync_auto") return settings?.sync?.auto !== false;
+  return settings?.[key];
+};
+
+const readMcpServers = (settings) => {
+  const raw = settings?.mcp_servers;
+  if (Array.isArray(raw)) {
+    return raw
+      .filter((server) => server && typeof server.url === "string")
+      .map((server) => ({ ...server }));
+  }
+  return [];
+};
+
+const mcpServerMatches = (server, action) => {
+  if (!server || typeof server !== "object") return false;
+  if (typeof server.url !== "string") return false;
+  const url = normalizeMcpUrl(action.url);
+  return !!url && normalizeMcpUrl(server.url) === url;
+};
+
+const withAuthorization = (entry, authorization) => {
+  const { Authorization, ...rest } = entry.headers ?? {};
+  const headers = authorization ? { ...rest, Authorization: authorization } : rest;
+  if (Object.keys(headers).length) entry.headers = headers;
+  else delete entry.headers;
+  return entry;
+};
+
+const applyMcpAction = (servers, action) => {
+  if (!normalizeMcpUrl(action.url)) {
+    throw new Error("Invalid MCP server URL");
+  }
+  const next = servers.map((server) => ({ ...server }));
+  const index = next.findIndex((server) => mcpServerMatches(server, action));
+
+  if (action.op === "remove") {
+    if (index < 0) throw new Error("MCP server not found");
+    next.splice(index, 1);
+    return next;
+  }
+
+  if (action.op === "add") {
+    if (index >= 0) {
+      const entry = { ...next[index] };
+      if (action.name) entry.name = action.name;
+      if (action.enabled !== undefined) entry.enabled = action.enabled;
+      if (action.authorization !== undefined) withAuthorization(entry, action.authorization);
+      next[index] = entry;
+      return next;
+    }
+    const entry = { url: action.url, enabled: action.enabled !== false };
+    if (action.authorization) entry.headers = { Authorization: action.authorization };
+    next.push(entry);
+    return next;
+  }
+
+  if (index < 0) throw new Error("MCP server not found");
+  const entry = { ...next[index] };
+  if (action.enabled !== undefined) entry.enabled = action.enabled;
+  if (action.authorization !== undefined) withAuthorization(entry, action.authorization);
+  next[index] = entry;
+  return next;
+};
+
+const globalMcpMatches = (server, action, forAdd = false) => {
+  if (action.entryId && server.id === action.entryId) return true;
+  const url = normalizeMcpUrl(action.url);
+  const sameUrl = !!url && normalizeMcpUrl(server.url) === url;
+  if (!sameUrl) return false;
+  if (forAdd && action.name) {
+    return (server.name || "").trim() === action.name.trim();
+  }
+  return true;
+};
+
+const applyGlobalMcpAction = (servers, action) => {
+  if ((action.op === "add" || action.url) && !normalizeMcpUrl(action.url)) {
+    throw new Error("Invalid MCP server URL");
+  }
+  const next = cloneMcpServers(servers);
+  const index = next.findIndex((server) =>
+    globalMcpMatches(server, action, action.op === "add"),
+  );
+
+  if (action.op === "remove") {
+    if (index < 0) throw new Error("MCP server not found");
+    next.splice(index, 1);
+    return next;
+  }
+
+  const entry = index >= 0 ? { ...next[index] } : { id: newId() };
+  if (action.name) entry.name = action.name;
+  if (action.url) entry.url = action.url;
+  if (action.authorization !== undefined) {
+    withAuthorization(entry, action.authorization);
+  }
+  if (index >= 0) next[index] = entry;
+  else next.push(entry);
+  return next;
+};
+
+const normalizeCreatedMessage = (message) => ({
+  role: message?.role,
+  text: Array.isArray(message?.content)
+    ? message.content
+        .filter((part) => part?.type === "text")
+        .map((part) => part.text || "")
+        .join("\n")
+    : String(message?.content ?? ""),
+});
+
+const buildCreateChatPayload = (
+  action,
+  userSettings,
+  modelsData,
+  folderId = null,
+) => {
+  const base = getDefaultSettings(userSettings);
+  const settings = {
+    ...base,
+    tools: { ...(base.tools || {}) },
+    audio: { ...(base.audio || {}) },
+    arcana: { ...(base.arcana || {}) },
+  };
+  const overrides = action.settings || {};
+
+  if (overrides.model && !isConversationSettingLocked("model")) {
+    const model = (modelsData || []).find(
+      (item) => item.id === overrides.model || item.name === overrides.model,
+    );
+    if (!model) throw new Error("Model not found");
+    settings.model = model;
+  }
+  if (
+    overrides.temperature !== undefined &&
+    !isConversationSettingLocked("temperature")
+  ) {
+    settings.temperature = overrides.temperature;
+  }
+  if (overrides.top_p !== undefined && !isConversationSettingLocked("top_p")) {
+    settings.top_p = overrides.top_p;
+  }
+  if (
+    overrides.reasoning_effort !== undefined &&
+    !isConversationSettingLocked("reasoning_effort")
+  ) {
+    settings.reasoning_effort = overrides.reasoning_effort;
+  }
+  if (
+    overrides.memory_mode_override !== undefined &&
+    !isConversationSettingLocked("memory_mode_override")
+  ) {
+    settings.memory_mode_override = overrides.memory_mode_override;
+  }
+  if (
+    overrides.memory_group_override !== undefined &&
+    !isConversationSettingLocked("memory_group_override")
+  ) {
+    const groups = new Set([
+      "default",
+      ...(userSettings.memory_groups || []).map((group) => group.id),
+    ]);
+    if (!groups.has(overrides.memory_group_override)) {
+      throw new Error("Memory group not found");
+    }
+    settings.memory_group_override = overrides.memory_group_override;
+  }
+  if (
+    overrides.enable_tools !== undefined &&
+    !isConversationSettingLocked("enable_tools")
+  ) {
+    settings.enable_tools = overrides.enable_tools;
+  }
+  if (
+    overrides.enable_web_search !== undefined &&
+    !isConversationSettingLocked("enable_web_search")
+  ) {
+    settings.enable_web_search = overrides.enable_web_search;
+  }
+  if (overrides.tools && !isConversationSettingLocked("enable_tools")) {
+    settings.tools = { ...settings.tools, ...overrides.tools };
+  }
+
+  const globalServers = userSettings.mcp_servers || [];
+  const localIds = new Set(
+    globalServers
+      .filter((server) => typeof server?.url === "string")
+      .map((server) => server.id),
+  );
+  if (
+    Array.isArray(overrides.mcp_local_server_ids) &&
+    !isConversationSettingLocked("enable_tools")
+  ) {
+    settings.mcp_local_server_ids = overrides.mcp_local_server_ids.filter(
+      (id) => localIds.has(id),
+    );
+  }
+
+  const messages = (action.messages || []).map((message, index) => ({
+    idx: index,
+    role: message.role,
+    content: [{ type: "text", text: message.text }],
+  }));
+
+  return {
+    title: action.title || "New Chat",
+    settings,
+    messages,
+    folderId,
+  };
+};
+
+export default function MetaActionCard({
+  actions,
+  localState,
+  setLocalState,
+  modelsData = [],
+  message_index,
+}) {
+  const { t } = useTranslation();
+  const dispatch = useDispatch();
+  const { notifySuccess, notifyError } = useToast();
+  const conversations = useConversationList() || [];
+  const folders = useFolderList() || [];
+  const workspaces = useWorkspaceList() || [];
+  const agents = useAgents() || [];
+  const userSettings = useSelector(selectUserSettings);
+  const memories = useSelector(selectAllMemories);
+  const memoryGroups = userSettings.memory_groups ?? [];
+  const defaultMemoryGroupId = userSettings.default_memory_group ?? "default";
+  const groupOverride = localState?.settings?.memory_group_override;
+  const requestedMemoryGroup =
+    groupOverride && groupOverride !== "default"
+      ? groupOverride
+      : defaultMemoryGroupId;
+  const effectiveMemoryGroupId =
+    requestedMemoryGroup === "default" ||
+    memoryGroups.some((group) => group.id === requestedMemoryGroup)
+      ? requestedMemoryGroup
+      : "default";
+
+  const resolveMemoryGroupId = (value) => {
+    const raw = typeof value === "string" ? value.trim() : "";
+    if (!raw) return effectiveMemoryGroupId;
+    const groups = [{ id: "default", name: "Default" }, ...memoryGroups];
+    const lower = raw.toLowerCase();
+    return (
+      groups.find(
+        (group) =>
+          group.id.toLowerCase() === lower ||
+          String(group.name).toLowerCase() === lower,
+      )?.id ?? null
+    );
+  };
+
+  const memoryGroupLabel = (value) => {
+    if (!value) return "";
+    const id = resolveMemoryGroupId(value);
+    if (!id) return value;
+    if (id === "default") return "Default";
+    return memoryGroups.find((group) => group.id === id)?.name ?? value;
+  };
+  const [applying, setApplying] = useState(false);
+  const [applied, setApplied] = useState(false);
+  const [reverting, setReverting] = useState(false);
+  const reversible = !actions.some(
+    (action) =>
+      action.type === "agent_action" ||
+      (action.type === "agent_session" && action.op === "delete"),
+  );
+  const [error, setError] = useState("");
+  const previousState = useRef(null);
+
+  const setDecision = (decision) => {
+    if (message_index === undefined) return;
+    setLocalState?.((prev) => {
+      const messages = [...prev.messages];
+      const message = messages[message_index];
+      if (!message) return prev;
+      messages[message_index] = {
+        ...message,
+        meta: { ...(message.meta || {}), actionDecision: decision },
+      };
+      return { ...prev, messages, flush: true };
+    });
+  };
+
+  const conversationById = new Map(
+    conversations.map((conversation) => [conversation.id, conversation]),
+  );
+  const folderById = new Map(folders.map((folder) => [folder.id, folder]));
+  const workspaceById = new Map(
+    workspaces.map((workspace) => [workspace.id, workspace]),
+  );
+  const agentById = new Map(agents.map((agent) => [agent.id, agent]));
+  const originalTitles = useRef(new Map());
+
+  const settingLabels = {
+    memory_mode: "user_settings.chat_preferences.memory.label",
+    suggest_user_prompts: "user_settings.chat_preferences.suggestions.label",
+    advanced_mode: "user_settings.chat_preferences.sidebar.advanced.label",
+    set_title_once:
+      "user_settings.chat_preferences.suggestions.title_once.label",
+    conversation_summaries: "user_settings.chat_preferences.summaries.label",
+    show_timestamps: "user_settings.chat_preferences.messages.timestamps.label",
+    send_with_enter: "user_settings.chat_preferences.submission.label",
+    feedback_enabled: "user_settings.chat_preferences.feedback.label",
+    feedback_send_transcripts:
+      "user_settings.chat_preferences.feedback.transcript.label",
+    html_render_mode: "user_settings.chat_preferences.html_render.label",
+    html_load_external:
+      "user_settings.chat_preferences.html_render.external_references.label",
+    html_sanitization:
+      "user_settings.chat_preferences.html_render.sanitization.label",
+    render_typst: "user_settings.chat_preferences.typst.label",
+    render_latex: "user_settings.chat_preferences.latex.label",
+    render_graphviz: "user_settings.chat_preferences.graphviz.label",
+    render_vega: "user_settings.chat_preferences.vega.label",
+    render_chartjs: "user_settings.chat_preferences.chartjs.label",
+    collapse_reasoning_while_streaming:
+      "user_settings.chat_preferences.reasoning_streaming.label",
+    document_conversion_mode:
+      "user_settings.chat_preferences.document_conversion.label",
+    mcp_tool_policy: "user_settings.chat_preferences.mcp_tools.label",
+    timeout: "user_settings.timeout.title",
+    sync_enabled: "user_settings.data.sync.enable_label",
+    sync_auto: "user_settings.data.sync.auto_label",
+    temperature: "meta_chat.setting_temperature",
+    top_p: "meta_chat.setting_top_p",
+    reasoning_effort: "settings.reasoning_effort.title",
+    memory_mode_override: "settings.memory_mode.label",
+    enable_tools: "settings.tools_title",
+    enable_web_search: "settings.label_web_search",
+    web_search: "settings.label_web_search",
+    image_generation: "settings.label_image_generation",
+    image_modification: "settings.label_image_modification",
+    audio_generation: "settings.label_audio_generation",
+    image_analysis: "settings.label_image_analysis",
+    create_docx: "settings.label_create_docx",
+    arcana: "settings.label_arcana",
+    mcp: "mcp.section_title",
+    browser_storage: "settings.label_browser_storage",
+    workspace_write_access: "settings.label_write_access",
+    arcana_tools: "settings.label_arcana_tools",
+  };
+
+  const formatSettingValue = (key, value) => {
+    if (key === "memory_mode") {
+      const name = ["none", "recall", "learn"][Number(value)];
+      return name
+        ? t(`user_settings.chat_preferences.memory.options.${name}.label`, {
+            defaultValue: String(value),
+          })
+        : String(value);
+    }
+    if (key === "html_render_mode") {
+      return t(`user_settings.chat_preferences.html_render.options.${value}.label`, {
+        defaultValue: String(value),
+      });
+    }
+    if (key === "html_sanitization") {
+      return t(
+        `user_settings.chat_preferences.html_render.sanitization.options.${value}.label`,
+        { defaultValue: String(value) },
+      );
+    }
+    if (key === "document_conversion_mode") {
+      return t(
+        `user_settings.chat_preferences.document_conversion.options.${value}.label`,
+        { defaultValue: String(value) },
+      );
+    }
+    if (key === "send_with_enter") {
+      if (value === null) return t("meta_chat.setting_device_default");
+      const name = value ? "enter" : "shift_enter";
+      return t(`user_settings.chat_preferences.submission.options.${name}.label`, {
+        defaultValue: String(value),
+      });
+    }
+    if (key === "feedback_enabled" && (value === null || value === undefined)) {
+      return t("meta_chat.setting_deployment_default");
+    }
+    if (key === "mcp_tool_policy") {
+      return t(
+        `user_settings.chat_preferences.mcp_tools.options.${value}.label`,
+        { defaultValue: String(value) },
+      );
+    }
+    if (key === "timeout") {
+      return `${Math.round(Number(value) / 1000)} ${t(
+        "user_settings.timeout.seconds_short",
+      )}`;
+    }
+    if (typeof value === "boolean") {
+      return value ? t("meta_chat.setting_on") : t("meta_chat.setting_off");
+    }
+    return String(value);
+  };
+
+  const formatConversationSettingValue = (key, value) => {
+    if (key === "model") {
+      const modelId = typeof value === "string" ? value : value?.id;
+      const model = modelsData.find((item) => item.id === modelId);
+      return model?.name || value?.name || modelId || t("settings.default");
+    }
+    if (key === "memory_mode_override") {
+      if (value === "default" || value === undefined) {
+        return t("settings.memory_mode.options.default.label");
+      }
+      const name = ["none", "recall", "learn"][Number(value)];
+      return t(`settings.memory_mode.options.${name}.label`, {
+        defaultValue: String(value),
+      });
+    }
+    if (key === "reasoning_effort") {
+      return value === null || value === undefined
+        ? t("settings.default")
+        : String(value);
+    }
+    if (typeof value === "boolean") {
+      return value ? t("meta_chat.setting_on") : t("meta_chat.setting_off");
+    }
+    return String(value);
+  };
+
+  const memoryText = (index) =>
+    memories[index]?.text ||
+    t("meta_chat.memory_item", { index: index + 1 });
+
+  const promptPreview = (text) =>
+    text.length > 60 ? `${text.slice(0, 60)}…` : text;
+
+  const summaryFor = (action) => {
+    if (action.type === "rename") {
+      return t("meta_chat.rename_summary", {
+        from: titleFor(action.conversationId),
+        to: action.title,
+      });
+    }
+    if (action.type === "move") {
+      return t("meta_chat.move_summary", {
+        title: titleFor(action.conversationId),
+        topic: topicFor(action),
+      });
+    }
+    if (action.type === "pin") {
+      return t(
+        action.pinned ? "meta_chat.pin_summary" : "meta_chat.unpin_summary",
+        { title: titleFor(action.conversationId) },
+      );
+    }
+    if (action.type === "pin_topic") {
+      return t(
+        action.pinned
+          ? "meta_chat.pin_topic_summary"
+          : "meta_chat.unpin_topic_summary",
+        {
+          topic:
+            folderById.get(action.topicId)?.name || action.topicId,
+        },
+      );
+    }
+    if (action.type === "pin_workspace") {
+      return t(
+        action.pinned
+          ? "meta_chat.pin_workspace_summary"
+          : "meta_chat.unpin_workspace_summary",
+        {
+          workspace:
+            workspaceById.get(action.workspaceId)?.name || action.workspaceId,
+        },
+      );
+    }
+    if (action.type === "pin_agent") {
+      return t(
+        action.pinned
+          ? "meta_chat.pin_agent_summary"
+          : "meta_chat.unpin_agent_summary",
+        {
+          agent: agentById.get(action.agentId)?.name || action.agentId,
+        },
+      );
+    }
+    if (action.type === "setting") {
+      return t("meta_chat.setting_summary", {
+        setting: t(settingLabels[action.key] || action.key, {
+          defaultValue: action.key,
+        }),
+        from: formatSettingValue(action.key, userSettings[action.key]),
+        to: formatSettingValue(action.key, action.value),
+      });
+    }
+    if (action.type === "conversation_setting") {
+      const setting = t(settingLabels[action.key] || action.key, {
+        defaultValue: action.key,
+      });
+      const value = formatConversationSettingValue(action.key, action.value);
+      if (action.scope === "all") {
+        return t("meta_chat.conversation_setting_all_summary", {
+          setting,
+          value,
+        });
+      }
+      return t("meta_chat.conversation_setting_summary", {
+        setting,
+        value,
+        title: titleFor(action.conversationId),
+      });
+    }
+    if (action.type === "create_chat") {
+      return t("meta_chat.create_chat_summary", {
+        title: action.title || t("conversation.untitled"),
+        count: action.messages?.length ?? 0,
+      });
+    }
+    if (action.type === "agent_action") {
+      if (action.op === "prompt") {
+        const text = typeof action.text === "string" ? action.text : "";
+        return t("meta_chat.agent_prompt_summary", {
+          chars: text.length,
+          agent: action.agentId,
+          preview: promptPreview(text),
+        });
+      }
+      return t("meta_chat.agent_interrupt_summary", {
+        agent: action.agentId,
+      });
+    }
+    if (action.type === "agent_session") {
+      return t(
+        `meta_chat.agent_session_${action.op}_summary`,
+        { agent: action.agentId, session: action.sessionId || action.title },
+      );
+    }
+    if (action.type === "workspace_link") {
+      return t(
+        `meta_chat.workspace_${action.op}_summary`,
+        { workspace: action.workspaceId, target: action.targetId },
+      );
+    }
+    if (action.type === "mcp_server") {
+      const target =
+        action.scope === "global"
+          ? t("meta_chat.mcp_target_global")
+          : action.scope === "all"
+            ? t("meta_chat.mcp_target_all")
+            : titleFor(action.conversationId);
+      const name = action.name || action.url;
+      return t(`meta_chat.mcp_${action.op}_summary`, { name, target });
+    }
+    if (action.type === "add_memory") {
+      return action.group
+        ? t("meta_chat.add_memory_group_summary", {
+            text: action.text,
+            group: memoryGroupLabel(action.group),
+          })
+        : t("meta_chat.add_memory_summary", { text: action.text });
+    }
+    if (action.type === "update_memory") {
+      return action.group
+        ? t("meta_chat.update_memory_group_summary", {
+            from: memoryText(action.index),
+            to: action.text,
+            group: memoryGroupLabel(action.group),
+          })
+        : t("meta_chat.update_memory_summary", {
+            from: memoryText(action.index),
+            to: action.text,
+          });
+    }
+    if (action.type === "delete_memory") {
+      return t("meta_chat.delete_memory_summary", {
+        text: memoryText(action.index),
+      });
+    }
+    if (action.type === "e2ee_assign") {
+      const key = (userSettings.e2ee_keys ?? []).find(
+        (entry) =>
+          entry.id === action.key ||
+          (entry.name || "").toLowerCase() === (action.key || "").toLowerCase(),
+      );
+      return action.key
+        ? t("meta_chat.e2ee_assign_summary", {
+            model: action.modelId,
+            key: key?.name || action.key,
+          })
+        : t("meta_chat.e2ee_clear_summary", { model: action.modelId });
+    }
+    return t("meta_chat.clear_memories_summary");
+  };
+
+  useEffect(() => {
+    for (const action of actions) {
+      if (originalTitles.current.has(action.conversationId)) continue;
+      const conversation = conversationById.get(action.conversationId);
+      if (!conversation) continue;
+      originalTitles.current.set(
+        action.conversationId,
+        (conversation.title || "").trim() ||
+          t("conversation.untitled", { defaultValue: "Untitled Chat" }),
+      );
+    }
+  }, [actions, conversations, conversationById, t]);
+
+  const titleFor = (conversationId) =>
+    originalTitles.current.get(conversationId) ||
+    (conversationById.get(conversationId)?.title || "").trim() ||
+    t("conversation.untitled", { defaultValue: "Untitled Chat" });
+
+  const topicFor = (action) => {
+    if (action.folderId) {
+      return (
+        folderById.get(action.folderId)?.name ||
+        action.folderName ||
+        action.folderId
+      );
+    }
+    if (action.folderName) return action.folderName;
+    return t("meta_chat.unsorted_topic");
+  };
+
+  const handleAccept = async () => {
+    if (applying || applied) return;
+    setApplying(true);
+    setError("");
+
+    try {
+      const prepared = [];
+      const createdChats = [];
+      const settingUpdates = {};
+      const e2eeAssignments = [];
+      const memoryActions = actions.filter((action) =>
+        [
+          "add_memory",
+          "update_memory",
+          "delete_memory",
+          "clear_memories",
+        ].includes(action.type),
+      );
+      let updatedMemories = null;
+
+      for (const action of actions) {
+        if (action.type === "setting") {
+          settingUpdates[action.key] = action.value;
+          continue;
+        }
+
+        if (action.type === "e2ee_assign") {
+          e2eeAssignments.push(action);
+          continue;
+        }
+
+        if (action.type === "conversation_setting") {
+          continue;
+        }
+
+        if (
+          action.type === "mcp_server" ||
+          action.type === "create_chat" ||
+          action.type === "workspace_link" ||
+          action.type === "agent_action" ||
+          action.type === "agent_session"
+        ) {
+          continue;
+        }
+
+        if (
+          [
+            "add_memory",
+            "update_memory",
+            "delete_memory",
+            "clear_memories",
+          ].includes(action.type)
+        ) {
+          if (
+            (action.type === "update_memory" ||
+              action.type === "delete_memory") &&
+            (!Number.isInteger(action.index) ||
+              action.index < 0 ||
+              action.index >= memories.length)
+          ) {
+            throw new Error("Memory not found");
+          }
+          continue;
+        }
+
+        if (action.type === "pin_topic") {
+          const folder =
+            folderById.get(action.topicId) ||
+            (await getFolder(action.topicId));
+          if (!folder) {
+            throw new Error("Topic not found");
+          }
+          prepared.push({
+            ...action,
+            previousPinned: folder.pinned === true,
+          });
+          continue;
+        }
+
+        if (action.type === "pin_workspace") {
+          const workspace =
+            workspaceById.get(action.workspaceId) ||
+            (await getWorkspace(action.workspaceId));
+          if (!workspace) {
+            throw new Error("Workspace not found");
+          }
+          prepared.push({
+            ...action,
+            previousPinned: workspace.pinned === true,
+          });
+          continue;
+        }
+
+        if (action.type === "pin_agent") {
+          const agent = getAgents().find(
+            (item) => item.id === action.agentId,
+          );
+          if (!agent) {
+            throw new Error("Agent not found");
+          }
+          prepared.push({
+            ...action,
+            previousPinned: agent.pinned === true,
+          });
+          continue;
+        }
+
+        const conversation = await getConversationMeta(
+          action.conversationId,
+        );
+        if (!conversation) {
+          throw new Error("Conversation not found");
+        }
+
+        if (action.type === "rename") {
+          prepared.push({
+            ...action,
+            previousTitle: conversation.title || "",
+          });
+          continue;
+        }
+
+        if (action.type === "pin") {
+          prepared.push({
+            ...action,
+            previousPinned: conversation.pinned === true,
+          });
+          continue;
+        }
+
+        let folderId = action.folderId || null;
+        if (folderId) {
+          const folder = await getFolder(folderId);
+          if (!folder) {
+            if (!action.folderName) throw new Error("Topic not found");
+            folderId = await ensureFolder(action.folderName);
+          }
+        } else if (action.folderName) {
+          folderId = await ensureFolder(action.folderName);
+        }
+        prepared.push({
+          ...action,
+          resolvedFolderId: folderId,
+          previousFolderId: conversation.folderId ?? null,
+        });
+      }
+
+      if (memoryActions.length > 0) {
+        if (memoryActions.some((action) => action.type === "clear_memories")) {
+          updatedMemories = [];
+        } else {
+          const deletionIndexes = new Set(
+            memoryActions
+              .filter((action) => action.type === "delete_memory")
+              .map((action) => action.index),
+          );
+          const updatesByIndex = new Map();
+          for (const action of memoryActions) {
+            if (action.type !== "update_memory") continue;
+            const update = { text: action.text };
+            if (action.group) {
+              const groupId = resolveMemoryGroupId(action.group);
+              if (!groupId) throw new Error("Memory group not found");
+              update.groupId = groupId;
+            }
+            updatesByIndex.set(action.index, update);
+          }
+          updatedMemories = memories
+            .map((memory, index) =>
+              updatesByIndex.has(index)
+                ? { ...memory, ...updatesByIndex.get(index) }
+                : memory,
+            )
+            .filter((_, index) => !deletionIndexes.has(index));
+          for (const action of memoryActions) {
+            if (action.type !== "add_memory") continue;
+            const groupId = action.group
+              ? resolveMemoryGroupId(action.group)
+              : effectiveMemoryGroupId;
+            if (!groupId) throw new Error("Memory group not found");
+            updatedMemories.push({
+              id: `meta-${Date.now()}-${updatedMemories.length}`,
+              text: action.text,
+              createdAt: new Date().toISOString(),
+              groupId,
+            });
+          }
+        }
+      }
+
+      const conversationSettingsPlan = new Map();
+      for (const action of actions.filter(
+        (item) => item.type === "conversation_setting",
+      )) {
+        const targets =
+          action.scope === "all"
+            ? conversations
+            : [await getConversationMeta(action.conversationId)];
+        if (targets.length === 0) {
+          throw new Error("No conversations found");
+        }
+        for (const conversation of targets) {
+          if (!conversation || conversation.isMetaChat) continue;
+          const entry = conversationSettingsPlan.get(conversation.id) || {
+            id: conversation.id,
+            previous: {},
+            expected: {},
+          };
+          let nextValue = action.value;
+          if (action.key === "model") {
+            const model = modelsData.find(
+              (item) => item.id === action.value || item.name === action.value,
+            );
+            if (!model) throw new Error("Model not found");
+            nextValue = model;
+          }
+          entry.previous[action.key] = readConversationSetting(
+            conversation.settings,
+            action.key,
+          );
+          entry.expected[action.key] = nextValue;
+          conversationSettingsPlan.set(conversation.id, entry);
+        }
+      }
+      if (
+        actions.some((action) => action.type === "conversation_setting") &&
+        conversationSettingsPlan.size === 0
+      ) {
+        throw new Error("No conversations found");
+      }
+
+      const mcpPlan = new Map();
+      for (const action of actions.filter(
+        (item) => item.type === "mcp_server" && item.scope !== "global",
+      )) {
+        const targets =
+          action.scope === "all"
+            ? conversations
+            : [await getConversationMeta(action.conversationId)];
+        if (targets.length === 0) {
+          throw new Error("No conversations found");
+        }
+        for (const conversation of targets) {
+          if (!conversation || conversation.isMetaChat) continue;
+          const entry = mcpPlan.get(conversation.id) || {
+            id: conversation.id,
+            previous: readMcpServers(conversation.settings),
+            expected: readMcpServers(conversation.settings),
+          };
+          entry.expected = applyMcpAction(entry.expected, action);
+          mcpPlan.set(conversation.id, entry);
+        }
+      }
+      if (
+        actions.some(
+          (action) =>
+            action.type === "mcp_server" && action.scope !== "global",
+        ) &&
+        mcpPlan.size === 0
+      ) {
+        throw new Error("No conversations found");
+      }
+
+      const globalMcpActions = actions.filter(
+        (action) => action.type === "mcp_server" && action.scope === "global",
+      );
+      let globalMcpSnapshot = null;
+      if (globalMcpActions.length > 0) {
+        const previous = cloneMcpServers(userSettings.mcp_servers);
+        let expected = previous;
+        for (const action of globalMcpActions) {
+          expected = applyGlobalMcpAction(expected, action);
+        }
+        globalMcpSnapshot = { previous, expected };
+      }
+
+      const workspaceLinks = [];
+      for (const action of actions.filter(
+        (item) => item.type === "workspace_link",
+      )) {
+        const exists =
+          action.targetKind === "agent"
+            ? await hasWorkspaceAgentLink(
+                action.workspaceId,
+                action.targetId,
+              )
+            : await hasWorkspaceChatLink(
+                action.workspaceId,
+                action.targetId,
+              );
+        workspaceLinks.push({
+          ...action,
+          previous: exists,
+          expected: action.op === "attach",
+        });
+      }
+
+      let e2eeModelsSnapshot = null;
+      if (e2eeAssignments.length > 0) {
+        const knownKeys = Array.isArray(userSettings.e2ee_keys)
+          ? userSettings.e2ee_keys
+          : [];
+        const previous = { ...(userSettings.e2ee_models || {}) };
+        const expected = { ...previous };
+        for (const action of e2eeAssignments) {
+          if (!action.key) {
+            delete expected[action.modelId];
+            continue;
+          }
+          const needle = action.key.toLowerCase();
+          const key =
+            knownKeys.find((entry) => entry.id === action.key) ||
+            knownKeys.find(
+              (entry) => (entry.name || "").toLowerCase() === needle,
+            );
+          if (!key) throw new Error("Encryption key not found");
+          expected[action.modelId] = key.id;
+        }
+        e2eeModelsSnapshot = { previous, expected };
+      }
+
+      previousState.current = {
+        chats: prepared.map((action) => {
+          if (action.type === "rename") {
+            return {
+              type: "rename",
+              conversationId: action.conversationId,
+              expectedTitle: action.title,
+              previousTitle: action.previousTitle,
+            };
+          }
+          if (action.type === "pin") {
+            return {
+              type: "pin",
+              conversationId: action.conversationId,
+              expectedPinned: action.pinned === true,
+              previousPinned: action.previousPinned === true,
+            };
+          }
+          if (action.type === "pin_topic") {
+            return {
+              type: "pin_topic",
+              topicId: action.topicId,
+              expectedPinned: action.pinned === true,
+              previousPinned: action.previousPinned === true,
+            };
+          }
+          if (action.type === "pin_workspace") {
+            return {
+              type: "pin_workspace",
+              workspaceId: action.workspaceId,
+              expectedPinned: action.pinned === true,
+              previousPinned: action.previousPinned === true,
+            };
+          }
+          if (action.type === "pin_agent") {
+            return {
+              type: "pin_agent",
+              agentId: action.agentId,
+              expectedPinned: action.pinned === true,
+              previousPinned: action.previousPinned === true,
+            };
+          }
+          return {
+            type: "move",
+            conversationId: action.conversationId,
+            expectedFolderId: action.resolvedFolderId ?? null,
+            previousFolderId: action.previousFolderId ?? null,
+          };
+        }),
+        settings: Object.fromEntries(
+          Object.entries(settingUpdates).map(([key, expected]) => [
+            key,
+            {
+              previous: readUserSetting(userSettings, key),
+              expected,
+            },
+          ]),
+        ),
+        memories: updatedMemories
+          ? {
+              previous: memories.map((memory) => ({ ...memory })),
+              expected: updatedMemories.map((memory) => ({ ...memory })),
+            }
+          : null,
+        conversationSettings: [...conversationSettingsPlan.values()].map(
+          (entry) => ({
+            id: entry.id,
+            previous: { ...entry.previous },
+            expected: { ...entry.expected },
+          }),
+        ),
+        mcpServers: [...mcpPlan.values()].map((entry) => ({
+          id: entry.id,
+          previous: cloneMcpServers(entry.previous),
+          expected: cloneMcpServers(entry.expected),
+        })),
+        globalMcpServers: globalMcpSnapshot
+          ? {
+              previous: cloneMcpServers(globalMcpSnapshot.previous),
+              expected: cloneMcpServers(globalMcpSnapshot.expected),
+            }
+          : null,
+        createdChats,
+        workspaceLinks: workspaceLinks.map((link) => ({ ...link })),
+        agentSessions: [],
+        e2eeModels: e2eeModelsSnapshot,
+      };
+
+      for (const action of prepared) {
+        if (action.type === "rename") {
+          await updateConversationMeta(action.conversationId, {
+            title: action.title,
+          });
+          setLocalState?.((previous) =>
+            previous?.id === action.conversationId
+              ? { ...previous, title: action.title }
+              : previous,
+          );
+          continue;
+        }
+
+        if (action.type === "pin_topic") {
+          await setFolderPinned(action.topicId, action.pinned);
+          continue;
+        }
+
+        if (action.type === "pin_workspace") {
+          await setWorkspacePinned(action.workspaceId, action.pinned);
+          continue;
+        }
+
+        if (action.type === "pin_agent") {
+          setAgentPinned(action.agentId, action.pinned);
+          continue;
+        }
+
+        if (action.type === "pin") {
+          await setConversationPinned(action.conversationId, action.pinned);
+          setLocalState?.((previous) =>
+            previous?.id === action.conversationId
+              ? { ...previous, pinned: action.pinned }
+              : previous,
+          );
+          continue;
+        }
+
+        const folderId = action.resolvedFolderId ?? null;
+        await assignConversationToFolder(action.conversationId, folderId);
+        setLocalState?.((previous) =>
+          previous?.id === action.conversationId
+            ? { ...previous, folderId }
+            : previous,
+        );
+      }
+
+      for (const entry of conversationSettingsPlan.values()) {
+        const conversation = await getConversationMeta(entry.id);
+        if (!conversation) throw new Error("Conversation not found");
+        const settings = applyConversationSettingValues(
+          conversation.settings,
+          entry.expected,
+        );
+        await updateConversationMeta(entry.id, { settings });
+        setLocalState?.((previous) =>
+          previous?.id === entry.id
+            ? { ...previous, settings }
+            : previous,
+        );
+      }
+
+      for (const entry of mcpPlan.values()) {
+        const conversation = await getConversationMeta(entry.id);
+        if (!conversation) throw new Error("Conversation not found");
+        const settings = { ...(conversation.settings || {}), mcp_servers: entry.expected };
+        await updateConversationMeta(entry.id, { settings });
+        setLocalState?.((previous) =>
+          previous?.id === entry.id ? { ...previous, settings } : previous,
+        );
+      }
+
+      const createChatActions = actions.filter(
+        (action) => action.type === "create_chat",
+      );
+      for (const action of createChatActions) {
+        let folderId = action.folderId || null;
+        if (folderId) {
+          const folder = await getFolder(folderId);
+          if (!folder) throw new Error("Topic not found");
+        } else if (action.folderName) {
+          folderId = await ensureFolder(action.folderName);
+        }
+        const payload = buildCreateChatPayload(
+          action,
+          userSettings,
+          modelsData,
+          folderId,
+        );
+        const id = await createConversation(payload);
+        if (action.pinned) {
+          await updateConversationMeta(id, { pinned: true });
+        }
+        createdChats.push({
+          id,
+          title: payload.title,
+          settings: payload.settings,
+          messages: payload.messages.map(normalizeCreatedMessage),
+        });
+      }
+
+      for (const action of actions.filter(
+        (item) => item.type === "agent_session",
+      )) {
+        const agent = getAgents().find((item) => item.id === action.agentId);
+        if (!agent) throw new Error("Agent not found");
+        const previousSessionId = agent.sessionId || null;
+        if (action.op === "delete") {
+          await deleteAgentSession(agent, { id: action.sessionId });
+        } else if (action.op === "create") {
+          const session = await createAgentSession(agent, action.title);
+          previousState.current.agentSessions.push({
+            agentId: agent.id,
+            previousSessionId,
+            expectedSessionId: session.id,
+            createdSessionId: session.id,
+          });
+          window.dispatchEvent(
+            new CustomEvent("chatai:agent-sessions-changed", {
+              detail: { agentId: agent.id },
+            }),
+          );
+        } else {
+          switchAgentSession(agent, action.sessionId);
+          previousState.current.agentSessions.push({
+            agentId: agent.id,
+            previousSessionId,
+            expectedSessionId: action.sessionId,
+          });
+        }
+      }
+
+      for (const action of actions.filter(
+        (item) => item.type === "agent_action",
+      )) {
+        const agent = getAgents().find((item) => item.id === action.agentId);
+        if (!agent?.sessionId) throw new Error("Agent not found");
+        if (action.op === "prompt") {
+          await sendOpencodePrompt(agent, agent.sessionId, action.text, []);
+        } else {
+          await interruptOpencodeSession(agent, agent.sessionId);
+        }
+      }
+
+      for (const link of workspaceLinks) {
+        const attach = link.op === "attach";
+        if (link.targetKind === "agent") {
+          if (attach) {
+            await attachWorkspaceAgent(link.workspaceId, link.targetId);
+          } else {
+            await detachWorkspaceAgent(link.workspaceId, link.targetId);
+          }
+        } else if (attach) {
+          await attachWorkspaceChat(link.workspaceId, link.targetId);
+        } else {
+          await detachWorkspaceChat(link.workspaceId, link.targetId);
+        }
+      }
+
+      if (globalMcpSnapshot) {
+        dispatch(
+          importUserSettings({ mcp_servers: globalMcpSnapshot.expected }),
+        );
+      }
+      if (Object.keys(settingUpdates).length > 0) {
+        dispatch(importUserSettings(settingUpdates));
+      }
+      if (e2eeModelsSnapshot) {
+        dispatch(importUserSettings({ e2ee_models: e2eeModelsSnapshot.expected }));
+      }
+      if (updatedMemories) {
+        dispatch(importUserSettings({ memories: updatedMemories }));
+      }
+
+      setApplied(true);
+      setDecision("accepted");
+      notifySuccess(t("meta_chat.changes_applied"));
+    } catch (applyError) {
+      console.error("Failed to apply Meta chat changes", applyError);
+      setError(t("meta_chat.apply_failed"));
+      notifyError(t("meta_chat.apply_failed"));
+    } finally {
+      setApplying(false);
+    }
+  };
+
+  const valuesEqual = (first, second) =>
+    JSON.stringify(first) === JSON.stringify(second);
+
+  const conversationSettingMatches = (key, current, expected) => {
+    if (key === "model") {
+      const currentId = typeof current === "string" ? current : current?.id;
+      const expectedId = typeof expected === "string" ? expected : expected?.id;
+      return currentId === expectedId;
+    }
+    return valuesEqual(current, expected);
+  };
+
+  const applyConversationSettingValues = (settings, values) => {
+    const next = { ...(settings || {}) };
+    let tools;
+    for (const [key, value] of Object.entries(values)) {
+      if (CONVERSATION_TOOL_SETTING_KEYS.has(key)) {
+        tools ??= { ...(next.tools || {}) };
+        if (value === undefined) delete tools[key];
+        else tools[key] = value;
+        continue;
+      }
+      if (value === undefined) {
+        delete next[key];
+      } else {
+        next[key] = value;
+      }
+    }
+    if (tools) {
+      if (Object.keys(tools).length) next.tools = tools;
+      else delete next.tools;
+    }
+    return next;
+  };
+
+  const handleRevert = async () => {
+    if (!applied || reverting || !previousState.current) return;
+    setReverting(true);
+    setError("");
+
+    try {
+      const snapshot = previousState.current;
+
+      for (const chat of snapshot.chats) {
+        if (chat.type === "pin_topic") {
+          const folder = await getFolder(chat.topicId);
+          if (
+            !folder ||
+            (folder.pinned === true) !== chat.expectedPinned
+          ) {
+            throw new Error("Topic pinned state changed");
+          }
+          continue;
+        }
+
+        if (chat.type === "pin_workspace") {
+          const workspace = await getWorkspace(chat.workspaceId);
+          if (
+            !workspace ||
+            (workspace.pinned === true) !== chat.expectedPinned
+          ) {
+            throw new Error("Workspace pinned state changed");
+          }
+          continue;
+        }
+
+        if (chat.type === "pin_agent") {
+          const agent = getAgents().find(
+            (item) => item.id === chat.agentId,
+          );
+          if (!agent || (agent.pinned === true) !== chat.expectedPinned) {
+            throw new Error("Agent pinned state changed");
+          }
+          continue;
+        }
+
+        const current = await getConversationMeta(chat.conversationId);
+        if (!current) throw new Error("Conversation not found");
+        if (chat.type === "rename") {
+          if ((current.title || "") !== chat.expectedTitle) {
+            throw new Error("Conversation title changed");
+          }
+        } else if (chat.type === "pin") {
+          if ((current.pinned === true) !== chat.expectedPinned) {
+            throw new Error("Conversation pinned state changed");
+          }
+        } else if (
+          (current.folderId ?? null) !== (chat.expectedFolderId ?? null)
+        ) {
+          throw new Error("Conversation topic changed");
+        }
+      }
+
+      for (const [key, values] of Object.entries(snapshot.settings)) {
+        if (!valuesEqual(readUserSetting(userSettings, key), values.expected)) {
+          throw new Error("Setting changed");
+        }
+      }
+
+      if (
+        snapshot.e2eeModels &&
+        !valuesEqual(
+          userSettings.e2ee_models || {},
+          snapshot.e2eeModels.expected,
+        )
+      ) {
+        throw new Error("Encryption assignment changed");
+      }
+
+      for (const entry of snapshot.conversationSettings || []) {
+        const current = await getConversationMeta(entry.id);
+        if (!current) throw new Error("Conversation not found");
+        for (const [key, expected] of Object.entries(entry.expected)) {
+          const currentValue = readConversationSetting(current.settings, key);
+          if (!conversationSettingMatches(key, currentValue, expected)) {
+            throw new Error("Conversation setting changed");
+          }
+        }
+      }
+
+      for (const entry of snapshot.mcpServers || []) {
+        const current = await getConversationMeta(entry.id);
+        if (!current) throw new Error("Conversation not found");
+        if (!valuesEqual(readMcpServers(current.settings), entry.expected)) {
+          throw new Error("MCP servers changed");
+        }
+      }
+
+      if (
+        snapshot.globalMcpServers &&
+        !valuesEqual(
+          userSettings.mcp_servers ?? [],
+          snapshot.globalMcpServers.expected,
+        )
+      ) {
+        throw new Error("MCP servers changed");
+      }
+
+      for (const link of snapshot.workspaceLinks || []) {
+        const exists =
+          link.targetKind === "agent"
+            ? await hasWorkspaceAgentLink(link.workspaceId, link.targetId)
+            : await hasWorkspaceChatLink(link.workspaceId, link.targetId);
+        if (exists !== link.expected) {
+          throw new Error("Workspace link changed");
+        }
+      }
+
+      for (const entry of snapshot.agentSessions || []) {
+        const agent = getAgents().find((item) => item.id === entry.agentId);
+        if (!agent) throw new Error("Agent not found");
+        if (agent.sessionId !== entry.expectedSessionId) {
+          throw new Error("Agent session changed");
+        }
+      }
+
+      for (const chat of snapshot.createdChats || []) {
+        const current = await getConversation(chat.id);
+        if (!current) throw new Error("Created chat no longer exists");
+        if ((current.title || "") !== chat.title) {
+          throw new Error("Created chat changed");
+        }
+        if (!valuesEqual(current.settings, chat.settings)) {
+          throw new Error("Created chat changed");
+        }
+        const messages = (current.messages || []).map(normalizeCreatedMessage);
+        if (!valuesEqual(messages, chat.messages)) {
+          throw new Error("Created chat changed");
+        }
+      }
+
+      if (
+        snapshot.memories &&
+        !valuesEqual(memories, snapshot.memories.expected)
+      ) {
+        throw new Error("Memories changed");
+      }
+
+      for (const chat of snapshot.chats) {
+        if (chat.type === "pin_topic") {
+          await setFolderPinned(chat.topicId, chat.previousPinned);
+          continue;
+        }
+
+        if (chat.type === "pin_workspace") {
+          await setWorkspacePinned(chat.workspaceId, chat.previousPinned);
+          continue;
+        }
+
+        if (chat.type === "pin_agent") {
+          setAgentPinned(chat.agentId, chat.previousPinned);
+          continue;
+        }
+
+        if (chat.type === "rename") {
+          await updateConversationMeta(chat.conversationId, {
+            title: chat.previousTitle,
+          });
+          setLocalState?.((previous) =>
+            previous?.id === chat.conversationId
+              ? { ...previous, title: chat.previousTitle }
+              : previous,
+          );
+          continue;
+        }
+
+        if (chat.type === "pin") {
+          await setConversationPinned(chat.conversationId, chat.previousPinned);
+          setLocalState?.((previous) =>
+            previous?.id === chat.conversationId
+              ? { ...previous, pinned: chat.previousPinned }
+              : previous,
+          );
+          continue;
+        }
+
+        const folderId = chat.previousFolderId ?? null;
+        await assignConversationToFolder(chat.conversationId, folderId);
+        setLocalState?.((previous) =>
+          previous?.id === chat.conversationId
+            ? { ...previous, folderId }
+            : previous,
+        );
+      }
+
+      for (const entry of snapshot.conversationSettings || []) {
+        const conversation = await getConversationMeta(entry.id);
+        if (!conversation) throw new Error("Conversation not found");
+        const settings = applyConversationSettingValues(
+          conversation.settings,
+          entry.previous,
+        );
+        await updateConversationMeta(entry.id, { settings });
+        setLocalState?.((previous) =>
+          previous?.id === entry.id
+            ? { ...previous, settings }
+            : previous,
+        );
+      }
+
+      for (const entry of snapshot.mcpServers || []) {
+        const conversation = await getConversationMeta(entry.id);
+        if (!conversation) throw new Error("Conversation not found");
+        const settings = { ...(conversation.settings || {}), mcp_servers: entry.previous };
+        await updateConversationMeta(entry.id, { settings });
+        setLocalState?.((previous) =>
+          previous?.id === entry.id ? { ...previous, settings } : previous,
+        );
+      }
+
+      for (const entry of snapshot.agentSessions || []) {
+        const agent = getAgents().find((item) => item.id === entry.agentId);
+        if (!agent) throw new Error("Agent not found");
+        if (entry.createdSessionId) {
+          await deleteOpencodeSession(agent, entry.createdSessionId).catch(
+            () => {},
+          );
+        }
+        if (entry.previousSessionId) {
+          switchAgentSession(agent, entry.previousSessionId);
+        }
+      }
+
+      for (const link of snapshot.workspaceLinks || []) {
+        if (link.previous) {
+          if (link.targetKind === "agent") {
+            await attachWorkspaceAgent(link.workspaceId, link.targetId);
+          } else {
+            await attachWorkspaceChat(link.workspaceId, link.targetId);
+          }
+        } else if (link.targetKind === "agent") {
+          await detachWorkspaceAgent(link.workspaceId, link.targetId);
+        } else {
+          await detachWorkspaceChat(link.workspaceId, link.targetId);
+        }
+      }
+
+      for (const chat of snapshot.createdChats || []) {
+        await deleteConversation(chat.id);
+      }
+
+      const previousSettings = Object.fromEntries(
+        Object.entries(snapshot.settings).map(([key, values]) => [
+          key,
+          values.previous,
+        ]),
+      );
+      if (snapshot.globalMcpServers) {
+        dispatch(
+          importUserSettings({
+            mcp_servers: snapshot.globalMcpServers.previous,
+          }),
+        );
+      }
+      if (Object.keys(previousSettings).length > 0) {
+        dispatch(importUserSettings(previousSettings));
+      }
+      if (snapshot.e2eeModels) {
+        dispatch(
+          importUserSettings({ e2ee_models: snapshot.e2eeModels.previous }),
+        );
+      }
+      if (snapshot.memories) {
+        dispatch(
+          importUserSettings({ memories: snapshot.memories.previous }),
+        );
+      }
+
+      setApplied(false);
+      setDecision("rejected");
+      notifySuccess(t("meta_chat.changes_reverted"));
+    } catch (revertError) {
+      console.error("Failed to revert Meta chat changes", revertError);
+      setError(t("meta_chat.revert_mismatch"));
+      notifyError(t("meta_chat.revert_mismatch"));
+    } finally {
+      setReverting(false);
+    }
+  };
+
+  if (!Array.isArray(actions) || actions.length === 0) return null;
+
+  return (
+    <div className="rounded-lg border border-warning/40 bg-warning/10 p-2.5">
+      <div className="flex items-start gap-1.5">
+        <TriangleAlert
+          size={16}
+          className="mt-0.5 shrink-0 text-warning"
+          aria-hidden="true"
+        />
+        <div className="min-w-0 flex-1">
+          <p className="text-xs font-semibold text-base-content">
+            {t("meta_chat.proposed_changes")}
+          </p>
+          <p className="mt-0.5 text-[11px] leading-snug text-base-content/70">
+            {t("meta_chat.mutation_warning")}
+          </p>
+
+          <ul className="mt-1.5 space-y-0.5 text-[11px] leading-snug text-base-content">
+            {actions.map((action, index) => (
+              <li
+                key={`${action.type}:${action.conversationId || action.topicId || action.workspaceId || action.agentId}:${index}`}
+                className="flex items-start gap-1.5"
+              >
+                {action.type === "rename" ? (
+                  <PencilLine
+                    size={12}
+                    className="mt-0.5 shrink-0 text-warning"
+                    aria-hidden="true"
+                  />
+                ) : action.type === "move" ? (
+                  <Folder
+                    size={12}
+                    className="mt-0.5 shrink-0 text-warning"
+                    aria-hidden="true"
+                  />
+                ) : action.type === "pin" ||
+                  action.type === "pin_topic" ||
+                  action.type === "pin_workspace" ||
+                  action.type === "pin_agent" ? (
+                  <Pin
+                    size={12}
+                    className="mt-0.5 shrink-0 text-warning"
+                    aria-hidden="true"
+                  />
+                ) : action.type === "setting" ? (
+                  <Settings
+                    size={12}
+                    className="mt-0.5 shrink-0 text-warning"
+                    aria-hidden="true"
+                  />
+                ) : action.type === "conversation_setting" ? (
+                  <SlidersHorizontal
+                    size={12}
+                    className="mt-0.5 shrink-0 text-warning"
+                    aria-hidden="true"
+                  />
+                ) : action.type === "mcp_server" ? (
+                  <Server
+                    size={12}
+                    className="mt-0.5 shrink-0 text-warning"
+                    aria-hidden="true"
+                  />
+                ) : (
+                  <Brain
+                    size={12}
+                    className="mt-0.5 shrink-0 text-warning"
+                    aria-hidden="true"
+                  />
+                )}
+                <span>{summaryFor(action)}</span>
+              </li>
+            ))}
+          </ul>
+
+          {actions
+            .filter(
+              (action) =>
+                action.type === "agent_action" &&
+                action.op === "prompt" &&
+                typeof action.text === "string" &&
+                action.text.length > 0,
+            )
+            .map((action, index) => (
+              <div key={`agent-prompt:${index}`} className="mt-2 min-w-0">
+                <div className="flex items-baseline justify-between gap-2 text-[11px] leading-snug">
+                  <p className="font-medium text-base-content">
+                    {t("meta_chat.agent_prompt_text_label")}
+                  </p>
+                  <p className="shrink-0 text-base-content/70">
+                    {t("meta_chat.agent_prompt_meta", {
+                      agent: action.agentId,
+                      chars: action.text.length,
+                    })}
+                  </p>
+                </div>
+                <pre className="mt-1 max-h-64 overflow-auto whitespace-pre-wrap break-words rounded border border-base-300 bg-base-200 p-2 font-mono text-xs text-base-content">
+                  {action.text}
+                </pre>
+                <p className="mt-1 text-[11px] leading-snug text-base-content/70">
+                  {t("meta_chat.agent_prompt_notice")}
+                </p>
+              </div>
+            ))}
+
+          {error && <p className="mt-1.5 text-[11px] text-error">{error}</p>}
+
+          <div className="mt-2 flex justify-end gap-1.5">
+            {applied && !reversible ? (
+              <span className="text-[11px] text-base-content/60">
+                {t("meta_chat.applied_not_reversible")}
+              </span>
+            ) : applied ? (
+              <button
+                type="button"
+                className="btn btn-ghost btn-xs gap-1.5"
+                onClick={handleRevert}
+                disabled={reverting}
+              >
+                <Undo2 size={14} aria-hidden="true" />
+                {reverting
+                  ? t("meta_chat.reverting")
+                  : t("meta_chat.revert_changes")}
+              </button>
+            ) : (
+              <button
+                type="button"
+                data-guide="meta-action-accept"
+                className="btn btn-warning btn-xs gap-1.5"
+                onClick={handleAccept}
+                disabled={applying}
+              >
+                <TriangleAlert size={14} aria-hidden="true" />
+                {applying
+                  ? t("meta_chat.applying_changes")
+                  : t("meta_chat.accept_changes")}
+              </button>
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

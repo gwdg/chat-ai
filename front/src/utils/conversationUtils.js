@@ -1,7 +1,24 @@
 import { v4 as uuidv4 } from "uuid";
 import { getConversation, getFolder, listConversationMetas } from "../db";
+import { currentBrand, localizeBrandValue } from "../config/brands";
+import {
+  brandFixedModel,
+  isBrandExternalAllowed,
+  isBrandLocked,
+} from "../config/brandPolicy";
 import { processContentItems } from "./sendMessage";
 import packageJson from "../../package.json";
+import i18n from "../i18n";
+
+const DEFAULT_SYSTEM_PROMPT = "You are a helpful assistant.";
+
+/** The active brand's localized system prompt, or the Chat AI default. */
+export const getDefaultSystemPrompt = () => {
+  const prompt = localizeBrandValue(currentBrand()?.systemPrompt, i18n.language);
+  return (
+    (typeof prompt === "string" ? prompt.trim() : "") || DEFAULT_SYSTEM_PROMPT
+  );
+};
 
 export const getDefaultSettings = (userSettings = {}) => {
   // Get environment settings
@@ -25,6 +42,8 @@ export const getDefaultSettings = (userSettings = {}) => {
     temperature: 0.5,
     top_p: 0.5,
     memory: 0,
+    memory_mode_override: "default",
+    memory_group_override: "default",
     enable_tools: false,
     reasoning_effort: null,
     tools: {
@@ -32,9 +51,18 @@ export const getDefaultSettings = (userSettings = {}) => {
       "image_generation": true,
       "image_modification": true,
       "audio_generation": true,
-      "video_generation": false,
+      "arcana_tools": false,
       "arcana": true,
       "mcp": false,
+      // Agent mode only. Access storage is on by default: the model may read and write the files
+      // of this chat (see agent/storageAccess.ts). An attached workspace has its own write switch.
+      "workspace_write_access": true,
+      "browser_storage": true,
+      "create_docx": true,
+    },
+    audio: {
+      voice: "auto",
+      language: "auto",
     },
     enable_web_search: false,
     arcana: {id: "",},
@@ -47,7 +75,77 @@ export const getDefaultSettings = (userSettings = {}) => {
       userSettings?.[key] ?? envSettings?.[key] ?? defaultSettings[key]
     ])
   );
+  const tools = mergedSettings.tools;
+  // `arcana_v2` and `remote_file_access` are the previous names of the toggle.
+  if (tools && typeof tools === "object" && tools.arcana_tools === undefined) {
+    const legacy =
+      tools.arcana_v2 !== undefined ? tools.arcana_v2 : tools.remote_file_access;
+    if (legacy !== undefined) {
+      mergedSettings.tools = { ...tools, arcana_tools: legacy };
+      delete mergedSettings.tools.arcana_v2;
+      delete mergedSettings.tools.remote_file_access;
+    }
+  }
+  applyBrandRestrictionsToDefaults(mergedSettings, {
+    enable_tools: envSettings?.enable_tools ?? defaultSettings.enable_tools,
+    tools: { ...defaultSettings.tools, ...(envSettings?.tools ?? {}) },
+  });
   return mergedSettings ;
+};
+
+/**
+ * A brand may fix the model, lock the tools and switch off options that talk to
+ * third parties. This is the default for new conversations; existing ones are
+ * narrowed again at send time (utils/sendMessage.jsx, agent/tools.ts,
+ * agent/mcp.ts).
+ */
+const applyBrandRestrictionsToDefaults = (settings, deploymentDefaults = {}) => {
+  const fixedModel = brandFixedModel();
+  // Unknown capabilities are safer than the previous model's: the model selector
+  // replaces this stub with the real entry from `/models` once it loads, and a
+  // stale name would show the wrong model until then.
+  if (fixedModel && settings.model?.id !== fixedModel) {
+    settings.model = { id: fixedModel, name: fixedModel, input: [], output: [] };
+  }
+  // Locked GWDG Tools: the deployment decides which tools a chat offers, so a
+  // stored or imported preference cannot turn one on behind the institution.
+  if (isBrandLocked("tools")) {
+    settings.enable_tools = Boolean(deploymentDefaults.enable_tools);
+    if (deploymentDefaults.tools) {
+      settings.tools = { ...deploymentDefaults.tools };
+    }
+  }
+  if (!isBrandExternalAllowed("web_search")) {
+    settings.enable_web_search = false;
+  }
+  if (settings.tools && typeof settings.tools === "object") {
+    settings.tools = { ...settings.tools };
+    if (!isBrandExternalAllowed("web_search")) {
+      settings.tools.web_search = false;
+      settings.tools.fetch_url = false;
+    }
+    if (!isBrandExternalAllowed("mcp")) {
+      settings.tools.mcp = false;
+    }
+  }
+};
+
+export const getDefaultChatAIModel = (userSettings = {}) => {
+  const settings = getDefaultSettings(userSettings);
+  return (
+    settings?.model?.id ||
+    import.meta.env.VITE_TITLE_GENERATION_MODEL ||
+    ""
+  );
+};
+
+export const getSecretDefaultChatAIModel = () => {
+  const settings = getDefaultSettings();
+  return (
+    settings?.model?.id ||
+    import.meta.env.VITE_TITLE_GENERATION_MODEL ||
+    ""
+  );
 };
 
 export const getDefaultConversation = (userSettings = {}, folderId = null) => {
@@ -62,7 +160,7 @@ export const getDefaultConversation = (userSettings = {}, folderId = null) => {
         content: [
           {
             type: "text",
-            text: "You are a helpful assistant."
+            text: getDefaultSystemPrompt()
           }
         ],
       }, {
@@ -151,7 +249,10 @@ const processSettings = (conversation, exportArcana = false) => {
 
 // Export all data as JSON
 export const getExportData = async () => {
-  const conversationList = await listConversationMetas()
+  const conversationList = (await listConversationMetas()).filter(
+    (conversation) =>
+      !conversation.isMetaChat && conversation.id !== "meta-chat",
+  );
   const processedConversations = [];
   // Process Messages
   for (let c = 0; c < conversationList.length; c++) {
@@ -169,9 +270,26 @@ export const getExportData = async () => {
       folderId: conversation?.folderId ?? null,
       folderName: folderRow?.name ?? null,
       messages: await processMessages(conversation.messages, true),
+      ...(conversation.persona ? { persona: conversation.persona } : {}),
       ...conversation.settings,
     };
     processedConversations.push(processedConversation);
   }
-  return { conversations: processedConversations, version: packageJson.version };
+
+  const metaConversation = await getConversation("meta-chat");
+  const metaChat = metaConversation
+    ? {
+        ...metaConversation.settings,
+        title: metaConversation.title || "Meta chat",
+        settings: metaConversation.settings,
+        messages: await processMessages(metaConversation.messages, true),
+        isMetaChat: true,
+      }
+    : null;
+
+  return {
+    conversations: processedConversations,
+    ...(metaChat ? { meta_chat: metaChat } : {}),
+    version: packageJson.version,
+  };
 };

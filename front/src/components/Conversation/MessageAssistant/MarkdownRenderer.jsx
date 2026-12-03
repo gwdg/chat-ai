@@ -1,21 +1,280 @@
 import { useState, useEffect, useRef, memo, useCallback, useMemo } from "react";
+import { useSelector } from "react-redux";
+import { useTranslation } from "react-i18next";
 import ReactMarkdown from "react-markdown";
+import { useNavigate } from "react-router";
+import {
+  Bot,
+  FileText,
+  Folder,
+  GraduationCap,
+  MessageCircle,
+  MessageSquare,
+  PlayCircle,
+  Settings,
+} from "lucide-react";
 import remarkGfm from "remark-gfm";
 import remarkMath from "remark-math";
-import rehypeKatex from "rehype-katex";
+import rehypeRaw from "rehype-raw";
+import {
+  buildHtmlCsp,
+  htmlCspMeta,
+  relocateHeadAssets,
+  sanitizeHtmlFragment,
+  sanitizeSvgHtml,
+  stripMetaRefresh,
+} from "../../../utils/htmlPreview";
 
-import "katex/dist/katex.min.css";
 import ThinkingBlock from "./ThinkingBlock";
 import ReferencesSection from "./ReferencesSection";
 import Code from "./Code";
 import MermaidDiagram from "./MermaidDiagram";
+import GraphvizDiagram from "./GraphvizDiagram";
+import RenderToolbar from "./RenderToolbar";
+import VegaLiteChart from "./VegaLiteChart";
+import ChartJsChart from "./ChartJsChart";
+import {
+  selectHtmlRenderMode,
+  selectHtmlLoadExternal,
+  selectHtmlSanitization,
+} from "../../../Redux/reducers/userSettingsReducer";
+import LatexBlock from "./LatexBlock";
+import PersonaStartLink from "../../Others/PersonaStartLink";
+import TypstBlock from "./TypstBlock";
+import {
+  isExternalUrl,
+  sanitizeExternalRefs,
+} from "../../../utils/externalRefs";
+import { stripPersonaMarkers } from "../../../utils/personaCatalog";
+import { stripMetaActionMarkers } from "../../../utils/metaActions";
+import { detectJsonDiagram } from "../../../utils/diagramSpec";
+import { downloadHtml, renderedFilename } from "../../../utils/download";
+import { brandFence } from "../../../config/brandFeatures";
+
+// Markdown images load automatically, so keep them on the same origin when
+// external references are disabled. Plain links are not fetched until clicked.
+const MarkdownImage = ({ src, alt, ...props }) => {
+  const loadExternal = useSelector(selectHtmlLoadExternal);
+  // react-markdown passes its AST node as a prop; never forward it to the DOM.
+  delete props.node;
+  if (!loadExternal && isExternalUrl(src)) {
+    return <span className="text-base-content/70">{alt || ""}</span>;
+  }
+  return <img src={src} alt={alt} {...props} />;
+};
+
+// Conversation links produced by the Meta chat navigate inside the SPA.
+const MarkdownLink = ({ href, children, plain = false }) => {
+  const navigate = useNavigate();
+  const className =
+    "text-info hover:text-info underline transition-colors text-sm";
+  const actionLinkClassName =
+    "btn btn-accent btn-xs ml-1 inline-flex w-fit gap-1 align-middle";
+  const linkClassName = plain ? className : actionLinkClassName;
+
+  if (
+    typeof href === "string" &&
+    (href.startsWith("/chat/") || href.startsWith("/topic/"))
+  ) {
+    const isMessage = href.includes("?message=");
+    const isTopic = href.startsWith("/topic/");
+    const Icon = isTopic ? Folder : isMessage ? MessageSquare : MessageCircle;
+    return (
+      <a
+        href={href}
+        data-guide={isMessage ? "message-citation" : undefined}
+        className={linkClassName}
+        onClick={(event) => {
+          event.preventDefault();
+          navigate(href);
+        }}
+      >
+        {!plain && <Icon size={12} aria-hidden="true" />}
+        {children}
+      </a>
+    );
+  }
+
+  const agentFileMatch =
+    typeof href === "string" &&
+    href.match(/^\/agent\/([^/?#]+)\?file=(.+)$/);
+  if (agentFileMatch) {
+    const agentId = decodeURIComponent(agentFileMatch[1]);
+    const filePath = decodeURIComponent(agentFileMatch[2]);
+    return (
+      <a
+        href={href}
+        className={linkClassName}
+        onClick={(event) => {
+          event.preventDefault();
+          const handled = !window.dispatchEvent(
+            new CustomEvent("chatai:preview-agent-file", {
+              detail: { agentId, path: filePath },
+              cancelable: true,
+            }),
+          );
+          if (!handled) navigate(href);
+        }}
+      >
+        {!plain && <FileText size={12} aria-hidden="true" />}
+        {children}
+      </a>
+    );
+  }
+
+  if (typeof href === "string" && href.startsWith("/agent/")) {
+    return (
+      <a
+        href={href}
+        className={linkClassName}
+        onClick={(event) => {
+          event.preventDefault();
+          navigate(href);
+        }}
+      >
+        {!plain && <Bot size={12} aria-hidden="true" />}
+        {children}
+      </a>
+    );
+  }
+
+  const settingsMatch =
+    typeof href === "string" &&
+    href.match(
+      /^\/settings\/(profile\/(?:user|institution)|(?:profile|chat|memories|data)(?:\/(?:manage|backup|sync))?)$/,
+    );
+  if (settingsMatch) {
+    const tab = settingsMatch[1];
+    return (
+      <a
+        href={href}
+        className={linkClassName}
+        onClick={(event) => {
+          event.preventDefault();
+          window.dispatchEvent(
+            new CustomEvent("chatai:open-settings", {
+              detail: { tab },
+            }),
+          );
+        }}
+      >
+        {!plain && <Settings size={12} aria-hidden="true" />}
+        {children}
+      </a>
+    );
+  }
+
+  const tutorialMatch =
+    typeof href === "string" && href.match(/^\/tutorial\/([a-zA-Z0-9_-]+)$/);
+  if (tutorialMatch) {
+    return (
+      <a
+        href={href}
+        className={linkClassName}
+        onClick={(event) => {
+          event.preventDefault();
+          window.dispatchEvent(
+            new CustomEvent("chatai:start-feature-guide", {
+              detail: { featureId: tutorialMatch[1] },
+            }),
+          );
+        }}
+      >
+        {!plain && <GraduationCap size={12} aria-hidden="true" />}
+        {children}
+      </a>
+    );
+  }
+
+  const useCaseMatch =
+    typeof href === "string" &&
+    href.match(/^\/use-?case\/([a-zA-Z0-9_-]+)$/i);
+  if (useCaseMatch) {
+    return (
+      <a
+        href={href}
+        className={linkClassName}
+        onClick={(event) => {
+          event.preventDefault();
+          window.dispatchEvent(
+            new CustomEvent("chatai:start-use-case", {
+              detail: { useCaseId: useCaseMatch[1] },
+            }),
+          );
+        }}
+      >
+        {!plain && <PlayCircle size={12} aria-hidden="true" />}
+        {children}
+      </a>
+    );
+  }
+
+  const courseMatch =
+    typeof href === "string" &&
+    href.match(/^\/course\/([a-z0-9][a-z0-9._-]*)$/i);
+  if (courseMatch) {
+    return (
+      <a
+        href={href}
+        data-guide="course-link"
+        className={linkClassName}
+        onClick={(event) => {
+          event.preventDefault();
+          navigate(href);
+        }}
+      >
+        {!plain && <GraduationCap size={12} aria-hidden="true" />}
+        {children}
+      </a>
+    );
+  }
+
+  const personaMatch =
+    typeof href === "string" && href.match(/^\/persona\/(.+\.json)$/i);
+  if (personaMatch) {
+    let path = personaMatch[1];
+    try {
+      path = decodeURIComponent(path);
+    } catch {
+      // Keep the original path if it is not valid percent-encoding.
+    }
+    return <PersonaStartLink path={path}>{children}</PersonaStartLink>;
+  }
+
+  return (
+    <a href={href} target="_blank" rel="noreferrer" className={className}>
+      {children}
+    </a>
+  );
+};
 
 /* --------------------------------------------
  * Shared renderer components (unchanged styles)
  * -------------------------------------------- */
+const plainCode = ({ className, children, node }) => {
+  const match = /language-([\w.-]+)/.exec(className || "");
+  const content = String(children).replace(/\n$/, "");
+  const isCodeBlock = node?.parent?.tagName === "pre";
+  const hasNewlines = content.includes("\n");
+  const isMultiLine =
+    node?.position && node.position.start.line !== node.position.end.line;
+  const isInline = !isCodeBlock && !hasNewlines && !isMultiLine;
+
+  if (isInline) {
+    return (
+      <code className="px-1.5 py-0.5 rounded bg-base-200 text-primary font-mono text-xs">
+        {content}
+      </code>
+    );
+  }
+
+  return <Code language={match ? match[1] : null}>{content}</Code>;
+};
+
 export const rendererComponents = {
+  img: MarkdownImage,
   code({ className, children, node }) {
-    const match = /language-(\w+)/.exec(className || "");
+    const match = /language-([\w.-]+)/.exec(className || "");
     const content = String(children).replace(/\n$/, "");
     const isCodeBlock = node?.parent?.tagName === "pre";
     const hasNewlines = content.includes("\n");
@@ -25,37 +284,93 @@ export const rendererComponents = {
 
     if (isInline) {
       return (
-        <code className="px-1.5 py-0.5 rounded bg-gray-100 dark:bg-gray-800 text-pink-600 dark:text-pink-400 font-mono text-xs">
+        <code className="px-1.5 py-0.5 rounded bg-base-200 text-primary font-mono text-xs">
           {content}
         </code>
       );
     }
 
-    if (match && match[1] === "mermaid") {
+    const language = match ? match[1].toLowerCase() : null;
+
+    // A brand feature may own a fence language (the GAIA course material). The
+    // component renders from the conversation's own data, never from the model's
+    // text alone, so it is looked up before the built-in renderers.
+    const BrandFence = brandFence(language);
+    if (BrandFence) {
+      return <BrandFence source={content} language={language} />;
+    }
+
+    if (language === "mermaid") {
       return <MermaidDiagram content={content} />;
     }
 
-    return <Code language={match ? match[1] : null}>{content}</Code>;
+    if (language === "dot" || language === "graphviz") {
+      return <GraphvizDiagram content={content} language={language} />;
+    }
+
+    if (language === "vega" || language === "vega-lite" || language === "vegalite") {
+      return <VegaLiteChart content={content} language={language} />;
+    }
+
+    if (language === "chart" || language === "chartjs" || language === "chart.js") {
+      return <ChartJsChart content={content} language={language} />;
+    }
+
+    if (language === "json") {
+      const diagram = detectJsonDiagram(content);
+      if (diagram?.type === "vega") {
+        return <VegaLiteChart content={content} language={diagram.language} />;
+      }
+      if (diagram?.type === "chartjs") {
+        return <ChartJsChart content={content} language="chartjs" />;
+      }
+      return <Code language="json">{content}</Code>;
+    }
+
+    if (language === "html") {
+      return <HtmlBlock content={content} />;
+    }
+
+    if (language === "latex" || language === "tex") {
+      return <LatexBlock content={content} language={language} />;
+    }
+
+    if (language === "typst" || language === "typ") {
+      return <TypstBlock content={content} language={language} />;
+    }
+
+    return (
+      <TypstBlock
+        content={content}
+        language={match ? match[1] : null}
+        defaultRender={false}
+      />
+    );
   },
 
   pre({ children, ...props }) {
+    // The renderers below lay out their own block (toolbar, preview, download
+    // prompt). Wrapping them in <pre> made their prose inherit monospace and
+    // `white-space: pre`, so it was clipped instead of wrapping on narrow
+    // screens. react-markdown passes the raw <code> child here, so decide from
+    // its language class before the code renderer runs.
+    const language = /language-([\w.-]+)/
+      .exec(children?.props?.className || "")?.[1]
+      ?.toLowerCase();
+    if (["html", "latex", "tex", "typst", "typ"].includes(language)) {
+      return <>{children}</>;
+    }
+    if (brandFence(language)) {
+      return <>{children}</>;
+    }
     return <pre {...props}>{children}</pre>;
   },
 
   p: ({ children }) => <div className="text-sm">{children}</div>,
-  a: ({ href, children }) => (
-    <a
-      href={href}
-      target="_blank"
-      rel="noreferrer"
-      className="text-blue-500 hover:text-blue-700 dark:text-blue-400 dark:hover:text-blue-300 underline transition-colors text-sm"
-    >
-      {children}
-    </a>
-  ),
+  a: MarkdownLink,
   h1: ({ children, id }) => (
     <h1
-      className="text-xl font-bold mt-6 mb-4 text-gray-900 dark:text-gray-100"
+      className="text-xl font-bold mt-6 mb-4 text-base-content"
       id={id}
     >
       {children}
@@ -63,7 +378,7 @@ export const rendererComponents = {
   ),
   h2: ({ children, id }) => (
     <h2
-      className="text-lg font-semibold mt-5 mb-3 text-gray-900 dark:text-gray-100"
+      className="text-lg font-semibold mt-5 mb-3 text-base-content"
       id={id}
     >
       {children}
@@ -71,7 +386,7 @@ export const rendererComponents = {
   ),
   h3: ({ children, id }) => (
     <h3
-      className="text-base font-medium mt-4 mb-2 text-gray-900 dark:text-gray-100"
+      className="text-base font-medium mt-4 mb-2 text-base-content"
       id={id}
     >
       {children}
@@ -79,7 +394,7 @@ export const rendererComponents = {
   ),
   h4: ({ children, id }) => (
     <h4
-      className="text-sm font-medium mt-3 mb-2 text-gray-900 dark:text-gray-100"
+      className="text-sm font-medium mt-3 mb-2 text-base-content"
       id={id}
     >
       {children}
@@ -87,7 +402,7 @@ export const rendererComponents = {
   ),
   h5: ({ children, id }) => (
     <h5
-      className="text-xs font-medium mt-2 mb-1 text-gray-900 dark:text-gray-100"
+      className="text-xs font-medium mt-2 mb-1 text-base-content"
       id={id}
     >
       {children}
@@ -95,19 +410,19 @@ export const rendererComponents = {
   ),
   h6: ({ children, id }) => (
     <h6
-      className="text-xs font-medium text-gray-600 dark:text-gray-400 mt-2 mb-1"
+      className="text-xs font-medium text-base-content/70 mt-2 mb-1"
       id={id}
     >
       {children}
     </h6>
   ),
   strong: ({ children }) => (
-    <strong className="font-bold text-gray-900 dark:text-gray-100 text-sm">
+    <strong className="font-bold text-base-content text-sm">
       {children}
     </strong>
   ),
   em: ({ children }) => (
-    <em className="italic text-gray-800 dark:text-gray-200 text-sm">
+    <em className="italic text-base-content text-sm">
       {children}
     </em>
   ),
@@ -118,43 +433,43 @@ export const rendererComponents = {
     <ol className="list-decimal pl-6 mb-4 space-y-1 text-sm">{children}</ol>
   ),
   li: ({ children }) => (
-    <li className="text-gray-800 dark:text-gray-200 text-sm">{children}</li>
+    <li className="text-base-content text-sm">{children}</li>
   ),
   blockquote: ({ children }) => (
-    <blockquote className="border-l-4 border-blue-500 pl-4 py-2 my-4 italic text-gray-700 dark:text-gray-300 bg-gray-50 dark:bg-gray-800/50 rounded-r text-sm">
+    <blockquote className="border-l-4 border-info pl-4 py-2 my-4 italic text-base-content bg-base-200/50 rounded-r text-sm">
       {children}
     </blockquote>
   ),
   table: ({ children }) => (
     <div className="w-full overflow-x-auto my-4">
-      <table className="w-full border-collapse border border-gray-300 dark:border-gray-700 rounded-lg overflow-hidden text-sm">
+      <table className="w-full border-collapse border border-base-300 rounded-lg overflow-hidden text-sm">
         {children}
       </table>
     </div>
   ),
   thead: ({ children }) => (
-    <thead className="bg-gray-100 dark:bg-gray-800">{children}</thead>
+    <thead className="bg-base-200">{children}</thead>
   ),
   tbody: ({ children }) => (
-    <tbody className="bg-white dark:bg-gray-900">{children}</tbody>
+    <tbody className="bg-base-100">{children}</tbody>
   ),
   tr: ({ children }) => (
-    <tr className="border-b border-gray-300 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-800/50 transition-colors">
+    <tr className="border-b border-base-300 hover:bg-base-200/50 transition-colors">
       {children}
     </tr>
   ),
   th: ({ children }) => (
-    <th className="border border-gray-300 dark:border-gray-700 px-4 py-3 text-left font-semibold text-gray-900 dark:text-gray-100 bg-gray-50 dark:bg-gray-800 text-sm">
+    <th className="border border-base-300 px-4 py-3 text-left font-semibold text-base-content bg-base-200 text-sm">
       {children}
     </th>
   ),
   td: ({ children }) => (
-    <td className="border border-gray-300 dark:border-gray-700 px-4 py-2 text-gray-800 dark:text-gray-200 text-sm">
+    <td className="border border-base-300 px-4 py-2 text-base-content text-sm">
       {children}
     </td>
   ),
   hr: () => (
-    <hr className="border-t border-gray-300 dark:border-gray-700 my-6" />
+    <hr className="border-t border-base-300 my-6" />
   ),
   math: ({ value }) => (
     <div className="my-4 text-center">
@@ -164,15 +479,27 @@ export const rendererComponents = {
   inlineMath: ({ value }) => <span className="katex">{value}</span>,
 };
 
+export const thinkingRendererComponents = {
+  ...rendererComponents,
+  code: plainCode,
+};
+
+const PlainMarkdownLink = (props) => <MarkdownLink {...props} plain />;
+
+export const plainRendererComponents = {
+  ...rendererComponents,
+  a: PlainMarkdownLink,
+};
+
 /* ------------------------------------------------
  * LaTeX preprocessor
  * ------------------------------------------------ */
-const preprocessLaTeX = (content) => {
+export const preprocessLaTeX = (content) => {
   if (!content) return "";
 
   const codeBlocks = [];
   let processedContent = content.replace(
-    /(```[\s\S]*?```|`[^`\n]+`)/g,
+    /(```[\s\S]*?```|~~~[\s\S]*?~~~|`[^`\n]+`)/g,
     (match, code) => {
       codeBlocks.push(code);
       return `<<CODE_BLOCK_${codeBlocks.length - 1}>>`;
@@ -219,6 +546,150 @@ const preprocessLaTeX = (content) => {
 
   return processedContent;
 };
+
+/* ------------------------------------------------
+ * HTML sanitizer
+ *
+ * Model output is untrusted: raw HTML reaches the DOM verbatim. rehype-raw only
+ * turns raw HTML into live elements, so any raw <script>, event handler, or
+ * <iframe> fetching a local-network URL would run. Sanitize every raw HTML
+ * fragment with DOMPurify (allowlist-based) before rehype-raw parses it.
+ *
+ * The allowlists, the sanitizers and the CSP are shared with the HTML document
+ * preview in utils/htmlPreview.js, so a fenced block and a previewed .html file
+ * follow the same rules.
+ * ------------------------------------------------ */
+// remark plugin: scrub raw html nodes in the mdast tree so rehype-raw never
+// turns dangerous markup into live elements. Runs before rehype-raw parses.
+const remarkSanitizeHtml = ({ loadExternal = true } = {}) => (tree) => {
+  const visit = (node) => {
+    if (!node || !Array.isArray(node.children)) return;
+    node.children.forEach((child, i) => {
+      if (child.type === "html") {
+        node.children[i] = {
+          ...child,
+          value: sanitizeHtmlFragment(child.value, false, loadExternal),
+        };
+      } else {
+        visit(child);
+      }
+    });
+  };
+  visit(tree);
+};
+
+// Renders a ```html fenced block. By default the fenced content is shown as
+// live HTML (mirrors the mermaid fence); a button lets the user toggle between
+// the rendered output and the raw code. The starting view honors the
+// user_settings.html_render_mode preference ("render" | "code" | "off"), and
+// "off" disables rendering entirely. The content is sanitized with the same
+// DOMPurify allowlist as raw HTML and rendered in a sandboxed iframe whose
+// CSP blocks network egress according to the same settings.
+// Tiny script appended to the iframe document so it can report its content
+// height back to the parent for auto-resizing. Runs inside the sandboxed,
+// opaque-origin iframe.
+const RESIZE_PROBE =
+  "<script>" +
+  "(function(){function report(){" +
+  "var b=document.body;var d=document.documentElement;" +
+  "var h=Math.max(b.scrollHeight,d.scrollHeight);" +
+  "window.parent.postMessage({__htmlBlockResize:h},'*');" +
+  "}window.addEventListener('load',report);setTimeout(report,50);})()" +
+  "</script>";
+
+const HtmlBlock = memo(({ content, isLoading }) => {
+  const { t } = useTranslation();
+  const defaultMode = useSelector(selectHtmlRenderMode);
+  const loadExternal = useSelector(selectHtmlLoadExternal);
+  const sanitization = useSelector(selectHtmlSanitization);
+  const relaxed = sanitization === "relaxed";
+  const sanitizationLabel = t(
+    `user_settings.chat_preferences.html_render.sanitization.options.${sanitization}.label`
+  );
+  const [showCode, setShowCode] = useState(defaultMode !== "render");
+  const [iframeHeight, setIframeHeight] = useState(500);
+
+  useEffect(() => {
+    setShowCode(defaultMode !== "render");
+  }, [defaultMode]);
+
+  const safeHtml = useMemo(() => {
+    const relocated = relocateHeadAssets(content || "");
+    return sanitizeSvgHtml(relocated, loadExternal, relaxed);
+  }, [content, loadExternal, relaxed]);
+
+  // srcdoc gives the block a real document context (its own <body>, 100vh,
+  // background and scroll) so full standalone pages render and layout
+  // correctly. The iframe is sandboxed with an opaque origin (no
+  // allow-same-origin), so embedded scripts cannot touch the parent page —
+  // safer than injecting into the main document. The CSP <meta> is the first
+  // node so it applies to everything after it. Relaxed mode additionally gets
+  // a probe script that posts the content height back for auto-resizing;
+  // strict mode needs no scripts at all and runs with an empty sandbox.
+  const srcDoc = useMemo(() => {
+    const csp = buildHtmlCsp({ relaxed, loadExternal });
+    const content = stripMetaRefresh(safeHtml);
+    return relaxed
+      ? `${htmlCspMeta(csp)}\n${content}\n${RESIZE_PROBE}`
+      : `${htmlCspMeta(csp)}\n${content}`;
+  }, [safeHtml, relaxed, loadExternal]);
+
+  // Listen for the height message from the sandboxed iframe.
+  useEffect(() => {
+    const onMessage = (event) => {
+      const data = event.data;
+      if (data && typeof data === "object" && data.__htmlBlockResize) {
+        setIframeHeight(Number(data.__htmlBlockResize) || 500);
+      }
+    };
+    window.addEventListener("message", onMessage);
+    return () => window.removeEventListener("message", onMessage);
+  }, []);
+
+  const codeContent = String(content || "").replace(/\n$/, "");
+
+  // While the message is still streaming the fenced block may be incomplete.
+  // Do not render partial HTML: show the raw code until the whole block has
+  // been received.
+  const forceCode = isLoading;
+  const codeVisible = showCode || forceCode;
+
+  const handleDownload = () => {
+    downloadHtml(
+      `<!doctype html><html><head><meta charset="utf-8"></head><body>${safeHtml}</body></html>`,
+      renderedFilename("html-document", "html")
+    );
+  };
+
+  return (
+    <div className="relative my-2">
+      <RenderToolbar
+        showCode={codeVisible}
+        onToggle={() => setShowCode((prev) => !prev)}
+        toggleDisabled={forceCode}
+        renderLabel={`${t("conversation.html_block.render")} (${sanitizationLabel})`}
+        showCodeLabel={t("conversation.html_block.show_code")}
+        onDownload={!codeVisible ? handleDownload : undefined}
+        downloadLabel={t("conversation.download_rendered")}
+      />
+
+      {codeVisible ? (
+        <div className="pt-3">
+          <Code language="html">{codeContent}</Code>
+        </div>
+      ) : (
+        <iframe
+          title={t("conversation.html_block.render")}
+          sandbox={relaxed ? "allow-scripts" : ""}
+          srcDoc={srcDoc}
+          className="html-block w-full overflow-hidden rounded border border-base-300 bg-base-100"
+          style={{ height: iframeHeight, minHeight: 200 }}
+        />
+      )}
+    </div>
+  );
+});
+HtmlBlock.displayName = "HtmlBlock";
 
 /* ------------------------------------------------
  * Streaming processor (unchanged)
@@ -393,22 +864,68 @@ const useStreamingProcessor = (content, isLoading) => {
   };
 };
 
+// KaTeX (JS + CSS + fonts) is only fetched once some message contains math.
+// Until it arrives, math falls back to the plain math/inlineMath components.
+const MATH_HINT = /\$|\\\(|\\\[|\\begin\{/;
+let rehypeKatexPlugin = null;
+let katexPromise;
+const loadKatex = () => {
+  if (!katexPromise) {
+    katexPromise = Promise.all([
+      import("rehype-katex"),
+      import("katex/dist/katex.min.css"),
+    ])
+      .then(([mod]) => (rehypeKatexPlugin = mod.default))
+      .catch((err) => {
+        katexPromise = undefined;
+        throw err;
+      });
+  }
+  return katexPromise;
+};
+
+const useRehypeKatex = (wanted) => {
+  const [plugin, setPlugin] = useState(rehypeKatexPlugin);
+  useEffect(() => {
+    if (!wanted || plugin) return;
+    let active = true;
+    loadKatex()
+      .then((p) => active && setPlugin(() => p))
+      .catch((err) => console.error("Failed to load KaTeX:", err));
+    return () => {
+      active = false;
+    };
+  }, [wanted, plugin]);
+  return plugin;
+};
+
 export const SafeMarkdown = ({
   children: markdownContent,
   components,
   enableKatex = true,
+  renderHtml = false,
+  loadExternal = true,
 }) => {
+  const rehypeKatex = useRehypeKatex(
+    enableKatex &&
+      typeof markdownContent === "string" &&
+      MATH_HINT.test(markdownContent)
+  );
   if (!markdownContent || typeof markdownContent !== "string") return null;
 
   try {
-    // Raw HTML is inert here because rehype-raw is deliberately not enabled:
-    // react-markdown drops html nodes it cannot turn into components. Do not add
-    // rehype-raw without a sanitizer — see remarkHtmlAsText in ThinkingBlock.jsx.
+    // Raw HTML is only rendered when renderHtml is set, and even then every
+    // html node is scrubbed by remarkSanitizeHtml (DOMPurify allowlist) before
+    // rehype-raw turns it into live elements — never enable rehype-raw without
+    // that sanitizer (see remarkHtmlAsText in ThinkingBlock.jsx).
     const remarkPlugins = [remarkGfm];
     if (enableKatex) remarkPlugins.push(remarkMath);
+    if (renderHtml)
+      remarkPlugins.push([remarkSanitizeHtml, { loadExternal }]);
 
     const rehypePlugins = [];
-    if (enableKatex)
+    if (renderHtml) rehypePlugins.push(rehypeRaw);
+    if (enableKatex && rehypeKatex)
       rehypePlugins.push([
         rehypeKatex,
         {
@@ -430,11 +947,21 @@ export const SafeMarkdown = ({
   } catch (err) {
     console.error("Error rendering markdown:", err);
     return (
-      <div className="text-red-500 bg-red-50 dark:bg-red-900/20 p-2 rounded">
+      <div className="text-error bg-error/10 p-2 rounded">
         Error rendering content
       </div>
     );
   }
+};
+
+const stripGuideMarkers = (content) => {
+  if (typeof content !== "string") return content;
+  return stripMetaActionMarkers(stripPersonaMarkers(content))
+    .replace(/\[\[GUIDE:[a-zA-Z0-9_-]+\]\]/gi, "")
+    .replace(/\[\[USE_CASE:[a-zA-Z0-9_-]+\]\]/gi, "")
+    .replace(/\[\[(?:GUIDE|USE_CASE|PERSONA):?[a-zA-Z0-9_./-]*\]*$/i, "")
+    .replace(/\n{3,}/g, "\n\n")
+    .trimEnd();
 };
 
 /* --------------------------------------------
@@ -442,6 +969,7 @@ export const SafeMarkdown = ({
  * -------------------------------------------- */
 const MarkdownRenderer = memo(
   ({ children, isDarkMode, isLoading, renderMode = "Default" }) => {
+    const loadExternal = useSelector(selectHtmlLoadExternal);
     // KaTeX styling
     useEffect(() => {
       const style = document.createElement("style");
@@ -542,12 +1070,12 @@ const MarkdownRenderer = memo(
     const { main: processedMainContent, refs: processedReferences } =
       useMemo(() => {
         const contentToProcess = isLoading ? displayedText : children;
-        return separateContentAndReferences(contentToProcess);
+        return separateContentAndReferences(stripGuideMarkers(contentToProcess));
       }, [displayedText, children, isLoading, separateContentAndReferences]);
 
     const mainContent = useMemo(() => {
       return isLoading
-        ? separateContentAndReferences(mainText).main // strip refs while streaming
+        ? separateContentAndReferences(stripGuideMarkers(mainText)).main // strip refs while streaming
         : processedMainContent; // already stripped when done
     }, [
       isLoading,
@@ -563,10 +1091,31 @@ const MarkdownRenderer = memo(
       return isLoading ? referencesContent : processedReferences;
     }, [isLoading, referencesContent, processedReferences]);
 
-    const renderContentByMode = useCallback((content) => {
-      const contentToRender = content.trim();
+    const renderContentByMode = useCallback(
+      (content, { thinking = false } = {}) => {
+        const contentToRender = content.trim();
 
-      switch (renderMode) {
+        // rendererComponents but with the html fence wired to receive isLoading
+        // so HtmlBlock can avoid rendering partial HTML while streaming.
+        const components = thinking
+          ? thinkingRendererComponents
+          : {
+              ...rendererComponents,
+              code(props) {
+                const match = /language-([\w.-]+)/.exec(props.className || "");
+                if (match && match[1] === "html") {
+                  return (
+                    <HtmlBlock
+                      content={String(props.children).replace(/\n$/, "")}
+                      isLoading={isLoading}
+                    />
+                  );
+                }
+                return rendererComponents.code(props);
+              },
+            };
+
+        switch (renderMode) {
         case "Plaintext":
           return (
             <pre className="whitespace-pre-wrap font-mono text-sm overflow-x-auto">
@@ -587,13 +1136,14 @@ const MarkdownRenderer = memo(
                 strong: ({ children }) => <>{children}</>,
                 em: ({ children }) => <>{children}</>,
                 a: ({ children }) => <>{children}</>, // remove links
+                img: MarkdownImage,
                 math: ({ value }) => (
-                  <div className="my-4 text-center p-4 bg-green-50 dark:bg-green-900/20 rounded border-2 border-green-200 dark:border-green-700">
+                  <div className="my-4 text-center p-4 bg-success/10 rounded border-2 border-success/30">
                     <span className="katex-display">{value}</span>
                   </div>
                 ),
                 inlineMath: ({ value }) => (
-                  <span className="katex bg-green-100 dark:bg-green-900/30 px-1 py-0.5 rounded border border-green-300 dark:border-green-600">
+                  <span className="katex bg-success/15 px-1 py-0.5 rounded border border-success/40">
                     {value}
                   </span>
                 ),
@@ -608,24 +1158,33 @@ const MarkdownRenderer = memo(
           return (
             <SafeMarkdown
               enableKatex={false}
-              components={rendererComponents}
+              components={components}
             >
               {contentToRender}
             </SafeMarkdown>
           );
 
         default:
-          // Default = Markdown + KaTeX, raw HTML inert (no rehype-raw)
+          // Default = Markdown + KaTeX, raw HTML rendered but sanitized
           return (
             <SafeMarkdown
               enableKatex={true}
-              components={rendererComponents}
+              renderHtml={true}
+              loadExternal={loadExternal}
+              components={components}
             >
               {preprocessLaTeX(contentToRender)}
             </SafeMarkdown>
           );
-      }
-    }, [renderMode]);
+        }
+      },
+      [renderMode, isLoading, loadExternal],
+    );
+
+    const renderThinkingContentByMode = useCallback(
+      (content) => renderContentByMode(content, { thinking: true }),
+      [renderContentByMode],
+    );
 
     if (!children) return null;
 
@@ -642,7 +1201,9 @@ const MarkdownRenderer = memo(
               isStreaming={isStreaming && index === thinkingBlocks.length - 1}
               // Default keeps the block's own rendering, other modes follow the switch
               renderContent={
-                renderMode === "Default" ? undefined : renderContentByMode
+                renderMode === "Default"
+                  ? undefined
+                  : renderThinkingContentByMode
               }
             >
               {content}
