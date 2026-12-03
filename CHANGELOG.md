@@ -1,6 +1,6 @@
 # Changelog 
 
-## Version: v2.0.0-beta (25.11.2026)
+## Version: v2.0.0 (03.12.2026)
 Highlights:
 - The data-safety notice now opens on hover or click instead of covering the chat when a conversation loads and again on every model change; an external-model warning still opens by itself
 - The Thinking icon in the model selector now follows the per-model configuration as well as the models endpoint, so it agrees with the reasoning setting in the settings panel
