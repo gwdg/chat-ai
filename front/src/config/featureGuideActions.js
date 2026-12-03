@@ -24,7 +24,11 @@ function retry(check, attempts = 30, delay = 80) {
 }
 
 export function openTools() {
-  if (!find('[data-guide="tools-enable"]')) {
+  // The panel exists in two shapes: with a master switch (plain chat) and
+  // without one (the browser agent switches each tool on its own). The root
+  // marker is the only thing both shapes share, and clicking the trigger while
+  // the panel is already open would close it again.
+  if (!find('[data-guide="tools-panel"]')) {
     click('[data-guide="tools"]');
   }
 }
@@ -49,25 +53,27 @@ export function ensureToolsEnabled() {
   openTools();
   retry(() => {
     const toggle = find('[data-guide="tools-enable"]');
-    if (!toggle) return false;
+    // The browser agent has no master switch: every tool is a row of its own.
+    if (!toggle) return true;
     const input = toggle.querySelector('input[type="checkbox"]');
-    if (!input) return false;
+    if (!input) return true;
     if (input.checked) return true;
     toggle.click();
-    return true;
+    return false;
   });
 }
 
 export function ensureTool(toolKey) {
   openTools();
   retry(() => {
-    const toggle = find('[data-guide="tools-enable"]');
-    if (!toggle) return false;
-    const input = toggle.querySelector('input[type="checkbox"]');
-    if (!input) return false;
-    if (!input.checked) {
-      toggle.click();
-      return false;
+    // Plain chat keeps a master switch; flipping it on enables the rows.
+    const master = find('[data-guide="tools-enable"]');
+    if (master) {
+      const input = master.querySelector('input[type="checkbox"]');
+      if (input && !input.checked) {
+        master.click();
+        return false;
+      }
     }
     const tool = find(`[data-guide="tool-${toolKey}"]`);
     if (!tool) return false;
@@ -77,12 +83,6 @@ export function ensureTool(toolKey) {
     tool.click();
     return false;
   });
-}
-
-export function openLocalTools() {
-  if (!find('[data-guide="tool-image_analysis"]')) {
-    click('[data-guide="local-tools"]');
-  }
 }
 
 export function openUserSettings() {
@@ -163,11 +163,6 @@ export function openChatWorkspaces() {
   }
 }
 
-export function openWorkspaceAgents() {
-  const tab = find('[data-guide="meta-tab-agents"]');
-  if (tab && tab.getAttribute("aria-selected") !== "true") tab.click();
-}
-
 export function openWorkspaceFiles() {
   const tab = find('[data-guide="meta-tab-files"]');
   if (tab && tab.getAttribute("aria-selected") !== "true") tab.click();
@@ -210,12 +205,14 @@ export function attachmentProcessed() {
 }
 
 export function toolsPanelOpen() {
-  return !!find('[data-guide="tools-enable"]');
+  return !!find('[data-guide="tools-panel"]');
 }
 
 export function toolsAreEnabled() {
   const toggle = find('[data-guide="tools-enable"]');
-  const input = toggle?.querySelector('input[type="checkbox"]');
+  // Without a master switch (browser agent) the tools are always available.
+  if (!toggle) return toolsPanelOpen();
+  const input = toggle.querySelector('input[type="checkbox"]');
   return !!input?.checked;
 }
 

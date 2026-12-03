@@ -104,7 +104,13 @@ describe("useMetaChatSend", () => {
     expect(payload.settings.function_tools).toEqual([
       { type: "function", function: { name: "list_memories" } },
     ]);
-    expect(payload.messages[0].content).toContain("Use the provided tools");
+    expect(payload.messages[0].content).toContain(
+      "The app data is not embedded in this prompt",
+    );
+    expect(payload.messages[0].content).toContain("list_workspaces");
+    expect(payload.messages[0].content).toContain("/workspace/<workspace id>/files");
+    expect(payload.messages[0].content).toContain("/settings/data/sync");
+    expect(payload.messages[0].content).toContain("advanced_mode");
     expect(setter.getState().messages.at(-2).content[0].text).toBe("Hello from meta");
   });
 

@@ -473,16 +473,22 @@ export default {
     denied: "The user denied running the MCP tool “{{tool}}” on {{server}}.",
   },
   feature_guide: {
+    common: {
+      start_chat:
+        "Start a new chat from the sidebar (or open a chat you already have), and work there.",
+    },
     workspace_overview: {
       title: "Workspaces",
-      step1: "The right-hand panel belongs to the workspace: What's new opens first, Files shows what the workspace stores, and Agents shows how it runs.",
-      step2: "Sources can join a workspace at any time: Manage Workspace in its options menu opens the same dialog as Create workspace.",
-      step3: "Browse the tree in the Files tab. The pill on each row says where that entry lives: browser, device, arcana, MCP or agent.",
-      step4: "Choose how this workspace runs its agent: in the browser, through an OpenCode server, or with the Remote agent.",
+      step1:
+        "The right-hand panel belongs to the workspace: Files opens first and shows everything the workspace stores; What's new stays one click away in its tab strip.",
+      step2:
+        "Create or open a workspace from the sidebar. Its Sources rail is where a workspace gets its files, and Manage Workspace in its options menu reopens the same dialog later.",
+      step3:
+        "Browse the tree in the Files tab. The pill on each row says where that entry lives: browser, device, arcana, MCP, SAIA or agent.",
     },
     manage_chat_data: {
       title: "Manage the files of a chat",
-      step1: "Access storage is on by default and sits at the top of the Workspace menu, which appears while the chat belongs to a workspace. Switch it off to give the model no file tools at all; attachments are still included in the message where possible. A chat without a workspace has no such menu — attach it from the workspace first.",
+      step1: "Open a chat that belongs to a workspace (attach it with the workspace button in the prompt box if it does not). Access storage is on by default and sits at the top of the Workspace menu. Switch it off to give the model no file tools at all; attachments are still included in the message where possible. A chat without a workspace has no such menu — attach it from the workspace first.",
       step2: "Choose Manage Workspace to manage the files behind this switch. One attached workspace opens its editor — the same dialog as Create workspace, with its storage locations, its name, icon and colour, and Apply Changes. With several, the menu turns into the list of attached workspaces: pick one to open that workspace's editor, or use the back arrow to return to these settings.",
     },
     workspace_saia_fs: {
@@ -548,9 +554,11 @@ export default {
         "Zoom the document with −, the percentage and +; the percentage resets to 100 % and one step is 25 %. The same controls zoom a PDF preview. The content grows instead of being scaled, so the pane scrolls rather than clipping it.",
     },
     workspace_multiselect: {
-      title: "Remove a file from a workspace",
+      title: "Select several files in a workspace",
       step1: "The Files tab on the right lists everything the workspace stores, each row with its origin pill.",
-      step2: "Every row ends with a trash button; it removes that file or folder after a confirmation.",
+      step2: "Click a row, then Shift-click another to select the range; Ctrl/Cmd-click toggles single rows.",
+      step3:
+        "With the selection made, the toolbar above the list offers Rename, Download and Delete — and Detach for a mounted folder. Delete asks to confirm first.",
     },
     arcana_filesystem: {
       title: "Use an Arcana filesystem",
@@ -559,20 +567,20 @@ export default {
     },
     attach_from_workspace: {
       title: "Attach files from a workspace",
-      step1: "Attach this chat to a workspace with the workspace button in the prompt box.",
+      step1: "Open a chat and attach it to a workspace with the workspace button in the prompt box.",
       step2:
         "Click the attach button and choose From workspace, then pick a file from the workspace tree.",
       step3: "Send the message with the attached file.",
     },
     agent_recovery: {
       title: "Recover an agent session",
-      step1: "Open the agent's tools from the composer. If the agent server is unreachable, exports use the local cache instead.",
+      step1: "Open an agent from the sidebar first, then open its tools from the composer. If the agent server is unreachable, exports use the local cache instead.",
       step2: "Open the Recovery tab to see how much history is cached for this session.",
       step3: "Restore into new session writes the cached transcript into the instructions of a new session. Review the size and confirm first.",
     },
     remote_agents: {
       title: "Spawn a remote agent",
-      step1: "Use the + button in the Agents section to add an agent. Pick the GWDG HPC agentic service and its HPC project, or connect an OpenCode server.",
+      step1: "Turn on Advanced mode in Settings → Advanced if you do not see the Agents section. Use the + button there to add an agent: pick the GWDG HPC agentic service and its HPC project, or connect an OpenCode server.",
       step2: "Agents appear in the list; click one to open its chat on the right.",
       step3:
         "Expand an agent with the chevron to see each workspace with the sessions attached there, plus “Unassigned sessions”. Click a session to switch, use + to create one, or open the ... menu to rename it, move it to a workspace, or close it.",
@@ -580,13 +588,13 @@ export default {
     close_group_sessions: {
       title: "Close all sessions of a group",
       step1:
-        "Expand an agent to see its sessions grouped by workspace and under “Unassigned sessions”.",
+        "Advanced mode shows the Agents section; expand an agent there to see its sessions grouped by workspace and under “Unassigned sessions”.",
       step2: "The trash icon in the group header closes every session of that group. Running turns are interrupted first, and you must confirm the action in a dialog before any session is removed.",
     },
     session_workspaces: {
       title: "Move a session between workspaces",
       step1:
-        "Expand an agent to see its sessions grouped by the workspaces the agent is attached to.",
+        "Advanced mode shows the Agents section; expand an agent there to see its sessions grouped by the workspaces the agent is attached to.",
       step2:
         "Drag a session row onto another workspace group to move it there. The session is detached from its old workspace and attached to the new one, and both groups update right away.",
       step3:
@@ -594,7 +602,7 @@ export default {
     },
     agent_workspace_access: {
       title: "Give an agent access to workspace files",
-      step1: "Open an agent. The left panel is its file browser.",
+      step1: "Open an agent from the sidebar (turn on Advanced mode first if the Agents section is hidden). The left panel is its file browser.",
       step2: "Open the workspace button next to the prompt box and turn Agent workspace access on to provide the reverse proxy for this agent. Attach a workspace, choose which one the bridge uses, allow writes if the agent may change files, and keep this tab open while the agent works.",
       step3: "The same panel holds the MCP options. MCP tools lets the agent call your configured MCP servers through this tab; Inject external MCP tools also registers the servers OpenCode reaches itself, so those keep working without the tab while the rest stay on the bridge. Both routes belong to the session that is open: another session of the same agent, and every session of another agent, cannot use them.",
     },
@@ -640,9 +648,9 @@ export default {
     close: "Close",
     attach_media: {
       title: "Attach media to a chat",
-      step1: "Click the image button in the prompt box.",
+      step1: "Click the paperclip in the prompt box and choose an image, audio or video file.",
       step2:
-        "Choose an image, audio, or video file if the current model supports it. The file appears above the prompt.",
+        "The file appears above the prompt. Use it only if the selected model accepts that input type.",
       step3: "Add a message and click Send.",
     },
     upload_file: {
@@ -687,29 +695,25 @@ export default {
     },
     arcana: {
       title: "Use Arcana for RAG",
-      step1: "Open GWDG Tools from the prompt box.",
-      step2: "Enable tools.",
-      step3: "Select Arcana.",
-      step4:
+      step1: "Open GWDG Tools in the prompt box.",
+      step2: "Open Arcana and switch it on.",
+      step3:
         "Enter your Arcana ID. Use the help link to create a collection if you do not have one.",
     },
     web_search: {
       title: "Use Web Search",
-      step1: "Open GWDG Tools from the prompt box.",
-      step2: "Enable tools.",
-      step3: "Select Web Search and accept the disclaimer when it appears.",
+      step1: "Open GWDG Tools in the prompt box.",
+      step2: "Switch on Web Search and accept the disclaimer when it appears.",
     },
     image_generation: {
       title: "Generate images",
-      step1: "Open GWDG Tools from the prompt box.",
-      step2: "Enable tools.",
-      step3: "Select Image Generation, then describe the image you want.",
+      step1: "Open GWDG Tools in the prompt box.",
+      step2: "Switch on Image Generation, then describe the image you want.",
     },
     image_modification: {
       title: "Modify images",
-      step1: "Open GWDG Tools from the prompt box.",
-      step2: "Enable tools.",
-      step3: "Select Image Modification, then attach or describe the image.",
+      step1: "Open GWDG Tools in the prompt box.",
+      step2: "Switch on Image Modification, then attach or describe the image.",
     },
     browser_storage: {
       title: "Enable browser storage",
@@ -719,21 +723,19 @@ export default {
     },
     image_analysis: {
       title: "Analyze images",
-      step1: "Open GWDG Tools from the prompt box.",
-      step2: "Select Analyze images so the assistant can analyze image files with SAIA's Gemma vision model.",
+      step1: "Open GWDG Tools in the prompt box.",
+      step2: "Switch on Analyze images so the assistant can analyze image files with SAIA's Gemma vision model.",
     },
     audio_generation: {
       title: "Generate audio",
-      step1: "Open GWDG Tools from the prompt box.",
-      step2: "Enable tools.",
-      step3: "Select Audio Generation, then describe the audio you want.",
+      step1: "Open GWDG Tools in the prompt box.",
+      step2: "Switch on Audio Generation, then describe the audio you want.",
     },
     arcana_tools: {
       title: "Use Arcana Tools",
-      step1: "Open GWDG Tools from the prompt box.",
-      step2: "Enable tools.",
-      step3:
-        "Select Arcana Tools so the assistant can inspect Arcana collections, manage their files and indexes, and handle sharing.",
+      step1: "Open GWDG Tools in the prompt box.",
+      step2:
+        "Switch on Arcana Tools so the assistant can inspect Arcana collections, manage their files and indexes, and handle sharing.",
     },
     diagram_renderers: {
       title: "Render diagrams from code blocks",
@@ -742,21 +744,20 @@ export default {
     },
     mcp_server: {
       title: "Connect an MCP server",
-      step1: "Add an MCP server in the sidebar's MCP Servers section.",
+      step1: "Add an MCP server in the sidebar's MCP Servers section (turn on Advanced mode first if it is hidden).",
       scan: "Or let the app search for local servers: Scan probes every port above 5000 on this machine for a /mcp endpoint and adds what it finds.",
       step2: "Enter the server URL and test the connection.",
       details:
         "Double-click a configured server, or open its options menu and choose Details, to see the name, version, protocol version, capabilities and tools it reports.",
-      step3: "Open GWDG Tools, enable MCP Servers, and select the configured server.",
+      step3: "Open GWDG Tools in the chat and switch on MCP Servers, then pick the configured server.",
       policy:
         "In Settings → Advanced, choose whether chat turns may call tools of your MCP servers: Ask (the default, confirm each call), Always, or Never. This only affects your MCP servers; Chat AI's own file, workspace and agent tools stay available.",
     },
     tools_overview: {
       title: "Use GWDG Tools",
-      step1: "Open GWDG Tools from the prompt box.",
-      step2: "Enable tools.",
-      step3:
-        "Choose a tool. Tools appear only for models that support them.",
+      step1: "Open GWDG Tools in the prompt box.",
+      step2:
+        "Every tool is a row with its own switch. Choose the one you need; a deployment with a master switch shows it above the list.",
     },
     search_chats: {
       title: "Search chats",
@@ -817,7 +818,7 @@ export default {
     },
     pin_agent: {
       title: "Pin an agent",
-      step1: "Open the options menu of an agent in the sidebar.",
+      step1: "Open the options menu of an agent in the sidebar (turn on Advanced mode first if the Agents section is hidden).",
       step2:
         "Choose Pin agent. It is added to the pinned section at the top, above the chats, and stays in the agent list.",
     },
@@ -856,7 +857,7 @@ export default {
     course_quiz_chat: {
       title: "Practise inside the course chat",
       step1:
-        "Click Ask for a quiz question in the course chat banner. The tutor answers with an interactive quiz question that you can answer right here.",
+        "Open a course chat first (see the Open a course tutorial), then click Ask for a quiz question in its banner. The tutor answers with an interactive quiz question that you can answer right here.",
       step2:
         "Click Show a learning page in the banner. The tutor embeds one of the course's own learning pages in its reply, where you can read and interact with it without leaving the chat.",
     },
@@ -1083,7 +1084,7 @@ export default {
     },
     meta_chat_mcp: {
       title: "Manage MCP servers from the Meta chat",
-      step1: "Open the MCP Servers section in the sidebar or add a server there.",
+      step1: "Open the MCP Servers section in the sidebar (turn on Advanced mode first if it is hidden) or add a server there.",
       step2: "Return to the Meta chat from the AI icon.",
       step3: "Ask it to test servers, list their tools, or add/update/remove one. Sidebar changes require Accept.",
     },
@@ -1134,7 +1135,7 @@ export default {
       title: "Answer questions from your own documents",
       description: "Use Arcana (RAG) to answer from a document collection you control.",
       step1: "Open GWDG Tools from the prompt box.",
-      step2: "Enable tools and select Arcana.",
+      step2: "Open Arcana and switch it on.",
       step3: "Enter your Arcana ID.",
       step4: "Ask: “What does our internal policy say about this?”",
       step5: "Ask: “Which document supports this answer?”",
@@ -2297,13 +2298,17 @@ export default {
     prompt:
       "Simply enter your message here to start the conversation with Chat AI. You can attach files; the model will use it if it supports the file type.",
     model:
-      "Here you can select the model to chat with. Each model has its own characteristics, capabilities and limitations.",
+      "Pick the model to chat with here. Each model has its own strengths, speed and reasoning options.",
     sidebar:
-      "Create, remove, import, export, remove, search, and switch between conversations here. Organize your conversations with topics, and chat with pre-defined personas, if you like.",
+      "Create, search and organize your chats here — with topics, personas, and workspaces that group chats, agents and files in one place.",
+    sidebar_no_workspaces:
+      "Create, search and organize your chats here — with topics and pre-defined personas.",
+    chatty:
+      "Chatty, the Help/Meta Assistant, answers questions about Chat AI itself: features, settings and how-tos.",
     settings:
-      "Here you can adjust conversation-specific settings, including the system prompt, temperature, top_p, and GWDG tools such as Arcana, image generation, and web search. Tools may not work with all models.",
+      "Adjust conversation settings here: system prompt, temperature, top_p, reasoning level, and GWDG tools such as Arcana, image generation and web search.",
     profile:
-      "This button will open your user profile, where you can set your preferences, manage saved memories, and export or clear your data.",
+      "Open your profile to set preferences, manage saved memories, and export or delete your data.",
     interface:
       "In this corner you can switch the theme and language of Chat AI.",
     memory: {

@@ -596,19 +596,19 @@ between the sections in `SidebarContent`. Every header starts with the collapse 
 12 px section icon (chat bubble, workspace grid, robot, server; Pinned uses its pin there), so the
 sections stay distinguishable while collapsed. A new sidebar section should reuse that pattern,
 icon included. The Workspace section header and the workspace rows, and the topic rows in
-`TopicList`, are the exception the admin asked for: their disclosure chevron sits at the trailing
+`TopicList`, are the exception to that pattern: their disclosure chevron sits at the trailing
 edge of the row, after the label (and after the per-row actions), never before the icon.
 Chat rows nested under a workspace reuse the topic chat row's chrome exactly — `rounded-xl
 border border-transparent px-2 py-1`, active `bg-base-200 shadow-sm`, title `text-xs
 leading-relaxed`, and a trailing control in the same 28 px slot (`Workspace/WorkspaceList.tsx`
 against `renderConversationRow` in `Sidebar/SidebarContent.tsx`) — so the two lists read at the same
-size; the admin asked for that on 2026-11-17, so keep them in step. The topic row additionally shows
+size; that was a deliberate choice on 2026-11-17, so keep them in step. The topic row also shows
 its "modified" metadata line when selected; the workspace row does not.
 Agents and MCP Servers are advanced sections: both, with their dividers and pinned agent rows, are
 rendered only while `user_settings.advanced_mode` is on (`selectAdvancedMode`, default off). The
 switch lives in one place only — the profile modal's Advanced tab
 (`modals/UserSettings/ChatPreferences.jsx`, `data-guide="profile-advanced-mode-preference"`). It was
-removed from the prompt box's chat settings panel at the admin's request (2026-11-17) so the prompt
+removed from the prompt box's chat settings panel on 2026-11-17 so the prompt
 panel stays to model/temperature; with it off the sidebar is chats, topics and workspaces.
 
 The chat's close control is a circle X (`Conversation/CloseChatButton.jsx`, `data-guide="close-chat"`)
@@ -2263,7 +2263,7 @@ while editing:
   `BrandDisclaimer`, `BrandChatWarning`, `AiServicesMenu`, `LogoContainer`, `useTabTitle`,
   `CollapsibleFooter`, the `brand-sidebar` surface). By exception a brand may own its own
   disclaimers (`disclaimer`, `chatDisclaimer`) and default system prompt (`systemPrompt`)
-  — the admin approved these on 2026-11-19. Never let a brand value turn something on.
+  — these are approved exceptions (2026-11-19). Never let a brand value turn something on.
 - **A brand may ship its own UI and app-side chat tools from its folder.** This is the
   narrow exception to "presentation only": `brand.json` sets `ui.<key>: true`, and
   `config/branding/<folder>/features/<feature-key>/index.js` exports

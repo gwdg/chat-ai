@@ -120,7 +120,7 @@ export const useCases = {
         textKey: "use_cases.rag_documents.step2",
         check: () => isToolActive("arcana"),
         target: '[data-guide="tool-arcana"]',
-        prepare: ensureToolsEnabled,
+        prepare: () => ensureTool("arcana"),
       },
       {
         textKey: "use_cases.rag_documents.step3",
