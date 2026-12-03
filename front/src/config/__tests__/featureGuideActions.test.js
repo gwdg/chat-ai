@@ -1,48 +1,95 @@
 import { beforeEach, describe, expect, it } from "vitest";
 
 import {
-  openWorkspaceAgents,
+  ensureTool,
+  ensureToolsEnabled,
+  openTools,
   openWorkspaceFiles,
 } from "../featureGuideActions.js";
 
-const tab = () =>
-  document.querySelector('[data-guide="meta-tab-agents"]');
 const filesTab = () =>
   document.querySelector('[data-guide="meta-tab-files"]');
 
-describe("openWorkspaceAgents", () => {
+describe("openTools", () => {
   beforeEach(() => {
     document.body.innerHTML = "";
   });
 
-  it("clicks the Agents tab when the guide needs the agent panel", () => {
-    document.body.innerHTML =
-      '<button data-guide="meta-tab-agents" aria-selected="false"></button>';
+  it("clicks the trigger while no panel is open", () => {
+    document.body.innerHTML = '<button data-guide="tools"></button>';
     let clicks = 0;
-    tab().addEventListener("click", () => {
+    document.querySelector('[data-guide="tools"]').addEventListener("click", () => {
       clicks += 1;
     });
 
-    openWorkspaceAgents();
+    openTools();
 
     expect(clicks).toBe(1);
   });
 
-  it("leaves an already selected tab alone", () => {
+  it("leaves an open panel alone even without a master switch", () => {
     document.body.innerHTML =
-      '<button data-guide="meta-tab-agents" aria-selected="true"></button>';
+      '<button data-guide="tools"></button>' +
+      '<div data-guide="tools-panel"></div>';
     let clicks = 0;
-    tab().addEventListener("click", () => {
+    document.querySelector('[data-guide="tools"]').addEventListener("click", () => {
       clicks += 1;
     });
 
-    openWorkspaceAgents();
+    openTools();
 
     expect(clicks).toBe(0);
   });
+});
 
-  it("does nothing when the page has no workspace tab", () => {
-    expect(() => openWorkspaceAgents()).not.toThrow();
+describe("ensureToolsEnabled", () => {
+  beforeEach(() => {
+    document.body.innerHTML = "";
+  });
+
+  it("accepts an agent panel that has no master switch", () => {
+    document.body.innerHTML =
+      '<div data-guide="tools-panel"><ul data-guide="tools-grid"></ul></div>';
+    expect(() => ensureToolsEnabled()).not.toThrow();
+  });
+
+  it("flips the master switch in a plain chat", () => {
+    document.body.innerHTML =
+      '<div data-guide="tools-panel"><button data-guide="tools-enable">' +
+      '<input type="checkbox" /></button></div>';
+    const button = document.querySelector('[data-guide="tools-enable"]');
+    let clicks = 0;
+    button.addEventListener("click", () => {
+      clicks += 1;
+      button.querySelector('input[type="checkbox"]').checked = true;
+    });
+
+    ensureToolsEnabled();
+
+    expect(clicks).toBe(1);
+  });
+});
+
+describe("ensureTool", () => {
+  beforeEach(() => {
+    document.body.innerHTML = "";
+  });
+
+  it("flips the row in an agent panel without a master switch", () => {
+    document.body.innerHTML =
+      '<div data-guide="tools-panel"><ul data-guide="tools-grid">' +
+      '<li data-guide="tool-web_search"><input type="checkbox" /></li>' +
+      "</ul></div>";
+    const row = document.querySelector('[data-guide="tool-web_search"]');
+    let clicks = 0;
+    row.addEventListener("click", () => {
+      clicks += 1;
+      row.querySelector('input[type="checkbox"]').checked = true;
+    });
+
+    ensureTool("web_search");
+
+    expect(clicks).toBe(1);
   });
 });
 

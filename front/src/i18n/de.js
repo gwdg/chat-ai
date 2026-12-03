@@ -483,16 +483,22 @@ export default {
     denied: "Der Benutzer hat die Ausführung des MCP-Werkzeugs „{{tool}}“ auf {{server}} abgelehnt.",
   },
   feature_guide: {
+    common: {
+      start_chat:
+        "Starten Sie in der Seitenleiste einen neuen Chat (oder öffnen Sie einen vorhandenen) und arbeiten Sie dort.",
+    },
     workspace_overview: {
       title: "Arbeitsbereiche",
-      step1: "Das rechte Fenster gehört zum Arbeitsbereich: Zuerst öffnet sich Neuigkeiten, Dateien zeigt den gespeicherten Inhalt, Agenten die Ausführung.",
-      step2: "Quellen können jederzeit hinzukommen: „Arbeitsbereich verwalten“ im Optionsmenü öffnet denselben Dialog wie „Arbeitsbereich erstellen“.",
-      step3: "Durchsuchen Sie den Baum im Reiter Dateien. Die Markierung jeder Zeile zeigt, wo der Eintrag liegt: Browser, Gerät, Arcana, MCP oder Agent.",
-      step4: "Wählen Sie, wie der Agent in diesem Arbeitsbereich läuft: im Browser, über einen OpenCode-Server oder mit dem Remote-Agenten.",
+      step1:
+        "Das rechte Fenster gehört zum Arbeitsbereich: Zuerst öffnet sich Dateien und zeigt alles, was der Arbeitsbereich speichert; Neuigkeiten bleibt einen Klick entfernt im Reiterstreifen.",
+      step2:
+        "Erstellen oder öffnen Sie einen Arbeitsbereich in der Seitenleiste. In der Quellen-Leiste erhält ein Arbeitsbereich seine Dateien; „Arbeitsbereich verwalten“ im Optionsmenü öffnet den Dialog später erneut.",
+      step3:
+        "Durchsuchen Sie den Baum im Reiter Dateien. Die Markierung jeder Zeile zeigt, wo der Eintrag liegt: Browser, Gerät, Arcana, MCP, SAIA oder Agent.",
     },
     manage_chat_data: {
       title: "Dateien eines Chats verwalten",
-      step1: "Auf Speicher zugreifen ist standardmäßig an und steht oben im Arbeitsbereich-Menü, das nur erscheint, solange der Chat zu einem Arbeitsbereich gehört. Schalten Sie es aus, erhält das Modell keine Dateiwerkzeuge; Anhänge werden weiterhin in die Nachricht aufgenommen, sofern möglich. Ein Chat ohne Arbeitsbereich hat dieses Menü nicht — verknüpfen Sie ihn zuerst im Arbeitsbereich.",
+      step1: "Öffnen Sie einen Chat, der zu einem Arbeitsbereich gehört (verknüpfen Sie ihn andernfalls über die Arbeitsbereich-Schaltfläche im Eingabefeld). Auf Speicher zugreifen ist standardmäßig an und steht oben im Arbeitsbereich-Menü. Schalten Sie es aus, erhält das Modell keine Dateiwerkzeuge; Anhänge werden weiterhin in die Nachricht aufgenommen, sofern möglich. Ein Chat ohne Arbeitsbereich hat dieses Menü nicht — verknüpfen Sie ihn zuerst im Arbeitsbereich.",
       step2: "Wählen Sie „Arbeitsbereich verwalten“, um die Dateien hinter diesem Schalter zu verwalten. Bei einem verknüpften Arbeitsbereich öffnet sich dessen Editor — derselbe Dialog wie „Arbeitsbereich erstellen“, mit Speicherorten, Name, Symbol und Farbe sowie „Änderungen übernehmen“. Bei mehreren wird das Menü zur Liste der verknüpften Arbeitsbereiche: ein Klick öffnet den Editor des gewählten Arbeitsbereichs, der Pfeil zurück führt wieder zu diesen Einstellungen.",
     },
     workspace_saia_fs: {
@@ -558,9 +564,11 @@ export default {
         "Zoomen Sie das Dokument mit −, der Prozentangabe und +; die Prozentangabe setzt auf 100 % zurück, eine Stufe sind 25 %. Dieselben Schaltflächen zoomen eine PDF-Vorschau. Der Inhalt wächst, statt skaliert zu werden, damit der Bereich scrollt und nichts abschneidet.",
     },
     workspace_multiselect: {
-      title: "Eine Datei aus einem Arbeitsbereich entfernen",
+      title: "Mehrere Dateien in einem Arbeitsbereich auswählen",
       step1: "Der Reiter Dateien rechts listet alles, was der Arbeitsbereich speichert — jede Zeile mit ihrer Herkunft.",
-      step2: "Jede Zeile endet mit einem Papierkorb; er entfernt diese Datei oder diesen Ordner nach einer Bestätigung.",
+      step2: "Klicken Sie eine Zeile an und Shift-klicken Sie eine weitere, um den Bereich auszuwählen; Strg/Cmd-Klick schaltet einzelne Zeilen um.",
+      step3:
+        "Mit der Auswahl bietet die Werkzeugleiste über der Liste Umbenennen, Herunterladen und Löschen — und Abtrennen für einen eingehängten Ordner. Löschen fragt zuerst nach.",
     },
     arcana_filesystem: {
       title: "Ein Arcana-Dateisystem verwenden",
@@ -569,20 +577,20 @@ export default {
     },
     attach_from_workspace: {
       title: "Dateien aus einem Arbeitsbereich anhängen",
-      step1: "Verknüpfen Sie diesen Chat über die Arbeitsbereich-Schaltfläche im Eingabefeld mit einem Arbeitsbereich.",
+      step1: "Öffnen Sie einen Chat und verknüpfen Sie ihn über die Arbeitsbereich-Schaltfläche im Eingabefeld mit einem Arbeitsbereich.",
       step2:
         "Klicken Sie auf „Anhängen“ und wählen Sie „Aus dem Arbeitsbereich“, dann eine Datei aus dem Arbeitsbereichsbaum.",
       step3: "Senden Sie die Nachricht mit der angehängten Datei.",
     },
     agent_recovery: {
       title: "Eine Agent-Sitzung wiederherstellen",
-      step1: "Öffnen Sie die Werkzeuge des Agenten im Eingabefeld. Ist der Agent-Server nicht erreichbar, verwenden Exporte den lokalen Cache.",
+      step1: "Öffnen Sie zuerst einen Agenten in der Seitenleiste und dann seine Werkzeuge im Eingabefeld. Ist der Agent-Server nicht erreichbar, verwenden Exporte den lokalen Cache.",
       step2: "Öffnen Sie den Tab Wiederherstellung, um zu sehen, wie viel Verlauf für diese Sitzung gespeichert ist.",
       step3: "In neuer Sitzung wiederherstellen schreibt den zwischengespeicherten Verlauf in die Anweisungen einer neuen Sitzung. Prüfen und bestätigen Sie zuerst die Größe.",
     },
     remote_agents: {
       title: "Einen Remote-Agenten starten",
-      step1: "Verwenden Sie die +-Schaltfläche im Bereich Agenten, um einen Agenten hinzuzufügen. Wählen Sie den GWDG HPC-Agenten-Dienst und sein HPC-Projekt oder verbinden Sie einen OpenCode-Server.",
+      step1: "Wenn der Bereich Agenten nicht sichtbar ist, aktivieren Sie zuerst den erweiterten Modus unter Einstellungen → Erweitert. Fügen Sie dort mit der +-Schaltfläche einen Agenten hinzu: Wählen Sie den GWDG HPC-Agenten-Dienst und sein HPC-Projekt oder verbinden Sie einen OpenCode-Server.",
       step2: "Agenten erscheinen in der Liste; klicken Sie auf einen, um seinen Chat rechts zu öffnen.",
       step3:
         "Klappen Sie einen Agenten über das Chevron auf, um jeden Arbeitsbereich mit den zugeordneten Sitzungen sowie „Nicht zugeordnete Sitzungen“ zu sehen. Klicken Sie eine Sitzung zum Wechseln an, erstellen Sie mit + eine neue oder öffnen Sie das ...-Menü zum Umbenennen, Zuordnen zu einem Arbeitsbereich oder Schließen.",
@@ -590,13 +598,13 @@ export default {
     close_group_sessions: {
       title: "Alle Sitzungen einer Gruppe schließen",
       step1:
-        "Klappen Sie einen Agenten auf, um seine Sitzungen nach Arbeitsbereich gruppiert und unter „Nicht zugeordnete Sitzungen“ zu sehen.",
+        "Der erweiterte Modus zeigt den Bereich Agenten; klappen Sie dort einen Agenten auf, um seine Sitzungen nach Arbeitsbereich gruppiert und unter „Nicht zugeordnete Sitzungen“ zu sehen.",
       step2: "Das Papierkorb-Symbol in der Gruppenüberschrift schließt alle Sitzungen dieser Gruppe. Laufende Antworten werden zuerst unterbrochen, und Sie müssen die Aktion in einem Dialog bestätigen, bevor eine Sitzung entfernt wird.",
     },
     session_workspaces: {
       title: "Eine Sitzung zwischen Arbeitsbereichen verschieben",
       step1:
-        "Klappen Sie einen Agenten auf, um seine Sitzungen nach den Arbeitsbereichen gruppiert zu sehen, denen er zugeordnet ist.",
+        "Der erweiterte Modus zeigt den Bereich Agenten; klappen Sie dort einen Agenten auf, um seine Sitzungen nach den Arbeitsbereichen gruppiert zu sehen, denen er zugeordnet ist.",
       step2:
         "Ziehen Sie eine Sitzungszeile auf eine andere Arbeitsbereichsgruppe, um sie dorthin zu verschieben. Die Sitzung wird aus dem alten Arbeitsbereich entfernt und dem neuen hinzugefügt; beide Gruppen aktualisieren sich sofort.",
       step3:
@@ -604,7 +612,7 @@ export default {
     },
     agent_workspace_access: {
       title: "Einem Agenten Zugriff auf Arbeitsbereichsdateien geben",
-      step1: "Öffnen Sie einen Agenten. Das Fenster links ist sein Dateibrowser.",
+      step1: "Öffnen Sie einen Agenten in der Seitenleiste (aktivieren Sie zuerst den erweiterten Modus unter Einstellungen → Erweitert, wenn der Bereich Agenten ausgeblendet ist). Das Fenster links ist sein Dateibrowser.",
       step2: "Öffnen Sie die Arbeitsbereich-Schaltfläche neben dem Eingabefeld und schalten Sie den Arbeitsbereich-Zugriff ein, um den Reverse-Proxy für diesen Agenten bereitzustellen. Verbinden Sie einen Arbeitsbereich, wählen Sie, welchen die Brücke nutzt, erlauben Sie Schreibzugriff, wenn der Agent Dateien ändern darf, und lassen Sie diesen Tab geöffnet, während der Agent arbeitet.",
       step3: "Dasselbe Fenster enthält die MCP-Optionen. „MCP-Werkzeuge“ erlaubt dem Agenten, Ihre konfigurierten MCP-Server über diesen Tab aufzurufen; „Externe MCP-Werkzeuge einbinden“ registriert zusätzlich die Server, die OpenCode selbst erreicht, sodass diese ohne den Tab weiterlaufen, während die übrigen an der Brücke bleiben. Beide Wege gelten nur für die gerade geöffnete Sitzung: Eine andere Sitzung desselben Agenten und jede Sitzung eines anderen Agenten kann sie nicht nutzen.",
     },
@@ -650,9 +658,9 @@ export default {
     close: "Schließen",
     attach_media: {
       title: "Medien an einen Chat anhängen",
-      step1: "Klicken Sie auf die Bildschaltfläche im Eingabefeld.",
+      step1: "Klicken Sie auf die Büroklammer im Eingabefeld und wählen Sie eine Bild-, Audio- oder Videodatei.",
       step2:
-        "Wählen Sie eine Bild-, Audio- oder Videodatei, wenn das aktuelle Modell sie unterstützt. Die Datei erscheint über dem Eingabefeld.",
+        "Die Datei erscheint über dem Eingabefeld. Verwenden Sie sie nur, wenn das gewählte Modell diesen Eingabetyp akzeptiert.",
       step3: "Geben Sie eine Nachricht ein und klicken Sie auf Senden.",
     },
     upload_file: {
@@ -699,30 +707,24 @@ export default {
     arcana: {
       title: "Arcana für RAG verwenden",
       step1: "Öffnen Sie GWDG Tools im Eingabefeld.",
-      step2: "Aktivieren Sie die Tools.",
-      step3: "Wählen Sie Arcana.",
-      step4:
+      step2: "Öffnen Sie Arcana und schalten Sie es ein.",
+      step3:
         "Geben Sie Ihre Arcana-ID ein. Über den Hilfe-Link können Sie eine Sammlung erstellen.",
     },
     web_search: {
       title: "Websuche verwenden",
       step1: "Öffnen Sie GWDG Tools im Eingabefeld.",
-      step2: "Aktivieren Sie die Tools.",
-      step3: "Wählen Sie Websuche und akzeptieren Sie den Hinweis.",
+      step2: "Schalten Sie Websuche ein und akzeptieren Sie den Hinweis.",
     },
     image_generation: {
       title: "Bilder erzeugen",
       step1: "Öffnen Sie GWDG Tools im Eingabefeld.",
-      step2: "Aktivieren Sie die Tools.",
-      step3:
-        "Wählen Sie Bilderzeugung und beschreiben Sie das gewünschte Bild.",
+      step2: "Schalten Sie Bilderzeugung ein und beschreiben Sie das gewünschte Bild.",
     },
     image_modification: {
       title: "Bilder bearbeiten",
       step1: "Öffnen Sie GWDG Tools im Eingabefeld.",
-      step2: "Aktivieren Sie die Tools.",
-      step3:
-        "Wählen Sie Bildbearbeitung und hängen Sie das Bild an oder beschreiben Sie es.",
+      step2: "Schalten Sie Bildbearbeitung ein und hängen Sie das Bild an oder beschreiben Sie es.",
     },
     browser_storage: {
       title: "Browserspeicher aktivieren",
@@ -732,23 +734,20 @@ export default {
     },
     image_analysis: {
       title: "Bilder analysieren",
-      step1: "Öffnen Sie die GWDG-Tools im Eingabefeld.",
+      step1: "Öffnen Sie GWDG Tools im Eingabefeld.",
       step2:
-        "Wählen Sie Bilder analysieren, damit der Assistent Bilddateien mit dem Gemma-Visionsmodell von SAIA analysieren kann.",
+        "Schalten Sie Bilder analysieren ein, damit der Assistent Bilddateien mit dem Gemma-Visionsmodell von SAIA analysieren kann.",
     },
     audio_generation: {
       title: "Audio erzeugen",
       step1: "Öffnen Sie GWDG Tools im Eingabefeld.",
-      step2: "Aktivieren Sie die Tools.",
-      step3:
-        "Wählen Sie Audioerzeugung und beschreiben Sie das gewünschte Audio.",
+      step2: "Schalten Sie Audioerzeugung ein und beschreiben Sie das gewünschte Audio.",
     },
     arcana_tools: {
       title: "Arcana Tools verwenden",
       step1: "Öffnen Sie GWDG Tools im Eingabefeld.",
-      step2: "Aktivieren Sie die Tools.",
-      step3:
-        "Wählen Sie Arcana Tools, damit der Assistent Arcana-Sammlungen, ihre Dateien und Indizes sowie Freigaben verwalten kann.",
+      step2:
+        "Schalten Sie Arcana Tools ein, damit der Assistent Arcana-Sammlungen, ihre Dateien und Indizes sowie Freigaben verwalten kann.",
     },
     diagram_renderers: {
       title: "Diagramme aus Codeblöcken rendern",
@@ -757,21 +756,20 @@ export default {
     },
     mcp_server: {
       title: "Einen MCP-Server verbinden",
-      step1: "Fügen Sie einen MCP-Server im Bereich MCP-Server der Seitenleiste hinzu.",
+      step1: "Fügen Sie einen MCP-Server im Bereich MCP-Server der Seitenleiste hinzu (aktivieren Sie zuerst den erweiterten Modus unter Einstellungen → Erweitert, wenn er ausgeblendet ist).",
       scan: "Oder lassen Sie die App nach lokalen Servern suchen: „Suchen“ prüft auf diesem Rechner alle Ports über 5000 auf einen /mcp-Endpunkt und fügt die Funde hinzu.",
       step2: "Geben Sie die Server-URL ein und testen Sie die Verbindung.",
       details:
         "Doppelklicken Sie auf einen konfigurierten Server oder wählen Sie in seinem Optionsmenü „Details“, um Name, Version, Protokollversion, Fähigkeiten und Werkzeuge zu sehen, die er meldet.",
-      step3: "Öffnen Sie die GWDG-Tools, aktivieren Sie MCP-Server und wählen Sie den konfigurierten Server aus.",
+      step3: "Öffnen Sie GWDG Tools im Chat, schalten Sie MCP-Server ein und wählen Sie den konfigurierten Server.",
       policy:
         "Wählen Sie unter Einstellungen → Erweitert, ob Chat-Turns Werkzeuge Ihrer MCP-Server aufrufen dürfen: Fragen (Standard, jeder Aufruf wird bestätigt), Immer oder Nie. Dies betrifft nur Ihre MCP-Server; die eigenen Datei-, Arbeitsbereichs- und Agentenwerkzeuge von Chat AI bleiben verfügbar.",
     },
     tools_overview: {
       title: "GWDG Tools verwenden",
       step1: "Öffnen Sie GWDG Tools im Eingabefeld.",
-      step2: "Aktivieren Sie die Tools.",
-      step3:
-        "Wählen Sie ein Tool. Tools erscheinen nur bei Modellen, die sie unterstützen.",
+      step2:
+        "Jedes Werkzeug ist eine eigene Zeile mit eigenem Schalter. Wählen Sie das passende; Installationen mit einem Hauptschalter zeigen ihn über der Liste.",
     },
     search_chats: {
       title: "Chats durchsuchen",
@@ -832,7 +830,7 @@ export default {
     },
     pin_agent: {
       title: "Einen Agenten anheften",
-      step1: "Öffnen Sie das Optionenmenü eines Agenten in der Seitenleiste.",
+      step1: "Öffnen Sie das Optionenmenü eines Agenten in der Seitenleiste (aktivieren Sie zuerst den erweiterten Modus unter Einstellungen → Erweitert, wenn der Bereich Agenten ausgeblendet ist).",
       step2:
         "Wählen Sie „Agenten anheften“. Er wird zusätzlich im angehefteten Bereich oben über den Chats angezeigt und bleibt in der Agentenliste.",
     },
@@ -872,7 +870,7 @@ export default {
     course_quiz_chat: {
       title: "Im Kurs-Chat üben",
       step1:
-        "Klicken Sie im Kurs-Chat-Banner auf „Nach einer Quizfrage fragen“. Der Tutor antwortet mit einer interaktiven Quizfrage, die Sie direkt hier beantworten können.",
+        "Öffnen Sie zuerst einen Kurs-Chat (siehe Tutorial „Einen Kurs öffnen“) und klicken Sie dann im Banner auf „Nach einer Quizfrage fragen“. Der Tutor antwortet mit einer interaktiven Quizfrage, die Sie direkt hier beantworten können.",
       step2:
         "Klicken Sie im Banner auf „Lernseite anzeigen“. Der Tutor bettet eine Lernseite des Kurses direkt in seine Antwort ein, wo Sie sie lesen und bedienen können.",
     },
@@ -1100,7 +1098,7 @@ export default {
     },
     meta_chat_mcp: {
       title: "MCP-Server über den Metachat verwalten",
-      step1: "Öffnen Sie den Bereich MCP-Server in der Seitenleiste oder fügen Sie dort einen Server hinzu.",
+      step1: "Öffnen Sie den Bereich MCP-Server in der Seitenleiste (aktivieren Sie zuerst den erweiterten Modus unter Einstellungen → Erweitert, wenn er ausgeblendet ist) oder fügen Sie dort einen Server hinzu.",
       step2: "Kehren Sie über das KI-Symbol zum Metachat zurück.",
       step3: "Lassen Sie Server testen, Werkzeuge auflisten oder Server hinzufügen/aktualisieren/entfernen. Änderungen an der Seitenleiste erfordern eine Bestätigung.",
     },
@@ -1151,7 +1149,7 @@ export default {
       title: "Fragen aus eigenen Dokumenten beantworten",
       description: "Verwenden Sie Arcana (RAG), um aus einer eigenen Dokumentensammlung zu antworten.",
       step1: "Öffnen Sie GWDG Tools im Eingabefeld.",
-      step2: "Aktivieren Sie die Tools und wählen Sie Arcana.",
+      step2: "Öffnen Sie Arcana und schalten Sie es ein.",
       step3: "Geben Sie Ihre Arcana-ID ein.",
       step4: "Fragen Sie: „Was sagt unsere interne Richtlinie dazu?“",
       step5: "Fragen Sie: „Welches Dokument belegt diese Antwort?“",
