@@ -5,12 +5,18 @@ import {
   META_TOOL_DEFINITIONS,
 } from "../metaTools";
 import {
+  getConversationMeta,
   getRecentMessageExcerpts,
   listConversationMetas,
   listFolders,
   searchMessages,
 } from "../../db";
-import { listWorkspaceSummaries } from "../../db/workspaceDb";
+import {
+  getConversationWorkspaceIds,
+  listWorkspaceMounts,
+  listWorkspaceSources,
+  listWorkspaceSummaries,
+} from "../../db/workspaceDb";
 import { featureGuides } from "../../config/featureGuides";
 import { useCases } from "../../config/useCases";
 
@@ -35,7 +41,16 @@ const agentMocks = vi.hoisted(() => ({
 }));
 
 vi.mock("../../db/workspaceDb", () => ({
+  getConversationWorkspaceIds: vi.fn(async () => []),
   listWorkspaceSummaries: vi.fn(async () => []),
+  listWorkspaceSources: vi.fn(async () => []),
+  listWorkspaceMounts: vi.fn(async () => []),
+}));
+vi.mock("../../config/getModelDefaults", () => ({
+  default: (id) =>
+    id === "test-model"
+      ? { reasoning_options: ["none", "low", "high"], reasoning_effort: 1 }
+      : undefined,
 }));
 vi.mock("../../agents/agentStore", () => ({
   getAgents: () => agentMocks.agents,
@@ -89,7 +104,13 @@ const context = {
   },
   metaSettings: { model: { id: "test-model", name: "Test Model" } },
   modelsData: [
-    { id: "test-model", name: "Test Model" },
+    {
+      id: "test-model",
+      name: "Test Model",
+      company: "GWDG",
+      input: ["text", "image"],
+      contextLength: "128k",
+    },
     { id: "other-model", name: "Other Model" },
   ],
   memories: [
@@ -189,6 +210,18 @@ describe("Meta chat local tools", () => {
         sourceCount: 2,
       },
     ]);
+    vi.mocked(listWorkspaceSources).mockResolvedValue([
+      {
+        id: "src-1",
+        workspaceId: "ws-1",
+        kind: "browser",
+        label: "Browser storage",
+        status: "ready",
+      },
+    ]);
+    vi.mocked(listWorkspaceMounts).mockResolvedValue([
+      { id: "mount-1", workspaceId: "ws-1", path: "/docs", readOnly: true },
+    ]);
     agentMocks.agents = [
       {
         id: "agent-1",
@@ -206,6 +239,9 @@ describe("Meta chat local tools", () => {
     expect(workspaces).toContain("pinned: yes");
     expect(workspaces).toContain("created: 2025-01-02T00:00:00.000Z");
     expect(workspaces).toContain("modified: 2025-01-03T00:00:00.000Z");
+    expect(workspaces).toContain('browser "Browser storage" (ready)');
+    expect(workspaces).toContain("/docs (read-only)");
+    expect(workspaces).toContain("/workspace/ws-1/files");
 
     const agents = await run("list_agents");
     expect(agents).toContain("pinned: no");
@@ -328,6 +364,14 @@ describe("Meta chat local tools", () => {
       "Advanced mode (Agents and MCP Servers sections in the sidebar): off",
     );
     await expect(run("list_models")).resolves.toContain("Other Model");
+    await expect(run("list_models")).resolves.toContain(
+      "input: text, image",
+    );
+    await expect(run("list_models")).resolves.toContain("default: yes");
+    await expect(run("list_models")).resolves.toContain("reasoning: yes");
+    await expect(run("list_models")).resolves.toContain(
+      "0=none, 1=low, 2=high (default index 1)",
+    );
     await expect(run("list_personas")).resolves.toContain("writing/editor.json");
   });
 
@@ -387,6 +431,34 @@ describe("Meta chat local tools", () => {
     await expect(run("search_messages", { query: "png" })).resolves.toContain(
       "create a random png",
     );
+  });
+
+  it("links chats to the workspaces that hold them", async () => {
+    vi.mocked(listWorkspaceSummaries).mockResolvedValue([
+      {
+        id: "ws-1",
+        name: "Research",
+        pinned: false,
+        agentIds: [],
+        conversationIds: ["chat-1"],
+        sourceCount: 0,
+      },
+    ]);
+    vi.mocked(getConversationWorkspaceIds).mockResolvedValue(["ws-1"]);
+    vi.mocked(getConversationMeta).mockResolvedValue({
+      id: "chat-1",
+      title: "Random PNG",
+      folderId: null,
+      pinned: false,
+      summary: "A generated image",
+      settings: { tools: { image_generation: true } },
+    });
+    const run = createMetaToolRunner(context);
+
+    await expect(run("list_chats")).resolves.toContain("workspaces: ws-1");
+    const chat = await run("get_chat", { id: "chat-1" });
+    expect(chat).toContain("workspaces: ws-1");
+    expect(chat).toContain("image_generation on");
   });
 
   it("starts tutorials and use cases from their ids", async () => {

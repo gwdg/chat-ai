@@ -239,6 +239,23 @@ describe("Meta chat action markers", () => {
     });
   });
 
+  it("accepts the modern tool switches for image, audio and MCP", () => {
+    const proposals = getMetaActionProposals(
+      [
+        '[[SET_CONVERSATION_SETTING:{"id":"c1","key":"image_generation","value":true}]]',
+        '[[SET_CONVERSATION_SETTING:{"id":"c1","key":"audio_generation","value":false}]]',
+        '[[SET_CONVERSATION_SETTING:{"id":"c1","key":"mcp","value":true}]]',
+        '[[SET_CONVERSATION_SETTING:{"id":"c1","key":"web_search","value":true}]]',
+      ].join("\n"),
+    );
+    expect(proposals.map((proposal) => proposal.key)).toEqual([
+      "image_generation",
+      "audio_generation",
+      "mcp",
+      "web_search",
+    ]);
+  });
+
   it("parses the whole-transcript feedback preference", () => {
     const proposals = getMetaActionProposals(
       [

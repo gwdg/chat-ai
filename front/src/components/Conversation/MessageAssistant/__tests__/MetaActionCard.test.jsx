@@ -225,6 +225,36 @@ describe("MetaActionCard", () => {
     );
   });
 
+  it("applies an image generation tool setting", async () => {
+    vi.mocked(getConversationMeta).mockResolvedValue({
+      ...conversation,
+      settings: { tools: { image_generation: false } },
+    });
+    render(
+      <MetaActionCard
+        actions={[
+          {
+            type: "conversation_setting",
+            scope: "conversation",
+            conversationId: "chat-1",
+            key: "image_generation",
+            value: true,
+          },
+        ]}
+        localState={localState}
+        setLocalState={vi.fn()}
+        message_index={0}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: /accept changes/i }));
+    await waitFor(() =>
+      expect(updateConversationMeta).toHaveBeenCalledWith("chat-1", {
+        settings: { tools: { image_generation: true } },
+      }),
+    );
+  });
+
   it("assigns a chat to a topic", async () => {
     render(
       <MetaActionCard

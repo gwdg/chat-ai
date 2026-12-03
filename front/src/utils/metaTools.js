@@ -26,6 +26,8 @@ import {
 } from "../config/consent";
 import { loadPersonaCatalog } from "./personaCatalog";
 import { getSpeechModule } from "./speechAudio";
+import getModelDefaults from "../config/getModelDefaults";
+import { modelSupportsReasoning } from "./modelCapabilities";
 import {
   isAgentEnabled,
   isArcanasEnabled,
@@ -44,7 +46,12 @@ import {
 import { getAgents } from "../agents/agentStore";
 import { fetchAgentSessions } from "../agents/agentSessions";
 import { filterSessionTree } from "../agents/workspaceAgentSessions";
-import { listWorkspaceSummaries } from "../db/workspaceDb";
+import {
+  getConversationWorkspaceIds,
+  listWorkspaceMounts,
+  listWorkspaceSources,
+  listWorkspaceSummaries,
+} from "../db/workspaceDb";
 import {
   getOpencodeInfo,
   getOpencodeSessionStatus,
@@ -215,6 +222,11 @@ function buildSettingsLines(userSettings = {}, interfaceSettings = {}) {
     `- Brand: ${activeBrand?.name || activeBrand?.id || "unknown"}`,
     `- Institutional restrictions: ${restrictionLines.length ? restrictionLines.join("; ") : "none"}`,
     `- Brand-fixed model: ${restrictions.model.fixed || "none"}`,
+    `- Brand-allowed models: ${
+      Array.isArray(restrictions.model.allowed) && restrictions.model.allowed.length
+        ? restrictions.model.allowed.join(", ")
+        : "all available"
+    }`,
     `- Brand-blocked external communication: ${restrictions.external.length ? restrictions.external.join(", ") : "none"}`,
     `- Dark mode: ${yesNo(interfaceSettings.dark_mode)}`,
     `- Extra brand themes: ${
@@ -228,14 +240,29 @@ function buildSettingsLines(userSettings = {}, interfaceSettings = {}) {
     `- Chat grouping: ${interfaceSettings.conversation_grouping ?? "topic"}`,
     `- Web search disclaimer accepted: ${yesNo(interfaceSettings.agree_web_search)}`,
     `- Show welcome tour: ${yesNo(interfaceSettings.show_tour)}`,
-    `- Confirmation warnings: clear history ${yesNo(interfaceSettings.warn_clear_history)}, close chat ${yesNo(interfaceSettings.warn_close_chat)}, share settings ${yesNo(interfaceSettings.warn_share_settings)}, regenerate ${yesNo(interfaceSettings.warn_regenerate)}, fork ${yesNo(interfaceSettings.warn_fork)}, restore agent sessions ${yesNo(interfaceSettings.warn_restore_agent_sessions)}`,
+    `- Confirmation warnings: clear history ${yesNo(interfaceSettings.warn_clear_history)}, close chat ${yesNo(interfaceSettings.warn_close_chat)}, share settings ${yesNo(interfaceSettings.warn_share_settings)}, regenerate ${yesNo(interfaceSettings.warn_regenerate)}, fork ${yesNo(interfaceSettings.warn_fork)}, delete workspace ${yesNo(interfaceSettings.warn_workspace_delete)}, delete workspace file ${yesNo(interfaceSettings.warn_workspace_file_delete)}, restore agent sessions ${yesNo(interfaceSettings.warn_restore_agent_sessions)}`,
     `- Completed tutorials: ${interfaceSettings.completed_tutorials?.length ?? 0}`,
     `- Completed use cases: ${interfaceSettings.completed_use_cases?.length ?? 0}`,
     `- Suppressed tutorials: ${interfaceSettings.suppressed_tutorials?.length ?? 0}`,
   ];
 }
 
-export function buildConversationSettingsSummary(settings = {}) {
+const DETAILED_TOOL_SWITCH_KEYS = [
+  "web_search",
+  "image_generation",
+  "image_modification",
+  "audio_generation",
+  "image_analysis",
+  "create_docx",
+  "arcana",
+  "arcana_tools",
+  "mcp",
+];
+
+export function buildConversationSettingsSummary(
+  settings = {},
+  { detailed = false } = {},
+) {
   const model =
     typeof settings.model === "string"
       ? settings.model
@@ -271,7 +298,7 @@ export function buildConversationSettingsSummary(settings = {}) {
     .filter(Boolean)
     .join(", ");
 
-  return [
+  const lines = [
     `model ${model}`,
     `temperature ${settings.temperature ?? "default"}`,
     `top_p ${settings.top_p ?? "default"}`,
@@ -291,12 +318,21 @@ export function buildConversationSettingsSummary(settings = {}) {
           `writing in attached workspaces ${workspaceWrite ? "enabled" : "disabled"}`,
         ]
       : []),
-    `arcana ${arcanaId || "none"}`,
+    `arcana collection ${arcanaId || "none"}`,
     `MCP ${tools.mcp ? "enabled" : "disabled"}${mcpDescription ? ` (${mcpDescription})` : ""}`,
-  ].join("; ");
+  ];
+  if (detailed) {
+    lines.push(
+      `tool switches ${DETAILED_TOOL_SWITCH_KEYS.map(
+        (key) =>
+          `${key} ${tools[key] === undefined ? "default" : tools[key] ? "on" : "off"}`,
+      ).join(", ")}`,
+    );
+  }
+  return lines.join("; ");
 }
 
-function conversationLines(conversations, topics) {
+function conversationLines(conversations, topics, workspaceByConversation) {
   const topicById = new Map(topics.map((topic) => [topic.id, topic.name]));
   const lines = [];
   let used = 0;
@@ -311,7 +347,11 @@ function conversationLines(conversations, topics) {
     const topicId = conversation.folderId
       ? ` (id: ${conversation.folderId})`
       : "";
-    const line = `- id: ${conversation.id}\n  title: ${conversation.title}\n  topic: ${topicName}${topicId}\n  pinned: ${conversation.pinned ? "yes" : "no"}\n  summary: ${summary}\n  per-chat settings: ${conversation.settingsSummary}\n  last modified: ${modified}`;
+    const workspaceIds = workspaceByConversation?.get(conversation.id) || [];
+    const workspaceLine = workspaceByConversation
+      ? `\n  workspaces: ${workspaceIds.join(", ") || "none"}`
+      : "";
+    const line = `- id: ${conversation.id}\n  title: ${conversation.title}\n  topic: ${topicName}${topicId}\n  pinned: ${conversation.pinned ? "yes" : "no"}${workspaceLine}\n  summary: ${summary}\n  per-chat settings: ${conversation.settingsSummary}\n  last modified: ${modified}`;
     if (used + line.length > MAX_CONTEXT_CHARS) break;
     lines.push(line);
     used += line.length;
@@ -786,7 +826,7 @@ export const META_TOOL_DEFINITIONS = [
   ),
   tool(
     "get_user_settings",
-    "Get the current global user preferences, interface settings, module flags, MCP servers, end-to-end encryption keys and model bindings, and the Meta chat's own settings.",
+    "Get the current global user preferences, interface settings, advanced mode, module flags, MCP servers, end-to-end encryption keys and model bindings, brand restrictions, and the Meta chat's own settings.",
   ),
   tool(
     "list_e2ee_keys",
@@ -810,7 +850,7 @@ export const META_TOOL_DEFINITIONS = [
   ),
   tool(
     "list_workspaces",
-    "List the user's workspaces with ids, names, pinned state, creation and modification times, attached agent ids, attached chat ids, and source counts.",
+    "List the user's workspaces with ids, names, pinned state, creation and modification times, attached agent and chat ids, file sources (kind, label, status), and mounts. Workspace file contents are not readable with this tool.",
   ),
   tool(
     "list_agents",
@@ -855,7 +895,7 @@ export const META_TOOL_DEFINITIONS = [
   ),
   tool(
     "search_all",
-    "Search chats, messages, topics, memories, agent histories, agent file names, and agent file contents.",
+    "Search chats, messages, topics, memories, agent histories, agent file names, and agent file contents. Workspace file contents and workspace sources are not searched; use list_workspaces for those.",
     { query: { type: "string", description: "Text to search for" } },
     ["query"],
   ),
@@ -885,7 +925,10 @@ export const META_TOOL_DEFINITIONS = [
     },
     ["agent", "path"],
   ),
-  tool("list_models", "List the models available in this deployment with their ids and names."),
+  tool(
+    "list_models",
+    "List the models available in this deployment with ids, names, company, input modalities, context length, external/E2EE status, and reasoning options as indices with their default index.",
+  ),
   tool("list_personas", "List the recommended persona catalog with ids, titles, categories, and descriptions."),
   tool(
     "list_courses",
@@ -1306,7 +1349,21 @@ export function createMetaToolRunner({
             lastModified: row.lastModified ?? row.createdAt ?? 0,
             settingsSummary: buildConversationSettingsSummary(row.settings),
           }));
-        return conversationLines(conversations, topics);
+        let workspaceByConversation;
+        if (isFeatureEnabled("workspaces")) {
+          const workspaceSummaries = await listWorkspaceSummaries().catch(
+            () => [],
+          );
+          workspaceByConversation = new Map();
+          for (const workspace of workspaceSummaries) {
+            for (const conversationId of workspace.conversationIds || []) {
+              const list = workspaceByConversation.get(conversationId) || [];
+              list.push(workspace.id);
+              workspaceByConversation.set(conversationId, list);
+            }
+          }
+        }
+        return conversationLines(conversations, topics, workspaceByConversation);
       }
 
       case "list_topics": {
@@ -1323,7 +1380,10 @@ export function createMetaToolRunner({
       case "get_chat": {
         const conversation = await getConversationMeta(String(args.id || ""));
         if (!conversation) return "Conversation not found.";
-        return `id: ${conversation.id}\ntitle: ${conversation.title || "Untitled Chat"}\ntopic: ${conversation.folderId || "Unsorted"}\npinned: ${conversation.pinned ? "yes" : "no"}\nsummary: ${conversation.summary || "(no summary)"}\nper-chat settings: ${buildConversationSettingsSummary(conversation.settings)}`;
+        const workspaceIds = isFeatureEnabled("workspaces")
+          ? await getConversationWorkspaceIds(conversation.id).catch(() => [])
+          : [];
+        return `id: ${conversation.id}\ntitle: ${conversation.title || "Untitled Chat"}\ntopic: ${conversation.folderId || "Unsorted"}\npinned: ${conversation.pinned ? "yes" : "no"}\nworkspaces: ${workspaceIds.join(", ") || "none"}\nsummary: ${conversation.summary || "(no summary)"}\nper-chat settings: ${buildConversationSettingsSummary(conversation.settings, { detailed: true })}`;
       }
 
       case "search_messages": {
@@ -1542,10 +1602,40 @@ export function createMetaToolRunner({
         }
         const workspaces = await listWorkspaceSummaries();
         if (!workspaces.length) return "No workspaces configured.";
+        const workspaceIds = workspaces.map((workspace) => workspace.id);
+        const [sources, mounts] = await Promise.all([
+          listWorkspaceSources(workspaceIds).catch(() => []),
+          listWorkspaceMounts(workspaceIds).catch(() => []),
+        ]);
         return workspaces
           .map(
-            (workspace) =>
-              `- id: ${workspace.id}\n  name: ${workspace.name}\n  pinned: ${workspace.pinned ? "yes" : "no"}\n  created: ${formatToolTimestamp(workspace.createdAt)}\n  modified: ${formatToolTimestamp(workspace.lastModified)}\n  agents: ${workspace.agentIds.join(", ") || "none"}\n  chats: ${workspace.conversationIds.join(", ") || "none"}\n  sources: ${workspace.sourceCount}`,
+            (workspace) => {
+              const ownSources = sources.filter(
+                (source) => source.workspaceId === workspace.id,
+              );
+              const ownMounts = mounts.filter(
+                (mount) => mount.workspaceId === workspace.id,
+              );
+              return `- id: ${workspace.id}\n  name: ${workspace.name}\n  pinned: ${workspace.pinned ? "yes" : "no"}\n  created: ${formatToolTimestamp(workspace.createdAt)}\n  modified: ${formatToolTimestamp(workspace.lastModified)}\n  agents: ${workspace.agentIds.join(", ") || "none"}\n  chats: ${workspace.conversationIds.join(", ") || "none"}\n  sources: ${
+                ownSources.length
+                  ? ownSources
+                      .map(
+                        (source) =>
+                          `${source.kind} "${source.label}" (${source.status}${source.readOnly ? ", read-only" : ""})`,
+                      )
+                      .join("; ")
+                  : "none"
+              }\n  mounts: ${
+                ownMounts.length
+                  ? ownMounts
+                      .map(
+                        (mount) =>
+                          `${mount.path} (${mount.readOnly ? "read-only" : "read-write"})`,
+                      )
+                      .join("; ")
+                  : "none"
+              }\n  files: not readable here; the Files panel is /workspace/${workspace.id}/files`;
+            },
           )
           .join("\n");
       }
@@ -1752,11 +1842,59 @@ Sessions:\n${lines.join("\n") || "(no sessions)"}`;
       }
 
       case "list_models": {
-        return (
-          (modelsData || [])
-            .map((model) => `- id: ${model.id}\n  name: ${model.name || model.id}`)
-            .join("\n") || "(no models available)"
-        );
+        if (!modelsData?.length) return "(no models available)";
+        const defaultModel = userSettings.model;
+        const defaultModelId =
+          typeof defaultModel === "string" ? defaultModel : defaultModel?.id;
+        const e2eeModels =
+          userSettings.e2ee_models &&
+          typeof userSettings.e2ee_models === "object"
+            ? userSettings.e2ee_models
+            : {};
+        return modelsData
+          .map((model) => {
+            const defaults = getModelDefaults(model.id) || {};
+            const lines = [`- id: ${model.id}`, `  name: ${model.name || model.id}`];
+            if (model.company) lines.push(`  company: ${model.company}`);
+            const input = Array.isArray(model.input) ? model.input : [];
+            if (input.length) lines.push(`  input: ${input.join(", ")}`);
+            if (model.contextLength) lines.push(`  context: ${model.contextLength}`);
+            if (model.numParameters) lines.push(`  parameters: ${model.numParameters}`);
+            if (model.external === true) {
+              lines.push("  external: yes — leaves the institution's network");
+            }
+            if (model.id === defaultModelId) lines.push("  default: yes");
+            const boundKey = e2eeModels[model.id];
+            lines.push(`  end-to-end encryption: ${boundKey ? "on" : "off"}`);
+            lines.push(
+              `  reasoning: ${modelSupportsReasoning(model) ? "yes" : "no"}`,
+            );
+            const allOptions = Array.isArray(defaults.reasoning_options)
+              ? defaults.reasoning_options
+              : [];
+            const canReason = allOptions.some(
+              (option) => String(option).toLowerCase() !== "none",
+            );
+            if (allOptions.length && canReason) {
+              const defaultIndex =
+                Number.isInteger(defaults.reasoning_effort) &&
+                defaults.reasoning_effort >= 0 &&
+                defaults.reasoning_effort < allOptions.length
+                  ? defaults.reasoning_effort
+                  : 0;
+              const indexed = allOptions
+                .map((option, index) => `${index}=${option}`)
+                .join(", ");
+              lines.push(
+                `  reasoning options: ${indexed} (default index ${defaultIndex})`,
+              );
+            }
+            if (model.description) {
+              lines.push(`  description: ${String(model.description).slice(0, 240)}`);
+            }
+            return lines.join("\n");
+          })
+          .join("\n");
       }
 
       case "list_personas": {

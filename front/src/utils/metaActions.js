@@ -43,9 +43,17 @@ const SUPPORTED_CONVERSATION_SETTING_KEYS = new Set([
   "memory_mode_override",
   "enable_tools",
   "enable_web_search",
+  "web_search",
+  "image_generation",
+  "image_modification",
+  "audio_generation",
+  "image_analysis",
+  "create_docx",
+  "arcana",
+  "arcana_tools",
+  "mcp",
   "browser_storage",
   "workspace_write_access",
-  "arcana_tools",
 ]);
 
 const LOCKED_CHAT_SETTING_KEYS = new Set([
@@ -58,6 +66,14 @@ const LOCKED_CHAT_SETTING_KEYS = new Set([
 const LOCKED_TOOL_SETTING_KEYS = new Set([
   "enable_tools",
   "enable_web_search",
+  "web_search",
+  "image_generation",
+  "image_modification",
+  "audio_generation",
+  "image_analysis",
+  "create_docx",
+  "arcana",
+  "mcp",
   "browser_storage",
   "workspace_write_access",
   "arcana_tools",
