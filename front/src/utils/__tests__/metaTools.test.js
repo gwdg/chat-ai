@@ -324,6 +324,9 @@ describe("Meta chat local tools", () => {
     await expect(run("get_user_settings")).resolves.toContain(
       "Default memory group: Work",
     );
+    await expect(run("get_user_settings")).resolves.toContain(
+      "Advanced mode (Agents and MCP Servers sections in the sidebar): off",
+    );
     await expect(run("list_models")).resolves.toContain("Other Model");
     await expect(run("list_personas")).resolves.toContain("writing/editor.json");
   });

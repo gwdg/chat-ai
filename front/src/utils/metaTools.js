@@ -191,6 +191,11 @@ function buildSettingsLines(userSettings = {}, interfaceSettings = {}) {
     `- End-to-end encryption: ${e2eeKeys.length} key${e2eeKeys.length === 1 ? "" : "s"} configured; encrypted models: ${keyedModels.length ? keyedModels.join(", ") : "none"}`,
     `- Encrypted server synchronization (settings sync): ${userSettings.sync?.enabled === true ? "enabled" : "disabled"}; automatic sync: ${userSettings.sync?.auto !== false ? "on" : "off"}. The vault key and passphrase are never available to the Meta chat; creating or unlocking the copy happens in Data settings.`,
     `- Suggest follow-up prompts: ${yesNo(userSettings.suggest_user_prompts)}`,
+    ...(isAgentsEnabled() || isFeatureEnabled("mcp_servers")
+      ? [
+          `- Advanced mode (Agents and MCP Servers sections in the sidebar): ${userSettings.advanced_mode === true ? "on" : "off"}${userSettings.advanced_mode === true ? "" : " — both sections stay hidden until it is switched on; chats, topics and workspaces remain visible"}`,
+        ]
+      : []),
     `- Set title only on first prompt: ${yesNo(userSettings.set_title_once)}`,
     `- Conversation summaries: ${yesNo(userSettings.conversation_summaries)}`,
     `- Show message timestamps: ${yesNo(userSettings.show_timestamps)}`,

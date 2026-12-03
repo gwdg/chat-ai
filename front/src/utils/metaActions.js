@@ -1,5 +1,6 @@
 import { isBrandLocked } from "../config/brandPolicy.js";
 import { isFeatureEnabled } from "../config/deployment.js";
+import { isAgentsEnabled } from "./modules";
 
 const ACTION_TYPES =
   "CREATE_CHAT|RENAME_CHAT|MOVE_CHAT|PIN_CHAT|PIN_TOPIC|PIN_WORKSPACE|PIN_AGENT|SET_SETTING|SET_CONVERSATION_SETTING|WORKSPACE_LINK|AGENT_ACTION|AGENT_SESSION|MCP_SERVER|ADD_MEMORY|UPDATE_MEMORY|DELETE_MEMORY|CLEAR_MEMORIES|E2EE_ASSIGN";
@@ -24,6 +25,7 @@ const SUPPORTED_SETTING_KEYS = new Set([
   "document_conversion_mode",
   "conversation_summaries",
   "show_timestamps",
+  "advanced_mode",
   "send_with_enter",
   "feedback_enabled",
   "feedback_send_transcripts",
@@ -290,8 +292,16 @@ export function getMetaActionProposals(text) {
         (key === "sync_enabled" ||
           key === "sync_auto" ||
           key === "feedback_enabled" ||
-          key === "feedback_send_transcripts") &&
+          key === "feedback_send_transcripts" ||
+          key === "advanced_mode") &&
         typeof payload.value !== "boolean"
+      ) {
+        continue;
+      }
+      if (
+        key === "advanced_mode" &&
+        !isAgentsEnabled() &&
+        !isFeatureEnabled("mcp_servers")
       ) {
         continue;
       }

@@ -74,6 +74,20 @@ describe("Meta chat action markers", () => {
     expect(invalid).toEqual([]);
   });
 
+  it("accepts advanced mode as a boolean setting and drops other values", () => {
+    const valid = getMetaActionProposals(
+      '[[SET_SETTING:{"key":"advanced_mode","value":true}]]',
+    );
+    expect(valid).toEqual([
+      { type: "setting", key: "advanced_mode", value: true },
+    ]);
+
+    const invalid = getMetaActionProposals(
+      '[[SET_SETTING:{"key":"advanced_mode","value":"yes"}]]',
+    );
+    expect(invalid).toEqual([]);
+  });
+
   it("drops a legacy gateway server proposal", () => {
     const proposals = getMetaActionProposals(
       '[[MCP_SERVER:{"op":"add","server":"remote","target":"all","serverId":"server-1"}]]',

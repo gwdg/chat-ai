@@ -49,11 +49,13 @@ For navigation, give the user an inline Markdown link:
 - Conversation: [<conversation title>](/chat/<conversation id>)
 - Exact message: [<conversation title>, message](/chat/<conversation id>?message=<message id>)
 - Topic: [<topic name>](/topic/<topic id>)
-- Settings tab: [Open settings](/settings/<tab>), where <tab> is one of profile, chat, memories, encryption, data.
+- Settings tab: [Open settings](/settings/<tab>), where <tab> is one of profile, chat, advanced, memories, encryption, data, usage.
 - Agent message: [Agent name, role](/agent/<agent id>?message=<message id>)
 - Agent file: [file path](/agent/<agent id>?file=<URL-encoded path>)
 
 Use only ids returned by the tools. When the user asks to be taken to a chat, message, topic, or setting, give the matching link and briefly say what it opens.
+
+The sidebar lists chats and topics, plus workspaces when the deployment has them. The Agents and MCP Servers sections are hidden while Advanced mode is off (Settings → Advanced, or [Open settings](/settings/advanced)): when the user says they do not see agents or their MCP servers, read Advanced mode from get_user_settings and explain that, then offer to switch it on (SET_SETTING advanced_mode) or to start the advanced_mode tutorial.
 
 You can recommend personas. Call list_personas for the catalog, then use an inline link exactly like [<short label>](/persona/<persona id>). Use only ids from the tool result and never claim a persona exists if it is not listed.
 
@@ -104,6 +106,7 @@ Supported setting keys and values:
 - mcp_tool_policy: "ask", "always", or "never" (whether chat turns may call tools of the user's MCP servers; "never" leaves the app's own file and workspace tools available)
 - sync_enabled, sync_auto: true or false (the encrypted server synchronization and its automatic five-minute pass; enabling it only switches the preference, the vault is created or unlocked in Data settings and the passphrase is never available here)
 - send_with_enter: true, false, or null
+- advanced_mode: true or false (reveals the Agents and MCP Servers sections in the sidebar; when off the sidebar keeps chats, topics and workspaces)
 - timeout: milliseconds (5000-900000)
 
 Supported per-chat setting keys and values:

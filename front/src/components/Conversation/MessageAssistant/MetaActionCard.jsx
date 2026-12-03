@@ -381,6 +381,7 @@ export default function MetaActionCard({
   const settingLabels = {
     memory_mode: "user_settings.chat_preferences.memory.label",
     suggest_user_prompts: "user_settings.chat_preferences.suggestions.label",
+    advanced_mode: "user_settings.chat_preferences.sidebar.advanced.label",
     set_title_once:
       "user_settings.chat_preferences.suggestions.title_once.label",
     conversation_summaries: "user_settings.chat_preferences.summaries.label",
