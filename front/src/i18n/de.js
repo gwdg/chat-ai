@@ -2318,13 +2318,17 @@ export default {
     prompt: 
       "Geben Sie hier einfach Ihre Nachricht ein, um die Unterhaltung mit Chat AI zu starten. Sie können Dateien anhängen; das Modell wird sie verwenden, sofern der Dateityp unterstützt wird.",
     model:
-      "Hier können Sie das Modell auswählen, mit dem Sie chatten möchten. Jedes Modell hat seine eigenen Eigenschaften, Fähigkeiten und Einschränkungen.", 
+      "Wählen Sie hier das Modell zum Chatten. Jedes Modell hat eigene Stärken, Geschwindigkeit und Denkoptionen.",
     sidebar:
-      "Hier können Sie Unterhaltungen erstellen, löschen, importieren, exportieren, durchsuchen und zwischen ihnen wechseln. Organisieren Sie Ihre Unterhaltungen in Themen und chatten Sie auf Wunsch mit vordefinierten Personas.",
+      "Erstellen, durchsuchen und ordnen Sie hier Ihre Chats — mit Themen, Personas und Workspaces, die Chats, Agenten und Dateien an einem Ort bündeln.",
+    sidebar_no_workspaces:
+      "Erstellen, durchsuchen und ordnen Sie hier Ihre Chats — mit Themen und vordefinierten Personas.",
+    chatty:
+      "Chatty, der Hilfe-/Meta-Assistent, beantwortet Fragen zu Chat AI selbst: Funktionen, Einstellungen und Anleitungen.",
     settings:
-      "Hier können Sie unterhaltungsspezifische Einstellungen wie System-Prompt, Temperatur, Top_p und GWDG-Tools wie Arcana, Bildgenerierung und Websuche anpassen. Tools funktionieren möglicherweise nicht mit allen Modellen.",
+      "Passen Sie hier die Unterhaltungseinstellungen an: System-Prompt, Temperatur, Top_p, Denkstufe und GWDG-Tools wie Arcana, Bildgenerierung und Websuche.",
     profile:
-      "Diese Schaltfläche öffnet Ihr Benutzerprofil, in dem Sie Ihre Einstellungen festlegen, gespeicherte Erinnerungen verwalten sowie Ihre Daten exportieren oder löschen können.",
+      "Öffnen Sie Ihr Profil, um Einstellungen festzulegen, gespeicherte Erinnerungen zu verwalten und Ihre Daten zu exportieren oder zu löschen.",
     interface:
       "In dieser Ecke können Sie das Design und die Sprache von Chat AI wechseln.",
     memory: {

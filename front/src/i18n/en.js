@@ -2297,13 +2297,17 @@ export default {
     prompt:
       "Simply enter your message here to start the conversation with Chat AI. You can attach files; the model will use it if it supports the file type.",
     model:
-      "Here you can select the model to chat with. Each model has its own characteristics, capabilities and limitations.",
+      "Pick the model to chat with here. Each model has its own strengths, speed and reasoning options.",
     sidebar:
-      "Create, remove, import, export, remove, search, and switch between conversations here. Organize your conversations with topics, and chat with pre-defined personas, if you like.",
+      "Create, search and organize your chats here — with topics, personas, and workspaces that group chats, agents and files in one place.",
+    sidebar_no_workspaces:
+      "Create, search and organize your chats here — with topics and pre-defined personas.",
+    chatty:
+      "Chatty, the Help/Meta Assistant, answers questions about Chat AI itself: features, settings and how-tos.",
     settings:
-      "Here you can adjust conversation-specific settings, including the system prompt, temperature, top_p, and GWDG tools such as Arcana, image generation, and web search. Tools may not work with all models.",
+      "Adjust conversation settings here: system prompt, temperature, top_p, reasoning level, and GWDG tools such as Arcana, image generation and web search.",
     profile:
-      "This button will open your user profile, where you can set your preferences, manage saved memories, and export or clear your data.",
+      "Open your profile to set preferences, manage saved memories, and export or delete your data.",
     interface:
       "In this corner you can switch the theme and language of Chat AI.",
     memory: {
