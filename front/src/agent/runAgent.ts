@@ -47,8 +47,6 @@ const NO_TOOLS_PROMPT = "You cannot call tools in this conversation. The text of
 
 const NO_BROWSER_STORAGE_PROMPT = "The user has turned off access to storage for this conversation, so you cannot read or write files and have no file tools. The text of attached text and document files is included in the message; attachments whose text could not be extracted are referenced by name only, so do not claim to have read those.";
 
-const ARCANA_TOOLS_PROMPT = "Arcana Tools is enabled. Use these tools to inspect Arcana collections, manage their files, check or start indexing, and manage sharing. Ask the user for explicit confirmation before deleting files or an index, changing sharing, or uploading and replacing files unless they already asked for that exact change.";
-
 const arcanaSharesPrompt = (
   shares: { name: string; collection: string; description?: string }[],
 ) =>
@@ -297,11 +295,6 @@ export async function runAgentTurn({
   // Access storage is the master switch: with it off the model gets no data-access tools at all,
   // even when a local folder is mounted or the chat is attached to a workspace.
   const browserStorage = storageAccessEnabled(settings);
-  // `arcana_v2` and `remote_file_access` are the old names of this toggle.
-  const arcanaTools =
-    settings.tools?.arcana_tools === true ||
-    settings.tools?.arcana_v2 === true ||
-    settings.tools?.remote_file_access === true;
   // The chat's Arcana collections; the tools are read-only and each call is
   // limited to this list, so a prompt cannot point them at another collection.
   // They are data access, so "Access storage" off means they are not offered.
@@ -546,7 +539,6 @@ export async function runAgentTurn({
               ? AGENT_PROMPT
               : NO_BROWSER_STORAGE_PROMPT
             : NO_TOOLS_PROMPT,
-          useTools && arcanaTools ? ARCANA_TOOLS_PROMPT : "",
           arcanaShares.length ? arcanaSharesPrompt(arcanaShares) : "",
           workspaceContext?.workspaces.length
             ? `This chat is attached to the workspace(s) ${workspaceContext.workspaces

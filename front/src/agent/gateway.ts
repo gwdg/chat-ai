@@ -30,6 +30,11 @@ export function addGatewayFields(payload: any, fields: Record<string, unknown>) 
   // Gateway selectors need tools to send them with; models without tools get none
   if (selectors?.length && payload.tools) payload.tools = [...payload.tools, ...selectors];
   Object.assign(payload, rest);
+  // A legacy Arcana is a gateway tool request. Without `enable_tools` the
+  // gateway ignores the `arcana` field, which is exactly what a bridge model
+  // sees when the request reaches it through the bridge rather than through
+  // the engine's own gateway route.
+  if (fields.arcana) payload.enable_tools = true;
 }
 
 type Exchange = { event: "call" | "result"; message: any };

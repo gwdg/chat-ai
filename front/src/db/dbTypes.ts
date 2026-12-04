@@ -180,6 +180,9 @@ export type SourceKind =
   | 'browser'
   | 'local'
   | 'mcp'
+  // Historical: the old Arcana REST proxy is gone and the v20 upgrade deletes
+  // these rows. The kinds stay in the union for the v10 upgrade, which still has
+  // to create the row it always created for a very old database.
   | 'arcana'
   | 'arcana-filesystem'
   | 'agent'

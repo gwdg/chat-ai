@@ -3190,9 +3190,10 @@ POST /api/session/&lt;id&gt;/permission/&lt;request&gt;/reply
         <li>
           <b>It replaces the Arcana drive instead of sitting beside it.</b> A new workspace gets a
           <code>saia-rag</code> source only while the service answers
-          <code>GET &lt;base&gt;/health</code> with <code>{"status":"alive"}</code>. Existing
-          workspaces keep the <code>arcana-filesystem</code> row they already had, so their mounts
-          and files are untouched; the drive card shown at the top of the rail is the RAG one.
+          <code>GET &lt;base&gt;/health</code> with <code>{"status":"alive"}</code>. The legacy
+          <code>arcana-filesystem</code> drives and their mounts are deleted by the Dexie v20
+          upgrade, together with the REST proxy in <code>back</code>; the drive card shown at the
+          top of the rail is the RAG one.
         </li>
         <li>
           <b>Availability is a probe, not a catalogue entry.</b> <code>saia-rag</code> is not a chat
@@ -3758,8 +3759,6 @@ POST /api/session/&lt;id&gt;/permission/&lt;request&gt;/reply
           listing's <code>include_tags</code> are sent only when the advertised tool schema has the
           argument, so a service older than the tag tools says filtering is unavailable instead of
           rejecting the call. Nothing in the tool set writes.
-          Arcana Tools also registers a <code>list_arcanas</code>; when a chat has bindings the
-          chat-scoped one replaces it, because two tools with the same name would break the request.
           GWDG Tools &rarr; <b>Arcana Tools</b> lists every collection the chat is wired to
           (deduplicated by reference), says whether each comes from the read-only tools, and removes
           the binding; the list stays visible while the tool switch is off. The older <b>Arcana</b>
@@ -4233,8 +4232,8 @@ POST /api/session/&lt;id&gt;/permission/&lt;request&gt;/reply
           </tr>
           <tr>
             <td>Adapters</td>
-            <td>Browser tree, local handle, conversation OPFS, Arcana, Arcana filesystem, MCP, agent,
-                saia-fs, plus the read-only wrapper.</td>
+            <td>Browser tree, local handle, conversation OPFS, MCP, agent, saia-fs and saia-rag,
+                plus the read-only wrapper.</td>
             <td><span class="mono">workspace/providers/</span></td>
           </tr>
           <tr>

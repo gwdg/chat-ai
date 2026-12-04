@@ -605,9 +605,6 @@ export default function WorkspaceStorageTree({
       switch (source?.kind) {
         case "local":
           return t("workspace.storage_badge_device");
-        case "arcana":
-        case "arcana-filesystem":
-          return t("workspace.storage_badge_arcana");
         case "mcp":
           return t("workspace.storage_badge_mcp");
         case "saia-fs":

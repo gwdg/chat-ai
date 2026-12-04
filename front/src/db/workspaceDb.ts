@@ -1,7 +1,6 @@
 import { useLiveQuery } from "dexie-react-hooks";
 import { useEffect, useState } from "react";
 import i18n from "../i18n";
-import { isArcanasEnabled } from "../utils/modules";
 
 import { db, createConversation, newId } from "./index";
 import type {
@@ -109,8 +108,6 @@ export async function listCloneTargets() {
     .filter(
       (source) =>
         source.kind !== "browser" &&
-        source.kind !== "arcana" &&
-        source.kind !== "arcana-filesystem" &&
         source.kind !== "agent" &&
         // A chat's folder is derived: its files belong to the chat, not to a clone target.
         source.kind !== "chat" &&
@@ -375,34 +372,14 @@ export async function syncChatStorageSources(
   );
 }
 
-/** Every workspace gets the Arcana Tools filesystem unless the Arcanas module is off. */
-export async function ensureArcanaFilesystemSource(
-  workspaceId: string,
-): Promise<string | undefined> {
-  if (!isArcanasEnabled()) return undefined;
-  const existing = await db.workspace_sources
-    .where("[workspaceId+kind]")
-    .equals([workspaceId, "arcana-filesystem"])
-    .first();
-  if (existing) return existing.id;
-  return addSource({
-    workspaceId,
-    kind: "arcana-filesystem",
-    label: i18n.t("workspace.kind_arcana-filesystem"),
-    config: {},
-    status: "offline",
-  });
-}
-
 /**
  * The caller's saia-rag collections, for every workspace.
  *
  * Like the SAIA filesystem this is reconciled by `WorkspaceStorageManager` once
  * the service's health probe answers, because availability is an async HTTP
  * question that neither a Dexie upgrade nor `createWorkspace` can answer. It
- * replaced the Arcana filesystem as the document drive; existing workspaces
- * keep an `arcana-filesystem` row they already had, but a new one is no longer
- * created.
+ * replaced the Arcana filesystem as the document drive; the Dexie v20 upgrade
+ * removed the old rows together with the legacy REST proxy.
  */
 export async function ensureSaiaRagSource(
   workspaceId: string,
