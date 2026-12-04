@@ -116,13 +116,13 @@ summaries, image analysis), labelled with the feature. Rows report whether the
 model is encrypted, blocked by a missing/invalid key, or stays in cleartext; to
 change a model's binding, remove the key and import it again. The OpenCode agent
 picks its model per session and is not covered by model keys. A bound model shows a green lock
-wherever it is listed, and every `/chat/completions` request it sends leaves the
-browser as ciphertext; the node seals its answer the same way.
+wherever it is listed, and every `/chat/completions` or `/responses` request it
+sends leaves the browser as ciphertext; the node seals its answer the same way.
 
 - Keys are **public** X25519 material and may be imported from a trusted source.
   They are stored with your user settings, not in `secrets/`.
-- Only `/chat/completions` is encrypted. Document conversion, speech, image and
-  web-search endpoints stay cleartext.
+- Only `/chat/completions` and `/responses` are encrypted. Document conversion,
+  speech, image and web-search endpoints stay cleartext.
 - If a bound key is missing or invalid, the request is **blocked** instead of
   sent in cleartext.
 

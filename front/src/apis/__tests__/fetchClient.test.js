@@ -66,6 +66,16 @@ describe("fetchClient", () => {
     expect(init.headers["Content-Type"]).toBe("application/json");
   });
 
+  it("posts to /responses for the Responses API", async () => {
+    fetchMock.mockResolvedValue(jsonResponse({ id: "resp_1", output: [] }));
+
+    await client().responses.create({ model: "m", input: "hi" });
+
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toBe("http://backend.test/responses");
+    expect(JSON.parse(init.body)).toEqual({ model: "m", input: "hi" });
+  });
+
   it("parses SSE chunks split across reads and stops at [DONE]", async () => {
     fetchMock.mockResolvedValue(
       sseResponse([

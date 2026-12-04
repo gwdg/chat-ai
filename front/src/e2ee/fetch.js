@@ -2,8 +2,9 @@
 // decrypts the node's sealed answer.
 //
 // It is deliberately a transport-level wrapper: every caller that speaks
-// `/chat/completions` gets the protection without changing its request code,
-// and a keyed model can never fall back to a cleartext request.
+// `/chat/completions` or the Responses API's `/responses` gets the protection
+// without changing its request code, and a keyed model can never fall back to
+// a cleartext request.
 import {
   ResponseDecryptor,
   openJsonResponse,
@@ -28,7 +29,10 @@ export class E2eeResponseError extends Error {
 const isChatCompletions = (url) => {
   try {
     const parsed = new URL(url, globalThis.location?.origin ?? "http://localhost");
-    return parsed.pathname.endsWith("/chat/completions");
+    return (
+      parsed.pathname.endsWith("/chat/completions") ||
+      parsed.pathname.endsWith("/responses")
+    );
   } catch {
     return false;
   }

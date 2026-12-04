@@ -58,6 +58,10 @@ const createSdkClient = (timeout) => {
           (await client).chat.completions.create(params, options),
       },
     },
+    responses: {
+      create: async (params, options) =>
+        (await client).responses.create(params, options),
+    },
   };
 };
 

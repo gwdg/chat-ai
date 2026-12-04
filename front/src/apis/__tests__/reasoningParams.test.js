@@ -18,6 +18,13 @@ describe("reasoningParams", () => {
     });
   });
 
+  it("offers gpt6 astra its four reasoning levels", () => {
+    expect(reasoningParams("openai-gpt6-astra", { reasoning_effort: 3 })).toEqual({
+      reasoning_effort: "xhigh",
+      chat_template_kwargs: { enable_thinking: true, reasoning_effort: "xhigh" },
+    });
+  });
+
   it("defaults GLM-5.3 and DeepSeek V4.1 to low", () => {
     // glm-5.3 options: ["low", "high", "max"] -> low is index 0.
     expect(reasoningParams("glm-5.3", {})).toEqual({

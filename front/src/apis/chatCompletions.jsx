@@ -1,5 +1,6 @@
 import getModelDefaults from "../config/getModelDefaults";
 import { createBackendClient } from "./openaiClient";
+import { responsesCompletions, usesResponsesApi } from "./responsesCompletions";
 
 // Request fields that set the reasoning effort for `model`, from its defaults and the conversation settings
 export function reasoningParams(model, settings) {
@@ -49,6 +50,12 @@ async function* chatCompletions (
   stream = true,
 ) {
   try {
+    // External models reject function tools combined with a reasoning effort on
+    // /chat/completions and point at /responses. Everything else is identical.
+    if (usesResponsesApi(conversation?.settings?.model)) {
+      return yield* responsesCompletions(conversation, timeout, stream, controller.signal);
+    }
+
     const model = typeof conversation.settings.model === 'string'
       ? conversation.settings.model
       : conversation.settings.model?.id; // TODO fall back to defaultModel

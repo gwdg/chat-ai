@@ -1665,6 +1665,96 @@ app.post("/chat/completions", async (req, res) => {
   }
 });
 
+// Responses API proxy. External models are sent here instead of
+// /chat/completions: the engine refuses function tools combined with a
+// reasoning effort there and points at this route. The body is already in the
+// Responses shape, so this route only adds the deployment's credentials and
+// streams the answer back.
+app.post("/responses", async (req, res) => {
+  const model = req.body?.model;
+  const inference_id = req.headers["inference-id"];
+  const uid = req.headers["oidc_claim_uid"];
+
+  if (typeof model !== "string" || !model) {
+    return res.status(422).json({ error: "Invalid model provided" });
+  }
+
+  // A sealed envelope carries model and input inside the ciphertext; only the
+  // node can open it, so the proxy routes bytes exactly like the chat route.
+  const sealed = req.body?.e2ee && typeof req.body.e2ee === "object";
+  if (!sealed && req.body?.input === undefined) {
+    return res.status(422).json({ error: "Invalid input provided" });
+  }
+
+  const headers = {
+    "Content-Type": "application/json",
+    "inference-service": model,
+    "inference-portal": serviceName,
+    ...(uid ? { user: uid } : {}),
+    ...(inference_id ? { "inference-id": inference_id } : {}),
+    ...(apiKey || inference_id
+      ? { Authorization: "Bearer " + (apiKey || inference_id) }
+      : {}),
+  };
+
+  // Test mode never calls upstream. The front end reads Responses events, so a
+  // plain answer is sent in that shape and closes like the real stream.
+  if (testMode) {
+    res.setHeader("Content-Type", "text/event-stream");
+    res.setHeader("Cache-Control", "no-cache");
+    res.setHeader("Connection", "keep-alive");
+    res.flushHeaders();
+    const answer =
+      "TEST MODE: I received your request (printed to the backend console). " +
+      "No real model or tool was called.";
+    for (const word of answer.split(" ")) {
+      const event = { type: "response.output_text.delta", delta: word + " " };
+      res.write(`data: ${JSON.stringify(event)}\n\n`);
+    }
+    const done = {
+      type: "response.completed",
+      response: {
+        usage: { input_tokens: 0, output_tokens: 0, total_tokens: 0 },
+      },
+    };
+    res.write(`data: ${JSON.stringify(done)}\n\n`);
+    res.write("data: [DONE]\n\n");
+    res.end();
+    return;
+  }
+
+  const params = { ...req.body };
+  // Fields of the chat route that are not part of a Responses request.
+  delete params.timeout;
+  delete params.feedback;
+
+  const controller = new AbortController();
+  res.on("close", () => controller.abort());
+  try {
+    const upstream = await globalThis.fetch(`${apiEndpoint}/responses`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify(params),
+      signal: controller.signal,
+    });
+    res.status(upstream.status);
+    const contentType = upstream.headers.get("content-type");
+    if (contentType) res.setHeader("Content-Type", contentType);
+    const e2eeStatus = upstream.headers.get("x-saia-e2ee");
+    if (e2eeStatus) res.setHeader("x-saia-e2ee", e2eeStatus);
+    if (upstream.body) {
+      pipeline(Readable.fromWeb(upstream.body), res, () => {});
+    } else {
+      res.end();
+    }
+  } catch (error) {
+    if (controller.signal.aborted) return;
+    console.error("Error in /responses:", error);
+    if (!res.headersSent) res.status(502);
+    res.end("Upstream request failed.");
+  }
+});
+
 // Start Chat AI Backend App
 const server = app.listen(port, () => {
   console.log(`Chat AI Backend listening on port ${port}`);

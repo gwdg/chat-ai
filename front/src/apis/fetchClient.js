@@ -230,32 +230,37 @@ export function createFetchClient({
   timeout = 20000,
   fetchImpl = (...args) => globalThis.fetch(...args),
 }) {
-  const url = `${baseURL.replace(/\/+$/, "")}/chat/completions`;
+  const root = baseURL.replace(/\/+$/, "");
+  const post = async (url, params, signal) => {
+    const response = await request(
+      fetchImpl,
+      url,
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Accept: params?.stream ? "text/event-stream" : "application/json",
+          ...authHeaders(),
+        },
+        body: JSON.stringify(params),
+      },
+      timeout,
+      signal
+    );
+    if (params?.stream) return streamChunks(response);
+    const text = await response.text();
+    const type = response.headers.get("content-type") || "";
+    return type.includes("json") ? JSON.parse(text) : text;
+  };
   return {
     chat: {
       completions: {
-        async create(params, { signal } = {}) {
-          const response = await request(
-            fetchImpl,
-            url,
-            {
-              method: "POST",
-              headers: {
-                "Content-Type": "application/json",
-                Accept: params?.stream ? "text/event-stream" : "application/json",
-                ...authHeaders(),
-              },
-              body: JSON.stringify(params),
-            },
-            timeout,
-            signal
-          );
-          if (params?.stream) return streamChunks(response);
-          const text = await response.text();
-          const type = response.headers.get("content-type") || "";
-          return type.includes("json") ? JSON.parse(text) : text;
-        },
+        create: (params, { signal } = {}) =>
+          post(`${root}/chat/completions`, params, signal),
       },
+    },
+    responses: {
+      create: (params, { signal } = {}) => post(`${root}/responses`, params, signal),
     },
   };
 }
