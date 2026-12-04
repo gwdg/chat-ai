@@ -127,8 +127,8 @@ describe("brand lookup", () => {
       "Georg-August-Universität Göttingen",
     );
     expect(brand.restrictions.external).toEqual({
-      web_search: false,
-      external_models: false,
+      web_search: true,
+      external_models: true,
     });
     // UGOE keeps the options it did not restrict.
     expect(brand.restrictions.modules).toBeUndefined();

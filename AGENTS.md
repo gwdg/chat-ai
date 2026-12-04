@@ -39,7 +39,7 @@ front/src/
   test/           setup.js — jsdom + fake-indexeddb setup for Vitest
 back/service.mjs  POST /documents/convert/file, GET /models, GET /user, POST /audio/speech,
                   POST /audio/transcriptions, POST /images/generations, POST /images/edits,
-                  GET/POST/PUT/DELETE /remote-files, /arcana-tools/*, POST /chat/completions
+                  POST /chat/completions
 secrets/          front.json + back.json (gitignored; *.sample committed)
 encryption/       generate-model-keys.mjs + Makefile + keys/ — one X25519 node key pair per model
                   (`*.key` gitignored, `*.pub` published; see encryption/README.md)
@@ -128,9 +128,9 @@ lint in your verification loop until that is fixed, and don't report it as passi
 `src/test/setup.js`). Put tests next to the code as `*.test.js|jsx|ts|tsx`. `back` has no suite
 either (`npm test` is still `exit 1`), only standalone files run with `node --test`: `test-bridge.mjs`
 (the bridge host protocol), `test-bridge-direct.mjs` (a direct agent end to end, with an opt-in live
-leg — `npm run test:bridge` / `test:bridge-direct`), `test-bridge-resources.mjs` (MCP resources),
-`test-remote-files.mjs` and `test-feedback.mjs` (`npm run test:feedback`, the `/feedback` relay
-end to end against a dummy receiver). `.github/` contains only issue templates, so there is no
+leg — `npm run test:bridge` / `test:bridge-direct`), `test-bridge-resources.mjs` (MCP resources)
+and `test-feedback.mjs` (`npm run test:feedback`, the `/feedback` relay end to end against a dummy
+receiver). `.github/` contains only issue templates, so there is no
 CI. A passing build or unit test is not evidence that the full UI works; exercise changes in a
 browser when behaviour matters. **Include tests with new features:** add at least one focused
 `*.test.js|jsx|ts|tsx` covering the new behavior, plus regression coverage for bugs you fix.
@@ -260,14 +260,14 @@ into the nested shape the UI uses. Raw table access (`db.messages`, `db.content_
 
 ### 4.3 Dexie migrations
 
-`db/index.ts` is at **version 19**. A new *indexed* field needs a new `this.version(n).stores({...})`
+`db/index.ts` is at **version 20**. A new *indexed* field needs a new `this.version(n).stores({...})`
 block plus an `.upgrade()` that backfills existing rows — this is how `folderId` (v3),
 `hasFirstPrompt` (v4), `lastOpenedAt` (v5), the workspace tables (v6-v8),
 `workspace_file_references` (v9), the default Arcana filesystem source (v10), the default
 browser source with the shared browser tree (v11), the `arcana_v2` → `arcana_tools` tool-toggle
 rename (v15), the per-workspace browser tree (v16), the `tools.browser_storage` default flip
-(v17), the encrypted-sync bookkeeping tables (v18), and the workspace-tree duplicate collapse
-(v19) were added. A field that is only stored and never
+(v17), the encrypted-sync bookkeeping tables (v18), the workspace-tree duplicate collapse
+(v19), and the removal of the retired Arcana drives and their mounts (v20) were added. A field that is only stored and never
 queried needs **no** version bump; Dexie keeps unindexed properties on the row as-is. A version
 bump and `.upgrade()` are still appropriate when existing rows need a backfill. Never edit an
 existing version block: users have live databases.
@@ -344,17 +344,17 @@ header and the OIDC proxy authenticates the user, as before. When it is set, `ap
 adds `Authorization: Bearer <key>` to the chat client (`fetchClient.js`), the SDK path in
 `openaiClient.js`, the direct `fetch` calls (`getModelsData`, `getUserData`, `processFile`,
 `generateAudio`), and the browser agent's model calls and tool requests (`agentApiKey` /
-`agentRequestHeaders` in `apis/agentEndpoints.ts`, used by `agent/runAgent.ts`,
-`agent/arcanaTools.ts` and the agent tools). That is only for endpoints without the OIDC proxy, e.g.
+`agentRequestHeaders` in `apis/agentEndpoints.ts`, used by `agent/runAgent.ts` and the agent
+tools). That is only for endpoints without the OIDC proxy, e.g.
 a SAIA engine's `/public/v1`; the key ships inside the bundle. Without a key the agent still sends
 its `set-by-backend` placeholder, which `back` ignores but a direct endpoint rejects with
 `Invalid API key` (it checks for a 32-character token). `getUserData` returns `null` when
 `userDataPath` is unset instead of calling an undefined URL. `secrets/front-local-conf.json` is the
 config for the local stack in `saia/saia-engine/local-testing`; run
 `CONFIG_LOCATION=../secrets/front-local-conf.json npm run dev` from `front/` to use it. Direct mode
-has no `/bridge/*`, no MCP gateway and no Arcana Tools: those routes exist only in `back`. The agent
-bridge is the exception: a service-managed agent uses the agent service under `/agents/<id>/bridge`
-(§4.27).
+has no `/bridge/*` and no MCP gateway: those routes exist only in `back`. Arcana Tools go through the
+deployment's MCP hop (§4.31/§4.36), not `back`. The agent bridge is the exception: a
+service-managed agent uses the agent service under `/agents/<id>/bridge` (§4.27).
 
 `fakeAuthHeaders` maps to `VITE_FAKE_AUTH_HEADERS` (a JSON string) and is merged into every
 `authHeaders()` result; the SDK path passes the same object as `defaultHeaders` with
@@ -928,32 +928,31 @@ so a deployment behind a login gateway answered 401 on every load and installabi
 `pwaManifest.js#manifestLink()` re-applies the attribute to a link it creates or a brand rewrites;
 keep both in step, and exempt the file in a gateway that authenticates by header rather than cookie.
 
-### 4.22 Arcana Tools and remote files are proxy-backed by saia-rag-web
+### 4.22 The legacy Arcana REST proxy is gone; the gateway `arcana` field is not
 
-The GWDG tool `arcana_tools` and the agent's `arcana_*` tools call the back service's `/arcana-tools/*`
-routes, which proxy the saia-rag-web Arcana API at `remoteFilesEndpoint` (default
-`http://localhost:8000/arcanas/api/v1`). The tool was previously called `arcana_v2`, and that name is
-still an external contract in two places: the gateway's tool type is emitted as `arcana_v2`, and the
-old `/arcana-v2/*` routes are aliased to `/arcana-tools/*`. Front-end settings accept
-`arcana_v2`/`remote_file_access` as legacy keys. The alias must be a path-less `app.use`
-middleware: Express restores `req.url` when a mounted path is trimmed, which undoes a rewrite done
-inside `app.use("/arcana-v2", …)`. They cover creating and listing Arcanas and files,
-reading/uploading/replacing/deleting files, starting/checking/deleting indexes, and
-listing/adding/removing members.
-The user identity is read from the incoming `x-auth-claim-uid` header (falling back to
-`x-consumer-custom-id`, `oidc_claim_uid`, then `inference-id`) and forwarded as `x-auth-claim-uid`.
-**`/arcana-tools/*` exists only in `back`.** `agent/arcanaTools.ts` builds it from
-`agentEndpoint()`, which is `backendPath`; a deployment pointed straight at a SAIA engine (the
-`saia-engine` local stack) has no such route and answers `404 {"detail":"Not Found"}`. An
-`arcana-filesystem` source row from an older workspace then showed "Not Found" on the row, which named
-neither the cause nor what to use instead, so a bare 404 is reported as "Arcana Tools is not available
-on this deployment … use the Arcanas drive (saia-rag) instead". Only a bare `Not Found` is rewritten;
-a specific detail such as `Arcana 'notes' not found` still reaches the caller.
+`back` no longer serves `/remote-files` or `/arcana-tools/*` (or the older `/arcana-v2/*` alias),
+and `front/src/agent/arcanaTools.ts`, the legacy agent `arcana_*` tools in `agent/tools.ts`, and
+the `arcana` / `arcana-filesystem` workspace providers are removed. Those routes proxied the old
+saia-rag-web REST API under `/v1/arcanas/api/v1`; that service is being retired, and the routes are
+gone from this repository rather than kept behind a flag. `back.json` therefore has no
+`remoteFilesEndpoint` / `remoteFilesArcana` keys, and `back/` no longer ships the dummy RAG server or
+its smoke test. A workspace source row of either retired kind is deleted with its mounts by the
+Dexie v20 upgrade (db/index.ts); `providers/index.ts` throws `UNSUPPORTED` for any unknown kind
+instead of falling through to MCP.
 
-The legacy `/remote-files` routes use the same backend but store generic files in the dedicated
-Arcana `remoteFilesArcana` (default `remote-files`), which is created on first write. Remote paths
-are encoded into flat Arcana filenames (`rf_` + base64url), so the same path lists, reads, writes
-and deletes through the saia-rag-web file endpoints.
+This is separate from the **server-side gateway path**, which stays: `settings.tools.arcana` plus
+`settings.arcana.id` is sent as the `arcana` field in `/chat/completions`
+(`agent/gateway.ts`), and the gateway runs the retrieval. The request must also carry
+`enable_tools: true` — the gateway ignores `arcana` without it — so `addGatewayFields` sets it when
+it adds the field and `chatCompletions.jsx` does the same on the plain path. `back/service.mjs`
+keeps the browser agent's function tools when both `enable_tools` and `arcana` are present (the
+`enable_tools` branch otherwise keeps only server-side tool types). The app's current **Arcana
+Tools** use `settings.arcana_shares` → `agent/arcanaChatTools.ts` over saia-rag MCP (§4.36); they
+never used the removed REST proxy.
+
+The `arcana_v2` / `remote_file_access` → `arcana_tools` toggle rename remains in the settings
+migrations (`db/index.ts`, `conversationUtils.js`); the toggle now only reveals the Arcana Tools
+list, because no agent tool is keyed on it any more.
 
 ### 4.23 Memories can be grouped; conversations choose a group
 
@@ -1047,10 +1046,10 @@ The SOURCES rail (`components/Workspace/WorkspaceSourcesPanel.tsx`, `data-guide=
 is the "My Computer" of the workspace and is a **picker only**: three drive cards — **Your Device**
 (the workspace's `local` sources, i.e. folders picked through `pickDirectory`, plus git clones, which
 are local sources too), **Chats** (counted from `useConversationList`) and **Arcanas** (the
-`arcana-filesystem` source, falling back to `arcana`). Each card is a big row with an icon tile, a
-count subtitle and, when the provider reports one, the old usage line ("3.2 MB of 5 GB used") and
-progress bar — aggregated across local providers for Your Device, the browser-storage quota ("shared
-with this app") for Chats, the Arcana provider's for Arcanas — plus the "Add folder from this device"
+`saia-rag` source, the document drive that replaced the retired Arcana filesystem). Each card is a
+big row with an icon tile, a count subtitle and, when the provider reports one, the old usage line
+("3.2 MB of 5 GB used") and progress bar — aggregated across local providers for Your Device and
+the browser-storage quota ("shared with this app") for Chats — plus the "Add folder from this device"
 row. A card whose sources include one with `status` `error` or `needs-permission` carries a red
 circled exclamation (`AlertCircle`, `data-guide="workspace-source-broken"`) whose tooltip names the
 source and repeats its stored `error`, because a failed provider cannot be browsed even though the
@@ -1096,8 +1095,8 @@ file in place through `components/Workspace/WorkspacePreviewTab.jsx` (name, mime
 close) instead of docking a page-level panel; closing it returns to the root tab. Phones keep the
 full-screen `DocumentPanel/FilePreviewPanel`, since the cards stack there.
 
-`workspace/addSelectionToWorkspace.ts` is what Add to Workspace runs: a folder from `local`,
-`arcana` or `arcana-filesystem` becomes a **mount** at `/<name>` (never a copy, so it stays live;
+`workspace/addSelectionToWorkspace.ts` is what Add to Workspace runs: a folder from `local`, `mcp`,
+`saia-fs` or `saia-rag` becomes a **mount** at `/<name>` (never a copy, so it stays live;
 collisions get " (2)", " (3)", …), a chat **root** calls `attachWorkspaceChat`, which is what writes
 the `workspace_chats` link — calling only `ensureChatStorageSource` there would let
 `syncChatStorageSources` delete the folder on the next reconcile — and every **file**, plus anything
@@ -1116,15 +1115,17 @@ another workspace's, so deleting a workspace removes its own tree (files still r
 stay) and leaves other workspaces untouched. Removing a browser source keeps the files because the
 workspace root still shows the same tree.
 
-Every source kind is a `FileProvider` (`workspace/providers/`) built from its `WorkspaceSourceRow`:
-Every new workspace automatically gets a `browser` source and, unless the Arcanas module is off, an
-`arcana-filesystem` source; Dexie v10/v11 backfill them into existing workspaces.
+Every source kind is a `FileProvider` (`workspace/providers/`) built from its `WorkspaceSourceRow`.
+Every new workspace automatically gets a `browser` source; the `saia-rag` and `saia-fs` drives are
+provisioned by `WorkspaceStorageManager` once their health probes answer. Dexie v10/v11 backfilled
+the old Arcana sources into existing workspaces, and v20 removed them with their mounts.
 
 browser = the workspace's own IndexedDB tree in `workspace_nodes` / `workspace_blobs`, local = a
-`FileSystemDirectoryHandle` in `workspace_handles`, arcana = one Arcana Tools collection through
-`agent/arcanaTools.ts`, arcana-filesystem = every Arcana as a folder with its files, mcp = file tools exposed
-by a configured local MCP server (the option only appears when `tools.mcp` is on and a local URL is
-configured), agent = a read-only view of a local agent's OpenCode project filesystem. A local agent
+`FileSystemDirectoryHandle` in `workspace_handles`, chat = the chat's own OPFS tree, mcp = file tools
+exposed by a configured local MCP server (the option only appears when `tools.mcp` is on and a local
+URL is configured), saia-fs = the account folder through the MCP hop, saia-rag = the document
+collections through the MCP hop, agent = a read-only view of a local agent's OpenCode project
+filesystem. A local agent
 attached to a workspace gets one deterministic `agent` source per workspace through
 `syncAgentFilesSources()`; the workspace page calls it on show and whenever the agent list or its
 links change. It reads the `workspace_agents` links itself, so a live query that still holds its
@@ -1269,8 +1270,7 @@ provider (`stat`, then the first page of `list`) and the root listing shows a lo
 mount at the same path, so the mount would be shadowed and silently invisible. A mounted folder is
 therefore not offered as the parent either. Switching the source resets the source folder to `/`
 because a path only exists inside its own source; the chosen parent is kept. A source that cannot be
-listed shows the reason under its panel, and `arcanaTools.ts` reduces an upstream
-`{"detail": "Not Found"}` error body to its message instead of printing the JSON. `workspace_chats` is the
+listed shows the reason under its panel. `workspace_chats` is the
 many-to-many chat link: a chat can be attached to any number of workspaces, shown under the
 workspace in the sidebar and in the workspace's Chats panel, and toggled from the `Workspace` icon
 left of the Local tools icon in the prompt box. The `+` on a workspace row in the sidebar and the
@@ -1356,9 +1356,8 @@ being merged or auto-renamed. A drop inside one source runs at once; a cross-sou
 display-only parents of a nested mount and every read-only row are neither draggable nor a drop
 target, and the workspace root provider is resolved from the node for both drag source and drop
 target. `workspace/transfer.ts` streams the copy, verifies SHA-256, then deletes the source for a
-move, and journals progress in `workspace_transfers`. Arcana quota is read through the
-`/arcana-tools/arcanas/:name/quota` proxy; local and MCP quota is shown as `—` because browsers cannot
-read disk free space.
+move, and journals progress in `workspace_transfers`. Local and MCP quota is shown as `—` because
+browsers cannot read disk free space; saia-rag reports no quota either.
 
 The same tree accepts a drag that carries `Files`, which comes from the computer rather than from the
 tree: that is an upload, not a move. It writes into the folder row (or the list background, meaning
@@ -2847,8 +2846,8 @@ repository does not contain their source.
 kind `saia-rag` (`front/src/workspace/providers/saiaRag.ts`). It replaces the `arcana-filesystem`
 drive card directly: `createWorkspace` adds only the `browser` source, and
 `WorkspaceStorageManager` provisions the `saia-rag` row through `ensureSaiaRagSource` once
-`useSaiaRagAccess` says `available`. Existing workspaces keep an `arcana-filesystem` row and its
-mounts, so `ensureArcanaFilesystemSource` stays but is no longer called by `createWorkspace`.
+`useSaiaRagAccess` says `available`. The Dexie v20 upgrade removed the old `arcana-filesystem` rows
+and their mounts together with `ensureArcanaFilesystemSource`.
 
 **Availability is a probe, not a model row.** Like `saia-fs`, the service is not a chat model.
 `apis/saiaRag.js#isSaiaRagAvailable` calls `GET <base>/health` and accepts only HTTP 200 with
@@ -3094,10 +3093,9 @@ after it (`get_file` with `filename@N-N+1` for a converted document, the stored 
 file, `search_chunks` to find the page when none is given) and records it through `getDocuments()`,
 which `runAgent` returns as `TurnUpdate.documents`; `sendMessage` appends the app-written
 `[[ARCANA_DOCUMENT:<base64>]]` markers to the answer and `ArcanaDocumentCard` renders them as a
-Sources section. A rejected or binary file answer produces no card. **Arcana Tools also registers a
-`list_arcanas`** (`agent/tools.ts`, backed by the legacy `/arcana-tools/arcanas`): the chat-scoped
-tool replaces it whenever the chat has bindings, because two tools with the same name break the
-request. The MCP client is opened lazily on the first call, shared by the tools of one turn, closed
+Sources section. A rejected or binary file answer produces no card. `createArcanaChatTools` is the
+only provider of `list_arcanas`; the legacy tool of that name went with the REST proxy
+(§4.22). The MCP client is opened lazily on the first call, shared by the tools of one turn, closed
 in `runAgent`'s `finally`, and reconnected once when `isStaleMcpSessionError` matches (same repair as
 the workspace provider). The tools are registered only when `modelSupportsTools`, `isArcanasEnabled()`
 **and** `storageAccessEnabled` (they are data access, like the workspace tools); `runAgent` also

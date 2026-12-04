@@ -17,8 +17,6 @@ export type WorkspaceSelection = {
   sourceKind:
     | "local"
     | "chat"
-    | "arcana-filesystem"
-    | "arcana"
     | "mcp"
     | "saia-fs"
     | "saia-rag";
@@ -157,8 +155,6 @@ export async function addSelectionToWorkspace(
       } else if (
         entry.kind === "dir" &&
         (entry.sourceKind === "local" ||
-          entry.sourceKind === "arcana-filesystem" ||
-          entry.sourceKind === "arcana" ||
           entry.sourceKind === "mcp" ||
           // The SAIA filesystem belongs to the account, not to the workspace, so
           // it is mounted live like an Arcana folder rather than copied.

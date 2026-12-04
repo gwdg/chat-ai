@@ -45,8 +45,6 @@ export type SourcesSelection = {
   sourceKind:
     | "local"
     | "chat"
-    | "arcana-filesystem"
-    | "arcana"
     | "mcp"
     | "saia-fs"
     | "saia-rag";
@@ -188,10 +186,9 @@ export function useSourceQuotas(sources: WorkspaceSourceRow[]) {
     () => sources.filter((source) => source.kind === "mcp"),
     [sources],
   );
-  // Where the Arcana filesystem card used to be, the workspace now shows the
-  // saia-rag collections. An existing workspace may still carry an
-  // `arcana-filesystem` row (and its mounts) from before the switch; the row is
-  // left alone, but the rail no longer offers a second document drive.
+  // Where the Arcana filesystem card used to be, the workspace shows the
+  // saia-rag collections. The legacy Arcana rows are removed by the v20
+  // upgrade, so the rail has exactly one document drive.
   const ragSources = useMemo(
     () => sources.filter((source) => source.kind === "saia-rag"),
     [sources],
@@ -1109,9 +1106,6 @@ export default function WorkspaceSourceBrowser({
       switch (source?.kind) {
         case "local":
           return t("workspace.storage_badge_device");
-        case "arcana":
-        case "arcana-filesystem":
-          return t("workspace.storage_badge_arcana");
         case "mcp":
           return t("workspace.storage_badge_mcp");
         case "saia-fs":

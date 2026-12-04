@@ -384,6 +384,12 @@ export class AppDB extends Dexie {
     // it and drop the extra blobs. New duplicates are prevented by
     // `applyWorkspaceBundle`.
     this.version(19).stores({}).upgrade(collapseDuplicateWorkspaceNodesUpgrade);
+
+    // `back` no longer proxies the legacy Arcana REST API, so the `arcana` and
+    // `arcana-filesystem` drives cannot be read. Their files lived in the old
+    // service, never in this database; only the source rows and their mounts are
+    // left over, and a source without a provider would break the workspace page.
+    this.version(20).stores({}).upgrade(removeLegacyArcanaSourcesUpgrade);
   }
 }
 
@@ -485,6 +491,28 @@ export async function collapseDuplicateWorkspaceNodesUpgrade(tx: any) {
     blobs: tx.table('workspace_blobs'),
     refs: tx.table('workspace_file_references'),
   })
+}
+
+/**
+ * The Dexie v20 upgrade: remove the retired Arcana drives and every mount that
+ * pointed at them. `back` no longer serves `/arcana-tools/*` or `/remote-files`,
+ * so a row of either kind has no provider; the old files stayed in the legacy
+ * service and were never copied into this database.
+ */
+export async function removeLegacyArcanaSourcesUpgrade(tx: any) {
+  const sources = tx.table('workspace_sources')
+  const legacy = await sources
+    .where('kind')
+    .anyOf(['arcana', 'arcana-filesystem'])
+    .toArray()
+  if (!legacy.length) return
+  const ids = legacy.map((source: any) => source.id)
+  await sources.bulkDelete(ids)
+  const mounts = tx.table('workspace_mounts')
+  const mountRows = await mounts.where('sourceId').anyOf(ids).toArray()
+  if (mountRows.length) {
+    await mounts.bulkDelete(mountRows.map((mount: any) => mount.id))
+  }
 }
 
 export const db = new AppDB()

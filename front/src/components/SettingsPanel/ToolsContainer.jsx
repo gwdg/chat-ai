@@ -41,7 +41,7 @@ const AGENT_UNAVAILABLE = new Set(
   agentGatewayTools() ? [] : ["arcana"],
 );
 // Agent tools that are off unless switched on: web search (agent/tools.ts), Arcana Tools
-// (agent/arcanaTools.ts), arcana, which the gateway runs (agent/gateway.ts), and MCP servers
+// (agent/arcanaChatTools.ts), arcana, which the gateway runs (agent/gateway.ts), and MCP servers
 // (agent/mcp.ts). Writing files is part of Access storage (agent/storageAccess.ts).
 const AGENT_OPT_IN = new Set([
   "web_search",

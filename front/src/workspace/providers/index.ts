@@ -1,6 +1,4 @@
 import type { WorkspaceSourceRow } from "../../db/dbTypes";
-import { ArcanaProvider } from "./arcana";
-import { ArcanaFilesystemProvider } from "./arcanaFilesystem";
 import { AgentFilesProvider } from "./agent";
 import { BrowserProvider } from "./browser";
 import { ConversationStorageProvider } from "./conversation";
@@ -10,7 +8,7 @@ import { McpProvider } from "./mcp";
 import { ReadOnlyProvider } from "./readOnly";
 import { SaiaFsProvider } from "./saiaFs";
 import { SaiaRagProvider } from "./saiaRag";
-import type { FileProvider } from "./types";
+import { WorkspaceError, type FileProvider } from "./types";
 
 export function createProvider(source: WorkspaceSourceRow): FileProvider {
   let provider: FileProvider;
@@ -40,13 +38,6 @@ export function createProvider(source: WorkspaceSourceRow): FileProvider {
       source.id,
       String((source.config as any)?.agentId ?? ""),
     );
-  } else if (source.kind === "arcana") {
-    provider = new ArcanaProvider(
-      source.id,
-      String((source.config as any)?.remoteWorkspaceId ?? ""),
-    );
-  } else if (source.kind === "arcana-filesystem") {
-    provider = new ArcanaFilesystemProvider(source.id);
   } else if (source.kind === "saia-fs") {
     // The per-user folder on the SAIA filesystem, reached through the
     // deployment's /mcp/saia-fs path (providers/saiaFs.ts).
@@ -55,7 +46,7 @@ export function createProvider(source: WorkspaceSourceRow): FileProvider {
     // The per-user document collections on saia-rag, reached through the
     // deployment's /mcp/saia-rag path (providers/saiaRag.ts).
     provider = new SaiaRagProvider(source.id);
-  } else {
+  } else if (source.kind === "mcp") {
     provider = new McpProvider(
       source.id,
       String((source.config as any)?.endpoint ?? ""),
@@ -63,6 +54,14 @@ export function createProvider(source: WorkspaceSourceRow): FileProvider {
       Array.isArray((source.config as any)?.toolAllowlist)
         ? (source.config as any).toolAllowlist
         : [],
+    );
+  } else {
+    // The legacy Arcana providers were removed with the old REST proxy. Rows
+    // are deleted by the Dexie v20 upgrade (db/index.ts); a record pulled from
+    // an old sync archive is skipped by applyWorkspaceBundle.
+    throw new WorkspaceError(
+      "UNSUPPORTED",
+      `Unsupported workspace source kind: ${source.kind}`,
     );
   }
   return source.readOnly ? new ReadOnlyProvider(provider) : provider;
