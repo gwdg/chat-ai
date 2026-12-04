@@ -77,7 +77,7 @@ describe("Arcana chat tools", () => {
     ]);
   });
 
-  it("lists the collections with the descriptions stored on the service", async () => {
+  it("lists each collection with its owner and full description", async () => {
     // The description belongs to the collection, so `list_collections` is what
     // the model has to see — including for a collection whose chat-local copy
     // is stale.
@@ -108,11 +108,15 @@ describe("Arcana chat tools", () => {
       name: "list_collections",
       arguments: {},
     });
+    expect(result.content[0].text).toContain("Arcana: alice/papers");
+    expect(result.content[0].text).toContain("Owner: alice");
     expect(result.content[0].text).toContain(
-      "- alice/papers: Peer-reviewed papers on retrieval",
+      "Description: Peer-reviewed papers on retrieval",
     );
+    expect(result.content[0].text).toContain("Arcana: bob/notes");
+    expect(result.content[0].text).toContain("Owner: bob");
     expect(result.content[0].text).toContain(
-      "- bob/notes: Meeting minutes and decisions",
+      "Description: Meeting minutes and decisions",
     );
   });
 
@@ -183,7 +187,7 @@ describe("Arcana chat tools", () => {
     ]);
     const result = await toolNamed(tools, "list_arcanas").execute("id", {});
     expect(result.content[0].text).toContain(
-      "- alice/papers: Peer-reviewed papers",
+      "Description: Peer-reviewed papers",
     );
   });
 
@@ -191,14 +195,14 @@ describe("Arcana chat tools", () => {
     mocks.callTool.mockRejectedValue(new Error("unreachable"));
     const { tools } = createArcanaChatTools([{ ...ref, description: "Local" }]);
     const result = await toolNamed(tools, "list_arcanas").execute("id", {});
-    expect(result.content[0].text).toContain("- alice/papers: Local");
+    expect(result.content[0].text).toContain("Description: Local");
   });
 
   it("marks a binding without a description", async () => {
     mocks.callTool.mockResolvedValue(answer(JSON.stringify({ collections: [] })));
     const { tools } = createArcanaChatTools([ref]);
     const result = await toolNamed(tools, "list_arcanas").execute("id", {});
-    expect(result.content[0].text).toContain("- alice/papers: (no description)");
+    expect(result.content[0].text).toContain("Description: (none)");
   });
 
   it("connects lazily, on the first call", async () => {
