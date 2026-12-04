@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { chatCompletions } from "../chatCompletions";
+import { chatCompletions, dropToolsForReasoning } from "../chatCompletions";
 import { createBackendClient } from "../openaiClient";
 
 vi.mock("../openaiClient", () => ({
@@ -86,5 +86,55 @@ describe("chatCompletions request shaping", () => {
       answer: "Hi",
       usage: { total_tokens: 11 },
     });
+  });
+
+  it("silently drops tools for an external model with reasoning on", async () => {
+    const iterator = chatCompletions(
+      conversation({
+        model: { id: "openai-gpt6-astra", name: "OpenAI GPT-6 Astra (External)" },
+        reasoning_effort: 2,
+        function_tools: [{ type: "function", function: { name: "look" } }],
+        tool_choice: "auto",
+      }),
+      5000,
+      false,
+    );
+    await iterator.next();
+
+    const params = create.mock.calls[0][0];
+    expect(params.reasoning_effort).toBe("high");
+    expect(params.tools).toBeUndefined();
+    expect(params.tool_choice).toBeUndefined();
+  });
+
+  it("keeps tools when the external model's level is none", async () => {
+    const iterator = chatCompletions(
+      conversation({
+        model: { id: "openai-gpt5.2", name: "OpenAI GPT-5.2 (External)" },
+        reasoning_effort: 0,
+        function_tools: [{ type: "function", function: { name: "look" } }],
+        tool_choice: "auto",
+      }),
+      5000,
+      false,
+    );
+    await iterator.next();
+
+    const params = create.mock.calls[0][0];
+    expect(params.reasoning_effort).toBe("none");
+    expect(params.tools).toHaveLength(1);
+    expect(params.tool_choice).toBe("auto");
+  });
+});
+
+describe("dropToolsForReasoning", () => {
+  const external = { id: "openai-gpt6-astra", name: "OpenAI GPT-6 Astra (External)" };
+
+  it("drops tools only for an external model with a real reasoning level", () => {
+    expect(dropToolsForReasoning(external, { reasoning_effort: 2 })).toBe(true);
+    expect(dropToolsForReasoning({ id: "openai-gpt6-astra" }, { reasoning_effort: 1 })).toBe(true);
+    expect(dropToolsForReasoning(external, { reasoning_effort: 0 })).toBe(true);
+    expect(dropToolsForReasoning({ id: "openai-gpt5.2" }, { reasoning_effort: 0 })).toBe(false);
+    expect(dropToolsForReasoning({ id: "qwen3.5-122b-a10b" }, { reasoning_effort: 2 })).toBe(false);
   });
 });
