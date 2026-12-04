@@ -492,9 +492,9 @@ export default {
       step2: "Choose Manage Workspace to manage the files behind this switch. One attached workspace opens its editor — the same dialog as Create workspace, with its storage locations, its name, icon and colour, and Apply Changes. With several, the menu turns into the list of attached workspaces: pick one to open that workspace's editor, or use the back arrow to return to these settings.",
     },
     workspace_saia_fs: {
-      title: "Your SAIA files in a workspace",
+      title: "Your SAIA-FS storage in a workspace",
       step1: "Start a new workspace with Create workspace. Its Sources rail is where a workspace gets its files.",
-      step2: "SAIA Files is your account folder. It is listed only while this deployment's saia-fs service answers its health check; open it to pick a folder and add it to the workspace.",
+      step2: "SAIA-FS is your cloud HPC storage. It is listed only while this deployment's saia-fs service answers its health check; open it to pick a folder and add it to the workspace.",
     },
     workspace_edit_storage: {
       title: "Manage a workspace",
@@ -525,7 +525,7 @@ export default {
     workspace_upload: {
       title: "Upload files into a workspace",
       step1: "Open a workspace, pick the Files tab on the right and choose Add file; the browser asks for a file from this computer.",
-      step2: "The uploaded file appears in the folder you are viewing.",
+      step2: "The uploaded file appears in the folder you are viewing. You can also drag files from your computer onto a folder row or onto the list to upload them there.",
     },
     workspace_edit_file: {
       title: "Edit a file in a workspace",
@@ -559,6 +559,15 @@ export default {
       step2: "Click a row, then Shift-click another to select the range; Ctrl/Cmd-click toggles single rows.",
       step3:
         "With the selection made, the toolbar above the list offers Rename, Download and Delete — and Detach for a mounted folder. Delete asks to confirm first.",
+    },
+    workspace_saia_rag: {
+      title: "Use your SAIA RAG collections",
+      step1:
+        "Your document collections live in the SAIA RAG drive of the Sources rail.",
+      step2:
+        "A collection appears as a folder; open one to browse its files and add it to the workspace.",
+      step3:
+        "Create a collection here. Its owner can appoint editors and share it with people and groups.",
     },
     arcana_filesystem: {
       title: "Use an Arcana filesystem",
@@ -695,10 +704,14 @@ export default {
     },
     arcana: {
       title: "Use Arcana for RAG",
-      step1: "Open GWDG Tools in the prompt box.",
-      step2: "Open Arcana and switch it on.",
+      step1: "Open GWDG Tools from the prompt box.",
+      step2: "Enable tools.",
       step3:
-        "Enter your Arcana ID. Use the help link to create a collection if you do not have one.",
+        "Select Arcana Tools. The separate Arcana row is legacy: it sends one collection id with the request.",
+      step4:
+        "Add each collection the chat should read: the owner in the first field, the Arcana name in the second (e.g. alice and papers). What a collection is for is edited on its own page, and the agent lists the collections with list_arcanas to pick the matching one.",
+      step5:
+        "Ask your question and name a tag (e.g. “search only the files tagged finance”). The agent passes the tag to the service, so searches and file lists cover only the files carrying it. Leave tags out to use the whole collection.",
     },
     web_search: {
       title: "Use Web Search",
@@ -736,6 +749,28 @@ export default {
       step1: "Open GWDG Tools in the prompt box.",
       step2:
         "Switch on Arcana Tools so the assistant can inspect Arcana collections, manage their files and indexes, and handle sharing.",
+    },
+    arcana_manager: {
+      title: "Manage your Arcanas",
+      step1:
+        "The Arcanas section lists the document collections you own or that were shared with you. Files are stored on the server and indexed there. You can upload any file; PDFs, Word, PowerPoint, Excel, HTML, Markdown and images are converted through the docling service first, so they become searchable too. A format docling cannot read is marked failed on its row, with the reason.",
+      step2:
+        "Create a collection with the + button. You become its owner and can share it later.",
+      step3:
+        "Click a collection to open its page: upload files, edit per-file tags, start indexing, search inside it and share it. The tag chips above the file list filter it; click one or several tags to show only the files carrying all of them, and the same filter narrows a search in the Search tab. The Arcana chat beside it can inspect the collection, answer questions from its files and — after asking you first — upload, write, delete, index and tag. That chat is not saved to your chat list.",
+      step4:
+        "Next to a file's download button, Edit Markdown opens the indexed text in the right-hand panel. Saving keeps the uploaded file — a PDF or Word document is not replaced — and rebuilds its index entries, so search returns the new text instead of the old one.",
+    },
+    arcana_share: {
+      title: "Share an Arcana",
+      step1:
+        "Open an Arcana that you own. Collections shared with you show who shared them and your role under the name in the sidebar.",
+      step2:
+        "The Share tab lists everyone who can open this Arcana, with their role.",
+      step3:
+        "Owners add a person by username or e-mail address and choose Can edit or Read only. Only the owner can add or remove people.",
+      step4:
+        "Turn on Publicly readable so every signed-in SAIA user can read and search this Arcana. Only then does the chat link appear: it opens a new chat whose Arcana Tools already search and read this Arcana. GWDG Tools → Arcana Tools lists the collections that chat is wired to, so you can check or remove the connection there.",
     },
     diagram_renderers: {
       title: "Render diagrams from code blocks",
@@ -1135,10 +1170,12 @@ export default {
       title: "Answer questions from your own documents",
       description: "Use Arcana (RAG) to answer from a document collection you control.",
       step1: "Open GWDG Tools from the prompt box.",
-      step2: "Open Arcana and switch it on.",
-      step3: "Enter your Arcana ID.",
+      step2: "Enable tools and select Arcana Tools.",
+      step3: "Add a collection: the owner in the first field, its Arcana name in the second.",
       step4: "Ask: “What does our internal policy say about this?”",
       step5: "Ask: “Which document supports this answer?”",
+      step6:
+        "Narrow it down with a tag: “Search only the files tagged finance and tell me the budget.” The agent passes the tag to the service instead of searching the whole collection.",
     },
     organize_topics: {
       title: "Organize chats by project",
@@ -1329,6 +1366,9 @@ export default {
     label_audio_generation: "Audio Generation",
     label_arcana_tools: "Arcana Tools",
     label_arcana: "Arcana",
+    arcana_legacy_badge: "Legacy",
+    arcana_legacy_notice:
+      "Legacy: this row sends a single collection id with the request and lets the server run the retrieval. The chat's collections and the tools that read them now live under Arcana Tools.",
     label_mcp_server: "MCP Server",
     label_write_access: "Allow write",
     label_browser_storage: "Browser storage",
@@ -1342,6 +1382,16 @@ export default {
     model_no_tools_warning:
       "This model does not support tools. The chat runs without file access, web search, or MCP tools.",
     placeholder_arcana_id: "Arcana id",
+    arcana_in_use: "Arcanas this chat uses",
+    arcana_in_use_tool: "Arcana tool",
+    arcana_in_use_readonly: "Read-only tools",
+    arcana_in_use_remove: "Remove {{name}}",
+    arcana_add_title: "Add an Arcana",
+    arcana_add_owner_placeholder: "owner, e.g. alice",
+    arcana_add_name_placeholder: "arcana, e.g. papers",
+    arcana_add_button: "Add",
+    arcana_invalid_ref: "Enter the owner and the Arcana name, e.g. alice and papers.",
+    arcana_already_added: "This Arcana is already in the chat.",
     placeholder_mcp_url: "http://localhost:3000/mcp",
     placeholder_mcp_auth: "Authorization header (optional)",
     mcp_add: "Add MCP server",
@@ -2281,6 +2331,8 @@ export default {
   model_selector: {
     change_model: "Change model",
     locked: "The model is set by your institution",
+    unavailable:
+      "The configured model is not available from this server. Please contact your administrator.",
     docs_hint_text: "Need help deciding which model fits best?",
     docs_hint_link: "Read the model overview.",
     scope_filter: "Filter models",
@@ -2420,6 +2472,188 @@ export default {
   document_panel: {
     resize: "Resize preview",
     back_to_chat: "Back",
+  },
+  arcanas: {
+    section_title: "Arcanas",
+    tooltip:
+      "Arcanas are your document collections in SAIA. Open one to upload files, edit per-file tags, start indexing and search its contents. Files are stored and indexed on the server, not in this chat.",
+    add: "New Arcana",
+    add_empty: "Create your first Arcana",
+    loading: "Loading Arcanas…",
+    unavailable: "Not connected to the Arcana service.",
+    retry: "Retry",
+    reload: "Reload",
+    options: "Arcana options",
+    open_files: "Files and search",
+    add_files: "Add files",
+    search: "Search",
+    delete: "Delete Arcana",
+    delete_confirm:
+      "Delete the Arcana “{{name}}” and every file in it? This cannot be undone.",
+    delete_confirm_yes: "Delete Arcana",
+    deleted: "Deleted Arcana “{{name}}”.",
+    shared_by: "shared by {{owner}} · {{role}}",
+    role_owner: "Owner",
+    role_editor: "Can edit",
+    role_reader: "Read only",
+    create_title: "New Arcana",
+    create_hint:
+      "An Arcana is a document collection in SAIA. You can add files and tags after creating it.",
+    name_label: "Name",
+    name_placeholder: "e.g. lecture-notes",
+    description_label: "Description for the agent",
+    description_hint:
+      "Stored with the collection. A chat's Arcana tools show it to the agent, so it can pick the right collection.",
+    description_placeholder:
+      "What is this collection for? e.g. Peer-reviewed papers on retrieval.",
+    description_empty:
+      "No description yet. The agent sees it when it chooses between collections.",
+    description_edit: "Edit description",
+    description_saved: "Description saved.",
+    create: "Create",
+    creating: "Creating…",
+    created: "Created Arcana “{{name}}”.",
+    tab_files: "Files",
+    tab_search: "Search",
+    refresh: "Refresh",
+    index: "Index files",
+    indexing: "Indexing…",
+    index_started:
+      "Indexing started. This dialog updates as files are processed.",
+    index_done: "Indexing finished.",
+    index_still_running:
+      "Still indexing. Large documents take longer; the file list keeps updating while this dialog is open.",
+    index_done_failed:
+      "Indexing finished, but {{count}} file(s) could not be indexed. The file's status shows the reason.",
+    index_done_failed_one: "“{{name}}” could not be indexed: {{reason}}",
+    upload: "Upload",
+    uploading: "Uploading {{sent}}/{{total}}",
+    uploading_progress: "Uploading {{sent}}/{{total}} · {{percent}} %",
+    uploading_name: "Uploading {{name}}",
+    upload_done: "Stored {{count}} file(s).",
+    read_only_hint:
+      "You have read-only access to this Arcana, so files cannot be changed.",
+    pending_hint:
+      "{{count}} stored file(s) are not indexed yet. Use “Index files” to convert and index them; PDFs, Office documents and images go through the docling service first.",
+    filter_by_tag: "Filter by this tag",
+    remove_filter_tag: "Remove this tag filter",
+    clear_filter: "Clear",
+    filter_active: "{{shown}} of {{total}} file(s) match the selected tags.",
+    loading_files: "Loading files…",
+    no_files: "No files yet. Upload a file to get started.",
+    no_tagged_files: "No file carries the selected tags.",
+    chunks: "{{count}} chunks",
+    edit_tags: "Edit tags",
+    download: "Download",
+    download_markdown: "Download indexed Markdown",
+    edit_markdown: "Edit Markdown",
+    markdown_close: "Close the editor",
+    markdown_editor_label: "Markdown of {{name}}",
+    markdown_loading: "Loading Markdown…",
+    markdown_save: "Save and reindex",
+    markdown_saved: "Saved {{name}} and reindexed it.",
+    markdown_index_failed:
+      "Saved {{name}}, but rebuilding its index failed: {{reason}}",
+    markdown_empty: "The Markdown is empty; nothing was saved.",
+    markdown_reindex_hint:
+      "Saving keeps the stored file, replaces the Markdown the index reads and rebuilds its entries, so search stops returning the old text.",
+    remove_file: "Remove file",
+    tags_placeholder: "tag-one, tag-two",
+    save_tags: "Save tags",
+    remove_confirm:
+      "Remove “{{name}}” from this Arcana? Its stored bytes and index entries are deleted.",
+    remove: "Remove",
+    file_removed: "Removed “{{name}}”.",
+    status_stored: "Not indexed",
+    status_indexed: "Indexed",
+    status_failed: "Failed",
+    index_current: "Index up to date",
+    index_pending: "Not indexed yet",
+    index_partial: "Partially indexed",
+    index_unknown: "Index status unknown",
+    search_placeholder: "Search this Arcana",
+    mode_previews: "Document previews",
+    mode_documents: "Document list",
+    mode_chunks: "Text chunks",
+    result_count: "{{count}} results",
+    no_results: "No matching documents.",
+    search_hint: "Type a query to search inside this Arcana.",
+    result: "Result",
+    tab_share: "Share",
+    share_public_title: "Publicly readable",
+    share_public_hint:
+      "Every signed-in SAIA user can read and search this Arcana. The chat link below needs this, because somebody outside the list has no other way in.",
+    share_public_unavailable:
+      "This Arcana service cannot make a collection public, so only the people listed below can open it.",
+    share_public_badge: "Publicly readable",
+    share_public_enabled: "“{{name}}” is now publicly readable.",
+    share_public_disabled: "“{{name}}” is no longer publicly readable.",
+    share_link_title: "Chat link",
+    share_link_hint:
+      "Anyone signed in can use this link to start a chat whose Arcana Tools search and read this Arcana.",
+    share_link_needs_public:
+      "Turn on “Publicly readable” to get a link that works for people who are not in the list below.",
+    share_link_needs_members:
+      "This Arcana service cannot make a collection public, so the link only works for the members listed below.",
+    share_link_copy: "Copy link",
+    share_link_copied: "Copied",
+    share_link_copy_failed: "Could not copy the link.",
+    share_link_open: "Open chat",
+    share_hint:
+      "Everyone in this list can open this Arcana with the role shown. Share it with a username or an e-mail address.",
+    share_owner_only:
+      "This Arcana is shared with you. Only its owner can change who has access.",
+    share_placeholder: "Username or e-mail",
+    share_role: "Role",
+    share_add: "Share",
+    share_loading: "Loading people…",
+    share_empty: "Only you can open this Arcana right now.",
+    share_added: "Shared with {{name}}.",
+    share_removed: "Removed {{name}}.",
+    share_remove: "Remove",
+    share_remove_confirm: "Remove {{name}} from this Arcana?",
+    share_group: "Group",
+    page_kind: "Arcana",
+    page_file_count: "{{count}} file(s)",
+    page_missing_title: "This Arcana is not available",
+    page_missing_body:
+      "It may have been deleted, or the list of your Arcanas could not be loaded.",
+    page_unavailable_body:
+      "The service did not answer. It may still be starting, or this deployment may not offer Arcanas yet — reload to ask again.",
+    page_back_to_chat: "Back to chat",
+    page_editor: "Files and settings",
+    page_editor_show: "Show files and settings",
+    page_editor_hide: "Hide files and settings",
+    page_editor_resize: "Resize the Arcana panel",
+  },
+  arcana_chat: {
+    subtitle:
+      "This chat reads the Arcana through SAIA and proposes changes for you to approve. It is not saved to your chat list.",
+    reset: "New chat",
+    prompt_placeholder: "Ask about this Arcana, upload a file or test a search…",
+    no_model: "No model is selected for this chat.",
+    no_tools:
+      "This chat needs a model that supports tools. Pick one in the chat settings.",
+    error: "The Arcana chat could not answer.",
+    done: "Done.",
+    action_title: "Proposed changes",
+    action_warning:
+      "Nothing has changed yet. The Arcana chat only proposes these edits; accepting them is what writes to the collection.",
+    action_upload: "Store “{{name}}” ({{size}}) in “{{collection}}”",
+    action_write: "Write “{{name}}” ({{size}}) into this Arcana",
+    action_delete:
+      "Delete “{{name}}” from this Arcana and remove its index entries",
+    action_index: "Index every stored file in “{{collection}}”",
+    action_tags: "Set the tags of “{{name}}” to: {{tags}}",
+    action_error: "The change could not be applied: {{reason}}",
+    action_partial: "{{applied}} of {{total}} changes were applied. {{reason}}",
+    sources: "Sources",
+    source_page: "Page {{page}}",
+    source_pages: "Pages {{from}}–{{to}}",
+    source_text: "Text file",
+    source_open: "Open the document at this page",
+    source_markdown_open: "Open the cited pages as Markdown",
+    source_failed: "The document could not be opened: {{reason}}",
   },
   mcp: {
     section_title: "MCP Servers",
@@ -2760,6 +2994,10 @@ export default {
     add_file: "Add file",
     upload_success: "Uploaded {{count}} file(s)",
     upload_not_supported: "This source does not support uploads.",
+    uploading_files: "Uploading files…",
+    uploading_name: "Uploading {{name}}…",
+    uploading_progress: "Uploading {{name}} · {{percent}} %",
+    drop_files_hint: "Drop files to upload them here.",
     create_in: "Create in {{path}}",
     folder_name_placeholder: "Folder name",
     file_name_placeholder: "File name",
@@ -2996,10 +3234,33 @@ export default {
       source_error_detail: "{{name}} could not be opened: {{detail}}",
       device: "Your Device",
       chats: "Browser",
-      arcanas: "Arcanas",
       mcp: "MCP",
-      saia_fs: "SAIA Files",
-      saia_hint: "Your SAIA account folder",
+      saia_fs: "SAIA-FS",
+      saia_hint: "Your cloud HPC storage",
+      rag: "SAIA RAG",
+      rag_hint: "Your document collections",
+      rag_empty: "No collections yet",
+      rag_new_collection: "New collection",
+      rag_new_collection_placeholder: "Collection name",
+      rag_create: "Create",
+      rag_delete_confirm: "Delete collection and all its files",
+      rag_manage_members: "Share / manage access",
+      rag_role_owner: "owner",
+      rag_role_editor: "editor",
+      rag_role_reader: "reader",
+      rag_kind_user: "user",
+      rag_kind_group: "group",
+      rag_members_title: "Access to {{name}}",
+      rag_members_hint:
+        "The owner can appoint editors and share the collection with groups.",
+      rag_members_empty: "Only you have access so far.",
+      rag_add_member: "Add a person or group",
+      rag_member_placeholder: "Username, e-mail or group",
+      rag_member_kind: "Principal",
+      rag_member_role: "Role",
+      rag_add_member_action: "Add",
+      rag_remove_member: "Remove access",
+      rag_members_close: "Close",
       add_to_workspace: "Add to Workspace",
       add_to_workspace_count: "Add to Workspace ({{count}})",
       unmount: "Unmount",
@@ -3051,6 +3312,7 @@ export default {
     storage_badge_mcp: "MCP",
     storage_badge_agent: "agent",
     storage_badge_saia: "SAIA",
+    storage_badge_rag: "RAG",
     add_source: "Add source",
     source_kind: "Source type",
     choose_folder: "Choose folder…",
@@ -3069,6 +3331,7 @@ export default {
     "kind_arcana-filesystem": "Arcana filesystem",
     kind_mcp: "MCP",
     "kind_saia-fs": "SAIA filesystem",
+    "kind_saia-rag": "SAIA document collections",
     local_hint:
       "The browser asks for access to the folder. The folder stays on this device and is never uploaded.",
     local_unsupported: "This browser cannot open local folders.",
@@ -3101,6 +3364,8 @@ export default {
     download: "Download",
     downloading: "Saving files…",
     preview_too_large: "This file is too large to preview.",
+    preview_too_large_hint:
+      "Preview is limited to {{limit}}. Download the file to open it.",
     preview_unavailable: "No preview is available for this file type.",
     mode_preview: "Preview",
     mode_edit: "Edit",
@@ -3311,6 +3576,7 @@ export default {
     pdf_mobile_title: "PDF preview is not available on mobile devices",
     pdf_mobile_hint: "Please use a desktop browser to preview PDF files",
     pdf_original_title: "Original PDF Preview",
+    pdf_page: "Opened at page {{page}}",
     pdf_original_hint: "This PDF hasn't been processed yet. Click \"Process\" to extract text content.",
     pdf_missing_title: "PDF content not available",
     pdf_missing_hint: "The original PDF file data is not available for preview",

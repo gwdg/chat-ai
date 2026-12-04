@@ -2944,7 +2944,7 @@ POST /api/session/&lt;id&gt;/permission/&lt;request&gt;/reply
 
       <div class="flow-wrap">
         <div class="flow" role="img"
-             aria-label="saia-fs path: the workspace browser calls the deployment's saia-fs hop, which signs the caller's identity; the saia-fs service exposes MCP file tools over the user's namespace.">
+             aria-label="saia-fs path: the workspace browser calls the engine's generic /v1/mcp/saia-fs hop, which forwards to the registry and passes the caller's identity; the saia-fs service exposes MCP file tools over the user's namespace.">
           <div class="node kind-secret">
             <div class="node-kicker">1 · Browser</div>
             <div class="node-title">Workspace</div>
@@ -2953,9 +2953,9 @@ POST /api/session/&lt;id&gt;/permission/&lt;request&gt;/reply
           </div>
           <div class="flow-arrow" aria-hidden="true"><span>HTTPS</span></div>
           <div class="node kind-opaque">
-            <div class="node-kicker">2 · Deployment hop</div>
-            <div class="node-title"><code>/saia-fs</code></div>
-            <div class="node-sub">Forwards to the registry, adds the identity header</div>
+            <div class="node-kicker">2 · Engine hop</div>
+            <div class="node-title"><code>/v1/mcp/saia-fs</code></div>
+            <div class="node-sub">Allowlisted name, forwarded; the gateway stamps the identity</div>
             <span class="sees cannot">no file state</span>
           </div>
           <div class="flow-arrow" aria-hidden="true"><span>MCP</span></div>
@@ -2993,12 +2993,12 @@ POST /api/session/&lt;id&gt;/permission/&lt;request&gt;/reply
           fails closed instead of offering a dead card.
         </li>
         <li>
-          <b>The base URL is a deployment path.</b> By default it is
-          <code>&lt;backend&gt;/saia-fs</code>; <code>saiaFsEndpoint</code>
-          (<code>VITE_SAIA_FS_ENDPOINT</code>) replaces it with an absolute or same-origin URL for a
-          stack where the service listens on its own port. Chat AI's own <code>back</code> proxies
-          nothing there, so the default path has to be forwarded by the deployment and must add the
-          caller's identity.
+          <b>The base URL is <code>&lt;backend&gt;/mcp/saia-fs</code>, with no config key.</b> The app
+          derives it from <code>backendPath</code>; the engine's generic
+          <code>/v1/mcp/&lt;service&gt;</code> hop forwards the exchange to the registered service and
+          passes <code>x-auth-claim-uid</code> through. Chat AI's own <code>back</code> proxies nothing
+          there, and nothing else configures the address: a stack that cannot reach the service is
+          missing the hop, and that belongs in the engine or gateway.
         </li>
         <li>
           <b>Identity is the whole authorization.</b> The service reads <code>x-auth-claim-uid</code>
@@ -3049,8 +3049,8 @@ POST /api/session/&lt;id&gt;/permission/&lt;request&gt;/reply
         <tbody>
           <tr>
             <td>Endpoint and probe</td>
-            <td>Builds the base URL, MCP URL and health URL; the five-second, no-store liveness check
-                that never throws.</td>
+            <td>Builds the base URL, MCP URL and health URL; the no-store liveness check that never
+                throws</td>
             <td><span class="mono">front/src/apis/saiaFs.js</span></td>
           </tr>
           <tr>
@@ -3123,6 +3123,963 @@ POST /api/session/&lt;id&gt;/permission/&lt;request&gt;/reply
         <strong>Why the health probe exists.</strong> A registry can hold an instance that is asleep, and
         a model-list entry can outlive the service. Asking the service itself is the only answer that
         reflects the current deployment, and it costs one request when a workspace is opened.
+      </div>
+    </section>
+    <section class="feature-page" id="saia-rag"
+             data-title="SAIA RAG collections as a workspace drive"
+             data-category="Workspace"
+             data-summary="Live collections with per-collection roles"
+             data-added="2026-11">
+      <div class="eyebrow">
+        <span>Workspace</span>
+        <span class="chip">apis/saiaRag.js · providers/saiaRag.ts · saia-rag</span>
+      </div>
+      <h1>SAIA RAG collections as a workspace drive</h1>
+      <p class="lead">
+        <code>saia-rag</code> is the SAIA document-collections service and appears as a drive in a
+        workspace's Sources rail, where it replaces the old Arcana drive. The root lists the caller's
+        collections, each collection lists flat files, and a collection is mounted live rather than
+        copied. Every collection carries an ACL - owner, editor or reader - and the service enforces
+        it on every tool call, so the read-only state in the UI is a mirror, never the guard.
+      </p>
+
+      <h2>The 100-foot view</h2>
+      <p class="section-note">The browser talks MCP to the service; the deployment hop is what supplies the caller and their groups.</p>
+
+      <div class="flow-wrap">
+        <div class="flow" role="img"
+             aria-label="saia-rag path: the workspace probes health and speaks MCP to the engine's generic /v1/mcp hop, which forwards to the registered service and passes the caller's identity; the service resolves a collection name against its ACL and reads files from the per-collection store.">
+          <div class="node kind-secret">
+            <div class="node-kicker">1 · Browser</div>
+            <div class="node-title">Workspace</div>
+            <div class="node-sub">Health probe, MCP client, live collection mount</div>
+            <span class="sees can">caller's role per collection</span>
+          </div>
+          <div class="flow-arrow" aria-hidden="true"><span>HTTPS</span></div>
+          <div class="node kind-opaque">
+            <div class="node-kicker">2 · Engine hop</div>
+            <div class="node-title"><code>/v1/mcp/saia-rag</code></div>
+            <div class="node-sub">Allowlisted name, streamed through; the gateway stamps the identity</div>
+            <span class="sees cannot">no file state</span>
+          </div>
+          <div class="flow-arrow" aria-hidden="true"><span>MCP</span></div>
+          <div class="node kind-edge">
+            <div class="node-kicker">3 · Service</div>
+            <div class="node-title">saia-rag</div>
+            <div class="node-sub"><code>list_collections</code>, <code>list_files</code>, <code>read_file_base64</code>, <code>upload_file_chunk</code>, members</div>
+            <span class="sees can">the ACL of every collection</span>
+          </div>
+          <div class="flow-arrow" aria-hidden="true"><span>backend</span></div>
+          <div class="node kind-edge">
+            <div class="node-kicker">4 · Storage</div>
+            <div class="node-title">Per-collection database</div>
+            <div class="node-sub">Files plus a <code>permissions</code> table</div>
+            <span class="sees can">file bytes and roles</span>
+          </div>
+        </div>
+
+        <div class="flow-legend">
+          <span><i class="swatch green"></i> holds files or roles</span>
+          <span><i class="swatch grey"></i> routes and authenticates</span>
+          <span>No drive row is created when the probe does not answer.</span>
+        </div>
+      </div>
+
+      <h2>How it works</h2>
+      <ol class="steps">
+        <li>
+          <b>It replaces the Arcana drive instead of sitting beside it.</b> A new workspace gets a
+          <code>saia-rag</code> source only while the service answers
+          <code>GET &lt;base&gt;/health</code> with <code>{"status":"alive"}</code>. Existing
+          workspaces keep the <code>arcana-filesystem</code> row they already had, so their mounts
+          and files are untouched; the drive card shown at the top of the rail is the RAG one.
+        </li>
+        <li>
+          <b>Availability is a probe, not a catalogue entry.</b> <code>saia-rag</code> is not a chat
+          model, so <code>/v1/models</code> cannot say whether a deployment offers it. The probe has a
+          20 s timeout and never throws: a 404, a 503, a timeout or a refused connection all
+          mean "no drive", which is the fail-closed answer the source list needs. The deadline is
+          longer than the handler needs because it also has to outlast the hop: the registry can
+          answer in exact multiples of its 5 s connect timeout (11.9, 15.0 and 15.0 s measured with a
+          healthy service), and a five-second deadline reported a working service as absent. An
+          absent service is still fast, since the registry answers 404/503 at once with no instance
+          registered. The base is
+          <code>&lt;backend&gt;/mcp/saia-rag</code>, derived from <code>backendPath</code> and nothing
+          else: the engine's generic <code>/v1/mcp/&lt;service&gt;</code> route forwards to the
+          registered service and passes the caller's identity header through, so there is no service
+          address to configure.
+        </li>
+        <li>
+          <b>The root is collections, and a collection is flat.</b> <code>/</code> lists collections;
+          <code>/&lt;display&gt;</code> lists the files of one collection, with no folders inside it.
+          A collection the caller owns shows its plain name; one shared with them shows
+          <code>&lt;owner&gt;__&lt;name&gt;</code>, because two people can each own a
+          <code>papers</code>. The provider keeps the <code>list_collections</code> answer around to
+          turn a display name back into the collection reference (<code>owner/name</code>) the tools
+          take; only the path segment stays slash-free.
+        </li>
+        <li>
+          <b>The role is data from the service.</b> <code>list_collections</code> reports
+          <code>role</code>, <code>can_write</code> and <code>can_manage</code> per collection. The
+          provider marks a reader-only collection <code>readOnly</code>; every file row inside it
+          inherits that, and a mount carries it too, so a reader cannot drag a file into a collection
+          that would reject the write. The service enforces the same rule, which is why a UI bug
+          cannot grant a role the caller does not have.
+        </li>
+        <li>
+          <b>Names resolve to <code>&lt;owner&gt;__&lt;name&gt;</code> before any check.</b> A short
+          name is always prefixed with the caller, so it can never reach somebody else's collection; a
+          name with a separator names its owner explicitly. The caller's own namespace is owned even
+          when the ACL carries no row for them, but anything outside it needs an explicit permission
+          row - an empty ACL is not an invitation to write into another user's collection. The one
+          exception is an owner's public-read marker, which answers <code>reader</code> for any
+          signed-in caller; the collection then appears in their list like a shared one, and only the
+          owner can switch it off.
+        </li>
+        <li>
+          <b>Identity is the caller plus their groups.</b> The service reads
+          <code>x-auth-claim-uid</code> (falling back to <code>x-consumer-custom-id</code>) and rejects
+          anything that is not a safe username. Group principals come from the group headers a gateway
+          may inject; one list of names then covers user rows and group rows alike, because the ACL
+          compares names. A missing group header is normal - the caller is then only a person.
+        </li>
+        <li>
+          <b>Ownership and membership are owner-only.</b> <code>create_collection</code> makes the
+          caller its owner. <code>delete_collection</code>, <code>list_members</code>,
+          <code>add_member</code> and <code>remove_member</code> require that role, and a group can be
+          reader or editor but never owner. Removing the last owner is refused, so a collection cannot
+          be left unmanageable.
+        </li>
+        <li>
+          <b>Bytes travel as base64, in chunked writes.</b> Images and PDFs are written with
+          <code>upload_file_chunk</code> and read with <code>read_file_base64</code>, so a preview
+          and a download see the exact bytes. The chunk tool stages one slice at a time because the
+          MCP server answers a request body above 4 MiB with <code>413 Request body too large</code>,
+          which a PDF reaches once base64 and the JSON envelope are counted. The app sends 1 MiB
+          pieces, exactly the size the service stages, so a normal upload is never refused; a
+          deployment that caps lower announces its size in the refusal and the provider retries the
+          same offset at that size instead of failing the upload. That refusal only reaches the
+          client because the tool raises <code>ToolError</code>: the SDK forwards that one and masks
+          any other exception as a bare <code>Error executing tool &lt;name&gt;</code>.
+          <code>upload_file_base64</code>
+          remains for small writes and for a service that predates the chunk tool. Both upload tools
+          queue the same index job as <code>index_collection</code> once the bytes are stored, so a
+          client does not have to ask for conversion separately - and because that job holds the
+          collection's write lock for a whole conversion, an upload that arrives meanwhile waits for
+          it and is refused with <code>The collection is busy…</code> when the wait exceeds 30 s. A
+          Markdown preview that references <code>![](bild.png)</code> resolves the picture in the
+          browser through the same provider, not on the service.
+        </li>
+        <li>
+          <b>The UI offers only what a flat collection can do.</b> Capabilities report read, write and
+          append, and explicitly not delete, mkdir, rename, move or copy: a collection has no folder
+          tree and the service has no file-delete tool. New folder and New file are therefore hidden on
+          this drive while Upload stays, a drag needs a move the provider does not have, and removing or
+          renaming a collection is not a file action.
+        </li>
+        <li>
+          <b>Collection management is inline, not a dialog.</b> Create, delete and the member panel are
+          rendered inside the browser pane. The manager is shown by Create workspace, and a second
+          modal would replace that dialog and drop its draft, so the actions live in the pane the
+          dialog already owns.
+        </li>
+        <li>
+          <b>Append is a read and a chunked write.</b> There is no native append tool, so the provider
+          reads the existing bytes, prepends them to the new ones and streams the result through the
+          same chunked write path, which also keeps the request under the body limit.
+        </li>
+      </ol>
+
+      <h2>Components</h2>
+      <table class="table">
+        <thead>
+          <tr><th>Component</th><th>Responsibility</th><th>Where</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Endpoint and probe</td>
+            <td>Builds the base, MCP and health URLs; the timeout-bounded liveness check that never
+                throws.</td>
+            <td><span class="mono">front/src/apis/saiaRag.js</span></td>
+          </tr>
+          <tr>
+            <td>File provider</td>
+            <td>MCP client, collection addressing, role and public-read mapping, base64 reads,
+                chunked writes (1 MiB, shrinking to a smaller size the service announces), append,
+                collection, member and public-read calls, error reduction.</td>
+            <td><span class="mono">front/src/workspace/providers/saiaRag.ts</span></td>
+          </tr>
+          <tr>
+            <td>Access hook</td>
+            <td>Runs the probe once per view and returns checking / available / unavailable.</td>
+            <td><span class="mono">front/src/hooks/useSaiaRagAccess.ts</span></td>
+          </tr>
+          <tr>
+            <td>Provisioning</td>
+            <td>Creates the <code>saia-rag</code> source row only while the probe says available.</td>
+            <td><span class="mono">WorkspaceStorageManager.jsx</span>,
+                <span class="mono">workspaceDb.ts#ensureSaiaRagSource</span></td>
+          </tr>
+          <tr>
+            <td>Drive card and browser</td>
+            <td>The RAG drive, collection listing, collection create/delete, the member panel, and
+                the read-only badges.</td>
+            <td><span class="mono">WorkspaceSourcesPanel.tsx</span>,
+                <span class="mono">WorkspaceSourceBrowser.tsx</span></td>
+          </tr>
+          <tr>
+            <td>Mounting</td>
+            <td>Mounts one collection live, carries its <code>readOnly</code> role, and refuses the
+                collection list itself.</td>
+            <td><span class="mono">workspace/addSelectionToWorkspace.ts</span></td>
+          </tr>
+          <tr>
+            <td>Relative images</td>
+            <td>Resolves a Markdown picture through the provider that produced the preview.</td>
+            <td><span class="mono">workspace/filePreview.ts</span>,
+                <span class="mono">MarkdownRenderer.jsx</span></td>
+          </tr>
+          <tr>
+            <td>Service ACL</td>
+            <td>Name resolution, role checks, identity and group headers, member and collection
+                tools.</td>
+            <td><span class="mono">saia-rag-cli/src/saia_rag/{access,identity,mcp_server}.py</span>,
+                <span class="mono">acl/service.py</span></td>
+          </tr>
+        </tbody>
+      </table>
+
+      <h2>Invariants worth keeping</h2>
+      <ul class="checks">
+        <li><b>The service is the guard.</b> The UI mirrors a role; it never grants one.</li>
+        <li><b>A short name stays yours.</b> Every unprefixed reference is resolved inside the
+            caller's namespace.</li>
+        <li><b>An empty ACL is not a share.</b> Only the owner's own namespace is implied; everything
+            else needs a row.</li>
+        <li><b>A group can never own.</b> Groups are reader or editor, and the last owner stays.</li>
+        <li><b>A mount is live and keeps its role.</b> Mounting a reader-only collection must not
+            quietly become writable.</li>
+        <li><b>No button a flat collection cannot honour.</b> Delete, rename, move and new folder are
+            absent rather than failing at the click.</li>
+        <li><b>Binary survives the trip.</b> Bytes go through base64, not a text decoder.</li>
+      </ul>
+
+      <h3>Limits</h3>
+      <ul class="checks limits">
+        <li>Listing a shared collection means opening its database to read the ACL, so the service
+            bounds the scan and caches the visible list briefly; a brand-new share can take a moment
+            to appear.</li>
+        <li>An MCP exchange carries a whole file: there is no range read, so a preview reads the file
+            and the UI refuses one above its preview limit.</li>
+        <li>A single MCP request body is capped at 4 MiB by the service, so a client that sends a whole
+            large file in one <code>upload_file_base64</code> call still gets
+            <code>413 Request body too large</code>; the app's own writes are chunked at 1 MiB, the
+            size the service stages, and shrink only if a deployment's cap is lower, so they stay
+            under the body limit.</li>
+        <li>Files uploaded this way are stored but not indexed, so a search over the collection may
+            not find them.</li>
+        <li>The exact group model is the deployment's business: the service accepts several claim
+            spellings and treats every value as one principal name.</li>
+        <li>A reader's collection still appears in the list and can be mounted; it is marked locked and
+            the service rejects any write that gets through.</li>
+        <li>A missing or unreachable identity header is answered by the service as a plain tool error,
+            which reaches the UI as the reason on the source row.</li>
+      </ul>
+
+      <h2>Where to look</h2>
+      <ul class="paths">
+        <li><span class="mono">front/src/apis/saiaRag.js</span> - base URL, probe, timeout</li>
+        <li><span class="mono">front/src/workspace/providers/saiaRag.ts</span> - collections, roles,
+            public read, base64 reads, chunked writes, members</li>
+        <li><span class="mono">front/src/hooks/useSaiaRagAccess.ts</span> - availability per view</li>
+        <li><span class="mono">front/src/components/Workspace/WorkspaceSourceBrowser.tsx</span> - the
+            browsing and inline management UI</li>
+        <li><span class="mono">front/src/workspace/addSelectionToWorkspace.ts</span> - live mount and
+            the carried role</li>
+        <li><span class="mono">saia/saia-rag-cli/src/saia_rag/</span> - the service, its ACL and its
+            tools, chunk staging (<span class="mono">uploads.py</span>) and the POST body drain
+            (<span class="mono">asgi.py</span>)</li>
+      </ul>
+
+      <div class="callout info">
+        <strong>Why <code>&lt;owner&gt;__&lt;name&gt;</code>.</strong> Collections live in one flat
+        storage root, one database per collection. Prefixing the owner keeps two people's
+        <code>papers</code> apart without a second index, and resolving a short name to the caller's own
+        prefix means a typo cannot address somebody else's data. The tools and the UI take a
+        collection reference as <code>owner/name</code>; the storage layer keeps the slash-free
+        <code>&lt;owner&gt;__&lt;name&gt;</code>, which is also what a browser path segment uses, so the
+        two spellings cannot drift.
+      </div>
+    </section>
+    <section class="feature-page" id="arcanas-sidebar"
+             data-title="Arcanas sidebar and collection page"
+             data-category="Workspace"
+             data-summary="A collection as a page: chat in the middle, files on the right"
+             data-added="2026-11">
+      <div class="eyebrow">
+        <span>Workspace</span>
+        <span class="chip">Sidebar/ArcanaList.tsx · Pages/ArcanaPage.tsx · components/Arcana/</span>
+      </div>
+      <h1>Arcanas sidebar and collection page</h1>
+      <p class="lead">
+        The Arcanas section lists the caller's <code>saia-rag</code> collections directly in the
+        sidebar, without a workspace. Opening one navigates to that collection's own page
+        (<code>/arcana/&lt;storage&gt;</code>), which uses the ordinary chat shell for a chat about
+        this collection and docks its files, per-file tag editor, Markdown editor, index button,
+        search box and sharing tab on the right. It is the same service and the same
+        <code>SaiaRagProvider</code> the workspace drive uses, so a file uploaded here is the file a
+        workspace mount sees; only the surface is different.
+      </p>
+
+      <h2>The 100-foot view</h2>
+      <p class="section-note">The sidebar decides whether the section exists; the collection's page is a chat with its editor beside it.</p>
+
+      <div class="flow-wrap">
+        <div class="flow" role="img"
+             aria-label="Arcanas path: the sidebar section gates on the Arcanas module and advanced mode, and its own saia-rag health probe only decides whether the collection list is read; the collection's page is a chat column plus an editor panel, both sending upload, tag, index, search and remove calls through the same module-singleton provider to the service.">
+          <div class="node kind-secret">
+            <div class="node-kicker">1 · Sidebar</div>
+            <div class="node-title">Arcanas section</div>
+            <div class="node-sub">Module + advanced mode; the health probe decides whether rows load</div>
+            <span class="sees can">one row per collection</span>
+          </div>
+          <div class="flow-arrow" aria-hidden="true"><span>open</span></div>
+          <div class="node kind-edge">
+            <div class="node-kicker">2 · Page</div>
+            <div class="node-title">Chat + editor</div>
+            <div class="node-sub">Chat in the middle; files, tags, Markdown editor, search and sharing docked right</div>
+            <span class="sees can">one thread per collection</span>
+          </div>
+          <div class="flow-arrow" aria-hidden="true"><span>MCP</span></div>
+          <div class="node kind-edge">
+            <div class="node-kicker">3 · Service</div>
+            <div class="node-title">saia-rag</div>
+            <div class="node-sub"><code>list_files</code>, <code>upload_file_chunk</code>, <code>set_file_tags</code>, <code>index_collection</code>, <code>update_indexed_text</code>, <code>remove_file</code>, search</div>
+            <span class="sees can">files, tags, index state</span>
+          </div>
+          <div class="flow-arrow" aria-hidden="true"><span>backend</span></div>
+          <div class="node kind-opaque">
+            <div class="node-kicker">4 · Embeddings</div>
+            <div class="node-title">Index pipeline</div>
+            <div class="node-sub">UTF-8 split as it arrives; PDF, Word, PowerPoint, Excel, HTML, Markdown and images through docling</div>
+            <span class="sees cannot">no folder tree</span>
+          </div>
+        </div>
+
+        <div class="flow-legend">
+          <span><i class="swatch green"></i> holds collections and files</span>
+          <span><i class="swatch grey"></i> caches and routes</span>
+          <span>A probe that does not answer keeps the section, with a "not connected" line, a Reload control and no rows.</span>
+        </div>
+      </div>
+
+      <h2>How it works</h2>
+      <ol class="steps">
+        <li>
+          <b>The page is a chat; the editor is a panel.</b> The middle column is the ordinary chat
+          shell for this one collection: one head panel, exactly like the Meta chat's banner, then
+          <code>Conversation</code> with the usual prompt box, tools and settings buttons hidden.
+          That banner is the page's only header - it is as wide as the prompt column, names the
+          collection with its file count, says what the chat does, and holds the
+          <code>New chat</code> reset and the editor toggle, so no second page bar repeats the title
+          above it. The files, tags, search and sharing
+          live in <code>ArcanaEditorPanel</code> on the right, which renders
+          <code>ArcanaManager</code> with <code>framed={false}</code> so the panel is the card. The
+          panel is resizable and remembers its width (<code>chatai.arcana.editor-width</code>); its
+          open state (<code>chatai.arcana.editor-open</code>) defaults to the viewport, because 320 px
+          beside a chat does not fit on a phone. Below <code>lg</code> the open panel replaces the
+          chat instead of squeezing it.
+        </li>
+        <li>
+          <b>A sidebar deep link opens the panel.</b> "Add files" and "Search" navigate with
+          <code>?upload=1</code> / <code>?tab=search</code>, and the page opens the editor for any
+          such navigation - keyed on the router's location, so choosing the same menu entry twice
+          works. The panel then switches to the requested tab: <code>ArcanaManager</code> syncs its
+          tab from <code>initialTab</code>, so an already-mounted panel follows a new request.
+        </li>
+        <li>
+          <b>The section is opt-in twice; the probe only gates the list.</b> It renders only while
+          <code>isArcanasEnabled()</code> and advanced mode both agree
+          (<code>showAdvancedSidebarSections</code>), so a deployment or brand that switched the
+          module off never shows a dead branch. The <code>saia-rag</code> health probe is not part
+          of that decision: the same probe the workspace drive uses
+          (<code>GET &lt;base&gt;/health</code> with a 20 s timeout, accepting only
+          <code>{"status":"alive"}</code>) leaves the section visible while it is
+          <code>checking</code> or <code>unavailable</code> - the body says "Loading Arcanas" or
+          "Not connected to the Arcana service", the New Arcana button is disabled, and no
+          <code>list_collections</code> request is sent. Only <code>available</code> reads the list,
+          so a deployment without the service still lets the user see that the feature exists.
+          <code>useSaiaRagAccessWithReload</code> adds the way back: the Reload control beside that
+          line resets the shared status to <code>checking</code> and forces a new probe.
+          Every mounted surface reads that one status (a module store, like the collection list), so
+          a page and its own sidebar do not each fire a probe, and a confirmed answer is reused for
+          a minute - the probe crosses the engine's hop into the SAIA registry, which sometimes
+          answers in seconds instead of milliseconds, which is why the deadline is 20 s and not 5.
+          A failure is never reused, and an answer that arrives after a reload is ignored. The
+          collection page
+          (<code>/arcana/&lt;collection&gt;</code>) renders the same state as a card with Reload and
+          Back to chat; it no longer leaves the chat column empty while the probe is unresolved.
+        </li>
+        <li>
+          <b>A slow "Loading Arcanas" is the hop, not the app.</b> Measured on the local stack: the
+          same page load took 18.4 s while the registry's <code>/info/connections</code> listed two
+          <code>saia-rag</code> instances and 1.3 s once only the live one was left, with every hop
+          at 10-30 ms. The stalls are exact multiples of the registry's <code>connect=5</code>
+          timeout (5.0, 10.0 and 15.0 s for one <code>/health</code>), and they kept arriving with a
+          single instance registered, so a request appears to pay that timeout on one or more
+          attempts before an instance answers. The service's own connector logs the other side of it,
+          the registry accepting a tunnel and closing it before any request, while the registry
+          reinstalls its upstream connection. The front end cannot see which instance served a
+          request, so it only avoids asking more often than it must and gives the hop 20 s before it
+          calls the service absent.
+        </li>
+        <li>
+          <b>It sits above MCP Servers, not inside it.</b> The order is Workspaces, Arcanas, Agents,
+          MCP Servers. Arcanas has its own module flag and its own probe, so it must not be nested in
+          the <code>showMcpServers</code> block; that block also carries the Agents section, which
+          would otherwise hide Arcanas behind an MCP toggle.
+        </li>
+        <li>
+          <b>One provider, one list, one handshake.</b> Every page mounts its own sidebar, and a
+          second <code>SaiaRagProvider</code> would mean a second MCP session per page change. The
+          provider and the collection list are module state in
+          <code>workspace/arcanas.ts</code>, read through <code>useSyncExternalStore</code>, so a
+          remounted sidebar paints the rows it already had instead of flashing empty. Concurrent
+          reads share one request, and a failed refresh keeps the known rows and adds an error banner,
+          because a service that blinks must not empty the section.
+        </li>
+        <li>
+          <b>The row's dot is the index state, not an icon.</b> Each collection row shows one
+          status dot instead of the document glyph: green when every file is indexed (or the
+          collection is empty, so nothing is waiting), red when nothing is indexed yet, yellow while
+          some files are still stored. It comes from one <code>list_files</code> call per collection
+          after the list paints, so the sidebar never waits on it, and the collection's page updates
+          the same
+          entry after an upload, an index pass or a removal.
+        </li>
+        <li>
+          <b>The sidebar row is small on purpose; the page is the collection.</b> A row carries the
+          name, the caller's role and a shared-by line for a collection owned by somebody else. The
+          options menu offers Files and search, Add files, Search and - only for a collection the
+          caller can manage - Delete, which asks through <code>confirmAction</code>. Each of those
+          navigates to <code>/arcana/&lt;storage&gt;</code> with <code>?tab=</code> or
+          <code>?upload=1</code>, because everything wider than a name would not fit in a 240 px rail.
+          The row whose page is open is tinted, like a selected chat.
+        </li>
+        <li>
+          <b>Deleting a collection converts the display segment back.</b> The browser addresses a
+          collection by a plain name when the caller owns it, and by
+          <code>&lt;owner&gt;__&lt;name&gt;</code> when it is shared, because that has to stay one path
+          component. The page itself is addressed by the reference (<code>owner/name</code>,
+          URL-encoded, so a plain <code>papers</code> is not ambiguous between two people); the route
+          normalises the older <code>owner__name</code> spelling, so old links still resolve. The page
+          title and toasts show the readable name, and the delete call converts through
+          <code>ragCollectionDisplayName</code> so it can never delete the wrong collection when two
+          people own a <code>papers</code>.
+        </li>
+        <li>
+          <b>Tags are per file, and a save replaces the list.</b> The tag button opens one
+          comma-separated input under the file row; saving splits, trims and de-duplicates it and
+          calls <code>set_file_tags</code>, which deletes the file's rows and re-adds the cleaned list.
+          Removing a tag is therefore just leaving it out, and an empty input clears them. An older
+          service without the tool falls back to <code>tag_file</code>, which merges instead of
+          replacing - the editor says so by keeping the row's existing tags in the input.
+        </li>
+        <li>
+          <b>The file list carries its tags in one call when the service offers it.</b>
+          <code>list_files(include_tags=True)</code> is requested only when
+          <code>set_file_tags</code> is advertised, because the two landed together. A service that
+          predates them gets one <code>get_file_tags</code> call per file, which is slower but keeps
+          the tag filter working.
+        </li>
+        <li>
+          <b>Indexing converts documents it cannot read as text.</b>
+          <code>index_collection</code> runs the pipeline with <code>text_only=True</code>: a stored
+          file whose bytes are valid UTF-8 goes to the splitter as it arrived, while a PDF, Word,
+          PowerPoint or Excel document, an HTML, Markdown or AsciiDoc file or an image is first
+          converted to Markdown through the docling service, using the caller's own credential (bound
+          from the MCP headers and carried into the worker thread). That format list lives in
+          <code>docling/utils.py#FormatToExtensions</code>, and <code>mime_from_extension</code>
+          resolves every one of its names, so a file whose magic bytes do not identify it is still
+          converted. A format docling cannot read, or a conversion that fails, is written into that
+          file's <code>status</code> as <code>Failed: …</code> - for an unknown format literally
+          <code>no converter for .&lt;ext&gt; files; docling converts PDF, Word, PowerPoint, Excel,
+          HTML, Markdown, AsciiDoc and images</code> - so the row explains why it is not searchable
+          and does not stay "waiting" forever. The CLI's <code>convert</code> command still exists
+          for converting a document before upload; the HTTP route keeps
+          <code>index_stored_files(text_only=False)</code>.
+        </li>
+        <li>
+          <b>Indexing polls the file list, not the job.</b> The manager starts the job, then re-reads
+          <code>list_files</code> every 2.5 s until no file is still <code>stored</code>, bounded to
+          240 attempts (ten minutes, because a docling conversion is slow). Leaving the page cancels
+          the loop; the service keeps working. Reaching the bound reports that indexing is still
+          running rather than claiming success, and a finished run with failed rows names the count.
+          A file counts as indexed when its status is neither <code>stored</code> nor a failure - the
+          service stores the splitter's wording (<code>Success</code>,
+          <code>Success,2 errors</code>), not the word <code>indexed</code>. The pending banner
+          counts the files still in <code>stored</code> and names the button that fixes them.
+        </li>
+        <li>
+          <b>A converted document downloads as its Markdown.</b> Chunk offsets address the text that
+          was indexed, so the service keeps that text on the file row (schema v11) and
+          <code>list_files</code> reports <code>markdown: true</code> for such a row. Its download
+          button then reads <code>get_file</code> and saves <code>&lt;stem&gt;.md</code>; any other
+          file still comes back from <code>read_file_base64</code> under its own name. The collection
+          keeps the original bytes either way, which is why a downloaded PDF and its Markdown differ
+          on purpose.
+        </li>
+        <li>
+          <b>Editing that Markdown replaces the indexed text in place.</b> Next to Download, Edit
+          opens the file's Markdown in the same right-hand panel:
+          <code>ArcanaMarkdownEditor</code> replaces the Files/Search/Share tabs until it is closed.
+          It is offered only on a collection the caller can write, only for a row that has Markdown or
+          a text name (a PDF without a conversion has nothing to edit), and only when the service
+          advertises <code>update_indexed_text</code> - saving on an older service would have to store
+          the edit as another file and drop the original. Saving calls
+          <code>provider.rewriteIndexedText</code>, which runs
+          <code>pipeline.replace_indexed_text</code> inside the collection's write lock: the old
+          chunks are removed from every vector index, the new text is stored where the chunks read it,
+          and the split-and-embed pass runs again. A converted PDF or Word document therefore keeps
+          its stored bytes - editing its Markdown never turns it into a <code>.md</code> file - while
+          a plain text upload <i>is</i> its own text, so its bytes are overwritten and the row's
+          separate <code>text</code> column is cleared. Re-embedding happens inside the call, so the
+          returned status is final and the panel needs no polling; a <code>Failed: …</code> status
+          names the reason on the refreshed row, and an exception keeps the editor open with the
+          draft. The call is bounded to five minutes for that reason.
+        </li>
+        <li>
+          <b>Removing a file is a file action, not a provider capability.</b>
+          <code>remove_file</code> deletes the stored bytes and their index entries for exactly one
+          file in one collection. The provider still reports <code>capabilities.delete: false</code>,
+          because the workspace tree must not offer Delete on a collection row; the manager calls
+          <code>removeFile</code> directly and asks inline (the modal context holds one dialog, and
+          the page above it may be showing another).
+        </li>
+        <li>
+          <b>Search has three shapes and no JSON.</b> The service's <code>search_preview</code>,
+          <code>search_documents</code> and <code>search_chunks</code> tools answer formatted plain
+          text. <code>parseSearchResults</code> splits chunks and previews into filename, score and
+          snippet, reads the document ranking without a snippet, and treats "No results found" as the
+          empty list. Anything it cannot split is shown verbatim instead of being dropped.
+        </li>
+        <li>
+          <b>Upload chooses the path by service age.</b> With <code>index_collection</code> present,
+          every file goes through the chunked binary upload, and the service queues indexing itself
+          once the bytes are stored. Without it, a text file goes through <code>upload_file</code>,
+          which stores and indexes in one step, while a binary file still uses the chunked path. That
+          keeps an older deployment usable without pretending a PDF can be indexed.
+        </li>
+        <li>
+          <b>A reader sees the collection but cannot change it.</b> <code>can_write</code> comes from
+          the service. It disables Upload, Index, the tag editor and Remove, and the Files tab shows a
+          read-only hint. The service enforces the same rule, so the disabled buttons are a courtesy,
+          not the guard.
+        </li>
+        <li>
+          <b>Sharing and the chat link live in the same tab.</b> The Share tab lists the people and
+          groups that hold a role (<code>list_members</code>, owner-only <code>add_member</code> /
+          <code>remove_member</code>), the owner's <b>Publicly readable</b> switch
+          (<code>set_public_read</code>), and &mdash; once that switch is on &mdash; an access link
+          <code>/chat?arcana-tools=&lt;owner&gt;/&lt;name&gt;&amp;enable_tools=true</code>. The
+          parameter is <code>arcana-tools</code> because the link fills the chat's Arcana Tools
+          list, the app-side read-only tools; it does not write the deprecated single Arcana id the
+          server-side gateway uses. The value carries the readable Arcana ID, which is also the
+          reference the chat stores and the tools take; the browser's path segment keeps the
+          slash-free storage spelling <code>&lt;owner&gt;__&lt;name&gt;</code> because it has to be
+          one path component. Opening the link creates a normal chat and appends the collection to
+          <code>settings.arcana_shares</code>; the older <code>?arcana=</code> (which also fed the
+          single Arcana tool) and <code>?arcana_share=</code> spellings are still accepted and keep
+          writing <code>arcana_share</code> plus the Arcana tool's own <code>arcana.id</code>. The
+          chat page strips the query parameter, enables tools (unless a brand fixes that switch),
+          names an untouched <code>Untitled Chat</code> after the collection and persists the
+          binding through <code>updateConversation</code> with the <code>lastModified</code> it read.
+          It also switches <code>tools.arcana_tools</code> on, so GWDG Tools shows the tool the chat
+          reads from as enabled; the legacy gateway switch <code>tools.arcana</code> (on by default,
+          inert without an <code>arcana.id</code>) is switched off only when the chat has no
+          <code>arcana.id</code>, so a link never detaches a path an existing chat uses. A brand that
+          locks tools leaves both alone.
+          A chat owns a <b>list</b> of collections: <code>settings.arcana_shares</code> holds the
+          ones the user adds (each with its <code>owner/name</code> reference), and the single
+          <code>settings.arcana_share</code> an older link writes is merged into the same list.
+          Adding a collection in GWDG Tools &rarr; <b>Arcana Tools</b> writes the binding only
+          &mdash; the collection's description is not a chat setting, so the form has no field for
+          it; it does not turn tools on either, because the read tools do not need that switch.
+          Removing or editing one folds the link binding into the list, so
+          only one representation is left behind.
+        </li>
+        <li>
+          <b>Public read is a marker in the collection database.</b> It cannot be a permission row,
+          because a row names a principal and would appear in the member list. <code>saia-rag</code>
+          keeps it in <code>collection_access (id = 1, public_read INTEGER)</code>, created on the
+          first write so a read-only open never writes, and <code>access.role_of()</code> answers
+          <code>reader</code> for a signed-in caller who is neither owner nor member. An explicit row
+          still outranks it and it never grants write. <code>list_collections</code> reports it as
+          <code>public</code>; the provider exposes <code>supportsPublicRead()</code> and
+          <code>setPublicRead()</code>, which invalidates the short collection list. The flag is read
+          from that row on every access instead of once per service process, because the registry
+          load-balances between instances and a marker switched off in one of them has to reach the
+          others. A service without the <code>set_public_read</code> tool leaves the switch disabled
+          with that reason and the link hidden, so only the member list applies &mdash; the same rule
+          the service then enforces. The chat link is deliberately gated on the switch: a recipient
+          outside the member list has no other way in. The refresh after a toggle is forced
+          (<code>refreshArcanas({ fresh: true })</code>), because a list read that started before the
+          write still carries the old flag and would otherwise paint the switch and the link back on.
+        </li>
+        <li>
+          <b>What a collection is for belongs to the collection.</b> The service keeps it in a
+          singleton <code>collection_info (id = 1, description)</code> row, created on the first
+          write so a read-only open stays a read, and <code>Repository.set_description()</code>
+          collapses whitespace and clips to 280 characters. <code>list_collections</code> returns it,
+          so the sidebar, the page header, the panel and a chat's <code>list_arcanas</code> all read
+          the same text instead of each keeping a copy. Editing needs the editor role and goes
+          through the MCP tool <code>set_collection_description</code> (the REST mirror is
+          <code>PUT /collections/{name}/description</code>); the provider's
+          <code>setCollectionDescription()</code> re-reads the list after it, and the panel draws its
+          Edit control only when the service advertises that tool and the row reports
+          <code>can_write</code>. A create carries the description too, and the page header shows it
+          in place of the generic subtitle once it is set.
+        </li>
+        <li>
+          <b>Six read-only tools, scoped to the chat's list.</b> <code>agent/arcanaChatTools.ts</code>
+          offers <code>list_arcanas</code>, which returns every collection with the description the
+          service stores on it (<code>list_collections</code>; a chat-local description from an older
+          build is only the fallback), plus <code>arcana_details</code> for one collection's owner and
+          description, then <code>search_arcana</code> (<code>search_chunks</code>),
+          <code>list_arcana_documents</code> (<code>list_files</code>),
+          <code>read_arcana_document</code> (<code>read_file_base64</code>, text files only) and
+          <code>retrieve_document</code>. The four reading tools and <code>arcana_details</code> take
+          a <code>collection</code>
+          argument that is resolved against this chat's list (both <code>owner/name</code> and the
+          storage name are accepted), so a prompt cannot aim them at a collection the chat was never
+          given; with one collection the argument may be omitted. <code>search_arcana</code> and
+          <code>list_arcana_documents</code> take an optional <code>tags</code> filter, which the
+          service applies as an AND over the files carrying every named tag; the filter and the
+          listing's <code>include_tags</code> are sent only when the advertised tool schema has the
+          argument, so a service older than the tag tools says filtering is unavailable instead of
+          rejecting the call. Nothing in the tool set writes.
+          Arcana Tools also registers a <code>list_arcanas</code>; when a chat has bindings the
+          chat-scoped one replaces it, because two tools with the same name would break the request.
+          GWDG Tools &rarr; <b>Arcana Tools</b> lists every collection the chat is wired to
+          (deduplicated by reference), says whether each comes from the read-only tools, and removes
+          the binding; the list stays visible while the tool switch is off. The older <b>Arcana</b>
+          row is marked <b>Legacy</b>: it sends one collection id with the request and lets the
+          server run the retrieval, so only that single field lives there.
+        </li>
+        <li>
+          <b>A citation is a page, and the page opens.</b> <code>retrieve_document</code> takes a
+          <code>filename</code>, an optional <code>page</code> and an optional <code>query</code>
+          (a search finds the best page of that file) and reads the hit page plus the one after it
+          with <code>get_file</code>'s range (<code>filename@7-8</code>); a plain text file has no
+          page, so it is quoted whole. The tool records
+          <code>{collection, filename, page?, pages, excerpt}</code>, the app - never the model -
+          appends it as an <code>[[ARCANA_DOCUMENT:&lt;base64&gt;]]</code> marker exactly as it does
+          for the approval card, and <code>ArcanaDocumentCard</code> renders it under the answer as
+          a <b>Sources</b> section: the document, its cited page range, and two actions. The row's
+          Markdown icon opens the cited pages as Markdown in the docked preview straight from the
+          excerpt, so it costs no request and works even if the collection has since gone; the link
+          on the right names the original's type (<code>PDF</code>, <code>DOCX</code>, …) and opens
+          the <b>original</b> bytes (not the indexed Markdown) at that page. A PDF's URL gets
+          <code>#page=N</code>; a text file opens as text. The page is read
+          from the excerpt's own <code>[Page N]: #</code> markers, so the card and the document
+          cannot disagree, and a binary file without indexed text produces no card. The chat page
+          filters a normal chat's cards to the collections in its <code>arcana_shares</code>, so a
+          marker cannot name a collection the chat was not given.
+        </li>
+        <li>
+          <b>The link grants nothing.</b> The service resolves
+          <code>&lt;owner&gt;__&lt;name&gt;</code> against the caller's own principals on every tool
+          call, so a recipient who is not in the member list gets the service's refusal, not the
+          documents. The card is shown only while the browser agent workflow is on
+          (<code>isAgentEnabled()</code>), because those tools run inside it; the tools themselves
+          also need a model that supports tools and the chat's <b>Access storage</b> switch, since
+          they read data outside the workspace.
+        </li>
+      </ol>
+
+      <h2>Components</h2>
+      <table class="table">
+        <thead>
+          <tr><th>Component</th><th>Responsibility</th><th>Where</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Sidebar section</td>
+            <td>Gates on module and advanced mode; the probe only decides when rows load. Rows with
+                their index dot, role copy, add and delete; opens the collection's page.</td>
+            <td><span class="mono">front/src/components/Sidebar/ArcanaList.tsx</span></td>
+          </tr>
+          <tr>
+            <td>Visibility helper</td>
+            <td>One answer for the three advanced sections, so a new flag cannot be forgotten in one
+                place.</td>
+            <td><span class="mono">Sidebar/sidebarVisibility.ts</span></td>
+          </tr>
+          <tr>
+            <td>Shared state</td>
+            <td>Module singleton provider, cached collection list, shared in-flight read, retry.</td>
+            <td><span class="mono">front/src/workspace/arcanas.ts</span></td>
+          </tr>
+          <tr>
+            <td>Create dialog</td>
+            <td>Name-only creation; the caller becomes owner.</td>
+            <td><span class="mono">front/src/modals/Arcana/ArcanaCreateModal.tsx</span></td>
+          </tr>
+          <tr>
+            <td>Collection page</td>
+            <td>Header (file count, editor toggle), the chat column and the editor panel; reads
+                <code>?tab=</code> and <code>?upload=1</code> from the sidebar, opens the panel for
+                them and keeps its open state in <code>localStorage</code>.</td>
+            <td><span class="mono">front/src/Pages/ArcanaPage.tsx</span></td>
+          </tr>
+          <tr>
+            <td>Editor panel</td>
+            <td>The right-hand card: remembered, draggable width, a collapse control, and the manager
+                inside it without a second border.</td>
+            <td><span class="mono">front/src/components/Arcana/ArcanaEditorPanel.tsx</span></td>
+          </tr>
+          <tr>
+            <td>Manager</td>
+            <td>Description card above the tabs (the collection's own text, editable through
+                <code>set_collection_description</code> when the service offers it and the row is
+                writable). Files tab: upload, pending banner, status badges, tag filter, inline tag
+                editor and
+                remove confirmation. Search tab: mode, count, tag filter and results. Share tab: the
+                public-read switch, the member list, its add/remove controls, and &mdash; once public
+                &mdash; the chat link that opens a new chat wired to the collection.</td>
+            <td><span class="mono">front/src/components/Arcana/ArcanaManager.tsx</span></td>
+          </tr>
+          <tr>
+            <td>Markdown editor</td>
+            <td>One file's text in the panel: load through the provider, edit in a mono textarea, save
+                through <code>update_indexed_text</code>, and the hint that the stored file is kept.</td>
+            <td><span class="mono">front/src/components/Arcana/ArcanaMarkdownEditor.tsx</span></td>
+          </tr>
+          <tr>
+            <td>Arcana chat</td>
+            <td>The middle column: a banner naming the collection, the ephemeral thread, its
+                <code>sessionStorage</code> store, the send loop that appends each captured proposal
+                and each cited page as an invisible marker, and the two cards below the answer.</td>
+            <td><span class="mono">front/src/components/Arcana/ArcanaChatPanel.tsx</span>,
+                <span class="mono">hooks/useArcanaChatSend.js</span>,
+                <span class="mono">utils/arcanaChat.js</span>,
+                <span class="mono">utils/arcanaActions.js</span>,
+                <span class="mono">utils/arcanaActionApply.js</span>,
+                <span class="mono">utils/arcanaChatStore.js</span>,
+                <span class="mono">components/Conversation/MessageAssistant/ArcanaActionCard.jsx</span></td>
+          </tr>
+          <tr>
+            <td>Share link and list</td>
+            <td><code>?arcana-tools=&lt;owner&gt;/&lt;name&gt;</code> parsing (with the older
+                <code>?arcana=</code> and <code>?arcana_share=</code> aliases), the absolute link,
+                the stored bindings, and <code>arcanaSharesFromSettings()</code> which merges the
+                list with the older link binding and keeps each description.</td>
+            <td><span class="mono">front/src/utils/arcanaShareLink.ts</span></td>
+          </tr>
+          <tr>
+            <td>Arcana tool page</td>
+            <td>The Arcana ID field, the add form (separate owner and Arcana-name fields plus a
+                short description), and the list of collections this chat can read with their
+                description inputs and a remove control.</td>
+            <td><span class="mono">front/src/components/SettingsPanel/ArcanaContainer.jsx</span></td>
+          </tr>
+          <tr>
+            <td>Chat tools</td>
+            <td><code>list_arcanas</code>, <code>arcana_details</code> plus the four read-only tools,
+                each read tool resolving its
+                <code>collection</code> argument against the chat's list, and
+                <code>retrieve_document</code> recording the quoted pages for the source card; an
+                optional <code>tags</code> filter on <code>search_arcana</code> and
+                <code>list_arcana_documents</code>, sent only where the tool advertises it; one
+                lazily opened MCP client per turn, one reconnect on a lost session.</td>
+            <td><span class="mono">front/src/agent/arcanaChatTools.ts</span></td>
+          </tr>
+          <tr>
+            <td>Source card</td>
+            <td>The marker module (build, validate, strip, split pages), the card under the answer
+                (Markdown preview of the cited pages, and the original at the cited page), and the
+                preview that reads the <b>original</b> bytes and opens the docked panel at the cited
+                page.</td>
+            <td><span class="mono">front/src/utils/arcanaDocuments.ts</span>,
+                <span class="mono">front/src/components/Conversation/MessageAssistant/ArcanaDocumentCard.jsx</span>,
+                <span class="mono">front/src/utils/arcanaDocumentPreview.js</span></td>
+          </tr>
+          <tr>
+            <td>Provider</td>
+            <td>Tool constants, collection addressing, tag and search parsers, chunked upload, index,
+                remove, in-place text rewrite, public read and capabilities.</td>
+            <td><span class="mono">front/src/workspace/providers/saiaRag.ts</span></td>
+          </tr>
+          <tr>
+            <td>Service tools</td>
+            <td><code>remove_file</code>, <code>index_collection</code>, <code>set_file_tags</code>,
+                <code>list_files(include_tags)</code>, <code>update_indexed_text</code>, plus the
+                conversion policy and its unsupported-format reason.</td>
+            <td><span class="mono">saia/saia-rag-cli/src/saia_rag/{mcp_server,ingestion/pipeline,metadata/repository,docling/utils}.py</span></td>
+          </tr>
+          <tr>
+            <td>Feature guide</td>
+            <td><code>arcana_manager</code>, gated on <code>isArcanasEnabled()</code>, targeting the
+                section, its add button and the Markdown edit action;
+                <code>arcana_share</code> targets the page and the editor's Share tab.</td>
+            <td><span class="mono">front/src/config/featureGuides.js</span></td>
+          </tr>
+        </tbody>
+      </table>
+
+      <h2>Invariants worth keeping</h2>
+      <ul class="checks">
+        <li><b>The module decides the section; the probe decides the rows.</b> Module and advanced mode
+            decide whether it is rendered at all. A probe that is not <code>available</code> keeps the
+            header with a "not connected" line (or the loading line while <code>checking</code>),
+            disables New Arcana and sends no <code>list_collections</code>; only <code>available</code>
+            fills the rows. That state is never a dead end: the line carries a Reload control, which
+            re-runs the probe for every mounted caller at once, so a service that starts later does
+            not need a browser reload.</li>
+        <li><b>Arcanas is not an MCP feature.</b> Its module flag and rendering are independent
+            of the MCP Servers block.</li>
+        <li><b>One handshake per page.</b> The provider and the list stay module state; a component
+            must not construct its own <code>SaiaRagProvider</code>.</li>
+        <li><b>The reference is the address.</b> A tool call names a collection by
+            <code>owner/name</code> (the service also accepts the older
+            <code>&lt;owner&gt;__&lt;name&gt;</code>), whatever the row shows; only browser paths keep
+            the slash-free segment. An approval marker and the chat's own thread id carry the same
+            reference, and <code>arcanaActionApply</code> derives the display segment only for the
+            provider's calls and paths - a marker that named the display segment was filtered out as
+            belonging to another collection, which is why the card never appeared.</li>
+        <li><b>Tags replace, never merge, when the service can.</b> A user who removes a tag must see
+            it gone.</li>
+        <li><b>Index what the pipeline can read, name what it cannot.</b> A stored binary that docling
+            cannot convert is marked failed with the format and the supported list, never indexed as
+            noise and never left waiting.</li>
+        <li><b>No collection Delete on a workspace row.</b> The provider keeps
+            <code>delete: false</code>; per-file removal goes through the manager.</li>
+        <li><b>A Markdown save replaces the indexed text, never the stored file.</b>
+            <code>update_indexed_text</code> rewrites what the chunks read, clears the old chunks from
+            every vector index and re-embeds; a converted PDF or Word file keeps its bytes, and only a
+            plain text upload has its own bytes overwritten. The editor is hidden - not silently
+            destructive - when the service does not advertise the tool.</li>
+        <li><b>The service is the guard.</b> <code>can_write</code> disables controls; the service
+            still rejects a write that gets through.</li>
+        <li><b>A share link is convenience, never a grant.</b> It only writes the two bindings
+            (<code>settings.arcana.id</code> and <code>settings.arcana_share</code>); access is still
+            the member list, and the collection reference is fixed in the setting so the tools cannot
+            be aimed elsewhere.</li>
+        <li><b>A normal chat's Arcana tools are read-only.</b> They wrap <code>search_chunks</code>,
+            <code>list_files</code>, <code>read_file_base64</code> and <code>get_file</code> only;
+            upload, tag, index and member changes stay in the editor panel, and the page chat below
+            reaches them only through its approval card.</li>
+        <li><b>A citation names a page the excerpt actually holds.</b> <code>retrieve_document</code>
+            reads the hit page plus the next one through <code>get_file</code>'s range, and the card
+            takes the page from the returned <code>[Page N]: #</code> markers - never from the model's
+            claim - so the label and the document cannot disagree. A plain text file has no page and
+            is quoted whole. The preview reads the original bytes, so a converted PDF opens as the
+            PDF at <code>#page=N</code> rather than as its indexed Markdown.</li>
+        <li><b>The marker is app-written and filtered.</b> The model cannot produce a
+            <code>[[ARCANA_DOCUMENT:…]]</code> marker that survives: the app writes them from the
+            turn's recorded documents, the chat page strips them before the next turn and
+            <code>MarkdownRenderer</code> hides them, and a normal chat shows only cards whose
+            collection is in its <code>arcana_shares</code>.</li>
+        <li><b>The page chat never reaches the conversation store.</b> Its thread is
+            <code>sessionStorage</code> under the collection reference and its attachments use a
+            per-collection file id, so nothing here can appear in the chat list, an export, a backup
+            or the sync archive - and no Dexie version had to move.</li>
+        <li><b>Write tools propose; the card writes.</b> Upload, write, delete, index and tag calls
+            validate the request, capture what undoing it would need and answer the model that the
+            change is only proposed. The app turns each proposal into a
+            <code>[[ARCANA_ACTION:&lt;base64&gt;]]</code> marker the model did not write, and the
+            card below the answer applies the batch on Accept; before that click the collection is
+            unchanged. Every read tool runs immediately. A read-only collection is offered no write
+            tool at all, and the runner refuses a write that still arrives.</li>
+      </ul>
+
+      <h3>Limits</h3>
+      <ul class="checks limits">
+        <li>A collection with no indexed text is searchable by nothing; wait for the conversion or
+            edit the Markdown once it exists.</li>
+        <li>The index loop is bounded to 240 polls at 2.5 s, so a very large collection finishes after
+            the panel stopped watching; reopening it shows the final status.</li>
+        <li>Tag filtering is client-side over the files the listing returned, not a server-side query.</li>
+        <li>Search answers are parsed from formatted text. A service that changes its formatting still
+            shows the raw answer, but loses the per-hit fields.</li>
+        <li><code>list_files(include_tags)</code> exists only on services that also have
+            <code>set_file_tags</code>; the per-file fallback costs one call per file.</li>
+        <li>A cited passage is capped (6000 characters), because the marker travels inside the message
+            text; a card shows the hit page plus the one after it, not the surrounding chapter.</li>
+        <li>The share link needs a tool-supporting model and the browser agent workflow. A model
+            without tool support opens the chat with the binding stored but no tools, so the
+            collection is not reachable there.</li>
+        <li>A collection keeps the original bytes, so <code>read_arcana_document</code> refuses a
+            PDF or image and points at <code>search_arcana</code> for the indexed text.</li>
+        <li>The section manages collections, not members. Sharing is the editor's Share tab, which
+            speaks the same service and enforces owner-only changes there.</li>
+        <li>The page chat is per browser tab: a reload keeps the thread, closing the tab drops it, and
+            there is no second copy on another device.</li>
+        <li>An edit is re-embedded inside the call and holds the collection's write lock, so a large
+            document takes a while and a second write waits; the provider allows five minutes before
+            it reports a timeout.</li>
+        <li>The Markdown editor has no preview, no diff against the stored text and no undo beyond the
+            textarea; closing it discards unsaved changes without asking. An empty text is refused,
+            because it would delete the searchable content.</li>
+      </ul>
+
+      <h2>Where to look</h2>
+      <ul class="paths">
+        <li><span class="mono">front/src/components/Sidebar/ArcanaList.tsx</span> - section chrome,
+            rows, add and delete</li>
+        <li><span class="mono">front/src/components/Sidebar/sidebarVisibility.ts</span> - the
+            module + advanced-mode gate</li>
+        <li><span class="mono">front/src/workspace/arcanas.ts</span> - singleton provider and shared
+            collection state</li>
+        <li><span class="mono">front/src/modals/Arcana/ArcanaCreateModal.tsx</span> - creation</li>
+        <li><span class="mono">front/src/Pages/ArcanaPage.tsx</span> - the page: params, chat column,
+            editor panel, deep links</li>
+        <li><span class="mono">front/src/components/Arcana/ArcanaEditorPanel.tsx</span> - the docked,
+            resizable editor panel</li>
+        <li><span class="mono">front/src/components/Arcana/ArcanaManager.tsx</span> - the collection
+            description, files, tags,
+            index, search, remove, members, the chat link and the Markdown edit/save path</li>
+        <li><span class="mono">front/src/components/Arcana/ArcanaMarkdownEditor.tsx</span> - the
+            in-panel text editor and its save hint</li>
+        <li><span class="mono">front/src/components/Arcana/ArcanaChatPanel.tsx</span> plus
+            <span class="mono">utils/arcanaChat*.js</span> and
+            <span class="mono">hooks/useArcanaChatSend.js</span> - the page chat, its tool runner and
+            its <code>sessionStorage</code> thread</li>
+        <li><span class="mono">front/src/utils/arcanaActions.js</span>,
+            <span class="mono">front/src/utils/arcanaActionApply.js</span> and
+            <span class="mono">components/Conversation/MessageAssistant/ArcanaActionCard.jsx</span> -
+            the proposal marker, its validation and derived reversibility, the apply/revert path
+            (imported on the first click) and the card itself, which shares
+            <span class="mono">ApprovalCard</span> with the Meta chat</li>
+        <li><span class="mono">front/src/utils/arcanaShareLink.ts</span> - the
+            <code>?arcana-tools=&lt;owner&gt;/&lt;name&gt;</code> reference (with the older
+            <code>?arcana=</code> and <code>?arcana_share=</code> aliases), its link and its stored
+            binding</li>
+        <li><span class="mono">front/src/agent/arcanaChatTools.ts</span> - the six read-only chat
+            tools and their MCP client, wired in <span class="mono">agent/runAgent.ts</span>, and
+            <span class="mono">front/src/utils/tags.ts</span> for the <code>tags</code> filter a
+            model may pass to them</li>
+        <li><span class="mono">front/src/utils/arcanaDocuments.ts</span>,
+            <span class="mono">utils/arcanaDocumentPreview.js</span> and
+            <span class="mono">components/Conversation/MessageAssistant/ArcanaDocumentCard.jsx</span> -
+            the citation marker, the Sources card (a Markdown preview of the cited pages, plus the
+            original at the cited page) and the preview that reads the original file</li>
+        <li><span class="mono">front/src/workspace/providers/saiaRag.ts</span> - the tool calls and
+            the text parsers</li>
+        <li><span class="mono">saia/saia-rag-cli/src/saia_rag/mcp_server.py</span> - the MCP tools
+            this section calls, <span class="mono">ingestion/pipeline.py</span> for the conversion
+            policy and <code>replace_indexed_text</code>, and
+            <span class="mono">docling/utils.py</span> for the formats docling is asked to convert</li>
+        <li><span class="mono">saia/saia-rag-cli/src/saia_rag/__main__.py</span> - the
+            <code>convert</code> command, where a PDF becomes Markdown</li>
+      </ul>
+
+      <div class="callout info">
+        <strong>Why a second surface for the same service.</strong> A workspace is the right home for a
+        collection that belongs to a project, but a user with a personal set of notes should not have
+        to create a workspace to search it. The sidebar section is that shortcut: same provider, same
+        tools, same ACL, one page. The workspace drive stays the place where a collection is
+        mounted into a project and where sharing is managed.
       </div>
     </section>
     <section class="feature-page" id="workspace-files"
@@ -3411,10 +4368,10 @@ POST /api/session/&lt;id&gt;/permission/&lt;request&gt;/reply
       <p class="lead">
         The drive in a workspace's Sources rail is backed by a separate service. <code>saia-fs</code> gives
         every user exactly one folder, exposes it as thirteen MCP tools, and makes it reachable through the
-        SAIA registry with an embedded connector. In a deployment the browser calls
-        <code>&lt;backendPath&gt;/saia-fs</code>, the deployment's hop forwards that to the registry and
-        stamps the caller's identity, and the registry tunnels it to the instance. It is deliberately
-        <em>not</em> a chat model and creates no engine-side service row.
+        SAIA registry with an embedded connector. The browser calls
+        <code>&lt;backendPath&gt;/mcp/saia-fs</code>, the engine's generic hop forwards that to the
+        registry and passes the caller's identity, and the registry tunnels it to the instance. It is
+        deliberately <em>not</em> a chat model and creates no engine-side service row.
       </p>
 
       <h2>The 100-foot view</h2>
@@ -3422,7 +4379,7 @@ POST /api/session/&lt;id&gt;/permission/&lt;request&gt;/reply
 
       <div class="flow-wrap">
         <div class="flow" role="img"
-             aria-label="saia-fs path in a deployment: the browser speaks MCP to its own origin at backendPath/saia-fs, the deployment hop forwards that to the engine registry and adds the caller's identity, the registry forwards over a pooled tunnel to the saia-fs process, which resolves the user's folder and reads or writes the storage backend.">
+             aria-label="saia-fs path: the browser speaks MCP to its own origin at backendPath/mcp/saia-fs, the engine's generic hop forwards that to the registry and passes the caller's identity, the registry forwards over a pooled tunnel to the saia-fs process, which resolves the user's folder and reads or writes the storage backend.">
           <div class="node kind-edge">
             <div class="node-kicker">1 · Browser</div>
             <div class="node-title">Chat AI</div>
@@ -3431,9 +4388,9 @@ POST /api/session/&lt;id&gt;/permission/&lt;request&gt;/reply
           </div>
           <div class="flow-arrow" aria-hidden="true"><span>MCP</span></div>
           <div class="node kind-secret">
-            <div class="node-kicker">2 · Deployment hop</div>
-            <div class="node-title"><code>…/saia-fs</code></div>
-            <div class="node-sub">Forwards, stamps identity</div>
+            <div class="node-kicker">2 · Engine hop</div>
+            <div class="node-title"><code>…/v1/mcp/saia-fs</code></div>
+            <div class="node-sub">Forwards an allowlisted name, passes the identity</div>
             <span class="sees can">who is asking</span>
           </div>
           <div class="flow-arrow" aria-hidden="true"><span>forward</span></div>
@@ -3476,15 +4433,17 @@ POST /api/session/&lt;id&gt;/permission/&lt;request&gt;/reply
           second mode is for a single-user client, not a deployment.
         </li>
         <li>
-          <b>The browser is the MCP client, and in a deployment it calls its own origin.</b>
-          <code>apis/saiaFs.js#saiaFsBaseUrl</code> returns <code>&lt;backendPath&gt;/saia-fs</code> unless
-          <code>saiaFsEndpoint</code> is set; the workspace provider speaks streamable HTTP to
-          <code>…/mcp</code> and the availability probe reads <code>…/health</code>. Nothing in this
-          repository serves that path: <code>back</code> has no <code>/saia-fs</code> route and the engine
-          does not forward it either, so the deployment in front has to rewrite
-          <code>&lt;backendPath&gt;/saia-fs/&lt;rest&gt;</code> to the registry's
-          <code>/services/saia-fs/&lt;rest&gt;</code> and add <code>x-auth-claim-uid</code>. That hop is
-          where the user is established; everything after it treats the header as given.
+          <b>The browser is the MCP client, and it calls its own origin.</b>
+          <code>apis/saiaFs.js#saiaFsBaseUrl</code> returns
+          <code>&lt;backendPath&gt;/mcp/saia-fs</code>; the workspace provider speaks streamable HTTP to
+          <code>…/mcp</code> and the availability probe reads <code>…/health</code>. The engine serves
+          that path generically: <code>/v1/mcp/&lt;service&gt;/&lt;path&gt;</code> forwards method, body,
+          query and headers to the registry service and streams the answer back, for every name in
+          <code>SAIA_MCP_SERVICES</code> (default <code>saia-rag,saia-fs,saia-feedback</code>). The
+          allowlist is the boundary, because the registry's own listener is unauthenticated; an
+          unlisted name answers 404. The hop drops the engine's <code>authorization</code> and the
+          caller's <code>cookie</code>; <code>x-auth-claim-uid</code> is where the user is established,
+          and everything after the hop treats the header as given.
         </li>
         <li>
           <b>An agent does not dial saia-fs by itself.</b> When the OpenCode bridge exposes a workspace, the
@@ -3492,12 +4451,10 @@ POST /api/session/&lt;id&gt;/permission/&lt;request&gt;/reply
           provider, so the request takes the same path. There is no second client and no second credential.
         </li>
         <li>
-          <b>Two shapes of that path.</b> A deployment keeps the derived URL, so the browser never learns a
-          service address and the identity comes from the hop. A stack without the hop - the local test
-          stack, where the service listens on <code>:8003</code> - sets <code>saiaFsEndpoint</code> and the
-          browser talks to the service directly; the identity then has to arrive another way, which local
-          testing does with <code>fakeAuthHeaders</code>. Leaving the override unset in a deployment is not
-          cosmetic: a direct endpoint would have to authenticate the caller itself.
+          <b>The local stack reuses the same path.</b> There is no service-address override to set: a
+          local stack without a gateway serves <code>/v1/mcp/saia-fs</code> from the engine itself, and
+          <code>fakeAuthHeaders</code> supplies the identity the gateway would stamp. A stack that
+          cannot reach the service is missing the hop, not a front-end setting.
         </li>
         <li>
           <b>One folder, ensured on first contact.</b> Every path becomes
@@ -3575,7 +4532,7 @@ POST /api/session/&lt;id&gt;/permission/&lt;request&gt;/reply
 
       <h3>What the request path looks like</h3>
       <pre class="code"><span class="c">// 1. browser -> the deployment's own origin: the only URL Chat AI builds</span>
-POST &lt;backendPath&gt;/saia-fs/mcp
+POST &lt;backendPath&gt;/mcp/saia-fs/mcp
 Mcp-Session-Id: &lt;id from initialize&gt;
 
 {
@@ -3588,8 +4545,8 @@ Mcp-Session-Id: &lt;id from initialize&gt;
   }
 }
 
-<span class="c">// 2. the deployment hop forwards it to the registry and stamps the caller</span>
-POST &lt;engine&gt;:5000/services/saia-fs/mcp
+<span class="c">// 2. the engine's generic MCP hop forwards it to the registry</span>
+POST &lt;engine&gt;/public/v1/mcp/saia-fs/mcp
 x-auth-claim-uid: tester
 
 <span class="c">// 3. the registry sends it down the instance's pooled h2c tunnel</span>
@@ -3600,6 +4557,107 @@ saia-fs  ->  &lt;root&gt;/tester/notes/a.txt</pre>
         mistake - <code>9999</code> is the connector socket, not an HTTP API.
       </p>
 
+      <h2>saia-fs and saia-rag, side by side</h2>
+      <p class="section-note">Two MCP services on the same rail: one keeps bytes, the other keeps meaning.</p>
+
+      <p>
+        <code>saia-fs</code> and <code>saia-rag</code> are siblings in the registry and both appear as a
+        workspace drive, but they answer different questions. <code>saia-fs</code> is a general-purpose
+        filesystem: whatever the caller writes is what reads back. <code>saia-rag</code> (the
+        <code>saia/saia-rag-cli</code> service) is a document store whose point is retrieval: it
+        converts, chunks, embeds and indexes what is uploaded, and it enforces a per-collection ACL. A
+        workspace can mount both; neither replaces the other.
+      </p>
+
+      <table class="table">
+        <thead>
+          <tr><th>Dimension</th><th>saia-fs</th><th>saia-rag</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Unit of storage</td>
+            <td>A path in a per-user directory tree, any depth</td>
+            <td>A collection; flat files inside it, no folders</td>
+          </tr>
+          <tr>
+            <td>What is kept</td>
+            <td>The exact bytes, unchanged</td>
+            <td>The original bytes plus chunks, embeddings, a SQLite index and tags</td>
+          </tr>
+          <tr>
+            <td>MCP tools</td>
+            <td>13 file operations: <code>list</code>, <code>list_json</code>, <code>read</code>,
+                <code>read_base64</code>, <code>write</code>, <code>write_base64</code>,
+                <code>append</code>, <code>delete</code>, <code>mkdir</code>, <code>exists</code>,
+                <code>move</code>, <code>rename</code>, <code>info</code></td>
+            <td>25 tools: collection create/describe/delete/list, public read, members and roles, tags,
+                search, and the file operations (<code>list_files</code>, <code>get_file</code>,
+                <code>read_file_base64</code>, <code>upload_file</code>,
+                <code>upload_file_base64</code>, <code>upload_file_chunk</code>,
+                <code>update_indexed_text</code>, <code>remove_file</code>)</td>
+          </tr>
+          <tr>
+            <td>Write model</td>
+            <td>Overwrite, append, offset write, mkdir, move, in-place rename, recursive delete</td>
+            <td>Upload (text, base64 or chunked), replace indexed text, remove a file, tag it. No folders,
+                so no mkdir/move/rename; an append means the client reads and re-writes the file</td>
+          </tr>
+          <tr>
+            <td>Retrieval</td>
+            <td>None on purpose: the client lists and reads</td>
+            <td><code>search_chunks</code>, <code>search_documents</code>, <code>search_preview</code> and
+                <code>fetch_top_document</code>, with page numbers and tag filters</td>
+          </tr>
+          <tr>
+            <td>Processing</td>
+            <td>None: bytes in, bytes out</td>
+            <td>docling conversion for PDF, Office and images, chunking, embeddings, background indexing
+                and a per-collection write lock</td>
+          </tr>
+          <tr>
+            <td>Authorization</td>
+            <td>Identity only: one namespace per caller, no sharing, roles or per-file grants</td>
+            <td>Per-collection ACL: owner/editor/reader for users and groups, public read and member
+                management, enforced on every tool call</td>
+          </tr>
+          <tr>
+            <td>Storage backends</td>
+            <td>A local directory or S3</td>
+            <td>A per-collection local directory, S3 or a remote <code>fs</code> backend</td>
+          </tr>
+          <tr>
+            <td>Other interfaces</td>
+            <td>MCP only: streamable HTTP and SSE</td>
+            <td>MCP plus a REST API on <code>:8000</code>, a CLI and a Python SDK</td>
+          </tr>
+          <tr>
+            <td>Identity and reachability</td>
+            <td colspan="2">The same plumbing for both. <code>saia</code> mode reads
+                <code>x-auth-claim-uid</code> and registers a connector; <code>mcp</code> mode serves one
+                configured user; h2c tunnels, streamable HTTP plus SSE, <code>/health</code>, no
+                <code>/v1/models</code> row, and the engine's
+                <code>/v1/mcp/&lt;service&gt;</code> hop supplies the identity.</td>
+          </tr>
+          <tr>
+            <td>In Chat AI</td>
+            <td>A workspace drive, and the storage under the encrypted sync vault</td>
+            <td>A workspace drive, the Arcanas section, the collection page and the Arcana chat tools</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <p class="section-note">The <code>rag-fs/</code> folder inside <code>saia-rag-cli</code> is not a third
+        feature set.</p>
+      <p>
+        It is a copy of this filesystem server taken before <code>append</code> and the in-place
+        <code>rename</code> existed: 11 tools, a <code>move</code> that also relocates within a directory,
+        an <code>/api/v1/fs/*</code> REST surface this service does not have, and a <code>rag_client</code>
+        that no module imports (its <code>SAIA_FS_RAG_URL</code> is not even a setting). Its identity
+        resolution also prefers the header in <code>mcp</code> mode, where the standalone service ignores
+        headers and serves the configured user. Treat <code>saia/saia-fs</code> as the filesystem service
+        and <code>saia/saia-rag-cli</code> as the collection service.
+      </p>
+
       <h2>Components</h2>
       <table class="table">
         <thead>
@@ -3608,16 +4666,16 @@ saia-fs  ->  &lt;root&gt;/tester/notes/a.txt</pre>
         <tbody>
           <tr>
             <td>Browser client</td>
-            <td>The base URL (<code>saiaFsEndpoint</code> or <code>&lt;backendPath&gt;/saia-fs</code>), the
+            <td>The base URL (<code>&lt;backendPath&gt;/mcp/saia-fs</code>), the
                 <code>/health</code> probe, the MCP session and the 13 tool calls.</td>
             <td><span class="mono">apis/saiaFs.js · workspace/providers/saiaFs.ts</span></td>
           </tr>
           <tr>
-            <td>Deployment hop</td>
-            <td>Forwards <code>&lt;backendPath&gt;/saia-fs/*</code> to the registry's
-                <code>/services/saia-fs/*</code> and adds <code>x-auth-claim-uid</code>. Outside both
-                repositories; <code>e2e/scripts/saia-fs-edge.mjs</code> is the working reference.</td>
-            <td><span class="mono">deployment gateway / reverse proxy</span></td>
+            <td>Engine MCP hop</td>
+            <td><code>api.py#mcp_proxy</code>: forwards <code>/v1/mcp/&lt;service&gt;/&lt;path&gt;</code>
+                to the registry's <code>/services/&lt;service&gt;/&lt;path&gt;</code>, streamed.
+                <code>SAIA_MCP_SERVICES</code> allowlists the names (404 otherwise).</td>
+            <td><span class="mono">saia-engine/src/saia_engine/server/api.py</span></td>
           </tr>
           <tr>
             <td>Application</td>
@@ -3689,7 +4747,7 @@ saia-fs  ->  &lt;root&gt;/tester/notes/a.txt</pre>
             cost grows with file size and concurrent appends can lose data.</li>
         <li><code>mcp</code> mode has no authentication at all. <code>saia</code> mode is only as strong as
             the proxy that sets <code>x-auth-claim-uid</code>.</li>
-        <li>A deployment without the <code>/saia-fs</code> hop simply shows no drive: the probe gets
+        <li>A stack without the <code>/v1/mcp/saia-fs</code> hop simply shows no drive: the probe gets
             <code>404</code> and no source row is created. That is fail-closed on purpose, but it looks like
             a missing feature rather than a routing mistake, so check the hop before the service.</li>
         <li>The pool holds 32 idle tunnels; a registry that keeps evicting them costs reconnect latency,
@@ -3705,8 +4763,8 @@ saia-fs  ->  &lt;root&gt;/tester/notes/a.txt</pre>
         <li><span class="mono">front/src/apis/saiaFs.js</span> - how the URL is built, and the probe</li>
         <li><span class="mono">front/src/workspace/providers/saiaFs.ts</span> - the MCP client and its
             capabilities</li>
-        <li><span class="mono">e2e/scripts/saia-fs-edge.mjs</span> - a working <code>/saia-fs</code> hop,
-            including the identity header and CORS</li>
+        <li><span class="mono">e2e/scripts/saia-fs-edge.mjs</span> - the test stand-in for
+            <code>/mcp/saia-fs</code>, including the identity header and CORS</li>
         <li><span class="mono">saia/saia-fs/README.md</span> - modes, connector, why there is no model row</li>
         <li><span class="mono">saia/saia-fs/api.md</span> - the complete tool and backend reference</li>
         <li><span class="mono">saia/saia-fs/src/saia_fs/</span> - server, identity, storage, connector</li>
@@ -3816,9 +4874,11 @@ saia-fs  ->  &lt;root&gt;/tester/notes/a.txt</pre>
         <li>
           <b>The bridge path pulls another engine's catalogue.</b> <code>bridge.yml</code> defines the GWDG
           upstream (priority 10) and the fake local one (priority 20); every model arrives as
-          <code>bridge/&lt;id&gt;</code> with an <code>(External)</code> description, is placed in the
-          <code>bridge</code> group and is deduplicated by upstream id with the lower priority as the
-          primary. The fake upstream accepts new models at runtime:
+          <code>bridge/&lt;id&gt;</code>, is placed in the <code>bridge</code> group and is deduplicated
+          by upstream id with the lower priority as the primary. Only a model the upstream reports as
+          external (Claude, GPT, or an <code>(External)</code> display name on an older engine) carries
+          that marker; an in-house model behind the bridge does not. The fake upstream accepts new
+          models at runtime:
           <code>POST /admin/models</code> and <code>DELETE /admin/models/&lt;id&gt;</code> with
           <code>Bearer local</code>. Here the catalog refreshes every 10 seconds; a removed model is marked
           <code>unavailable</code>, not deleted, and pruning stays off while any upstream is unhealthy.
@@ -3843,7 +4903,9 @@ saia-fs  ->  &lt;root&gt;/tester/notes/a.txt</pre>
           <code>saia-fs</code> on <code>:8003</code> with <code>ROOT=./data/fs</code> and registers
           <code>saia-fs/local-1</code> at <code>127.0.0.1:9999</code>; <code>make smoke</code> there calls
           <code>:5000/services/saia-fs/mcp</code> as <code>tester</code>, writes and reads a file, and
-          checks it under <code>data/fs/tester/</code>. From the parent <code>saia/saia-fs</code>,
+          checks it under <code>data/fs/tester/</code> (the browser never names that port: it reaches the
+          same instance through the engine's <code>/public/v1/mcp/saia-fs</code> hop). From the parent
+          <code>saia/saia-fs</code>,
           <code>make local-up</code> starts the stack and <code>make saia-fs</code> serves with that
           directory's own defaults (<code>ROOT=data</code>, instance <code>&lt;hostname&gt;-1</code>).
           No engine row is created: the registry proxy uses its connection table, and a row would only
@@ -3861,9 +4923,10 @@ saia-fs  ->  &lt;root&gt;/tester/notes/a.txt</pre>
         <li>
           <b>Chat AI points at the stack with one config file.</b> <code>secrets/front-local-conf.json</code>
           already sets <code>backendPath</code> and <code>modelsPath</code> to
-          <code>http://localhost:10000/public/v1</code>, <code>saiaFsEndpoint</code> to
-          <code>http://localhost:8003</code>, the fixed key, the <code>x-auth-claim-uid: tester</code> header
-          and <code>agentServiceMode: "tunnel"</code>. Start it with
+          <code>http://localhost:10000/public/v1</code>, the fixed key, the
+          <code>x-auth-claim-uid: tester</code> header and <code>agentServiceMode: "tunnel"</code>. The
+          tool services need no address: they are reached through the engine's
+          <code>/v1/mcp/&lt;service&gt;</code> hop under that same <code>backendPath</code>. Start it with
           <code>CONFIG_LOCATION=../secrets/front-local-conf.json npm run dev</code> from <code>front/</code>.
         </li>
         <li>
@@ -4131,16 +5194,25 @@ curl -s -H <span class="s">"Authorization: Bearer $KEY"</span> -H <span class="s
         <li>
           <b>The catalogue is pushed, not pulled.</b> The bridge calls
           <code>POST /admin/bridge/catalog</code> with <code>x-saia-bridge-token</code>. The endpoint
-          upserts one <code>Service</code> per public id, names the description
-          <code>… (External)</code>, and puts the rows into the configured access group (created if
-          missing). No database migration is involved: bridge models are ordinary service rows, which is
-          why prices, limits, groups and accounting keep working.
+          upserts one <code>Service</code> per public id, copies the upstream model's own externality
+          label into the description (<code>… (External)</code> only for a model the upstream reports
+          as external), and puts the rows into the configured access group (created if missing). No
+          database migration is involved: bridge models are ordinary service rows, which is why
+          prices, limits, groups and accounting keep working.
         </li>
         <li>
-          <b><code>(External)</code> is a routing marker, not a description.</b> It tells the engine's
-          demand updater to skip these rows: they are not in the registry, so it would otherwise mark them
-          offline after its first pass. It is also not a tool-capability signal - Chat AI deliberately keeps
-          bridge models tool-capable, because the engine forwards their tools in the request body.
+          <b><code>(External)</code> follows the model, not the bridge.</b> It is the engine's
+          data-protection marker (the admin filter, the support pages and the <code>external</code>
+          field in <code>/v1/models</code>). The bridge copies it from each upstream row — the
+          <code>external</code> field of a current engine, the display marker of an older one, or an
+          optional per-upstream <code>external:</code> default — so an in-house model behind the
+          bridge (DeepSeek, EuroLLM) is not reported as leaving the institution. The demand updater
+          keeps bridge rows out of its pass by their <em>prefix</em> instead, because they are not in
+          the registry whether they are external or not. It is also not a tool-capability signal -
+          Chat AI deliberately keeps bridge models tool-capable, because the engine forwards their
+          tools in the request body. Chat AI's warning, brand filter and model scope read the
+          <code>external</code> field and fall back to the name only when a deployment does not send
+          it; tool support comes from a model config or a rejection learned at runtime.
         </li>
         <li>
           <b>Pruning waits for full health.</b> Rows that vanished from the catalogue are marked
@@ -4469,16 +5541,14 @@ x-saia-bridge-depth: 2
           dialog exists only while <code>feedbackPath</code> is set (<code>VITE_FEEDBACK_ENDPOINT</code>).
           The browser posts the multipart report either to <code>back</code>'s <code>/feedback</code>,
           which forwards it to <code>feedbackEndpoint</code> from <code>back.json</code> with the
-          caller's identity and an optional token, or to the SAIA registry's service tunnel, which is
-          how a SAIA deployment reaches <code>saia-feedback</code>: the service registers a connector
-          and the registry proxies any path to it, so no engine route exists. A deployment forwards
-          an app-visible <code>&lt;backend&gt;/saia-feedback</code> to
-          <code>/services/saia-feedback/</code> and stamps <code>x-auth-claim-uid</code> from the
-          authenticated user; a stack without that hop points <code>feedbackPath</code> at the tunnel
-          itself and carries the header in <code>fakeAuthHeaders</code>. Either way the receiver's
-          address and secret never ship in the bundle, and the browser names the registry only for
-          that direct local case. The identity goes as <code>x-auth-claim-uid</code>, derived from
-          <code>oidc_claim_uid</code> when a gateway injects only that, because
+          caller's identity and an optional token, or through the SAIA engine's MCP hop, which is how a
+          SAIA deployment reaches <code>saia-feedback</code>: the service registers a connector and the
+          engine forwards any sub-path of <code>/v1/mcp/saia-feedback</code> to it, so no separate
+          engine route exists. A deployment's gateway stamps <code>x-auth-claim-uid</code> from the
+          authenticated user and <code>feedbackPath</code> names
+          <code>&lt;backend&gt;/mcp/saia-feedback/feedback</code>; a stack without that gateway mapping
+          carries the header in <code>fakeAuthHeaders</code>. Either way the receiver's address and
+          secret never ship in the bundle. The identity goes as <code>x-auth-claim-uid</code>, because
           <code>saia-feedback</code> reads no other user header. Which arcana a report lands in is the
           receiver's decision, not the app's: <code>saia-feedback</code>'s <code>DEFAULT_ARCANA</code>
           accepts an <code>owner/arcana</code> reference such as <code>gwdg/chat-ai</code> and files
@@ -4509,8 +5579,10 @@ x-saia-bridge-depth: 2
           <b>A restriction is stated, not silent.</b> Profile → Institute names the institute and every
           narrowing it applies, and the Meta chat reports the same lines through
           <code>brandRestrictionLines()</code>, so a user who cannot find a model or a module can read why.
-          When a policy matches nothing (a pinned id the deployment does not serve), the unfiltered list is
-          kept so the app stays usable - and the section still says the brand restricts it.
+          <code>models.fixed</code> may name several equivalent ids in preference order (a gateway can
+          expose the same model under another name, such as a <code>bridge/</code> prefix). When none of
+          them is offered, the app reports the missing model and keeps the stored one instead of silently
+          switching to a different - possibly external - model.
         </li>
         <li>
           <b>One deliberate content exception.</b> A brand may own its own disclaimers and its default
@@ -4721,7 +5793,7 @@ x-saia-bridge-depth: 2
       <p>
         Sources: the repository at <span class="mono">gwdg/chat-ai</span>, its developer notes and the
         feature documents under <span class="mono">docs/</span>. Facts are checked against the code on
-        25 November 2026; this page is a reading aid, not a specification.
+        4 December 2026; this page is a reading aid, not a specification.
       </p>
       <p>
         Not covered here on purpose: visual polish and sidebar work, tutorial copy, and internal

@@ -449,9 +449,11 @@ Rules:
   new tab. With neither `institute` nor `restrictions` the section (and its tab)
   is absent, so Chat AI is unchanged.
 - `restrictions` switches things off. **Only `false`, `"false"` and `null` are
-  honoured, and they can only narrow.** `models.fixed` pins one model id and
-  `models.allowed` keeps an allowlist (neither can add a model the deployment does
-  not list); `modules` and `features` disable the names used by `utils/modules.js`
+  honoured, and they can only narrow.** `models.fixed` pins one model id - or an
+  ordered list of equivalent ids, e.g. `["deepseek-v4.1-flash-1017",
+  "bridge/deepseek-v4.1-flash-1017"]`, of which the first one the server offers is
+  used - and `models.allowed` keeps an allowlist (neither can add a model the
+  deployment does not list); `modules` and `features` disable the names used by `utils/modules.js`
   and `config/deployment.js`; `external` disables `web_search`,
   `external_models`, `mcp` and `external_references`. `locks` keeps a control
   fixed (`tools`, `chat_settings`, and `model` implied by `models.fixed`; **only
@@ -459,8 +461,10 @@ Rules:
   `false`) and `ui` hides a presentation-only control (`model_selector`,
   `external_warning`; **only `false`** hides, so the default is visible). A locked
   tools block is reset to the deployment defaults in `getDefaultSettings`, a fixed
-  model narrows the model list to one, and the Meta chat drops
-  `SET_CONVERSATION_SETTING` / `CREATE_CHAT` overrides for a locked key. The block
+  model narrows the model list to the offered ids in the list's order, and the
+  Meta chat drops `SET_CONVERSATION_SETTING` / `CREATE_CHAT` overrides for a locked
+  key. If none of the pinned ids is offered, the app reports the missing model
+  instead of falling back to another (possibly external) one. The block
   `notice` is localized and explains the narrowing in the user's words.
 - The restrictions are read through `config/brandPolicy.js`
   (`brandDisablesModule`, `brandDisablesFeature`, `isBrandExternalAllowed`,
@@ -478,11 +482,15 @@ Rules:
 - A brand cannot suppress `WarningExternalModel` or the data-security notice;
   restriction only removes the external option itself.
 
-The MPG/OHB brand lives in `front/src/config/branding/mpg/` (its content files
-were migrated from the old build-time `branding/mpg-ohb/` folder). A deployment
-becomes the MPG look with `"brands": { "default": "mpg" }` in its profile; for a
-visit, `?brand=MPG` (or the aliases `mpg-ohb` / `ohb`) selects it. Chat AI and
-UGOE define none of the new surfaces, so they render exactly as before.
+The MPG/OHB brand lives in `front/src/config/branding/mpg-test/` (its content
+files were migrated from the old build-time `branding/mpg-ohb/` folder). The
+folder name is only a container: the brand's identity is `id: "mpg-test"` inside
+its `brand.json`, so renaming the folder alone changes nothing a selector
+matches, while changing the id changes every selector at once. A deployment
+becomes the MPG look with `"brands": { "default": "mpg-test" }` in its profile;
+for a visit, `?brand=mpg-test` (or the aliases `mpg-ohb` / `ohb`) selects it. The
+old `?brand=mpg` no longer resolves. Chat AI and UGOE define none of the new
+surfaces, so they render exactly as before.
 
 ### 5.1 Brand-owned UI and chat tools
 

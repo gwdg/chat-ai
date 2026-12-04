@@ -1,5 +1,5 @@
 import {
-  arcanaIdEntered,
+  arcanaAddIdEntered,
   attachmentProcessed,
   ensureTool,
   ensureToolsEnabled,
@@ -8,6 +8,8 @@ import {
   mcpConfigured,
   openAgentMenu,
   openAgentRecovery,
+  openArcanaFiles,
+  openArcanaShare,
   openChatWorkspaces,
   openConversationMenu,
   openConversationSettings,
@@ -17,12 +19,14 @@ import {
   openTopicCreate,
   openTopicMenu,
   openWorkspaceMenu,
+  openWorkspaceAgents,
   openWorkspaceFiles,
   openUserSettings,
   searchHasQuery,
   selectDataSection,
   selectProfileSection,
   selectSettingsTab,
+  toolsAreEnabled,
   topicNameEntered,
 } from "./featureGuideActions.js";
 import {
@@ -45,8 +49,8 @@ export const featureGuides = {
   workspace_overview: {
     titleKey: "feature_guide.workspace_overview.title",
     prompt:
-      "Open a workspace from the sidebar. A workspace is the home of the chats you run there: the prompt box, and the sidebar's New chat, Import and Persona buttons, all create their chat in the workspace that is open instead of an unassigned chat. The list holds the chats already in it, and the right-hand panel shows what's new and the files the workspace stores.",
-    keywords: ["workspace", "workspaces", "files", "browser storage", "local folder", "arcana files", "mcp files"],
+      "Open a workspace from the sidebar. A workspace is the home of the chats you run there: the prompt box, and the sidebar's New chat, Import and Persona buttons, all create their chat in the workspace that is open instead of an unassigned chat. The list holds the chats already in it, and the right-hand panel shows what's new, the files the workspace stores, and the agent it runs.",
+    keywords: ["workspace", "workspaces", "files", "browser storage", "local folder", "arcana files", "saia rag", "mcp files"],
     steps: [
       {
         target: '[data-guide="meta-tab-files"]',
@@ -95,7 +99,7 @@ export const featureGuides = {
   workspace_edit_storage: {
     titleKey: "feature_guide.workspace_edit_storage.title",
     prompt:
-      "Manage a workspace that already exists. Open the workspace's options menu in the sidebar and choose Manage Workspace: it is Create workspace with the fields filled in, so you rename the workspace, change its icon and colour, and work on the same storage locations rail — browser storage, this device, Arcanas, the SAIA account folder and MCP servers — mount a folder, or add a local folder, a Git repository or an MCP server.",
+      "Manage a workspace that already exists. Open the workspace's options menu in the sidebar and choose Manage Workspace: it is Create workspace with the fields filled in, so you rename the workspace, change its icon and colour, and work on the same storage locations rail — browser storage, this device, SAIA RAG collections, the SAIA account folder and MCP servers — mount a folder, or add a local folder, a Git repository or an MCP server.",
     keywords: [
       "edit storage",
       "workspace storage",
@@ -182,8 +186,14 @@ export const featureGuides = {
   workspace_upload: {
     titleKey: "feature_guide.workspace_upload.title",
     prompt:
-      "Upload a file from your computer into a workspace. Open a workspace and use Add file in the file browser; it writes into the folder you are viewing.",
-    keywords: ["upload file", "workspace upload", "add file to workspace", "local file"],
+      "Upload a file from your computer into a workspace. Open a workspace and use Add file in the file browser; it writes into the folder you are viewing. Files dragged from the computer onto a folder row or onto the list are uploaded the same way, so a mounted Arcana collection takes them directly.",
+    keywords: [
+      "upload file",
+      "workspace upload",
+      "add file to workspace",
+      "local file",
+      "drag and drop file",
+    ],
     steps: [
       {
         target: '[data-guide="workspace-upload"]',
@@ -223,6 +233,35 @@ export const featureGuides = {
       {
         target: '[data-guide="workspace-delete"]',
         textKey: "feature_guide.workspace_multiselect.step3",
+      },
+    ],
+  },
+  workspace_saia_rag: {
+    titleKey: "feature_guide.workspace_saia_rag.title",
+    prompt:
+      "Every workspace shows your saia-rag document collections as a drive in its Sources rail. It appears while this deployment's saia-rag service answers its health check, which Chat AI runs when a workspace's storage opens. Open Create workspace or a workspace's storage: the rail lists SAIA RAG next to browser storage, this device, the SAIA account folder and MCP servers. Create a collection there and mount it into the workspace; an owner can also appoint editors and share a collection with people and groups.",
+    keywords: [
+      "saia rag",
+      "rag",
+      "document collections",
+      "collections",
+      "knowledge base",
+      "share collection",
+      "collection access",
+    ],
+    steps: [
+      {
+        target: '[data-guide="workspace-add-source"]',
+        textKey: "feature_guide.workspace_saia_rag.step1",
+        completeOnTargetClick: true,
+      },
+      {
+        target: '[data-guide="workspace-source-rag"]',
+        textKey: "feature_guide.workspace_saia_rag.step2",
+      },
+      {
+        target: '[data-guide="workspace-rag-new-collection"]',
+        textKey: "feature_guide.workspace_saia_rag.step3",
       },
     ],
   },
@@ -327,7 +366,7 @@ export const featureGuides = {
   workspace_saia_fs: {
     titleKey: "feature_guide.workspace_saia_fs.title",
     prompt:
-      "Chat AI can show your SAIA account folder as a filesystem inside a workspace. It only appears while this deployment's saia-fs service answers its health check, which Chat AI runs when a workspace's storage opens. Open Create workspace: the Sources rail lists it next to browser storage, this device, Arcanas and MCP servers, and you can mount one of its folders into the workspace.",
+      "Chat AI can show your SAIA account folder as a filesystem inside a workspace. It only appears while this deployment's saia-fs service answers its health check, which Chat AI runs when a workspace's storage opens. Open Create workspace: the Sources rail lists it next to browser storage, this device, SAIA RAG collections and MCP servers, and you can mount one of its folders into the workspace.",
     keywords: [
       "saia files",
       "saia filesystem",
@@ -648,8 +687,16 @@ export const featureGuides = {
   arcana: {
     titleKey: "feature_guide.arcana.title",
     prompt:
-      "Use Arcana for retrieval-augmented generation (RAG). In a chat, open GWDG Tools, switch Arcana on and enter the Arcana ID.",
-    keywords: ["arcana", "rag", "retrieval", "knowledge base", "knowledge"],
+      "Use Arcana for retrieval-augmented generation (RAG). Open GWDG Tools, enable tools and select Arcana Tools. Add the collections this chat should read, each with its owner in the first field and its Arcana name in the second; what a collection is for is stored with the collection itself (edit it on the collection's page), and the agent calls list_arcanas to choose between several. Files can carry tags: name a tag in your question to search or list only the files that have it, and the agent passes those tags to the service so unrelated files are never searched. The older Arcana row is legacy: it sends one collection id with the request and lets the server run the retrieval.",
+    keywords: [
+      "arcana",
+      "rag",
+      "retrieval",
+      "knowledge base",
+      "knowledge",
+      "tags",
+      "tag filter",
+    ],
     steps: [
       {
         target: '[data-guide="new-chat"]',
@@ -662,16 +709,26 @@ export const featureGuides = {
         completeOnTargetClick: true,
       },
       {
-        target: '[data-guide="tool-arcana"]',
-        prepare: () => ensureTool("arcana"),
+        target: '[data-guide="tools-enable"]',
+        prepare: openTools,
         textKey: "feature_guide.arcana.step2",
-        check: () => isToolActive("arcana"),
+        check: toolsAreEnabled,
       },
       {
-        target: '[data-guide="arcana-id"]',
-        prepare: () => ensureTool("arcana"),
+        target: '[data-guide="tool-arcana_tools"]',
+        prepare: ensureToolsEnabled,
         textKey: "feature_guide.arcana.step3",
-        check: arcanaIdEntered,
+        check: () => isToolActive("arcana_tools"),
+      },
+      {
+        target: '[data-guide="arcana-add-id"]',
+        prepare: () => ensureTool("arcana_tools"),
+        textKey: "feature_guide.arcana.step4",
+        check: arcanaAddIdEntered,
+      },
+      {
+        target: ".prompt-area",
+        textKey: "feature_guide.arcana.step5",
       },
     ],
   },
@@ -824,6 +881,94 @@ export const featureGuides = {
         prepare: ensureToolsEnabled,
         textKey: "feature_guide.arcana_tools.step2",
         check: () => isToolActive("arcana_tools"),
+      },
+    ],
+  },
+  arcana_manager: {
+    titleKey: "feature_guide.arcana_manager.title",
+    prompt:
+      "The Arcanas section of the sidebar lists your SAIA document collections. Open one to upload files, edit its per-file tags, start indexing and search inside it. Any file can be uploaded; plain text is indexed directly while PDFs, Word, PowerPoint, Excel, HTML, Markdown and images are converted through the docling service, so they become searchable too; a format it cannot read is marked failed with the reason. A file's Markdown can be edited next to its download button; saving keeps the uploaded original and replaces the indexed text, so search returns the new text. An Arcana also has its own chat: ask a question about the collection and the answer cites the pages it used in a Sources card under the reply, and clicking a card opens the original document at that page.",
+    keywords: [
+      "arcana",
+      "arcanas",
+      "collection",
+      "collections",
+      "document",
+      "documents",
+      "tags",
+      "tag",
+      "index",
+      "indexing",
+      "saia rag",
+      "saia-rag",
+      "rag",
+      "source",
+      "sources",
+      "citation",
+      "cite",
+      "page",
+    ],
+    steps: [
+      {
+        target: '[data-guide="arcanas"]',
+        textKey: "feature_guide.arcana_manager.step1",
+      },
+      {
+        target: '[data-guide="arcanas-add"]',
+        textKey: "feature_guide.arcana_manager.step2",
+        completeOnTargetClick: true,
+      },
+      {
+        target: '[data-guide="arcanas"]',
+        textKey: "feature_guide.arcana_manager.step3",
+      },
+      {
+        target: '[data-guide="arcana-edit-markdown"]',
+        prepare: openArcanaFiles,
+        textKey: "feature_guide.arcana_manager.step4",
+      },
+    ],
+  },
+  arcana_share: {
+    titleKey: "feature_guide.arcana_share.title",
+    prompt:
+      "An Arcana can be shared with other people, so a document collection stays one copy for a team. Open an Arcana in the sidebar and switch to its Share tab: it lists everyone who can open it with their role, and the owner can add a person by username or e-mail address as an editor (can add and change files) or a reader (read and search only). Only the owner can add or remove people. Collections that were shared with you show who shared them and your role under their name in the sidebar. The owner can also make the collection publicly readable, which lets every signed-in SAIA user read and search it; only then does the Share tab offer a chat link that opens a new chat with Arcana Tools already bound to the collection. Without that switch only the member list grants access.",
+    keywords: [
+      "share",
+      "shared",
+      "sharing",
+      "member",
+      "members",
+      "collaborate",
+      "collaboration",
+      "team",
+      "invite",
+      "access",
+    ],
+    steps: [
+      {
+        target: '[data-guide="arcana-row"]',
+        textKey: "feature_guide.arcana_share.step1",
+        completeOnTargetClick: true,
+      },
+      {
+        target: '[data-guide="arcana-tab-share"]',
+        prepare: openArcanaShare,
+        textKey: "feature_guide.arcana_share.step2",
+        completeOnTargetClick: true,
+      },
+      {
+        target: '[data-guide="arcana-share-add"]',
+        prepare: openArcanaShare,
+        textKey: "feature_guide.arcana_share.step3",
+      },
+      // Step 4 targets the public switch, not the chat link: the link card is
+      // only rendered once the owner made the collection publicly readable, so
+      // a link target would be missing on every fresh collection.
+      {
+        target: '[data-guide="arcana-share-public"]',
+        prepare: openArcanaShare,
+        textKey: "feature_guide.arcana_share.step4",
       },
     ],
   },
@@ -2215,6 +2360,7 @@ export const FEATURE_GUIDE_AVAILABILITY = {
   workspace_git: () => isFeatureEnabled("workspaces"),
   workspace_upload: () => isFeatureEnabled("workspaces"),
   workspace_multiselect: () => isFeatureEnabled("workspaces"),
+  workspace_saia_rag: () => isFeatureEnabled("workspaces"),
   workspace_edit_file: () => isFeatureEnabled("workspaces"),
   workspace_typst_preview: () => isFeatureEnabled("workspaces"),
   arcana_filesystem: () => isFeatureEnabled("workspaces") && isArcanasEnabled(),
@@ -2241,6 +2387,8 @@ export const FEATURE_GUIDE_AVAILABILITY = {
   audio_generation: () => isToolPanelAvailable(),
   arcana: () => isToolPanelAvailable() && isArcanasEnabled(),
   arcana_tools: () => isToolPanelAvailable() && isArcanasEnabled(),
+  arcana_manager: () => isArcanasEnabled(),
+  arcana_share: () => isArcanasEnabled(),
   mcp_server: () => isFeatureEnabled("mcp_servers") && isToolPanelAvailable(),
   feedback: () => isChatFeedbackEnabled(),
   // The install button renders only while the browser offers an install prompt;
@@ -2311,6 +2459,8 @@ export const FEATURE_CATEGORIES = {
     "image_analysis",
     "audio_generation",
     "arcana_tools",
+    "arcana_manager",
+    "arcana_share",
     "mcp_server",
   ],
   chats: [
@@ -2328,7 +2478,7 @@ export const FEATURE_CATEGORIES = {
     "summarize_conversation",
     "close_chat",
   ],
-  workspace: ["workspace_overview", "manage_chat_data", "pin_workspace", "pin_agent", "workspace_edit_storage", "workspace_clone", "workspace_git", "workspace_upload", "workspace_edit_file", "workspace_typst_preview", "workspace_multiselect", "arcana_filesystem", "workspace_saia_fs", "attach_from_workspace", "remote_agents", "agent_recovery", "close_group_sessions", "session_workspaces", "agent_workspace_access"],
+  workspace: ["workspace_overview", "manage_chat_data", "pin_workspace", "pin_agent", "workspace_edit_storage", "workspace_clone", "workspace_git", "workspace_upload", "workspace_edit_file", "workspace_typst_preview", "workspace_multiselect", "arcana_filesystem", "workspace_saia_fs", "attach_from_workspace", "remote_agents", "agent_recovery", "close_group_sessions", "session_workspaces", "agent_workspace_access", "workspace_saia_rag"],
   personas: ["chat_with_persona", "course_view", "course_quiz_chat"],
   settings: [
     "settings_overview",
@@ -2406,6 +2556,7 @@ const germanGuideKeywords = {
   browser_storage: ["browserspeicher", "browser speicher", "arbeitsbereich", "arbeitsfläche", "opfs", "lokale dateien"],
   workspace_edit_storage: ["speicher bearbeit", "speicherort", "quelle hinzufüg", "quelle einhäng", "ordner hinzufüg", "speicher hinzufüg"],
   workspace_saia_fs: ["saia dateien", "saia-dateien", "saia dateisystem", "kontoordner", "saia-fs"],
+  workspace_saia_rag: ["saia rag", "rag", "dokumentensammlung", "dokumentensammlungen", "sammlung", "sammlungen", "wissensdatenbank", "freigabe", "teilen"],
   tools_overview: ["werkzeuge", "tools", "gwdg tools", "tool nutzung", "werkzeug verwend"],
   search_chats: ["chats durchsuch", "chat durchsuch", "chat such", "unterhaltung such", "chat find", "suche nach chat"],
   manage_topics: ["thema", "themen", "topic", "themen erstell", "chats organisier"],

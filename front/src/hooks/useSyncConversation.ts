@@ -7,7 +7,7 @@ import type { HydratedConversation } from "../db/dbTypes";
 
 import { selectLastConversation } from "../Redux/reducers/lastConversationSlice.jsx";
 
-import { createConversation, getConversationMeta, getLastModifiedConversationMeta } from "../db/index";
+import { createConversation, getConversationMeta, getLastModifiedConversationMeta, updateConversationMeta } from "../db/index";
 
 import { validate as validateUUID, version as versionUUID } from "uuid";
 import { useModal } from "../modals/ModalContext";
@@ -16,6 +16,15 @@ import { getDefaultConversation } from "../utils/conversationUtils";
 import { CONVERSATION_MOVED_EVENT } from "../utils/conversationEvents";
 import { useImportConversation } from "./useImportConversation";
 import { decodeBase64UrlUtf8 } from "../utils/base64url";
+import {
+  ARCANA_LEGACY_LINK_PARAM,
+  ARCANA_LINK_PARAM,
+  ARCANA_SHARE_PARAM,
+  arcanaRefId,
+  arcanaSharesFromSettings,
+  parseArcanaShareRef,
+} from "../utils/arcanaShareLink";
+import { isBrandLocked } from "../config/brandPolicy";
 function validateConversationId(conversationId: string): boolean {
   return validateUUID(conversationId) && versionUUID(conversationId) === 4;
 }
@@ -222,6 +231,10 @@ export function useSyncConversation({
   const saveInFlight = useRef(false);
   const needsRetry = useRef(false);
   const performSaveRef = useRef<(() => Promise<void>) | null>(null);
+  // The message list this hook last hydrated or saved. A save that returns -1
+  // while the messages are still exactly these has only metadata to write, so
+  // it can be merged instead of overwriting or losing it.
+  const savedBaselineRef = useRef<Record<string, any[]>>({});
   const importDisclaimerDecisions = useRef(new Map<string, any>());
 
   // Effect 1: Try to load conversation on mount
@@ -407,20 +420,98 @@ export function useSyncConversation({
       }
       if (searchParams?.size > 0) {
         // Set settings from query params in URL
-        const arcanaParam = searchParams.get("arcana");
+        // The manager's chat link appends its collection to Arcana Tools
+        // (`?arcana-tools=<owner>/<name>`), the read-only tools this app runs
+        // itself. `?arcana=` (the older link, which also fed the deprecated
+        // single Arcana id) and `?arcana_share=` are still read, so an older
+        // link keeps wiring the chat.
+        const arcanaTools = parseArcanaShareRef(
+          searchParams.get(ARCANA_LINK_PARAM),
+        );
+        const arcanaParam = searchParams.get(ARCANA_LEGACY_LINK_PARAM);
         const modelParam = searchParams.get("model");
-        const enableToolsParam = searchParams.get("enable_tools")
-        
-        let extraSettings = {};
-        if (arcanaParam) { extraSettings.arcana = { id: arcanaParam }; };
+        const enableToolsParam = searchParams.get("enable_tools");
+        const arcanaShare =
+          parseArcanaShareRef(arcanaParam) ??
+          parseArcanaShareRef(searchParams.get(ARCANA_SHARE_PARAM));
+
+        const extraSettings: any = {};
+        if (arcanaTools) {
+          // The list is what the user edits under GWDG Tools → Arcana Tools.
+          // The link adds to whatever the chat already carries instead of
+          // replacing it, and writes the stored shape (`collection` + `name`).
+          const list = arcanaSharesFromSettings(conversation.settings);
+          if (!list.some((ref) => ref.collection === arcanaTools.collection)) {
+            list.push(arcanaTools);
+          }
+          extraSettings.arcana_shares = list.map((ref) => ({
+            collection: ref.collection,
+            name: ref.name,
+            ...(ref.description ? { description: ref.description } : {}),
+          }));
+          // The link names the app's own Arcana Tools, so GWDG Tools shows that
+          // tool switched on; otherwise the row stays off while the chat already
+          // reads the collection, and only the legacy gateway switch (on by
+          // default, but inert without an Arcana id) looks enabled. A chat that
+          // already carries an Arcana id keeps that path switched on as it is.
+          if (!isBrandLocked("tools")) {
+            extraSettings.tools = {
+              ...(conversation.settings?.tools || {}),
+              arcana_tools: true,
+              ...(conversation.settings?.arcana?.id ? {} : { arcana: false }),
+            };
+          }
+        } else if (arcanaShare) {
+          // The legacy Arcana tool's field takes the readable Arcana ID, which
+          // names the same collection as the storage name the tools take.
+          extraSettings.arcana = { id: arcanaRefId(arcanaShare) };
+        } else if (arcanaParam) {
+          // Any other value is still the Arcana ID field, as it always was.
+          extraSettings.arcana = { id: arcanaParam };
+        }
         if (modelParam) { extraSettings.model = { id: modelParam }; };
-        if (enableToolsParam) { extraSettings.enable_tools = enableToolsParam; };
+        const enableTools = coerceBoolean(enableToolsParam);
+        if (enableTools !== undefined) extraSettings.enable_tools = enableTools;
+        if (arcanaTools) {
+          // The agent tools need tools enabled. The link is not a grant: the
+          // owner still has to share the collection with the recipient.
+          if (!isBrandLocked("tools")) extraSettings.enable_tools = true;
+        }
+        if (arcanaShare) {
+          // The older link wires this chat to one collection through the
+          // single binding, which the tools still merge into their list.
+          if (!isBrandLocked("tools")) extraSettings.enable_tools = true;
+          extraSettings.arcana_share = arcanaShare;
+        }
+        const collectionRef = arcanaTools ?? arcanaShare;
+        const renameToCollection =
+          collectionRef &&
+          !conversation.hasFirstPrompt &&
+          (!conversation.title || conversation.title === "Untitled Chat");
         const updatedConversation = {
           ...conversation,
+          ...(renameToCollection ? { title: collectionRef.name } : {}),
           settings: {...conversation.settings, ...extraSettings}
         }
         setSearchParams();
         setLocalState( updatedConversation );
+        // A share link is opened once; persist it so a reload keeps the chat
+        // wired to the collection even before its first message.
+        if (collectionRef) {
+          try {
+            const newLastModified = await updateConversation(conversation.id, {
+              title: updatedConversation.title,
+              settings: updatedConversation.settings,
+              messages: updatedConversation.messages,
+              lastModified: conversation?.lastModified ?? 0,
+            });
+            if (newLastModified !== -1) {
+              lastModified.current[conversation.id] = newLastModified;
+            }
+          } catch (error) {
+            console.error("Failed to persist the Arcana share:", error);
+          }
+        }
         return;
       }
       // Sanity check: keep every stored message and only fill in the system
@@ -451,6 +542,9 @@ export function useSyncConversation({
     }
     if(!initialized) {
       if (localState?.id === conversationId) {
+        // Every later save compares against this snapshot: until a message is
+        // added or changed, the only thing a save can carry is metadata.
+        savedBaselineRef.current[localState.id] = localState.messages;
         setInitialized(true); // Initialized for next change
       }
       return;
@@ -487,11 +581,17 @@ export function useSyncConversation({
       // which bump lastModified on their own. A content save must not repeat the
       // folderId it loaded: after a move that would put the chat back.
       delete snapshot.folderId;
-      let ignoreConflict = false;
-      if (snapshot?.ignoreConflict) {
-        ignoreConflict = true;
-        delete snapshot.ignoreConflict;
-      }
+      // Streaming updates mark their save as conflict-tolerant: the assistant
+      // message is still arriving, so a stale `lastModified` (another tab, a
+      // force-save, a sync pull) is expected and the next chunk saves again.
+      // Nothing removes the flag from React state afterwards, so it must stop
+      // counting once the message is no longer loading; otherwise it hides a
+      // later tool/settings conflict and that change is dropped with no dialog
+      // and no error, reappearing as the stored value after a reload.
+      const streaming = Array.isArray(snapshot.messages)
+        && snapshot.messages.some((message: any) => message?.loading);
+      const ignoreConflict = Boolean(snapshot?.ignoreConflict) && streaming;
+      delete snapshot.ignoreConflict;
       if (snapshot?.flush) {
         delete snapshot.flush;
       }
@@ -516,6 +616,41 @@ export function useSyncConversation({
 
         if (newLastModified === -1) { // Conflict or missing conversation
           needsRetry.current = false;
+          // The messages are exactly the ones this hook last hydrated or saved,
+          // so the save carries only the chat's settings (a tool switch, a model,
+          // a temperature). Another tab's or a sync pull's write bumped
+          // `lastModified`; dropping the change silently is what made a toggle
+          // look forgotten after a reload, and a full conflict dialog is not
+          // needed either. Write just the metadata, which does not touch the
+          // other write's messages or `lastModified`, then adopt that token so
+          // the next save compares against it.
+          const messagesUnchanged =
+            savedBaselineRef.current[currentConversation] === snapshot.messages;
+          if (messagesUnchanged) {
+            try {
+              // A missing row (deleted chat) is not a settings conflict: leave
+              // it to the conflict dialog instead of writing nothing.
+              const meta = await getConversationMeta(currentConversation);
+              if (meta) {
+                await updateConversationMeta(currentConversation, {
+                  ...(snapshot.title !== undefined ? { title: snapshot.title } : {}),
+                  ...(snapshot.settings !== undefined ? { settings: snapshot.settings } : {}),
+                });
+                lastModified.current[currentConversation] = meta.lastModified;
+                if (pendingSaveRequested) {
+                  needsRetry.current = false;
+                  setTimeout(performSave, 0);
+                } else {
+                  console.log("Conversation settings auto-saved");
+                  setUnsavedChanges(false);
+                }
+                return;
+              }
+            } catch (error) {
+              console.error("Failed to merge conversation settings", error);
+              setUnsavedChanges(true);
+            }
+          }
           if (!ignoreConflict) {
             console.log("Conflict for conversation ", currentConversation);
             openModal("conversationConflict", { localState: snapshot, setLocalState, setUnsavedChanges });
@@ -525,6 +660,7 @@ export function useSyncConversation({
 
         // Save successful
         lastModified.current[currentConversation] = newLastModified;
+        savedBaselineRef.current[currentConversation] = snapshot.messages;
 
         if (pendingSaveRequested) {
           needsRetry.current = false;

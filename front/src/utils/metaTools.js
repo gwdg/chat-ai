@@ -25,6 +25,7 @@ import {
   requiresBrandConsent,
 } from "../config/consent";
 import { loadPersonaCatalog } from "./personaCatalog";
+import { arcanaSharesFromSettings } from "./arcanaShareLink";
 import { getSpeechModule } from "./speechAudio";
 import getModelDefaults from "../config/getModelDefaults";
 import { modelSupportsReasoning } from "./modelCapabilities";
@@ -285,6 +286,16 @@ export function buildConversationSettingsSummary(
       ? "default"
       : settings.reasoning_effort;
   const arcanaId = settings.arcana?.id || "";
+  const arcanaShares = arcanaSharesFromSettings(settings);
+  const arcanaSharesText = arcanaShares.length
+    ? arcanaShares
+        .map((share) =>
+          share.description
+            ? `${share.name || share.collection} (${share.collection}): ${share.description}`
+            : `${share.name || share.collection} (${share.collection})`,
+        )
+        .join(", ")
+    : "none";
   const mcpServers = Array.isArray(settings.mcp_servers)
     ? settings.mcp_servers
     : [];
@@ -318,7 +329,8 @@ export function buildConversationSettingsSummary(
           `writing in attached workspaces ${workspaceWrite ? "enabled" : "disabled"}`,
         ]
       : []),
-    `arcana collection ${arcanaId || "none"}`,
+    `arcana (legacy) ${arcanaId || "none"}`,
+    `arcanas this chat can read ${arcanaSharesText}`,
     `MCP ${tools.mcp ? "enabled" : "disabled"}${mcpDescription ? ` (${mcpDescription})` : ""}`,
   ];
   if (detailed) {

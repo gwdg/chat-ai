@@ -8,6 +8,8 @@ import { createConversation, deleteConversation, ensureFolder, getFolder, newId,
 import { attachWorkspaceChat } from "../db/workspaceDb";
 import { dataURLtoFile } from "../utils/attachments";
 import { selectUserSettings, importUserSettings } from "../Redux/reducers/userSettingsReducer";
+import { parseArcanaShareRef } from "../utils/arcanaShareLink";
+import { isBrandLocked } from "../config/brandPolicy";
 
 /**
  * `arcana_v2` and `remote_file_access` were the previous names of the
@@ -358,6 +360,47 @@ export function useImportConversation() {
       }
       // Replace arcana if exists
       if (arcana?.id) settings.arcana = arcana;
+
+      // A chat that was exported from a share link keeps its collection binding.
+      const arcanaShare = extractParameter(data, "arcana_share");
+      const arcanaShareRef = parseArcanaShareRef(
+        typeof arcanaShare === "string"
+          ? arcanaShare
+          : arcanaShare?.collection,
+      );
+      if (arcanaShareRef) {
+        settings.arcana_share = {
+          ...arcanaShareRef,
+          name: String(arcanaShare?.name || arcanaShareRef.name).trim(),
+        };
+        // The read tools need tools on, unless a brand fixes that switch.
+        if (!isBrandLocked("tools")) settings.enable_tools = true;
+      }
+
+      // The chat may carry several collections, each with a short description.
+      const arcanaShares = extractParameter(data, "arcana_shares");
+      if (Array.isArray(arcanaShares)) {
+        const list = [];
+        const seen = new Set();
+        for (const item of arcanaShares) {
+          const ref = parseArcanaShareRef(
+            typeof item === "string" ? item : item?.collection,
+          );
+          if (!ref || seen.has(ref.collection)) continue;
+          seen.add(ref.collection);
+          const description =
+            typeof item?.description === "string" ? item.description.trim() : "";
+          list.push({
+            ...ref,
+            name: String(item?.name || ref.name).trim(),
+            ...(description ? { description } : {}),
+          });
+        }
+        if (list.length) {
+          settings.arcana_shares = list;
+          if (!isBrandLocked("tools")) settings.enable_tools = true;
+        }
+      }
 
       // Determine folder assignment
       let folderId = topicId;

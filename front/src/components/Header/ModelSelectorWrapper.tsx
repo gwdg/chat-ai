@@ -1,5 +1,5 @@
 
-import { memo, useEffect } from 'react'
+import { memo, useEffect, useRef } from 'react'
 import { useSelector } from 'react-redux';
 import { Lock } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -7,8 +7,11 @@ import ModelSelectorSimple from "./ModelSelectorSimple";
 import ModelSelectorExtended from "./ModelSelectorExtended";
 import { useModal } from '../../modals/ModalContext';
 import { selectUserSettings } from '../../Redux/reducers/userSettingsReducer';
-import { getDefaultChatAIModel } from '../../utils/conversationUtils';
+import { getDefaultChatAIModel, storedModelNeedsRefresh } from '../../utils/conversationUtils';
+import { resolveModelSelection } from '../../utils/modelSelection';
 import { isBrandLocked, isBrandUiVisible } from '../../config/brandPolicy';
+import { useBrand } from '../../config/BrandProvider';
+import { useToast } from '../../hooks/useToast';
 import E2eeLock from '../Others/E2eeLock';
 import type { ModelInfo } from '../../types/models';
 
@@ -21,6 +24,11 @@ function ModelSelectorWrapper({modelsData, localState, setLocalState, inHeader =
   const { openModal } = useModal();
   const { t } = useTranslation();
   const userSettings = useSelector(selectUserSettings);
+  const { brand } = useBrand();
+  const { notifyError } = useToast();
+  // Show the unavailable-model error once per missing id, not on every 30 s
+  // refresh of the model list.
+  const warnedModelRef = useRef(null);
 
   // When called with an explicit selectedModel/onChange (e.g. the settings
   // panel), drive the selector directly. Otherwise derive from localState.
@@ -38,17 +46,9 @@ function ModelSelectorWrapper({modelsData, localState, setLocalState, inHeader =
   const hasExtendedModels = modelsData?.[0]?.description !== undefined;
 
   function setModel(newModel: ModelInfo) {
-    if (newModel?.id === currentModelId) {
-      const currentModel = localState?.settings?.model;
-      const sameCapabilities =
-        JSON.stringify(newModel?.input) === JSON.stringify(currentModel?.input) &&
-        JSON.stringify(newModel?.output) === JSON.stringify(currentModel?.output);
-      if (
-        newModel?.status === currentModel?.status &&
-        newModel?.name === currentModel?.name &&
-        sameCapabilities
-      ) return;
-    }
+    // Rewriting identical data would autosave on every `/models` refresh; the
+    // comparison covers `external` too, or a stored label never heals.
+    if (newModel?.id === currentModelId && !storedModelNeedsRefresh(newModel, localState?.settings?.model)) return;
     if (newModel?.status === "offline") {
       openModal("serviceOffline");
     }
@@ -68,23 +68,35 @@ function ModelSelectorWrapper({modelsData, localState, setLocalState, inHeader =
   // currentModelId has changed indirectly
   useEffect(() => {
     if(!currentModelId) return;
-    if(modelsData.length === 0) return;
+    if(!Array.isArray(modelsData) || modelsData.length === 0) return;
 
-    const foundModel = modelsData.find(
-      (model) => model.id === currentModelId
-    );
-    if (foundModel){
-      setModel(foundModel);
-    } else {
-      // The imported or stored model is unavailable. Fall back to the user's
-      // configured default model, and only then to the first available model.
-      const defaultModelId = getDefaultChatAIModel(userSettings);
-      const fallbackModel =
-        modelsData.find((model) => model.id === defaultModelId) ||
-        modelsData[0];
-      setModel(fallbackModel);
+    const { model, missing } = resolveModelSelection({
+      modelsData,
+      currentModelId,
+      defaultModelId: getDefaultChatAIModel(userSettings),
+      brand,
+    });
+    if (model) {
+      warnedModelRef.current = null;
+      setModel(model);
+      return;
     }
-  }, [currentModelId, modelsData, currentConversationId, userSettings]);
+    // No usable model: a brand-pinned model that the server does not offer, or
+    // only external models to fall back to. Say so instead of switching the
+    // chat to a different (possibly external) model behind the user's back.
+    if (missing && warnedModelRef.current !== currentModelId) {
+      warnedModelRef.current = currentModelId;
+      notifyError(t("model_selector.unavailable"), { autoClose: 5000 });
+    }
+  }, [
+    currentModelId,
+    modelsData,
+    currentConversationId,
+    userSettings,
+    brand,
+    notifyError,
+    t,
+  ]);
 
   // A brand may leave the model control out entirely and set the model through
   // the deployment defaults (GAIA). Nothing is left to show or choose.
