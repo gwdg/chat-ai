@@ -264,13 +264,11 @@ describe("brand restrictions", () => {
     expect(brandInstituteLinks(getBrandProfile("chat-ai"))).toEqual([]);
   });
 
-  it("describes the UGOE restrictions in a line", () => {
+  it("leaves UGOE's external options available", () => {
     const brand = getBrandProfile("ugoe");
-    expect(isBrandExternalAllowed("web_search", brand)).toBe(false);
-    expect(isBrandExternalAllowed("external_models", brand)).toBe(false);
+    expect(isBrandExternalAllowed("web_search", brand)).toBe(true);
+    expect(isBrandExternalAllowed("external_models", brand)).toBe(true);
     expect(isBrandExternalAllowed("mcp", brand)).toBe(true);
-    expect(brandRestrictionLines(brand)).toEqual([
-      "external communication off: web_search, external_models",
-    ]);
+    expect(brandRestrictionLines(brand)).toEqual([]);
   });
 });
