@@ -8,6 +8,7 @@ import generateTitle from "../apis/generateTitle";
 import { loadFile, loadFileMeta, saveFile, updateConversation, updateConversationMeta } from "../db";
 import { getFileType, readFileAsBase64, readFileAsText } from "./attachments";
 import { isAgentEnabled, modelSupportsTools } from "../apis/agentEndpoints";
+import { isExternalModel } from "./externalModel";
 import { resolveMcpServers } from "../agent/mcp";
 import { isArcanasEnabled, isChoicesEnabled, isToolsEnabled } from "./modules";
 import { isBrandExternalAllowed } from "../config/brandPolicy";
@@ -17,10 +18,12 @@ import { BINARY_DOCUMENT_TYPES, modelSupportsFileType } from "./modelCapabilitie
 
 /**
  * The Browser agent is the default workflow. A model without tool support cannot run it, so that
- * chat uses the plain chat path instead and never gets a tool.
+ * chat uses the plain chat path instead and never gets a tool. External models stay on the plain
+ * chat path too: their tools and reasoning go through the Responses API there
+ * (apis/responsesCompletions.jsx), while the agent speaks chat-completions directly.
  */
 export const shouldUseBrowserAgent = (model) =>
-  isAgentEnabled() && modelSupportsTools(model);
+  isAgentEnabled() && !isExternalModel(model) && modelSupportsTools(model);
 
 // Text to be appended to system prompt for memories
 const memoryExplanation = "The following list of memories was gathered by the system from previous conversations and may be irrelevant now. You may refer to relevant items only if justified to provide a more personalized and contextual response. Do not make any assumptions based on memories, instead focus on the user messages and requests:"
@@ -343,9 +346,7 @@ const sendMessage = async ({
     const choicesModule = isChoicesEnabled();
 
     const arcanasModule = isArcanasEnabled();
-    const isExternalModel =
-      typeof localState.settings.model?.name === "string" &&
-      localState.settings.model.name.toLowerCase().includes("external");
+    const externalModel = isExternalModel(localState.settings.model);
     // A model without tool support never gets a tool. It uses the plain chat workflow instead of
     // the Browser agent, which needs tools to act on files.
     const useBrowserAgent = shouldUseBrowserAgent(localState.settings.model);
@@ -355,7 +356,7 @@ const sendMessage = async ({
     const toolsActive =
       modelSupports &&
       toolsModule &&
-      !isExternalModel &&
+      !externalModel &&
       localState.settings?.enable_tools;
     const isArcanaSupported =
       arcanasModule && toolsActive && !!localState.settings.tools.arcana;

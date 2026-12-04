@@ -122,6 +122,22 @@ describe("Browser agent routing", () => {
       vi.unstubAllEnvs();
     }
   });
+
+  it("keeps external models on the plain chat path", () => {
+    vi.stubEnv("VITE_MODULE_AGENT", "true");
+    try {
+      expect(
+        shouldUseBrowserAgent({
+          id: "openai-gpt6-astra",
+          name: "OpenAI GPT-6 Astra (External)",
+        }),
+      ).toBe(false);
+      // The id alone (the Meta chat's shape) must route there too.
+      expect(shouldUseBrowserAgent({ id: "openai-gpt6-astra" })).toBe(false);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
 });
 
 describe("buildConversationForAPI", () => {

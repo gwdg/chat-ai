@@ -30,6 +30,7 @@ import { WorkspaceAgentVfs } from "../workspace/agentVfs";
 import { getChatWorkspaceBundle } from "../workspace/agentBridge";
 import { isFeatureEnabled } from "../config/deployment";
 import { brandChatTool } from "../config/brandFeatures";
+import { isExternalModel } from "../utils/externalModel";
 
 const PROVIDER = "chat-ai";
 
@@ -62,7 +63,7 @@ export interface TurnResult extends TurnUpdate {
 }
 
 // External models are proxied to commercial APIs that refuse tool calls on this endpoint.
-export const isExternalModel = (model: ModelSpec) => (model?.name ?? "").toLowerCase().includes("external");
+export { isExternalModel };
 
 function toModel(spec: ModelSpec): Model<"openai-completions"> {
   return {

@@ -33,6 +33,10 @@ const conversation = (model, settings = {}, messages = [{ role: "user", content:
 describe("usesResponsesApi", () => {
   it("routes external models to /responses", () => {
     expect(usesResponsesApi({ id: "openai-gpt6-astra" })).toBe(true);
+    expect(usesResponsesApi({ id: "openai_gpt6_astra" })).toBe(true);
+    expect(
+      usesResponsesApi({ id: "unknown", name: "OpenAI GPT-6 Astra (External)" }),
+    ).toBe(true);
     expect(usesResponsesApi("claude-opus-5")).toBe(true);
     expect(usesResponsesApi({ id: "some-model", external: true })).toBe(true);
   });

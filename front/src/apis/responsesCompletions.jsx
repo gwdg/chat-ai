@@ -9,23 +9,18 @@
 // back. Callers see exactly the chunks they saw before.
 import getModelDefaults from "../config/getModelDefaults";
 import { createBackendClient } from "./openaiClient";
+import { isExternalModel } from "../utils/externalModel";
 
 /**
  * Whether a model is served by the Responses API.
  *
- * `external: true` comes from the extended /models response. Callers that only
- * carry an id (the Meta chat builds `{ id, name }` itself) fall back to the same
- * id rule the backend uses to decide a model leaves the institution: `openai-*`
- * except the local `openai-gpt-oss-*` engine, and `claude*`.
+ * Detection is the shared `isExternalModel` helper: the `external` flag when the
+ * deployment sends one, the "(External)" display name (the only signal the
+ * deployed /models gives), or the backend's id rule for callers that carry just
+ * an id.
  */
 export function usesResponsesApi(model) {
-  if (!model) return false;
-  const id = typeof model === "string" ? model : model.id;
-  if (typeof model === "object" && model.external === true) return true;
-  if (typeof id !== "string" || !id) return false;
-  const lower = id.toLowerCase();
-  if (lower.startsWith("openai-gpt-oss")) return false;
-  return lower.startsWith("openai-") || lower.startsWith("claude");
+  return isExternalModel(model);
 }
 
 // The effort string the settings panel selected, from the model's config.
