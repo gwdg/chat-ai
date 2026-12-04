@@ -91,7 +91,7 @@ describe("conversation defaults", () => {
   });
 
   it("uses the active brand's system prompt for a new conversation", () => {
-    setCurrentBrand(getBrandProfile("mpg"));
+    setCurrentBrand(getBrandProfile("mpg-test"));
     try {
       expect(getDefaultSystemPrompt()).toContain("Max Planck Society");
       const conversation = getDefaultConversation();

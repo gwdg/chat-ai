@@ -482,11 +482,15 @@ Rules:
 - A brand cannot suppress `WarningExternalModel` or the data-security notice;
   restriction only removes the external option itself.
 
-The MPG/OHB brand lives in `front/src/config/branding/mpg/` (its content files
-were migrated from the old build-time `branding/mpg-ohb/` folder). A deployment
-becomes the MPG look with `"brands": { "default": "mpg" }` in its profile; for a
-visit, `?brand=MPG` (or the aliases `mpg-ohb` / `ohb`) selects it. Chat AI and
-UGOE define none of the new surfaces, so they render exactly as before.
+The MPG/OHB brand lives in `front/src/config/branding/mpg-test/` (its content
+files were migrated from the old build-time `branding/mpg-ohb/` folder). The
+folder name is only a container: the brand's identity is `id: "mpg-test"` inside
+its `brand.json`, so renaming the folder alone changes nothing a selector
+matches, while changing the id changes every selector at once. A deployment
+becomes the MPG look with `"brands": { "default": "mpg-test" }` in its profile;
+for a visit, `?brand=mpg-test` (or the aliases `mpg-ohb` / `ohb`) selects it. The
+old `?brand=mpg` no longer resolves. Chat AI and UGOE define none of the new
+surfaces, so they render exactly as before.
 
 ### 5.1 Brand-owned UI and chat tools
 
