@@ -359,11 +359,14 @@ describe("brand theme", () => {
 
 describe("brand content", () => {
   it("inlines the MPG disclaimers, system prompt and header", () => {
-    const brand = getBrandProfile("mpg");
-    expect(brand.id).toBe("mpg");
-    expect(matchBrandId("MPG")).toBe("mpg");
-    expect(matchBrandId("mpg-ohb")).toBe("mpg");
-    expect(matchBrandId("OHB")).toBe("mpg");
+    const brand = getBrandProfile("mpg-test");
+    expect(brand.id).toBe("mpg-test");
+    expect(matchBrandId("MPG-TEST")).toBe("mpg-test");
+    expect(matchBrandId("mpg-ohb")).toBe("mpg-test");
+    expect(matchBrandId("OHB")).toBe("mpg-test");
+    // The id is the identity, the folder name is not: the brand was renamed so a
+    // visit that still asks for the old id does not reach it.
+    expect(matchBrandId("mpg")).toBeNull();
 
     expect(brand.disclaimer.de).toContain("Wichtiger Hinweis");
     expect(brand.disclaimer.en).toContain("Important information");
@@ -372,11 +375,11 @@ describe("brand content", () => {
     expect(brand.systemPrompt).toContain("ROLE & OBJECTIVE");
     expect(brand.systemPrompt).toContain("Max Planck Society");
 
-    expect(brand.header.logo).toContain("branding/mpg/logo.svg");
+    expect(brand.header.logo).toContain("branding/mpg-test/logo.svg");
     expect(brand.header.textColor).toBe("#006c66");
     expect(brand.header.backgroundColor).toBe("#ffffff");
     expect(brand.footer.help).toContain(
-      "branding/mpg/OHB-Chatbot__DE___EN__v1.0.pdf",
+      "branding/mpg-test/OHB-Chatbot__DE___EN__v1.0.pdf",
     );
     expect(brand.footer.isoCertified).toBe(false);
   });
@@ -416,8 +419,8 @@ describe("current brand", () => {
 
   it("prefers ?brand= over the stored override", () => {
     localStorage.setItem("chatai.brand.override", "ugoe");
-    window.history.replaceState({}, "", "/?brand=MPG");
-    expect(currentBrand().id).toBe("mpg");
+    window.history.replaceState({}, "", "/?brand=MPG-TEST");
+    expect(currentBrand().id).toBe("mpg-test");
   });
 
   it("sees the brand BrandProvider applied for the user", () => {

@@ -35,11 +35,11 @@ describe("VersionDisplay", () => {
   });
 
   it("localizes a brand name that is an object", () => {
-    brandState.brand = getBrandProfile("mpg");
+    brandState.brand = getBrandProfile("mpg-test");
     render(<VersionDisplay />);
 
     const expected = localizeBrandValue(
-      getBrandProfile("mpg").name,
+      getBrandProfile("mpg-test").name,
       i18n.language,
     );
     expect(screen.getByRole("link")).toHaveTextContent(
