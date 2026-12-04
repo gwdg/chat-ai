@@ -4,6 +4,7 @@ import { isSaiaRagAvailable, saiaRagBaseUrl, saiaRagHealthUrl, saiaRagMcpUrl } f
 
 beforeEach(() => {
   vi.stubEnv("VITE_BACKEND_ENDPOINT", "http://localhost:10000/public/v1/");
+  vi.stubEnv("VITE_SAIA_RAG_ENDPOINT", "");
   vi.stubEnv("VITE_API_KEY", "");
   vi.stubEnv("VITE_FAKE_AUTH_HEADERS", "");
 });
@@ -15,21 +16,32 @@ afterEach(() => {
 });
 
 describe("saia-rag URLs", () => {
-  it("builds every route from the backend endpoint, with no extra setting", () => {
-    expect(saiaRagBaseUrl()).toBe("http://localhost:10000/public/v1/mcp/saia-rag");
-    expect(saiaRagMcpUrl()).toBe("http://localhost:10000/public/v1/mcp/saia-rag/mcp");
-    expect(saiaRagHealthUrl()).toBe("http://localhost:10000/public/v1/mcp/saia-rag/health");
+  it("defaults to the GWDG deployment's Arcana MCP endpoint", () => {
+    expect(saiaRagBaseUrl()).toBe("https://chat-ai.academiccloud.de/arcanas2/rag");
+    expect(saiaRagMcpUrl()).toBe("https://chat-ai.academiccloud.de/arcanas2/rag/mcp");
+    expect(saiaRagHealthUrl()).toBe("https://chat-ai.academiccloud.de/arcanas2/rag/health");
   });
 
-  it("resolves a relative backend path against the page origin", () => {
-    vi.stubEnv("VITE_BACKEND_ENDPOINT", "/backend");
+  it("takes a deployment's own base from `saiaRagEndpoint`", () => {
+    vi.stubEnv("VITE_SAIA_RAG_ENDPOINT", "http://127.0.0.1:8096/mcp/saia-rag/");
 
-    expect(saiaRagBaseUrl()).toBe("http://localhost/backend/mcp/saia-rag");
+    expect(saiaRagBaseUrl()).toBe("http://127.0.0.1:8096/mcp/saia-rag");
+    expect(saiaRagMcpUrl()).toBe("http://127.0.0.1:8096/mcp/saia-rag/mcp");
+    expect(saiaRagHealthUrl()).toBe("http://127.0.0.1:8096/mcp/saia-rag/health");
+  });
+
+  it("accepts the MCP URL itself as the setting", () => {
+    vi.stubEnv("VITE_SAIA_RAG_ENDPOINT", "https://example.org/rag/mcp");
+
+    expect(saiaRagBaseUrl()).toBe("https://example.org/rag");
+    expect(saiaRagMcpUrl()).toBe("https://example.org/rag/mcp");
+    expect(saiaRagHealthUrl()).toBe("https://example.org/rag/health");
   });
 });
 
 describe("isSaiaRagAvailable", () => {
-  it("probes the engine's health route with the caller's identity", async () => {
+  it("probes the deployment's health route with the caller's identity", async () => {
+    vi.stubEnv("VITE_SAIA_RAG_ENDPOINT", "http://127.0.0.1:8096/mcp/saia-rag");
     vi.stubEnv("VITE_API_KEY", "local-dev-key");
     vi.stubEnv("VITE_FAKE_AUTH_HEADERS", JSON.stringify({ "x-auth-claim-uid": "alice" }));
     const fetchMock = vi.fn().mockResolvedValue(
@@ -40,7 +52,7 @@ describe("isSaiaRagAvailable", () => {
     await expect(isSaiaRagAvailable()).resolves.toBe(true);
 
     expect(fetchMock).toHaveBeenCalledWith(
-      "http://localhost:10000/public/v1/mcp/saia-rag/health",
+      "http://127.0.0.1:8096/mcp/saia-rag/health",
       expect.objectContaining({
         method: "GET",
         headers: { Authorization: "Bearer local-dev-key", "x-auth-claim-uid": "alice" },

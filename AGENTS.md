@@ -296,7 +296,7 @@ inside `db/`. UI strings and i18n keys say topic.
 `VITE_E2EE_KEY_URL`, `VITE_OPENCODE_SERVER_URL`, `VITE_OPENCODE_SERVER_USERNAME`,
 `VITE_OPENCODE_SERVER_PASSWORD`, `VITE_AGENT_SERVICE_MODE`, `VITE_AGENT_SERVICE_MODEL`,
 `VITE_BRIDGE_PATH`, `VITE_BRIDGE_KEY`, `VITE_FAKE_AUTH_HEADERS`,
-`VITE_FEEDBACK_ENDPOINT`, `VITE_MODULE_*`. Consequences: **a new
+`VITE_FEEDBACK_ENDPOINT`, `VITE_SAIA_RAG_ENDPOINT`, `VITE_MODULE_*`. Consequences: **a new
 config key requires editing `front/vite.config.js` too**, and a config change requires a dev-server
 restart. Read values via `import.meta.env.VITE_*`; they arrive as strings, hence the
 `=== "true"` comparisons.
@@ -2858,12 +2858,14 @@ the local stack with the service healthy), so the 5 s deadline it used to have r
 service as absent and the drive card vanished. It is `SAIA_RAG_HEALTH_TIMEOUT_MS` (20 s), and
 `SAIA_FS_HEALTH_TIMEOUT_MS` is the same number for the same reason; an absent service is still fast,
 because the registry answers 404/503 immediately when no instance is registered, so the deadline only
-bounds a stall. The base is the deployment's `<backendPath>/mcp/saia-rag`
-(e.g. `<engine>/public/v1/mcp/saia-rag`) and nothing else configures it: the engine's generic
-`/v1/mcp/<service>` hop forwards the exchange to the registered service and passes the caller's
-identity header through (§4.31). The MCP endpoint is
-`<base>/mcp`. Do not reintroduce a service-address key: a stack that cannot reach the drive is
-missing the hop, and that belongs in the engine or gateway, not in `front.json`. The sidebar section
+bounds a stall. The base is the deployment's Arcana MCP endpoint, which the app reads from
+`saiaRagEndpoint` in `front.json` (`VITE_SAIA_RAG_ENDPOINT`); unset means the GWDG deployment's own
+`https://chat-ai.academiccloud.de/arcanas2/rag/mcp`. The value may be the base (`.../rag`) or the full
+MCP URL, and the MCP endpoint is `<base>/mcp`. A stack that keeps the engine's generic
+`/v1/mcp/<service>` hop sets it to `<backendPath>/mcp/saia-rag` — the local test stack, the e2e mock
+and the GAIA config do — because that hop forwards the exchange to the registered service and passes
+the caller's identity header through (§4.31). `saia-fs` and `saia-feedback` still derive their base
+from `backendPath` and have no key. The sidebar section
 does **not** fail closed the way the drive row does: `Sidebar/ArcanaList.tsx` stays visible for the
 module in advanced mode, shows `arcanas.unavailable` instead of rows while the probe is not
 `available`, offers a Reload control next to that line (`useSaiaRagAccessWithReload`, whose reload

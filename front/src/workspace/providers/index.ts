@@ -43,8 +43,8 @@ export function createProvider(source: WorkspaceSourceRow): FileProvider {
     // deployment's /mcp/saia-fs path (providers/saiaFs.ts).
     provider = new SaiaFsProvider(source.id);
   } else if (source.kind === "saia-rag") {
-    // The per-user document collections on saia-rag, reached through the
-    // deployment's /mcp/saia-rag path (providers/saiaRag.ts).
+    // The per-user document collections on saia-rag, reached at the address
+    // `saiaRagEndpoint` names (providers/saiaRag.ts).
     provider = new SaiaRagProvider(source.id);
   } else if (source.kind === "mcp") {
     provider = new McpProvider(

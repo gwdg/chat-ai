@@ -2,6 +2,7 @@
     "mode": "dev",
     "port": 8095,
     "backendPath": "http://127.0.0.1:8096",
+    "saiaRagEndpoint": "http://127.0.0.1:8096/mcp/saia-rag",
     "modelsPath": "http://127.0.0.1:8096/models",
     "userDataPath": "http://127.0.0.1:8096/user",
     "agentGatewayTools": false,

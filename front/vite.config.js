@@ -200,6 +200,12 @@ try {
       // The model that carries a tunneled request; the service's own id.
       process.env["VITE_AGENT_SERVICE_MODEL"] = value;
       console.log("Agent service model:", value);
+    } else if (key == "saiaRagEndpoint") {
+      // Where the Arcana collections MCP service lives. Empty keeps the GWDG
+      // deployment's own endpoint; a deployment that serves it elsewhere (the
+      // local stack, e2e, GAIA) names its base or MCP URL.
+      process.env["VITE_SAIA_RAG_ENDPOINT"] = String(value ?? "");
+      console.log("saia-rag endpoint:", value || "chat-ai default");
     } else if (key == "explainImageModel") {
       process.env["VITE_EXPLAIN_IMAGE_MODEL"] = value;
       console.log("Explain-image model:", value);

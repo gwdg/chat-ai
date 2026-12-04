@@ -3144,11 +3144,11 @@ POST /api/session/&lt;id&gt;/permission/&lt;request&gt;/reply
       </p>
 
       <h2>The 100-foot view</h2>
-      <p class="section-note">The browser talks MCP to the service; the deployment hop is what supplies the caller and their groups.</p>
+      <p class="section-note">The browser talks MCP to the deployment's Arcana endpoint; the login session is what supplies the caller and their groups.</p>
 
       <div class="flow-wrap">
         <div class="flow" role="img"
-             aria-label="saia-rag path: the workspace probes health and speaks MCP to the engine's generic /v1/mcp hop, which forwards to the registered service and passes the caller's identity; the service resolves a collection name against its ACL and reads files from the per-collection store.">
+             aria-label="saia-rag path: the workspace probes health and speaks MCP to the deployment's Arcana endpoint (/arcanas2/rag/mcp by default, or the engine's /v1/mcp hop where a stack keeps it), whose login supplies the caller; the service resolves a collection name against its ACL and reads files from the per-collection store.">
           <div class="node kind-secret">
             <div class="node-kicker">1 · Browser</div>
             <div class="node-title">Workspace</div>
@@ -3157,9 +3157,9 @@ POST /api/session/&lt;id&gt;/permission/&lt;request&gt;/reply
           </div>
           <div class="flow-arrow" aria-hidden="true"><span>HTTPS</span></div>
           <div class="node kind-opaque">
-            <div class="node-kicker">2 · Engine hop</div>
-            <div class="node-title"><code>/v1/mcp/saia-rag</code></div>
-            <div class="node-sub">Allowlisted name, streamed through; the gateway stamps the identity</div>
+            <div class="node-kicker">2 · Deployment</div>
+            <div class="node-title"><code>/arcanas2/rag/mcp</code></div>
+            <div class="node-sub">The address <code>saiaRagEndpoint</code> names; the same login session, no API key</div>
             <span class="sees cannot">no file state</span>
           </div>
           <div class="flow-arrow" aria-hidden="true"><span>MCP</span></div>
@@ -3204,11 +3204,11 @@ POST /api/session/&lt;id&gt;/permission/&lt;request&gt;/reply
           answer in exact multiples of its 5 s connect timeout (11.9, 15.0 and 15.0 s measured with a
           healthy service), and a five-second deadline reported a working service as absent. An
           absent service is still fast, since the registry answers 404/503 at once with no instance
-          registered. The base is
-          <code>&lt;backend&gt;/mcp/saia-rag</code>, derived from <code>backendPath</code> and nothing
-          else: the engine's generic <code>/v1/mcp/&lt;service&gt;</code> route forwards to the
-          registered service and passes the caller's identity header through, so there is no service
-          address to configure.
+          registered. The base is the deployment's Arcana MCP endpoint, which the app reads from
+          <code>saiaRagEndpoint</code> in <code>front.json</code>; unset means the GWDG deployment's
+          own <code>https://chat-ai.academiccloud.de/arcanas2/rag</code>. A stack that keeps the
+          engine's generic MCP hop sets it to <code>&lt;backend&gt;/mcp/saia-rag</code>, and that
+          route forwards to the registered service and passes the caller's identity header through.
         </li>
         <li>
           <b>The root is collections, and a collection is flat.</b> <code>/</code> lists collections;
@@ -3514,7 +3514,7 @@ POST /api/session/&lt;id&gt;/permission/&lt;request&gt;/reply
           line resets the shared status to <code>checking</code> and forces a new probe.
           Every mounted surface reads that one status (a module store, like the collection list), so
           a page and its own sidebar do not each fire a probe, and a confirmed answer is reused for
-          a minute - the probe crosses the engine's hop into the SAIA registry, which sometimes
+          a minute - a probe that crosses the engine hop into the SAIA registry sometimes
           answers in seconds instead of milliseconds, which is why the deadline is 20 s and not 5.
           A failure is never reused, and an answer that arrives after a reload is ignored. The
           collection page

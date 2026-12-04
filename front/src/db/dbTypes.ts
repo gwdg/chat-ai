@@ -240,7 +240,7 @@ export type ChatStorageConfig = { conversationId: string }
 // address of its own: the endpoint is the deployment's `/mcp/saia-fs` path.
 export type SaiaFsConfig = Record<string, never>
 // saia-rag collections also belong to the caller's account, so the row has no
-// address: the endpoint is the deployment's `/mcp/saia-rag` path.
+// address: the endpoint is `saiaRagEndpoint` (the deployment's Arcana MCP URL).
 export type SaiaRagConfig = Record<string, never>
 
 export type SourceConfig =
