@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import Papa from "papaparse";
+import { Download } from "@carbon/icons-react";
 
 import AudioPlayer from "./AudioPlayer";
 import MarkdownRenderer from "../Conversation/MessageAssistant/MarkdownRenderer";
@@ -149,11 +150,20 @@ export default function FilePreviewContent({
   url,
   text,
   data,
+  /** The page to open at (a cited document); only the PDF viewer can jump. */
+  page,
   loading = false,
   error,
   onOpenPath,
+  resolveImage,
   showPdfHint = false,
   resetKey,
+  /** The caller's download action: offered where a file cannot be shown inline. */
+  onDownload,
+  downloadLabel,
+  /** `error` means "over the preview limit", so it gets the download notice. */
+  tooLarge = false,
+  limitLabel,
 }) {
   const { t } = useTranslation();
   const [loadError, setLoadError] = useState(null);
@@ -167,15 +177,46 @@ export default function FilePreviewContent({
   useEffect(() => {
     setLoadError(null);
     resetZoom();
-  }, [resetKey, url, resetZoom]);
+  }, [resetKey, url, page, resetZoom]);
 
   const fileType = getFileType({ type: mime, name });
   const isHtml =
     mime?.startsWith("text/html") === true || /\.(html?|xhtml)$/i.test(name);
   const hasText = typeof text === "string";
   const hasUrl = Boolean(url);
+  // The browser's PDF viewer honours a `#page=N` fragment. Appending it keeps a
+  // fragment the caller already set (a viewer option) instead of replacing it.
+  const pdfUrl =
+    fileType === "pdf" && page && url
+      ? `${url}${url.includes("#") ? "&" : "#"}page=${page}`
+      : url;
 
   if (loading) return <LoadingBox />;
+  // Nothing is read, opened or downloaded for a file that is too large: the notice
+  // explains why, and the download is the user's own click.
+  if (error && tooLarge) {
+    return (
+      <div className="mx-auto flex h-[50vh] max-w-md flex-col items-center justify-center gap-3 rounded-lg bg-base-200 p-6 text-center">
+        <p className="text-sm font-medium text-base-content/80">{error}</p>
+        {limitLabel && (
+          <p className="text-xs text-base-content/60">
+            {t("workspace.preview_too_large_hint", { limit: limitLabel })}
+          </p>
+        )}
+        {onDownload && (
+          <button
+            type="button"
+            data-guide="preview-download"
+            className="btn btn-sm"
+            onClick={() => onDownload(entry)}
+          >
+            <Download size={16} aria-hidden />
+            {downloadLabel ?? t("workspace.download")}
+          </button>
+        )}
+      </div>
+    );
+  }
   if (error) return <p className="text-sm text-error">{error}</p>;
   if (loadError)
     return <p className="text-sm text-error">{t("file_preview.error", { message: loadError })}</p>;
@@ -240,6 +281,19 @@ export default function FilePreviewContent({
           <p className="text-sm text-base-content/70">
             {t("file_preview.pdf_mobile_hint")}
           </p>
+          {/* The frame is the only thing this browser cannot show; the file itself is
+              fine, so the user gets the download instead of a dead end. */}
+          {onDownload && (
+            <button
+              type="button"
+              data-guide="preview-download"
+              className="btn btn-sm mt-4"
+              onClick={() => onDownload(entry)}
+            >
+              <Download size={16} aria-hidden />
+              {downloadLabel ?? t("workspace.download")}
+            </button>
+          )}
         </div>
       );
     }
@@ -257,7 +311,12 @@ export default function FilePreviewContent({
               </p>
             </div>
           )}
-          <div className="mb-2 flex shrink-0 items-center justify-end px-1">
+          <div className="mb-2 flex shrink-0 items-center justify-end gap-2 px-1">
+            {page ? (
+              <p className="mr-auto text-xs text-base-content/60">
+                {t("file_preview.pdf_page", { page })}
+              </p>
+            ) : null}
             <ZoomControls
               zoom={zoom}
               onZoomIn={zoomIn}
@@ -279,7 +338,7 @@ export default function FilePreviewContent({
               }}
             >
               <iframe
-                src={url}
+                src={pdfUrl}
                 className="h-full w-full rounded"
                 title={name}
                 onError={mediaFailed(t("file_preview.pdf_failed"))}
@@ -356,7 +415,11 @@ export default function FilePreviewContent({
     // same text in a message: headings, tables, KaTeX, and the same fence renderers
     // (mermaid, typst, latex, code highlighting).
     if (fileType === "markdown" && text.trim()) {
-      return <MarkdownRenderer isLoading={false}>{text}</MarkdownRenderer>;
+      return (
+        <MarkdownRenderer isLoading={false} resolveImage={resolveImage}>
+          {text}
+        </MarkdownRenderer>
+      );
     }
 
     return (

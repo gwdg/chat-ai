@@ -7,19 +7,20 @@ import { authHeaders } from "../../apis/authHeaders";
 import { READ_ONLY_CAPABILITIES } from "../capabilities";
 import { fromBase64, readAll, streamOf, toBase64 } from "../bytes";
 import { assertPlainName } from "../entries";
+import { mimeForName } from "../../utils/mime";
 import { baseName, joinPath, normalizePath, parentPath } from "../paths";
+import { isStaleMcpSessionError } from "./mcpSession";
 import type { DirectoryPage, FileProvider, QuotaInfo } from "./types";
 import { WorkspaceError } from "./types";
 
 /**
- * The SAIA filesystem, reached through `saiaFsEndpoint` or, when that is unset,
- * the deployment's `/saia-fs` route.
+ * The SAIA filesystem, reached through the deployment's `/mcp/saia-fs` route.
  *
  * saia-fs is an MCP server behind the SAIA registry's HTTP listener, which is
- * not published; the deployment forwards the MCP exchange and adds the user's
- * identity (`x-auth-claim-uid`). A stack without that hop configures
- * `saiaFsEndpoint` and sends the header itself. One account folder is shared by
- * every workspace, because the folder belongs to the user, not to a workspace.
+ * not published; the engine's `/v1/mcp/<service>` route forwards the MCP
+ * exchange and passes the user's identity (`x-auth-claim-uid`) through. One
+ * account folder is shared by every workspace, because the folder belongs to the
+ * user, not to a workspace.
  *
  * Its tool names and answers differ from the generic filesystem MCP servers
  * (`providers/mcp.ts`): `list` answers the text `"d  name  12b"`, `read`/`write`
@@ -236,23 +237,50 @@ export class SaiaFsProvider implements FileProvider {
     }
     if (!this.has(tool)) throw new WorkspaceError("UNSUPPORTED", tool);
     try {
-      const result = await this.client.callTool({ name: tool, arguments: args });
-      if (result?.isError) {
-        const message = textOf(result) || `${tool} failed`;
-        throw new WorkspaceError(
-          isAuthFailure(message) ? "AUTH_EXPIRED" : "PROVIDER_ERROR",
-          message,
-        );
-      }
-      return textOf(result);
+      return await this.invoke(tool, args);
     } catch (error) {
-      if (error instanceof WorkspaceError) throw error;
-      const message = error instanceof Error ? error.message : String(error);
+      // A restarted or idle-timed-out service drops the MCP session while this
+      // provider keeps its dead id (the SDK never clears it on a rejection), so
+      // the drive would stay broken until the page reloaded. One fresh
+      // handshake repairs it; `connectPromise` would also mean we are inside
+      // the handshake right now, where a retry could wait on itself.
+      if (!isStaleMcpSessionError(error) || this.connectPromise) {
+        throw this.asWorkspaceError(error);
+      }
+      this.close();
+      await this.connect();
+      if (!this.has(tool)) throw new WorkspaceError("UNSUPPORTED", tool);
+      try {
+        return await this.invoke(tool, args);
+      } catch (retryError) {
+        throw this.asWorkspaceError(retryError);
+      }
+    }
+  }
+
+  /** One MCP call, with a tool-level error turned into a provider error. */
+  private async invoke(
+    tool: string,
+    args: Record<string, unknown>,
+  ): Promise<string> {
+    const result = await this.client.callTool({ name: tool, arguments: args });
+    if (result?.isError) {
+      const message = textOf(result) || `${tool} failed`;
       throw new WorkspaceError(
         isAuthFailure(message) ? "AUTH_EXPIRED" : "PROVIDER_ERROR",
         message,
       );
     }
+    return textOf(result);
+  }
+
+  private asWorkspaceError(error: unknown): WorkspaceError {
+    if (error instanceof WorkspaceError) return error;
+    const message = error instanceof Error ? error.message : String(error);
+    return new WorkspaceError(
+      isAuthFailure(message) ? "AUTH_EXPIRED" : "PROVIDER_ERROR",
+      message,
+    );
   }
 
   /**
@@ -285,6 +313,10 @@ export class SaiaFsProvider implements FileProvider {
       kind,
       size: Number.isFinite(Number(size)) ? Number(size) : undefined,
       mtime: this.mtimeOf(modified),
+      // saia-fs lists names and sizes only. The name is the one type signal, and
+      // a preview needs a real type or the browser saves the file instead of
+      // rendering it.
+      mime: kind === "file" ? mimeForName(name) : undefined,
     };
   }
 

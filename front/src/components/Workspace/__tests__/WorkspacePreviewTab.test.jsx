@@ -92,6 +92,26 @@ describe("WorkspacePreviewTab", () => {
     expect(screen.getByText("text/plain · 5 B")).toBeInTheDocument();
   });
 
+  it("names the file's type in the header", () => {
+    const markdown = renderTab({
+      preview: {
+        entry: { name: "notes.md", mime: "text/markdown", size: 7 },
+      },
+    });
+    expect(
+      markdown.container.querySelector('[data-file-type="markdown"]'),
+    ).toBeInTheDocument();
+    markdown.unmount();
+
+    // saia-rag lists a file without a MIME type, so the name decides.
+    const pdf = renderTab({
+      preview: { entry: { name: "report.pdf" }, url: "blob:pdf" },
+    });
+    expect(
+      pdf.container.querySelector('[data-file-type="pdf"]'),
+    ).toBeInTheDocument();
+  });
+
   it("shows the file's own content, not just its name", () => {
     renderTab();
 
@@ -147,6 +167,79 @@ describe("WorkspacePreviewTab", () => {
     renderTab();
 
     expect(screen.queryByTestId("describe-image")).not.toBeInTheDocument();
+  });
+
+  // The Preview tab marks each open with a `key` on the request. It must become
+  // React's own key, not ride along inside spread props, which React rejects.
+  it("passes the request key as the content key instead of a spread prop", () => {
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      renderTab({ preview: { ...preview, key: 7 } });
+
+      const keyWarnings = errorSpy.mock.calls
+        .map((call) => String(call[0] ?? ""))
+        .filter((message) => message.includes("prop is being spread"));
+      expect(keyWarnings).toEqual([]);
+      expect(screen.getByText("hello")).toBeInTheDocument();
+    } finally {
+      errorSpy.mockRestore();
+    }
+  });
+
+  it("explains a file that is too large and downloads only on request", () => {
+    const onDownload = vi.fn();
+    const clicked = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+    renderTab({
+      preview: {
+        entry: { name: "scan.pdf", mime: "application/pdf", size: 30 * 1024 * 1024 },
+        tooLarge: true,
+        limitBytes: 25 * 1024 * 1024,
+      },
+      onDownload,
+    });
+
+    expect(
+      screen.getByText("This file is too large to preview."),
+    ).toBeInTheDocument();
+    expect(clicked).not.toHaveBeenCalled();
+
+    fireEvent.click(document.querySelector('[data-guide="preview-download"]'));
+    expect(onDownload).toHaveBeenCalledWith(
+      expect.objectContaining({ name: "scan.pdf" }),
+    );
+    clicked.mockRestore();
+  });
+
+  it("offers the download when a PDF cannot be framed on a mobile browser", () => {
+    const onDownload = vi.fn();
+    const original = navigator.userAgent;
+    Object.defineProperty(navigator, "userAgent", {
+      configurable: true,
+      value:
+        "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/157.0.0.0 Mobile Safari/537.36",
+    });
+    try {
+      renderTab({
+        preview: {
+          entry: { name: "scan.pdf", mime: "application/pdf", size: 1024 },
+          url: "blob:scan",
+        },
+        onDownload,
+      });
+
+      expect(
+        screen.getByText("PDF preview is not available on mobile devices"),
+      ).toBeInTheDocument();
+      fireEvent.click(document.querySelector('[data-guide="preview-download"]'));
+      expect(onDownload).toHaveBeenCalledWith(
+        expect.objectContaining({ name: "scan.pdf" }),
+      );
+    } finally {
+      Object.defineProperty(navigator, "userAgent", {
+        configurable: true,
+        value: original,
+      });
+    }
   });
 });
 
