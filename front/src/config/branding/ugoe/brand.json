@@ -110,8 +110,8 @@
       "de": "Hier werden nur die von der GWDG betriebenen Modelle angeboten. Optionen, die Ihre Daten an Dritte senden würden — Websuche und als extern gekennzeichnete Modelle — sind deaktiviert."
     },
     "external": {
-      "web_search": false,
-      "external_models": false
+      "web_search": true,
+      "external_models": true
     }
   },
   "footer": {
