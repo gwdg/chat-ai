@@ -10,12 +10,14 @@ import CourseMaterial from "../components/Course/CourseMaterial";
 import CourseQuiz from "../components/Course/CourseQuiz";
 import CourseReview from "../components/Course/CourseReview";
 import CourseSkills from "../components/Course/CourseSkills";
+import CourseSkillTree from "../components/Course/CourseSkillTree";
 import { useImportConversation } from "../hooks/useImportConversation";
 import { useToast } from "../hooks/useToast";
 import { loadCourse } from "../utils/courseCatalog";
 
 const LEARN_TABS = [
   { id: "skills", labelKey: "course.tab_skills", guide: "course-tab-skills" },
+  { id: "tree", labelKey: "course.tab_tree", guide: "course-tab-tree" },
   { id: "quiz", labelKey: "course.tab_quiz", guide: "course-tab-quiz" },
   {
     id: "lernseiten",
@@ -258,7 +260,11 @@ export default function CoursePage() {
                     active ? "btn-active" : "btn-ghost"
                   }`}
                   data-guide={
-                    tab.id === "material" ? "course-tab-material" : tab.guide
+                    tab.id === "material"
+                      ? "course-tab-material"
+                      : tab.id === "tree"
+                        ? "course-tab-tree"
+                        : tab.guide
                   }
                   onClick={() =>
                     mode === "review"
@@ -277,6 +283,26 @@ export default function CoursePage() {
           <CourseReview course={course} tab={activeTab} />
         ) : activeTab === "skills" ? (
           <CourseSkills
+            course={course}
+            onOpenLernseite={(entry) => {
+              setLernseiteUrl(entry.url);
+              setLearnTab("lernseiten");
+            }}
+            onQuizSkill={(skill) => {
+              setQuizSkill(skill.key);
+              setLearnTab("quiz");
+            }}
+            onChatSkill={(skill) =>
+              startChat(
+                t("course.skills.chat_prompt", {
+                  name: skill.name,
+                  description: skill.description || "",
+                }),
+              )
+            }
+          />
+        ) : activeTab === "tree" ? (
+          <CourseSkillTree
             course={course}
             onOpenLernseite={(entry) => {
               setLernseiteUrl(entry.url);

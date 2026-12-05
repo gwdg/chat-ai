@@ -890,6 +890,8 @@ export default {
         "Click a course persona. The course page opens with the Learn and Review views.",
       step4:
         "Open the Course material tab to see the files of the Arcanas linked to the course, with their tags. Open a collection to read or download a file.",
+      step5:
+        "Open the Skill tree tab to see which skills build on each other. Select a skill to highlight its prerequisites and dependents.",
     },
     course_quiz_chat: {
       title: "Practise inside the course chat",
@@ -2158,6 +2160,7 @@ export default {
     mode_review: "Review",
     tabs_label: "Course sections",
     tab_skills: "Skills",
+    tab_tree: "Skill tree",
     tab_quiz: "Quiz",
     tab_lernseiten: "Learning pages",
     tab_material: "Course material",
@@ -2179,6 +2182,14 @@ export default {
       chat_about: "Ask the course tutor about this skill",
       chat_prompt:
         "Explain the skill “{{name}}” from this course to me.\n\n{{description}}",
+    },
+    tree: {
+      topic_filter: "Topic",
+      all_topics: "All topics",
+      legend: "{{nodes}} skills · {{edges}} prerequisites",
+      hint: "Select a skill to see its prerequisites and the actions available for it.",
+      clear: "Clear selection",
+      empty: "This course has no skills to draw yet.",
     },
     quiz: {
       empty: "There are no questions for this filter.",

@@ -75,6 +75,7 @@ const hasDynamicPersonaCourses = sourceText.includes('? "persona-courses"');
 const hasDynamicCourseMaterialTab = sourceText.includes(
   '? "course-tab-material"',
 );
+const hasDynamicCourseTreeTab = sourceText.includes('? "course-tab-tree"');
 
 function getKey(object, key) {
   return key.split(".").reduce((value, part) => value?.[part], object);
@@ -105,7 +106,8 @@ function checkTarget(target, featureId, label, errors) {
         !(value === "attachment-card" && hasDynamicAttachmentCards) &&
         !(value === "message-citation" && hasDynamicMessageCitations) &&
         !(value === "persona-courses" && hasDynamicPersonaCourses) &&
-        !(value === "course-tab-material" && hasDynamicCourseMaterialTab)
+        !(value === "course-tab-material" && hasDynamicCourseMaterialTab) &&
+        !(value === "course-tab-tree" && hasDynamicCourseTreeTab)
       ) {
         errors.push(`${featureId}: ${label} targets missing data-guide="${value}"`);
       }

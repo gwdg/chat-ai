@@ -903,6 +903,8 @@ export default {
         "Klicken Sie auf eine Kurs-Persona. Die Kursseite öffnet sich mit den Ansichten Lernen und Prüfen.",
       step4:
         "Öffnen Sie den Reiter „Kursmaterial“, um die Dateien der mit dem Kurs verlinkten Arcanas mit ihren Tags zu sehen. Öffnen Sie eine Sammlung, um eine Datei zu lesen oder herunterzuladen.",
+      step5:
+        "Öffnen Sie den Reiter „Skillbaum“, um zu sehen, welche Skills aufeinander aufbauen. Wählen Sie einen Skill, um seine Voraussetzungen und abhängigen Skills hervorzuheben.",
     },
     course_quiz_chat: {
       title: "Im Kurs-Chat üben",
@@ -2177,6 +2179,7 @@ export default {
     mode_review: "Prüfen",
     tabs_label: "Kursbereiche",
     tab_skills: "Skills",
+    tab_tree: "Skillbaum",
     tab_quiz: "Quiz",
     tab_lernseiten: "Lernseiten",
     tab_material: "Kursmaterial",
@@ -2198,6 +2201,14 @@ export default {
       chat_about: "Den Kurs-Tutor zu diesem Skill fragen",
       chat_prompt:
         "Erkläre mir den Skill „{{name}}“ aus diesem Kurs.\n\n{{description}}",
+    },
+    tree: {
+      topic_filter: "Thema",
+      all_topics: "Alle Themen",
+      legend: "{{nodes}} Skills · {{edges}} Voraussetzungen",
+      hint: "Wählen Sie einen Skill, um seine Voraussetzungen und die verfügbaren Aktionen zu sehen.",
+      clear: "Auswahl aufheben",
+      empty: "Für diesen Kurs sind noch keine Skills zum Darstellen hinterlegt.",
     },
     quiz: {
       empty: "Für diesen Filter sind keine Fragen vorhanden.",
