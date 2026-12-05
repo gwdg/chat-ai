@@ -107,10 +107,16 @@ export async function syncCourseQuiz(course) {
     tags: question.tags || [],
     status: question.status || "",
   }));
+  const skills = (course.skillsDoc?.skills || []).map((skill) => ({
+    key: skill.key,
+    name: skill.name,
+    prerequisites: skill.prerequisites || [],
+  }));
   const result = await callTool("sync_course_quiz", {
     course: id,
     title: course.title || id,
     questions,
+    ...(skills.length ? { skills } : {}),
   });
   syncedCourses.add(id);
   return result;
