@@ -18,6 +18,7 @@ import {
   newQuizAttemptId,
   useQuizFeedback,
 } from "../../../../../hooks/useQuizFeedback";
+import { shuffleQuizOptions } from "../../../../../utils/quizOptions";
 import { parseQuizFence } from "./courseQuizPrompt";
 
 /** The answer this card kept on its message, if any. */
@@ -80,6 +81,22 @@ export default function CourseQuizBlock({ source }) {
     };
   }, [payload?.course, payload?.id]);
 
+  // The order is kept on the message's answer, so a reload shows the options in
+  // the same order and the stored selection still means the same choices.
+  const question = useMemo(() => {
+    if (state.status !== "ready") return null;
+    // Answers stored before option shuffling existed have no order. Their
+    // selection indexes are in the course's original order, so keep that order
+    // instead of re-shuffling under the stored selection.
+    const storedWithoutOrder =
+      !answer.optionOrder &&
+      (answer.checked || (answer.selection && answer.selection.length > 0));
+    const order = storedWithoutOrder
+      ? state.question.answers.map((_, index) => index)
+      : answer.optionOrder;
+    return shuffleQuizOptions(state.question, order);
+  }, [state.status, state.question, answer.optionOrder, answer.checked, answer.selection]);
+
   if (state.status === "invalid" || state.status === "error") {
     return (
       <p className="my-2 text-xs text-base-content/60" data-guide="course-quiz-block">
@@ -111,8 +128,6 @@ export default function CourseQuizBlock({ source }) {
     );
   }
 
-  const { question } = state;
-
   // Empty answers are dropped from the message again, so a reset question does
   // not keep a metadata entry that says nothing.
   const remember = (next) => {
@@ -128,7 +143,10 @@ export default function CourseQuizBlock({ source }) {
   };
 
   const changeAnswer = (patch) => {
-    const next = updateQuizAnswer(answer, patch);
+    const next = {
+      ...updateQuizAnswer(answer, patch),
+      optionOrder: answer.optionOrder || question?.optionOrder,
+    };
     setAnswer(next);
     remember(next);
     if (
@@ -147,7 +165,10 @@ export default function CourseQuizBlock({ source }) {
   };
 
   const toggleOption = (optionIndex) => {
-    const next = toggleQuizOption(question, answer, optionIndex);
+    const next = {
+      ...toggleQuizOption(question, answer, optionIndex),
+      optionOrder: answer.optionOrder || question?.optionOrder,
+    };
     setAnswer(next);
     remember(next);
   };

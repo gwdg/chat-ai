@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 
@@ -8,6 +8,7 @@ import {
   questionsForSkill,
 } from "../../utils/gaiaContent";
 import { newQuizAttemptId, useQuizFeedback } from "../../hooks/useQuizFeedback";
+import { shuffleQuizOptions } from "../../utils/quizOptions";
 import CourseQuizQuestion from "./CourseQuizQuestion";
 import {
   emptyAnswer,
@@ -25,6 +26,7 @@ export default function CourseQuiz({ course, initialSkill = "" }) {
   const [skillFilter, setSkillFilter] = useState(initialSkill);
   const [index, setIndex] = useState(0);
   const [answers, setAnswers] = useState({});
+  const optionOrders = useRef(new Map());
   const { submit: submitFeedback } = useQuizFeedback(course);
 
   useEffect(() => {
@@ -38,7 +40,16 @@ export default function CourseQuiz({ course, initialSkill = "" }) {
   );
 
   const safeIndex = questions.length === 0 ? 0 : Math.min(index, questions.length - 1);
-  const question = questions[safeIndex];
+  const rawQuestion = questions[safeIndex];
+  const question = useMemo(() => {
+    if (!rawQuestion) return null;
+    let order = optionOrders.current.get(rawQuestion.id);
+    if (!order) {
+      order = shuffleQuizOptions(rawQuestion).optionOrder;
+      optionOrders.current.set(rawQuestion.id, order);
+    }
+    return shuffleQuizOptions(rawQuestion, order);
+  }, [rawQuestion]);
   const answer = (question && answers[question.id]) || emptyAnswer();
   const graded = question ? evaluateQuestion(question, answer.selection) : null;
 

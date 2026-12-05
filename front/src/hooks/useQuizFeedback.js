@@ -2,6 +2,7 @@ import { useCallback, useRef } from "react";
 
 import { recordQuizFeedback, syncCourseQuiz } from "../apis/saiaGaia";
 import { isChoiceQuestion } from "../utils/gaiaContent";
+import { originalSelection } from "../utils/quizOptions";
 import { useCourseProgressConsent } from "./useCourseProgressConsent";
 
 /** A stable id for one check; the service deduplicates retries by it. */
@@ -46,7 +47,9 @@ export function useQuizFeedback(course) {
           courseId,
           questionId: question.id,
           correct: graded?.correct === true,
-          selected,
+          // Store the original option indexes, not the randomized display
+          // positions, so wrong-answer data stays comparable across shuffles.
+          selected: originalSelection(question, selected),
           clientAttemptId: id,
         });
         return true;

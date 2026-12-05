@@ -50,6 +50,28 @@ describe("useQuizFeedback", () => {
     });
   });
 
+  it("stores the selected options in the question's original order", async () => {
+    const shown = {
+      ...question,
+      optionOrder: [2, 0, 1],
+      correct: [1],
+    };
+    const { result } = renderHook(() => useQuizFeedback(course));
+
+    await act(async () => {
+      await result.current.submit({
+        question: shown,
+        answer: { checked: true, selection: [1] },
+        graded: { correct: true },
+        attemptId: "a2",
+      });
+    });
+
+    expect(mocks.recordQuizFeedback).toHaveBeenCalledWith(
+      expect.objectContaining({ selected: [0] }),
+    );
+  });
+
   it("does nothing without consent or for an open question", async () => {
     mocks.consent = false;
     const { result } = renderHook(() => useQuizFeedback(course));
