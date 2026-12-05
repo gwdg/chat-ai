@@ -70,6 +70,11 @@ const hasDynamicMessageCitations = sourceText.includes(
   'data-guide={isMessage ? "message-citation" : undefined}',
 );
 const hasDynamicPersonaCourses = sourceText.includes('? "persona-courses"');
+// The course page's tabs are one mapped button; the material tab names its
+// target explicitly so the tour can point at that tab.
+const hasDynamicCourseMaterialTab = sourceText.includes(
+  '? "course-tab-material"',
+);
 
 function getKey(object, key) {
   return key.split(".").reduce((value, part) => value?.[part], object);
@@ -99,7 +104,8 @@ function checkTarget(target, featureId, label, errors) {
         !(value.startsWith("meta-tab-") && hasDynamicMetaTabs) &&
         !(value === "attachment-card" && hasDynamicAttachmentCards) &&
         !(value === "message-citation" && hasDynamicMessageCitations) &&
-        !(value === "persona-courses" && hasDynamicPersonaCourses)
+        !(value === "persona-courses" && hasDynamicPersonaCourses) &&
+        !(value === "course-tab-material" && hasDynamicCourseMaterialTab)
       ) {
         errors.push(`${featureId}: ${label} targets missing data-guide="${value}"`);
       }

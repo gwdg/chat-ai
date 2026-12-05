@@ -5,6 +5,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const { chatCompletions } = vi.hoisted(() => ({ chatCompletions: vi.fn() }));
 vi.mock("../../apis/chatCompletions", () => ({ chatCompletions }));
 
+// These tests exercise the plain chat path. The browser agent is a separate
+// workflow, so keep it off even though the GAIA brand now enables it for the
+// course chat's RAG tools.
+vi.mock("../../apis/agentEndpoints", async (importOriginal) => ({
+  ...(await importOriginal()),
+  isAgentEnabled: () => false,
+}));
+
 // A brand tool reads its data from the course catalog; the quiz tool must not
 // hit the network in a unit test.
 const { ensureCourse } = vi.hoisted(() => ({ ensureCourse: vi.fn() }));

@@ -7,12 +7,19 @@ import { CONVERSATION_MOVED_EVENT } from "../../utils/conversationEvents";
 const dbMocks = vi.hoisted(() => ({
   getConversation: vi.fn(),
   updateConversation: vi.fn(async () => 1),
+  updateConversationMeta: vi.fn(async () => 0),
   createConversation: vi.fn(),
   getConversationMeta: vi.fn(),
   getLastModifiedConversationMeta: vi.fn(),
 }));
 
 vi.mock("../../db", () => dbMocks);
+
+const personaMocks = vi.hoisted(() => ({ fetchPersona: vi.fn() }));
+vi.mock("../../utils/personaCatalog", async (importOriginal) => ({
+  ...(await importOriginal()),
+  fetchPersona: personaMocks.fetchPersona,
+}));
 
 const modalMocks = vi.hoisted(() => ({
   openModal: vi.fn(),
@@ -92,6 +99,7 @@ function lastState(setLocalState) {
 describe("useSyncConversation hydration", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    personaMocks.fetchPersona.mockReset();
     brandMocks.toolsLocked = false;
   });
 
@@ -153,6 +161,51 @@ describe("useSyncConversation hydration", () => {
     const setLocalState = renderSync(conversation);
 
     await waitFor(() => expect(setLocalState).toHaveBeenCalledWith(conversation));
+  });
+
+  it("fills the Arcana binding of a persona chat imported before it existed", async () => {
+    personaMocks.fetchPersona.mockResolvedValue({
+      entry: { title: "Course" },
+      data: { arcana: { id: "kunkel/c-programmierung" } },
+    });
+    const conversation = makeConversation([
+      { role: "system", content: [{ type: "text", text: "system" }] },
+      { role: "user", content: [{ type: "text", text: "hello" }] },
+    ]);
+    conversation.persona = {
+      courseId: "c-programmierung",
+      path: "courses/c-programmierung.json",
+    };
+    const setLocalState = renderSync(conversation);
+
+    await waitFor(() =>
+      expect(personaMocks.fetchPersona).toHaveBeenCalledWith(
+        "courses/c-programmierung.json",
+      ),
+    );
+    await waitFor(() =>
+      expect(dbMocks.updateConversationMeta).toHaveBeenCalledWith(
+        conversationId,
+        expect.objectContaining({
+          settings: expect.objectContaining({
+            arcana_shares: [
+              {
+                collection: "kunkel/c-programmierung",
+                name: "c-programmierung",
+              },
+            ],
+            tools: expect.objectContaining({ arcana_tools: true }),
+          }),
+        }),
+      ),
+    );
+    const state = lastState(setLocalState);
+    expect(state.settings.arcana_shares).toEqual([
+      {
+        collection: "kunkel/c-programmierung",
+        name: "c-programmierung",
+      },
+    ]);
   });
 });
 

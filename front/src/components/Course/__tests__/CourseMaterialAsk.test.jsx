@@ -50,7 +50,7 @@ describe("CourseMaterialAsk", () => {
     renderAsk();
 
     expect(
-      screen.getByText(/quiz question or a learning page from this course/i),
+      screen.getByText(/quiz question, a learning page or a passage from the course material/i),
     ).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: /ask for a quiz question/i }));
