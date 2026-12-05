@@ -7,6 +7,7 @@ import InfoLayout from "../components/Others/InfoLayout";
 import ChatFilePreviewPanel from "../components/Conversation/ChatFilePreviewPanel";
 import CourseLernseiten from "../components/Course/CourseLernseiten";
 import CourseMaterial from "../components/Course/CourseMaterial";
+import CourseProgressSidebar from "../components/Course/CourseProgressSidebar";
 import CourseQuiz from "../components/Course/CourseQuiz";
 import CourseReview from "../components/Course/CourseReview";
 import CourseSkills from "../components/Course/CourseSkills";
@@ -339,6 +340,7 @@ export default function CoursePage() {
           </div>
         </InfoLayout>
       </div>
+      <CourseProgressSidebar course={course} />
       <ChatFilePreviewPanel />
     </div>
   );

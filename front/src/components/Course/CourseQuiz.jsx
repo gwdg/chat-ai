@@ -4,8 +4,10 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 
 import {
   evaluateQuestion,
+  isChoiceQuestion,
   questionsForSkill,
 } from "../../utils/gaiaContent";
+import { newQuizAttemptId, useQuizFeedback } from "../../hooks/useQuizFeedback";
 import CourseQuizQuestion from "./CourseQuizQuestion";
 import {
   emptyAnswer,
@@ -23,6 +25,7 @@ export default function CourseQuiz({ course, initialSkill = "" }) {
   const [skillFilter, setSkillFilter] = useState(initialSkill);
   const [index, setIndex] = useState(0);
   const [answers, setAnswers] = useState({});
+  const { submit: submitFeedback } = useQuizFeedback(course);
 
   useEffect(() => {
     setSkillFilter(initialSkill);
@@ -41,10 +44,25 @@ export default function CourseQuiz({ course, initialSkill = "" }) {
 
   const updateAnswer = (patch) => {
     if (!question) return;
+    const current = answers[question.id] || emptyAnswer();
+    const next = updateQuizAnswer(current, patch);
     setAnswers((previous) => ({
       ...previous,
-      [question.id]: updateQuizAnswer(previous[question.id], patch),
+      [question.id]: next,
     }));
+    if (
+      patch?.checked === true &&
+      !current.checked &&
+      isChoiceQuestion(question) &&
+      next.selection.length > 0
+    ) {
+      void submitFeedback({
+        question,
+        answer: next,
+        graded: evaluateQuestion(question, next.selection),
+        attemptId: newQuizAttemptId(),
+      });
+    }
   };
 
   const selectSkill = (value) => {

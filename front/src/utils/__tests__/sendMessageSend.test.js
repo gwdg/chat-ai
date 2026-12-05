@@ -122,7 +122,11 @@ describe("sendMessage module gates", () => {
         conversation.settings.function_tools.map(
           (definition) => definition.function.name,
         ),
-      ).toEqual(["show_course_quiz", "show_course_page"]);
+      ).toEqual([
+        "show_course_quiz",
+        "show_course_page",
+        "get_course_skill_levels",
+      ]);
     } finally {
       setCurrentBrand(null);
       clearBrandFeatureCache();

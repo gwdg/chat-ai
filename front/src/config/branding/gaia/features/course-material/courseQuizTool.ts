@@ -1,6 +1,11 @@
 import { ensureCourse } from "../../../../../utils/courseCatalog";
 import {
+  selectQuizQuestion,
+  syncCourseQuiz,
+} from "../../../../../apis/saiaGaia";
+import {
   COURSE_QUIZ_TOOL,
+  courseQuestionPool,
   formatQuizToolResult,
   pickCourseQuestion,
 } from "./courseQuizPrompt";
@@ -56,7 +61,26 @@ export function courseQuizTool({ courseId } = {}) {
       } catch {
         return "The course's quiz questions could not be loaded right now. Tell the learner that the quiz is unavailable and offer the course page instead.";
       }
-      const question = pickCourseQuestion(course, args || {});
+      const pool = courseQuestionPool(course, args || {});
+      let question = null;
+      if (pool.length) {
+        try {
+          // The service keeps the question bank and the caller's levels; the
+          // local pool still decides the skill/search restriction.
+          await syncCourseQuiz(course);
+          const chosen = await selectQuizQuestion(course.id, {
+            candidates: pool.map((item) => item.id),
+          });
+          if (chosen?.question_id) {
+            question = course.questions.find(
+              (item) => item.id === chosen.question_id,
+            );
+          }
+        } catch {
+          // A missing learning-progress service must not break the quiz.
+        }
+      }
+      question = question || pickCourseQuestion(course, args || {});
       if (!question) {
         return "This course has no quiz questions. Tell the learner so and offer the course page instead.";
       }

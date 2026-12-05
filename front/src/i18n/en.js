@@ -2242,6 +2242,15 @@ export default {
       close: "Close",
       pick: "Pick a learning page above.",
     },
+    progress: {
+      title: "Competences",
+      overall: "Overall level",
+      loading: "Loading levels…",
+      load_error: "The learning progress could not be loaded.",
+      retry: "Reload levels",
+      consent_required:
+        "Skill levels need your consent to “Contents of chats and documents”. You can grant it in Profile → Consents; the course works without it.",
+    },
     material: {
       title: "Course material",
       description:

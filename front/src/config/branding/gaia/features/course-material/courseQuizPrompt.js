@@ -41,9 +41,9 @@ export function parseQuizFence(source) {
  * scores the remaining questions by the learner's words, and a request that
  * matches nothing gets a random question instead of an error.
  */
-export function pickCourseQuestion(course, { search = "", skill = "" } = {}) {
+export function courseQuestionPool(course, { search = "", skill = "" } = {}) {
   const questions = Array.isArray(course?.questions) ? course.questions : [];
-  if (questions.length === 0) return null;
+  if (questions.length === 0) return [];
   const skills = skillMapOf(course);
 
   let pool = questions;
@@ -62,7 +62,7 @@ export function pickCourseQuestion(course, { search = "", skill = "" } = {}) {
   }
 
   const tokens = words(search);
-  if (tokens.length === 0) return randomOf(pool);
+  if (tokens.length === 0) return pool;
 
   let best = null;
   let bestScore = 0;
@@ -78,7 +78,13 @@ export function pickCourseQuestion(course, { search = "", skill = "" } = {}) {
       bestScore = score;
     }
   }
-  return best || randomOf(pool);
+  return best ? [best] : pool;
+}
+
+export function pickCourseQuestion(course, options = {}) {
+  const pool = courseQuestionPool(course, options);
+  if (pool.length === 0) return null;
+  return randomOf(pool);
 }
 
 /** The block the model must paste into its reply. */

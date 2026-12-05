@@ -10,7 +10,14 @@ import {
   updateQuizAnswer,
 } from "../../../../../components/Course/quizAnswer";
 import { ensureCourse } from "../../../../../utils/courseCatalog";
-import { evaluateQuestion } from "../../../../../utils/gaiaContent";
+import {
+  evaluateQuestion,
+  isChoiceQuestion,
+} from "../../../../../utils/gaiaContent";
+import {
+  newQuizAttemptId,
+  useQuizFeedback,
+} from "../../../../../hooks/useQuizFeedback";
 import { parseQuizFence } from "./courseQuizPrompt";
 
 /** The answer this card kept on its message, if any. */
@@ -42,6 +49,9 @@ export default function CourseQuizBlock({ source }) {
   const [state, setState] = useState({ status: "loading" });
   const [answer, setAnswer] = useState(
     () => storedAnswerOf(assistant, questionId) ?? emptyAnswer(),
+  );
+  const { submit: submitFeedback } = useQuizFeedback(
+    state.status === "ready" ? state.course : payload?.course,
   );
 
   useEffect(() => {
@@ -121,6 +131,19 @@ export default function CourseQuizBlock({ source }) {
     const next = updateQuizAnswer(answer, patch);
     setAnswer(next);
     remember(next);
+    if (
+      patch?.checked === true &&
+      !answer.checked &&
+      isChoiceQuestion(question) &&
+      next.selection.length > 0
+    ) {
+      void submitFeedback({
+        question,
+        answer: next,
+        graded: evaluateQuestion(question, next.selection),
+        attemptId: newQuizAttemptId(),
+      });
+    }
   };
 
   const toggleOption = (optionIndex) => {

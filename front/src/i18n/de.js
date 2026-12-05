@@ -2261,6 +2261,15 @@ export default {
       close: "Schließen",
       pick: "Wählen Sie oben eine Lernseite aus.",
     },
+    progress: {
+      title: "Kompetenzen",
+      overall: "Gesamtniveau",
+      loading: "Niveaus werden geladen…",
+      load_error: "Der Lernfortschritt konnte nicht geladen werden.",
+      retry: "Niveaus neu laden",
+      consent_required:
+        "Für Skill-Niveaus ist die Einwilligung „Inhalte von Chats und Dokumenten“ nötig. Sie lässt sich unter Profil → Einwilligungen erteilen; der Kurs funktioniert auch ohne.",
+    },
     material: {
       title: "Kursmaterial",
       description:

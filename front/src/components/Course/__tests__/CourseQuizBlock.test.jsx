@@ -4,6 +4,10 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const { ensureCourse } = vi.hoisted(() => ({ ensureCourse: vi.fn() }));
 vi.mock("../../../utils/courseCatalog", () => ({ ensureCourse }));
+vi.mock("../../../hooks/useQuizFeedback", () => ({
+  useQuizFeedback: () => ({ submit: vi.fn() }),
+  newQuizAttemptId: () => "attempt-1",
+}));
 
 import i18n from "../../../i18n";
 import CourseQuizBlock from "../../../config/branding/gaia/features/course-material/CourseQuizBlock";
