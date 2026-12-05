@@ -347,29 +347,31 @@ export function createArcanaChatTools(refs: ArcanaShareRef[]): ArcanaChatTools {
     return rows;
   };
 
-  /** Just the non-empty texts, for the collection lines `list_arcanas` prints. */
-  const descriptionsOf = (
+  /** Every collection with its owner and full description, one block each. */
+  const collectionDetails = (
     rows: Map<string, { owner: string; description: string }>,
-  ): Map<string, string> => {
-    const descriptions = new Map<string, string>();
-    for (const [id, row] of rows) {
-      if (row.description) descriptions.set(id, row.description);
-    }
-    return descriptions;
-  };
+  ): string =>
+    refs
+      .map((ref) => {
+        const id = arcanaRefId(ref);
+        const row = rows.get(id);
+        const owner = row?.owner || ref.owner || "(unknown)";
+        const description = row?.description || ref.description || "(none)";
+        return `- Arcana: ${id}\n  Owner: ${owner}\n  Description: ${description}`;
+      })
+      .join("\n");
 
   const tools = [
     tool(
       "list_arcanas",
-      "List the Arcana collections this chat can read, with a short description of each. Use it to choose the collection for search_arcana, list_arcana_documents and read_arcana_document.",
+      "List the Arcana collections this chat can read, with the full owner and description of each. Use it to choose the collection for search_arcana, list_arcana_documents and read_arcana_document.",
       Type.Object({}),
       async () => {
         if (!refs.length) {
           return text("This chat is not linked to an Arcana collection.");
         }
-        const descriptions = descriptionsOf(await serviceCollections());
         return text(
-          `Arcana collections this chat can read:\n${collectionList(refs, descriptions)}`,
+          `Arcana collections this chat can read:\n${collectionDetails(await serviceCollections())}`,
         );
       },
     ),

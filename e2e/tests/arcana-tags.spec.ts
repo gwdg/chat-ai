@@ -6,8 +6,8 @@ import { expect, mockApi, openApp, sendPrompt, test } from "./fixtures";
  * Tags narrow an Arcana without copying files.
  *
  * The service is the deterministic stand-in in `scripts/mock-saia-rag.mjs`,
- * which the RAG app instance (`fixtures/front.e2e-rag.json`) reaches at
- * `<backendPath>/mcp/saia-rag`. It holds one collection, `demo/papers`, with
+ * which the RAG app instance (`fixtures/front.e2e-rag.json`) reaches through
+ * its `saiaRagEndpoint`. It holds one collection, `demo/papers`, with
  * three files: `quarterly-report.pdf` (finance), `handbook.md` (hr) and
  * `budget-summary.md` (finance + hr). That is what lets the two journeys tell
  * one tag from an AND over two:
@@ -333,7 +333,8 @@ test.describe("arcana tags", () => {
         user: "The user follows the collection's chat link, which opens a chat bound to demo/papers.",
         system:
           "The share link adds the collection to the chat's Arcana Tools and switches the tools on, so the chat's prompt box is ready without any manual setup.",
-        shows: "an empty chat with the prompt box and the Arcana Tools share already wired",
+        shows:
+          "an empty chat named papers, with the Arcanas sidebar listing a collection named papers",
       },
       async () => {
         await openApp(

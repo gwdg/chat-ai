@@ -1,29 +1,36 @@
-// saia-rag, the SAIA document collections service, reached through the engine's
-// `<backend>/mcp/saia-rag` path.
+// saia-rag, the SAIA document collections service (Arcana), reached over MCP.
 //
-// saia-rag is an MCP server (streamable HTTP at `/mcp`) behind the SAIA
-// registry. The engine owns the hop: its generic `/v1/mcp/<service>` route
-// forwards the whole exchange to the registered service and passes the caller's
-// identity header through, so the browser only knows `backendPath` and there is
-// nothing else to configure.
+// saia-rag is an MCP server (streamable HTTP at `/mcp`). The GWDG deployment
+// publishes it at `https://chat-ai.academiccloud.de/arcanas2/rag/mcp`, which is
+// what this app uses by default. A deployment that serves the collections
+// elsewhere — the local stack, the e2e mock, GAIA — sets `saiaRagEndpoint` in
+// `front.json` to its own base or MCP URL; the engine used to carry everything
+// through `<backend>/mcp/saia-rag`, and that hop still works as an override.
 //
 // The service is not a chat model, so `/v1/models` cannot say whether a
 // deployment offers it. Availability is a real probe: `<base>/health` answers
 // `{"status":"alive"}` while an instance is registered, and everything else
 // (404, 503, a timeout, a refused connection) counts as unavailable. The
 // workspace source must appear only while the service actually is there.
-import { agentEndpoint } from "./agentEndpoints";
 import { authHeaders } from "./authHeaders";
 
 const trimSlashes = (url) => url.replace(/\/+$/, "");
 
+/** The GWDG deployment's Arcana MCP endpoint, base plus `/mcp`. */
+export const DEFAULT_SAIA_RAG_ENDPOINT =
+  "https://chat-ai.academiccloud.de/arcanas2/rag/mcp";
+
 /**
- * The base URL the browser uses for saia-rag: the deployment's
- * `<backend>/mcp/saia-rag` path, derived from `backendPath` like every other app
- * request. The engine answers it (and answers 404 when the service is not
- * registered, which the probe treats as absent).
+ * The base URL the browser uses for saia-rag.
+ *
+ * `saiaRagEndpoint` may name it as the base (`.../rag`) or as the MCP URL
+ * (`.../rag/mcp`), because that is the address a deployment documents and hands
+ * to a human. Unset means the GWDG deployment's own endpoint.
  */
-export const saiaRagBaseUrl = () => `${trimSlashes(agentEndpoint())}/mcp/saia-rag`;
+export const saiaRagBaseUrl = () => {
+  const configured = String(import.meta.env.VITE_SAIA_RAG_ENDPOINT ?? "").trim();
+  return trimSlashes(configured || DEFAULT_SAIA_RAG_ENDPOINT).replace(/\/mcp$/, "");
+};
 
 /** The MCP endpoint of the service. */
 export const saiaRagMcpUrl = () => `${saiaRagBaseUrl()}/mcp`;
@@ -34,14 +41,14 @@ export const saiaRagHealthUrl = () => `${saiaRagBaseUrl()}/health`;
 /**
  * How long the availability probe waits before it calls the service absent.
  *
- * It has to outlast the engine's hop, not just the service: `/health` is served
- * in microseconds, but the hop into the SAIA registry sometimes waits on the
- * instance's tunnels and answers in exact multiples of the registry's 5 s
- * connect timeout (measured 11.9, 15.0 and 15.0 s on the local stack, with the
- * service healthy throughout). A shorter deadline therefore reported a working
- * service as unavailable. An absent service is not the slow case: the registry
- * answers 404/503 immediately when no instance is registered, so this deadline
- * only ever bounds a stall.
+ * It has to outlast the front door, not just the service: `/health` is served
+ * in microseconds, but a deployment that points `saiaRagEndpoint` at the
+ * engine's registry hop waits on the instance's tunnels and can answer in exact
+ * multiples of the registry's 5 s connect timeout (measured 11.9, 15.0 and
+ * 15.0 s on the local stack, with the service healthy throughout). A shorter
+ * deadline therefore reported a working service as unavailable. An absent
+ * service is not the slow case: the registry answers 404/503 immediately when
+ * no instance is registered, so this deadline only ever bounds a stall.
  */
 export const SAIA_RAG_HEALTH_TIMEOUT_MS = 20000;
 
@@ -88,10 +95,9 @@ export async function isSaiaRagAvailable({
 /**
  * A connected MCP client for saia-rag.
  *
- * The caller's headers go along, so the deployment's proxy sees the request as
- * the same user; the service itself is never called directly. Each caller owns
- * the returned client and closes it (`client.close()`), except the workspace
- * provider, which keeps one for the life of the source.
+ * The caller's headers go along, so the deployment sees the request as the same
+ * user. Each caller owns the returned client and closes it (`client.close()`),
+ * except the workspace provider, which keeps one for the life of the source.
  *
  * `url` is the provider's own endpoint when it was constructed for one; the
  * workspace sources use the deployment default.

@@ -31,10 +31,10 @@ const GATED_SPEC = /tutorial-catalog-gated\.spec\.ts/;
 
 /**
  * The Arcana tags scenario needs a saia-rag service the browser can reach, and
- * the app derives it from `backendPath` alone (`<backend>/mcp/saia-rag`), which
- * is compiled in at Vite startup. So it gets its own app instance on 8095
- * pointed at `scripts/mock-saia-rag.mjs` on 8096; `/models`, `/user` and
- * `/chat/completions` stay mocked, so no model or service is needed.
+ * the app reads its address from the `saiaRagEndpoint` config key (`AGENTS.md`
+ * §4.35), which is compiled in at Vite startup. So it gets its own app instance
+ * on 8095 pointed at `scripts/mock-saia-rag.mjs` on 8096; `/models`, `/user`
+ * and `/chat/completions` stay mocked, so no model or service is needed.
  *
  * It belongs to the deterministic matrix, so it runs by default. `E2E_RAG=0`
  * drops it (and its two servers) for a shorter run.
@@ -217,7 +217,7 @@ if (GATED_ENABLED && !process.env.E2E_GATED_APP_URL) {
   });
 }
 if (RAG_ENABLED) {
-  // The service the app probes at `<backendPath>/mcp/saia-rag`: one collection
+  // The service the app probes at the fixture's `saiaRagEndpoint`: one collection
   // with tagged files, answering MCP over plain JSON.
   webServer.push({
     command: "node scripts/mock-saia-rag.mjs",

@@ -4,8 +4,8 @@
 //   node scripts/mock-saia-rag.mjs            # :8096, what front.e2e-rag.json points at
 //   MOCK_RAG_PORT=9100 node scripts/mock-saia-rag.mjs
 //
-// Chat AI reaches the service at `<backendPath>/mcp/saia-rag`, so this server
-// answers exactly that shape:
+// Chat AI reaches the service at its `saiaRagEndpoint`, which the RAG fixture
+// sets to this server's `<base>/mcp/saia-rag`, so it answers that shape:
 //
 //   GET  /mcp/saia-rag/health   {"status":"alive"} — the availability probe
 //   POST /mcp/saia-rag/mcp      MCP streamable HTTP, answered as plain JSON

@@ -77,9 +77,9 @@ startup.
 (`scripts/mock-upstream.mjs`, port 8091) outside Playwright, so the app can be opened and clicked
 through by hand; `--default` or `--gated` starts only one of them.
 
-`tests/arcana-tags.spec.ts` needs an Arcana service the browser can reach, and the app derives it
-from `backendPath` alone (`<backendPath>/mcp/saia-rag`, `AGENTS.md` §4.31) — a value that is
-compiled in at Vite startup. So the suite starts a third instance from
+`tests/arcana-tags.spec.ts` needs an Arcana service the browser can reach, and the app reads its
+address from the `saiaRagEndpoint` config key (`AGENTS.md` §4.35) — a value that is compiled in at
+Vite startup. So the suite starts a third instance from
 `fixtures/front.e2e-rag.json` on port 8095, pointed at `scripts/mock-saia-rag.mjs` on 8096: a
 deterministic stand-in that answers the availability probe, MCP over plain JSON, and one
 `demo/papers` collection whose files carry the tags `finance` and `hr`. It belongs to the mocked
