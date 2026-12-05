@@ -460,9 +460,9 @@
       "external_warning": false
     },
     "modules": {
-      "agent": false,
+      "agent": true,
       "agents": false,
-      "arcanas": false
+      "arcanas": true
     },
     "features": {
       "workspaces": false,

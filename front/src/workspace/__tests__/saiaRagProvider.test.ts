@@ -427,6 +427,30 @@ describe("SaiaRagProvider", () => {
     expect(page.entries[1].readOnly).toBe(true);
   });
 
+  it("resolves a shared collection by reference or unique bare name", async () => {
+    const ragProvider = provider();
+    await ragProvider.listCollections();
+
+    const byReference = await ragProvider.listFiles("bob/papers", {
+      includeTags: false,
+    });
+    expect(byReference.map((file) => file.name)).toEqual(["paper.pdf"]);
+
+    const byBareName = await ragProvider.listFiles("papers", {
+      includeTags: false,
+    });
+    expect(byBareName.map((file) => file.name)).toEqual(["paper.pdf"]);
+
+    // The service always receives the owner-qualified collection, never the
+    // bare name that it would resolve inside the caller's own namespace.
+    expect(
+      rag.calls.filter((call) => call.name === "list_files"),
+    ).toEqual([
+      { name: "list_files", args: { collection: "bob/papers" } },
+      { name: "list_files", args: { collection: "bob/papers" } },
+    ]);
+  });
+
   it("reuses the list a closed provider read, so a re-opened dialog does not re-list", async () => {
     const first = provider();
     await first.listCollections();

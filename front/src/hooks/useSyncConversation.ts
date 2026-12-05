@@ -21,9 +21,12 @@ import {
   ARCANA_LINK_PARAM,
   ARCANA_SHARE_PARAM,
   arcanaRefId,
+  arcanaShareRefsFromPersona,
   arcanaSharesFromSettings,
   parseArcanaShareRef,
 } from "../utils/arcanaShareLink";
+import { coursePersonaPath } from "../utils/courseCatalog";
+import { fetchPersona } from "../utils/personaCatalog";
 import { isBrandLocked } from "../config/brandPolicy";
 function validateConversationId(conversationId: string): boolean {
   return validateUUID(conversationId) && versionUUID(conversationId) === 4;
@@ -197,6 +200,66 @@ function decodeSettings(base64Settings) {
   }
 }
 
+/**
+ * Give a course chat the read collection its persona now names.
+ *
+ * A chat imported before the persona carried `arcana` (or before the read
+ * tools existed) has no `arcana_shares`, so the browser agent offers no RAG
+ * tools and GWDG Tools → Arcana Tools stays empty. The persona path is on the
+ * stored persona, so the current definition can be read once and the binding
+ * written as metadata without touching the conversation's lastModified.
+ */
+async function repairPersonaArcana(conversation: any): Promise<boolean> {
+  const persona = conversation?.persona;
+  const isCourse =
+    Boolean(persona?.courseId) ||
+    String(persona?.path || "").trim().startsWith("courses/");
+  if (!isCourse) return false;
+  if (
+    arcanaSharesFromSettings(conversation.settings, {
+      includeLegacy: false,
+    }).length > 0
+  ) {
+    return false;
+  }
+  let path = typeof persona.path === "string" ? persona.path.trim() : "";
+  if (!path && persona.courseId) {
+    try {
+      path = coursePersonaPath(persona.courseId);
+    } catch {
+      return false;
+    }
+  }
+  if (!path) return false;
+  try {
+    const { data } = await fetchPersona(path);
+    const refs = arcanaShareRefsFromPersona(data?.arcana);
+    if (!refs.length) return false;
+    const nextSettings = {
+      ...conversation.settings,
+      arcana_shares: refs.map((ref) => ({
+        collection: ref.collection,
+        name: ref.name,
+        ...(ref.description ? { description: ref.description } : {}),
+      })),
+      ...(!isBrandLocked("tools")
+        ? {
+            tools: {
+              ...(conversation.settings?.tools || {}),
+              arcana_tools: true,
+            },
+          }
+        : {}),
+    };
+    conversation.settings = nextSettings;
+    await updateConversationMeta(conversation.id, { settings: nextSettings });
+    return true;
+  } catch {
+    // A persona that cannot be read now is not a reason to break the chat.
+    return false;
+  }
+}
+
 export function useSyncConversation({
   localState,
   setLocalState,
@@ -282,6 +345,7 @@ export function useSyncConversation({
 
       const conversation = await loadConversation(navigate, conversationId, lastConversationId, userSettings, sharedSettings, importURL, importConversation, searchParams);
       if (!conversation) return; // will navigate to a valid conversation soon
+      await repairPersonaArcana(conversation);
       lastModified.current[conversationId] = conversation?.lastModified || 0;
       if (sharedSettings) {
         // Decode and set settings from base64 string in URL

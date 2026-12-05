@@ -7,6 +7,10 @@
 // assistant tool-call message and tool results) into pi messages for the transcript, so the
 // model sees them again on later requests. See docs/tool-passthrough.md in the gateway repo.
 import type { AgentMessage } from "@earendil-works/pi-agent-core";
+import {
+  arcanaSharesFromSettings,
+  parseArcanaShareRef,
+} from "../utils/arcanaShareLink";
 import { isArcanasEnabled } from "../utils/modules";
 
 /** Request fields that switch on gateway tools for this turn. */
@@ -17,7 +21,22 @@ export function gatewayRequestFields(settings: any) {
   // Opt-in: arcana sends conversation data to a further service. Web search is an agent
   // tool (agent/tools.ts), not a gateway selector.
   const arcana = settings?.arcana;
-  if (isArcanasEnabled() && tools.arcana === true && arcana?.id) {
+  // The same collection can be bound as an app-side read collection (a persona
+  // import, or a chat that was migrated). Sending it to the server-side gateway
+  // as well asks a second service for a collection it does not know, so the
+  // explicit read binding wins and the legacy field is left out.
+  const legacyRef = parseArcanaShareRef(arcana?.id);
+  const coveredByReadTools =
+    legacyRef !== null &&
+    arcanaSharesFromSettings(settings, { includeLegacy: false }).some(
+      (share) => share.collection === legacyRef.collection,
+    );
+  if (
+    isArcanasEnabled() &&
+    tools.arcana === true &&
+    arcana?.id &&
+    !coveredByReadTools
+  ) {
     fields.arcana = arcana;
   }
   if (selectors.length) fields.selectors = selectors;

@@ -47,6 +47,15 @@ describe("brand lookup", () => {
     expect(brand.footer.isoCertified).toBe(false);
   });
 
+  it("keeps the GAIA student chat's RAG tools enabled", () => {
+    const brand = getBrandProfile("gaia");
+    expect(brand.restrictions.modules).toMatchObject({
+      agent: true,
+      agents: false,
+      arcanas: true,
+    });
+  });
+
   it("resolves a brand's information pages from its own folder", () => {
     const brand = getBrandProfile("gaia");
     // The markdown lives in the brand folder and is read for both languages.

@@ -8,6 +8,7 @@ import {
   FileText,
   Folder,
   GraduationCap,
+  Library,
   MessageCircle,
   MessageSquare,
   PlayCircle,
@@ -250,6 +251,26 @@ const MarkdownLink = ({ href, children, plain = false }) => {
         }}
       >
         {!plain && <GraduationCap size={12} aria-hidden="true" />}
+        {children}
+      </a>
+    );
+  }
+
+  const arcanaMatch =
+    typeof href === "string" &&
+    href.match(/^\/arcana\/([^/?#]+)(?:[?#].*)?$/);
+  if (arcanaMatch) {
+    return (
+      <a
+        href={href}
+        data-guide="arcana-link"
+        className={linkClassName}
+        onClick={(event) => {
+          event.preventDefault();
+          navigate(href);
+        }}
+      >
+        {!plain && <Library size={12} aria-hidden="true" />}
         {children}
       </a>
     );

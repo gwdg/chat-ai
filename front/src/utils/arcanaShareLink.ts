@@ -123,7 +123,10 @@ export function buildArcanaShareLink(
  * existed keeps working. A description on either representation survives the
  * merge.
  */
-export function arcanaSharesFromSettings(settings: any): ArcanaShareRef[] {
+export function arcanaSharesFromSettings(
+  settings: any,
+  { includeLegacy = true }: { includeLegacy?: boolean } = {},
+): ArcanaShareRef[] {
   const shares: ArcanaShareRef[] = [];
   const byCollection = new Map<string, ArcanaShareRef>();
   const add = (ref: ArcanaShareRef | null) => {
@@ -143,10 +146,85 @@ export function arcanaSharesFromSettings(settings: any): ArcanaShareRef[] {
     for (const value of stored) add(refFromStored(value));
   }
   add(refFromStored(settings?.arcana_share));
+  // A persona imported before the read tools existed (or one written for the
+  // old gateway) carries only `settings.arcana.id`. It is still a collection
+  // binding of this chat, so the read tools and the banner link follow it.
+  if (includeLegacy) {
+    const legacy = settings?.arcana;
+    if (typeof legacy === "string") {
+      add(parseArcanaShareRef(legacy));
+    } else if (legacy && typeof legacy === "object") {
+      const id = (legacy as Record<string, unknown>).id;
+      if (typeof id === "string") add(parseArcanaShareRef(id));
+      else add(refFromStored(legacy));
+    }
+  }
   return shares;
 }
 
 /** The first collection binding of a conversation, or `null` when it has none. */
 export function arcanaShareFromSettings(settings: any): ArcanaShareRef | null {
   return arcanaSharesFromSettings(settings)[0] ?? null;
+}
+
+/**
+ * The collection references a persona names in its `arcana` field.
+ *
+ * A persona is a normal chat with a knowledge base, so its `arcana` block is
+ * the same binding a share link writes, not the retired single `arcana.id` the
+ * server-side gateway reads. The accepted shapes are the ones a persona author
+ * is likely to write: a reference string, `{id}` (the older persona format),
+ * `{collection}`, `{owner,name}`, or an array of those under `arcana` (also as
+ * `shares`, `collections` or `arcanas`). Anything that cannot be a collection
+ * reference is ignored rather than turned into a request.
+ */
+export function arcanaShareRefsFromPersona(arcana: unknown): ArcanaShareRef[] {
+  const looseRef = (value: unknown): ArcanaShareRef | null => {
+    if (typeof value === "string") return parseArcanaShareRef(value);
+    if (!value || typeof value !== "object" || Array.isArray(value)) {
+      return null;
+    }
+    const stored = value as Record<string, unknown>;
+    const reference =
+      stored.collection ??
+      stored.id ??
+      (typeof stored.owner === "string" && typeof stored.name === "string"
+        ? `${stored.owner}/${stored.name}`
+        : undefined);
+    const ref = parseArcanaShareRef(reference);
+    if (!ref) return null;
+    const name = cleanText(stored.name, 120) || ref.name;
+    const description = cleanText(stored.description, MAX_DESCRIPTION_LENGTH);
+    return description ? { ...ref, name, description } : { ...ref, name };
+  };
+
+  const source =
+    arcana && typeof arcana === "object" && !Array.isArray(arcana)
+      ? ((arcana as Record<string, unknown>).shares ??
+        (arcana as Record<string, unknown>).collections ??
+        (arcana as Record<string, unknown>).arcanas ??
+        arcana)
+      : arcana;
+  const values = Array.isArray(source) ? source : [source];
+  const seen = new Set<string>();
+  const refs: ArcanaShareRef[] = [];
+  for (const value of values) {
+    const ref = looseRef(value);
+    if (!ref || seen.has(ref.collection)) continue;
+    seen.add(ref.collection);
+    refs.push(ref);
+  }
+  return refs;
+}
+
+/**
+ * The in-app page of one collection binding.
+ *
+ * The route accepts the readable `owner/name` reference (it normalises the
+ * older `owner__name` spelling itself), so the link does not need the
+ * provider's collection list.
+ */
+export function arcanaPageHref(collection: unknown): string {
+  const ref = parseArcanaShareRef(collection);
+  return ref ? `/arcana/${encodeURIComponent(ref.collection)}` : "";
 }
