@@ -220,14 +220,46 @@ export default function SidebarContent({
       ),
     [conversationsWithSize, conversationSort, conversationGrouping, t],
   );
-  
-  const pinnedConversations = useMemo(
-    () => orderedConversations.filter((conv) => conv.pinned),
+
+  // A course chat belongs to its course, not to the Chats section. The id lives
+  // on the conversation's persona, which the course page writes when it starts
+  // the chat.
+  const courseConversations = useMemo(
+    () =>
+      orderedConversations.filter((conv) =>
+        Boolean(String(conv.persona?.courseId ?? "").trim()),
+      ),
     [orderedConversations],
   );
-  const groupableConversations = useMemo(
-    () => orderedConversations.filter((conv) => !conv.pinned),
+  const chatConversations = useMemo(
+    () =>
+      orderedConversations.filter(
+        (conv) => !String(conv.persona?.courseId ?? "").trim(),
+      ),
     [orderedConversations],
+  );
+
+  // Course chats grouped by their course id. CourseList renders these directly
+  // under their course, including chats of courses the user no longer follows.
+  const conversationsByCourse = useMemo(() => {
+    const grouped = new Map<string, any[]>();
+    courseConversations.forEach((conv) => {
+      const courseId = String(conv.persona?.courseId ?? "").trim();
+      if (!courseId) return;
+      const bucket = grouped.get(courseId);
+      if (bucket) bucket.push(conv);
+      else grouped.set(courseId, [conv]);
+    });
+    return grouped;
+  }, [courseConversations]);
+
+  const pinnedConversations = useMemo(
+    () => chatConversations.filter((conv) => conv.pinned),
+    [chatConversations],
+  );
+  const groupableConversations = useMemo(
+    () => chatConversations.filter((conv) => !conv.pinned),
+    [chatConversations],
   );
   const pinnedTopics = useMemo(
     () => folders.filter((folder) => folder.pinned),
@@ -317,14 +349,14 @@ export default function SidebarContent({
   });
 
   const visibleConversations = useMemo(() => {
-    if (!hasSearch) return orderedConversations;
-    return orderedConversations.filter((conv) => {
+    if (!hasSearch) return chatConversations;
+    return chatConversations.filter((conv) => {
       const title =
         conv.title ||
         t("conversation.untitled", { defaultValue: "Untitled Chat" });
       return title.toLowerCase().includes(normalizedSearch);
     });
-  }, [orderedConversations, hasSearch, normalizedSearch, t]);
+  }, [chatConversations, hasSearch, normalizedSearch, t]);
 
   const conversationsByTopic = useMemo(() => {
     const grouped = new Map<string, any[]>();
@@ -1070,7 +1102,7 @@ export default function SidebarContent({
               <span className="truncate">{t("folders.title")}</span>
             </button>
             <span className="text-[11px] font-normal tabular-nums text-base-content/35">
-              {conversations.length}
+              {chatConversations.length}
             </span>
             {!(chatsCollapsed && !hasSearch) && (
             <div className="flex items-center gap-1">
@@ -1190,7 +1222,7 @@ export default function SidebarContent({
                 type="button"
                 onClick={() =>
                   openModal("organizeChats", {
-                    conversations,
+                    conversations: chatConversations,
                     folders,
                     localState,
                     setLocalState,
@@ -1296,7 +1328,12 @@ export default function SidebarContent({
           )}
           {!hasSearch && (
             <>
-              {showCourses && <CourseList />}
+              {showCourses && (
+                <CourseList
+                  conversationsByCourse={conversationsByCourse}
+                  renderConversationRow={renderConversationRow}
+                />
+              )}
               {isFeatureEnabled("workspaces") && (
                 <>
                   <WorkspaceList

@@ -2324,7 +2324,12 @@ export default {
     retry: "Erneut versuchen",
     options: "Kursoptionen",
     open: "Kurs öffnen",
+    collapse: "Kurs einklappen",
+    expand: "Kurs ausklappen",
     unsubscribe: "Abo beenden",
+    unsubscribe_warning:
+      "Beim Beenden des Abos von „{{title}}“ werden alle Kurs-Chats dieses Kurses gelöscht. Das kann nicht rückgängig gemacht werden.",
+    unsubscribe_confirm: "Abo beenden und Chats löschen",
     subscribe_title: "Kurs abonnieren",
     subscribe_hint:
       "Wähle einen Kurs aus der Persona-Bibliothek. Er erscheint in der Seitenleiste und öffnet sich auf seiner eigenen Kursseite.",

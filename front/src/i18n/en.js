@@ -2305,7 +2305,12 @@ export default {
     retry: "Retry",
     options: "Course options",
     open: "Open course",
+    collapse: "Collapse course",
+    expand: "Expand course",
     unsubscribe: "Unsubscribe",
+    unsubscribe_warning:
+      "Unsubscribing from “{{title}}” deletes every course chat of this course. This cannot be undone.",
+    unsubscribe_confirm: "Unsubscribe and delete chats",
     subscribe_title: "Subscribe to a course",
     subscribe_hint:
       "Choose a course from the persona library. It appears in the sidebar and opens on its own course page.",
