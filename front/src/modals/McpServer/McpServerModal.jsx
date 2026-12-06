@@ -294,35 +294,150 @@ export default function McpServerModal({ isOpen, onClose, server }) {
     }
   };
 
-  return (
-    <BaseModal
-      isOpen={isOpen}
-      onClose={onClose}
-      titleKey={server?.id ? "mcp.edit_title" : "mcp.add"}
-    >
-      <div className="flex flex-col gap-3 pb-2 text-sm">
-        {!server?.id && catalogAllowed && (
-          <McpCatalogSection
-            configured={globalServers}
-            onAdd={addCatalogEntry}
-            onPrefill={prefillCatalogEntry}
-            onSignIn={signInCatalogEntry}
-          />
-        )}
-        {!server?.id && (
-          <div
-            data-guide="mcp-scan"
-            className="rounded-xl border border-base-300 bg-base-200/40 p-3"
-          >
+  const manualForm = (
+    <div className="flex min-w-0 flex-col gap-3">
+      {!server?.id && (
+        <p className="text-xs font-semibold">{t("mcp.manual_title")}</p>
+      )}
+      <label className="flex flex-col gap-1">
+        <span className="text-xs font-medium text-base-content/70">
+          {t("mcp.name_label")}
+        </span>
+        <input
+          value={name}
+          onChange={(event) => setName(event.target.value)}
+          placeholder={t("mcp.name_placeholder")}
+          className="input input-bordered w-full"
+        />
+      </label>
+      <label className="flex flex-col gap-1">
+        <span className="text-xs font-medium text-base-content/70">
+          {t("mcp.url_label")}
+        </span>
+        <input
+          data-guide="mcp-input"
+          value={url}
+          onChange={(event) => {
+            setUrl(event.target.value);
+            if (catalogHint) setCatalogHint(null);
+          }}
+          placeholder={t("settings.placeholder_mcp_url")}
+          className="input input-bordered w-full"
+        />
+      </label>
+      <label className="flex items-center justify-between gap-3 rounded-xl border border-base-300 bg-base-200/40 px-3 py-2">
+        <span className="min-w-0">
+          <span className="block text-xs font-medium">
+            {t("mcp.oauth_toggle")}
+          </span>
+          <span className="block text-[11px] leading-snug text-base-content/55">
+            {t("mcp.oauth_toggle_hint")}
+          </span>
+        </span>
+        <input
+          type="checkbox"
+          className="toggle toggle-sm shrink-0"
+          checked={oauthMode}
+          onChange={(event) => {
+            setOauthMode(event.target.checked);
+            setCatalogHint(null);
+          }}
+          data-guide="mcp-oauth-toggle"
+        />
+      </label>
+      {oauthMode ? (
+        <div className="rounded-xl border border-base-300 bg-base-100 p-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="min-w-0">
+              <p className="text-xs font-medium">
+                {oauthConnected
+                  ? t("mcp.oauth_state_connected")
+                  : t("mcp.oauth_state_signed_out")}
+              </p>
+              <p className="mt-0.5 text-[11px] leading-snug text-base-content/55">
+                {t("mcp.oauth_state_hint")}
+              </p>
+            </div>
+            {url.trim() && (
+              <button
+                type="button"
+                data-guide="mcp-oauth-connect"
+                onClick={
+                  oauthConnected
+                    ? signOut
+                    : () =>
+                        void runMcpOAuth(
+                          {
+                            name: name.trim() || undefined,
+                            url,
+                            authMode: "oauth",
+                          },
+                          { notifySuccess, notifyError },
+                        ).catch(() => {})
+                }
+                className={`btn btn-sm shrink-0 ${
+                  oauthConnected ? "btn-ghost" : "btn-accent"
+                }`}
+              >
+                {oauthConnected ? (
+                  <LogOut className="h-4 w-4" />
+                ) : (
+                  <LogIn className="h-4 w-4" />
+                )}
+                {oauthConnected
+                  ? t("mcp.oauth_sign_out")
+                  : t("mcp.oauth_sign_in")}
+              </button>
+            )}
+          </div>
+        </div>
+      ) : (
+        <>
+          <label className="flex flex-col gap-1">
+            <span className="text-xs font-medium text-base-content/70">
+              {t("mcp.auth_label")}
+            </span>
+            <input
+              ref={authInput}
+              type="password"
+              autoComplete="off"
+              value={authorization}
+              onChange={(event) => setAuthorization(event.target.value)}
+              placeholder={t("settings.placeholder_mcp_auth")}
+              className="input input-bordered w-full"
+            />
+          </label>
+          {catalogHint && (
+            <p className="-mt-1 text-[11px] leading-snug text-base-content/60">
+              {getCatalogNote(catalogHint, "authHint", i18n.language) ||
+                t("mcp.catalog_key_hint", { name: catalogHint.name })}{" "}
+              {catalogHint.authUrl && (
+                <a
+                  href={catalogHint.authUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="text-accent hover:underline"
+                >
+                  {t("mcp.catalog_get_key")}
+                </a>
+              )}
+            </p>
+          )}
+        </>
+      )}
+      {!server?.id && (
+        <details
+          data-guide="mcp-scan"
+          className="rounded-xl border border-base-300 bg-base-200/40"
+        >
+          <summary className="cursor-pointer px-3 py-2 text-xs font-semibold">
+            {t("mcp.scan_title")}
+          </summary>
+          <div className="border-t border-base-300 p-3">
             <div className="flex items-start justify-between gap-3">
-              <div className="min-w-0">
-                <p className="text-xs font-semibold">
-                  {t("mcp.scan_title")}
-                </p>
-                <p className="mt-0.5 text-[11px] leading-snug text-base-content/60">
-                  {t("mcp.scan_hint")}
-                </p>
-              </div>
+              <p className="min-w-0 text-[11px] leading-snug text-base-content/60">
+                {t("mcp.scan_hint")}
+              </p>
               <button
                 type="button"
                 onClick={scanning ? cancelScan : scan}
@@ -353,169 +468,73 @@ export default function McpServerModal({ isOpen, onClose, server }) {
               </div>
             )}
           </div>
-        )}
-        <label className="flex flex-col gap-1">
-          <span className="text-xs font-medium text-base-content/70">
-            {t("mcp.name_label")}
-          </span>
-          <input
-            value={name}
-            onChange={(event) => setName(event.target.value)}
-            placeholder={t("mcp.name_placeholder")}
-            className="input input-bordered w-full"
-          />
-        </label>
-        <label className="flex flex-col gap-1">
-          <span className="text-xs font-medium text-base-content/70">
-            {t("mcp.url_label")}
-          </span>
-          <input
-            data-guide="mcp-input"
-            value={url}
-            onChange={(event) => {
-              setUrl(event.target.value);
-              if (catalogHint) setCatalogHint(null);
-            }}
-            placeholder={t("settings.placeholder_mcp_url")}
-            className="input input-bordered w-full"
-          />
-        </label>
-        <label className="flex items-center justify-between gap-3 rounded-xl border border-base-300 bg-base-200/40 px-3 py-2">
-          <span className="min-w-0">
-            <span className="block text-xs font-medium">
-              {t("mcp.oauth_toggle")}
-            </span>
-            <span className="block text-[11px] leading-snug text-base-content/55">
-              {t("mcp.oauth_toggle_hint")}
-            </span>
-          </span>
-          <input
-            type="checkbox"
-            className="toggle toggle-sm shrink-0"
-            checked={oauthMode}
-            onChange={(event) => {
-              setOauthMode(event.target.checked);
-              setCatalogHint(null);
-            }}
-            data-guide="mcp-oauth-toggle"
-          />
-        </label>
-        {oauthMode ? (
-          <div className="rounded-xl border border-base-300 bg-base-100 p-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="min-w-0">
-                <p className="text-xs font-medium">
-                  {oauthConnected
-                    ? t("mcp.oauth_state_connected")
-                    : t("mcp.oauth_state_signed_out")}
-                </p>
-                <p className="mt-0.5 text-[11px] leading-snug text-base-content/55">
-                  {t("mcp.oauth_state_hint")}
-                </p>
-              </div>
-              {url.trim() && (
-                <button
-                  type="button"
-                  data-guide="mcp-oauth-connect"
-                  onClick={
-                    oauthConnected
-                      ? signOut
-                      : () =>
-                          void runMcpOAuth(
-                            {
-                              name: name.trim() || undefined,
-                              url,
-                              authMode: "oauth",
-                            },
-                            { notifySuccess, notifyError },
-                          ).catch(() => {})
-                  }
-                  className={`btn btn-sm shrink-0 ${
-                    oauthConnected ? "btn-ghost" : "btn-accent"
-                  }`}
-                >
-                  {oauthConnected ? (
-                    <LogOut className="h-4 w-4" />
-                  ) : (
-                    <LogIn className="h-4 w-4" />
-                  )}
-                  {oauthConnected
-                    ? t("mcp.oauth_sign_out")
-                    : t("mcp.oauth_sign_in")}
-                </button>
-              )}
-            </div>
-          </div>
-        ) : (
-          <>
-            <label className="flex flex-col gap-1">
-              <span className="text-xs font-medium text-base-content/70">
-                {t("mcp.auth_label")}
-              </span>
-              <input
-                ref={authInput}
-                type="password"
-                autoComplete="off"
-                value={authorization}
-                onChange={(event) => setAuthorization(event.target.value)}
-                placeholder={t("settings.placeholder_mcp_auth")}
-                className="input input-bordered w-full"
-              />
-            </label>
-            {catalogHint && (
-              <p className="-mt-1 text-[11px] leading-snug text-base-content/60">
-                {getCatalogNote(catalogHint, "authHint", i18n.language) ||
-                  t("mcp.catalog_key_hint", { name: catalogHint.name })}{" "}
-                {catalogHint.authUrl && (
-                  <a
-                    href={catalogHint.authUrl}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="text-accent hover:underline"
-                  >
-                    {t("mcp.catalog_get_key")}
-                  </a>
-                )}
-              </p>
+        </details>
+      )}
+      <div className="mt-1 flex flex-wrap justify-between gap-2">
+        <div className="flex gap-2">
+          <button
+            type="button"
+            onClick={test}
+            disabled={testing || !url.trim()}
+            className="btn btn-sm"
+          >
+            {testing ? (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            ) : (
+              <FlaskConical className="h-4 w-4" />
             )}
-          </>
-        )}
-        <div className="mt-1 flex flex-wrap justify-between gap-2">
-          <div className="flex gap-2">
+            {t("mcp.test")}
+          </button>
+          {server?.id && (
             <button
               type="button"
-              onClick={test}
-              disabled={testing || !url.trim()}
-              className="btn btn-sm"
+              onClick={remove}
+              className="btn btn-sm btn-error"
             >
-              {testing ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
-              ) : (
-                <FlaskConical className="h-4 w-4" />
-              )}
-              {t("mcp.test")}
+              <Trash2 className="h-4 w-4" />
+              {t("mcp.remove")}
             </button>
-            {server?.id && (
-              <button
-                type="button"
-                onClick={remove}
-                className="btn btn-sm btn-error"
-              >
-                <Trash2 className="h-4 w-4" />
-                {t("mcp.remove")}
-              </button>
-            )}
-          </div>
-          <div className="flex gap-2">
-            <button type="button" className="btn" onClick={onClose}>
-              {t("common.cancel")}
-            </button>
-            <button type="button" className="btn btn-accent" onClick={save}>
-              {t("common.save")}
-            </button>
-          </div>
+          )}
+        </div>
+        <div className="flex gap-2">
+          <button type="button" className="btn" onClick={onClose}>
+            {t("common.cancel")}
+          </button>
+          <button type="button" className="btn btn-accent" onClick={save}>
+            {t("common.save")}
+          </button>
         </div>
       </div>
+    </div>
+  );
+
+  const addMode = !server?.id;
+  const twoColumns = addMode && catalogAllowed;
+
+  return (
+    <BaseModal
+      isOpen={isOpen}
+      onClose={onClose}
+      titleKey={server?.id ? "mcp.edit_title" : "mcp.add"}
+      maxWidth={twoColumns ? "max-w-4xl" : "max-w-md"}
+    >
+      {twoColumns ? (
+        <div className="grid gap-4 pb-2 text-sm md:grid-cols-[minmax(0,1fr)_20rem]">
+          <div className="min-w-0">
+            <McpCatalogSection
+              configured={globalServers}
+              onAdd={addCatalogEntry}
+              onPrefill={prefillCatalogEntry}
+              onSignIn={signInCatalogEntry}
+            />
+          </div>
+          <div className="min-w-0 md:border-l md:border-base-300 md:pl-4">
+            {manualForm}
+          </div>
+        </div>
+      ) : (
+        <div className="pb-2 text-sm">{manualForm}</div>
+      )}
     </BaseModal>
   );
 }

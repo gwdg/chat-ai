@@ -330,7 +330,7 @@ export default function McpCatalogSection({
                   {t("mcp.catalog_empty")}
                 </p>
               ) : (
-                <div className="mt-2 max-h-80 space-y-2 overflow-y-auto pr-1">
+                <div className="mt-2 max-h-[26rem] space-y-2 overflow-y-auto pr-1">
                   {groups.map((group) => {
                     const meta = AUTH_META[group.auth];
                     return (

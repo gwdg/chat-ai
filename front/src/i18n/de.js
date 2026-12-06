@@ -2726,6 +2726,7 @@ export default {
     add_empty: "MCP-Server hinzufügen",
     edit_title: "MCP-Server bearbeiten",
     empty: "Noch keine MCP-Server konfiguriert.",
+    manual_title: "Manuell hinzufügen",
     name_label: "Name",
     name_placeholder: "Mein Dateiserver",
     url_label: "Server-URL",

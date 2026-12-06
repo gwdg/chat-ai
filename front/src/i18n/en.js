@@ -2703,6 +2703,7 @@ export default {
     add_empty: "Add an MCP server",
     edit_title: "Edit MCP server",
     empty: "No MCP servers configured yet.",
+    manual_title: "Add manually",
     name_label: "Name",
     name_placeholder: "My file server",
     url_label: "Server URL",
