@@ -30,12 +30,13 @@ import {
   topicNameEntered,
 } from "./featureGuideActions.js";
 import {
+  isAdvancedModeUseful,
   isAgentEnabled,
   isAgentsEnabled,
   isArcanasEnabled,
   isSpeechEnabled,
   isSyncEnabled,
-  isToolsEnabled,
+  isToolPanelAvailable,
 } from "../utils/modules.js";
 import { isFeatureEnabled } from "./deployment.js";
 import { hasBrandInstitute, isBrandLocked, isBrandUiVisible } from "./brandPolicy.js";
@@ -1638,8 +1639,8 @@ export const featureGuides = {
   advanced_mode: {
     titleKey: "feature_guide.advanced_mode.title",
     prompt:
-      "Show the Agents and MCP Servers sections in the sidebar. Open user settings, choose the Advanced tab, and switch Advanced mode on; with it off the sidebar keeps chats, topics and workspaces only.",
-    keywords: ["advanced mode", "sidebar sections", "show agents", "show mcp"],
+      "Show the Agents, MCP Servers and Arcanas sections in the sidebar. Open user settings, choose the Advanced tab, and switch Advanced mode on; with it off the sidebar keeps chats and topics only.",
+    keywords: ["advanced mode", "sidebar sections", "show agents", "show mcp", "show arcanas"],
     steps: [
       {
         target: ['[data-guide="user-settings"]', ".user-profile-button", ".user-profile-block"],
@@ -2344,8 +2345,7 @@ export const featureGuides = {
 // module, and agent mode renders the same panel with the agent's own toggles.
 // A brand that locks GWDG Tools removes the panel entirely
 // (components/Prompt/ToolsButton.jsx#isBrandLocked), so no tool guide can run.
-const isToolPanelAvailable = () =>
-  !isBrandLocked("tools") && (isToolsEnabled() || isAgentEnabled());
+// `isToolPanelAvailable()` in utils/modules.js holds that rule for every reader.
 const modelIsSelectable = () =>
   !isBrandLocked("model") && isBrandUiVisible("model_selector");
 // The chat settings panel (temperature, top_p, reasoning effort, memory mode,
@@ -2396,7 +2396,8 @@ export const FEATURE_GUIDE_AVAILABILITY = {
   image_analysis: () => isToolPanelAvailable() && isAgentEnabled(),
   audio_generation: () => isToolPanelAvailable(),
   arcana: () => isToolPanelAvailable() && isArcanasEnabled(),
-  arcana_tools: () => isToolPanelAvailable() && isArcanasEnabled(),
+  arcana_tools: () =>
+    isToolPanelAvailable() && isArcanasEnabled() && isAgentEnabled(),
   arcana_manager: () => isArcanasEnabled(),
   arcana_share: () => isArcanasEnabled(),
   mcp_server: () => isFeatureEnabled("mcp_servers") && isToolPanelAvailable(),
@@ -2408,7 +2409,7 @@ export const FEATURE_GUIDE_AVAILABILITY = {
   speech_output: () => isSpeechEnabled(),
   e2ee: () => isFeatureEnabled("e2ee"),
   memories: () => isFeatureEnabled("memories"),
-  advanced_mode: () => isAgentsEnabled() || isFeatureEnabled("mcp_servers"),
+  advanced_mode: () => isAdvancedModeUseful(),
   sync_setup: () => isSyncEnabled(),
   // The quiz card ships with the brand feature that contributes its tool.
   course_quiz_chat: () => brandFeatureFlag("course_material"),

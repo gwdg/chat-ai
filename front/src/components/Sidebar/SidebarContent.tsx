@@ -1300,18 +1300,13 @@ export default function SidebarContent({
                 </>
               )}
               {showArcanas && <ArcanaList />}
+              {/* Agents and MCP servers are independent advanced sections. Nesting
+                  AgentList inside the MCP gate made the Agents list disappear on a
+                  deployment (or brand) that switched MCP servers off. */}
+              {showAgents && <AgentList />}
               {showMcpServers &&
                 isFeatureEnabled("mcp_servers") &&
-                isBrandExternalAllowed("mcp") && (
-                <>
-                  {showAgents && (
-                    <>
-                      <AgentList />
-                    </>
-                  )}
-                  <McpServerList />
-                </>
-              )}
+                isBrandExternalAllowed("mcp") && <McpServerList />}
             </>
           )}
         </div>

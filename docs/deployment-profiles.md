@@ -616,6 +616,78 @@ Additional rules from this repository:
 - If a disabled feature should also leave the bundle, the boundary must become a
   dynamic import. Hiding the entry point alone does not remove the code.
 
+### 8.1 Requirements per switch
+
+The tables below answer two questions for every switch: **what must be true for
+the control to appear**, and **what must additionally work for it to do
+anything**. A switch is never enough on its own when its entry point sits behind
+another gate. Unless stated otherwise, defaults come from
+`utils/modules.js` / `config/deployment.js` and are read through the accessors,
+never from `VITE_MODULE_*` directly.
+
+Legend: **Deployment** = `modules` / `features` in `deployments/<id>/index.json`
+(or the matching `front.json` key), **Brand** = `restrictions` in
+`branding/<folder>/brand.json`, **User** = a per-user setting, **Runtime** = a
+service, probe or model capability rather than a configuration switch.
+
+#### Modules
+
+| Module | Default | Entry points | Requirements / interactions |
+| --- | --- | --- | --- |
+| `tools` | off | Tools button, GWDG Tools panel, per-tool switches, tool tours | The panel is also rendered in agent mode (`tools OR agent`), and a brand that sets `locks.tools: true` removes it and every tool tour. Each row adds its own gate: the MCP row needs `mcp_servers` and `external.mcp`; Arcana Tools needs `arcanas` **and** `agent`; the legacy Arcana row needs `arcanas`; image/audio/document tools need their engine service and a tool-capable model. |
+| `agent` | on | Browser agent on send, app-side file/workspace/MCP/Arcana tools, agent tours | Needs a model that reports tool support (`apis/agentEndpoints.ts#modelSupportsTools`); otherwise the plain chat path runs and the prompt shows a warning. File tools need `tools.browser_storage` or an attached workspace; the workspace tools need `features.workspaces`; Arcana read tools need `arcanas`; MCP tools need `mcp_servers` + `external.mcp` + the per-chat MCP switch; media tools need the deployment's image/document/speech services. |
+| `agents` | on | Sidebar Agents section, `/agent/:id`, workspace Agents panel and pinned agents, agent tours | Sidebar and pinned rows need `advanced_mode`; the section does **not** need `mcp_servers`. A remote agent needs a reachable direct OpenCode server (loopback only) or the SAIA agent service (`serviceAgentId`, possibly through the tunnel); the workspace bridge and agent-files source need `features.workspaces`. |
+| `arcanas` | on | Sidebar Arcanas section, `/arcana/:collection`, Arcana Tools row, share-link card, Arcana tours | The sidebar section needs `advanced_mode`; the switch is offered when **any** advanced section exists, so Arcanas alone is enough (it does not need agents or MCP). Collections need the `saia-rag` health probe. Arcana Tools and the chat link also need `agent` plus a tool-capable model. The workspace's `saia-rag` drive is deliberately independent of this module (it follows `workspaces`). |
+| `feedback` | off | Answer ratings, conversation analysis, Profile → Feedback switch, feedback tour | Needs a receiver: `feedbackPath`/`VITE_FEEDBACK_ENDPOINT` (`apis/feedback.js#isChatFeedbackEnabled`). The bug report in the footer depends on the receiver alone, not on this module. A brand consent gate (`advanced_logging`/transcript consent) additionally controls whether chat text may be sent. The Meta chat drops both feedback settings when module or receiver is missing. |
+| `choices` | off | Chat suggestions / answer alternatives, suggestion preference | Needs `suggest_user_prompts` and the title/proposal model calls; no extra service or module. |
+| `speech` | off (`false`) | Speak buttons, audio preferences, read-aloud tour | `"browser"` (or `true`) uses the browser's own voices and needs no backend. An object `{model, voice}` uses the engine's TTS service (SAIA `kokoro-82m`); without that instance the button stays but synthesis fails. The module value is parsed in `utils/speechAudio.js#getSpeechModule`, never read raw. |
+| `sync` | off | Sidebar sync button, Data → Server synchronization, first-run offer, sync tour; Meta `sync_enabled`/`sync_auto` proposals | Needs the SAIA filesystem (`saia-fs` health), write access there, a passphrase (or a passkey binding), and the user must switch synchronization on. The onboarding offer additionally needs the `saia-fs` probe. Without the module no sync UI or Meta proposal appears. |
+
+#### Features
+
+| Feature | Default | Entry points | Requirements / interactions |
+| --- | --- | --- | --- |
+| `meta_chat` | on | Sidebar AI icon, `/meta`, Meta-chat tours | Works without any other module (the `minimal` profile keeps it). Needs a model that follows function tools; it sends its own tool definitions. Tools for disabled areas are filtered where a mapping exists (tutorials, memories, workspaces); other tools still appear and report whatever the store holds. |
+| `workspaces` | on | Sidebar Workspaces, `/workspace/:id` and `/workspace/:id/files`, attach buttons, workspace tours, file manager | Browser storage works standalone. Local folders need a secure context and `showDirectoryPicker`. The `saia-fs` and `saia-rag` drives need their health probes. MCP sources need `mcp_servers` (or a local MCP URL). Agent file sources need `agents` and a local agent. Cloning a repository into a workspace needs `import_git` **and** a local OpenCode agent; the browser-side Git client in the file manager is independent of both. |
+| `mcp_servers` | on | Sidebar MCP Servers section, MCP row in GWDG Tools, server picker, MCP tool policy, MCP tour | Sidebar and picker need `advanced_mode`; the row needs the tools panel (`tools OR agent`); all of it needs brand `external.mcp`. Actual calls need at least one configured server and (for chat turns) the per-chat MCP switch, plus `user_settings.mcp_tool_policy` not `"never"`. |
+| `e2ee` | on | Encryption settings tab, green lock on keyed models, E2EE tour | Needs a published X25519 key bound to each model (`e2ee_keys` + `e2ee_models`) and a node behind that model that speaks the sealed protocol. Only `/chat/completions` is sealed; other endpoints stay cleartext. A model without a key is simply unencrypted, not broken. |
+| `tutorials` | on | Guided tours, catalog buttons, guide cards, Meta tutorial tools | Each guide is additionally filtered by `FEATURE_GUIDE_AVAILABILITY` / `USE_CASE_AVAILABILITY`; `npm run validate:guides` checks that map. |
+| `import_git` | on | “Git repository” source kind in Add source (clone into a workspace) | Needs `workspaces`; the kind is hidden when this flag is off. It also needs a local OpenCode agent with a session (`agent.local !== false` and `sessionId`); without one the kind stays but OK is disabled with an explanation. Public HTTPS URLs only. It does not gate the file manager's own Git client (`workspace/git/`, isomorphic-git), which needs a writable `browser`/`local`/`saia-fs` source and the CORS proxy. |
+| `memories` | on | Memories settings tab, per-chat memory mode, memory groups, Meta memory tools, memory tour | Needs the memory-generation model (`VITE_MEMORY_GENERATION_MODEL`) for learn mode; no extra service. All memory UI and Meta proposals disappear when off. |
+
+#### User settings and presentation
+
+| Setting / restriction | When it appears | Requirements |
+| --- | --- | --- |
+| `advanced_mode` (user, off by default) | Profile → Advanced, when `isAdvancedModeUseful()` | True while at least one advanced sidebar section can appear: `agents` module, or (`mcp_servers` feature **and** brand `external.mcp`), or `arcanas` module. It only reveals the sections; each section still checks its own gate. |
+| `sync.enabled` / `sync.auto` | Data → Server synchronization, sidebar toggle | `sync` module (otherwise the whole section is absent and Meta proposals are dropped). |
+| `feedback_enabled` / `feedback_send_transcripts` | Profile → Feedback, answer ratings | `feedback` module **and** a receiver; transcripts additionally need brand consent where the brand declares a consent gate. |
+| Brand `restrictions.modules` / `.features` | Runtime, per resolved brand | May only disable (`false`/`"false"`/`null`). A sub-brand's `true` un-narrows a parent brand's `false` in an `extends` chain; it still cannot enable anything the deployment disabled. |
+| Brand `external.*` (`web_search`, `external_models`, `mcp`, `external_references`) | Runtime | `false` removes the corresponding option: web search row, external models (filter + warning), MCP section/row/tools, external references in rendered output. |
+| Brand `locks.*` / `ui.*` / `models.fixed|allowed` | Runtime | `locks.tools` hides the whole tools panel and its tours; `locks.model`/`locks.chat_settings` hide those controls; `ui.model_selector`/`ui.external_warning` hide presentation only; `models.fixed`/`allowed` narrow the selector (the model is then locked by definition). |
+
+#### Dependency rules worth keeping
+
+These are the pairings that are easy to get wrong:
+
+- **Arcanas do not require MCP or agents** for their sidebar section: the
+  Advanced switch appears when Arcanas is the only advanced module. Arcana
+  **Tools** are the browser agent's read tools, so that row needs `agent` (and
+  the guide follows it); the legacy single-Arcana row does not.
+- **Agents do not require MCP servers.** Their sidebar section is rendered
+  independently of the MCP gate.
+- **MCP servers need the tools panel** to be usable in a chat (`tools` or
+  `agent`), but not to be configured in the sidebar.
+- **The workspace `saia-rag` drive is independent of `arcanas`** (it follows
+  `workspaces`); the Arcanas sidebar page and the collection chat are not.
+- **Clone-into-workspace Git needs `import_git` + a local agent**; the file
+  manager's Git client needs neither, only a writable source and the CORS proxy.
+- **Speech in `browser` mode needs no service**; the object form does.
+- **Every capability that leaves the institution** (web search, external
+  models, MCP, external references) is additionally gated by the brand's
+  `external` block and must keep its warning triangle.
+
+
 ## 9. Compatibility with today's configuration
 
 - `secrets/front.json` becomes the Chat AI profile with identical effective

@@ -956,11 +956,11 @@ export default {
         "Wählen Sie den Tab Chat, um Standardmodell, Sendetaste, Zusammenfassungen, Zeitstempel und Dokumentkonvertierung zu ändern; die Darstellung liegt im Tab Erweitert.",
     },
     advanced_mode: {
-      title: "Agenten und MCP-Server in der Seitenleiste zeigen",
+      title: "Agenten, MCP-Server und Arcanas in der Seitenleiste zeigen",
       step1: "Öffnen Sie Ihre Benutzereinstellungen.",
       step2: "Wählen Sie den Tab Erweitert.",
       step3:
-        "Schalten Sie den erweiterten Modus ein, um die Bereiche Agenten und MCP-Server in der Seitenleiste zu zeigen. Ausgeblendet enthält die Seitenleiste nur Chats, Themen und Workspaces.",
+        "Schalten Sie den erweiterten Modus ein, um die Bereiche Agenten, MCP-Server und Arcanas in der Seitenleiste zu zeigen. Ausgeblendet enthält die Seitenleiste nur Chats und Themen.",
     },
     e2ee: {
       title: "Ein Modell Ende-zu-Ende verschlüsseln",
@@ -1756,7 +1756,7 @@ export default {
         advanced: {
           label: "Erweiterter Modus",
           description:
-            "Zeigt Agenten und MCP-Server in der Seitenleiste. Ausgeschaltet zeigt die Seitenleiste nur Chats und Arbeitsbereiche.",
+            "Zeigt Agenten, MCP-Server und Arcanas in der Seitenleiste. Ausgeschaltet zeigt die Seitenleiste nur Chats und Themen.",
         },
       },
       mcp_tools: {

@@ -1,6 +1,12 @@
-import { isBrandLocked } from "../config/brandPolicy.js";
+import { isBrandExternalAllowed, isBrandLocked } from "../config/brandPolicy.js";
 import { isFeatureEnabled } from "../config/deployment.js";
-import { isAgentsEnabled } from "./modules";
+import {
+  isAdvancedModeUseful,
+  isArcanasEnabled,
+  isSyncEnabled,
+  isToolPanelAvailable,
+} from "./modules";
+import { isChatFeedbackEnabled } from "../apis/feedback.js";
 import { parseArcanaShareRef } from "./arcanaShareLink";
 
 const ACTION_TYPES =
@@ -272,6 +278,12 @@ export function getMetaActionProposals(text) {
   const proposals = new Map();
   const memoriesEnabled = isFeatureEnabled("memories");
   const workspacesEnabled = isFeatureEnabled("workspaces");
+  const arcanasEnabled = isArcanasEnabled();
+  const feedbackEnabled = isChatFeedbackEnabled();
+  const mcpEnabled =
+    isToolPanelAvailable() &&
+    isFeatureEnabled("mcp_servers") &&
+    isBrandExternalAllowed("mcp");
   let match;
 
   if (memoriesEnabled && new RegExp(BARE_CLEAR_SOURCE, "i").test(value)) {
@@ -322,7 +334,24 @@ export function getMetaActionProposals(text) {
       const key = String(payload.key || "").trim();
       if (!SUPPORTED_SETTING_KEYS.has(key)) continue;
       if (key === "memory_mode" && !memoriesEnabled) continue;
-      if (key === "feedback_send_transcripts" && !isFeatureEnabled("feedback")) continue;
+      // The feedback preferences only exist while the module is on and the
+      // deployment has a receiver (apis/feedback.js#isChatFeedbackEnabled).
+      if (
+        (key === "feedback_enabled" ||
+          key === "feedback_send_transcripts") &&
+        !feedbackEnabled
+      ) {
+        continue;
+      }
+      // Server synchronization is an opt-in module; without it the Data tab has
+      // no section and the two settings do nothing.
+      if (
+        (key === "sync_enabled" || key === "sync_auto") &&
+        !isSyncEnabled()
+      ) {
+        continue;
+      }
+      if (key === "mcp_tool_policy" && !mcpEnabled) continue;
       if (
         key === "mcp_tool_policy" &&
         !["ask", "always", "never"].includes(payload.value)
@@ -339,11 +368,7 @@ export function getMetaActionProposals(text) {
       ) {
         continue;
       }
-      if (
-        key === "advanced_mode" &&
-        !isAgentsEnabled() &&
-        !isFeatureEnabled("mcp_servers")
-      ) {
+      if (key === "advanced_mode" && !isAdvancedModeUseful()) {
         continue;
       }
       if (!Object.prototype.hasOwnProperty.call(payload, "value")) continue;
@@ -356,6 +381,8 @@ export function getMetaActionProposals(text) {
     }
 
     if (type === "E2EE_ASSIGN") {
+      // The Encryption tab and the sealed transport only exist with the feature.
+      if (!isFeatureEnabled("e2ee")) continue;
       const modelId = String(payload.modelId || payload.model || "").trim();
       if (!modelId) continue;
       const keyField = ["keyId", "key", "keyName"].find((field) =>
@@ -381,6 +408,15 @@ export function getMetaActionProposals(text) {
       if (!SUPPORTED_CONVERSATION_SETTING_KEYS.has(key)) continue;
       if (key === "memory_mode_override" && !memoriesEnabled) continue;
       if (key === "workspace_write_access" && !workspacesEnabled) continue;
+      if (
+        ["arcana", "arcana_tools", "arcana_share", "arcana_shares"].includes(
+          key,
+        ) &&
+        !arcanasEnabled
+      ) {
+        continue;
+      }
+      if (key === "mcp" && !mcpEnabled) continue;
       if (!Object.prototype.hasOwnProperty.call(payload, "value")) continue;
       if (!isValidConversationSetting(key, payload.value)) continue;
       // A locked setting keeps the deployment's value; the proposal is dropped

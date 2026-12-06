@@ -146,7 +146,7 @@ describe("User settings tabs", () => {
     ).toBeInTheDocument();
     expect(
       screen.getByText(
-        "Show Agents and MCP servers in the sidebar. When this is off, the sidebar shows only chats and workspaces.",
+        "Show Agents, MCP servers and Arcanas in the sidebar. When this is off, the sidebar shows only chats and topics.",
       ),
     ).toBeInTheDocument();
     expect(store.getState().user_settings.advanced_mode).toBe(false);

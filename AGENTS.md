@@ -654,16 +654,21 @@ rendered only while `user_settings.advanced_mode` is on (`selectAdvancedMode`, d
 switch lives in one place only — the profile modal's Advanced tab
 (`modals/UserSettings/ChatPreferences.jsx`, `data-guide="profile-advanced-mode-preference"`). It was
 removed from the prompt box's chat settings panel at the admin's request (2026-11-17) so the prompt
-panel stays to model/temperature; with it off the sidebar is chats, topics and workspaces. The
-Arcanas section (`Sidebar/ArcanaList.tsx`) is the third advanced section and is additionally gated by
-`isArcanasEnabled()` through `showAdvancedSidebarSections`. Its own saia-rag health probe does **not**
+panel stays to model/temperature; with it off the sidebar is chats and topics. The switch is offered
+only while `isAdvancedModeUseful()` says a section can appear at all: the `agents` module, or the
+`mcp_servers` feature with brand `external.mcp` allowed, or the `arcanas` module. It must not
+require one of the others — a deployment with only Arcanas would otherwise have no way to reach its
+own section. The three sections are independent: the Agents list is not part of the MCP gate.
+The Arcanas section (`Sidebar/ArcanaList.tsx`) is the third advanced section and is additionally
+gated by `isArcanasEnabled()` through `showAdvancedSidebarSections`. Its own saia-rag health probe does **not**
 remove it: a deployment whose service is down (or is not reachable from this browser) still shows the
 section header, with a muted `arcanas.unavailable` line and a disabled New Arcana button, plus a
 Reload control that re-runs the probe (`useSaiaRagAccessWithReload`: every mounted surface shares
 one probe and a confirmed answer is reused for a minute, so a page and its own sidebar do not each
 pay for it; reload returns the shared status to `checking` while the new attempt runs), and it only
 starts reading the list once the probe answers `available` (`useArcanas(enabled)`). Only the module
-gate hides it.
+gate hides it. The full switch-to-entry-point matrix, including the runtime services each one needs,
+is in `docs/deployment-profiles.md` §8.1.
 
 The chat's close control is a circle X (`Conversation/CloseChatButton.jsx`, `data-guide="close-chat"`)
 rendered in normal flow at the top of the messages area, directly below `HallucinationWarning` and any
@@ -2331,7 +2336,10 @@ while editing:
   or a tour points at an element that is no longer rendered: add the guide (and every use case
   that steps through it) to `FEATURE_GUIDE_AVAILABILITY` / `USE_CASE_AVAILABILITY` in
   `config/featureGuides.js` / `config/useCases.js` (§4.18). `import_git` is the worked
-  example: it hides the "clone repository" mode in `CreateWorkspaceModal` and nothing else.
+  example: it hides the "Git repository" source kind in `AddSourceModal` (clone into a
+  workspace) and nothing else; the file manager's own Git client is unaffected.
+  `docs/deployment-profiles.md` §8.1 lists every switch with the gates and runtime
+  services its entry point needs.
 - **A brand may narrow, never widen.** It cannot enable a module, feature or model the
   deployment disabled, and it cannot change layout or routes. Through
   `config/brandPolicy.js` it may switch modules/features off (`restrictions.modules` /

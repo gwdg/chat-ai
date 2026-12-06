@@ -53,6 +53,10 @@ const AGENT_OPT_IN = new Set([
 const AGENT_ONLY = new Set([
   "create_docx",
   "image_analysis",
+  // Arcana Tools are the browser agent's read-only collection tools
+  // (agent/arcanaChatTools.ts); the plain chat path has no counterpart, so the
+  // row would be a switch with no effect.
+  "arcana_tools",
 ]);
 
 export default function ToolsContainer({ localState, setLocalState }) {

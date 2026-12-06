@@ -1,9 +1,25 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import {
   getMetaActionProposals,
   stripMetaActionMarkers,
 } from "../metaActions";
 import { getBrandProfile, setCurrentBrand } from "../../config/brands";
+
+const originalFeedback = import.meta.env.VITE_MODULE_FEEDBACK;
+const originalFeedbackPath = import.meta.env.VITE_FEEDBACK_ENDPOINT;
+const originalSync = import.meta.env.VITE_MODULE_SYNC;
+const originalArcanas = import.meta.env.VITE_MODULE_ARCANAS;
+
+afterEach(() => {
+  const restore = (key, value) => {
+    if (value === undefined) delete import.meta.env[key];
+    else import.meta.env[key] = value;
+  };
+  restore("VITE_MODULE_FEEDBACK", originalFeedback);
+  restore("VITE_FEEDBACK_ENDPOINT", originalFeedbackPath);
+  restore("VITE_MODULE_SYNC", originalSync);
+  restore("VITE_MODULE_ARCANAS", originalArcanas);
+});
 
 describe("Meta chat action markers", () => {
   it("parses chat, topic, settings, MCP, and memory proposals", () => {
@@ -86,6 +102,46 @@ describe("Meta chat action markers", () => {
       '[[SET_SETTING:{"key":"advanced_mode","value":"yes"}]]',
     );
     expect(invalid).toEqual([]);
+  });
+
+  it("offers advanced mode when only Arcanas are available", () => {
+    // The GAIA student brand disables agents and MCP servers but keeps Arcanas
+    // on. The sidebar section therefore needs the switch, and it must not
+    // depend on either of the other two modules.
+    setCurrentBrand(getBrandProfile("gaia"));
+    try {
+      expect(
+        getMetaActionProposals(
+          '[[SET_SETTING:{"key":"advanced_mode","value":true}]]',
+        ),
+      ).toEqual([{ type: "setting", key: "advanced_mode", value: true }]);
+    } finally {
+      setCurrentBrand(null);
+    }
+  });
+
+  it("drops feedback and sync preferences that the deployment cannot offer", () => {
+    // The default test deployment has neither a feedback receiver nor the sync
+    // module, so both settings would be invisible in the UI.
+    expect(
+      getMetaActionProposals(
+        '[[SET_SETTING:{"key":"feedback_send_transcripts","value":false}]]',
+      ),
+    ).toEqual([]);
+    expect(
+      getMetaActionProposals(
+        '[[SET_SETTING:{"key":"sync_enabled","value":true}]]',
+      ),
+    ).toEqual([]);
+  });
+
+  it("drops Arcana bindings while the Arcanas module is off", () => {
+    import.meta.env.VITE_MODULE_ARCANAS = "false";
+    expect(
+      getMetaActionProposals(
+        '[[SET_CONVERSATION_SETTING:{"id":"c1","key":"arcana_tools","value":true}]]',
+      ),
+    ).toEqual([]);
   });
 
   it("drops a legacy gateway server proposal", () => {
@@ -306,6 +362,9 @@ describe("Meta chat action markers", () => {
   });
 
   it("parses the whole-transcript feedback preference", () => {
+    // The preference exists only with the module on and a receiver configured.
+    import.meta.env.VITE_MODULE_FEEDBACK = "true";
+    import.meta.env.VITE_FEEDBACK_ENDPOINT = "/feedback";
     const proposals = getMetaActionProposals(
       [
         '[[SET_SETTING:{"key":"feedback_send_transcripts","value":false}]]',

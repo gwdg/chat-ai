@@ -943,11 +943,11 @@ export default {
         "Choose the Chat tab to change the default model, send key, summaries, timestamps and document conversion; rendering is in the Advanced tab.",
     },
     advanced_mode: {
-      title: "Show agents and MCP servers in the sidebar",
+      title: "Show agents, MCP servers and Arcanas in the sidebar",
       step1: "Open your user settings.",
       step2: "Choose the Advanced tab.",
       step3:
-        "Turn on Advanced mode to add the Agents and MCP Servers sections to the sidebar. With it off the sidebar shows chats, topics and workspaces only.",
+        "Turn on Advanced mode to add the Agents, MCP Servers and Arcanas sections to the sidebar. With it off the sidebar shows only chats and topics.",
     },
     e2ee: {
       title: "Encrypt a model end to end",
@@ -1737,7 +1737,7 @@ export default {
         advanced: {
           label: "Advanced mode",
           description:
-            "Show Agents and MCP servers in the sidebar. When this is off, the sidebar shows only chats and workspaces.",
+            "Show Agents, MCP servers and Arcanas in the sidebar. When this is off, the sidebar shows only chats and topics.",
         },
       },
       mcp_tools: {

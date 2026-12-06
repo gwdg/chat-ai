@@ -30,11 +30,12 @@ import DataSettings from "./DataSettings";
 import UsageSettings from "./UsageSettings";
 import EncryptionSettings from "./EncryptionSettings";
 import {
-  isAgentsEnabled,
+  isAdvancedModeUseful,
   isChoicesEnabled,
-  isToolsEnabled,
+  isToolPanelAvailable,
 } from "../../utils/modules";
 import { isFeatureEnabled } from "../../config/deployment";
+import { isBrandExternalAllowed } from "../../config/brandPolicy";
 
 const PROFILE_TABS = [
   {
@@ -134,9 +135,9 @@ export default function UserSettingsModal({
 }) {
   const { t } = useTranslation();
   const choicesModule = isChoicesEnabled();
-  // Advanced mode only toggles the sidebar's Agents and MCP Servers sections.
-  const advancedModeUseful =
-    isAgentsEnabled() || isFeatureEnabled("mcp_servers");
+  // Advanced mode toggles the sidebar's Agents, MCP Servers and Arcanas sections.
+  // Offer the switch while at least one of them can appear.
+  const advancedModeUseful = isAdvancedModeUseful();
   const availableTabs = PROFILE_TABS.filter((tab) => {
     const feature = TAB_FEATURES[tab.id];
     return !feature || isFeatureEnabled(feature);
@@ -183,7 +184,9 @@ export default function UserSettingsModal({
 
     if (activeTab === "advanced") {
       const mcpPolicyUseful =
-        isToolsEnabled() && isFeatureEnabled("mcp_servers");
+        isToolPanelAvailable() &&
+        isFeatureEnabled("mcp_servers") &&
+        isBrandExternalAllowed("mcp");
       const renderingFollowsSomething = advancedModeUseful || mcpPolicyUseful;
       return (
         <div className="flex flex-col gap-5">
