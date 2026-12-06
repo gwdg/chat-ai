@@ -7,6 +7,8 @@ import { modelSupportsTools } from "../apis/agentEndpoints";
 import { useToast } from "./useToast";
 import { extractMessageText } from "../utils/conversationSummary";
 import { getDefaultChatAIModel } from "../utils/conversationUtils";
+import { resolveModelSelection } from "../utils/modelSelection";
+import { useBrand } from "../config/BrandProvider";
 import {
   buildArcanaChatSystemPrompt,
   createArcanaChatToolRunner,
@@ -54,10 +56,11 @@ async function readAttachments(localState) {
   return rows;
 }
 
-export function useArcanaChatSend(collection) {
+export function useArcanaChatSend(collection, modelsData) {
   const { t } = useTranslation();
   const timeout = useSelector(selectTimeout);
   const userSettings = useSelector(selectUserSettings);
+  const { brand } = useBrand();
   const { notifyError } = useToast();
 
   return useCallback(
@@ -65,11 +68,36 @@ export function useArcanaChatSend(collection) {
       if (!setLocalState) return;
       if (!collection) return;
 
-      const modelId =
+      const storedModel =
+        localState.settings?.model && typeof localState.settings.model === "object"
+          ? localState.settings.model
+          : null;
+      let modelId =
         (typeof localState.settings?.model === "string"
           ? localState.settings.model
-          : localState.settings?.model?.id) ||
-        getDefaultChatAIModel(userSettings);
+          : storedModel?.id) || getDefaultChatAIModel(userSettings);
+      let selectedModel = storedModel;
+
+      // The thread outlives the deployment's model list: the id it stored last
+      // time can be gone (renamed, moved behind a bridge, or a leftover from a
+      // different stack). Sending it makes the API answer 404 "Unknown
+      // model/service", so resolve against the list the page already fetched
+      // and heal the thread with the row the server offers.
+      if (Array.isArray(modelsData) && modelsData.length > 0) {
+        const { model, missing } = resolveModelSelection({
+          modelsData,
+          currentModelId: modelId,
+          defaultModelId: getDefaultChatAIModel(userSettings),
+          brand,
+        });
+        if (model) {
+          selectedModel = model;
+          modelId = model.id;
+        } else if (missing) {
+          modelId = null;
+        }
+      }
+
       if (!modelId) {
         setLocalState((prev) => ({
           ...prev,
@@ -86,6 +114,14 @@ export function useArcanaChatSend(collection) {
           ],
         }));
         return;
+      }
+
+      if (selectedModel && selectedModel.id !== storedModel?.id) {
+        // Keep the healed choice, or the next reload restores the broken id.
+        setLocalState((prev) => ({
+          ...prev,
+          settings: { ...prev.settings, model: selectedModel },
+        }));
       }
 
       if (!modelSupportsTools({ id: modelId })) {
@@ -305,6 +341,6 @@ export function useArcanaChatSend(collection) {
         window.dispatchEvent(new Event("chatai:message-complete"));
       }
     },
-    [collection, notifyError, t, timeout, userSettings],
+    [brand, collection, modelsData, notifyError, t, timeout, userSettings],
   );
 }

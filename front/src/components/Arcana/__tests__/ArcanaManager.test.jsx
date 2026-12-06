@@ -605,6 +605,11 @@ describe("ArcanaManager", () => {
         percent: 0,
       }),
     );
+    // A stalled first chunk leaves the percentage at 0 for seconds, so the
+    // button must also show that it is working.
+    expect(
+      document.querySelector('[data-guide="arcana-upload-busy"]'),
+    ).not.toBeNull();
     // The tooltip names the file, so a multi-file drop says which one is busy.
     expect(mocks.t).toHaveBeenCalledWith("arcanas.uploading_name", {
       name: "big.pdf",
@@ -620,6 +625,9 @@ describe("ArcanaManager", () => {
     );
     finish();
     await waitFor(() => expect(mocks.notifySuccess).toHaveBeenCalled());
+    expect(
+      document.querySelector('[data-guide="arcana-upload-busy"]'),
+    ).toBeNull();
   });
 
   it("follows the index job an upload starts instead of keeping a stale failure", async () => {

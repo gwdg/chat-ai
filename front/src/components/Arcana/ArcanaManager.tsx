@@ -1080,7 +1080,19 @@ export default function ArcanaManager({
                     : t("arcanas.upload")
                 }
               >
-                <Upload size={14} />
+                {busy === "upload" ? (
+                  // The first chunk can wait seconds on a slow service hop, and
+                  // a still percentage then reads as "nothing happens". The
+                  // spinner keeps the button visibly working until the service
+                  // accepts the next piece.
+                  <Loader2
+                    size={14}
+                    className="animate-spin"
+                    data-guide="arcana-upload-busy"
+                  />
+                ) : (
+                  <Upload size={14} />
+                )}
                 {busy === "upload" && uploadCount
                   ? uploadPart && uploadPart.total > 0
                     ? t("arcanas.uploading_progress", {
