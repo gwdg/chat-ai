@@ -71,6 +71,7 @@ const SERVERS = [
 ];
 
 beforeEach(() => {
+  sessionStorage.clear();
   mocks.oauthConnected = false;
   mocks.state = {
     servers: SERVERS,
@@ -88,7 +89,7 @@ describe("McpCatalogSection", () => {
     render(<McpCatalogSection onAdd={vi.fn()} onPrefill={vi.fn()} />);
 
     expect(screen.getByText("Public MCP servers")).toBeTruthy();
-    expect(screen.getByText("5")).toBeTruthy();
+    expect(screen.getAllByText("5").length).toBeGreaterThan(0);
     expect(
       screen.getByText(/These servers are operated by third parties/),
     ).toBeTruthy();
@@ -202,6 +203,35 @@ describe("McpCatalogSection", () => {
     });
     expect(screen.getByText("Alpha Vantage")).toBeTruthy();
     expect(screen.queryByText("Wolfram")).toBeNull();
+  });
+
+  it("filters by sign-in type", () => {
+    render(<McpCatalogSection onAdd={vi.fn()} onPrefill={vi.fn()} />);
+
+    fireEvent.click(screen.getByRole("button", { name: "OAuth sign-in" }));
+    expect(screen.queryByText("Wolfram")).toBeNull();
+    expect(screen.getByText("Notion")).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: "Ready to use" }));
+    expect(screen.getByText("Wolfram")).toBeTruthy();
+    expect(screen.getByText("Dev Only")).toBeTruthy();
+    expect(screen.queryByText("Notion")).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "All sign-in types" }));
+    expect(screen.getByText("Notion")).toBeTruthy();
+    expect(screen.getByText("Wolfram")).toBeTruthy();
+  });
+
+  it("remembers the sign-in filter for the tab", () => {
+    const first = render(
+      <McpCatalogSection onAdd={vi.fn()} onPrefill={vi.fn()} />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "OAuth sign-in" }));
+    first.unmount();
+
+    render(<McpCatalogSection onAdd={vi.fn()} onPrefill={vi.fn()} />);
+    expect(screen.queryByText("Wolfram")).toBeNull();
+    expect(screen.getByText("Notion")).toBeTruthy();
   });
 
   it("reports a partial load", () => {

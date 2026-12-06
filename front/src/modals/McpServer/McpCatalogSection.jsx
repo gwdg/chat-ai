@@ -51,6 +51,16 @@ const CATEGORY_FILTERS = [
   })),
 ];
 
+const AUTH_FILTERS = [
+  { id: "all", labelKey: "mcp.catalog_auth_filter_all" },
+  { id: "none", labelKey: "mcp.catalog_auth_filter_none" },
+  { id: "api-key", labelKey: "mcp.catalog_auth_filter_api_key" },
+  { id: "token", labelKey: "mcp.catalog_auth_filter_token" },
+  { id: "oauth", labelKey: "mcp.catalog_auth_filter_oauth" },
+];
+
+const AUTH_FILTER_STORAGE_KEY = "chatai:mcp-catalog-auth-filter";
+
 function CatalogRow({
   entry,
   language,
@@ -192,7 +202,23 @@ export default function McpCatalogSection({
   const [open, setOpen] = useState(defaultOpen);
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState("all");
+  const [authFilter, setAuthFilter] = useState(() => {
+    try {
+      const stored = sessionStorage.getItem(AUTH_FILTER_STORAGE_KEY);
+      return AUTH_FILTERS.some((filter) => filter.id === stored) ? stored : "all";
+    } catch {
+      return "all";
+    }
+  });
   const { servers, loading, error, partial, reload } = useMcpServerCatalog();
+
+  useEffect(() => {
+    try {
+      sessionStorage.setItem(AUTH_FILTER_STORAGE_KEY, authFilter);
+    } catch {
+      // Session storage can be unavailable.
+    }
+  }, [authFilter]);
 
   // isMcpOAuthConnected reads localStorage; the event tells the rows when a sign-in
   // finished or a sign-out removed the tokens.
@@ -203,9 +229,18 @@ export default function McpCatalogSection({
     return () => window.removeEventListener("chatai:mcp-oauth-changed", onChange);
   }, []);
 
+  const authCounts = useMemo(() => {
+    const counts = { all: servers.length };
+    for (const entry of servers) {
+      counts[entry.auth] = (counts[entry.auth] || 0) + 1;
+    }
+    return counts;
+  }, [servers]);
+
   const visible = useMemo(() => {
     const needle = query.trim().toLowerCase();
     return servers.filter((entry) => {
+      if (authFilter !== "all" && entry.auth !== authFilter) return false;
       if (category !== "all" && !entry.categories.includes(category)) return false;
       if (!needle) return true;
       const haystack = [
@@ -218,7 +253,7 @@ export default function McpCatalogSection({
         .toLowerCase();
       return haystack.includes(needle);
     });
-  }, [servers, category, query, language]);
+  }, [servers, authFilter, category, query, language]);
 
   const groups = useMemo(
     () =>
@@ -285,7 +320,29 @@ export default function McpCatalogSection({
             </div>
           ) : (
             <>
-              <div className="mt-2 flex flex-wrap items-center gap-1.5">
+              <div className="mt-2 flex flex-wrap items-center gap-1">
+                <span className="mr-1 text-[10px] font-semibold uppercase tracking-wide text-base-content/45">
+                  {t("mcp.catalog_show")}
+                </span>
+                {AUTH_FILTERS.map((filter) => (
+                  <button
+                    key={filter.id}
+                    type="button"
+                    onClick={() => setAuthFilter(filter.id)}
+                    aria-pressed={authFilter === filter.id}
+                    aria-label={t(filter.labelKey)}
+                    className={`btn btn-xs ${
+                      authFilter === filter.id ? "btn-accent" : "btn-ghost"
+                    }`}
+                  >
+                    {t(filter.labelKey)}
+                    <span className="tabular-nums text-base-content/40">
+                      {authCounts[filter.id] ?? 0}
+                    </span>
+                  </button>
+                ))}
+              </div>
+              <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
                 {CATEGORY_FILTERS.map((filter) => (
                   <button
                     key={filter.id}
