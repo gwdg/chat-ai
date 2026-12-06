@@ -88,7 +88,6 @@ describe("McpCatalogSection", () => {
   it("shows the groups, the count and the external-data warning", () => {
     render(<McpCatalogSection onAdd={vi.fn()} onPrefill={vi.fn()} />);
 
-    expect(screen.getByText("Public MCP servers")).toBeTruthy();
     expect(screen.getAllByText("5").length).toBeGreaterThan(0);
     expect(
       screen.getByText(/These servers are operated by third parties/),
@@ -141,6 +140,25 @@ describe("McpCatalogSection", () => {
     expect(within(wolfram).queryByRole("button", { name: "Add" })).toBeNull();
   });
 
+  it("removes an added server from the catalog", () => {
+    const onRemove = vi.fn();
+    render(
+      <McpCatalogSection
+        configured={[{ url: "https://agenttools.wolfram.com/mcp" }]}
+        onAdd={vi.fn()}
+        onPrefill={vi.fn()}
+        onRemove={onRemove}
+      />,
+    );
+
+    fireEvent.click(
+      within(row("Wolfram")).getByRole("button", { name: "Wolfram: Remove" }),
+    );
+    expect(onRemove).toHaveBeenCalledWith(
+      expect.objectContaining({ id: "wolfram" }),
+    );
+  });
+
   it("adds an OAuth server and offers the sign-in afterwards", () => {
     const onAdd = vi.fn();
     const onSignIn = vi.fn();
@@ -183,7 +201,12 @@ describe("McpCatalogSection", () => {
       />,
     );
     expect(within(row("Notion")).getByText("Signed in")).toBeTruthy();
-    expect(within(row("Notion")).queryByRole("button")).toBeNull();
+    expect(
+      within(row("Notion")).queryByRole("button", { name: /Sign in|Add/ }),
+    ).toBeNull();
+    expect(
+      within(row("Notion")).getByRole("button", { name: "Notion: Remove" }),
+    ).toBeTruthy();
   });
 
   it("filters by category and by text", () => {

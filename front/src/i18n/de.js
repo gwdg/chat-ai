@@ -796,6 +796,8 @@ export default {
         "Der öffentliche Katalog listet externe Server für Forschung, Lehre und Entwicklung mit einer kurzen Beschreibung und dem nötigen Konto beziehungsweise Key. Server ohne Konto werden mit einem Klick hinzugefügt; bei Servern mit Key den Eintrag wählen, den Key einfügen und speichern. OAuth-Server öffnen ihre Anmeldeseite in einem Pop-up. Diese Server werden von Dritten betrieben – fügen Sie nur solche hinzu, denen Sie vertrauen.",
       oauth:
         "Bei einem Server mit OAuth schalten Sie hier die OAuth-Anmeldung ein, statt einen Authorization-Header einzufügen. Speichern legt den Server an und öffnet die Login-Seite des Servers in einem Pop-up; die Tokens bleiben unverschlüsselt in diesem Browser und lassen sich über „Abmelden“ entfernen.",
+      manual_tab:
+        "Der Reiter „Manueller Server“ ist für eine eigene Server-URL und die lokale Suche. Der öffentliche Reiter bleibt die Standardansicht.",
       scan: "Oder lassen Sie die App nach lokalen Servern suchen: „Suchen“ prüft auf diesem Rechner alle Ports über 5000 auf einen /mcp-Endpunkt und fügt die Funde hinzu.",
       step2: "Geben Sie die Server-URL ein und testen Sie die Verbindung.",
       details:
@@ -2722,11 +2724,14 @@ export default {
   },
   mcp: {
     section_title: "MCP-Server",
+    tab_public: "Öffentliche Server",
+    tab_manual: "Manueller Server",
+    catalog_remove: "Löschen",
+    catalog_removed_toast: "{{name}} wurde aus den MCP-Servern entfernt.",
     add: "MCP-Server hinzufügen",
     add_empty: "MCP-Server hinzufügen",
     edit_title: "MCP-Server bearbeiten",
     empty: "Noch keine MCP-Server konfiguriert.",
-    manual_title: "Manuell hinzufügen",
     name_label: "Name",
     name_placeholder: "Mein Dateiserver",
     url_label: "Server-URL",
@@ -2762,7 +2767,6 @@ export default {
     details_none: "Nicht angegeben",
     none_configured: "Fügen Sie zuerst einen Server im Bereich MCP-Server hinzu.",
     catalog_title: "Öffentliche MCP-Server",
-    catalog_toggle_hint: "Drittanbieter-Server",
     catalog_warning:
       "Diese Server werden von Dritten betrieben, nicht von der GWDG. Das Modell entscheidet, wann es sie aufruft; Teile Ihrer Anfrage und die Werkzeug-Argumente verlassen die GWDG. Behandeln Sie die Antworten als nicht vertrauenswürdig. Fügen Sie nur Server hinzu, denen Sie vertrauen, und senden Sie keine vertraulichen Daten. Keys und OAuth-Tokens werden unverschlüsselt in diesem Browser gespeichert.",
     catalog_loading: "Öffentlicher Katalog wird geladen…",
@@ -2775,9 +2779,9 @@ export default {
     catalog_empty: "Kein Server passt zu diesem Filter.",
     catalog_no_servers:
       "Der öffentliche Katalog ist nicht verfügbar oder leer. Prüfen Sie die Verbindung und versuchen Sie es erneut.",
-    catalog_source: "Quellliste",
+    catalog_source: "gwdg/chat-ai-personas",
     catalog_source_hint:
-      "Gepflegt in gwdg/chat-ai-personas; Änderungen brauchen kein App-Update.",
+      "Kennen Sie einen guten öffentlichen Server? Tragen Sie ihn in die Liste ein:",
     catalog_filter_all: "Alle",
     catalog_filter_research: "Forschung",
     catalog_filter_teaching: "Lehre",

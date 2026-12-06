@@ -190,6 +190,7 @@ describe("McpServerModal catalog", () => {
   it("saves a manual server with OAuth and starts the sign-in", () => {
     const onClose = vi.fn();
     render(<McpServerModal isOpen onClose={onClose} />);
+    fireEvent.click(screen.getByRole("tab", { name: "Manual server" }));
 
     fireEvent.change(screen.getByPlaceholderText("My file server"), {
       target: { value: "Example" },
@@ -212,6 +213,47 @@ describe("McpServerModal catalog", () => {
       expect.any(Object),
     );
     expect(onClose).toHaveBeenCalled();
+  });
+
+  it("lists public servers by default and switches to the manual tab", () => {
+    render(<McpServerModal isOpen onClose={vi.fn()} />);
+
+    expect(
+      screen.getByRole("tab", { name: "Public servers", selected: true }),
+    ).toBeTruthy();
+    expect(screen.getByText("Wolfram")).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("tab", { name: "Manual server" }));
+    expect(
+      screen.getByRole("tab", { name: "Manual server", selected: true }),
+    ).toBeTruthy();
+    expect(screen.queryByText("Wolfram")).toBeNull();
+    expect(screen.getByPlaceholderText("My file server")).toBeTruthy();
+  });
+
+  it("removes an added server from the catalog", () => {
+    mocks.servers = [
+      {
+        id: "wolfram-global",
+        name: "Wolfram",
+        url: "https://agenttools.wolfram.com/mcp",
+      },
+    ];
+    render(<McpServerModal isOpen onClose={vi.fn()} />);
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Wolfram: Remove" }),
+    );
+
+    expect(mocks.clearOAuth).toHaveBeenCalledWith(
+      "https://agenttools.wolfram.com/mcp",
+    );
+    expect(mocks.dispatch).toHaveBeenCalledWith(
+      expect.objectContaining({ payload: "wolfram-global" }),
+    );
+    expect(mocks.notifySuccess).toHaveBeenCalledWith(
+      "Wolfram removed from the MCP servers.",
+    );
   });
 
   it("does not show the catalog while editing an existing server", () => {

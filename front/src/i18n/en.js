@@ -784,6 +784,8 @@ export default {
         "The public catalog lists external servers for research, teaching and development with a short description and the account or key they need. Servers without an account are added with one click; for servers that need a key, use the entry, paste the key and save. OAuth servers open their sign-in page in a popup. These servers are operated by third parties, so only add ones you trust.",
       oauth:
         "For a server that uses OAuth, switch on OAuth sign-in here instead of pasting an Authorization header. Save adds the server and opens the server's login page in a popup; the tokens stay unencrypted in this browser and can be removed with Sign out.",
+      manual_tab:
+        "The manual tab is for your own server URL and for the local scan. The public tab stays the default view.",
       scan: "Or let the app search for local servers: Scan probes every port above 5000 on this machine for a /mcp endpoint and adds what it finds.",
       step2: "Enter the server URL and test the connection.",
       details:
@@ -2699,11 +2701,14 @@ export default {
   },
   mcp: {
     section_title: "MCP Servers",
+    tab_public: "Public servers",
+    tab_manual: "Manual server",
+    catalog_remove: "Remove",
+    catalog_removed_toast: "{{name}} removed from the MCP servers.",
     add: "Add MCP server",
     add_empty: "Add an MCP server",
     edit_title: "Edit MCP server",
     empty: "No MCP servers configured yet.",
-    manual_title: "Add manually",
     name_label: "Name",
     name_placeholder: "My file server",
     url_label: "Server URL",
@@ -2739,7 +2744,6 @@ export default {
     details_none: "Not provided",
     none_configured: "Add a server in the MCP Servers section first.",
     catalog_title: "Public MCP servers",
-    catalog_toggle_hint: "third-party servers",
     catalog_warning:
       "These servers are operated by third parties, not by GWDG. The model decides when to call them, so parts of your request and the tool arguments leave GWDG; treat their answers as untrusted. Add only servers you trust, and do not send confidential data. Keys and OAuth tokens are stored unencrypted in this browser.",
     catalog_loading: "Loading the public catalog…",
@@ -2752,9 +2756,9 @@ export default {
     catalog_empty: "No server matches this filter.",
     catalog_no_servers:
       "The public catalog is unavailable or empty. Check the connection and try again.",
-    catalog_source: "Source list",
+    catalog_source: "gwdg/chat-ai-personas",
     catalog_source_hint:
-      "Maintained in gwdg/chat-ai-personas; updated without an app release.",
+      "Know a good public server? Add it to the list:",
     catalog_filter_all: "All",
     catalog_filter_research: "Research",
     catalog_filter_teaching: "Teaching",

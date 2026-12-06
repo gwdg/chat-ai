@@ -2,7 +2,6 @@ import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   Check,
-  ChevronDown,
   ExternalLink,
   Loader2,
   LogIn,
@@ -10,6 +9,7 @@ import {
   RefreshCw,
   Search,
   Server,
+  Trash2,
   TriangleAlert,
 } from "lucide-react";
 
@@ -68,6 +68,7 @@ function CatalogRow({
   onAdd,
   onPrefill,
   onSignIn,
+  onRemove,
 }) {
   const { t } = useTranslation();
   const added = isCatalogEntryAdded(configured, entry);
@@ -185,7 +186,20 @@ function CatalogRow({
           )}
         </div>
       </div>
-      <div className="self-center">{action}</div>
+      <div className="flex shrink-0 items-center gap-1 self-center">
+        {action}
+        {added && (
+          <button
+            type="button"
+            onClick={() => onRemove(entry)}
+            className="btn btn-ghost btn-xs btn-square text-error"
+            title={t("mcp.catalog_remove")}
+            aria-label={`${entry.name}: ${t("mcp.catalog_remove")}`}
+          >
+            <Trash2 className="h-3.5 w-3.5" />
+          </button>
+        )}
+      </div>
     </li>
   );
 }
@@ -195,11 +209,10 @@ export default function McpCatalogSection({
   onAdd,
   onPrefill,
   onSignIn,
-  defaultOpen = true,
+  onRemove,
 }) {
   const { t, i18n } = useTranslation();
   const language = i18n.language || "en";
-  const [open, setOpen] = useState(defaultOpen);
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState("all");
   const [authFilter, setAuthFilter] = useState(() => {
@@ -265,175 +278,146 @@ export default function McpCatalogSection({
   );
 
   return (
-    <section
-      data-guide="mcp-catalog"
-      className="rounded-xl border border-base-300 bg-base-200/40 p-3"
-    >
-      <button
-        type="button"
-        onClick={() => setOpen((value) => !value)}
-        className="flex w-full items-center gap-1.5 text-left"
-        aria-expanded={open}
-      >
-        <ChevronDown
-          className={`h-3.5 w-3.5 shrink-0 transition-transform ${
-            open ? "" : "-rotate-90"
-          }`}
-        />
-        <span className="text-xs font-semibold">{t("mcp.catalog_title")}</span>
-        {servers.length > 0 && (
-          <span className="badge badge-sm tabular-nums">{servers.length}</span>
-        )}
-        <TriangleAlert className="h-3.5 w-3.5 text-warning" />
-        <span className="ml-auto hidden text-[10px] text-base-content/45 sm:inline">
-          {t("mcp.catalog_toggle_hint")}
-        </span>
-      </button>
+    <section data-guide="mcp-catalog" className="flex flex-col gap-2">
+      <div className="flex gap-2 rounded-xl border border-warning/40 bg-warning/10 p-2.5 text-[11px] leading-snug text-base-content/75">
+        <TriangleAlert className="mt-0.5 h-3.5 w-3.5 shrink-0 text-warning" />
+        <p>{t("mcp.catalog_warning")}</p>
+      </div>
 
-      {open && (
-        <div className="mt-2">
-          <div className="flex gap-2 rounded-xl border border-warning/40 bg-warning/10 p-2.5 text-[11px] leading-snug text-base-content/75">
-            <TriangleAlert className="mt-0.5 h-3.5 w-3.5 shrink-0 text-warning" />
-            <p>{t("mcp.catalog_warning")}</p>
+      {loading ? (
+        <div className="flex items-center gap-2 text-[11px] text-base-content/55">
+          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+          {t("mcp.catalog_loading")}
+        </div>
+      ) : error ? (
+        <div className="flex flex-wrap items-center gap-2 text-[11px] text-base-content/60">
+          <span>{t("mcp.catalog_error")}</span>
+          <button type="button" onClick={reload} className="btn btn-xs">
+            <RefreshCw className="h-3 w-3" />
+            {t("mcp.catalog_retry")}
+          </button>
+        </div>
+      ) : servers.length === 0 ? (
+        <div className="flex flex-wrap items-center gap-2 text-[11px] text-base-content/60">
+          <span>{t("mcp.catalog_no_servers")}</span>
+          <button type="button" onClick={reload} className="btn btn-xs">
+            <RefreshCw className="h-3 w-3" />
+            {t("mcp.catalog_retry")}
+          </button>
+        </div>
+      ) : (
+        <>
+          <div className="flex flex-wrap items-center gap-1">
+            <span className="mr-1 text-[10px] font-semibold uppercase tracking-wide text-base-content/45">
+              {t("mcp.catalog_show")}
+            </span>
+            {AUTH_FILTERS.map((filter) => (
+              <button
+                key={filter.id}
+                type="button"
+                onClick={() => setAuthFilter(filter.id)}
+                aria-pressed={authFilter === filter.id}
+                aria-label={t(filter.labelKey)}
+                className={`btn btn-xs ${
+                  authFilter === filter.id ? "btn-accent" : "btn-ghost"
+                }`}
+              >
+                {t(filter.labelKey)}
+                <span className="tabular-nums text-base-content/40">
+                  {authCounts[filter.id] ?? 0}
+                </span>
+              </button>
+            ))}
+          </div>
+          <div className="flex flex-wrap items-center gap-1.5">
+            {CATEGORY_FILTERS.map((filter) => (
+              <button
+                key={filter.id}
+                type="button"
+                onClick={() => setCategory(filter.id)}
+                aria-pressed={category === filter.id}
+                className={`btn btn-xs ${
+                  category === filter.id ? "btn-accent" : "btn-ghost"
+                }`}
+              >
+                {t(filter.labelKey)}
+              </button>
+            ))}
+            <div className="relative ml-auto min-w-40 flex-1 sm:max-w-56">
+              <Search className="pointer-events-none absolute left-2 top-1/2 h-3 w-3 -translate-y-1/2 text-base-content/40" />
+              <input
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+                placeholder={t("mcp.catalog_search")}
+                aria-label={t("mcp.catalog_search")}
+                className="input input-bordered input-xs w-full pl-7"
+              />
+            </div>
+            <button
+              type="button"
+              onClick={reload}
+              className="btn btn-ghost btn-xs gap-1"
+              title={t("mcp.catalog_reload")}
+            >
+              <RefreshCw className="h-3 w-3" />
+            </button>
           </div>
 
-          {loading ? (
-            <div className="mt-3 flex items-center gap-2 text-[11px] text-base-content/55">
-              <Loader2 className="h-3.5 w-3.5 animate-spin" />
-              {t("mcp.catalog_loading")}
-            </div>
-          ) : error ? (
-            <div className="mt-3 flex flex-wrap items-center gap-2 text-[11px] text-base-content/60">
-              <span>{t("mcp.catalog_error")}</span>
-              <button type="button" onClick={reload} className="btn btn-xs">
-                <RefreshCw className="h-3 w-3" />
-                {t("mcp.catalog_retry")}
-              </button>
-            </div>
-          ) : servers.length === 0 ? (
-            <div className="mt-3 flex flex-wrap items-center gap-2 text-[11px] text-base-content/60">
-              <span>{t("mcp.catalog_no_servers")}</span>
-              <button type="button" onClick={reload} className="btn btn-xs">
-                <RefreshCw className="h-3 w-3" />
-                {t("mcp.catalog_retry")}
-              </button>
-            </div>
-          ) : (
-            <>
-              <div className="mt-2 flex flex-wrap items-center gap-1">
-                <span className="mr-1 text-[10px] font-semibold uppercase tracking-wide text-base-content/45">
-                  {t("mcp.catalog_show")}
-                </span>
-                {AUTH_FILTERS.map((filter) => (
-                  <button
-                    key={filter.id}
-                    type="button"
-                    onClick={() => setAuthFilter(filter.id)}
-                    aria-pressed={authFilter === filter.id}
-                    aria-label={t(filter.labelKey)}
-                    className={`btn btn-xs ${
-                      authFilter === filter.id ? "btn-accent" : "btn-ghost"
-                    }`}
-                  >
-                    {t(filter.labelKey)}
-                    <span className="tabular-nums text-base-content/40">
-                      {authCounts[filter.id] ?? 0}
-                    </span>
-                  </button>
-                ))}
-              </div>
-              <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
-                {CATEGORY_FILTERS.map((filter) => (
-                  <button
-                    key={filter.id}
-                    type="button"
-                    onClick={() => setCategory(filter.id)}
-                    aria-pressed={category === filter.id}
-                    className={`btn btn-xs ${
-                      category === filter.id ? "btn-accent" : "btn-ghost"
-                    }`}
-                  >
-                    {t(filter.labelKey)}
-                  </button>
-                ))}
-                <div className="relative ml-auto min-w-40 flex-1 sm:max-w-56">
-                  <Search className="pointer-events-none absolute left-2 top-1/2 h-3 w-3 -translate-y-1/2 text-base-content/40" />
-                  <input
-                    value={query}
-                    onChange={(event) => setQuery(event.target.value)}
-                    placeholder={t("mcp.catalog_search")}
-                    aria-label={t("mcp.catalog_search")}
-                    className="input input-bordered input-xs w-full pl-7"
-                  />
-                </div>
-                <button
-                  type="button"
-                  onClick={reload}
-                  className="btn btn-ghost btn-xs gap-1"
-                  title={t("mcp.catalog_reload")}
-                >
-                  <RefreshCw className="h-3 w-3" />
-                </button>
-              </div>
-
-              {partial && (
-                <p className="mt-2 text-[10px] text-warning">
-                  {t("mcp.catalog_partial")}
-                </p>
-              )}
-
-              {groups.length === 0 ? (
-                <p className="mt-3 text-[11px] text-base-content/55">
-                  {t("mcp.catalog_empty")}
-                </p>
-              ) : (
-                <div className="mt-2 max-h-[26rem] space-y-2 overflow-y-auto pr-1">
-                  {groups.map((group) => {
-                    const meta = AUTH_META[group.auth];
-                    return (
-                      <div key={group.auth}>
-                        <div className="flex flex-wrap items-baseline gap-1.5 px-1 py-1">
-                          <span className="text-[10px] font-semibold uppercase tracking-wide text-base-content/55">
-                            {t(meta.labelKey)}
-                          </span>
-                          <span className="text-[10px] text-base-content/40">
-                            {t(meta.hintKey)}
-                          </span>
-                        </div>
-                        <ul className="space-y-1">
-                          {group.entries.map((entry) => (
-                            <CatalogRow
-                              key={entry.id}
-                              entry={entry}
-                              language={language}
-                              configured={configured}
-                              onAdd={onAdd}
-                              onPrefill={onPrefill}
-                              onSignIn={onSignIn}
-                            />
-                          ))}
-                        </ul>
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
-
-              <div className="mt-2 flex flex-wrap items-center gap-2 text-[10px] text-base-content/40">
-                <a
-                  href={MCP_CATALOG_SOURCE_URL}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex items-center gap-0.5 text-accent hover:underline"
-                >
-                  {t("mcp.catalog_source")}
-                  <ExternalLink className="h-2.5 w-2.5" />
-                </a>
-                <span>{t("mcp.catalog_source_hint")}</span>
-              </div>
-            </>
+          {partial && (
+            <p className="text-[10px] text-warning">{t("mcp.catalog_partial")}</p>
           )}
-        </div>
+
+          {groups.length === 0 ? (
+            <p className="text-[11px] text-base-content/55">
+              {t("mcp.catalog_empty")}
+            </p>
+          ) : (
+            <div className="max-h-[24rem] space-y-2 overflow-y-auto pr-1">
+              {groups.map((group) => {
+                const meta = AUTH_META[group.auth];
+                return (
+                  <div key={group.auth}>
+                    <div className="flex flex-wrap items-baseline gap-1.5 px-1 py-1">
+                      <span className="text-[10px] font-semibold uppercase tracking-wide text-base-content/55">
+                        {t(meta.labelKey)}
+                      </span>
+                      <span className="text-[10px] text-base-content/40">
+                        {t(meta.hintKey)}
+                      </span>
+                    </div>
+                    <ul className="space-y-1">
+                      {group.entries.map((entry) => (
+                        <CatalogRow
+                          key={entry.id}
+                          entry={entry}
+                          language={language}
+                          configured={configured}
+                          onAdd={onAdd}
+                          onPrefill={onPrefill}
+                          onSignIn={onSignIn}
+                          onRemove={onRemove}
+                        />
+                      ))}
+                    </ul>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+
+          <div className="flex flex-wrap items-center gap-1 text-[10px] text-base-content/40">
+            <span>{t("mcp.catalog_source_hint")}</span>
+            <a
+              href={MCP_CATALOG_SOURCE_URL}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-0.5 text-accent hover:underline"
+            >
+              {t("mcp.catalog_source")}
+              <ExternalLink className="h-2.5 w-2.5" />
+            </a>
+          </div>
+        </>
       )}
     </section>
   );

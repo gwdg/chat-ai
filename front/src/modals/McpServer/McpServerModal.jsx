@@ -51,6 +51,7 @@ export default function McpServerModal({ isOpen, onClose, server }) {
   const [scanProgress, setScanProgress] = useState(null);
   const [catalogHint, setCatalogHint] = useState(null);
   const [oauthMode, setOauthMode] = useState(server?.authMode === "oauth");
+  const [view, setView] = useState("catalog");
   const [, setOauthTick] = useState(0);
   const scanController = useRef(null);
   const authInput = useRef(null);
@@ -172,12 +173,27 @@ export default function McpServerModal({ isOpen, onClose, server }) {
     notifySuccess(t("mcp.oauth_signed_out"));
   };
 
+  const removeCatalogEntry = (entry) => {
+    const entryUrl = normalizeMcpUrl(entry?.url);
+    if (!entryUrl) return;
+    const matches = globalServers.filter(
+      (server) => normalizeMcpUrl(server?.url) === entryUrl,
+    );
+    if (matches.length === 0) return;
+    for (const server of matches) {
+      clearMcpOAuth(server.url);
+      dispatch(removeMcpServer(server.id));
+    }
+    notifySuccess(t("mcp.catalog_removed_toast", { name: entry.name }));
+  };
+
   /** A credential-gated entry fills the form so the key is saved with it. */
   const prefillCatalogEntry = (entry) => {
     setName(entry.name);
     setUrl(entry.url);
     setAuthorization(entry.authValuePrefix || "");
     setCatalogHint(entry);
+    setView("manual");
     const focusAuth = () => {
       const input = authInput.current;
       if (!input) return;
@@ -296,9 +312,6 @@ export default function McpServerModal({ isOpen, onClose, server }) {
 
   const manualForm = (
     <div className="flex min-w-0 flex-col gap-3">
-      {!server?.id && (
-        <p className="text-xs font-semibold">{t("mcp.manual_title")}</p>
-      )}
       <label className="flex flex-col gap-1">
         <span className="text-xs font-medium text-base-content/70">
           {t("mcp.name_label")}
@@ -325,7 +338,7 @@ export default function McpServerModal({ isOpen, onClose, server }) {
           className="input input-bordered w-full"
         />
       </label>
-      <label className="flex items-center justify-between gap-3 rounded-xl border border-base-300 bg-base-200/40 px-3 py-2">
+      <label className="flex items-center justify-between gap-3 rounded-xl border border-base-300 px-3 py-2">
         <span className="min-w-0">
           <span className="block text-xs font-medium">
             {t("mcp.oauth_toggle")}
@@ -428,7 +441,7 @@ export default function McpServerModal({ isOpen, onClose, server }) {
       {!server?.id && (
         <details
           data-guide="mcp-scan"
-          className="rounded-xl border border-base-300 bg-base-200/40"
+          className="rounded-xl border border-base-300"
         >
           <summary className="cursor-pointer px-3 py-2 text-xs font-semibold">
             {t("mcp.scan_title")}
@@ -509,28 +522,64 @@ export default function McpServerModal({ isOpen, onClose, server }) {
   );
 
   const addMode = !server?.id;
-  const twoColumns = addMode && catalogAllowed;
+  const showTabs = addMode && catalogAllowed;
 
   return (
     <BaseModal
       isOpen={isOpen}
       onClose={onClose}
       titleKey={server?.id ? "mcp.edit_title" : "mcp.add"}
-      maxWidth={twoColumns ? "max-w-4xl" : "max-w-md"}
+      maxWidth={showTabs ? "max-w-3xl" : "max-w-md"}
     >
-      {twoColumns ? (
-        <div className="grid gap-4 pb-2 text-sm md:grid-cols-[minmax(0,1fr)_20rem]">
-          <div className="min-w-0">
-            <McpCatalogSection
-              configured={globalServers}
-              onAdd={addCatalogEntry}
-              onPrefill={prefillCatalogEntry}
-              onSignIn={signInCatalogEntry}
-            />
+      {showTabs ? (
+        <div className="flex flex-col gap-3 pb-2 text-sm">
+          <div
+            role="tablist"
+            className="tabs tabs-box tabs-sm grid grid-cols-2"
+          >
+            <button
+              type="button"
+              role="tab"
+              aria-selected={view === "catalog"}
+              data-guide="mcp-tab-public"
+              onClick={() => setView("catalog")}
+              className={`tab h-auto min-w-0 whitespace-normal px-2 py-2 text-center text-xs font-medium leading-tight ${
+                view === "catalog" ? "tab-active text-accent!" : ""
+              }`}
+            >
+              {t("mcp.tab_public")}
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={view === "manual"}
+              data-guide="mcp-tab-manual"
+              onClick={() => setView("manual")}
+              className={`tab h-auto min-w-0 whitespace-normal px-2 py-2 text-center text-xs font-medium leading-tight ${
+                view === "manual" ? "tab-active text-accent!" : ""
+              }`}
+            >
+              {t("mcp.tab_manual")}
+            </button>
           </div>
-          <div className="min-w-0 md:border-l md:border-base-300 md:pl-4">
-            {manualForm}
-          </div>
+          {view === "catalog" ? (
+            <>
+              <McpCatalogSection
+                configured={globalServers}
+                onAdd={addCatalogEntry}
+                onPrefill={prefillCatalogEntry}
+                onSignIn={signInCatalogEntry}
+                onRemove={removeCatalogEntry}
+              />
+              <div className="flex justify-end">
+                <button type="button" className="btn" onClick={onClose}>
+                  {t("common.close")}
+                </button>
+              </div>
+            </>
+          ) : (
+            <div className="mx-auto w-full max-w-lg">{manualForm}</div>
+          )}
         </div>
       ) : (
         <div className="pb-2 text-sm">{manualForm}</div>

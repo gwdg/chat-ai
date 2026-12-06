@@ -57,10 +57,14 @@ beforeEach(() => {
   mocks.scan.mockReset();
 });
 
+const openManual = () =>
+  fireEvent.click(screen.getByRole("tab", { name: "Manual server" }));
+
 describe("McpServerModal URL validation", () => {
   it("does not save a local server whose address is not a URL", () => {
     const onClose = vi.fn();
     render(<McpServerModal isOpen onClose={onClose} />);
+    openManual();
 
     fireEvent.change(screen.getByPlaceholderText("http://localhost:3000/mcp"), {
       target: { value: "julian_kunkel" },
@@ -76,6 +80,7 @@ describe("McpServerModal URL validation", () => {
 
   it("offers only a server URL, with no gateway option", () => {
     render(<McpServerModal isOpen onClose={vi.fn()} />);
+    openManual();
 
     expect(screen.getByPlaceholderText("http://localhost:3000/mcp")).toBeTruthy();
     expect(screen.queryByText("GWDG gateway")).toBeNull();
@@ -86,6 +91,7 @@ describe("McpServerModal URL validation", () => {
   it("saves a server with a valid address", () => {
     const onClose = vi.fn();
     render(<McpServerModal isOpen onClose={onClose} />);
+    openManual();
 
     fireEvent.change(screen.getByPlaceholderText("http://localhost:3000/mcp"), {
       target: { value: "localhost:9000/mcp" },
@@ -101,6 +107,7 @@ describe("McpServerModal URL validation", () => {
 describe("McpServerModal local scan", () => {
   it("offers the scan when a server is added, not when one is edited", () => {
     const { unmount } = render(<McpServerModal isOpen onClose={vi.fn()} />);
+    openManual();
     expect(screen.getByText("Scan for local MCP servers")).toBeTruthy();
     unmount();
 
@@ -128,6 +135,7 @@ describe("McpServerModal local scan", () => {
     });
 
     render(<McpServerModal isOpen onClose={vi.fn()} />);
+    openManual();
     fireEvent.click(screen.getByRole("button", { name: "Scan" }));
 
     await waitFor(() => expect(mocks.scan).toHaveBeenCalledTimes(1));
@@ -147,6 +155,7 @@ describe("McpServerModal local scan", () => {
     mocks.scan.mockResolvedValue([]);
 
     render(<McpServerModal isOpen onClose={vi.fn()} />);
+    openManual();
     fireEvent.click(screen.getByRole("button", { name: "Scan" }));
 
     await waitFor(() =>

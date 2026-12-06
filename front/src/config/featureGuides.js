@@ -1015,6 +1015,11 @@ export const featureGuides = {
         textKey: "feature_guide.mcp_server.oauth",
       },
       {
+        target: '[data-guide="mcp-tab-manual"]',
+        textKey: "feature_guide.mcp_server.manual_tab",
+        completeOnTargetClick: true,
+      },
+      {
         target: '[data-guide="mcp-scan"]',
         textKey: "feature_guide.mcp_server.scan",
       },
