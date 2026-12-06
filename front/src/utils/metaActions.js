@@ -545,11 +545,18 @@ export function getMetaActionProposals(text) {
         typeof payload.authorization === "string"
           ? payload.authorization
           : undefined;
+      const authMode =
+        payload.authMode === "oauth" ||
+        payload.auth_mode === "oauth" ||
+        payload.oauth === true
+          ? "oauth"
+          : undefined;
       if (
         scope !== "global" &&
         op === "update" &&
         enabled === undefined &&
-        authorization === undefined
+        authorization === undefined &&
+        authMode === undefined
       ) {
         continue;
       }
@@ -569,6 +576,7 @@ export function getMetaActionProposals(text) {
           url,
           enabled,
           authorization,
+          ...(authMode ? { authMode } : {}),
         },
       );
       continue;

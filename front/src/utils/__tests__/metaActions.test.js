@@ -76,6 +76,21 @@ describe("Meta chat action markers", () => {
     ]);
   });
 
+  it("carries an OAuth auth mode on an MCP server proposal", () => {
+    const proposals = getMetaActionProposals(
+      '[[MCP_SERVER:{"op":"add","server":"local","target":"global","name":"Notion","url":"https://mcp.notion.com/mcp","authMode":"oauth"}]]',
+    );
+    expect(proposals).toEqual([
+      expect.objectContaining({
+        type: "mcp_server",
+        op: "add",
+        scope: "global",
+        name: "Notion",
+        authMode: "oauth",
+      }),
+    ]);
+  });
+
   it("parses a valid MCP tool policy and drops an invalid one", () => {
     const valid = getMetaActionProposals(
       '[[SET_SETTING:{"key":"mcp_tool_policy","value":"never"}]]',

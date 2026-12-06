@@ -184,7 +184,7 @@ function buildSettingsLines(userSettings = {}, interfaceSettings = {}) {
         ? userSettings.mcp_servers
             .map(
               (server) =>
-                `${server.name || server.url} (id: ${server.id}${server.url ? `, url: ${server.url}` : ""})`,
+                `${server.name || server.url} (id: ${server.id}${server.url ? `, url: ${server.url}` : ""}${server.authMode === "oauth" ? ", OAuth sign-in" : ""})`,
             )
             .join(", ")
         : "none"
@@ -1524,6 +1524,7 @@ export function createMetaToolRunner({
           const result = await testMcpServer({
             url: normalizeMcpUrl(server.url),
             headers: server.headers,
+            authMode: server.authMode,
             enabled: true,
           });
           window.dispatchEvent(

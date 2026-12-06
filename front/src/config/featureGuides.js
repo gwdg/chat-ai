@@ -998,13 +998,21 @@ export const featureGuides = {
   mcp_server: {
     titleKey: "feature_guide.mcp_server.title",
     prompt:
-      "Configure an MCP server once in the sidebar's MCP Servers section, test the connection, then select the server for this chat under MCP Servers in GWDG Tools.",
+      "Configure an MCP server once in the sidebar's MCP Servers section — either from the public catalog or by entering a URL — test the connection, then select the server for this chat under MCP Servers in GWDG Tools.",
     keywords: ["mcp", "mcp server", "model context protocol"],
     steps: [
       {
         target: '[data-guide="mcp-servers-add"]',
         textKey: "feature_guide.mcp_server.step1",
         completeOnTargetClick: true,
+      },
+      {
+        target: '[data-guide="mcp-catalog"]',
+        textKey: "feature_guide.mcp_server.catalog",
+      },
+      {
+        target: '[data-guide="mcp-oauth-toggle"]',
+        textKey: "feature_guide.mcp_server.oauth",
       },
       {
         target: '[data-guide="mcp-scan"]',

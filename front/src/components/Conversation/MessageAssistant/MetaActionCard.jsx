@@ -184,6 +184,11 @@ const applyGlobalMcpAction = (servers, action) => {
   if (action.url) entry.url = action.url;
   if (action.authorization !== undefined) {
     withAuthorization(entry, action.authorization);
+    delete entry.authMode;
+  }
+  if (action.authMode === "oauth") {
+    entry.authMode = "oauth";
+    delete entry.headers;
   }
   if (index >= 0) next[index] = entry;
   else next.push(entry);

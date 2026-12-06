@@ -136,6 +136,7 @@ function importUserSettingsState(state, incoming) {
         ...(server.headers && typeof server.headers === "object"
           ? { headers: { ...server.headers } }
           : {}),
+        ...(server.authMode === "oauth" ? { authMode: "oauth" } : {}),
       }));
   }
   const timeout = Number(incoming.timeout);

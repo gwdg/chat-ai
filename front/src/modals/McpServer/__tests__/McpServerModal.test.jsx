@@ -39,6 +39,15 @@ vi.mock("../../../hooks/useToast", () => ({
     notifySuccess: mocks.notifySuccess,
   }),
 }));
+vi.mock("../../../hooks/useMcpServerCatalog", () => ({
+  useMcpServerCatalog: () => ({
+    servers: [],
+    loading: false,
+    error: null,
+    partial: false,
+    reload: vi.fn(),
+  }),
+}));
 
 beforeEach(() => {
   mocks.dispatch.mockReset();

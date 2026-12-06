@@ -1688,6 +1688,40 @@ CORS or mixed-content policy blocks the probe is not found — the request is cr
 `localhost`. A full scan of 5001‑65535 takes about ten seconds; a test can inject
 `scanLocalMcpServers({ probe })` instead of touching the network.
 
+**The add dialog also offers a public catalog.** It is maintained in
+`gwdg/chat-ai-personas/_mcp_catalog/`, one JSON file per authentication kind
+(`no-login.json`, `api-key.json`, `token.json`, `oauth.json`), and appears only in the add dialog, not
+while editing. `utils/mcpCatalog.js` fetches the four files from
+`raw.githubusercontent.com` (CORS-enabled), validates HTTPS URLs, both descriptions, categories and
+the auth metadata, dedupes by URL across files, and caches the merged list in
+`sessionStorage["chatai:mcp-catalog:v1"]` for six hours; an explicit reload bypasses it, a partial
+failure keeps the files that loaded, and a failed reload falls back to the cached list.
+`modals/McpServer/McpCatalogSection.jsx` groups by auth kind and filters by category and text. A
+`none` entry is added with one click; an `api-key`/`token` entry only pre-fills name, URL and
+`Authorization: Bearer ` so the user can paste the credential before saving — never add a credential
+server with an empty key. An `oauth.json` entry is added with `authMode: "oauth"` and then starts the
+sign-in. `agent/mcpOAuth.ts` implements the SDK's `OAuthClientProvider`: dynamic client registration,
+PKCE, a fixed callback page (`front/public/oauth-callback.html` + `oauth-callback.js`) and tokens in
+`localStorage` under `chatai:mcp-oauth:v1` (never in Redux, an export or the sync archive). The flow
+runs in a popup so the chat and the dialog stay open; the callback page posts the code to the opener
+and writes a one-use `localStorage["chatai:mcp-oauth-callback:v1"]` fallback for browsers whose COOP
+severs `window.opener`. `finishMcpOAuth` validates the state against the flow in `sessionStorage`
+before exchanging the code, so a callback from another flow is refused. One tab owns a flow: other
+tabs see the `storage` event but have no matching state and ignore it. A server is connected from the
+row (key icon or options menu), the edit dialog (OAuth toggle, Sign in/Sign out) or the catalog; save
+on an OAuth server without tokens opens the popup as part of the same user gesture. `open()` throws
+`McpOAuthLoginRequired` when `authMode === "oauth"` and no tokens exist, so background prefetch and
+chat turns never open a popup; with tokens the transport refreshes them and a failed refresh asks for a
+new sign-in. Removing a server, signing out, or changing tokens drops the pooled connection through
+`chatai:mcp-oauth-reconnect` so the old token is not reused. Tokens are unencrypted in localStorage;
+the catalog and edit dialog warn about that. The section is gated by `isFeatureEnabled("mcp_servers")` and
+`isBrandExternalAllowed("mcp")`, and every row carries the yellow warning triangle plus a banner
+naming the third-party data flow; adding a server does **not** switch on `tools.mcp` in a chat. The
+folder is deliberately `_`-prefixed so the persona browser and the persona test suite ignore it; do
+not rename it or the four files without updating `utils/mcpCatalog.js`. The personas repository also
+ships `validate.mjs`, `sync.mjs` (live CORS/initialize/tools check, `--write` refreshes `verified`),
+`probe.mjs` and `registry.mjs` (new candidates from the official registry, never merged
+automatically).
 
 ### 4.26 Sidebar agents connect to a local opencode server
 

@@ -10,6 +10,13 @@ vi.mock("../../BaseModal", () => ({
 vi.mock("../../../agent/mcp", () => ({
   describeMcpServer: (...args) => mocks.describe(...args),
 }));
+vi.mock("../../../agent/mcpOAuth", () => ({
+  isMcpOAuthConnected: () => false,
+  runMcpOAuth: vi.fn(),
+}));
+vi.mock("../../../hooks/useToast", () => ({
+  useToast: () => ({ notifySuccess: vi.fn(), notifyError: vi.fn() }),
+}));
 
 const local = {
   id: "server-1",
