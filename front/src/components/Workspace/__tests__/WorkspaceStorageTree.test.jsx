@@ -173,6 +173,28 @@ describe("WorkspaceStorageTree", () => {
     expect(within(rowFor("notes")).queryByText("browser")).toBeNull();
   });
 
+  it("shows a file's size, and no size column on a folder", async () => {
+    h.listWorkspaceRoot.mockResolvedValue([
+      entry("/Docs", "dir", { size: 0 }),
+      entry("/notes.txt", "file", { size: 2048 }),
+    ]);
+
+    render(<WorkspaceStorageTree workspaceId="ws-1" />);
+
+    expect(await screen.findByText("2.0 KB")).toBeInTheDocument();
+    expect(within(rowFor("Docs")).queryByText(/\d/)).toBeNull();
+  });
+
+  it("leaves the size out when a provider does not report one", async () => {
+    h.listWorkspaceRoot.mockResolvedValue([entry("/remote.txt")]);
+
+    render(<WorkspaceStorageTree workspaceId="ws-1" />);
+
+    await screen.findByText("remote.txt");
+    const row = rowFor("remote.txt");
+    expect(within(row).queryByText(/ B$/)).toBeNull();
+  });
+
   it("loads a folder's children when its row is clicked", async () => {
     h.listWorkspaceRoot.mockImplementation(async ({ path }) => {
       if (path === "/") return [entry("/Docs", "dir")];
