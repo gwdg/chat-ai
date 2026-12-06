@@ -2772,6 +2772,8 @@ export default {
     catalog_partial:
       "Ein Teil des Katalogs konnte nicht geladen werden; die Einträge unten sind vollständig.",
     catalog_empty: "Kein Server passt zu diesem Filter.",
+    catalog_no_servers:
+      "Der öffentliche Katalog ist nicht verfügbar oder leer. Prüfen Sie die Verbindung und versuchen Sie es erneut.",
     catalog_source: "Quellliste",
     catalog_source_hint:
       "Gepflegt in gwdg/chat-ai-personas; Änderungen brauchen kein App-Update.",

@@ -229,9 +229,6 @@ export default function McpCatalogSection({
     [visible],
   );
 
-  // A deployment that cannot reach GitHub should not get an empty card.
-  if (!loading && !error && servers.length === 0) return null;
-
   return (
     <section
       data-guide="mcp-catalog"
@@ -273,6 +270,14 @@ export default function McpCatalogSection({
           ) : error ? (
             <div className="mt-3 flex flex-wrap items-center gap-2 text-[11px] text-base-content/60">
               <span>{t("mcp.catalog_error")}</span>
+              <button type="button" onClick={reload} className="btn btn-xs">
+                <RefreshCw className="h-3 w-3" />
+                {t("mcp.catalog_retry")}
+              </button>
+            </div>
+          ) : servers.length === 0 ? (
+            <div className="mt-3 flex flex-wrap items-center gap-2 text-[11px] text-base-content/60">
+              <span>{t("mcp.catalog_no_servers")}</span>
               <button type="button" onClick={reload} className="btn btn-xs">
                 <RefreshCw className="h-3 w-3" />
                 {t("mcp.catalog_retry")}

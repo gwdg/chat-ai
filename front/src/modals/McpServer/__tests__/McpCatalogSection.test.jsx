@@ -228,7 +228,7 @@ describe("McpCatalogSection", () => {
     expect(reload).toHaveBeenCalled();
   });
 
-  it("shows a loading state and renders nothing when the catalog is empty", () => {
+  it("shows a loading state and an empty state with a retry", () => {
     mocks.state = { ...mocks.state, servers: [], loading: true };
     const { unmount } = render(
       <McpCatalogSection onAdd={vi.fn()} onPrefill={vi.fn()} />,
@@ -236,10 +236,11 @@ describe("McpCatalogSection", () => {
     expect(screen.getByText("Loading the public catalog…")).toBeTruthy();
     unmount();
 
-    mocks.state = { ...mocks.state, servers: [], loading: false };
-    const empty = render(
-      <McpCatalogSection onAdd={vi.fn()} onPrefill={vi.fn()} />,
-    );
-    expect(empty.container.innerHTML).toBe("");
+    const reload = vi.fn();
+    mocks.state = { ...mocks.state, servers: [], loading: false, reload };
+    render(<McpCatalogSection onAdd={vi.fn()} onPrefill={vi.fn()} />);
+    expect(screen.getByText(/unavailable or empty/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(reload).toHaveBeenCalled();
   });
 });

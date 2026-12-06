@@ -167,6 +167,10 @@ function readStoredCatalog() {
     if (!raw) return null;
     const parsed = JSON.parse(raw);
     if (!parsed || !Array.isArray(parsed.servers)) return null;
+    // An empty catalog is not a useful cache entry: it is also what a
+    // deployment looked like before the files were published, and hiding it for
+    // six hours made the section impossible to recover without closing the tab.
+    if (parsed.servers.length === 0) return null;
     if (!parsed.timestamp || Date.now() - parsed.timestamp > CATALOG_TTL_MS) {
       return null;
     }
@@ -178,6 +182,10 @@ function readStoredCatalog() {
 
 function storeCatalog(servers, partial) {
   try {
+    if (servers.length === 0) {
+      sessionStorage.removeItem(STORAGE_KEY);
+      return;
+    }
     sessionStorage.setItem(
       STORAGE_KEY,
       JSON.stringify({ timestamp: Date.now(), servers, partial }),
@@ -245,11 +253,14 @@ export async function loadMcpServerCatalog({
   fetchImpl = globalThis.fetch,
 } = {}) {
   if (!force) {
-    if (catalogCache && Date.now() - catalogCache.timestamp < CATALOG_TTL_MS) {
+    if (
+      catalogCache?.servers?.length &&
+      Date.now() - catalogCache.timestamp < CATALOG_TTL_MS
+    ) {
       return { ...catalogCache, errors: [], stale: false };
     }
     const stored = readStoredCatalog();
-    if (stored) {
+    if (stored?.servers?.length) {
       catalogCache = stored;
       return { ...stored, errors: [], stale: false };
     }
@@ -260,7 +271,10 @@ export async function loadMcpServerCatalog({
   catalogPromise = (async () => {
     try {
       const { servers, errors } = await fetchCatalog(fetchImpl);
-      catalogCache = { timestamp: Date.now(), servers, partial: errors.length > 0 };
+      catalogCache =
+        servers.length > 0
+          ? { timestamp: Date.now(), servers, partial: errors.length > 0 }
+          : null;
       storeCatalog(servers, errors.length > 0);
       return { servers, errors, partial: errors.length > 0, stale: false };
     } catch (error) {

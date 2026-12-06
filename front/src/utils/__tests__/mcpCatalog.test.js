@@ -187,6 +187,17 @@ describe("loadMcpServerCatalog", () => {
     expect(result.partial).toBe(false);
   });
 
+  it("does not cache an empty catalog", async () => {
+    const empty = mockFetch({});
+    const first = await loadMcpServerCatalog({ fetchImpl: empty });
+    expect(first.servers).toEqual([]);
+
+    const fetchMock = mockFetch();
+    const second = await loadMcpServerCatalog({ fetchImpl: fetchMock });
+    expect(second.servers).toHaveLength(5);
+    expect(fetchMock).toHaveBeenCalledTimes(4);
+  });
+
   it("rejects when nothing could be read and nothing is cached", async () => {
     const fetchMock = vi.fn(async () => {
       throw new Error("offline");

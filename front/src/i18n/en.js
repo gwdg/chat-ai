@@ -2749,6 +2749,8 @@ export default {
     catalog_partial:
       "Part of the catalog could not be loaded; the entries below are complete.",
     catalog_empty: "No server matches this filter.",
+    catalog_no_servers:
+      "The public catalog is unavailable or empty. Check the connection and try again.",
     catalog_source: "Source list",
     catalog_source_hint:
       "Maintained in gwdg/chat-ai-personas; updated without an app release.",
