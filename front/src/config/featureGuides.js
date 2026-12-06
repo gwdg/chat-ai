@@ -1359,6 +1359,23 @@ export const featureGuides = {
       },
     ],
   },
+  courses_sidebar: {
+    titleKey: "feature_guide.courses_sidebar.title",
+    prompt:
+      "Open the Courses section in the sidebar. It lists the courses you subscribed to, and clicking one opens its course page with the Learn and Review views. Use the + button next to the section title to subscribe to another course from the persona library, and the row menu to unsubscribe.",
+    keywords: ["courses", "course", "subscribe", "kurse", "kurs", "abo"],
+    steps: [
+      {
+        target: '[data-guide="courses"]',
+        textKey: "feature_guide.courses_sidebar.step1",
+      },
+      {
+        target: '[data-guide="courses-add"]',
+        textKey: "feature_guide.courses_sidebar.step2",
+        completeOnTargetClick: true,
+      },
+    ],
+  },
   course_view: {
     titleKey: "feature_guide.course_view.title",
     prompt:
@@ -2424,6 +2441,9 @@ export const FEATURE_GUIDE_AVAILABILITY = {
   memories: () => isFeatureEnabled("memories"),
   advanced_mode: () => isAdvancedModeUseful(),
   sync_setup: () => isSyncEnabled(),
+  // The sidebar's Courses section is brand data (`ui.courses`), like the brand
+  // feature flags, so the tour exists only where the section is rendered.
+  courses_sidebar: () => brandFeatureFlag("courses"),
   // The quiz card ships with the brand feature that contributes its tool.
   course_quiz_chat: () => brandFeatureFlag("course_material"),
   // The consent section exists only for a brand that declares a consent gate.
@@ -2503,7 +2523,7 @@ export const FEATURE_CATEGORIES = {
     "close_chat",
   ],
   workspace: ["workspace_overview", "manage_chat_data", "pin_workspace", "pin_agent", "workspace_edit_storage", "workspace_clone", "workspace_git", "workspace_upload", "workspace_edit_file", "workspace_typst_preview", "workspace_multiselect", "arcana_filesystem", "workspace_saia_fs", "attach_from_workspace", "remote_agents", "agent_recovery", "close_group_sessions", "session_workspaces", "agent_workspace_access", "workspace_saia_rag"],
-  personas: ["chat_with_persona", "course_view", "course_quiz_chat"],
+  personas: ["chat_with_persona", "courses_sidebar", "course_view", "course_quiz_chat"],
   settings: [
     "settings_overview",
     "institution",

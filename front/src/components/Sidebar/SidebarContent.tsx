@@ -105,7 +105,10 @@ import TutorialStatus from "../Others/TutorialStatus";
 import WorkspaceList from "../Workspace/WorkspaceList";
 import AgentList from "./AgentList";
 import ArcanaList from "./ArcanaList";
+import CourseList from "./CourseList";
 import McpServerList from "./McpServerList";
+import { useBrand } from "../../config/BrandProvider";
+import { brandFeatureFlag } from "../../config/brandFeatures";
 import { isFeatureEnabled } from "../../config/deployment";
 import { isBrandExternalAllowed } from "../../config/brandPolicy";
 
@@ -131,6 +134,11 @@ export default function SidebarContent({
   const { openModal } = useModal();
   const { t, i18n } = useTranslation();
   const { notifyError } = useToast();
+  const { brand } = useBrand();
+  // GAIA shows courses as a sidebar section instead of hiding them behind the
+  // persona library. The flag is brand data, so a deployment that does not ship
+  // the brand never renders the section.
+  const showCourses = brandFeatureFlag("courses", brand);
   const currentConversationId = localState?.id;
   const showUsageInSidebar = useSelector(selectShowUsageInSidebar);
   const isDark = useSelector(selectDarkMode);
@@ -1288,6 +1296,7 @@ export default function SidebarContent({
           )}
           {!hasSearch && (
             <>
+              {showCourses && <CourseList />}
               {isFeatureEnabled("workspaces") && (
                 <>
                   <WorkspaceList

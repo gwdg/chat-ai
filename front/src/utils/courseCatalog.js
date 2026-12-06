@@ -1,4 +1,4 @@
-import { fetchPersona } from "./personaCatalog";
+import { fetchPersona, loadPersonaCatalog } from "./personaCatalog";
 import {
   buildCourseStats,
   parseQuizDocument,
@@ -52,6 +52,29 @@ export function coursePersonaPath(courseId) {
 export function courseIdFromPath(path) {
   const name = String(path || "").split("/").pop() || "";
   return name.replace(/\.json$/i, "");
+}
+
+/**
+ * Every course in the persona library, deduplicated by the course id the
+ * persona's `course` block names. This is what the sidebar's subscribe dialog
+ * lists; a course is opened through `/course/<id>` like a persona-link course.
+ *
+ * @param {{force?: boolean}} [options]
+ */
+export async function listCourses({ force = false } = {}) {
+  const personas = await loadPersonaCatalog({ force });
+  const byId = new Map();
+  for (const persona of personas) {
+    const id = text(persona?.course?.id);
+    if (!id || byId.has(id)) continue;
+    byId.set(id, {
+      id,
+      path: String(persona.path || ""),
+      title: text(persona.course.title) || text(persona.title) || id,
+      description: text(persona.description),
+    });
+  }
+  return [...byId.values()].sort((a, b) => a.title.localeCompare(b.title));
 }
 
 function text(value) {

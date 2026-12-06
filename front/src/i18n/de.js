@@ -899,6 +899,13 @@ export default {
       step3:
         "Klicken Sie auf eine Persona, um einen neuen Chat mit Titel, Modell und Systemprompt zu starten.",
     },
+    courses_sidebar: {
+      title: "Deine Kurse in der Seitenleiste",
+      step1:
+        "Der Bereich „Kurse“ listet deine abonnierten Kurse. Klicke auf einen Kurs, um seine Seite mit den Ansichten „Lernen“ und „Prüfen“ zu öffnen.",
+      step2:
+        "Klicke neben dem Bereichstitel auf +, um einen weiteren Kurs aus der Persona-Bibliothek zu abonnieren. Das Zeilenmenü öffnet den Kurs ebenfalls und beendet das Abo.",
+    },
     course_view: {
       title: "Einen Kurs öffnen",
       step1:
@@ -2305,6 +2312,29 @@ export default {
       loading: "Prüfansicht wird geladen…",
       load_error: "Die Prüfansicht konnte nicht geladen werden.",
     },
+  },
+  courses: {
+    section_title: "Kurse",
+    tooltip:
+      "Deine abonnierten Kurse. Öffne einen Kurs, um mit seinen Skills, dem Quiz und den Lernseiten zu lernen. Mit + abonnierst du einen weiteren Kurs.",
+    add: "Kurs abonnieren",
+    add_empty: "Ersten Kurs abonnieren",
+    loading: "Kurse werden geladen…",
+    load_error: "Kurse konnten nicht geladen werden: {{error}}",
+    retry: "Erneut versuchen",
+    options: "Kursoptionen",
+    open: "Kurs öffnen",
+    unsubscribe: "Abo beenden",
+    subscribe_title: "Kurs abonnieren",
+    subscribe_hint:
+      "Wähle einen Kurs aus der Persona-Bibliothek. Er erscheint in der Seitenleiste und öffnet sich auf seiner eigenen Kursseite.",
+    search_placeholder: "Kurse durchsuchen",
+    subscribe: "Abonnieren",
+    subscribed: "Abonniert",
+    no_results: "Kein Kurs passt zu deiner Suche.",
+    none_available: "Zurzeit sind keine Kurse verfügbar.",
+    subscribed_to: "Kurs „{{title}}“ abonniert.",
+    unsubscribed_from: "Abo für „{{title}}“ beendet.",
   },
   // Memory Modal
   memory: {

@@ -54,7 +54,8 @@
     ]
   },
   "ui": {
-    "course_material": true
+    "course_material": true,
+    "courses": true
   },
   "shape": {
     "radiusSelector": "0.25rem",

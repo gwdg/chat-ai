@@ -887,6 +887,13 @@ export default {
       step3:
         "Click a persona to start a new chat with its title, model, and system prompt.",
     },
+    courses_sidebar: {
+      title: "Find your courses in the sidebar",
+      step1:
+        "The Courses section lists the courses you subscribed to. Click a course to open its page with the Learn and Review views.",
+      step2:
+        "Click + next to the section title to subscribe to another course from the persona library. The row menu also opens the course and ends the subscription.",
+    },
     course_view: {
       title: "Open a course",
       step1:
@@ -2286,6 +2293,29 @@ export default {
       loading: "Loading review view…",
       load_error: "The review view could not be loaded.",
     },
+  },
+  courses: {
+    section_title: "Courses",
+    tooltip:
+      "Your subscribed courses. Open one to learn with its skills, quiz and learning pages. Use + to subscribe to another course.",
+    add: "Subscribe to a course",
+    add_empty: "Subscribe to your first course",
+    loading: "Loading courses…",
+    load_error: "Courses could not be loaded: {{error}}",
+    retry: "Retry",
+    options: "Course options",
+    open: "Open course",
+    unsubscribe: "Unsubscribe",
+    subscribe_title: "Subscribe to a course",
+    subscribe_hint:
+      "Choose a course from the persona library. It appears in the sidebar and opens on its own course page.",
+    search_placeholder: "Search courses",
+    subscribe: "Subscribe",
+    subscribed: "Subscribed",
+    no_results: "No course matches your search.",
+    none_available: "No courses are available right now.",
+    subscribed_to: "Subscribed to “{{title}}”.",
+    unsubscribed_from: "Unsubscribed from “{{title}}”.",
   },
   // Memory Modal
   memory: {

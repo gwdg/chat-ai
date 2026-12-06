@@ -37,6 +37,25 @@ vi.mock("../../hooks/useToast", () => ({
   useToast: () => ({ notifyError: vi.fn(), notifySuccess: vi.fn() }),
 }));
 
+vi.mock("../../hooks/useUpdateModelsData", () => ({
+  useUpdateModelsData: () => [],
+}));
+
+vi.mock("../../hooks/useUpdateUserData", () => ({
+  useUpdateUserData: () => ({}),
+}));
+
+vi.mock("../../components/Header/Header", () => ({ default: () => null }));
+vi.mock("../../components/Header/AnnouncementBar", () => ({
+  default: () => null,
+}));
+vi.mock("../../components/Footer/CollapsibleFooter", () => ({
+  default: () => null,
+}));
+vi.mock("../../components/Sidebar/SidebarWrapper", () => ({
+  default: () => <div data-testid="app-sidebar" />,
+}));
+
 vi.mock("../../utils/courseCatalog", () => ({
   loadCourse: mocks.loadCourse,
   loadCourseDocument: mocks.loadCourseDocument,
@@ -125,6 +144,10 @@ describe("CoursePage", () => {
     expect(
       await screen.findByRole("heading", { level: 1, name: "C-Programmierung" }),
     ).toBeInTheDocument();
+    expect(screen.getByTestId("app-sidebar")).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Back to chat" }),
+    ).not.toBeInTheDocument();
     expect(screen.getByText("Hello world")).toBeInTheDocument();
     expect(screen.getByText("1 topics")).toBeInTheDocument();
 

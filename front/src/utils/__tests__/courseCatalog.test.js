@@ -2,16 +2,19 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   fetchPersona: vi.fn(),
+  loadPersonaCatalog: vi.fn(),
 }));
 
 vi.mock("../personaCatalog", () => ({
   fetchPersona: mocks.fetchPersona,
+  loadPersonaCatalog: mocks.loadPersonaCatalog,
 }));
 
 import {
   clearCourseCache,
   coursePersonaPath,
   ensureCourse,
+  listCourses,
   loadCourse,
   loadCourseDocument,
 } from "../courseCatalog";
@@ -64,6 +67,7 @@ function mockFetch() {
 beforeEach(() => {
   clearCourseCache();
   mocks.fetchPersona.mockReset();
+  mocks.loadPersonaCatalog.mockReset();
   vi.restoreAllMocks();
 });
 
@@ -77,6 +81,45 @@ describe("courseCatalog paths", () => {
     expect(() => coursePersonaPath("courses//x.json")).toThrow();
   });
 });
+describe("listCourses", () => {
+  it("keeps course personas only, deduplicated and sorted by title", async () => {
+    mocks.loadPersonaCatalog.mockResolvedValue([
+      {
+        path: "courses/c-programmierung.json",
+        title: "C-Programmierung",
+        description: "Grundlagen",
+        course: { id: "c-programmierung", title: "Programmierung" },
+      },
+      {
+        path: "courses/c-programmierung-copy.json",
+        title: "Copy",
+        course: { id: "c-programmierung", title: "Copy" },
+      },
+      {
+        path: "courses/c-algebra.json",
+        title: "Algebra",
+        course: { id: "c-algebra", title: "" },
+      },
+      { path: "personas/tutor.json", title: "Tutor", course: null },
+    ]);
+
+    await expect(listCourses()).resolves.toEqual([
+      {
+        id: "c-algebra",
+        path: "courses/c-algebra.json",
+        title: "Algebra",
+        description: "",
+      },
+      {
+        id: "c-programmierung",
+        path: "courses/c-programmierung.json",
+        title: "Programmierung",
+        description: "Grundlagen",
+      },
+    ]);
+  });
+});
+
 describe("loadCourse", () => {
   it("resolves assets from baseUrl and normalizes the course", async () => {
     mocks.fetchPersona.mockResolvedValue({

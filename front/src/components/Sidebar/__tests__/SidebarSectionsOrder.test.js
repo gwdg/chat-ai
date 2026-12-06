@@ -7,7 +7,7 @@ const source = readFileSync(
   "utf8",
 );
 
-// The non-search sidebar list: chats, workspaces, Arcanas, Agents, MCP servers.
+// The non-search sidebar list: chats, courses, workspaces, Arcanas, Agents, MCP servers.
 const listRegion = () => {
   const start = source.indexOf("{!hasSearch && (");
   const end = source.indexOf("{/* Pinned footer", start);
