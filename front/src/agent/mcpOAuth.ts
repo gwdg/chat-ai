@@ -190,6 +190,51 @@ export function mcpOAuthStatus(url: string): McpOAuthStatus {
   };
 }
 
+export type McpOAuthProviderInfo = {
+  issuer: string;
+  authorizationServerUrl: string;
+  authorizationEndpoint: string;
+  scopes: string[];
+  resourceName: string;
+  /** Whether the provider offers dynamic client registration. */
+  registration: boolean;
+};
+
+/**
+ * Reads the OAuth provider a server advertises without registering a client.
+ * Used by the manual form to show the login page and whether self-registration
+ * is supported before the user starts the flow.
+ */
+export async function inspectMcpOAuth(
+  server: { url: string },
+): Promise<McpOAuthProviderInfo | null> {
+  const url = normalizeMcpUrl(server.url);
+  if (!url) throw new Error(i18n.t("settings.mcp_test_invalid_url"));
+  const { discoverOAuthServerInfo } = await import(
+    "@modelcontextprotocol/sdk/client/auth.js"
+  );
+  try {
+    const info = await discoverOAuthServerInfo(url);
+    const metadata: any = info.authorizationServerMetadata;
+    if (!metadata) return null;
+    const resource: any = info.resourceMetadata;
+    return {
+      issuer: String(metadata.issuer || info.authorizationServerUrl),
+      authorizationServerUrl: String(info.authorizationServerUrl),
+      authorizationEndpoint: String(metadata.authorization_endpoint || ""),
+      scopes: Array.isArray(resource?.scopes_supported)
+        ? resource.scopes_supported
+        : Array.isArray(metadata.scopes_supported)
+          ? metadata.scopes_supported
+          : [],
+      resourceName: String(resource?.resource_name || ""),
+      registration: Boolean(metadata.registration_endpoint),
+    };
+  } catch {
+    return null;
+  }
+}
+
 /** Removes tokens, the client registration and a pending verifier for this URL. */
 export function clearMcpOAuth(url: string) {
   const key = serverKey(url);

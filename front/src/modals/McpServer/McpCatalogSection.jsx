@@ -384,6 +384,15 @@ export default function McpCatalogSection({
                       <span className="text-[10px] text-base-content/40">
                         {t(meta.hintKey)}
                       </span>
+                      {group.auth === "oauth" && (
+                        <span className="w-full text-[10px] text-base-content/40">
+                          {t("mcp.catalog_oauth_providers", {
+                            providers: group.entries
+                              .map((entry) => entry.name)
+                              .join(" · "),
+                          })}
+                        </span>
+                      )}
                     </div>
                     <ul className="space-y-1">
                       {group.entries.map((entry) => (

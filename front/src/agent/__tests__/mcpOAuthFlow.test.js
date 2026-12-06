@@ -7,6 +7,7 @@ import {
   createMcpOAuthProvider,
   finishMcpOAuth,
   hasMcpOAuth,
+  inspectMcpOAuth,
   mcpOAuthStatus,
   clearMcpOAuth,
   mcpOAuthRedirectUrl,
@@ -184,6 +185,15 @@ describe("MCP OAuth flow", () => {
       },
     );
     expect(again.status).toBe("connected");
+  });
+
+  it("reads the advertised OAuth provider without registering a client", async () => {
+    const info = await inspectMcpOAuth({ url: `${base}/mcp` });
+    expect(info).toMatchObject({
+      issuer: base,
+      registration: true,
+      scopes: ["mcp"],
+    });
   });
 
   it("rejects a callback whose state does not match", async () => {

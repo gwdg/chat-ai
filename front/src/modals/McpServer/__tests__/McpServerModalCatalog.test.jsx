@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import McpServerModal from "../McpServerModal";
@@ -19,6 +19,7 @@ const mocks = vi.hoisted(() => {
     catalog: state,
     oauthConnected: false,
     runOAuth: vi.fn(() => Promise.resolve()),
+    inspectOAuth: vi.fn(),
     clearOAuth: vi.fn(),
   };
 });
@@ -54,6 +55,7 @@ vi.mock("../../../agent/mcpOAuth", () => ({
   isMcpOAuthConnected: () => mocks.oauthConnected,
   runMcpOAuth: (...args) => mocks.runOAuth(...args),
   clearMcpOAuth: (...args) => mocks.clearOAuth(...args),
+  inspectMcpOAuth: (...args) => mocks.inspectOAuth(...args),
 }));
 vi.mock("../../../config/deployment", () => ({
   isFeatureEnabled: () => true,
@@ -81,6 +83,12 @@ beforeEach(() => {
   mocks.oauthConnected = false;
   mocks.runOAuth.mockReset();
   mocks.clearOAuth.mockReset();
+  mocks.inspectOAuth.mockReset();
+  mocks.inspectOAuth.mockResolvedValue({
+    issuer: "https://mcp.example.org",
+    scopes: ["default"],
+    registration: true,
+  });
   mocks.catalog = {
     servers: [
       entry(),
@@ -167,13 +175,18 @@ describe("McpServerModal catalog", () => {
     expect(onClose).toHaveBeenCalled();
   });
 
-  it("adds an OAuth server and starts the sign-in popup", () => {
+  it("adds an OAuth server only after the sign-in succeeded", async () => {
     render(<McpServerModal isOpen onClose={vi.fn()} />);
 
     fireEvent.click(
       within(row("Notion")).getByRole("button", { name: "Add & sign in" }),
     );
 
+    expect(mocks.runOAuth).toHaveBeenCalledWith(
+      expect.objectContaining({ url: "https://mcp.notion.com/mcp" }),
+      expect.any(Object),
+    );
+    await waitFor(() => expect(mocks.dispatch).toHaveBeenCalled());
     expect(mocks.dispatch.mock.calls[0][0]).toMatchObject({
       payload: {
         name: "Notion",
@@ -181,13 +194,21 @@ describe("McpServerModal catalog", () => {
         authMode: "oauth",
       },
     });
-    expect(mocks.runOAuth).toHaveBeenCalledWith(
-      expect.objectContaining({ url: "https://mcp.notion.com/mcp" }),
-      expect.any(Object),
-    );
   });
 
-  it("saves a manual server with OAuth and starts the sign-in", () => {
+  it("does not add an OAuth server when the sign-in is cancelled", async () => {
+    mocks.runOAuth.mockRejectedValueOnce(new Error("cancelled"));
+    render(<McpServerModal isOpen onClose={vi.fn()} />);
+
+    fireEvent.click(
+      within(row("Notion")).getByRole("button", { name: "Add & sign in" }),
+    );
+
+    await waitFor(() => expect(mocks.runOAuth).toHaveBeenCalled());
+    expect(mocks.dispatch).not.toHaveBeenCalled();
+  });
+
+  it("saves a manual server with OAuth only after the sign-in", async () => {
     const onClose = vi.fn();
     render(<McpServerModal isOpen onClose={onClose} />);
     fireEvent.click(screen.getByRole("tab", { name: "Manual server" }));
@@ -201,10 +222,6 @@ describe("McpServerModal catalog", () => {
     fireEvent.click(screen.getByRole("checkbox"));
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
 
-    expect(mocks.dispatch.mock.calls[0][0].payload).toMatchObject({
-      url: "https://mcp.example.org/mcp",
-      authMode: "oauth",
-    });
     expect(mocks.runOAuth).toHaveBeenCalledWith(
       expect.objectContaining({
         url: "https://mcp.example.org/mcp",
@@ -212,7 +229,47 @@ describe("McpServerModal catalog", () => {
       }),
       expect.any(Object),
     );
+    await waitFor(() => expect(mocks.dispatch).toHaveBeenCalled());
+    expect(mocks.dispatch.mock.calls[0][0].payload).toMatchObject({
+      url: "https://mcp.example.org/mcp",
+      authMode: "oauth",
+    });
     expect(onClose).toHaveBeenCalled();
+  });
+
+  it("keeps a manual OAuth server out of the list when the sign-in is cancelled", async () => {
+    mocks.runOAuth.mockRejectedValueOnce(new Error("cancelled"));
+    const onClose = vi.fn();
+    render(<McpServerModal isOpen onClose={onClose} />);
+    fireEvent.click(screen.getByRole("tab", { name: "Manual server" }));
+
+    fireEvent.change(screen.getByPlaceholderText("My file server"), {
+      target: { value: "Example" },
+    });
+    fireEvent.change(screen.getByPlaceholderText("http://localhost:3000/mcp"), {
+      target: { value: "https://mcp.example.org/mcp" },
+    });
+    fireEvent.click(screen.getByRole("checkbox"));
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    await waitFor(() => expect(mocks.runOAuth).toHaveBeenCalled());
+    expect(mocks.dispatch).not.toHaveBeenCalled();
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it("shows the discovered OAuth provider in the manual form", async () => {
+    render(<McpServerModal isOpen onClose={vi.fn()} />);
+    fireEvent.click(screen.getByRole("tab", { name: "Manual server" }));
+    fireEvent.change(screen.getByPlaceholderText("http://localhost:3000/mcp"), {
+      target: { value: "https://mcp.example.org/mcp" },
+    });
+    fireEvent.click(screen.getByRole("checkbox"));
+
+    await waitFor(() => expect(mocks.inspectOAuth).toHaveBeenCalled());
+    expect(
+      await screen.findByText("OAuth provider: mcp.example.org"),
+    ).toBeTruthy();
+    expect(screen.getByText("Scopes: default")).toBeTruthy();
   });
 
   it("lists public servers by default and switches to the manual tab", () => {

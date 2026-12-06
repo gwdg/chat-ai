@@ -7,6 +7,7 @@ import {
   LogIn,
   LogOut,
   Radar,
+  ShieldCheck,
   Trash2,
   X,
 } from "lucide-react";
@@ -32,6 +33,7 @@ import { isBrandExternalAllowed } from "../../config/brandPolicy";
 import { getCatalogNote } from "../../utils/mcpCatalog";
 import {
   clearMcpOAuth,
+  inspectMcpOAuth,
   isMcpOAuthConnected,
   runMcpOAuth,
 } from "../../agent/mcpOAuth";
@@ -51,10 +53,15 @@ export default function McpServerModal({ isOpen, onClose, server }) {
   const [scanProgress, setScanProgress] = useState(null);
   const [catalogHint, setCatalogHint] = useState(null);
   const [oauthMode, setOauthMode] = useState(server?.authMode === "oauth");
+  const [oauthProvider, setOauthProvider] = useState(null);
+  const [oauthProviderError, setOauthProviderError] = useState(null);
+  const [oauthProviderLoading, setOauthProviderLoading] = useState(false);
+  const [saving, setSaving] = useState(false);
   const [view, setView] = useState("catalog");
   const [, setOauthTick] = useState(0);
   const scanController = useRef(null);
   const authInput = useRef(null);
+  const catalogOAuthAdds = useRef(new Set());
   const catalogAllowed =
     isFeatureEnabled("mcp_servers") && isBrandExternalAllowed("mcp");
 
@@ -79,7 +86,28 @@ export default function McpServerModal({ isOpen, onClose, server }) {
         ),
       );
 
-  const save = () => {
+  const checkOAuthProvider = async () => {
+    if (!url.trim()) return;
+    setOauthProviderLoading(true);
+    setOauthProviderError(null);
+    try {
+      const info = await inspectMcpOAuth({ url });
+      setOauthProvider(info);
+      if (!info) setOauthProviderError(t("mcp.oauth_provider_not_found"));
+    } catch (error) {
+      setOauthProvider(null);
+      setOauthProviderError(
+        t("mcp.oauth_provider_failed", {
+          error: error instanceof Error ? error.message : String(error),
+        }),
+      );
+    } finally {
+      setOauthProviderLoading(false);
+    }
+  };
+
+  const save = async () => {
+    if (saving) return;
     if (!url.trim()) {
       notifyError(t("settings.mcp_test_invalid_url"));
       return;
@@ -98,22 +126,30 @@ export default function McpServerModal({ isOpen, onClose, server }) {
           ? { headers }
           : { headers: undefined }),
     };
-    if (server?.id) {
-      if (normalizeMcpUrl(server.url) !== normalizeMcpUrl(url)) {
-        clearMcpOAuth(server.url);
+
+    setSaving(true);
+    try {
+      // An OAuth server is only added after the sign-in succeeded. A cancelled
+      // or failed flow leaves the dialog and the global list untouched.
+      if (oauthMode && !oauthConnected) {
+        await runMcpOAuth(
+          { name: name.trim() || undefined, url: url.trim(), authMode: "oauth" },
+          { notifySuccess, notifyError },
+        );
       }
-      dispatch(updateMcpServer({ id: server.id, patch }));
-    } else {
-      dispatch(addMcpServer({ id: newId(), ...patch }));
-    }
-    onClose();
-    // Save is a user gesture, so the popup is not blocked. A server without
-    // tokens is saved first and can be signed in to later.
-    if (oauthMode && !oauthConnected) {
-      void runMcpOAuth(
-        { name: name.trim() || undefined, url: url.trim(), authMode: "oauth" },
-        { notifySuccess, notifyError },
-      ).catch(() => {});
+      if (server?.id) {
+        if (normalizeMcpUrl(server.url) !== normalizeMcpUrl(url)) {
+          clearMcpOAuth(server.url);
+        }
+        dispatch(updateMcpServer({ id: server.id, patch }));
+      } else {
+        dispatch(addMcpServer({ id: newId(), ...patch }));
+      }
+      onClose();
+    } catch {
+      // runMcpOAuth already reported the failure; keep the dialog open.
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -129,21 +165,28 @@ export default function McpServerModal({ isOpen, onClose, server }) {
       return;
     }
     const oauth = entry.auth === "oauth";
-    dispatch(
-      addMcpServer({
-        id: newId(),
-        name: entry.name,
-        url: entry.url,
-        ...(oauth ? { authMode: "oauth" } : {}),
-      }),
-    );
-    notifySuccess(t("mcp.catalog_added_toast", { name: entry.name }));
-    if (oauth) {
-      void runMcpOAuth(
-        { name: entry.name, url: entry.url, authMode: "oauth" },
-        { notifySuccess, notifyError },
-      ).catch(() => {});
+    const server = {
+      id: newId(),
+      name: entry.name,
+      url: entry.url,
+      ...(oauth ? { authMode: "oauth" } : {}),
+    };
+    if (!oauth) {
+      dispatch(addMcpServer(server));
+      notifySuccess(t("mcp.catalog_added_toast", { name: entry.name }));
+      return;
     }
+    // The catalog OAuth row only adds the server once the popup sign-in
+    // succeeded; closing or failing the popup changes nothing.
+    if (catalogOAuthAdds.current.has(entry.id)) return;
+    catalogOAuthAdds.current.add(entry.id);
+    void runMcpOAuth(
+      { name: entry.name, url: entry.url, authMode: "oauth" },
+      { notifySuccess, notifyError },
+    )
+      .then(() => dispatch(addMcpServer(server)))
+      .catch(() => {})
+      .finally(() => catalogOAuthAdds.current.delete(entry.id));
   };
 
   const signInCatalogEntry = (entry) => {
@@ -333,6 +376,8 @@ export default function McpServerModal({ isOpen, onClose, server }) {
           onChange={(event) => {
             setUrl(event.target.value);
             if (catalogHint) setCatalogHint(null);
+            setOauthProvider(null);
+            setOauthProviderError(null);
           }}
           placeholder={t("settings.placeholder_mcp_url")}
           className="input input-bordered w-full"
@@ -352,8 +397,12 @@ export default function McpServerModal({ isOpen, onClose, server }) {
           className="toggle toggle-sm shrink-0"
           checked={oauthMode}
           onChange={(event) => {
-            setOauthMode(event.target.checked);
+            const checked = event.target.checked;
+            setOauthMode(checked);
             setCatalogHint(null);
+            setOauthProvider(null);
+            setOauthProviderError(null);
+            if (checked && url.trim()) void checkOAuthProvider();
           }}
           data-guide="mcp-oauth-toggle"
         />
@@ -370,11 +419,17 @@ export default function McpServerModal({ isOpen, onClose, server }) {
               <p className="mt-0.5 text-[11px] leading-snug text-base-content/55">
                 {t("mcp.oauth_state_hint")}
               </p>
+              {saving && (
+                <p className="mt-0.5 text-[11px] text-base-content/55">
+                  {t("mcp.oauth_pending")}
+                </p>
+              )}
             </div>
             {url.trim() && (
               <button
                 type="button"
                 data-guide="mcp-oauth-connect"
+                disabled={saving}
                 onClick={
                   oauthConnected
                     ? signOut
@@ -403,6 +458,57 @@ export default function McpServerModal({ isOpen, onClose, server }) {
               </button>
             )}
           </div>
+          <div className="mt-2 flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={checkOAuthProvider}
+              disabled={oauthProviderLoading || saving || !url.trim()}
+              className="btn btn-xs gap-1"
+            >
+              {oauthProviderLoading ? (
+                <Loader2 className="h-3 w-3 animate-spin" />
+              ) : (
+                <ShieldCheck className="h-3 w-3" />
+              )}
+              {t("mcp.oauth_check_provider")}
+            </button>
+            {oauthProvider && (
+              <span className="text-[10px] text-base-content/50">
+                {t("mcp.oauth_provider_label", {
+                  provider: (() => {
+                    try {
+                      return new URL(oauthProvider.issuer).host;
+                    } catch {
+                      return oauthProvider.issuer;
+                    }
+                  })(),
+                })}
+              </span>
+            )}
+          </div>
+          {oauthProvider &&
+            (oauthProvider.scopes.length > 0 ||
+              !oauthProvider.registration) && (
+              <div className="mt-2 rounded-lg border border-base-300 p-2 text-[11px] text-base-content/65">
+                {oauthProvider.scopes.length > 0 && (
+                  <p>
+                    {t("mcp.oauth_provider_scopes", {
+                      scopes: oauthProvider.scopes.join(", "),
+                    })}
+                  </p>
+                )}
+                {!oauthProvider.registration && (
+                  <p className="text-warning">
+                    {t("mcp.oauth_provider_no_registration")}
+                  </p>
+                )}
+              </div>
+            )}
+          {oauthProviderError && (
+            <p className="mt-2 text-[11px] text-error">
+              {oauthProviderError}
+            </p>
+          )}
         </div>
       ) : (
         <>
@@ -488,7 +594,7 @@ export default function McpServerModal({ isOpen, onClose, server }) {
           <button
             type="button"
             onClick={test}
-            disabled={testing || !url.trim()}
+            disabled={testing || saving || !url.trim()}
             className="btn btn-sm"
           >
             {testing ? (
@@ -513,7 +619,12 @@ export default function McpServerModal({ isOpen, onClose, server }) {
           <button type="button" className="btn" onClick={onClose}>
             {t("common.cancel")}
           </button>
-          <button type="button" className="btn btn-accent" onClick={save}>
+          <button
+            type="button"
+            className="btn btn-accent"
+            onClick={save}
+            disabled={saving}
+          >
             {t("common.save")}
           </button>
         </div>

@@ -96,6 +96,7 @@ describe("McpCatalogSection", () => {
     expect(screen.getByText("API key")).toBeTruthy();
     expect(screen.getByText("Personal token")).toBeTruthy();
     expect(screen.getByText("OAuth")).toBeTruthy();
+    expect(screen.getByText("Sign in with: Notion")).toBeTruthy();
   });
 
   it("adds a server without an account in one click", () => {
