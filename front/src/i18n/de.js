@@ -778,7 +778,7 @@ export default {
       step3:
         "Klicken Sie auf eine Sammlung, um ihre Seite zu öffnen: Dateien hochladen, Tags pro Datei bearbeiten, die Indexierung starten, den Inhalt durchsuchen und die Sammlung teilen. Die Tag-Chips über der Dateiliste filtern sie; klicken Sie einen oder mehrere Tags, um nur die Dateien mit allen diesen Tags zu sehen, und derselbe Filter schränkt eine Suche im Reiter Suchen ein. Der Arcana-Chat daneben kann die Sammlung untersuchen, Fragen aus ihren Dateien beantworten und — nach Ihrer Bestätigung — hochladen, schreiben, löschen, indexieren und Tags setzen. Dieser Chat wird nicht in Ihrer Chatliste gespeichert.",
       step4:
-        "Neben der Download-Schaltfläche einer Datei öffnet Markdown bearbeiten den indexierten Text im rechten Panel. Beim Speichern bleibt die hochgeladene Datei erhalten — ein PDF oder Word-Dokument wird nicht ersetzt — und die Indexeinträge werden neu aufgebaut, sodass die Suche den neuen statt des alten Textes liefert.",
+        "Klicken Sie auf eine Datei, um sie im rechten Vorschau-Panel zu öffnen: Ein PDF oder Bild behält seine Originalbytes, eine Textdatei wird als Text angezeigt. Neben der Download-Schaltfläche öffnet Markdown bearbeiten den indexierten Text in diesem Panel. Beim Speichern bleibt die hochgeladene Datei erhalten — ein PDF oder Word-Dokument wird nicht ersetzt — und die Indexeinträge werden neu aufgebaut, sodass die Suche den neuen statt des alten Textes liefert.",
     },
     arcana_share: {
       title: "Eine Arcana teilen",
@@ -2687,6 +2687,8 @@ export default {
     edit_tags: "Tags bearbeiten",
     download: "Herunterladen",
     download_markdown: "Indexiertes Markdown herunterladen",
+    preview_file: "{{name}} in der Vorschau öffnen",
+    preview_failed: "„{{name}}“ konnte nicht geöffnet werden: {{reason}}",
     edit_markdown: "Markdown bearbeiten",
     markdown_close: "Editor schließen",
     markdown_editor_label: "Markdown von {{name}}",

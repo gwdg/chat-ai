@@ -12,6 +12,8 @@ const mocks = vi.hoisted(() => ({
   uploadFile: vi.fn(),
   uploadTextFile: vi.fn(),
   downloadFile: vi.fn(),
+  readOriginalFile: vi.fn(),
+  openFilePreview: vi.fn(),
   removeFile: vi.fn(),
   rewriteIndexedText: vi.fn(),
   supportsIndexedTextEdit: vi.fn(() => true),
@@ -39,6 +41,10 @@ vi.mock("../../../hooks/useToast", () => ({
   }),
 }));
 
+vi.mock("../../../context/FilePreviewContext", () => ({
+  useFilePreview: () => ({ openFilePreview: mocks.openFilePreview }),
+}));
+
 vi.mock("../../../utils/download", () => ({
   downloadBlob: (...args) => mocks.downloadBlob(...args),
 }));
@@ -56,6 +62,7 @@ vi.mock("../../../workspace/arcanas", () => {
     uploadFile: (...args) => mocks.uploadFile(...args),
     uploadTextFile: (...args) => mocks.uploadTextFile(...args),
     downloadFile: (...args) => mocks.downloadFile(...args),
+    readOriginalFile: (...args) => mocks.readOriginalFile(...args),
     removeFile: (...args) => mocks.removeFile(...args),
     rewriteIndexedText: (...args) => mocks.rewriteIndexedText(...args),
     supportsIndexedTextEdit: () => mocks.supportsIndexedTextEdit(),
@@ -106,6 +113,8 @@ describe("ArcanaManager", () => {
     mocks.uploadFile.mockReset();
     mocks.uploadTextFile.mockReset();
     mocks.downloadFile.mockReset();
+    mocks.readOriginalFile.mockReset();
+    mocks.openFilePreview.mockReset();
     mocks.removeFile.mockReset();
     mocks.rewriteIndexedText.mockReset();
     mocks.supportsIndexedTextEdit.mockReset();
@@ -162,6 +171,59 @@ describe("ArcanaManager", () => {
     expect(
       container.querySelectorAll('[data-file-type="markdown"]'),
     ).toHaveLength(2);
+  });
+
+  it("opens a text file in the docked preview when its row is clicked", async () => {
+    mocks.readOriginalFile.mockResolvedValue({
+      name: "a.md",
+      mime: "text/markdown",
+      size: 3,
+      blob: new Blob(["# a"]),
+    });
+    render(<ArcanaManager collection={collection} />);
+
+    await screen.findByText("a.md");
+    fireEvent.click(
+      screen.getAllByRole("button", { name: "arcanas.preview_file" })[0],
+    );
+
+    await waitFor(() =>
+      expect(mocks.openFilePreview).toHaveBeenCalledWith({
+        entry: { name: "a.md", mime: "text/markdown", size: 3 },
+        text: "# a",
+      }),
+    );
+  });
+
+  it("opens a PDF in the docked preview with its original bytes", async () => {
+    mocks.listFiles.mockResolvedValue([
+      { name: "manual.pdf", status: "indexed", chunks: 4, tags: [], markdown: true },
+    ]);
+    mocks.readOriginalFile.mockResolvedValue({
+      name: "manual.pdf",
+      mime: "application/pdf",
+      size: 4,
+      blob: new Blob(["%PDF"], { type: "application/pdf" }),
+    });
+    vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:manual-pdf");
+    render(<ArcanaManager collection={collection} />);
+
+    await screen.findByText("manual.pdf");
+    fireEvent.click(screen.getByRole("button", { name: "arcanas.preview_file" }));
+
+    await waitFor(() =>
+      expect(mocks.openFilePreview).toHaveBeenCalledWith(
+        expect.objectContaining({
+          entry: {
+            name: "manual.pdf",
+            mime: "application/pdf",
+            size: 4,
+          },
+          url: "blob:manual-pdf",
+        }),
+      ),
+    );
+    expect(URL.createObjectURL).toHaveBeenCalled();
   });
 
   it("filters the file list by tag and clears that filter again", async () => {

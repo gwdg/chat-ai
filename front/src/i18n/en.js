@@ -766,7 +766,7 @@ export default {
       step3:
         "Click a collection to open its page: upload files, edit per-file tags, start indexing, search inside it and share it. The tag chips above the file list filter it; click one or several tags to show only the files carrying all of them, and the same filter narrows a search in the Search tab. The Arcana chat beside it can inspect the collection, answer questions from its files and — after asking you first — upload, write, delete, index and tag. That chat is not saved to your chat list.",
       step4:
-        "Next to a file's download button, Edit Markdown opens the indexed text in the right-hand panel. Saving keeps the uploaded file — a PDF or Word document is not replaced — and rebuilds its index entries, so search returns the new text instead of the old one.",
+        "Click a file to open it in the preview panel on the right: a PDF or image keeps its original bytes, and a text file opens as text. Next to its download button, Edit Markdown opens the indexed text in that panel. Saving keeps the uploaded file — a PDF or Word document is not replaced — and rebuilds its index entries, so search returns the new text instead of the old one.",
     },
     arcana_share: {
       title: "Share an Arcana",
@@ -2666,6 +2666,8 @@ export default {
     edit_tags: "Edit tags",
     download: "Download",
     download_markdown: "Download indexed Markdown",
+    preview_file: "Preview {{name}}",
+    preview_failed: "“{{name}}” could not be opened: {{reason}}",
     edit_markdown: "Edit Markdown",
     markdown_close: "Close the editor",
     markdown_editor_label: "Markdown of {{name}}",

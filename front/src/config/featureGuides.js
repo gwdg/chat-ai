@@ -912,7 +912,7 @@ export const featureGuides = {
   arcana_manager: {
     titleKey: "feature_guide.arcana_manager.title",
     prompt:
-      "The Arcanas section of the sidebar lists your SAIA document collections. Open one to upload files, edit its per-file tags, start indexing and search inside it. Any file can be uploaded; plain text is indexed directly while PDFs, Word, PowerPoint, Excel, HTML, Markdown and images are converted through the docling service, so they become searchable too; a format it cannot read is marked failed with the reason. A file's Markdown can be edited next to its download button; saving keeps the uploaded original and replaces the indexed text, so search returns the new text. An Arcana also has its own chat: ask a question about the collection and the answer cites the pages it used in a Sources card under the reply, and clicking a card opens the original document at that page.",
+      "The Arcanas section of the sidebar lists your SAIA document collections. Open one to upload files, edit its per-file tags, start indexing and search inside it. Click a file to open it in the preview panel on the right; a PDF or image keeps its original bytes, and a text file opens as text. Any file can be uploaded; plain text is indexed directly while PDFs, Word, PowerPoint, Excel, HTML, Markdown and images are converted through the docling service, so they become searchable too; a format it cannot read is marked failed with the reason. A file's Markdown can be edited next to its download button; saving keeps the uploaded original and replaces the indexed text, so search returns the new text. An Arcana also has its own chat: ask a question about the collection and the answer cites the pages it used in a Sources card under the reply, and clicking a card opens the original document at that page.",
     keywords: [
       "arcana",
       "arcanas",
@@ -932,6 +932,8 @@ export const featureGuides = {
       "citation",
       "cite",
       "page",
+      "preview",
+      "pdf",
     ],
     steps: [
       {

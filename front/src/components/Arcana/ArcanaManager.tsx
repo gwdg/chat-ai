@@ -19,6 +19,7 @@ import { AlertCircle, Loader2 } from "lucide-react";
 
 import ArcanaMarkdownEditor from "./ArcanaMarkdownEditor";
 import { FileTypeIcon, fileTypeIcon } from "../DocumentPanel/fileTypeIcon";
+import { useFilePreview } from "../../context/FilePreviewContext";
 import { useToast } from "../../hooks/useToast";
 import {
   arcanasProvider,
@@ -94,6 +95,7 @@ export default function ArcanaManager({
 }) {
   const { t } = useTranslation();
   const { notifySuccess, notifyError } = useToast();
+  const { openFilePreview } = useFilePreview();
   const display = arcanaDisplayName(collection);
 
   const [tab, setTab] = useState<Tab>(initialTab);  const [files, setFiles] = useState<RagFile[]>([]);
@@ -597,6 +599,40 @@ export default function ArcanaManager({
       downloadBlob(saved.blob, saved.name);
     } catch (reason) {
       notifyError(reason instanceof Error ? reason.message : String(reason));
+    } finally {
+      if (aliveRef.current) setBusy("");
+    }
+  };
+
+  /**
+   * Open a file in the page's docked preview.
+   *
+   * The collection keeps the original upload, so a PDF opens as the PDF even
+   * when its searchable text came from a conversion. Text files open as text;
+   * everything else keeps its bytes in an object URL. The row shows a spinner
+   * while the bytes are read, because a large PDF takes a moment.
+   */
+  const openPreview = async (file: RagFile) => {
+    setBusy(`preview:${file.name}`);
+    try {
+      // Read the bytes only on the click; the helper also serves source cards,
+      // and keeping it lazy keeps the provider out of the entry chunk.
+      const { openArcanaFilePreview } = await import(
+        "../../utils/arcanaDocumentPreview"
+      );
+      await openArcanaFilePreview({
+        provider,
+        display,
+        file,
+        openFilePreview,
+      });
+    } catch (reason) {
+      notifyError(
+        t("arcanas.preview_failed", {
+          name: file.name,
+          reason: reason instanceof Error ? reason.message : String(reason),
+        }),
+      );
     } finally {
       if (aliveRef.current) setBusy("");
     }
@@ -1208,48 +1244,67 @@ export default function ArcanaManager({
                   {visibleFiles.map((file) => (
                     <li key={file.name} className="px-3 py-2">
                       <div className="flex items-center gap-2">
-                        <span
-                          data-file-type={fileTypeIcon(file.name).type}
-                          className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-base-200 text-base-content/55"
+                        <button
+                          type="button"
+                          data-guide="arcana-file-preview"
+                          className="flex min-w-0 flex-1 items-center gap-2 rounded-lg text-left"
+                          onClick={() => void openPreview(file)}
+                          disabled={Boolean(busy)}
+                          title={t("arcanas.preview_file", { name: file.name })}
+                          aria-label={t("arcanas.preview_file", {
+                            name: file.name,
+                          })}
                         >
-                          <FileTypeIcon name={file.name} size={14} />
-                        </span>
-                        <div className="min-w-0 flex-1">
-                          <p
-                            className="truncate text-xs font-medium"
-                            title={file.name}
+                          <span
+                            data-file-type={fileTypeIcon(file.name).type}
+                            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-base-200 text-base-content/55"
                           >
-                            {file.name}
-                          </p>
-                          <p className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[10px] text-base-content/50">
-                            {typeof file.size === "number" && (
-                              <span>{formatBytes(file.size)}</span>
+                            {busy === `preview:${file.name}` ? (
+                              <Loader2 size={14} className="animate-spin" />
+                            ) : (
+                              <FileTypeIcon name={file.name} size={14} />
                             )}
-                            <span>
-                              {t("arcanas.chunks", { count: file.chunks })}
+                          </span>
+                          <span className="min-w-0 flex-1">
+                            <span
+                              className="block truncate text-xs font-medium"
+                              title={file.name}
+                            >
+                              {file.name}
                             </span>
-                            {file.tags.length > 0 && (
-                              <span className="flex flex-wrap items-center gap-1">
-                                {file.tags.map((tag) => (
-                                  <span key={tag} className="badge badge-ghost badge-xs">
-                                    {tag}
-                                  </span>
-                                ))}
+                            <span className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[10px] text-base-content/50">
+                              {typeof file.size === "number" && (
+                                <span>{formatBytes(file.size)}</span>
+                              )}
+                              <span>
+                                {t("arcanas.chunks", { count: file.chunks })}
                               </span>
-                            )}
-                            {arcanaFailureReason(file.status) && (
-                              // The badge says only "Failed"; the service's own
-                              // reason ("conversion: …") belongs in the row, not
-                              // in a tooltip nobody opens.
-                              <span
-                                className="basis-full min-w-0 truncate text-error"
-                                title={file.status}
-                              >
-                                {arcanaFailureReason(file.status)}
-                              </span>
-                            )}
-                          </p>
-                        </div>
+                              {file.tags.length > 0 && (
+                                <span className="flex flex-wrap items-center gap-1">
+                                  {file.tags.map((tag) => (
+                                    <span
+                                      key={tag}
+                                      className="badge badge-ghost badge-xs"
+                                    >
+                                      {tag}
+                                    </span>
+                                  ))}
+                                </span>
+                              )}
+                              {arcanaFailureReason(file.status) && (
+                                // The badge says only "Failed"; the service's own
+                                // reason ("conversion: …") belongs in the row, not
+                                // in a tooltip nobody opens.
+                                <span
+                                  className="basis-full min-w-0 truncate text-error"
+                                  title={file.status}
+                                >
+                                  {arcanaFailureReason(file.status)}
+                                </span>
+                              )}
+                            </span>
+                          </span>
+                        </button>
                         {statusBadge(file)}
                         <button
                           type="button"
