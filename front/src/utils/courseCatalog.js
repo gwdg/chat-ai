@@ -86,8 +86,15 @@ function withTrailingSlash(url) {
 }
 
 function resolveBaseUrl(personaUrl, baseUrl) {
+  // A deployment that serves its persona library from a directory (see
+  // `personaCatalog.js#isLocalPersonaSource`) addresses personas through a
+  // root-relative path such as `/persona-source/courses/x.json`. That path is
+  // not a valid URL base on its own, so the page resolves it first.
+  const personaBase = new URL(text(personaUrl), document.baseURI);
   const raw = text(baseUrl);
-  const resolved = raw ? new URL(raw, personaUrl).href : new URL("./", personaUrl).href;
+  const resolved = raw
+    ? new URL(raw, personaBase).href
+    : new URL("./", personaBase).href;
   return withTrailingSlash(resolved);
 }
 

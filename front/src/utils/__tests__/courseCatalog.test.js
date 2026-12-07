@@ -153,6 +153,34 @@ describe("loadCourse", () => {
     expect(course.stats.questions).toBe(1);
   });
 
+  it("resolves assets of a locally served persona directory", async () => {
+    mocks.fetchPersona.mockResolvedValue({
+      entry: {
+        title: "C-Programmierung",
+        description: "A course",
+        category: "courses",
+        // A local persona library is served from this root-relative path,
+        // which is not a valid URL base by itself.
+        url: "/persona-source/courses/c-programmierung.json",
+      },
+      data: personaData,
+    });
+    mockFetch();
+
+    const course = await loadCourse("c-programmierung");
+
+    expect(course.baseUrl).toBe(
+      `${window.location.origin}/persona-source/courses/c-programmierung/`,
+    );
+    expect(course.overviews.skills).toBe(
+      `${window.location.origin}/persona-source/courses/c-programmierung/skills.html`,
+    );
+    expect(globalThis.fetch).toHaveBeenCalledWith(
+      `${window.location.origin}/persona-source/courses/c-programmierung/skills.json`,
+      expect.anything(),
+    );
+  });
+
   it("caches a loaded course until cleared", async () => {
     mocks.fetchPersona.mockResolvedValue({
       entry: { url: "https://raw.example/courses/c.json" },
