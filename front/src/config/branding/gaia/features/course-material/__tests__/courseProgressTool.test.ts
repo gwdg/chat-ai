@@ -69,6 +69,61 @@ describe("courseProgressTool", () => {
     expect(answer).not.toContain("Zeiger verstehen (zeiger)");
   });
 
+  it("returns every skill of the course, not only the weakest ones", async () => {
+    const manySkills = Array.from({ length: 20 }, (_, index) => ({
+      key: `skill${index}`,
+      name: `Skill ${index}`,
+      concept: `Skill ${index}`,
+    }));
+    mocks.ensureCourse.mockResolvedValue({
+      id: "c",
+      title: "C",
+      skillsDoc: { skills: manySkills },
+    });
+    mocks.getCourseProfile.mockResolvedValue({
+      overall: 4.2,
+      skills: manySkills.map((skill, index) => ({
+        skill: skill.key,
+        level: index,
+        attempts: 1,
+        next_review: null,
+      })),
+    });
+
+    const tool = courseProgressTool({ courseId: "c" });
+    const answer = await tool.run(COURSE_PROGRESS_TOOL, {});
+
+    expect(answer).toContain("All 20 skills, weakest first");
+    for (const skill of manySkills) {
+      expect(answer).toContain(`(skill${manySkills.indexOf(skill)}):`);
+    }
+  });
+
+  it("reads the course named by the course argument", async () => {
+    const otherCourse = {
+      id: "d",
+      title: "D",
+      skillsDoc: {
+        skills: [{ key: "rekursion", name: "Rekursion", concept: "Rekursion" }],
+      },
+    };
+    mocks.ensureCourse.mockImplementation(async (courseId: string) =>
+      courseId === "d" ? otherCourse : course,
+    );
+    mocks.getCourseProfile.mockResolvedValue({
+      overall: 7.0,
+      skills: [{ skill: "rekursion", level: 7.0, attempts: 3, next_review: null }],
+    });
+
+    const tool = courseProgressTool({ courseId: "c" });
+    const answer = await tool.run(COURSE_PROGRESS_TOOL, { course: "d" });
+
+    expect(mocks.ensureCourse).toHaveBeenCalledWith("d");
+    expect(mocks.getCourseProfile).toHaveBeenCalledWith("d", ["rekursion"]);
+    expect(answer).toContain("Course: D (d)");
+    expect(answer).toContain("Rekursion (rekursion): 7.0/10");
+  });
+
   it("does not invent levels when the service is unavailable", async () => {
     mocks.getCourseProfile.mockRejectedValue(new Error("offline"));
     const tool = courseProgressTool({ courseId: "c" });
