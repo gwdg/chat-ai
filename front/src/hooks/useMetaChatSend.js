@@ -34,6 +34,7 @@ import {
 } from "../Redux/reducers/userSettingsReducer";
 import { createMetaToolRunner, getMetaToolDefinitions } from "../utils/metaTools";
 import { isFeatureEnabled } from "../config/deployment";
+import { isDataClassificationEnabled } from "../config/dataClassification";
 import { saveFileReady } from "../db";
 
 const MAX_TOOL_ROUNDS = 6;
@@ -53,7 +54,7 @@ For navigation, give the user an inline Markdown link:
 - Topic: [<topic name>](/topic/<topic id>)
 - Workspace: [<workspace name>](/workspace/<workspace id>); its files: [<workspace name>, Files](/workspace/<workspace id>/files)
 - Course: [<course title>](/course/<course id>)
-- Settings tab: [Open settings](/settings/<tab>), where <tab> is one of profile, profile/user, profile/institution, chat, advanced, memories, encryption, data, data/manage, data/backup, data/sync, usage.
+- Settings tab: [Open settings](/settings/<tab>), where <tab> is one of profile, profile/user, profile/institution, chat, privacy, advanced, memories, encryption, data, data/manage, data/backup, data/sync, usage.
 - Agent message: [Agent name, role](/agent/<agent id>?message=<message id>)
 - Agent file: [file path](/agent/<agent id>?file=<URL-encoded path>)
 
@@ -135,6 +136,7 @@ Supported per-chat setting keys and values:
 - arcana_tools: true or false (lets the assistant inspect Arcana collections, their files, indexes, and sharing)
 - arcana_share: a collection reference "owner/name" or null (wires this chat to that shared collection with the read-only search_arcana, list_arcana_documents and read_arcana_document tools)
 - arcana_shares: a list of collection references "owner/name", each optionally as {"collection": "owner/name", "description": "what it is for"}; [] or null clears the chat's list
+${isDataClassificationEnabled() ? '- data_classification: "confidential" (one-way: once a chat is confidential it cannot be made public again; this disables external model, web search and MCP)' : ""}
 
 Use SET_CONVERSATION_SETTING with "target":"all" only when the user explicitly asks to change all chats; otherwise use a conversation id from list_chats. Call get_chat before proposing a per-chat setting so the current value and the tool switches come from the stored chat; a tool switch marked default still follows the chat's built-in default, so say that instead of guessing. The Meta chat's own settings are read-only.
 

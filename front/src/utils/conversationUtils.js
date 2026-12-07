@@ -6,6 +6,7 @@ import {
   isBrandExternalAllowed,
   isBrandLocked,
 } from "../config/brandPolicy";
+import { dataClassificationDefault } from "../config/dataClassification";
 import { processContentItems } from "./sendMessage";
 import packageJson from "../../package.json";
 import i18n from "../i18n";
@@ -46,6 +47,7 @@ export const getDefaultSettings = (userSettings = {}) => {
     memory_group_override: "default",
     enable_tools: false,
     reasoning_effort: null,
+    data_classification: dataClassificationDefault(),
     tools: {
       "web_search": false,
       "image_generation": true,

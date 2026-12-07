@@ -699,6 +699,13 @@ export default {
       step2:
         "Passen Sie Erinnerungsmodus, Temperatur, top_p, Denkaufwand oder den System-Prompt für diesen Chat an.",
     },
+    data_classification: {
+      title: "Die Daten dieses Chats einordnen",
+      step1:
+        "Nutzen Sie die Steuerung oben im Chat: Vertrauliche Daten halten externes Modell, Websuche und MCP ausgeschaltet, Öffentliche Daten erlauben sie.",
+      step2:
+        "Ist im vertraulichen Chat das gelbe Dreieck aktiv, klicken Sie neben der Steuerung auf Sichere Einstellungen. Senden bleibt gesperrt, bis der Chat wieder sicher ist.",
+    },
     voice_input: {
       title: "Eine Sprachnachricht aufnehmen",
       step1:
@@ -1073,14 +1080,14 @@ export default {
     brand_consent: {
       title: "Einwilligungen prüfen",
       step1: "Öffnen Sie Ihre Benutzereinstellungen.",
-      step2: "Wählen Sie den Reiter Profil und dort den Bereich Einwilligungen.",
+      step2: "Wählen Sie den Reiter Datenschutz und dort den Bereich Einwilligungen.",
       step3:
         "Ändern Sie hier die freiwilligen Einwilligungen; die Links zu Nutzungsbedingungen und Datenschutz stehen unter den Schaltern.",
     },
     feedback: {
       title: "Feedback senden",
       step1:
-        "Bewerten Sie eine Antwort mit den Feedback-Schaltflächen unter einer Assistenten-Nachricht. Ein geänderter Chat wird bei aktivierten Chatverläufen zusätzlich zur Auswertung an den Feedback-Dienst gesendet; verlangt der Betrieb eine Einwilligung zur Chat-Auswertung, erteilen Sie sie zuerst unter Profil → Einwilligungen.",
+        "Bewerten Sie eine Antwort mit den Feedback-Schaltflächen unter einer Assistenten-Nachricht. Ein geänderter Chat wird bei aktivierten Chatverläufen zusätzlich zur Auswertung an den Feedback-Dienst gesendet; verlangt der Betrieb eine Einwilligung zur Chat-Auswertung, erteilen Sie sie zuerst unter Datenschutz → Einwilligungen.",
       step2:
         "Unter Profil → Feedback können Sie Antwort-Bewertungen und Chatverläufe ein- oder ausschalten. Chatverläufe werden als nur die neuen Nachrichten gesendet, die der Feedback-Dienst an den bereits gespeicherten Chat anhängt; ausgeschaltet übertragen Bewertungen keinen Chattext, nur den Daumenwert und Ihren Kommentar.",
       step3:
@@ -1444,6 +1451,29 @@ export default {
     codemode_running: "Code wird ausgeführt…",
     codemode_output: "Code-Ausgabe",
     close_chat: "Chat schließen",
+    data_classification: {
+      title: "Datenklassifizierung",
+      confidential: "Vertrauliche Daten",
+      public: "Öffentliche Daten",
+      confidential_hint:
+        "Alle Optionen, die Daten an externe Dienste senden könnten, sind deaktiviert.",
+      public_hint: "Externes Modell und externe Werkzeuge sind erlaubt.",
+      fix: "Sichere Einstellungen",
+      fix_hint:
+        "Externes Modell, Websuche und MCP ausschalten, damit dieser Chat gesendet werden kann.",
+      model_locked:
+        "Vertrauliche Daten: Es werden nur nicht-externe Modelle angeboten.",
+      confidential_switch_warning:
+        "Das lässt sich für diesen Chat nicht rückgängig machen.",
+      public_locked:
+        "Ein vertraulicher Chat bleibt vertraulich, damit frühere Nachrichten nicht erneut außerhalb der Grenze gesendet werden.",
+      locked: "Dieses Deployment legt die Datenklassifizierung fest.",
+      send_blocked:
+        "Vertrauliche Daten: Schalten Sie die externen Optionen aus, bevor Sie senden.",
+      send_blocked_short: "Mit vertraulichen Daten nicht erlaubt",
+      no_safe_model:
+        "In diesem Deployment ist kein nicht-externes Modell verfügbar.",
+    },
     speech_mode_title: "Sprachgespräch",
     speech_mode_button: "Sprachgespräch starten",
     speech_mode_close: "Sprachgespräch beenden",
@@ -1573,6 +1603,12 @@ export default {
         title: "Chat-Einstellungen",
         description:
           "Legen Sie Standards für alle Unterhaltungen auf diesem Gerät fest.",
+      },
+      privacy: {
+        label: "Datenschutz",
+        title: "Datenschutz",
+        description:
+          "Steuern Sie die Datenschutz-Optionen Ihrer Chats und prüfen Sie die freiwilligen Einwilligungen dieses Dienstes.",
       },
       memories: {
         label: "Erinnerungen",
@@ -1802,16 +1838,21 @@ export default {
             "Zeigt Datum und Uhrzeit unter jeder Nachricht an, zu der sie gesendet wurde.",
         },
       },
+      data_classification: {
+        label: "Datenklassifizierungs-Schalter anzeigen",
+        description:
+          "Zeigt den Schalter für vertrauliche/öffentliche Daten oben in jedem Chat. Deployment oder Brand entscheiden, ob der Schalter existiert und ob er umgestellt werden kann. Ein bereits vertraulicher Chat behält den Schalter immer sichtbar.",
+      },
       feedback: {
         label: "Feedback an den Betrieb senden",
         description:
-          "Zeigt unter jeder Antwort Daumen hoch/runter. Wenn Sie dies ausschalten, verschwinden die Bewertungsschaltflächen und es werden auch keine Chatverläufe mehr gesendet.",
+          "Zeigt unter jeder Antwort Daumen hoch/runter. Wenn Sie dies ausschalten, verschwinden die Bewertungsschaltflächen und es werden auch keine Chatverläufe mehr gesendet. Vertrauliche Chats senden niemals Feedback.",
         transcript: {
           label: "Chatverläufe senden",
           description:
             "Sendet den Chat bei jeder Änderung zur Auswertung, und zwar nur die neuen Nachrichten, die der Feedback-Dienst an den gespeicherten Chat anhängt. Ausgeschaltet übertragen Bewertungen keinen Chattext, nur den Daumenwert und Ihren Kommentar.",
           consent_required:
-            "Chatverläufe setzen die Einwilligung „Inhalte von Chats und Dokumenten“ voraus. Erteilen Sie sie zuerst unter Profil → Einwilligungen.",
+            "Chatverläufe setzen die Einwilligung „Inhalte von Chats und Dokumenten“ voraus. Erteilen Sie sie zuerst unter Datenschutz → Einwilligungen.",
         },
       },
       submission: {
@@ -2281,7 +2322,7 @@ export default {
       load_error: "Der Lernfortschritt konnte nicht geladen werden.",
       retry: "Niveaus neu laden",
       consent_required:
-        "Für Skill-Niveaus ist die Einwilligung „Inhalte von Chats und Dokumenten“ nötig. Sie lässt sich unter Profil → Einwilligungen erteilen; der Kurs funktioniert auch ohne.",
+        "Für Skill-Niveaus ist die Einwilligung „Inhalte von Chats und Dokumenten“ nötig. Sie lässt sich unter Datenschutz → Einwilligungen erteilen; der Kurs funktioniert auch ohne.",
     },
     material: {
       title: "Kursmaterial",

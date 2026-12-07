@@ -3,35 +3,13 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 import { createPortal } from "react-dom";
 import { useSelector } from "react-redux";
 import { Link, Locked, WarningAltFilled, Close } from "@carbon/icons-react";
-import { isAgentEnabled } from "../../apis/agentEndpoints";
 import {
   selectE2eeKeys,
   selectE2eeModels,
 } from "../../Redux/reducers/userSettingsReducer";
 import { isModelKeyed } from "../../e2ee/registry";
 import { isBrandUiVisible } from "../../config/brandPolicy";
-import { isExternalModel } from "../../utils/modelExternality";
-
-function isSafeSettings(localState) {
-  // Data first (`external` in /models), name marker only as the fallback for a
-  // deployment without that field.
-  const externalModel = isExternalModel(localState?.settings?.model);
-
-  // The agent does not use the gateway web search; it calls MCP servers itself (agent/mcp.ts)
-  const toolsEnabled = !!localState?.settings?.enable_tools && !isAgentEnabled();
-  const tools = localState?.settings?.tools || {};
-
-  // Web search should only trigger warnings when the toolset is active
-  const webSearchEnabled =
-    toolsEnabled &&
-    (localState?.settings?.enable_web_search ||
-      !!tools.web_search ||
-      !!tools.fetch_url);
-
-  const mcpEnabled = !!tools.mcp;
-
-  return !(externalModel || webSearchEnabled || mcpEnabled);
-}
+import { isSafeSettings } from "../../utils/dataSafety";
 
 export function DataSafetyText({ localState, userData }) {
   // A brand may drop the data-safety indicator entirely.

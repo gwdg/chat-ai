@@ -6,6 +6,7 @@ import {
   Database,
   Lock,
   Settings2,
+  ShieldCheck,
   SlidersHorizontal,
   UserRound,
 } from "lucide-react";
@@ -29,6 +30,7 @@ import {
 import DataSettings from "./DataSettings";
 import UsageSettings from "./UsageSettings";
 import EncryptionSettings from "./EncryptionSettings";
+import PrivacySettings from "./PrivacySettings";
 import {
   isAdvancedModeUseful,
   isChoicesEnabled,
@@ -36,6 +38,9 @@ import {
 } from "../../utils/modules";
 import { isFeatureEnabled } from "../../config/deployment";
 import { isBrandExternalAllowed } from "../../config/brandPolicy";
+import { useBrand } from "../../config/BrandProvider";
+import { brandConsentGate } from "../../config/consent";
+import { isDataClassificationEnabled } from "../../config/dataClassification";
 
 const PROFILE_TABS = [
   {
@@ -58,6 +63,13 @@ const PROFILE_TABS = [
     labelKey: "user_settings.tabs.chat.label",
     titleKey: "user_settings.tabs.chat.title",
     descriptionKey: "user_settings.tabs.chat.description",
+  },
+  {
+    id: "privacy",
+    icon: ShieldCheck,
+    labelKey: "user_settings.tabs.privacy.label",
+    titleKey: "user_settings.tabs.privacy.title",
+    descriptionKey: "user_settings.tabs.privacy.description",
   },
   {
     id: "advanced",
@@ -90,12 +102,7 @@ const PROFILE_TABS = [
 ];
 
 const DATA_SUBSECTIONS = new Set(["manage", "backup", "sync"]);
-const PROFILE_SUBSECTIONS = new Set([
-  "user",
-  "institution",
-  "feedback",
-  "consents",
-]);
+const PROFILE_SUBSECTIONS = new Set(["user", "institution", "feedback"]);
 
 // A tab that only holds one feature's preferences disappears with that feature,
 // so a deployment or brand never shows a control whose module is switched off.
@@ -117,6 +124,9 @@ const parseInitialTab = (tab) => {
     return { tab: "data", section: DATA_SUBSECTIONS.has(sub) ? sub : null };
   }
   if (section === "profile") {
+    // Consents moved from Profile to the Privacy tab; keep the old deep link
+    // working instead of dropping the reader on the profile screen.
+    if (sub === "consents") return { tab: "privacy", section: null };
     return {
       tab: "profile",
       section: PROFILE_SUBSECTIONS.has(sub) ? sub : null,
@@ -134,11 +144,17 @@ export default function UserSettingsModal({
   initialTab = null,
 }) {
   const { t } = useTranslation();
+  const { brand } = useBrand();
   const choicesModule = isChoicesEnabled();
   // Advanced mode toggles the sidebar's Agents, MCP Servers and Arcanas sections.
   // Offer the switch while at least one of them can appear.
   const advancedModeUseful = isAdvancedModeUseful();
+  // Privacy exists while there is something to put in it: the data
+  // classification preference, or the brand's voluntary consents (GAIA).
+  const privacyAvailable =
+    isDataClassificationEnabled() || Boolean(brandConsentGate(brand));
   const availableTabs = PROFILE_TABS.filter((tab) => {
+    if (tab.id === "privacy") return privacyAvailable;
     const feature = TAB_FEATURES[tab.id];
     return !feature || isFeatureEnabled(feature);
   });
@@ -180,6 +196,10 @@ export default function UserSettingsModal({
 
     if (activeTab === "usage") {
       return <UsageSettings userData={userData} />;
+    }
+
+    if (activeTab === "privacy") {
+      return <PrivacySettings />;
     }
 
     if (activeTab === "advanced") {

@@ -29,6 +29,7 @@ export type ConversationSettings = {
   enable_web_search: boolean
   tools: Record<string, any>
   arcana: Record<string, any>
+  data_classification?: "confidential" | "public"
   [k: string]: any
 }
 

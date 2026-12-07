@@ -4,13 +4,11 @@ import { useDispatch, useSelector } from "react-redux";
 import {
   Building2,
   MessageSquareWarning,
-  ShieldCheck,
   UserRound,
 } from "lucide-react";
 
 import { useBrand } from "../../config/BrandProvider";
 import { hasBrandInstitute } from "../../config/brandPolicy";
-import { brandConsentGate } from "../../config/consent";
 import { isChatFeedbackEnabled } from "../../apis/feedback";
 import {
   selectFeedbackEnabled,
@@ -19,24 +17,22 @@ import {
   setFeedbackSendTranscripts,
 } from "../../Redux/reducers/userSettingsReducer";
 import { useModal } from "../ModalContext";
-import BrandConsentSettings from "./BrandConsentSettings";
 import InstituteSection from "./InstituteSection";
 import ProfilePreferenceSwitch from "./ProfilePreferenceSwitch";
 import UserInfoContainer from "./UserInfoContainer";
 import { useFeedbackTranscriptConsent } from "../../hooks/useFeedbackTranscriptConsent";
 
 /**
- * The Profile tab has four screens, mirroring the Data tab: the user's own
+ * The Profile tab has three screens, mirroring the Data tab: the user's own
  * account (`User`), the institution that provides this deployment
- * (`Institution`), the feedback this account sent (`Feedback`) and the brand's
- * voluntary consents (`Consents`).
+ * (`Institution`) and the feedback this account sent (`Feedback`). The brand's
+ * voluntary consents live in the separate Privacy tab.
  *
  * The Institution screen is brand data, not user data, so it is a section of its
  * own: it stays available while `/user` is still loading or when the profile
  * route does not answer, and it is absent entirely for a brand that neither
  * describes itself nor narrows anything. Feedback appears only while a receiver
- * is configured, and Consents only for a brand that declares a `consentGate`,
- * because a brand without one has no voluntary purposes to switch on or off.
+ * is configured.
  */
 
 const PROFILE_SECTIONS = [
@@ -56,12 +52,6 @@ const PROFILE_SECTIONS = [
     icon: MessageSquareWarning,
     labelKey: "user_settings.profile.sections.feedback",
     feedbackOnly: true,
-  },
-  {
-    id: "consents",
-    icon: ShieldCheck,
-    labelKey: "user_settings.profile.sections.consents",
-    consentOnly: true,
   },
 ];
 
@@ -125,8 +115,7 @@ export default function ProfileSettings({
   const sections = PROFILE_SECTIONS.filter(
     (section) =>
       (!section.brandOnly || hasBrandInstitute(brand)) &&
-      (!section.feedbackOnly || isChatFeedbackEnabled()) &&
-      (!section.consentOnly || Boolean(brandConsentGate(brand))),
+      (!section.feedbackOnly || isChatFeedbackEnabled()),
   );
   const resolveSection = (id) =>
     sections.some((section) => section.id === id) ? id : "user";
@@ -186,14 +175,6 @@ export default function ProfileSettings({
               {t("user_settings.profile.feedback.open")}
             </button>
           </section>
-        </div>
-      );
-    }
-
-    if (currentSection === "consents") {
-      return (
-        <div data-guide="profile-section-consents">
-          <BrandConsentSettings />
         </div>
       );
     }

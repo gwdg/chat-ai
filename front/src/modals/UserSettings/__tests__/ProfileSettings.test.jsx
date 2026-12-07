@@ -233,7 +233,7 @@ describe("ProfileSettings", () => {
     ).not.toBeInTheDocument();
   });
 
-  it("offers the consents as a Profile section for a brand with a consent gate", () => {
+  it("keeps consents out of the Profile tab; they live in Privacy", () => {
     api.brand.value = {
       id: "gaia",
       name: "GAIA",
@@ -245,18 +245,11 @@ describe("ProfileSettings", () => {
 
     render(<ProfileSettings userData={userData} />);
 
-    const consentsTab = screen.getByRole("tab", { name: "Consents" });
-    fireEvent.click(consentsTab);
-
-    expect(consentsTab).toHaveAttribute("aria-selected", "true");
-    expect(screen.getByText("Consent switches")).toBeInTheDocument();
-  });
-
-  it("hides the consents section for a brand without a consent gate", () => {
-    render(<ProfileSettings userData={userData} />);
-
     expect(
       screen.queryByRole("tab", { name: "Consents" }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByText("Consent switches"),
     ).not.toBeInTheDocument();
   });
 

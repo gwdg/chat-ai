@@ -39,6 +39,7 @@ import {
   isToolPanelAvailable,
 } from "../utils/modules.js";
 import { isFeatureEnabled } from "./deployment.js";
+import { isDataClassificationEnabled } from "./dataClassification.js";
 import { hasBrandInstitute, isBrandLocked, isBrandUiVisible } from "./brandPolicy.js";
 import { canInstallApp } from "../utils/installPrompt.js";
 import { isFeedbackReportEnabled, isChatFeedbackEnabled } from "../apis/feedback.js";
@@ -639,6 +640,29 @@ export const featureGuides = {
         prepare: openConversationSettings,
         textKey: "feature_guide.conversation_settings.step2",
         completeOnTargetClick: true,
+      },
+    ],
+  },
+  data_classification: {
+    titleKey: "feature_guide.data_classification.title",
+    prompt:
+      "Use the data-classification control at the top of a chat. Confidential data disables external models, web search and MCP; Public data allows them. If a confidential chat still shows the yellow warning, Set safe settings turns those options off so the chat can be sent.",
+    keywords: [
+      "data classification",
+      "confidential data",
+      "public data",
+      "sensitive data",
+      "external model",
+      "data protection",
+    ],
+    steps: [
+      {
+        target: '[data-guide="data-classification"]',
+        textKey: "feature_guide.data_classification.step1",
+      },
+      {
+        target: '[data-guide="data-classification-fix"]',
+        textKey: "feature_guide.data_classification.step2",
       },
     ],
   },
@@ -1693,7 +1717,7 @@ export const featureGuides = {
   brand_consent: {
     titleKey: "feature_guide.brand_consent.title",
     prompt:
-      "Review or change the voluntary consents of this service. Open user settings, choose the Profile tab and its Consents section, and use the consent switches; the terms themselves are linked there.",
+      "Review or change the voluntary consents of this service. Open user settings, choose the Privacy tab, and use the consent switches; the terms themselves are linked there.",
     keywords: [
       "consent",
       "consents",
@@ -1710,8 +1734,8 @@ export const featureGuides = {
         completeOnTargetClick: true,
       },
       {
-        target: '[data-guide="profile-subtab-consents"]',
-        prepare: () => selectProfileSection("consents"),
+        target: '[data-guide="settings-tab-privacy"]',
+        prepare: () => selectSettingsTab("privacy"),
         textKey: "feature_guide.brand_consent.step2",
         completeOnTargetClick: true,
       },
@@ -2416,6 +2440,7 @@ export const FEATURE_GUIDE_AVAILABILITY = {
   pin_agent: () => isAgentsEnabled(),
   select_model: modelIsSelectable,
   conversation_settings: chatSettingsEditable,
+  data_classification: () => isDataClassificationEnabled(),
   share_conversation: chatSettingsEditable,
   tools_overview: () => isToolPanelAvailable(),
   web_search: () => isToolPanelAvailable(),
@@ -2510,6 +2535,7 @@ export const FEATURE_CATEGORIES = {
   chats: [
     "search_chats",
     "manage_topics",
+    "data_classification",
     "attach_chat_to_workspace",
     "sort_group_chats",
     "sort_organize",
@@ -2587,6 +2613,7 @@ const germanGuideKeywords = {
   process_attachment: ["anhang verarbeit", "datei verarbeit", "pdf konvertier", "docx konvertier", "dokument konvertier"],
   select_model: ["modell wechsel", "modell auswähl", "modell änder", "welches modell", "modell"],
   conversation_settings: ["unterhaltungseinstellung", "konversationseinstellung", "temperatur", "top p", "systemprompt", "system prompt", "reasoning effort", "denkaufwand"],
+  data_classification: ["datenklassifizierung", "vertrauliche daten", "öffentliche daten", "datenschutz", "externes modell", "sensible daten"],
   voice_input: ["mikrofon", "sprachnachricht", "sprachaufnahme", "spracheingabe", "aufnehm", "aufnimm", "diktier"],
   send_key: ["sende taste", "senden taste", "eingabetaste", "umschalt enter", "shift enter", "enter taste"],
   arcana: ["arcana", "rag", "retrieval", "wissensdatenbank"],

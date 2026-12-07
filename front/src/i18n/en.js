@@ -688,6 +688,13 @@ export default {
       step2:
         "Adjust the memory mode, temperature, top_p, reasoning effort, or system prompt for this chat.",
     },
+    data_classification: {
+      title: "Classify this chat's data",
+      step1:
+        "Use the control at the top of the chat: Confidential data keeps external models, web search and MCP off, while Public data allows them.",
+      step2:
+        "If the yellow warning is on in a confidential chat, click Set safe settings beside the control. Sending stays blocked until the chat is safe again.",
+    },
     voice_input: {
       title: "Record a voice message",
       step1:
@@ -1059,14 +1066,14 @@ export default {
     brand_consent: {
       title: "Review your consents",
       step1: "Open your user settings.",
-      step2: "Choose the Profile tab, then its Consents section.",
+      step2: "Choose the Privacy tab, then its consents section.",
       step3:
         "Change the voluntary consents here; the terms of use and privacy links sit below the switches.",
     },
     feedback: {
       title: "Send feedback",
       step1:
-        "Use the feedback buttons under an assistant message to rate an answer. A changed conversation is also sent to the feedback service for analysis while chat transcripts are on; a deployment that asks for chat-content consent collects it in Profile → Consents first.",
+        "Use the feedback buttons under an assistant message to rate an answer. A changed conversation is also sent to the feedback service for analysis while chat transcripts are on; a deployment that asks for chat-content consent collects it in Privacy → Consents first.",
       step2:
         "Under Profile → Feedback you can switch answer ratings and chat transcripts on or off. Transcripts are sent as only the new messages, which the feedback service appends to the chat it already holds; switched off, a rating carries no chat text, only the thumbs value and your comment.",
       step3:
@@ -1431,6 +1438,29 @@ export default {
     codemode_running: "Running code…",
     codemode_output: "Code output",
     close_chat: "Close chat",
+    data_classification: {
+      title: "Data classification",
+      confidential: "Confidential data",
+      public: "Public data",
+      confidential_hint:
+        "All options that could send data to external services are disabled.",
+      public_hint: "External model and tools may be used.",
+      fix: "Set safe settings",
+      fix_hint:
+        "Turn off external model, web search and MCP so this chat can be sent.",
+      model_locked:
+        "Confidential data: only non-external models are offered.",
+      confidential_switch_warning:
+        "This cannot be undone for this chat.",
+      public_locked:
+        "Once a chat is confidential it stays confidential, so earlier messages are never sent outside the boundary again.",
+      locked: "This deployment fixes the data classification.",
+      send_blocked:
+        "Confidential data: turn off external options before sending.",
+      send_blocked_short: "Not allowed with confidential data",
+      no_safe_model:
+        "No non-external model is available on this deployment.",
+    },
     speech_mode_title: "Voice conversation",
     speech_mode_button: "Start voice conversation",
     speech_mode_close: "Close voice conversation",
@@ -1559,6 +1589,12 @@ export default {
         title: "Chat preferences",
         description:
           "Choose defaults that apply to every conversation on this device.",
+      },
+      privacy: {
+        label: "Privacy",
+        title: "Privacy",
+        description:
+          "Control the data-protection options for your chats and review the voluntary consents of this service.",
       },
       memories: {
         label: "Memories",
@@ -1783,16 +1819,21 @@ export default {
             "Display the date and time each message was sent below the message.",
         },
       },
+      data_classification: {
+        label: "Show the data classification switch",
+        description:
+          "Show the confidential/public data switch at the top of every chat. The deployment or brand decides whether the switch exists and whether it can be changed. A chat that is already confidential always keeps its switch visible.",
+      },
       feedback: {
         label: "Send feedback to the operator",
         description:
-          "Show thumbs up/down under each answer. Turning this off removes the rating buttons and stops chat transcripts as well.",
+          "Show thumbs up/down under each answer. Turning this off removes the rating buttons and stops chat transcripts as well. Confidential chats never send feedback.",
         transcript: {
           label: "Send chat transcripts",
           description:
             "Send the chat for analysis whenever it changes, as only the new messages, which the feedback service appends to the stored conversation. Turned off, ratings carry no chat text: only the thumbs value and your comment are sent.",
           consent_required:
-            "Chat transcripts need the \"Contents of chats and documents\" consent. Grant it under Profile → Consents first.",
+            "Chat transcripts need the \"Contents of chats and documents\" consent. Grant it under Privacy → Consents first.",
         },
       },
       submission: {
@@ -2262,7 +2303,7 @@ export default {
       load_error: "The learning progress could not be loaded.",
       retry: "Reload levels",
       consent_required:
-        "Skill levels need your consent to “Contents of chats and documents”. You can grant it in Profile → Consents; the course works without it.",
+        "Skill levels need your consent to “Contents of chats and documents”. You can grant it in Privacy → Consents; the course works without it.",
     },
     material: {
       title: "Course material",

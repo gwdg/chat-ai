@@ -713,16 +713,17 @@ to the message, and highlights it briefly. `MarkdownLink` routes `/chat/...`, `/
 settings links dispatch `chatai:open-settings`, handled by
 `useSettingsDeepLink` in `ChatPage`/`MetaChatPage`, and `UserSettingsModal` opens the requested tab
 with a brief highlight. Its tabs are Profile, Usage (`UsageSettings.jsx` — the monthly and
-organization limits plus the sidebar switch), Chat, Advanced (`AdvancedModePreference` and
+organization limits plus the sidebar switch), Chat, Privacy, Advanced (`AdvancedModePreference` and
 `RenderingPreferences`, including the reasoning-streaming switch), Memories, Encryption and Data;
-every rendering setting lives in Advanced, never in Chat. Profile is itself
-`ProfileSettings.jsx` with four sections: **User** (`UserInfoContainer`), **Institution**
-(`InstituteSection`, brand data that also renders while `/user` is loading), **Feedback**
+every rendering setting lives in Advanced, never in Chat. Privacy (`PrivacySettings.jsx`) holds the
+data-classification preference (`show_data_classification`, formerly in Chat) and the brand's
+voluntary **Consents** (`BrandConsentSettings`, the `consentGate` switches); the tab appears only
+while one of the two exists, so a brand without either has no Privacy tab. Profile is itself
+`ProfileSettings.jsx` with three sections: **User** (`UserInfoContainer`), **Institution**
+(`InstituteSection`, brand data that also renders while `/user` is loading) and **Feedback**
 (the switch for `feedback_enabled` above the collected-feedback card, only while a receiver is
-configured) and **Consents** (`BrandConsentSettings`, the brand's `consentGate` switches). The
-Institution section is absent for a brand that neither describes itself nor narrows anything,
-Feedback without `feedbackPath`, and Consents for a brand without a `consentGate`; the consent
-switches are not in the Advanced tab.
+configured). The Institution section is absent for a brand that neither describes itself nor
+narrows anything, and Feedback without `feedbackPath`; consents are no longer a Profile section.
 A brand that records chat-content consent (GAIA's `advanced_logging` purpose) gates the transcript
 switch on it: until that purpose is granted, the switch is disabled and nothing is uploaded but a
 thumbs value and a comment the user typed. `hooks/useFeedbackTranscriptConsent.js` answers the

@@ -10,6 +10,7 @@ import { useBrand } from "../../config/BrandProvider";
 import Prompt from "../Prompt/Prompt";
 import BrandChatWarning from "./BrandChatWarning";
 import BrandDisclaimer from "./BrandDisclaimer";
+import DataClassificationToggle from "./DataClassificationToggle";
 import EmptyConversation from "./EmptyConversation";
 import HallucinationWarning from "./HallucinationWarning";
 import MessageAssistant from "./MessageAssistant/MessageAssistant";
@@ -369,6 +370,12 @@ export default function Conversation({
       className={`w-full flex flex-col gap-2 relative min-h-0 h-full overflow-hidden
                   ${emptyConversation ? "justify-start" : "justify-between"}`}
     >
+      <DataClassificationToggle
+        localState={localState}
+        setLocalState={setLocalState}
+        modelsData={modelsData}
+      />
+
       {/* Empty conversation */}
       <div
         className={`flex flex-col space-y-16 md:max-h-[45vh] xl:max_h-[45vh] justify-end

@@ -26,6 +26,8 @@ import { modelSupportsFileType } from "../../utils/modelCapabilities";
 import { getSpeechModule } from "../../utils/speechAudio";
 import { useModal } from "../../modals/ModalContext";
 import { useDebounce } from "../../hooks/useDebounce";
+import { useToast } from "../../hooks/useToast";
+import { isDataClassificationBlocked } from "../../utils/dataSafety";
 import UndoButton from "../Conversation/UndoButton";
 import { MetaChatSendContext } from "../../context/MetaChatContext";
 import { ArcanaChatSendContext } from "../../context/ArcanaChatContext";
@@ -45,6 +47,7 @@ export default function Prompt({
   const defaultSendMessage = useSendMessage();
   const sendMessage = sendMessageOverride ?? defaultSendMessage;
   const { openModal } = useModal();
+  const { notifyError } = useToast();
   const speechModeAvailable = Boolean(getSpeechModule()) && !sendMessageOverride;
   const speechSession = useSpeechSession({
     localState,
@@ -130,6 +133,13 @@ export default function Prompt({
       event.preventDefault();
       const promptToSend = typeof nextPrompt === "string" ? nextPrompt : prompt;
       if (promptToSend?.trim() === "" && attachments.length === 0) return;
+      if (isDataClassificationBlocked(localState)) {
+        notifyError(
+          t("conversation.data_classification.send_blocked"),
+          { autoClose: 5000 },
+        );
+        return;
+      }
       if (await hasUnprocessedFile()) {
         openModal("unprocessedFiles");
         return;

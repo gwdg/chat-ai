@@ -1,5 +1,6 @@
 import { isBrandExternalAllowed, isBrandLocked } from "../config/brandPolicy.js";
 import { isFeatureEnabled } from "../config/deployment.js";
+import { isDataClassificationEnabled } from "../config/dataClassification.js";
 import {
   isAdvancedModeUseful,
   isArcanasEnabled,
@@ -40,6 +41,7 @@ const SUPPORTED_SETTING_KEYS = new Set([
   "timeout",
   "sync_enabled",
   "sync_auto",
+  "show_data_classification",
 ]);
 
 const SUPPORTED_CONVERSATION_SETTING_KEYS = new Set([
@@ -63,6 +65,7 @@ const SUPPORTED_CONVERSATION_SETTING_KEYS = new Set([
   "workspace_write_access",
   "arcana_share",
   "arcana_shares",
+  "data_classification",
 ]);
 
 const LOCKED_CHAT_SETTING_KEYS = new Set([
@@ -113,6 +116,11 @@ function isValidConversationSetting(key, value) {
   if (key === "memory_mode_override") {
     return value === "default" || [0, 1, 2].includes(Number(value));
   }
+  if (key === "data_classification") {
+    // One-way: a confidential chat cannot be made public again, so the only
+    // accepted change is the move to confidential.
+    return value === "confidential";
+  }
   if (key === "arcana_share") {
     if (value === null || value === "") return true;
     return Boolean(
@@ -162,6 +170,7 @@ const CREATE_CHAT_SETTING_KEYS = new Set([
   "enable_web_search",
   "tools",
   "mcp_local_server_ids",
+  "data_classification",
 ]);
 
 function normalizeCreateChat(payload, memoriesEnabled = true) {
@@ -231,6 +240,13 @@ function normalizeCreateChat(payload, memoriesEnabled = true) {
       if (memoriesEnabled) {
         const group = String(value || "").trim();
         if (group) settings.memory_group_override = group.slice(0, 120);
+      }
+    } else if (key === "data_classification") {
+      if (
+        isDataClassificationEnabled() &&
+        (value === "confidential" || value === "public")
+      ) {
+        settings[key] = value;
       }
     } else if (key === "enable_tools" || key === "enable_web_search") {
       if (typeof value === "boolean") settings[key] = value;
@@ -333,6 +349,9 @@ export function getMetaActionProposals(text) {
     if (type === "SET_SETTING") {
       const key = String(payload.key || "").trim();
       if (!SUPPORTED_SETTING_KEYS.has(key)) continue;
+      if (key === "show_data_classification" && !isDataClassificationEnabled()) {
+        continue;
+      }
       if (key === "memory_mode" && !memoriesEnabled) continue;
       // The feedback preferences only exist while the module is on and the
       // deployment has a receiver (apis/feedback.js#isChatFeedbackEnabled).
@@ -406,6 +425,7 @@ export function getMetaActionProposals(text) {
     if (type === "SET_CONVERSATION_SETTING") {
       const key = String(payload.key || "").trim();
       if (!SUPPORTED_CONVERSATION_SETTING_KEYS.has(key)) continue;
+      if (key === "data_classification" && !isDataClassificationEnabled()) continue;
       if (key === "memory_mode_override" && !memoriesEnabled) continue;
       if (key === "workspace_write_access" && !workspacesEnabled) continue;
       if (
