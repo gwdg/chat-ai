@@ -220,7 +220,7 @@ export default function ProjectFilesPanel({ agent }) {
       initialName: entry.name,
       allowPath: true,
       titleKey: "agents.project_files.move_to",
-      confirmKey: "agents.project_files.move",
+      confirmKey: "agents.project_files.move_confirm",
       introKey: "agents.project_files.move_prompt_hint",
       placeholderKey: "agents.project_files.move_placeholder",
       onCreate: async (target) => {

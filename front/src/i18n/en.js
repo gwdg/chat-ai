@@ -3081,7 +3081,7 @@ export default {
       move: "Move file",
       open_root: "Open project root",
       move_to: "Move to",
-      move: "Move file",
+      move_confirm: "Move",
       move_prompt_hint: "Enter a destination relative to {{path}}. The current name is filled in.",
       move_placeholder: "Path relative to this folder",
       too_large: "{{name}} is larger than 100 MB",

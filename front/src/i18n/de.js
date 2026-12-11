@@ -3107,7 +3107,7 @@ export default {
       move: "Datei verschieben",
       open_root: "Projektstamm öffnen",
       move_to: "Verschieben nach",
-      move: "Datei verschieben",
+      move_confirm: "Verschieben",
       move_prompt_hint: "Geben Sie ein Ziel relativ zu {{path}} ein. Der aktuelle Name ist vorausgefüllt.",
       move_placeholder: "Pfad relativ zu diesem Ordner",
       too_large: "{{name}} ist größer als 100 MB",
