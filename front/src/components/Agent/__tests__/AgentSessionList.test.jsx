@@ -50,6 +50,27 @@ describe("AgentSessionList workspace view", () => {
     expect(screen.getByText("5m")).toBeInTheDocument();
   });
 
+  it("uses a bot icon for root sessions and a branch icon for children", () => {
+    const child = { id: "session-child", title: "Child session" };
+    render(
+      <AgentSessionList
+        agent={{ id: "agent-1", sessionId: "session-1" }}
+        tree={{
+          roots: [session],
+          all: [session, child],
+          children: new Map([["session-1", [child]]]),
+        }}
+        activeSessionId="session-1"
+        onSelect={vi.fn()}
+      />,
+    );
+
+    const rootButton = screen.getByText("Refactor the parser").closest("button");
+    const childButton = screen.getByText("Child session").closest("button");
+    expect(rootButton.querySelector("svg.lucide-git-branch")).toBeNull();
+    expect(childButton.querySelector("svg.lucide-git-branch")).not.toBeNull();
+  });
+
   it("offers removing a session from the workspace", () => {
     const onDetach = vi.fn();
     render(
