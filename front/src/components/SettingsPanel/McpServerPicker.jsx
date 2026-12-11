@@ -6,7 +6,7 @@ import Tooltip from "../Others/Tooltip";
 
 import { selectGlobalMcpServers } from "../../Redux/reducers/userSettingsReducer";
 
-export default function McpServerPicker({ localState, setLocalState }) {
+export default function McpServerPicker({ localState, setLocalState, disabled = false }) {
   const { t } = useTranslation();
   const servers = useSelector(selectGlobalMcpServers) ?? [];
   const selectedIds = new Set(
@@ -16,6 +16,7 @@ export default function McpServerPicker({ localState, setLocalState }) {
   );
 
   const toggle = (server) => {
+    if (disabled) return;
     setLocalState((prev) => {
       const current = new Set(
         Array.isArray(prev.settings?.mcp_local_server_ids)
@@ -61,11 +62,16 @@ export default function McpServerPicker({ localState, setLocalState }) {
           {servers.map((server) => (
             <label
               key={server.id}
-              className="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-sm hover:bg-base-200"
+              className={`flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm ${
+                disabled
+                  ? "cursor-not-allowed opacity-50"
+                  : "cursor-pointer hover:bg-base-200"
+              }`}
             >
               <input
                 type="checkbox"
                 checked={selectedIds.has(server.id)}
+                disabled={disabled}
                 onChange={() => toggle(server)}
                 className="checkbox checkbox-sm"
               />

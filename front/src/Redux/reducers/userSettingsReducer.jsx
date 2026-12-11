@@ -28,6 +28,11 @@ function baseInitialState() {
     document_conversion_mode: "choice",
     conversation_summaries: true,
     show_timestamps: false,
+    // Show the confidential/public data switch at the top of a chat when the
+    // deployment and brand offer it. `null` follows the deployment's
+    // `userSettings.show_data_classification` (default true); a user's own switch
+    // flip stores an explicit boolean and always wins.
+    show_data_classification: null,
     // Off by default: the sidebar shows chats and workspaces only. The Agents and
     // MCP server lists are advanced tools and appear when this is switched on.
     advanced_mode: false,
@@ -136,6 +141,7 @@ function importUserSettingsState(state, incoming) {
         ...(server.headers && typeof server.headers === "object"
           ? { headers: { ...server.headers } }
           : {}),
+        ...(server.authMode === "oauth" ? { authMode: "oauth" } : {}),
       }));
   }
   const timeout = Number(incoming.timeout);
@@ -217,6 +223,13 @@ function importUserSettingsState(state, incoming) {
   ]) {
     if (typeof incoming[key] === "boolean") state[key] = incoming[key];
   }
+  // Also meaningful as null ("follow the deployment"), so it is accepted too.
+  if (
+    typeof incoming.show_data_classification === "boolean" ||
+    incoming.show_data_classification === null
+  ) {
+    state.show_data_classification = incoming.show_data_classification;
+  }
   if (typeof incoming.send_with_enter === "boolean" || incoming.send_with_enter === null) {
     state.send_with_enter = incoming.send_with_enter;
   }
@@ -269,6 +282,11 @@ export function getDefaultUserSettings() {
   const state = baseInitialState();
   const configured = readConfiguredUserSettings();
   if (configured) importUserSettingsState(state, configured);
+  // The switch keeps following the deployment instead of taking the value as a
+  // user choice: the selector below reads `userSettings.show_data_classification`
+  // itself, so changing the deployment still reaches an existing profile while an
+  // explicit flip of the switch does not.
+  state.show_data_classification = null;
   return state;
 }
 
@@ -486,6 +504,10 @@ const userSettingsSlice = createSlice({
       state.show_timestamps = Boolean(action.payload);
     },
 
+    setShowDataClassification: (state, action) => {
+      state.show_data_classification = Boolean(action.payload);
+    },
+
     setAdvancedMode: (state, action) => {
       state.advanced_mode = Boolean(action.payload);
     },
@@ -652,7 +674,7 @@ export const {
   setHtmlLoadExternal, setHtmlSanitization, setSetTitleOnce, setRenderTypst,
   setRenderLatex, setRenderGraphviz, setRenderVega, setRenderChartjs,
   setCollapseReasoningWhileStreaming, setDocumentConversionMode,
-  setConversationSummaries, setShowTimestamps,
+  setConversationSummaries, setShowTimestamps, setShowDataClassification,
   setAdvancedMode,
   setSendWithEnter, setMcpToolPolicy, importUserSettings,
   setFeedbackEnabled,
@@ -725,6 +747,16 @@ export const selectConversationSummaries = (state) =>
   state.user_settings.conversation_summaries ?? true;
 export const selectShowTimestamps = (state) =>
   state.user_settings.show_timestamps ?? false;
+// `null` (or a profile stored before the switch existed) follows the deployment,
+// so hiding the switch in front.json reaches existing profiles too; an explicit
+// true/false from the Privacy tab always wins.
+export const resolveShowDataClassification = (stored) => {
+  if (typeof stored === "boolean") return stored;
+  const deploymentValue = readConfiguredUserSettings()?.show_data_classification;
+  return typeof deploymentValue === "boolean" ? deploymentValue : true;
+};
+export const selectShowDataClassification = (state) =>
+  resolveShowDataClassification(state.user_settings.show_data_classification);
 // Advanced mode reveals the Agents and MCP server lists in the sidebar; off by default so
 // an ordinary account sees only chats, topics and workspaces.
 export const selectAdvancedMode = (state) =>

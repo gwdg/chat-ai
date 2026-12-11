@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { MemoryRouter } from "react-router";
 import MetaChangesPanel from "../MetaChangesPanel";
@@ -167,7 +167,7 @@ describe("MetaChangesPanel", () => {
     expect(screen.queryByRole("link", { name: "Chat title" })).toBeNull();
   });
 
-  it("shows the Check now row only on the What's New tab", () => {
+  it("keeps Check now in the header, only on the What's New tab", () => {
     render(
       <MemoryRouter>
         <MetaChangesPanel
@@ -188,50 +188,49 @@ describe("MetaChangesPanel", () => {
       </MemoryRouter>,
     );
 
-    const checkRow = () =>
-      document.querySelector('[data-guide="meta-check-now-row"]');
+    const checkNow = () => screen.queryByRole("button", { name: "Check now" });
 
-    const button = screen.getByRole("button", { name: "Check now" });
-    const row = checkRow();
-    expect(row).not.toBeNull();
-    expect(row).toHaveClass("flex", "items-center", "px-3", "pb-2", "pt-1.5");
-    expect(row.contains(button)).toBe(true);
-    expect(button.closest('[data-guide="meta-check-now-row"]')).toBe(row);
+    const button = checkNow();
+    expect(button).not.toBeNull();
     expect(button).toHaveClass("btn", "btn-ghost", "btn-xs", "gap-1");
 
+    // Next to "What's New" in the header row, not on a row of its own below it.
     const header = screen.getByRole("tablist").parentElement;
-    expect(header.querySelector('[data-guide="meta-check-now-row"]')).toBeNull();
-    expect(header.contains(button)).toBe(false);
-    expect(header.nextElementSibling).toBe(row);
+    expect(header.contains(button)).toBe(true);
+    expect(document.querySelector('[data-guide="meta-check-now-row"]')).toBeNull();
+    expect(
+      header.nextElementSibling.querySelector('[data-guide="meta-check-now"]'),
+    ).toBeNull();
+    // A trailing action: still before the collapse control.
+    expect(header.lastElementChild).toHaveAttribute(
+      "aria-label",
+      "Collapse right side panel",
+    );
 
     fireEvent.click(screen.getByRole("tab", { name: "Workspace" }));
-    expect(checkRow()).toBeNull();
-    expect(screen.queryByRole("button", { name: "Check now" })).toBeNull();
+    expect(checkNow()).toBeNull();
 
     fireEvent.click(screen.getByRole("tab", { name: "Sessions" }));
-    expect(checkRow()).toBeNull();
-    expect(screen.queryByRole("button", { name: "Check now" })).toBeNull();
+    expect(checkNow()).toBeNull();
 
     fireEvent.click(screen.getByRole("tab", { name: "What's New" }));
-    const restoredRow = checkRow();
-    expect(restoredRow).not.toBeNull();
-    expect(
-      restoredRow.contains(screen.getByRole("button", { name: "Check now" })),
-    ).toBe(true);
+    expect(header.contains(checkNow())).toBe(true);
   });
 
-  it("shows the Check now row on the no-tabs panel", () => {
+  it("shows Check now in the header of the no-tabs panel", () => {
     const { container } = render(
       <MemoryRouter>
         <MetaChangesPanel userSettings={{}} />
       </MemoryRouter>,
     );
 
-    const row = document.querySelector('[data-guide="meta-check-now-row"]');
-    expect(row).not.toBeNull();
     const button = screen.getByRole("button", { name: "Check now" });
-    expect(row.contains(button)).toBe(true);
-    expect(button.closest('[data-guide="meta-check-now-row"]')).toBe(row);
+    const header = button.parentElement;
+    expect(header).toHaveClass("border-b");
+    expect(
+      header.querySelector('[data-guide="meta-check-now"]'),
+    ).toBe(button);
+    expect(document.querySelector('[data-guide="meta-check-now-row"]')).toBeNull();
     expect(button).toHaveClass("btn", "btn-ghost", "btn-xs", "gap-1");
     expect(screen.getByText("What's New").closest("[data-guide]")).toBeNull();
     expect(container.querySelector("aside")).toHaveStyle({ width: "240px" });
@@ -254,7 +253,7 @@ describe("MetaChangesPanel", () => {
         <MetaChangesPanel userSettings={{}} />
       </MemoryRouter>,
     );
-    const handle = screen.getByRole("button", { name: "Resize What's New" });
+    const handle = screen.getByRole("button", { name: "Resize right side panel" });
 
     fireEvent.pointerDown(handle, { clientX: 1200 });
     fireEvent.pointerMove(window, { clientX: 1100 });
@@ -286,11 +285,63 @@ describe("MetaChangesPanel", () => {
     expect(screen.queryByRole("tablist")).toBeNull();
 
     fireEvent.click(
-      screen.getByRole("button", { name: "Expand What's New" }),
+      screen.getByRole("button", { name: "Expand right side panel" }),
     );
 
     expect(screen.getByRole("tablist")).toBeInTheDocument();
     expect(localStorage.getItem("chatai.meta.changes-collapsed")).toBe("false");
+  });
+
+  it("hides the closed rail on a phone", () => {
+    setViewportWidth(375);
+    localStorage.setItem("chatai.meta.changes-collapsed", "true");
+
+    render(
+      <MemoryRouter>
+        <MetaChangesPanel
+          userSettings={{}}
+          tabs={[
+            { id: "files", label: "Files", content: <div>Files content</div> },
+          ]}
+        />
+      </MemoryRouter>,
+    );
+
+    const expand = screen.getByRole("button", {
+      name: "Expand right side panel",
+    });
+    expect(expand.closest("aside")).toHaveClass("hidden");
+  });
+
+  it("toggles from the header's right-panel button", () => {
+    setViewportWidth(375);
+    localStorage.setItem("chatai.meta.changes-collapsed", "true");
+
+    render(
+      <MemoryRouter>
+        <MetaChangesPanel
+          userSettings={{}}
+          tabs={[
+            { id: "files", label: "Files", content: <div>Files content</div> },
+          ]}
+        />
+      </MemoryRouter>,
+    );
+
+    expect(screen.queryByRole("tablist")).toBeNull();
+    act(() => {
+      window.dispatchEvent(new CustomEvent("chatai:toggle-right-side-panel"));
+    });
+
+    expect(screen.getByRole("tablist")).toBeInTheDocument();
+    expect(localStorage.getItem("chatai.meta.changes-collapsed")).toBe("false");
+
+    act(() => {
+      window.dispatchEvent(new CustomEvent("chatai:toggle-right-side-panel"));
+    });
+
+    expect(screen.queryByRole("tablist")).toBeNull();
+    expect(localStorage.getItem("chatai.meta.changes-collapsed")).toBe("true");
   });
 
   it("starts expanded on desktop when the user has never chosen", () => {
@@ -380,5 +431,30 @@ describe("MetaChangesPanel", () => {
     expect(screen.queryByText("Settings content")).toBeNull();
     expect(screen.getByText("Logs content")).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Chat title" })).toBeNull();
+  });
+
+  it("can leave out the What's new tab for a normal chat's Files rail", () => {
+    render(
+      <MemoryRouter>
+        <MetaChangesPanel
+          userSettings={{}}
+          showChanges={false}
+          tabs={[
+            {
+              id: "files",
+              label: "Files",
+              content: <div>Chat files content</div>,
+            },
+          ]}
+        />
+      </MemoryRouter>,
+    );
+
+    expect(screen.queryByRole("tab", { name: "What's New" })).toBeNull();
+    expect(screen.getByRole("tab", { name: "Files" })).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Check now" }),
+    ).not.toBeInTheDocument();
+    expect(screen.getByText("Chat files content")).toBeInTheDocument();
   });
 });

@@ -75,8 +75,109 @@ const tikzAssetsPlugin = {
   },
 };
 
+
 const ASSET_URL = process.env.ASSET_URL || "";
 const CONFIG_LOCATION = process.env.CONFIG_LOCATION || "../secrets/front.json";
+
+// A deployment may keep the persona library on disk (`personaDirectory` in
+// front.json). The directory is served under this prefix in development and
+// copied into the bundle, so `utils/personaCatalog.js` can read it like the
+// GitHub library without leaving the deployment.
+const PERSONA_URL_PREFIX = "/persona-source/";
+const PERSONA_ASSET_DIR = "persona-source";
+const PERSONA_IGNORED_DIRS = new Set([".git", ".github", "node_modules"]);
+const COURSE_ASSET_PATTERN = /^courses\/[^/]+\/.+\.json$/i;
+
+const walkPersonaFiles = (directory, base = directory) =>
+  fs.readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
+    if (
+      PERSONA_IGNORED_DIRS.has(entry.name) ||
+      entry.name.startsWith("_")
+    ) {
+      return [];
+    }
+    const full = path.join(directory, entry.name);
+    return entry.isDirectory()
+      ? walkPersonaFiles(full, base)
+      : [path.relative(base, full).split(path.sep).join("/")];
+  });
+
+/** Persona JSON files, using the same rules as the catalog's web branch. */
+const personaJsonPaths = (directory) =>
+  walkPersonaFiles(directory)
+    .filter((rel) => /\.json$/i.test(rel) && !COURSE_ASSET_PATTERN.test(rel))
+    .sort((a, b) => a.localeCompare(b));
+
+const PERSONA_CONTENT_TYPES = {
+  ".css": "text/css; charset=utf-8",
+  ".html": "text/html; charset=utf-8",
+  ".ico": "image/x-icon",
+  ".jpeg": "image/jpeg",
+  ".jpg": "image/jpeg",
+  ".js": "text/javascript; charset=utf-8",
+  ".json": "application/json; charset=utf-8",
+  ".md": "text/markdown; charset=utf-8",
+  ".png": "image/png",
+  ".svg": "image/svg+xml",
+  ".txt": "text/plain; charset=utf-8",
+  ".webp": "image/webp",
+  ".woff": "font/woff",
+  ".woff2": "font/woff2",
+};
+
+const personaContentType = (file) =>
+  PERSONA_CONTENT_TYPES[path.extname(file).toLowerCase()] ||
+  "application/octet-stream";
+
+const personaDirectoryPlugin = ({ directory, urlPrefix }) => {
+  const prefix = urlPrefix.replace(/\/+$/, "");
+  const serve = (req, res, next) => {
+    if (!req.url) return next();
+    let pathname;
+    try {
+      pathname = decodeURIComponent(req.url.split("?")[0]);
+    } catch {
+      return next();
+    }
+    if (!pathname.startsWith(`${prefix}/`)) return next();
+    const file = path.resolve(directory, pathname.slice(prefix.length + 1));
+    if (file !== directory && !file.startsWith(directory + path.sep)) {
+      res.statusCode = 403;
+      res.end("Forbidden");
+      return;
+    }
+    fs.stat(file, (error, stat) => {
+      // A missing local persona is a real 404; the SPA fallback would answer
+      // with index.html and the catalog would try to parse that as JSON.
+      if (error || !stat.isFile()) {
+        res.statusCode = 404;
+        res.end("Not found");
+        return;
+      }
+      res.setHeader("Content-Type", personaContentType(file));
+      res.setHeader("Cache-Control", "no-store");
+      fs.createReadStream(file).pipe(res);
+    });
+  };
+  return {
+    name: "persona-directory",
+    configureServer(server) {
+      server.middlewares.use(serve);
+    },
+    generateBundle() {
+      for (const rel of walkPersonaFiles(directory)) {
+        this.emitFile({
+          type: "asset",
+          fileName: `${PERSONA_ASSET_DIR}/${rel}`,
+          source: fs.readFileSync(path.join(directory, rel)),
+        });
+      }
+    },
+  };
+};
+
+let personaDirectory = null;
+
 
 // Default port if config file is missing or invalid
 let port = 8080;
@@ -178,6 +279,47 @@ try {
     } else if (key == "opencodeBridgeSidecarCommand") {
       process.env["VITE_OPENCODE_BRIDGE_SIDECAR_COMMAND"] = JSON.stringify(value);
       console.log("opencode bridge sidecar:", JSON.stringify(value));
+    } else if (key == "allowDirectAgents") {
+      // Off by default. A direct `opencode serve` connection runs commands in
+      // its project directory, so only a trusted test stack should skip the
+      // loopback rule; a deployment keeps using the SAIA agent service.
+      const allowed = value === true || value === "true";
+      process.env["VITE_ALLOW_DIRECT_AGENTS"] = allowed ? "true" : "false";
+      console.log("Allow direct agents:", allowed);
+    } else if (key == "personaDirectory") {
+      // Serve/copy a local persona library instead of fetching the GitHub one.
+      // Relative paths are tried against the working directory (front/) and
+      // against the config file's directory, so `../chat-ai-personas` works in
+      // both the native checkout and a container that mounts it.
+      const configured = String(value || "").trim();
+      if (configured) {
+        const candidates = path.isAbsolute(configured)
+          ? [configured]
+          : [
+              path.resolve(process.cwd(), configured),
+              path.resolve(path.dirname(CONFIG_LOCATION), configured),
+            ];
+        personaDirectory =
+          candidates.find((candidate) => {
+            try {
+              return fs.statSync(candidate).isDirectory();
+            } catch {
+              return false;
+            }
+          }) || null;
+        if (personaDirectory) {
+          const paths = personaJsonPaths(personaDirectory);
+          process.env["VITE_PERSONA_BASE_PATH"] = PERSONA_URL_PREFIX;
+          process.env["VITE_PERSONA_PATHS"] = JSON.stringify(paths);
+          console.log(
+            `Personas: ${configured} (${paths.length} from ${personaDirectory})`
+          );
+        } else {
+          console.warn(
+            `Persona directory not found: ${configured} (using the web catalog)`
+          );
+        }
+      }
     } else if (key == "bridgeKey") {
       // Shared with `bridgeSharedSecret` in back.json. It ships inside the bundle,
       // so it only stops a client that reaches the backend directly; the OIDC
@@ -196,6 +338,11 @@ try {
       // route. Empty/unset keeps the plain `/agents` path.
       process.env["VITE_AGENT_SERVICE_MODE"] = value || "";
       console.log("Agent service mode:", value || "direct");
+    } else if (key == "agentServiceDevProxy") {
+      // The dev server forwards `/agents` to this local service, so the browser
+      // talks to a locally run OpenCode directly instead of through the tunnel.
+      process.env["AGENT_SERVICE_DEV_PROXY"] = String(value ?? "").trim();
+      console.log("Agent service dev proxy:", value || "none");
     } else if (key == "agentServiceModel") {
       // The model that carries a tunneled request; the service's own id.
       process.env["VITE_AGENT_SERVICE_MODEL"] = value;
@@ -203,12 +350,6 @@ try {
     } else if (key == "explainImageModel") {
       process.env["VITE_EXPLAIN_IMAGE_MODEL"] = value;
       console.log("Explain-image model:", value);
-    } else if (key == "saiaFsEndpoint") {
-      // Only for a stack without the deployment's `<backend>/saia-fs` hop (the
-      // local test stack reaches saia-fs on its own port). Unset keeps the
-      // deployment path; the browser then talks to that endpoint itself.
-      process.env["VITE_SAIA_FS_ENDPOINT"] = value;
-      console.log("SAIA filesystem endpoint:", value || "none (use <backend>/saia-fs)");
     } else if (key == "e2eeKeyUrl") {
       // Where the published `.pub` files of the model nodes live. The app only
       // reads it, and the compression/static pipeline does not touch it.
@@ -326,6 +467,22 @@ const piCodingAgent = path.resolve(__dirname, "node_modules/@earendil-works/pi-c
 
 // Export the Vite config
 export default defineConfig(({ mode }) => {
+  // A local agent service (dev proxy) is reached directly at `/agents`, which the
+  // dev server forwards. The model-endpoint tunnel would bypass that proxy and
+  // route a locally run OpenCode through the engine, so it is switched off in
+  // development when a proxy is configured. Preview and build keep the tunnel,
+  // because neither uses this proxy.
+  if (
+    mode === "development" &&
+    AGENT_SERVICE_DEV_TARGET &&
+    process.env.VITE_AGENT_SERVICE_MODE === "tunnel"
+  ) {
+    process.env.VITE_AGENT_SERVICE_MODE = "";
+    console.log(
+      "Agent service mode: direct (AGENT_SERVICE_DEV_PROXY is set, so the dev proxy is used)"
+    );
+  }
+
   // The local agent service stands in for the gateway only in the dev server, and only
   // when it was named explicitly (see AGENT_SERVICE_DEV_TARGET).
   const proxy = {
@@ -348,6 +505,14 @@ export default defineConfig(({ mode }) => {
       tailwindcss(),
       nodeShimsPlugin(),
       codemodeWithoutIsolation(),
+      ...(personaDirectory
+        ? [
+            personaDirectoryPlugin({
+              directory: personaDirectory,
+              urlPrefix: PERSONA_URL_PREFIX,
+            }),
+          ]
+        : []),
       tikzAssetsPlugin,
       servePrecompressed(),
       staticAssetsBuild(),
@@ -384,3 +549,4 @@ export default defineConfig(({ mode }) => {
     },
   };
 });
+

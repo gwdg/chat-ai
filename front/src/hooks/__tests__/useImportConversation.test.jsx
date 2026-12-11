@@ -139,6 +139,170 @@ describe("useImportConversation", () => {
     expect(params.settings.tools.arcana_v2).toBeUndefined();
   });
 
+  it("restores the collection binding of a chat created from a share link", async () => {
+    const { result } = renderHook(() => useImportConversation());
+
+    await act(async () => {
+      await result.current(
+        {
+          title: "Papers",
+          arcana_share: { collection: "alice/papers", name: "Papers 2026" },
+        },
+        true,
+      );
+    });
+
+    const params = dbMocks.createConversation.mock.calls[0][0];
+    expect(params.settings.arcana_share).toEqual({
+      collection: "alice/papers",
+      owner: "alice",
+      name: "Papers 2026",
+    });
+    // The read tools are only offered while tools are enabled.
+    expect(params.settings.enable_tools).toBe(true);
+  });
+
+  it("accepts a bare collection reference and drops an unusable one", async () => {
+    const { result } = renderHook(() => useImportConversation());
+
+    await act(async () => {
+      await result.current(
+        { title: "Shared", arcana_share: "alice__papers" },
+        true,
+      );
+    });
+    expect(
+      dbMocks.createConversation.mock.calls[0][0].settings.arcana_share,
+    ).toEqual({
+      collection: "alice/papers",
+      owner: "alice",
+      name: "papers",
+    });
+
+    dbMocks.createConversation.mockClear();
+    await act(async () => {
+      await result.current(
+        { title: "Broken", arcana_share: { collection: "papers" } },
+        true,
+      );
+    });
+    expect(
+      dbMocks.createConversation.mock.calls[0][0].settings.arcana_share,
+    ).toBeUndefined();
+  });
+
+  it("restores the chat's list of collections with their descriptions", async () => {
+    const { result } = renderHook(() => useImportConversation());
+
+    await act(async () => {
+      await result.current(
+        {
+          title: "Many",
+          arcana_shares: [
+            { collection: "alice/papers", description: " Papers " },
+            { collection: "bob/notes", name: "Notes" },
+            // The older storage spelling deduplicates against the same
+            // collection, so a chat never reads one Arcana twice.
+            { collection: "alice__papers" },
+            { collection: "papers" },
+          ],
+        },
+        true,
+      );
+    });
+
+    const params = dbMocks.createConversation.mock.calls[0][0];
+    expect(params.settings.arcana_shares).toEqual([
+      {
+        collection: "alice/papers",
+        owner: "alice",
+        name: "papers",
+        description: "Papers",
+      },
+      { collection: "bob/notes", owner: "bob", name: "Notes" },
+    ]);
+    expect(params.settings.enable_tools).toBe(true);
+  });
+
+  it("binds a persona's Arcana as a read collection", async () => {
+    const { result } = renderHook(() => useImportConversation());
+
+    await act(async () => {
+      await result.current(
+        {
+          title: "C-Programmierung",
+          arcana: {
+            id: "alice/c-programmierung",
+            description: " Course material ",
+          },
+          enable_tools: false,
+        },
+        true,
+      );
+    });
+
+    const settings = dbMocks.createConversation.mock.calls[0][0].settings;
+    expect(settings.arcana_shares).toEqual([
+      {
+        collection: "alice/c-programmierung",
+        owner: "alice",
+        name: "c-programmierung",
+        description: "Course material",
+      },
+    ]);
+    // The Arcana Tools row is revealed in GWDG Tools.
+    expect(settings.tools.arcana_tools).toBe(true);
+    // The persona's own GWDG Tools preference is kept: the read tools run in
+    // the agent path, and a course persona may keep the gateway switch off.
+    expect(settings.enable_tools).toBe(false);
+    // The persona's Arcana is a read collection, not the legacy gateway field
+    // that would ask the server for a collection the gateway does not have.
+    expect(settings.arcana).toEqual({ id: "" });
+  });
+
+  it("keeps an exported chat's legacy gateway Arcana", async () => {
+    const { result } = renderHook(() => useImportConversation());
+
+    await act(async () => {
+      await result.current(
+        {
+          title: "Old RAG chat",
+          settings: { arcana: { id: "alice/papers" } },
+        },
+        true,
+      );
+    });
+
+    expect(
+      dbMocks.createConversation.mock.calls[0][0].settings.arcana,
+    ).toMatchObject({ id: "alice/papers" });
+  });
+
+  it("merges a persona Arcana with an exported collection list", async () => {
+    const { result } = renderHook(() => useImportConversation());
+
+    await act(async () => {
+      await result.current(
+        {
+          title: "Merged",
+          arcana: "alice/c-programmierung",
+          arcana_shares: [
+            { collection: "bob/notes" },
+            { collection: "alice/c-programmierung" },
+          ],
+        },
+        true,
+      );
+    });
+
+    expect(
+      dbMocks.createConversation.mock.calls[0][0].settings.arcana_shares,
+    ).toEqual([
+      { collection: "bob/notes", owner: "bob", name: "notes" },
+      { collection: "alice/c-programmierung", owner: "alice", name: "c-programmierung" },
+    ]);
+  });
+
   it("links an imported chat to the workspace it was started in", async () => {
     const { result } = renderHook(() => useImportConversation());
 

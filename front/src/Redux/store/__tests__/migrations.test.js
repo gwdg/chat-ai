@@ -7,7 +7,7 @@ import { migrations } from "../migrations";
  * in place therefore has to return the state as well, or an upgrade resets
  * every persisted setting to its default.
  */
-const migrateFrom = (state, inboundVersion, currentVersion = 11) =>
+const migrateFrom = (state, inboundVersion, currentVersion = 12) =>
   Object.keys(migrations)
     .map(Number)
     .filter((version) => version > inboundVersion && version <= currentVersion)
@@ -104,5 +104,27 @@ describe("redux migration 11", () => {
     const state = { user_settings: {} };
     migrate(state);
     expect(state.user_settings.mcp_servers).toEqual([]);
+  });
+});
+
+describe("redux migration 12", () => {
+  const migrate = (state) => migrations[12](state);
+
+  it("turns the old stored default into follow-the-deployment", () => {
+    const state = { user_settings: { show_data_classification: true } };
+    migrate(state);
+    expect(state.user_settings.show_data_classification).toBeNull();
+  });
+
+  it("keeps an explicit switch-off", () => {
+    const state = { user_settings: { show_data_classification: false } };
+    migrate(state);
+    expect(state.user_settings.show_data_classification).toBe(false);
+  });
+
+  it("works without a user_settings slice", () => {
+    const state = {};
+    migrate(state);
+    expect(state.user_settings).toEqual({});
   });
 });

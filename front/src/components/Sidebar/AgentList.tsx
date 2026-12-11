@@ -24,13 +24,19 @@ import { useModal } from "../../modals/ModalContext";
 import { useToast } from "../../hooks/useToast";
 import {
   deleteOpencodeSession,
+  DIRECT_AGENT_BLOCKED,
   getOpencodeInfo,
   getOpencodeSessionStatus,
   interruptOpencodeSession,
+  isAgentServerUnavailable,
 } from "../../apis/opencodeAgents";
-import { deleteServiceAgent } from "../../apis/agentService";
+import {
+  deleteServiceAgent,
+  listServiceAgents,
+} from "../../apis/agentService";
 import {
   addAgent,
+  mergeServiceAgents,
   removeAgent,
   setAgentPinned,
   useAgents,
@@ -82,10 +88,18 @@ import {
   readAgentSessionDrag,
 } from "./sessionDrop";
 
+// The agent entry and its history belong to this browser, so a server-side
+// cleanup that can never succeed must not keep the row alive. `rawRequest`
+// reports an unreachable server or a non-OpenCode answer as
+// `AGENT_SERVER_UNAVAILABLE` (not a TypeError), which is exactly the case this
+// check used to miss; a direct connection this deployment may not make can
+// never be cleaned up either.
 const canRemoveLocally = (reason: unknown) => {
+  if (isAgentServerUnavailable(reason)) return true;
   const message = String(reason instanceof Error ? reason.message : reason);
   return (
     reason instanceof TypeError ||
+    message === DIRECT_AGENT_BLOCKED ||
     /failed to fetch|networkerror|load failed|fetch failed|rejected the password|unauthorized|forbidden|not found|\b(401|403|404|502|503|504)\b/i.test(
       message,
     )
@@ -243,6 +257,34 @@ export default function AgentList({
       }
     }
   }, [agents, workspaceLinks, variant]);
+
+  // The service is the only source for agents created from another browser or
+  // device. Reconcile on mount, on the way back to the tab and every 30 s; an
+  // unreachable service leaves the local rows exactly as they are.
+  useEffect(() => {
+    if (variant === "pinned") return;
+    let cancelled = false;
+    const load = async () => {
+      if (document.visibilityState === "hidden") return;
+      try {
+        const rows = await listServiceAgents();
+        if (!cancelled) mergeServiceAgents(rows);
+      } catch {
+        // No agent service in this deployment, or it is offline.
+      }
+    };
+    void load();
+    const timer = window.setInterval(load, 30000);
+    const onVisible = () => {
+      if (document.visibilityState === "visible") void load();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, [variant]);
 
   useEffect(() => {
     let cancelled = false;

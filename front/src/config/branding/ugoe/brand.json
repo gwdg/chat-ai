@@ -106,12 +106,12 @@
   },
   "restrictions": {
     "notice": {
-      "en": "Only the models operated by GWDG are offered here. Options that would send your data to third-party providers — web search and models marked as external — are switched off.",
-      "de": "Hier werden nur die von der GWDG betriebenen Modelle angeboten. Optionen, die Ihre Daten an Dritte senden würden — Websuche und als extern gekennzeichnete Modelle — sind deaktiviert."
+      "en": "Web search and models marked as external are available here. Both send data to third parties; check the data-safety warning before using them.",
+      "de": "Websuche und als extern gekennzeichnete Modelle sind hier verfügbar. Beide senden Daten an Dritte; prüfen Sie vor der Nutzung den Datensicherheitshinweis."
     },
     "external": {
-      "web_search": false,
-      "external_models": false
+      "web_search": true,
+      "external_models": true
     }
   },
   "footer": {

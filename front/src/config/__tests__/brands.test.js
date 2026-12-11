@@ -47,6 +47,22 @@ describe("brand lookup", () => {
     expect(brand.footer.isoCertified).toBe(false);
   });
 
+  it("keeps the GAIA student chat's RAG tools enabled", () => {
+    const brand = getBrandProfile("gaia");
+    expect(brand.restrictions.modules).toMatchObject({
+      agent: true,
+      agents: false,
+      arcanas: true,
+    });
+  });
+
+  it("shows the sidebar Courses section for GAIA and its sub-brand", () => {
+    expect(getBrandProfile("gaia").ui.courses).toBe(true);
+    // `gaia-tutor` extends gaia, so it inherits the flag with the module.
+    expect(getBrandProfile("gaia-tutor").ui.courses).toBe(true);
+    expect(getBrandProfile("chat-ai").ui?.courses).not.toBe(true);
+  });
+
   it("resolves a brand's information pages from its own folder", () => {
     const brand = getBrandProfile("gaia");
     // The markdown lives in the brand folder and is read for both languages.
@@ -72,26 +88,26 @@ describe("brand lookup", () => {
   it("keeps the Chat AI docs link in both languages", () => {
     const docs = getBrandProfile("chat-ai")?.links?.docs;
     expect(localizeBrandValue(docs, "de")).toBe(
-      "https://docs.ai.gwdg.de/user/ai-services/chat-ai/index.html",
+      "https://docs.ai.gwdg.de/services/chat-ai/index.html",
     );
     expect(localizeBrandValue(docs, "en-GB")).toBe(
-      "https://docs.ai.gwdg.de/en/user/ai-services/chat-ai/index.html",
+      "https://docs.ai.gwdg.de/en/services/chat-ai/index.html",
     );
   });
 
   it("keeps the Chat AI legal and model links in both languages", () => {
     const links = getBrandProfile("chat-ai")?.links;
     expect(localizeBrandValue(links.privacy, "de")).toBe(
-      "https://docs.ai.gwdg.de/user/ai-services/chat-ai/features/data-and-privacy/index.html",
+      "https://docs.ai.gwdg.de/user/terms-and-conditions/data-privacy/index.html",
     );
     expect(localizeBrandValue(links.privacy, "en")).toBe(
-      "https://docs.ai.gwdg.de/en/user/ai-services/chat-ai/features/data-and-privacy/index.html",
+      "https://docs.ai.gwdg.de/en/user/terms-and-conditions/data-privacy/index.html",
     );
     expect(localizeBrandValue(links.terms, "de")).toBe(
-      "https://docs.ai.gwdg.de/user/terms-and-conditions/index.html",
+      "https://docs.ai.gwdg.de/user/terms-and-conditions/terms-of-use/index.html",
     );
     expect(localizeBrandValue(links.terms, "en-GB")).toBe(
-      "https://docs.ai.gwdg.de/en/user/terms-and-conditions/index.html",
+      "https://docs.ai.gwdg.de/en/user/terms-and-conditions/terms-of-use/index.html",
     );
     expect(localizeBrandValue(links.models, "de")).toBe(
       "https://docs.ai.gwdg.de/user/ai-services/chat-ai/models/index.html",
@@ -127,8 +143,8 @@ describe("brand lookup", () => {
       "Georg-August-Universität Göttingen",
     );
     expect(brand.restrictions.external).toEqual({
-      web_search: false,
-      external_models: false,
+      web_search: true,
+      external_models: true,
     });
     // UGOE keeps the options it did not restrict.
     expect(brand.restrictions.modules).toBeUndefined();
@@ -359,11 +375,14 @@ describe("brand theme", () => {
 
 describe("brand content", () => {
   it("inlines the MPG disclaimers, system prompt and header", () => {
-    const brand = getBrandProfile("mpg");
-    expect(brand.id).toBe("mpg");
-    expect(matchBrandId("MPG")).toBe("mpg");
-    expect(matchBrandId("mpg-ohb")).toBe("mpg");
-    expect(matchBrandId("OHB")).toBe("mpg");
+    const brand = getBrandProfile("mpg-test");
+    expect(brand.id).toBe("mpg-test");
+    expect(matchBrandId("MPG-TEST")).toBe("mpg-test");
+    expect(matchBrandId("mpg-ohb")).toBe("mpg-test");
+    expect(matchBrandId("OHB")).toBe("mpg-test");
+    // The id is the identity, the folder name is not: the brand was renamed so a
+    // visit that still asks for the old id does not reach it.
+    expect(matchBrandId("mpg")).toBeNull();
 
     expect(brand.disclaimer.de).toContain("Wichtiger Hinweis");
     expect(brand.disclaimer.en).toContain("Important information");
@@ -372,11 +391,11 @@ describe("brand content", () => {
     expect(brand.systemPrompt).toContain("ROLE & OBJECTIVE");
     expect(brand.systemPrompt).toContain("Max Planck Society");
 
-    expect(brand.header.logo).toContain("branding/mpg/logo.svg");
+    expect(brand.header.logo).toContain("branding/mpg-test/logo.svg");
     expect(brand.header.textColor).toBe("#006c66");
     expect(brand.header.backgroundColor).toBe("#ffffff");
     expect(brand.footer.help).toContain(
-      "branding/mpg/OHB-Chatbot__DE___EN__v1.0.pdf",
+      "branding/mpg-test/OHB-Chatbot__DE___EN__v1.0.pdf",
     );
     expect(brand.footer.isoCertified).toBe(false);
   });
@@ -416,8 +435,8 @@ describe("current brand", () => {
 
   it("prefers ?brand= over the stored override", () => {
     localStorage.setItem("chatai.brand.override", "ugoe");
-    window.history.replaceState({}, "", "/?brand=MPG");
-    expect(currentBrand().id).toBe("mpg");
+    window.history.replaceState({}, "", "/?brand=MPG-TEST");
+    expect(currentBrand().id).toBe("mpg-test");
   });
 
   it("sees the brand BrandProvider applied for the user", () => {

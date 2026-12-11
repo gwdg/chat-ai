@@ -39,7 +39,7 @@ front/src/
   test/           setup.js — jsdom + fake-indexeddb setup for Vitest
 back/service.mjs  POST /documents/convert/file, GET /models, GET /user, POST /audio/speech,
                   POST /audio/transcriptions, POST /images/generations, POST /images/edits,
-                  GET/POST/PUT/DELETE /remote-files, /arcana-tools/*, POST /chat/completions
+                  POST /chat/completions
 secrets/          front.json + back.json (gitignored; *.sample committed)
 encryption/       generate-model-keys.mjs + Makefile + keys/ — one X25519 node key pair per model
                   (`*.key` gitignored, `*.pub` published; see encryption/README.md)
@@ -128,9 +128,9 @@ lint in your verification loop until that is fixed, and don't report it as passi
 `src/test/setup.js`). Put tests next to the code as `*.test.js|jsx|ts|tsx`. `back` has no suite
 either (`npm test` is still `exit 1`), only standalone files run with `node --test`: `test-bridge.mjs`
 (the bridge host protocol), `test-bridge-direct.mjs` (a direct agent end to end, with an opt-in live
-leg — `npm run test:bridge` / `test:bridge-direct`), `test-bridge-resources.mjs` (MCP resources),
-`test-remote-files.mjs` and `test-feedback.mjs` (`npm run test:feedback`, the `/feedback` relay
-end to end against a dummy receiver). `.github/` contains only issue templates, so there is no
+leg — `npm run test:bridge` / `test:bridge-direct`), `test-bridge-resources.mjs` (MCP resources)
+and `test-feedback.mjs` (`npm run test:feedback`, the `/feedback` relay end to end against a dummy
+receiver). `.github/` contains only issue templates, so there is no
 CI. A passing build or unit test is not evidence that the full UI works; exercise changes in a
 browser when behaviour matters. **Include tests with new features:** add at least one focused
 `*.test.js|jsx|ts|tsx` covering the new behavior, plus regression coverage for bugs you fix.
@@ -152,7 +152,7 @@ cd e2e && npm run test:e2e             # deterministic suite against the mocked 
 cd e2e && npm run test:opencode        # opt-in: local OpenCode agent, both specs
 cd e2e && npm run test:opencode:agentic # opt-in: only the agentic scenario
 cd e2e && npm run test:real            # opt-in: real model behind a back service you started
-cd e2e && npm run test:saia-fs         # opt-in: the SAIA filesystem (`saiaFsEndpoint`, default :8003)
+cd e2e && npm run test:saia-fs         # opt-in: the SAIA filesystem (bundled edge, default :8003 upstream)
 ```
 
 The default suite mocks `/models`, `/user` and `/chat/completions`, and every documented step
@@ -178,14 +178,15 @@ refused by the config instead of silently sharing ports.
 `tests/saia-fs.spec.ts` (`E2E_SAIA_FS=1`, `--project=saia-fs`) is the extended test for the SAIA
 filesystem drive (§4.31). It mocks only `/models`, `/user` and `/chat/completions`, mounts the
 caller's account folder into a draft workspace through the create dialog's storage browser, and
-reopens that mount through the workspace row's **Edit storage**. By default it points the app's
-`saiaFsEndpoint` at `E2E_SAIA_FS_URL` (the local stack's `http://127.0.0.1:8003`) and sends
-`x-auth-claim-uid` from `fakeAuthHeaders`, so a bare instance is enough. A failure before the drive
-appears reports the probe URL, its status and body plus a repeat request from Node, which is the
-diagnosis of a deployment that does not forward `/saia-fs`. `E2E_SAIA_FS_EDGE=harness` instead
-starts `scripts/saia-fs-edge.mjs`, a stand-in hop that forwards to the registry's `/services/saia-fs`
-and maps `oidc_claim_uid` onto `x-auth-claim-uid`, so the whole browser → edge → registry → service
-path can be exercised on a local stack that has no such edge. The shared resolution lives in
+reopens that mount through the workspace row's **Edit storage**. There is no config key any more, so
+the run always starts `scripts/saia-fs-edge.mjs`, a stand-in for the deployment hop: it forwards
+`<backendPath>/mcp/saia-fs/<path>` to the registry's `/services/saia-fs/<path>` (or to a bare
+instance named by `E2E_SAIA_FS_URL`, the local stack's `http://127.0.0.1:8003`) and maps
+`oidc_claim_uid` onto `x-auth-claim-uid`, so the whole browser → edge → registry → service path can
+be exercised on a local stack that has no such edge. `E2E_SAIA_FS_BACKEND_URL` names a real
+deployment instead and skips the harness, with `fakeAuthHeaders` carrying the identity. A failure
+before the drive appears reports the probe URL, its status and body plus a repeat request from Node,
+which is the diagnosis of a deployment without the hop. The shared resolution lives in
 `e2e/src/saiaFsTarget.ts`.
 
 `npm i` can rewrite `package-lock.json`. Check `git status` afterwards and keep unrelated lockfile
@@ -234,6 +235,16 @@ IndexedDB. Writes go through `updateConversation(id, data)` in `db/index.ts`, wh
 
 So: thread the `lastModified` you read through to the write, and handle `-1`.
 
+`useSyncConversation` does not treat every `-1` alike. `sendMessage` tags its streaming updates with
+`ignoreConflict`, and the hook honours that only while an assistant message still carries `loading`:
+nothing deletes the flag from React state, so an ungated read would keep swallowing conflicts for the
+rest of the session and a later tool/settings change would vanish with no dialog and no error (it
+came back as the stored value after a reload). When a `-1` arrives and the message list is still the
+one this hook last hydrated or saved (`savedBaselineRef`), only metadata changed, so the hook writes
+`title`/`settings` through `updateConversationMeta` — which does not bump `lastModified` — and adopts
+the row's token. That keeps a per-chat setting such as a GWDG Tools toggle from being lost to another
+tab's write, while a change that includes messages still opens the conflict dialog.
+
 Topic moves are the one write that runs outside that save bookkeeping:
 `assignConversationToFolder` bumps `lastModified` and dispatches `chatai:conversation-moved`
 (`utils/conversationEvents.js`); `useSyncConversation` adopts the returned value and the new
@@ -249,14 +260,14 @@ into the nested shape the UI uses. Raw table access (`db.messages`, `db.content_
 
 ### 4.3 Dexie migrations
 
-`db/index.ts` is at **version 19**. A new *indexed* field needs a new `this.version(n).stores({...})`
+`db/index.ts` is at **version 20**. A new *indexed* field needs a new `this.version(n).stores({...})`
 block plus an `.upgrade()` that backfills existing rows — this is how `folderId` (v3),
 `hasFirstPrompt` (v4), `lastOpenedAt` (v5), the workspace tables (v6-v8),
 `workspace_file_references` (v9), the default Arcana filesystem source (v10), the default
 browser source with the shared browser tree (v11), the `arcana_v2` → `arcana_tools` tool-toggle
 rename (v15), the per-workspace browser tree (v16), the `tools.browser_storage` default flip
-(v17), the encrypted-sync bookkeeping tables (v18), and the workspace-tree duplicate collapse
-(v19) were added. A field that is only stored and never
+(v17), the encrypted-sync bookkeeping tables (v18), the workspace-tree duplicate collapse
+(v19), and the removal of the retired Arcana drives and their mounts (v20) were added. A field that is only stored and never
 queried needs **no** version bump; Dexie keeps unindexed properties on the row as-is. A version
 bump and `.upgrade()` are still appropriate when existing rows need a backfill. Never edit an
 existing version block: users have live databases.
@@ -284,7 +295,7 @@ inside `db/`. UI strings and i18n keys say topic.
 `VITE_PROPOSAL_GENERATION_MODEL`, `VITE_ANNOUNCEMENT`, `VITE_USE_OPENAI_SDK`,
 `VITE_E2EE_KEY_URL`, `VITE_OPENCODE_SERVER_URL`, `VITE_OPENCODE_SERVER_USERNAME`,
 `VITE_OPENCODE_SERVER_PASSWORD`, `VITE_AGENT_SERVICE_MODE`, `VITE_AGENT_SERVICE_MODEL`,
-`VITE_BRIDGE_PATH`, `VITE_BRIDGE_KEY`, `VITE_FAKE_AUTH_HEADERS`, `VITE_SAIA_FS_ENDPOINT`,
+`VITE_BRIDGE_PATH`, `VITE_BRIDGE_KEY`, `VITE_FAKE_AUTH_HEADERS`,
 `VITE_FEEDBACK_ENDPOINT`, `VITE_MODULE_*`. Consequences: **a new
 config key requires editing `front/vite.config.js` too**, and a config change requires a dev-server
 restart. Read values via `import.meta.env.VITE_*`; they arrive as strings, hence the
@@ -300,16 +311,13 @@ JSON plus up to three `screenshots`) to it. Two receivers exist, and the value n
   the caller's identity headers and an optional `feedbackToken`), because the receiver's address and
   token must not ship in the bundle. An unset `feedbackEndpoint` makes the route answer 501, which
   the dialog turns into a "copy the report" fallback.
-- **The SAIA registry tunnel**, exactly like `saia-fs` (§4.31). `saia-feedback` registers a
-  connector and the registry proxies any path per service
-  (`/services/saia-feedback/<path>`), so **the engine has no feedback route**: nothing is added to
-  `chat_ai_ui_back.py` and nothing is written into the engine's database. A deployment forwards an
-  app-visible, same-origin path (`<backend>/saia-feedback`) to that tunnel and stamps
-  `x-auth-claim-uid` from the OIDC user it authenticated; `feedbackPath` then names that path plus
-  `/feedback`. A stack without the hop (the local test stack) sets `feedbackPath` to the tunnel
-  itself, e.g. `http://localhost:5000/services/saia-feedback/feedback`, carries `x-auth-claim-uid` in
-  `fakeAuthHeaders`, and relies on `saia-feedback`'s CORS default (loopback origins) — that direct
-  call is the only case where the browser names the registry.
+- **The SAIA engine's MCP hop** (§4.31). `saia-feedback` registers a connector and the engine
+  forwards any sub-path of `<backendPath>/mcp/saia-feedback` to it (`/feedback`, `/mcp`, `/health`),
+  so no separate engine route exists and nothing is written into the engine's database. A
+  deployment's gateway stamps `x-auth-claim-uid` from the OIDC user it authenticated; `feedbackPath`
+  then names `<backend>/mcp/saia-feedback/feedback`. A stack without that gateway mapping (the local
+  test stack) carries `x-auth-claim-uid` in `fakeAuthHeaders` and points `feedbackPath` at
+  `http://localhost:10000/public/v1/mcp/saia-feedback/feedback`.
 
 The receiver reads the caller as `x-auth-claim-uid` (falling back to `x-consumer-custom-id`), because
 `saia-feedback` — like `saia-fs` — reads no other identity header. Which arcana a report lands in is
@@ -336,17 +344,17 @@ header and the OIDC proxy authenticates the user, as before. When it is set, `ap
 adds `Authorization: Bearer <key>` to the chat client (`fetchClient.js`), the SDK path in
 `openaiClient.js`, the direct `fetch` calls (`getModelsData`, `getUserData`, `processFile`,
 `generateAudio`), and the browser agent's model calls and tool requests (`agentApiKey` /
-`agentRequestHeaders` in `apis/agentEndpoints.ts`, used by `agent/runAgent.ts`,
-`agent/arcanaTools.ts` and the agent tools). That is only for endpoints without the OIDC proxy, e.g.
+`agentRequestHeaders` in `apis/agentEndpoints.ts`, used by `agent/runAgent.ts` and the agent
+tools). That is only for endpoints without the OIDC proxy, e.g.
 a SAIA engine's `/public/v1`; the key ships inside the bundle. Without a key the agent still sends
 its `set-by-backend` placeholder, which `back` ignores but a direct endpoint rejects with
 `Invalid API key` (it checks for a 32-character token). `getUserData` returns `null` when
 `userDataPath` is unset instead of calling an undefined URL. `secrets/front-local-conf.json` is the
 config for the local stack in `saia/saia-engine/local-testing`; run
 `CONFIG_LOCATION=../secrets/front-local-conf.json npm run dev` from `front/` to use it. Direct mode
-has no `/bridge/*`, no MCP gateway and no Arcana Tools: those routes exist only in `back`. The agent
-bridge is the exception: a service-managed agent uses the agent service under `/agents/<id>/bridge`
-(§4.27).
+has no `/bridge/*` and no MCP gateway: those routes exist only in `back`. Arcana Tools go through the
+deployment's MCP hop (§4.31/§4.36), not `back`. The agent bridge is the exception: a
+service-managed agent uses the agent service under `/agents/<id>/bridge` (§4.27).
 
 `fakeAuthHeaders` maps to `VITE_FAKE_AUTH_HEADERS` (a JSON string) and is merged into every
 `authHeaders()` result; the SDK path passes the same object as `defaultHeaders` with
@@ -372,11 +380,48 @@ registry to update. A model id containing `/` (e.g. `bridge/local-echo-1`) canno
 because the keys are file names.
 
 `modelSupportsTools()` (`apis/agentEndpoints.ts`) takes tool support from data, not from the display
-name: the `external` field of the extended `/models` response, `"tools": true|false` in the model
-config, or a rejection learned at runtime (`markToolless`, retried by `runAgent`). **"(External)" in
-a name is not a tool-capability signal.** Bridge models carry it so the engine's demand updater
-skips them, while `saia-engine` keeps their tools in the request body; reading the marker as "no
-tools" leaves every bridge model without tools, workspace tools included.
+name or the external label: `"tools": true|false` in the model config, or a rejection learned at
+runtime (`markToolless`, retried by `runAgent` by rerunning the turn without tools). Anything else
+starts with tools. **"(External)" in a name is not a tool-capability signal.** A bridge model may
+carry it (when the upstream model is external), while `saia-engine` keeps bridge tools in the request
+body; reading the marker as "no tools" leaves every bridge model without tools, workspace tools
+included.
+
+Externality is data for the warning and the filters, and has one reader:
+`utils/modelExternality.js#isExternalModel`. The engine reports `external` in every `/models` row
+(`saia-engine` `server/api.py#is_external_model`: the `(External)` description marker only — not
+`is_external_service`, which decides direct Azure routing, and no longer the bridge prefix, because a
+bridge also fronts in-house models such as DeepSeek and EuroLLM). The bridge copies each upstream
+model's own `external` value (falling back to the name marker on an older engine, and to an optional
+`external:` flag on the upstream config) into the catalog sync. The helper falls back to the name
+marker only when a deployment does not send the field, with an explicit `external: false` overriding a
+stale name. The data-safety warning (`WarningExternalModel`, `SendButton`), both model selectors
+(scope filter, external chip and indicator), `config/brandPolicy.js` (including
+`external_models: false`) and the tools/Arcana gating use it; none of them may re-parse the name. A
+field both selector variants read belongs in
+`types/models.ts#BaseModelInfo`, because the simple selector receives the same payload.
+
+**A stored model is a snapshot and must be refreshed from `/models`.** Both a conversation's
+`settings.model` and the `user_settings.model` default hold a copy of the row as it was when it was
+picked, and that copy can outlive the label: a chat saved while an in-house bridge model still carried
+`(External)`/`external: true` would warn about external data forever, because nothing compared
+`external`. `utils/conversationUtils.js#storedModelNeedsRefresh` compares every field the UI reads from
+the stored object (`status`, `name`, `external`, `input`, `output`), `ModelSelectorWrapper` writes the
+fresh row back into the open chat, and `hooks/useUpdateModelsData.jsx` heals the persisted default
+model. A field the deployment *stops* sending is dropped from the snapshot rather than kept: a stored
+`external: true` outranks the name fallback in `isExternalModel`, so preserving it would keep the
+warning after the row itself became clean. A deployment without the field (the GWDG
+`chat-ai.academiccloud.de` service marks externality in the name only) therefore still ends up correct.
+
+The `(External)` marker is also what kept a model out of the demand updater, and that is
+why removing it from in-house bridge models needed a second skip: `bg_worker/demand_updater.py`
+skips names starting with `SAIA_BRIDGE_MODEL_PREFIX` too, because a bridge row is never in the
+registry and the sync owns its status. **That variable is read in the worker's own process**, so a
+deployment must set it on the API *and* on the background worker (compose `environment:` is per
+service). With it unset, every bridge model is written `status: unavailable` within a second while
+the bridge's own catalog says `ready`; the worker's startup line logs `bridge_prefix=...` and how
+many services it tracks for that reason. `tests/test_demand_updater_bridge_prefix.py` guards the
+compose files.
 
 ### 4.7 Secrets
 
@@ -564,7 +609,12 @@ It is in `interfaceSettingsSlice`'s `initialState` and `getDefaultState()`; an o
 without the key falls back to `"topic"` in the selector, so no migration is needed.
 
 Every page mounts its own sidebar (`ChatPage`, `TopicMasterPage`, `WorkspacePage`, `MetaChatPage`,
-`AgentPage`), so opening a topic or workspace row unmounts this instance. The list offset therefore
+`AgentPage`), so opening a topic or workspace row unmounts this instance. Below `1280px` it renders
+as `SidebarDrawer`, which starts at `top-14` and `h-[calc(100dvh-3.5rem)]` so the 56 px mobile header
+(and its hamburger) stays visible and clickable; the backdrop starts there too. The drawer still has
+its own close control, and the hamburger toggles it. The drawer does not render `AiServicesMenu`/
+`BrandLogo` again on mobile: the brand mark stays in the docked desktop sidebar only, because the
+mobile header already shows it. The list offset therefore
 cannot live in the component: `Sidebar/sidebarScroll.ts` keeps it in module state, the scroll
 handler records it and a `useLayoutEffect` restores it before paint, retrying while Dexie still
 returns an empty list. The restore accepts a 64 px tolerance because the same list renders a few
@@ -608,8 +658,22 @@ Agents and MCP Servers are advanced sections: both, with their dividers and pinn
 rendered only while `user_settings.advanced_mode` is on (`selectAdvancedMode`, default off). The
 switch lives in one place only — the profile modal's Advanced tab
 (`modals/UserSettings/ChatPreferences.jsx`, `data-guide="profile-advanced-mode-preference"`). It was
-removed from the prompt box's chat settings panel on 2026-11-17 so the prompt
-panel stays to model/temperature; with it off the sidebar is chats, topics and workspaces.
+removed from the prompt box's chat settings panel at the admin's request (2026-11-17) so the prompt
+panel stays to model/temperature; with it off the sidebar is chats and topics. The switch is offered
+only while `isAdvancedModeUseful()` says a section can appear at all: the `agents` module, or the
+`mcp_servers` feature with brand `external.mcp` allowed, or the `arcanas` module. It must not
+require one of the others — a deployment with only Arcanas would otherwise have no way to reach its
+own section. The three sections are independent: the Agents list is not part of the MCP gate.
+The Arcanas section (`Sidebar/ArcanaList.tsx`) is the third advanced section and is additionally
+gated by `isArcanasEnabled()` through `showAdvancedSidebarSections`. Its own saia-rag health probe does **not**
+remove it: a deployment whose service is down (or is not reachable from this browser) still shows the
+section header, with a muted `arcanas.unavailable` line and a disabled New Arcana button, plus a
+Reload control that re-runs the probe (`useSaiaRagAccessWithReload`: every mounted surface shares
+one probe and a confirmed answer is reused for a minute, so a page and its own sidebar do not each
+pay for it; reload returns the shared status to `checking` while the new attempt runs), and it only
+starts reading the list once the probe answers `available` (`useArcanas(enabled)`). Only the module
+gate hides it. The full switch-to-entry-point matrix, including the runtime services each one needs,
+is in `docs/deployment-profiles.md` §8.1.
 
 The chat's close control is a circle X (`Conversation/CloseChatButton.jsx`, `data-guide="close-chat"`)
 rendered in normal flow at the top of the messages area, directly below `HallucinationWarning` and any
@@ -640,7 +704,14 @@ emits it as `meta_chat` and `useImportConversation` recreates it silently. Do no
 full conversations on the fly without accounting for the extra model calls.
 
 Personas come from `list_personas` (`gwdg/chat-ai-personas` via `utils/personaCatalog.js`, cached in
-memory and `sessionStorage`). The model links to one inline with `[label](/persona/<path>)`;
+memory and `sessionStorage`). A deployment can instead set `personaDirectory` in `front.json` to a
+local persona folder, for example `../chat-ai-personas`: Vite serves it under `/persona-source/` in
+development and copies it into the bundle, and `personaCatalog.js` then lists and fetches from that
+directory (it skips the `sessionStorage` copy, so a web catalog cannot mask it). Its persona URLs are
+root-relative (`/persona-source/courses/x.json`), so code that resolves a course's files against one
+must resolve it through `document.baseURI` first (`courseCatalog.js#resolveBaseUrl`); a relative path
+is not a valid `new URL` base and throws `Invalid base URL`. The same catalog
+feeds the "Import persona" browser. The model links to one inline with `[label](/persona/<path>)`;
 `MarkdownRenderer` routes that link to `PersonaStartLink`, which fetches the persona JSON and starts
 a new chat through `useImportConversation`. The legacy `[[PERSONA:<path>]]` marker still renders a
 `PersonaCard` below the message. The catalog is metadata only: the full persona JSON is fetched when
@@ -654,16 +725,17 @@ to the message, and highlights it briefly. `MarkdownLink` routes `/chat/...`, `/
 settings links dispatch `chatai:open-settings`, handled by
 `useSettingsDeepLink` in `ChatPage`/`MetaChatPage`, and `UserSettingsModal` opens the requested tab
 with a brief highlight. Its tabs are Profile, Usage (`UsageSettings.jsx` — the monthly and
-organization limits plus the sidebar switch), Chat, Advanced (`AdvancedModePreference` and
+organization limits plus the sidebar switch), Chat, Privacy, Advanced (`AdvancedModePreference` and
 `RenderingPreferences`, including the reasoning-streaming switch), Memories, Encryption and Data;
-every rendering setting lives in Advanced, never in Chat. Profile is itself
-`ProfileSettings.jsx` with four sections: **User** (`UserInfoContainer`), **Institution**
-(`InstituteSection`, brand data that also renders while `/user` is loading), **Feedback**
+every rendering setting lives in Advanced, never in Chat. Privacy (`PrivacySettings.jsx`) holds the
+data-classification preference (`show_data_classification`, formerly in Chat) and the brand's
+voluntary **Consents** (`BrandConsentSettings`, the `consentGate` switches); the tab appears only
+while one of the two exists, so a brand without either has no Privacy tab. Profile is itself
+`ProfileSettings.jsx` with three sections: **User** (`UserInfoContainer`), **Institution**
+(`InstituteSection`, brand data that also renders while `/user` is loading) and **Feedback**
 (the switch for `feedback_enabled` above the collected-feedback card, only while a receiver is
-configured) and **Consents** (`BrandConsentSettings`, the brand's `consentGate` switches). The
-Institution section is absent for a brand that neither describes itself nor narrows anything,
-Feedback without `feedbackPath`, and Consents for a brand without a `consentGate`; the consent
-switches are not in the Advanced tab.
+configured). The Institution section is absent for a brand that neither describes itself nor
+narrows anything, and Feedback without `feedbackPath`; consents are no longer a Profile section.
 A brand that records chat-content consent (GAIA's `advanced_logging` purpose) gates the transcript
 switch on it: until that purpose is granted, the switch is disabled and nothing is uploaded but a
 thumbs value and a comment the user typed. `hooks/useFeedbackTranscriptConsent.js` answers the
@@ -691,7 +763,10 @@ in `user_settings.mcp_servers`; the Meta chat reads the entry ids from `get_user
 it globally, while the panel inside a workspace chat (`ChatAgentSidebar`) passes a `scope` of that
 chat's workspace ids, so `getWhatsNew` only reports the workspace's chats, agents and the sessions
 attached to them (subagents of an attached session are kept; an active session outside the scope is
-not named). That panel shows only the report: connected agents and their sessions are listed in the
+not named). A chat without a workspace still gets this right-hand rail: `ChatAgentSidebar` renders
+`WorkspaceRightPanel` with a `conversationId`, whose Files tab is `WorkspaceStorageTree` over that
+chat's own OPFS tree (`ConversationStorageProvider`), and the rail starts collapsed with a
+per-conversation key (`chatai.chat.files-collapsed:<id>`). That panel shows only the report: connected agents and their sessions are listed in the
 sidebar, not repeated below the report. The same panel carries three more tabs besides the report —
 **Workspace** (`files_tab`, a read-only `WorkspaceFilesPanel` tree of the workspace root, chat
 folders labelled by chat title) and **Sessions** (`sessions_tab`, a `WorkspaceSessionsPanel` list of
@@ -699,12 +774,21 @@ the workspace's chats whose rows look like the sidebar's workspace chat rows and
 `/chat/<id>`) and **Agents** (`agents_tab`, one `WorkspaceAgentPanel` per workspace the chat is
 attached to, headed by the workspace name only when there are several, `framed={false}` so the tab's
 own label is the only heading) — through `MetaChangesPanel.tabs` (`{id,label,content}[]`, default none, so the Meta
-chat's global panel has no strip). "Check now" sits in its own row under the strip and only on the
-report tab. The panel follows the left sidebar's conventions: it defaults to 240 px (the sidebar's
+chat's global panel has no strip). "Check now" sits in the panel header, right of the tab strip and
+before the collapse chevron, and only on the report tab. The panel follows the left sidebar's
+conventions: it defaults to 240 px (the sidebar's
 `15rem`, clamp 200–1024 after a drag; a dragged width is saved in `chatai.meta.changes-width-v2`
 and reopened at that width), starts collapsed below 1280 px to the same 64 px rail as the
 sidebar, and an explicit collapse/expand (localStorage `chatai.meta.changes-collapsed`) overrides
-the viewport on every later load. Its tab strip is compact (11 px, `whitespace-nowrap`) and wraps:
+the viewport on every later load. Its collapse/expand/resize labels say "right side panel", not
+"What's New". On a phone the closed 64 px rail stays hidden (the collapsed aside is still
+`hidden … md:flex`); the mobile `Header` renders a right-panel toggle next to
+`WarningExternalModel` instead (gated by the `workspaces` feature). It dispatches
+`chatai:toggle-right-side-panel`, `MetaChangesPanel` toggles and announces
+`chatai:right-side-panel-state` with `{open}`, and `ChatPage` uses that on widths below 768 px to
+render either the chat or the rail. An open rail therefore replaces the chat instead of squeezing it,
+and closing it leaves no rail; `WorkspaceRightPanel` passes `replaceChat` down and
+`MetaChangesPanel` gets `fullWidth`. Its tab strip is compact (11 px, `whitespace-nowrap`) and wraps:
 four tabs no longer fit one 240 px row, and a hidden scroll would have put **Agents** out of reach.
 A scoped report shows a topic only when one of those chats
 is in it and omits memories,
@@ -873,25 +957,31 @@ so a deployment behind a login gateway answered 401 on every load and installabi
 `pwaManifest.js#manifestLink()` re-applies the attribute to a link it creates or a brand rewrites;
 keep both in step, and exempt the file in a gateway that authenticates by header rather than cookie.
 
-### 4.22 Arcana Tools and remote files are proxy-backed by saia-rag-web
+### 4.22 The legacy Arcana REST proxy is gone; the gateway `arcana` field is not
 
-The GWDG tool `arcana_tools` and the agent's `arcana_*` tools call the back service's `/arcana-tools/*`
-routes, which proxy the saia-rag-web Arcana API at `remoteFilesEndpoint` (default
-`http://localhost:8000/arcanas/api/v1`). The tool was previously called `arcana_v2`, and that name is
-still an external contract in two places: the gateway's tool type is emitted as `arcana_v2`, and the
-old `/arcana-v2/*` routes are aliased to `/arcana-tools/*`. Front-end settings accept
-`arcana_v2`/`remote_file_access` as legacy keys. The alias must be a path-less `app.use`
-middleware: Express restores `req.url` when a mounted path is trimmed, which undoes a rewrite done
-inside `app.use("/arcana-v2", …)`. They cover creating and listing Arcanas and files,
-reading/uploading/replacing/deleting files, starting/checking/deleting indexes, and
-listing/adding/removing members.
-The user identity is read from the incoming `x-auth-claim-uid` header (falling back to
-`x-consumer-custom-id`, `oidc_claim_uid`, then `inference-id`) and forwarded as `x-auth-claim-uid`.
+`back` no longer serves `/remote-files` or `/arcana-tools/*` (or the older `/arcana-v2/*` alias),
+and `front/src/agent/arcanaTools.ts`, the legacy agent `arcana_*` tools in `agent/tools.ts`, and
+the `arcana` / `arcana-filesystem` workspace providers are removed. Those routes proxied the old
+saia-rag-web REST API under `/v1/arcanas/api/v1`; that service is being retired, and the routes are
+gone from this repository rather than kept behind a flag. `back.json` therefore has no
+`remoteFilesEndpoint` / `remoteFilesArcana` keys, and `back/` no longer ships the dummy RAG server or
+its smoke test. A workspace source row of either retired kind is deleted with its mounts by the
+Dexie v20 upgrade (db/index.ts); `providers/index.ts` throws `UNSUPPORTED` for any unknown kind
+instead of falling through to MCP.
 
-The legacy `/remote-files` routes use the same backend but store generic files in the dedicated
-Arcana `remoteFilesArcana` (default `remote-files`), which is created on first write. Remote paths
-are encoded into flat Arcana filenames (`rf_` + base64url), so the same path lists, reads, writes
-and deletes through the saia-rag-web file endpoints.
+This is separate from the **server-side gateway path**, which stays: `settings.tools.arcana` plus
+`settings.arcana.id` is sent as the `arcana` field in `/chat/completions`
+(`agent/gateway.ts`), and the gateway runs the retrieval. The request must also carry
+`enable_tools: true` — the gateway ignores `arcana` without it — so `addGatewayFields` sets it when
+it adds the field and `chatCompletions.jsx` does the same on the plain path. `back/service.mjs`
+keeps the browser agent's function tools when both `enable_tools` and `arcana` are present (the
+`enable_tools` branch otherwise keeps only server-side tool types). The app's current **Arcana
+Tools** use `settings.arcana_shares` → `agent/arcanaChatTools.ts` over saia-rag MCP (§4.36); they
+never used the removed REST proxy.
+
+The `arcana_v2` / `remote_file_access` → `arcana_tools` toggle rename remains in the settings
+migrations (`db/index.ts`, `conversationUtils.js`); the toggle now only reveals the Arcana Tools
+list, because no agent tool is keyed on it any more.
 
 ### 4.23 Memories can be grouped; conversations choose a group
 
@@ -985,10 +1075,10 @@ The SOURCES rail (`components/Workspace/WorkspaceSourcesPanel.tsx`, `data-guide=
 is the "My Computer" of the workspace and is a **picker only**: three drive cards — **Your Device**
 (the workspace's `local` sources, i.e. folders picked through `pickDirectory`, plus git clones, which
 are local sources too), **Chats** (counted from `useConversationList`) and **Arcanas** (the
-`arcana-filesystem` source, falling back to `arcana`). Each card is a big row with an icon tile, a
-count subtitle and, when the provider reports one, the old usage line ("3.2 MB of 5 GB used") and
-progress bar — aggregated across local providers for Your Device, the browser-storage quota ("shared
-with this app") for Chats, the Arcana provider's for Arcanas — plus the "Add folder from this device"
+`saia-rag` source, the document drive that replaced the retired Arcana filesystem). Each card is a
+big row with an icon tile, a count subtitle and, when the provider reports one, the old usage line
+("3.2 MB of 5 GB used") and progress bar — aggregated across local providers for Your Device and
+the browser-storage quota ("shared with this app") for Chats — plus the "Add folder from this device"
 row. A card whose sources include one with `status` `error` or `needs-permission` carries a red
 circled exclamation (`AlertCircle`, `data-guide="workspace-source-broken"`) whose tooltip names the
 source and repeats its stored `error`, because a failed provider cannot be browsed even though the
@@ -1034,8 +1124,8 @@ file in place through `components/Workspace/WorkspacePreviewTab.jsx` (name, mime
 close) instead of docking a page-level panel; closing it returns to the root tab. Phones keep the
 full-screen `DocumentPanel/FilePreviewPanel`, since the cards stack there.
 
-`workspace/addSelectionToWorkspace.ts` is what Add to Workspace runs: a folder from `local`,
-`arcana` or `arcana-filesystem` becomes a **mount** at `/<name>` (never a copy, so it stays live;
+`workspace/addSelectionToWorkspace.ts` is what Add to Workspace runs: a folder from `local`, `mcp`,
+`saia-fs` or `saia-rag` becomes a **mount** at `/<name>` (never a copy, so it stays live;
 collisions get " (2)", " (3)", …), a chat **root** calls `attachWorkspaceChat`, which is what writes
 the `workspace_chats` link — calling only `ensureChatStorageSource` there would let
 `syncChatStorageSources` delete the folder on the next reconcile — and every **file**, plus anything
@@ -1054,15 +1144,17 @@ another workspace's, so deleting a workspace removes its own tree (files still r
 stay) and leaves other workspaces untouched. Removing a browser source keeps the files because the
 workspace root still shows the same tree.
 
-Every source kind is a `FileProvider` (`workspace/providers/`) built from its `WorkspaceSourceRow`:
-Every new workspace automatically gets a `browser` source and, unless the Arcanas module is off, an
-`arcana-filesystem` source; Dexie v10/v11 backfill them into existing workspaces.
+Every source kind is a `FileProvider` (`workspace/providers/`) built from its `WorkspaceSourceRow`.
+Every new workspace automatically gets a `browser` source; the `saia-rag` and `saia-fs` drives are
+provisioned by `WorkspaceStorageManager` once their health probes answer. Dexie v10/v11 backfilled
+the old Arcana sources into existing workspaces, and v20 removed them with their mounts.
 
 browser = the workspace's own IndexedDB tree in `workspace_nodes` / `workspace_blobs`, local = a
-`FileSystemDirectoryHandle` in `workspace_handles`, arcana = one Arcana Tools collection through
-`agent/arcanaTools.ts`, arcana-filesystem = every Arcana as a folder with its files, mcp = file tools exposed
-by a configured local MCP server (the option only appears when `tools.mcp` is on and a local URL is
-configured), agent = a read-only view of a local agent's OpenCode project filesystem. A local agent
+`FileSystemDirectoryHandle` in `workspace_handles`, chat = the chat's own OPFS tree, mcp = file tools
+exposed by a configured local MCP server (the option only appears when `tools.mcp` is on and a local
+URL is configured), saia-fs = the account folder through the MCP hop, saia-rag = the document
+collections through the MCP hop, agent = a read-only view of a local agent's OpenCode project
+filesystem. A local agent
 attached to a workspace gets one deterministic `agent` source per workspace through
 `syncAgentFilesSources()`; the workspace page calls it on show and whenever the agent list or its
 links change. It reads the `workspace_agents` links itself, so a live query that still holds its
@@ -1070,6 +1162,20 @@ empty placeholder cannot prune sources, and it deletes the derived source when t
 or no longer exists (a source for a bridged-only agent is kept). It uses the same `/fs/list` and
 `/fs/read` endpoints as the agent file panel. Providers declare `capabilities`, and the UI must offer
 only what a provider reports.
+`useWorkspaceProviders(sources)` keeps **one provider per source for the whole page**, shared by every
+call site through a module-level registry keyed `${source.id}|${kind}|${readOnly}|${config}` and
+ref-counted: the three consumers a page can mount for the same source (the Sources rail, the source
+browser and the storage tree) used to each build and connect their own, which meant three handshakes
+and, for `saia-rag`, three `list_collections` requests — the call that makes the service open every
+collection it can see, and the reason clicking the drive waited. `reconnect(sourceId)` swaps the
+provider in place so every holder sees it, and the last release closes it. `SaiaRagProvider` caches
+the collection list for 5 s per instance, lets concurrent reads share one request, and seeds that
+cache from the handshake's own session check, so a connect costs one read instead of two; on top of
+that a **60 s list is shared between instances of one endpoint** (`sharedCollections`), which only the
+session check may adopt — an explicit read revalidates — so closing and re-opening "Manage workspace"
+within a minute paints the collections without another request. `invalidateCollections()` is what an
+explicit refresh, a create and a delete call first (a read that started before it must not store its
+answer).
 `append(path, data)` and `rename(path, newName)` are optional `FileProvider` methods with their own
 `capabilities.append` / `capabilities.rename` flags, because not every backend can do them natively.
 `rename` is **in place and takes a plain name** (mirroring saia-fs) — relocating within a provider
@@ -1107,7 +1213,11 @@ GWDG Tools now contains the document-creation and image-analysis toggles, while 
 moved to the Workspace popover.
 GWDG Tools renders one row per tool in a list (`data-guide="tools-grid"` is the `<ul>`): icon and
 label on the left, an on/off `toggle` on the right, warning triangles kept for web search and MCP.
-The Browser agent is the default and only workflow, so codemode is
+Its header carries the per-chat **Agentic mode** switch (`settings.agentic_mode`, off by default,
+`data-guide="agentic-mode"`): on runs the pi agent, off the plain chat path. Both read the same
+`settings.tools` switches; turning it off sets `enable_tools` so the gateway receives the same
+selection, and the tool list itself does not change with the mode.
+The Browser agent is the default workflow, so codemode is
 always on. When a chat has a workspace link, `runAgent` uses
 `workspace/agentVfs.ts` over that workspace's root and mounts for the file tools.
 `agent/workspaceTools.ts` adds the workspace-scoped tools that the plain file tools cannot cover:
@@ -1193,8 +1303,7 @@ provider (`stat`, then the first page of `list`) and the root listing shows a lo
 mount at the same path, so the mount would be shadowed and silently invisible. A mounted folder is
 therefore not offered as the parent either. Switching the source resets the source folder to `/`
 because a path only exists inside its own source; the chosen parent is kept. A source that cannot be
-listed shows the reason under its panel, and `arcanaTools.ts` reduces an upstream
-`{"detail": "Not Found"}` error body to its message instead of printing the JSON. `workspace_chats` is the
+listed shows the reason under its panel. `workspace_chats` is the
 many-to-many chat link: a chat can be attached to any number of workspaces, shown under the
 workspace in the sidebar and in the workspace's Chats panel, and toggled from the `Workspace` icon
 left of the Local tools icon in the prompt box. The `+` on a workspace row in the sidebar and the
@@ -1280,9 +1389,17 @@ being merged or auto-renamed. A drop inside one source runs at once; a cross-sou
 display-only parents of a nested mount and every read-only row are neither draggable nor a drop
 target, and the workspace root provider is resolved from the node for both drag source and drop
 target. `workspace/transfer.ts` streams the copy, verifies SHA-256, then deletes the source for a
-move, and journals progress in `workspace_transfers`. Arcana quota is read through the
-`/arcana-tools/arcanas/:name/quota` proxy; local and MCP quota is shown as `—` because browsers cannot
-read disk free space.
+move, and journals progress in `workspace_transfers`. Local and MCP quota is shown as `—` because
+browsers cannot read disk free space; saia-rag reports no quota either.
+
+The same tree accepts a drag that carries `Files`, which comes from the computer rather than from the
+tree: that is an upload, not a move. It writes into the folder row (or the list background, meaning
+the workspace root) it is dropped on, through `workspace/upload.ts#uploadLocalFiles` and the provider's
+own `write`, so a mounted `saia-rag`/Arcana collection takes files directly and reports chunk progress
+in the pane. A folder that cannot write (read-only mount, a provider without `write`) consumes the drop
+instead of letting it fall through to the workspace root, so a file never lands somewhere the user did
+not aim at. The picker (`Add file`) and the drop share that one function, so the conflict rule
+(`overwrite: false`) and the refresh are identical.
 
 The file browser's Upload file action writes files from the computer into the folder currently
 shown (workspace root or the selected source) through `workspace/upload.ts`; it is disabled for
@@ -1309,6 +1426,13 @@ different in a workspace and in a chat. A `.md` file is rendered with `MarkdownR
 fence renderers (mermaid, typst, latex, highlighted code) look identical; empty text keeps the
 `<pre>` fallback. Because it reads Redux and uses `useNavigate` for internal links, tests that
 preview markdown need a `react-redux` mock and a router (`MemoryRouter`).
+
+The header names a file's **type**, not a generic sheet: `DocumentPanel/fileTypeIcon.jsx#fileTypeIcon(name, mime)`
+returns `{ type, Icon }`, using the same `getFileType` classification as the body and resolving a
+provider's missing MIME type from the name (`utils/mime.ts#resolveMimeType`). `PanelShell` takes it
+as the `icon` / `iconType` props (rendered with `data-file-type`), and the same helper draws the
+header of `WorkspacePreviewTab` and each row of the Arcana file list, so a `.md` source looks like
+Markdown wherever it is cited. Add a type to the `ICONS` map there, not at a call site.
 
 An image preview also offers **Describe** (`DocumentPanel/DescribeImageButton.jsx`, left of Download
 in both headers — `FilePreviewPanel` and `WorkspacePreviewTab`). It asks the deployment's vision
@@ -1422,11 +1546,18 @@ Manage/Create dialogs through `WorkspaceStorageManager` — shows the same set:
   saves every downloadable file one after another and reports the failures together. It stays
   available on a read-only source: taking a copy out is a read.
 - **Delete** (`workspace-delete`, `common.delete`) for a writable entry whose provider reports
-  `capabilities.delete`; it is shown only while **every** selected row is deletable. It always asks
-  through `openModal("confirmAction", …)` with `showDontShowAgain: false` and `danger: true`,
-  recursing for a folder; a set asks once (`workspace.delete_selection_confirm` with `count`) and is
-  deleted sequentially, keeping failed rows selected. It then drops the rows that went, resets the
-  upload target if a removed folder held it, and announces `notifyWorkspaceFilesChanged`.
+  `capabilities.delete`; it is shown only while **every** selected row is deletable. It asks through
+  `confirmAction` with `warningKey: "warn_workspace_file_delete"` and `danger: true`, recursing for a
+  folder; a set asks once (`workspace.delete_selection_confirm` with `count`) and is deleted
+  sequentially, keeping failed rows selected. The "don't show this again" choice suppresses the
+  warning for later deletes. It then drops the rows that went, resets the upload target if a removed
+  folder held it, and announces `notifyWorkspaceFilesChanged`. The tree's **trash** control
+  (`data-guide="workspace-trash"`, next to New file) accepts a dragged row set and calls the same
+  `deleteEntries`, so a drop is confirmed exactly like the Delete button and never moves a row;
+  `Files` dragged in from the computer are refused there and go through the normal upload path
+  instead. A deletable row also has a trash icon right of its size
+  (`data-guide="workspace-row-delete"`); it calls `deleteEntries(..., { alwaysAsk: true })`, so it
+  opens the dialog even after the bulk warning was suppressed.
 
 Dragging any row of a selection carries the whole set (`dragging.items`): one `planTransfer` call,
 one confirmation, then one `runTransfer` per item, so a cross-source batch asks once. Rows a provider
@@ -1478,9 +1609,11 @@ because then no file tool is offered at all.
 The attachment hint is dynamic: unattached it invites attaching, attached it names the workspaces and
 says the chat can use all files there. GWDG Tools no longer renders the call limit.
 
-The Browser agent is the default workflow (`utils/sendMessage.jsx#shouldUseBrowserAgent`). A model
-without tool support (`apis/agentEndpoints.ts#modelSupportsTools`) falls back to the plain chat path
-with no tools, and the prompt shows a warning above the input. `runAgent` also refuses to attach any
+The plain chat path is the default workflow; a chat can switch the Browser agent on per
+conversation with Agentic mode (`settings.agentic_mode === true`, missing means off,
+`utils/sendMessage.jsx#shouldUseBrowserAgent`). A model without tool support
+(`apis/agentEndpoints.ts#modelSupportsTools`) also falls back to the plain chat path with no tools,
+and the prompt shows a warning above the input. `runAgent` also refuses to attach any
 tool to such a model, including workspace and connected-agent tools.
 
 pi-ai's `openai-completions` client requires a stream to end with a chunk that carries
@@ -1592,6 +1725,40 @@ CORS or mixed-content policy blocks the probe is not found — the request is cr
 `localhost`. A full scan of 5001‑65535 takes about ten seconds; a test can inject
 `scanLocalMcpServers({ probe })` instead of touching the network.
 
+**The add dialog also offers a public catalog.** It is maintained in
+`gwdg/chat-ai-personas/_mcp_catalog/`, one JSON file per authentication kind
+(`no-login.json`, `api-key.json`, `token.json`, `oauth.json`), and appears only in the add dialog, not
+while editing. `utils/mcpCatalog.js` fetches the four files from
+`raw.githubusercontent.com` (CORS-enabled), validates HTTPS URLs, both descriptions, categories and
+the auth metadata, dedupes by URL across files, and caches the merged list in
+`sessionStorage["chatai:mcp-catalog:v1"]` for six hours; an explicit reload bypasses it, a partial
+failure keeps the files that loaded, and a failed reload falls back to the cached list.
+`modals/McpServer/McpCatalogSection.jsx` groups by auth kind and filters by category and text. A
+`none` entry is added with one click; an `api-key`/`token` entry only pre-fills name, URL and
+`Authorization: Bearer ` so the user can paste the credential before saving — never add a credential
+server with an empty key. An `oauth.json` entry is added with `authMode: "oauth"` and then starts the
+sign-in. `agent/mcpOAuth.ts` implements the SDK's `OAuthClientProvider`: dynamic client registration,
+PKCE, a fixed callback page (`front/public/oauth-callback.html` + `oauth-callback.js`) and tokens in
+`localStorage` under `chatai:mcp-oauth:v1` (never in Redux, an export or the sync archive). The flow
+runs in a popup so the chat and the dialog stay open; the callback page posts the code to the opener
+and writes a one-use `localStorage["chatai:mcp-oauth-callback:v1"]` fallback for browsers whose COOP
+severs `window.opener`. `finishMcpOAuth` validates the state against the flow in `sessionStorage`
+before exchanging the code, so a callback from another flow is refused. One tab owns a flow: other
+tabs see the `storage` event but have no matching state and ignore it. A server is connected from the
+row (key icon or options menu), the edit dialog (OAuth toggle, Sign in/Sign out) or the catalog; save
+on an OAuth server without tokens opens the popup as part of the same user gesture. `open()` throws
+`McpOAuthLoginRequired` when `authMode === "oauth"` and no tokens exist, so background prefetch and
+chat turns never open a popup; with tokens the transport refreshes them and a failed refresh asks for a
+new sign-in. Removing a server, signing out, or changing tokens drops the pooled connection through
+`chatai:mcp-oauth-reconnect` so the old token is not reused. Tokens are unencrypted in localStorage;
+the catalog and edit dialog warn about that. The section is gated by `isFeatureEnabled("mcp_servers")` and
+`isBrandExternalAllowed("mcp")`, and every row carries the yellow warning triangle plus a banner
+naming the third-party data flow; adding a server does **not** switch on `tools.mcp` in a chat. The
+folder is deliberately `_`-prefixed so the persona browser and the persona test suite ignore it; do
+not rename it or the four files without updating `utils/mcpCatalog.js`. The personas repository also
+ships `validate.mjs`, `sync.mjs` (live CORS/initialize/tools check, `--write` refreshes `verified`),
+`probe.mjs` and `registry.mjs` (new candidates from the official registry, never merged
+automatically).
 
 ### 4.26 Sidebar agents connect to a local opencode server
 
@@ -1741,17 +1908,29 @@ HTTP-basic credentials default from `opencodeServerUrl` / `opencodeServerUsernam
 agent. The browser talks to the server directly (opencode allows the app origin via CORS), so the
 back service is not involved.
 
-**A direct OpenCode server is a local-only affordance.** Everything else must go through the agent
-service, which in a deployment sits behind SAIA. `apis/agentAccess.js` is the policy:
-`directAgentAccessAllowed()` is true only for a loopback hostname (`localhost`, `127.0.0.1`, `::1`,
-bracketed or not), and `isServiceManagedAgent()` is "the agent carries a `serviceAgentId`".
-`apis/opencodeAgents.js#rawRequest` enforces it for every request, so a direct agent outside local
-access throws `DIRECT_AGENT_BLOCKED` without touching the network. `AddAgentModal` mirrors the policy
-outside local access: it replaces the connection choice with `agents.service_forced_hint`, forces the
-service mode and hides the server URL/password fields, so an existing direct agent is migrated when
-it is saved (creates the service agent, stores its proxy prefix, drops the basic-auth password).
-There is no config flag that bypasses this; a LAN/IP deployment counts as
-deployment.
+**A local OpenCode server is always reached directly; everything else follows the deployment.**
+`apis/agentAccess.js` is the policy. `directAgentAccessAllowed()` is true for a loopback app
+hostname (`localhost`, `127.0.0.1`, `::1`, bracketed or not), and
+`directAgentAccessAllowedFor(agent)` additionally allows any agent whose own `serverUrl` is loopback:
+a local `opencode serve` is the browser user's own process, so it works from a deployed page too and
+is never sent through the tunnel. `isServiceManagedAgent()` is "the agent carries a
+`serviceAgentId`". `apis/opencodeAgents.js#rawRequest` enforces the rule for every request: a remote
+direct agent outside local access throws `DIRECT_AGENT_BLOCKED` without touching the network, while
+a loopback one always proceeds. `AddAgentModal` offers the direct option when the app is local, the
+configured default server is loopback, or an existing agent points at a loopback server; a remote
+server outside local access still needs `allowDirectAgents: true` in `front.json`
+(`VITE_ALLOW_DIRECT_AGENTS`, mapped in `vite.config.js`), which is off by default and is not a
+deployment option — the OpenCode API runs commands in its project directory, so on a public origin it
+hands that shell to every visitor. Converting a service agent to a direct server clears
+`serviceAgentId`/`serviceManaged`/`projectId` explicitly, because the agent store merges shallowly
+and a surviving id would keep routing requests to the service (and the tunnel).
+
+The tunnel itself is only for a service-managed agent: `agentServiceMode: "tunnel"` is a deployment
+transport, so a direct agent keeps its plain fetch. When `agentServiceDevProxy` (or
+`AGENT_SERVICE_DEV_PROXY`) names a local service, `vite.config.js` forces the direct `/agents` path
+instead, because the dev server already forwards it — the tunnel would bypass that proxy and send a
+locally running OpenCode through the engine. `front-local-conf.json` without a dev proxy keeps the
+tunnel, because that stack has no `/agents` route at all.
 
 The SAIA agent service, which lives in its own repository, has **no config key**: the browser always calls it
 at `/agents` on the app's own origin, which the SAIA gateway routes to the service. `AddAgentModal`
@@ -1821,7 +2000,10 @@ password from `front.json` on load. `modules.agents: false` in
 `front.json` sets `VITE_MODULE_AGENTS=false`, hiding the sidebar section and its route. Removing an
 agent interrupts its running session first, then deletes the OpenCode session; the local agent is
 dropped only after that succeeds; if the server is unreachable or rejects authentication, the local
-agent entry can still be removed.
+agent entry can still be removed. That check must also match the error's code
+(`AGENT_SERVER_UNAVAILABLE`, `DIRECT_AGENT_BLOCKED`), not just a message or a `TypeError`:
+`rawRequest` wraps a refused or hung connection in `AGENT_SERVER_UNAVAILABLE`, so a
+`TypeError`-only check never fired for a dead server and the row stayed.
 
 A service-managed agent is removed when the service answers `409` with `code: "conflict"`: that row
 cannot be served, and no retry repairs it. `apis/opencodeAgents.js` reports it through
@@ -2237,7 +2419,10 @@ while editing:
   or a tour points at an element that is no longer rendered: add the guide (and every use case
   that steps through it) to `FEATURE_GUIDE_AVAILABILITY` / `USE_CASE_AVAILABILITY` in
   `config/featureGuides.js` / `config/useCases.js` (§4.18). `import_git` is the worked
-  example: it hides the "clone repository" mode in `CreateWorkspaceModal` and nothing else.
+  example: it hides the "Git repository" source kind in `AddSourceModal` (clone into a
+  workspace) and nothing else; the file manager's own Git client is unaffected.
+  `docs/deployment-profiles.md` §8.1 lists every switch with the gates and runtime
+  services its entry point needs.
 - **A brand may narrow, never widen.** It cannot enable a module, feature or model the
   deployment disabled, and it cannot change layout or routes. Through
   `config/brandPolicy.js` it may switch modules/features off (`restrictions.modules` /
@@ -2247,11 +2432,14 @@ while editing:
   `tools`, `chat_settings`, plus `model` implied by `models.fixed`) and hide the two
   presentation-only controls (`restrictions.ui`: `model_selector`, `external_warning`);
   only `true` locks, only `false` hides. A locked tools block is reset to the deployment
-  defaults in `getDefaultSettings`, a fixed model narrows the model list to one, and the
-  Meta chat drops `SET_CONVERSATION_SETTING` / `CREATE_CHAT` overrides for a locked key.
+  defaults in `getDefaultSettings`, a fixed model narrows the model list to the offered ids
+  and the app reports a pinned model the server does not offer instead of falling back to
+  another (possibly external) one, and the Meta chat drops
+  `SET_CONVERSATION_SETTING` / `CREATE_CHAT` overrides for a locked key.
   `config/branding/gaia/brand.json` is the worked example: it pins
-  `deepseek-v4.1-flash-1017`, locks GWDG Tools and the chat settings, and hides the model
-  control and the data-safety indicator. Only `false` / `"false"` / `null` is honoured, so
+  `deepseek-v4.1-flash-1017` *and* its `bridge/deepseek-v4.1-flash-1017` alias (an ordered
+  array, so either gateway name works), locks GWDG Tools and the chat settings, and hides
+  the model control and the data-safety indicator. Only `false` / `"false"` / `null` is honoured, so
   a restriction can only disable. `deployment.js` and `utils/modules.js` consult the brand,
   so `isFeatureEnabled()` / `moduleValue()` return the effective value; enforcement lives in
   the request and UI paths (`useUpdateModelsData`, `getDefaultSettings`, `sendMessage`,
@@ -2316,7 +2504,9 @@ while editing:
   removes the ISO 27001 line, which is GWDG's certificate and must not appear under another
   institution's brand. A link URL that is a route of this app renders as a router `Link`; any
   other URL renders as an `<a target="_blank">` — including a same-origin brand `help` asset
-  under `/assets/…pdf`, so `isInternalUrl` excludes paths with a file extension.
+  under `/assets/…pdf`, so `isInternalUrl` excludes paths with a file extension. On phones the
+  links wrap and the theme/install/feedback/language controls sit in a centered second row under
+  a hairline; the version and ISO line stay desktop-only. Desktop keeps one compact row.
 - **Brands are resolved, not persisted.** Precedence is `?brand=` (test override, kept in
   `sessionStorage` for the visit) → `userData[brands.trustedField]` → the first matching
   claim rule → `brands.default`. Nothing brand-related goes into Redux or `localStorage`.
@@ -2378,21 +2568,25 @@ calls `GET <base>/health`, and requires HTTP 200 with `{"status":"alive"}`. Ever
 `unavailable`, because `hooks/useSaiaFsAccess` fails closed and `WorkspaceStorageManager` provisions
 the `saia-fs` source row only for `available`. The probe never throws.
 
-**The base is the deployment path unless `saiaFsEndpoint` names one.** By default the app builds
-`<backend>/saia-fs` from `backendPath`; Chat AI proxies nothing itself (`back` has no `/saia-fs`
-route), so that path has to forward the exchange to the registry and add the caller's identity. The
-optional `saiaFsEndpoint` key (`VITE_SAIA_FS_ENDPOINT`, mapped in `vite.config.js`, so a change needs
-a dev-server restart) replaces the base with an absolute or same-origin URL for a stack that has no
-such hop — the local test stack, where saia-fs listens on its own port. The browser then talks to
-that endpoint itself, so it must authenticate the caller: the local profile pairs it with
-`fakeAuthHeaders["x-auth-claim-uid"]`. Leave it unset in a deployment. Where nothing answers the
-probe, no drive appears — the fail-closed behaviour above is the whole fallback.
+**The base is `<backend>/mcp/saia-fs`, and there is no config key for it.** The app builds it from
+`backendPath` like every other request. The engine serves that path generically:
+`/v1/mcp/<service>/<path>` forwards method, body, query and headers to the registry service of that
+name and streams the answer back, so one route carries every MCP plugin — `saia-rag`, `saia-fs` and
+`saia-feedback` today. `SAIA_MCP_SERVICES` (engine env, default `saia-rag,saia-fs,saia-feedback`,
+empty switches the hop off) is the allowlist, because the registry's HTTP listener has no
+authentication and would otherwise expose model instances and the tool gateway too; an unlisted name
+answers 404, not 403, so a probe learns nothing. The hop drops the engine's `authorization` and the
+caller's `cookie` and passes `x-auth-claim-uid` through. Chat AI proxies nothing itself (`back` has
+no such route), and where nothing answers the probe, no drive appears — the fail-closed behaviour
+above is the whole fallback. A stack that cannot reach the service is missing the engine hop, not a
+front-end setting.
 
 **saia-fs in `--mode saia` needs the caller's identity.** It reads `x-auth-claim-uid` only, and
 answers an unhandled `IdentityError` as the bare `"Error executing tool <name>"` — MCP does not
-forward the exception text, so the folder looked empty. A deployment maps `oidc_claim_uid` to that
-header; a direct `saiaFsEndpoint` stack sends it from `fakeAuthHeaders`, because it is still the
-browser's own request. `SaiaFsProvider` calls `exists("/")` once after the handshake: a failing
+forward the exception text, so the folder looked empty. A deployment's gateway stamps that header
+from the OIDC user; the engine forwards it verbatim and never derives one. The local test stack has
+no such gateway, so `fakeAuthHeaders` carries it, because it is still the browser's own request.
+`SaiaFsProvider` calls `exists("/")` once after the handshake: a failing
 session becomes a connect error on the source row (shown as the drive's tooltip) instead of a silent
 empty listing. A provider whose connect failed, or that was closed, reports the reason on `list()` —
 it used to answer `UNSUPPORTED "list"`, which said nothing.
@@ -2412,6 +2606,24 @@ because there is no binary append and a partial write would corrupt the file. `r
 becomes `CONFLICT`), and refuses the storage root. An older instance without the `rename` tool falls
 back to `move`, which on the local backend **does** overwrite, so `renameProviderEntry` /
 `rename()` pre-check the destination and refuse a conflict first.
+
+**A dropped MCP session is repaired once, not surfaced.** The streamable-HTTP transport keeps the
+`mcp-session-id` from `initialize` and never clears it when a request is rejected, so a service that
+restarted, idled the session out or was rescheduled answers every later call with `404
+{"message":"Session not found"}` and the drive looked permanently broken until a reload.
+`workspace/providers/mcpSession.ts#isStaleMcpSessionError` matches the service's session wording (a
+bare `404` is not enough, or a wrong endpoint would trigger it), and `SaiaFsProvider` /
+`SaiaRagProvider` close, reconnect once and repeat exactly that call. The retry is skipped while a
+handshake is already in flight, because retrying there would await itself. That repair only fires
+when the 404 actually arrives, which is why a service must drain the request body before answering
+one: the MCP session manager returns 404 for an unknown `mcp-session-id` without reading the body,
+and Hypercorn 0.18 then crashes the whole HTTP/2 connection when the rest of the body arrives
+(`KeyError` in `protocol/h2.py`'s `DataReceived` branch, which lacks the `StreamEnded` guard). The
+registry reads that as `502 All instances of service '<name>' failed to respond (it may still be
+starting up)` and retries the upload, so the browser never sees the 404 — a PDF upload looks
+permanently broken with no way to recover. `saia-rag-cli` fixes this with `BufferPostBody`
+(`src/saia_rag/asgi.py`, registered in `mcp_server.build_app`); a new registry service needs the
+same buffering, and such a 502 must not be "fixed" by retrying in the front end.
 
 ### 4.32 The encrypted server synchronization is opt-in and lives in `front/src/sync/`
 
@@ -2721,6 +2933,407 @@ look — not an API reference. Beyond the lead, the sections every page shares a
 checkouts, so a claim about the bridge, the registry or `saia-fs` has to be read there; this
 repository does not contain their source.
 
+### 4.35 The SAIA RAG drive replaces the Arcana drive in a workspace
+
+`saia-rag` is the SAIA document-collections MCP service, and a workspace shows it as a source of
+kind `saia-rag` (`front/src/workspace/providers/saiaRag.ts`). It replaces the `arcana-filesystem`
+drive card directly: `createWorkspace` adds only the `browser` source, and
+`WorkspaceStorageManager` provisions the `saia-rag` row through `ensureSaiaRagSource` once
+`useSaiaRagAccess` says `available`. The Dexie v20 upgrade removed the old `arcana-filesystem` rows
+and their mounts together with `ensureArcanaFilesystemSource`.
+
+**Availability is a probe, not a model row.** Like `saia-fs`, the service is not a chat model.
+`apis/saiaRag.js#isSaiaRagAvailable` calls `GET <base>/health` and accepts only HTTP 200 with
+`{"status":"alive"}`; every other answer is `unavailable` and the drive row is not created. **The
+probe's deadline must outlast the hop, not the handler.** `/health` answers in microseconds, but the
+registry can answer in exact multiples of its 5 s connect timeout (measured 11.9, 15.0 and 15.0 s on
+the local stack with the service healthy), so the 5 s deadline it used to have reported a working
+service as absent and the drive card vanished. It is `SAIA_RAG_HEALTH_TIMEOUT_MS` (20 s), and
+`SAIA_FS_HEALTH_TIMEOUT_MS` is the same number for the same reason; an absent service is still fast,
+because the registry answers 404/503 immediately when no instance is registered, so the deadline only
+bounds a stall. The base is the deployment's `<backendPath>/mcp/saia-rag`
+(e.g. `<engine>/public/v1/mcp/saia-rag`) and nothing else configures it: the engine's generic
+`/v1/mcp/<service>` hop forwards the exchange to the registered service and passes the caller's
+identity header through (§4.31). The MCP endpoint is
+`<base>/mcp`. Do not reintroduce a service-address key: a stack that cannot reach the drive is
+missing the hop, and that belongs in the engine or gateway, not in `front.json`. The sidebar section
+does **not** fail closed the way the drive row does: `Sidebar/ArcanaList.tsx` stays visible for the
+module in advanced mode, shows `arcanas.unavailable` instead of rows while the probe is not
+`available`, offers a Reload control next to that line (`useSaiaRagAccessWithReload`, whose reload
+returns the shared status to `checking`, forces a new probe and reaches every mounted surface), and
+`useArcanas(enabled)` is what holds the first `list_collections` until it is (§4.15).
+`/arcana/<collection>` shows the same
+state as a card with Reload and Back to chat, rather than an empty chat column.
+
+**A slow probe is the hop, not the app.** The probe crosses the engine's `/v1/mcp/<service>` hop
+into the SAIA registry, and that hop occasionally answers in seconds instead of milliseconds: the
+same page load took 18.4 s while the registry's `/info/connections` listed two `saia-rag` instances
+and 1.3 s once only the live one was left, with every hop then at 10–30 ms. The stalls are exact
+multiples of the registry's `connect=5` timeout (measured 5.0, 10.0 and 15.0 s for one `/health`),
+and they kept arriving with a single instance registered, so a request appears to pay that timeout
+on one or more attempts before an instance answers. The service's own connector logs the other side
+of it — the registry accepting a tunnel and closing it before any request (`connector.py`) — while
+the registry reinstalls its upstream connection. Nothing in the browser can see which instance
+served a request, which is why the app only avoids asking more often than it must:
+`hooks/useSaiaRagAccess.ts` keeps the answer in module state for that reason:
+one request per in-flight probe, a confirmed `available` reused for `SAIA_RAG_ACCESS_TTL_MS` (60 s),
+a failure never cached (the next mount or Reload asks again), and the probe is not tied to a mount's
+lifetime — leaving a page must not throw away an answer the next page needs. A reload forces a new
+probe, and an older answer that arrives afterwards is ignored.
+
+**The path shape is collections, then flat files.** `/` lists collections, `/<display>` lists that
+collection's files; a collection has no folders. A caller's own collection uses its name, a shared one
+is `<owner>__<name>` (`providers/saiaRag.ts#ragCollectionDisplayName`). The provider caches the
+`list_collections` answer to turn that display name back into the storage name the tools take; an own
+collection whose name itself contains `__` would otherwise be read as an owner reference.
+
+**Roles come from the service and are enforced there.** `list_collections` returns `role`,
+`can_write`, `can_manage` and `public` per collection; a reader-only collection is `readOnly` on its
+row, every file inside it, and a mount made from it. That is a mirror: `saia-rag-cli/src/saia_rag/access.py`
+resolves `<owner>__<name>` and `require_role` checks the caller's principals on every tool call. The
+caller's own namespace is owned even without an ACL row; anything outside it needs an explicit row,
+so an empty ACL never opens somebody else's collection — the one exception is the owner's
+collection-wide public-read marker, which `role_of` answers with `reader` (§4.36). `create_collection`
+makes the caller owner;
+`delete_collection`, `list_members`, `add_member`, `remove_member` and `set_public_read` are
+owner-only, and a group may be `reader`/`editor`, never `owner`. `add_member` takes
+`{collection, principal, role, kind}` and `kind` is `user` or `group`.
+
+**Identity and groups.** The service reads `x-auth-claim-uid` (falling back to
+`x-consumer-custom-id`); group principals come from `x-auth-claim-groups`, `x-user-groups`,
+`x-user-group` or `x-auth-claim-group`, because the exact claim is not settled. The ACL compares
+names, so one principal list covers user rows and group rows (`identity.py`). A deployment maps the
+OIDC claim to those headers; a direct stack sends them through `fakeAuthHeaders`.
+
+**Capabilities forbid what a flat collection cannot do.** `read`, `write` and `append` are offered;
+`delete`, `mkdir`, `rename`, `move`, `copy`, `range` and `quota` are not, so the tree hides New
+folder/New file and only offers Upload, and a drag needs a `move` the provider does not report.
+`append` is a provider-side read + concatenate + write, because the service has no append tool, and
+the concatenation goes through the same chunked write path.
+A collection is mounted live (`addSelectionToWorkspace`), and the collection list `/` is refused as a
+mount target.
+
+**Bytes and previews.** Files are read with `read_file_base64` and written with
+`upload_file_chunk`, so images and PDFs keep their bytes. Neither upload tool stores without
+indexing any more: `upload_file_chunk` and `upload_file_base64` queue the same background job as
+`index_collection` once the bytes are stored (and again on an unchanged re-upload, which is how a
+failed conversion is retried), and that job converts a PDF through docling. It holds the
+collection's write lock for the whole conversion, so a second write waits and is refused with "The
+collection is busy…" after the lock's 30 s — an upload that arrives during a long conversion is the
+one case that needs a retry. A stored document's Markdown is what `get_file` returns and what the
+viewer's download saves as `<stem>.md`; `read_file_base64` still returns the original bytes.
+The write path is chunked because the MCP server answers a request body above 4 MiB with `413
+Request body too large` (its own `RequestBodyLimitMiddleware`), which a PDF easily reaches once
+base64 and the JSON envelope are counted. `SaiaRagProvider.uploadChunked` sends `offset`/`last`
+slices and an exact multiple ends with an empty final chunk; `upload_file_base64` remains the
+fallback when a service does not list the chunk tool (it is not in `REQUIRED_TOOLS`, so an older
+deployment still connects). The provider's chunk size is 1 MiB, the size `uploads.py` stages
+(`CHUNK_BYTES`), so a normal upload is never refused for being too large. A deployment that caps
+lower is handled without failing: a 2xx-with-`isError` naming the limit ("send at most N bytes per
+chunk") is recognised like a proxy's `413`, the bytes go back into the queue and the same offset is
+retried at exactly the announced size, remembered for the rest of the page. Never treat that
+message as final, and never drop the number from it — it is how the client learns the service's
+cap. That message only arrives because `mcp_server.upload_file_chunk` raises
+`mcp.server.mcpserver.exceptions.ToolError`: the SDK forwards `ToolError` verbatim and replaces
+every other exception with a bare `Error executing tool <name>`, dropping the text.
+`saia-rag-cli/src/saia_rag/uploads.py` stages the slices under
+`<tmp>/saia-rag-uploads/<digest>.part`, keyed by caller + collection + file name, refuses an offset
+that does not match the staged size, and stores the file once the last chunk arrives. A Markdown
+preview resolves `![](bild.png)` in the browser: `workspace/filePreview.ts` builds a
+`resolveImage` callback from the same provider, and `MarkdownRenderer` consumes it through a context
+only when a preview passes one, so chat messages are unaffected.
+
+**A stalled call must look stalled.** Every provider call goes through one `invoke` with an explicit
+`MCP_CALL_TIMEOUT_MS` (60 s, the SDK's own default), and a `-32001` timeout is translated into a
+`PROVIDER_ERROR` naming the tool and the timeout instead of the bare "Request timed out". Uploads
+report progress through `write`'s optional `onProgress(sent, total)`: once at `0` before the first
+byte leaves, then after each chunk the service accepted (`uploadFile` passes the callback on, and the
+manager also sets `0 %` with the file name before it calls, so the button moves on the click and not
+after the first round trip). A failed file is not counted in the "stored" toast. Two things keep the
+upload itself quick: a `write` with `overwrite: true` skips the pre-flight `list_files` conflict check
+(a whole round trip and, on a big collection, a big listing), and the chunk is 1 MiB, the largest
+piece the service stages, which keeps the request count low while staying far under the 4 MiB body
+limit once base64 and JSON are added. When a deployment refuses that size anyway — a proxy's `413`
+or a service whose own `stage_chunk` cap is lower — the provider retries the same offset smaller
+(1 MiB, then half, then half again to the 256 KiB floor) and remembers the accepted size for the
+rest of the page's uploads. All of this matters because the service answers
+nothing at all while `index_collection` holds the collection's write lock
+(`registry.write_lock` → `exclusive_lock`), so an upload started during indexing waits out the whole
+run.
+
+**Collection management is inline.** Create, delete and the member panel are rendered inside
+`WorkspaceSourceBrowser` (not a modal), because that browser is hosted by `CreateWorkspaceModal` and
+a second dialog would replace the draft. The feature guide is `workspace_saia_rag` (gated only by
+`workspaces`, not by the Arcanas module), and a page exists in `docs/architecture/index.html`.
+
+### 4.36 A chat reads a list of Arcana collections through four read-only tools
+
+The editor's **Share** tab (`components/Arcana/ArcanaManager.tsx`, rendered inside
+`components/Arcana/ArcanaEditorPanel.tsx` on the collection's page) carries the owner's public-read
+switch, the member list, and — once the collection is public — an access link
+`/chat?arcana-tools=<owner>/<name>&enable_tools=true`. The parameter
+is `arcana-tools` because the link fills the chat's **Arcana Tools** list, the app-side read-only
+tools; it no longer writes the deprecated single Arcana id the server-side gateway uses. The value
+carries the readable **Arcana ID** (`alice/papers`), which is also the reference the chat stores and
+the saia-rag tools take. It is built by `utils/arcanaShareLink.ts#buildArcanaShareLink`;
+`parseArcanaShareRef` is the only reader and normalises the older storage spelling (`alice__papers`)
+to `owner/name`, splitting at the first slash (or first `__`) and refusing empty parts, a second
+slash, an owner carrying `__`, path separators, control characters and over-long text. There is no
+`model` parameter, so a recipient keeps their own default model. The link card is rendered only while
+`isAgentEnabled()` (the tools run inside the browser agent) **and** the collection is publicly
+readable (below); the member list remains the access control for everybody else. **The link
+is not a grant** — it only writes the collection into
+`settings.arcana_shares` (the list GWDG Tools → Arcana Tools edits); the service re-checks the
+caller's role on every tool call, so a recipient outside the member list is refused.
+
+**Public read is a collection-wide marker in the collection database, not a permission row.** A
+`permissions` row always names a principal and would show up in the member list, so `saia-rag` keeps
+it in `collection_access (id = 1, public_read INTEGER)`: created on the first write (a read-only open
+must not write), exposed as `ACLService.public_read` / `set_public_read()`, and honoured in
+`access.role_of()` as `READER` for a caller who is neither owner nor member. An explicit permission
+row still outranks it, and it never grants write. `list_collections` reports it as `public`, and the
+owner-only MCP tool `set_public_read` toggles it — so a deployment whose service does not advertise
+that tool has only the ACL: the Share tab then shows the switch disabled with that reason, the link
+stays hidden, and nothing else changes. The Share tab (`data-guide="arcana-share-public"`) shows the
+switch to the owner, a badge to a reader of a public collection, and renders the chat link only once
+the switch is on; `SaiaRagProvider.supportsPublicRead()` / `setPublicRead()` are the two provider
+calls (`setPublicRead` invalidates the 60 s collection list), and a successful toggle also refreshes
+`workspace/arcanas.ts` so the sidebar row and page header carry the new value. That refresh is
+`refreshArcanas({ fresh: true })`: a list read that started before the write still answers with the
+old flag, and adopting it would paint the switch — and the link — back on after the owner turned it
+off. The same call bumps a generation so the abandoned read's answer is dropped. `ACLService.public_read`
+reads the row on every access rather than caching it per instance, because the registry
+load-balances between several service processes and a marker switched off in one of them must reach
+the others. Read-only callers get no switch, because the service refuses it anyway.
+
+`hooks/useSyncConversation.ts` applies the link when it hydrates a chat: `?arcana-tools=` goes
+through `parseArcanaShareRef`, is appended to `arcanaSharesFromSettings(conversation.settings)` when
+the collection is not already there (the stored shape is `{collection, name, description?}`), sets
+`enable_tools = true` unless `isBrandLocked("tools")`, names a chat still called `Untitled Chat`
+after the collection, strips the query parameter and persists through `updateConversation` with the
+`lastModified` it read (handling `-1` by leaving the ref alone). It also switches
+`settings.tools.arcana_tools` on, so GWDG Tools shows the tool the chat already reads from as enabled
+instead of only the legacy gateway switch `tools.arcana`, which defaults to on and is inert without
+an `arcana.id`; that legacy switch is switched off as well only when the chat carries no
+`settings.arcana.id`, so a link never detaches a gateway Arcana an existing chat was configured with.
+The rest of the chat's `tools` object is kept, and both switches are left alone when a brand locks
+tools (`isBrandLocked("tools")`). The two parameters of the older
+link are still read: `?arcana=` and `?arcana_share=` keep the previous behaviour and write
+`settings.arcana.id` (the readable id) plus the single `arcana_share` binding, which
+`arcanaSharesFromSettings` merges into the list; a bare `?arcana=papers` only fills the legacy tool's
+field. `hooks/useImportConversation.jsx` restores the same bindings from an export. The settings are
+unindexed, need no Dexie version bump, and travel in the full export.
+
+**A chat owns a list, not one collection.** `settings.arcana_shares` is an array of
+`{collection, name, owner, description?}` written by the user in GWDG Tools → **Arcana Tools**;
+`settings.arcana_share` (the single object an older link writes) is still accepted.
+`arcanaSharesFromSettings(settings)` is the one reader: it merges those two link/list bindings,
+deduplicates by reference (`owner/name`), keeps the first entry's name and fills a missing
+`description` from the second. The old single `settings.arcana.id` is deliberately **not** one of
+them: it belongs to the server-side gateway, and turning it into app-side read tools made
+`search_arcana` fail against collections the gateway owns.
+`arcanaShareFromSettings` is just its first element. What a collection is for belongs to the
+**collection**: the saia-rag service stores it (a singleton `collection_info` row, schema v12, read
+with `Repository.get_description()` and written by `set_description()`, which collapses whitespace
+and clips to 280 characters) and `list_collections` returns it, so every client sees the same text.
+The optional `description` on a stored binding is therefore **legacy fallback only** — kept so an
+imported chat or an older build still shows something, and `list_arcanas` prefers the service's text
+when there is one (`agent/arcanaChatTools.ts#serviceDescriptions`, which ignores a failed
+`list_collections` instead of failing the tool).
+
+`components/SettingsPanel/ArcanaContainer.jsx` renders the two halves the tool list separates, gated
+by its `legacy` (default true) and `collections` (default true) props:
+
+- The **Arcana Tools** row (`legacy={false}`) shows the list and the add form. It lists every
+  collection the chat can read — every share, each row badged "Read-only tools" — with a remove
+  control and no text input: the description is not edited here. Below it the add form (separate
+  owner and Arcana-name fields, `data-guide` `arcana-add-id` on the pair,
+  `arcana-add-owner` / `arcana-add-name` on the inputs) appends to `arcana_shares`; a pasted
+  `alice/papers` fills both fields.
+- The **Arcana** row (`collections={false}`) is **legacy**: it shows the notice
+  (`data-guide="arcana-legacy-notice"`), the single `settings.arcana.id` field (`data-guide`
+  `arcana-id`) and, when that id is set, the row for it (badged "Arcana tool"). It is the server-side
+  gateway path (`agent/gateway.ts` sends the id with the request), while Arcana Tools is the current
+  list the app's own read tools use. `ToolsContainer` renders the matching `Legacy` badge on the row.
+
+The list and the add form do not depend on the gateway Arcana switch (`settings.tools.arcana`): in
+agent mode that switch is off by default, while `runAgent` registers the read tools from
+`arcana_shares` whenever the model supports tools, so the form stays available with the switch off.
+Adding a collection no longer writes `settings.enable_tools`; the read tools need no master switch in
+agent mode, and turning the user's tools on behind their back was wrong. `ToolsContainer` keeps the
+`settings.tools_enable_to_configure` hint on the legacy row whenever its switch is off, and shows it
+on Arcana Tools only while the list is not editable (`canEditShares` in `ArcanaContainer.jsx`,
+`arcanaSharesEditable` in `ToolsContainer.jsx`; both need the agent module and a tool-capable model —
+externality is not a capability, so a bridge model keeps the list). Removing or editing a row
+materializes the merged list into `arcana_shares` and
+deletes `arcana_share`, so the aliases do not drift apart. The add form refuses anything
+`parseArcanaShareRef` cannot read and a collection already in the chat. The list is the
+`<ul data-guide="tools-arcana-list">`.
+
+`agent/arcanaChatTools.ts#createArcanaChatTools(refs)` adds six read-only tools:
+`list_arcanas` (every collection with its description, read from the service's `list_collections`)
+and `arcana_details` (one collection's owner and description, the same row, so an answer never has
+to guess what a chat-local binding once said), then `search_arcana` (`search_chunks`),
+`list_arcana_documents` (`list_files`), `read_arcana_document` (`read_file_base64`, text files only)
+and `retrieve_document`. The four reading tools and `arcana_details` take a `collection` argument,
+resolved against this chat's list (`owner/name` or the storage name); a value outside it is refused,
+and with one binding the argument may be omitted. `search_arcana` and `list_arcana_documents` also
+take an optional `tags` list, which the service applies as an AND over the files carrying every named
+tag (`utils/tags.ts#normalizeTagList` trims, deduplicates case-insensitively and also accepts one
+comma-separated string). Both that filter and `list_files`' `include_tags` go out only when the
+advertised tool schema has the argument (one `listTools` per turn), so a service older than the tag
+tools answers that filtering is unavailable instead of rejecting an argument it does not know.
+`retrieve_document` quotes the page a passage came
+from plus the page
+after it (`get_file` with `filename@N-N+1` for a converted document, the stored text for a plain text
+file, `search_chunks` to find the page when none is given) and records it through `getDocuments()`,
+which `runAgent` returns as `TurnUpdate.documents`; `sendMessage` appends the app-written
+`[[ARCANA_DOCUMENT:<base64>]]` markers to the answer and `ArcanaDocumentCard` renders them as a
+Sources section. A rejected or binary file answer produces no card. `createArcanaChatTools` is the
+only provider of `list_arcanas`; the legacy tool of that name went with the REST proxy
+(§4.22). The MCP client is opened lazily on the first call, shared by the tools of one turn, closed
+in `runAgent`'s `finally`, and reconnected once when `isStaleMcpSessionError` matches (same repair as
+the workspace provider). The tools are registered only when `modelSupportsTools`, `isArcanasEnabled()`
+**and** `storageAccessEnabled` (they are data access, like the workspace tools); `runAgent` also
+appends a short prompt naming the collections with their descriptions. A model without tool support
+gets the plain chat path with the bindings stored but no access.
+
+The Meta chat reads the list through `get_user_settings`/`buildConversationSettingsSummary` and
+proposes it with `SET_CONVERSATION_SETTING` `key: "arcana_shares"` (`value` is an array of collection
+references or `{collection, description}` objects; `[]`/`null` clears it); `MetaActionCard` resolves
+each reference to the stored object. The single `arcana_share` key is still accepted. The `arcana`
+feature guide now walks Arcana Tools and the add row (its step 3 targets `tool-arcana_tools`, step 4
+`arcana-add-id`), `arcana_share` has a fourth step for the link card, and the `rag_documents` use
+case follows the same path.
+
+### 4.37 A collection has its own page with a chat, edited from a right-hand panel
+
+`/arcana/:collection` (`Pages/ArcanaPage.tsx`, gated on `isArcanasEnabled()`) is the collection's
+surface; the sidebar row only links to it. The route param is the URL-encoded **storage** name
+(`owner__name` for a shared collection), because a plain name is ambiguous between two owners;
+`workspace/arcanas.ts#arcanaPagePath` builds the URL and `arcanaDisplayName` is the readable name.
+
+**Layout follows the Meta chat, not a split screen.** The middle column is the ordinary chat shell:
+`ArcanaChatPanel` renders the page's **only** head panel — modelled on `MetaChatPage`'s banner, one
+card as wide as the conversation column (`mx-auto mb-2 … md:max-w-[85vw] xl:max-w-[1300px]`, no
+stray `gap-2` on its parent) — and then `Conversation`, whose workspace and tools buttons are
+hidden and whose prompt uses `arcana_chat.prompt_placeholder`. There is no `PageKindHeader` on this
+page: two stacked titles ("test" over "Chat about test") said the same thing twice, and the bar was
+full-width while the banner sat in the reading column. The head panel carries the collection name,
+`· Arcana · N file(s)` (file count `null` until the editor has read the collection, so it never
+claims "0 files"), the collection's own description when it has one (else `arcana_chat.subtitle`),
+the `New chat` reset and a page-supplied `actions` node —
+the editor toggle (`data-guide="arcana-editor-toggle"`). Below `lg` the head panel scrolls away with
+the chat column, so the editor's own chevron (`onClose`) is the way back from an open panel.
+Files, tags, search and sharing live in `ArcanaEditorPanel` on the right (`components/Arcana/`),
+which renders `ArcanaManager` with `framed={false}` so the panel is the card and there is no dialog
+any more.
+**The description is edited in that panel, not in the chat.** `ArcanaManager` shows it above the tab
+strip (`data-guide="arcana-description"`, the Edit control `arcana-description-edit`) and saves
+through `SaiaRagProvider.setCollectionDescription`, which calls the editor-only MCP tool
+`set_collection_description` and then re-reads the list (the service clears its 30 s
+`_visible_collections` cache on a write, and the provider drops its own caches). The control is drawn
+only when the service advertises that tool **and** the row reports `can_write`
+(`provider.supportsTool("set_collection_description")`), so an older deployment shows the text and no
+Edit. `ArcanaCreateModal` sends an optional description with the create call.
+The panel's width (`chatai.arcana.editor-width`, drag on its left edge, 320–1024 px) and open state
+(`chatai.arcana.editor-open`, default from the viewport) are per browser; below `lg` an open panel
+replaces the chat instead of squeezing it. Sidebar menu entries navigate with `?tab=search`/`?tab=share`
+or `?upload=1`, and the page opens the panel for them, keyed on the router location so the same entry
+works twice; `ArcanaManager` syncs its tab from `initialTab`, so a mounted panel follows a new request.
+The editor writes through the shared provider and announces `ARCANA_FILES_CHANGED_EVENT`
+(`chatai:arcana-files-changed`), which is how the chat's writes reach the file list, and reports its
+rows through `onFiles` for the header's file count.
+
+**The page chat is ephemeral and a write is an approval card, never a dialog.** It is not a
+conversation row: `utils/arcanaChatStore.js` keeps the thread in `sessionStorage` under
+`chatai.arcana-chat:<storage>` (a reload keeps it, a closed tab drops it) and its attachments use the
+files table under the id `arcana-chat:<storage>`, so nothing reaches the sidebar, an export, a backup
+or the sync archive and no Dexie version was needed. `utils/arcanaChat.js` offers
+`list_files`, `read_file`, `search`, `get_index_status` and `list_members`, plus
+`upload_attachment`, `write_text_file`, `delete_file`, `start_index` and `set_file_tags` only while
+the collection has `can_write`. `search` takes the same optional `tags` the chat tools take, and
+refuses one when the service does not advertise `set_file_tags` instead of sending a filter it would
+reject. Reads run immediately, and the runner throws rather than proposing
+for a read-only collection.
+
+The write tools do not write. Each one validates the request, captures what undoing it would need
+(`previousTags`, the file's previous text, `existed`, the deleted file's text) and returns
+"proposed, nothing written"; the model is told to stop. `hooks/useArcanaChatSend.js` runs the
+function-tool loop (six rounds) over the streaming `chatCompletions` call and appends each proposal to
+the assistant text as a `[[ARCANA_ACTION:<base64>]]` marker, exactly as the Meta chat appends an
+action marker — the **app** writes it, so it costs no tokens and cannot be spelled differently by a
+model. `MessageAssistant` parses it only when the thread id starts with `arcana-chat:` (so a marker
+in an ordinary chat does nothing), `MarkdownRenderer` strips it from the transcript, and the raw text
+in `sessionStorage` keeps it, which is how a stored card can still be reverted after a reload.
+**A marker names its collection by the reference (`owner/name`), never by the display segment** — the
+thread id carries the same reference, which is what `getArcanaActionProposals` compares, and a
+proposal that named the display segment (`name`, `owner__name`) was silently filtered out, so the
+card never appeared. `arcanaActionApply` resolves the display segment through
+`arcanasProvider().listCollections()` before touching the provider (whose calls and paths take it) and
+announces the reference, which is what `ArcanaManager` compares with its own `collection.collection`.
+`components/Conversation/MessageAssistant/ArcanaActionCard.jsx` renders the card through the shared
+`ApprovalCard` chrome (§4.16's `MetaActionCard` uses the same component), lists one row per proposal
+and records `meta.actionDecision` (`accepted` / `rejected`).
+
+`utils/arcanaActions.js` is pure: the marker, validation (`normalizeArcanaAction`), dedupe,
+`arcanaActionReversible` (derived, so a crafted payload cannot claim a destructive change is
+undoable) and the row text. `utils/arcanaActionApply.js` performs the writes and is dynamically
+imported on the first Accept/Revert click, so the chat shell does not carry the saia-rag provider or
+the MCP SDK; it is the only place the chat writes to a collection. Accept applies every action and
+the card then offers Revert for what captured enough state: tags go back to `previousTags`, an
+overwritten plain text file goes back to its text, a new file is removed, and a restored deletion is
+re-written. Indexing is never revertible, and neither is anything whose original bytes were not
+readable (a converted document's indexed Markdown is not its upload, and the restore text is capped).
+A failed item does not stop the batch, the successful ones stay applied, and Accept can be retried
+because a repeated apply is idempotent. This is separate from the six read-only chat tools of §4.36,
+which read a normal chat's `arcana_shares` list.
+
+**A quoted passage becomes a source card, and the card opens the page.** `utils/arcanaChat.js#retrieve_document`
+(and the same tool in `agent/arcanaChatTools.ts`) reads the cited page plus the next one and records
+`{collection, filename, page?, pages, excerpt}`. The app appends it as an `[[ARCANA_DOCUMENT:<base64>]]`
+marker — `utils/arcanaDocuments.ts` builds, validates and strips it, and the marker names the
+**reference** (`owner/name`), never the display segment. `hooks/useArcanaChatSend.js` composes it into
+the assistant text and strips both marker kinds from the history it sends back;
+`MessageAssistant` parses it only for an `arcana-chat:` thread, and for a normal chat only when the
+marker's collection is in `arcanaSharesFromSettings(settings)`. `ArcanaDocumentCard`
+(`data-guide="arcana-documents"`) lists the documents without printing their text: the row's
+Markdown icon opens the cited pages as Markdown in the docked preview (from the excerpt already in
+the marker, so no request), and the link on its right names the original's type (`PDF`, `DOCX`, …)
+and on click dynamically imports
+`utils/arcanaDocumentPreview.js`, which reads the **original** bytes through `readOriginalFile`
+(not the indexed Markdown) and opens `FilePreviewContext` at the page. A text-like file opens as
+`text`; anything else is an object URL released with `release`, and `FilePreviewContent` appends
+`#page=N` to a PDF's URL. `ArcanaPage` mounts `ChatFilePreviewPanel`, which accepts that pre-read
+`entry`/`url`/`text` as well as a stored chat file id, so the same panel shows both.
+
+**A file's Markdown is editable in the panel, and a save reindexes in place.** `ArcanaManager`
+shows Edit (`data-guide="arcana-edit-markdown"`) next to Download when `collection.can_write`, the
+row has `markdown` or an `isTextFileName()` name, and the service offers
+`update_indexed_text` (`provider.supportsIndexedTextEdit()`). It reads through
+`provider.downloadFile` — the indexed Markdown for a converted document, the stored text otherwise —
+and `ArcanaMarkdownEditor` takes the panel over until it is closed. Saving calls
+`provider.rewriteIndexedText`, which runs `saia-rag`'s `update_indexed_text` tool inside the
+collection's write lock: the service replaces the text the file's chunks point into, removes the old
+chunks from every vector index, re-splits and re-embeds, and keeps the stored original bytes. A
+converted PDF or Word file therefore stays in the collection byte for byte, and editing its Markdown
+never turns it into a `.md` file. A plain text upload is its own text, so its bytes are overwritten
+under the same name and the row's separate `text` column is cleared. Tags and the file row survive.
+The call is synchronous — the returned status is final — so the manager needs no polling: a
+`Failed: …` status is reported with the reason and shown on the refreshed row, and an exception
+(permission, empty text, unreachable service) keeps the editor open with the draft. The editor is
+hidden entirely on a service without the tool, because saving there would have to remove the
+original. The tool is bounded by `REWRITE_TEXT_TIMEOUT_MS` (5 min), since re-embedding happens
+inside the call.
+
+**A document the converter cannot read fails with a reason, not silently.** Uploads accept any
+file. `_indexable_text` indexes UTF-8 directly and sends every other format to docling;
+`docling/utils.py#FormatToExtensions` covers PDF, Word (`.docx`/`.dotx`/`.docm`/`.dotm`), PowerPoint,
+Excel, HTML/XHTML, Markdown, AsciiDoc and images (jpg/jpeg/png/tif/tiff/bmp/gif/webp).
+`mime_from_extension` resolves every one of those names as well, so a file whose magic bytes do not
+identify it is still converted. Anything else is marked `Failed: no converter for .<ext> files;
+docling converts …`, which the Arcanas row and the failure toast show verbatim.
+
 ## 5. Conventions
 
 - **Gradual TypeScript.** `.jsx` and `.tsx` coexist. `front/tsconfig.json` is `strict: false`,
@@ -2744,7 +3357,12 @@ repository does not contain their source.
   `BaseModal.jsx`; that is the pattern every existing modal in the repo follows. `BaseModal` ignores
   its overlay/Escape dismissal for 300 ms after opening, because the second click of the double click
   that opened a dialog lands on the newly mounted overlay and would close it again. The close button
-  and footer buttons call `onClose` directly and close at once.
+  and footer buttons call `onClose` directly and close at once. The context's default value is a
+  no-op fallback, not `undefined`: a Fast Refresh of `ModalContext.jsx` replaces the context object
+  while the mounted provider still supplies the previous one, and the next render reads that default,
+  so `useContext` returned `undefined` and every `const { openModal } = useModal()` threw. The
+  fallback never runs a `confirmAction` callback, because the real one only runs it after the user
+  agreed.
 - **Upstream calls** each get their own file in `apis/`. Components, hooks and modals import them
   directly — there is no enforced layer between them.
 - **Redux persistence storage:** import `redux-persist/es/storage`, not

@@ -11,7 +11,7 @@ import {
 import { acceptBrandConsent } from "../../Redux/reducers/interfaceSettingsSlice";
 
 /**
- * Profile → Consents. Only rendered for a brand that declares a `consentGate`;
+ * Privacy → Consents. Only rendered for a brand that declares a `consentGate`;
  * the purpose switches write a new acceptance record immediately, keeping the
  * gate's version and the original acceptance date.
  */

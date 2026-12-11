@@ -1,4 +1,3 @@
-import { useState } from "react";
 import { Link } from "react-router";
 import { useTranslation } from "react-i18next";
 import { Debug } from "@carbon/icons-react";
@@ -68,19 +67,18 @@ function FooterLinkItem({ url, label }: { url: string; label: string }) {
   if (isInternalUrl(url)) {
     return (
       <Link to={url}>
-        <p className="text-center text-info hover:underline">{label}</p>
+        <p className="whitespace-nowrap text-center text-info hover:underline">{label}</p>
       </Link>
     );
   }
   return (
     <a href={url} target="_blank" rel="noopener noreferrer">
-      <p className="text-center text-info hover:underline">{label}</p>
+      <p className="whitespace-nowrap text-center text-info hover:underline">{label}</p>
     </a>
   );
 }
 
 export default function CollapsibleFooter({ className }: { className?: string }) {
-  const [open, setOpen] = useState(false);
   const { t, i18n } = useTranslation();
   const { brand } = useBrand();
   const { openModal } = useModal();
@@ -101,21 +99,17 @@ export default function CollapsibleFooter({ className }: { className?: string })
   const showIso = brand?.footer?.isoCertified !== false;
 
   return (
-    <footer className={`bg-base-100 rounded-xl text-xs md:text-sm ${className}`}>
-      {/* Header / handle: always visible */}
-      <div className="flex justify-between">
-        
-        <div className=" h-[3vh] top-0 flex items-center justify-center gap-3 truncate overflow-hidden">
-          <button
-          type="button"
-          aria-expanded={open}
-          aria-controls="footer-content"
-          onClick={() => {}}
-          className="w-full h-[3vh] flex items-center justify-center gap-2 rounded-t-xl"
-        >
-        </button>
+    <footer
+      className={`rounded-lg bg-base-100 px-1 pb-1 text-[10px] md:rounded-xl md:px-0 md:pb-0 md:text-sm ${className}`}
+    >
+      <div className="flex flex-col gap-0.5 md:flex-row md:flex-wrap md:items-center md:justify-between md:gap-0">
+        {/* A label never breaks across lines; the row grows or wraps between links,
+            because the old fixed 3vh height clipped a wrapped label. */}
+        {/* Desktop keeps the 12 px inset the old footer got from its leading
+            spacer; a phone row keeps its small 4 px margin. */}
+        <div className="flex min-w-0 flex-wrap items-center justify-center gap-x-3 gap-y-0.5 px-1 py-1 md:min-h-[3vh] md:gap-3 md:px-3 md:py-0">
           {/* Version Display - Desktop and Tablet */}
-          <div className="hidden md:block flex flex-col md:flex-row justify-center items-center gap-4 text-base-content w-full md:p-0 py-2">
+          <div className="hidden w-full flex-col items-center justify-center gap-4 text-base-content md:flex md:w-auto md:flex-row md:p-0">
             <VersionDisplay />
           </div>
           {helpUrl && (
@@ -126,15 +120,15 @@ export default function CollapsibleFooter({ className }: { className?: string })
           ))}
         </div>
 
-        {/* Right section */}
-        <div className="interface-toggles h-[3vh] top-0 flex items-center pr-3 gap-2"> 
+        {/* Right section: its own row on a phone, a compact strip on desktop. */}
+        <div className="interface-toggles flex items-center justify-center gap-1.5 border-t border-base-300/60 px-2 py-1 md:h-[3vh] md:justify-end md:gap-2 md:border-0 md:py-0 md:pr-3">
           {showIso ? (
-            <p className="hidden md:block text-center w-full flex flex-grow whitespace-nowrap overflow-visible text-base-content">
+            <p className="hidden whitespace-nowrap text-center text-base-content md:block">
               {t("footer.iso_certified")}
             </p>
           ) : null}
-          <ThemeToggle />
           <InstallAppButton />
+          <ThemeToggle />
           {isFeedbackReportEnabled() && (
             <button
               type="button"
@@ -150,7 +144,6 @@ export default function CollapsibleFooter({ className }: { className?: string })
           )}
           <LanguageSelector />
         </div>
-
       </div>
     </footer>
   );

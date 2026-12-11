@@ -1,4 +1,4 @@
-import { fetchPersona } from "./personaCatalog";
+import { fetchPersona, loadPersonaCatalog } from "./personaCatalog";
 import {
   buildCourseStats,
   parseQuizDocument,
@@ -54,6 +54,29 @@ export function courseIdFromPath(path) {
   return name.replace(/\.json$/i, "");
 }
 
+/**
+ * Every course in the persona library, deduplicated by the course id the
+ * persona's `course` block names. This is what the sidebar's subscribe dialog
+ * lists; a course is opened through `/course/<id>` like a persona-link course.
+ *
+ * @param {{force?: boolean}} [options]
+ */
+export async function listCourses({ force = false } = {}) {
+  const personas = await loadPersonaCatalog({ force });
+  const byId = new Map();
+  for (const persona of personas) {
+    const id = text(persona?.course?.id);
+    if (!id || byId.has(id)) continue;
+    byId.set(id, {
+      id,
+      path: String(persona.path || ""),
+      title: text(persona.course.title) || text(persona.title) || id,
+      description: text(persona.description),
+    });
+  }
+  return [...byId.values()].sort((a, b) => a.title.localeCompare(b.title));
+}
+
 function text(value) {
   return String(value ?? "").trim();
 }
@@ -63,8 +86,15 @@ function withTrailingSlash(url) {
 }
 
 function resolveBaseUrl(personaUrl, baseUrl) {
+  // A deployment that serves its persona library from a directory (see
+  // `personaCatalog.js#isLocalPersonaSource`) addresses personas through a
+  // root-relative path such as `/persona-source/courses/x.json`. That path is
+  // not a valid URL base on its own, so the page resolves it first.
+  const personaBase = new URL(text(personaUrl), document.baseURI);
   const raw = text(baseUrl);
-  const resolved = raw ? new URL(raw, personaUrl).href : new URL("./", personaUrl).href;
+  const resolved = raw
+    ? new URL(raw, personaBase).href
+    : new URL("./", personaBase).href;
   return withTrailingSlash(resolved);
 }
 

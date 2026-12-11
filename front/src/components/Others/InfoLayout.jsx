@@ -26,6 +26,8 @@ export default function InfoLayout({
   content,
   children,
   maxWidthClass = "max-w-3xl",
+  showBack = true,
+  showBrand = true,
 }) {
   const { i18n, t } = useTranslation();
   const navigate = useNavigate();
@@ -46,18 +48,26 @@ export default function InfoLayout({
   return (
     <div className="h-full w-full overflow-y-auto bg-base-100 text-base-content">
       <article className={`mx-auto flex w-full ${maxWidthClass} flex-col gap-4 px-4 py-6`}>
-        <div className="flex items-center justify-between gap-3">
-          <BrandLogo variant="small" className="h-8 w-auto" />
-          <button
-            type="button"
-            onClick={back}
-            className="btn btn-ghost btn-sm gap-1"
-            data-guide="info-back"
-          >
-            <ArrowLeft size={16} />
-            {t("info.back_to_chat")}
-          </button>
-        </div>
+        {(showBack || showBrand) && (
+          <div className="flex items-center justify-between gap-3">
+            {showBrand ? (
+              <BrandLogo variant="small" className="h-8 w-auto" />
+            ) : (
+              <span />
+            )}
+            {showBack && (
+              <button
+                type="button"
+                onClick={back}
+                className="btn btn-ghost btn-sm gap-1"
+                data-guide="info-back"
+              >
+                <ArrowLeft size={16} />
+                {t("info.back_to_chat")}
+              </button>
+            )}
+          </div>
+        )}
         <h1 className="text-2xl font-bold" tabIndex={-1}>
           {title}
         </h1>

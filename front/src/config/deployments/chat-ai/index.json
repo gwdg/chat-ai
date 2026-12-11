@@ -6,7 +6,8 @@
     "mcp_servers": true,
     "e2ee": true,
     "tutorials": true,
-    "import_git": true
+    "import_git": true,
+    "data_classification": true
   },
   "brands": {
     "default": "chat-ai",

@@ -49,6 +49,7 @@ import {
 } from "../../workspace/download";
 import { WorkspaceError } from "../../workspace/providers/types";
 import { readAll, streamOf } from "../../workspace/bytes";
+import { formatBytes } from "../../utils/formatBytes";
 import { isTypstFileName } from "../../utils/typstFiles";
 import { runTransfer } from "../../workspace/transfer";
 import { planTransfer } from "../../workspace/transferPlanner";
@@ -72,6 +73,7 @@ import {
   createWorkspaceRootProvider,
   emptyStream,
 } from "../../workspace/workspaceRoot";
+import { ConversationStorageProvider } from "../../workspace/providers/conversation";
 import WorkspaceGitButton from "./WorkspaceGitButton";
 
 const errorMessage = (error) =>
@@ -92,6 +94,7 @@ const WORKSPACE_DRAG_TYPE = "application/x-chat-ai-workspace";
 // The open folder's own background is the workspace root. A folder row has a key of
 // its own, so the two never highlight at the same time.
 const ROOT_DROP_KEY = "__workspace_root__";
+const TRASH_DROP_KEY = "__workspace_trash__";
 
 // The Files tab is unmounted while another tab is showing, and with it every row's open
 // state. Which folders are unfolded belongs to the workspace, not to the mount, so it is
@@ -142,6 +145,7 @@ function StorageRow({ node, depth, api }) {
   const mark = isDir ? null : api.markFor?.(node);
   const draft = isDir ? false : (api.hasDraft?.(node) ?? false);
   const draggable = api.canDrag?.(node) ?? false;
+  const deletable = api.canDeleteRow?.(node) ?? false;
   const isDropTarget = api.isDropTarget?.(node) ?? false;
 
   // A shift-click can extend the selection across rows that were never clicked, so
@@ -253,7 +257,11 @@ function StorageRow({ node, depth, api }) {
         onDragLeave={
           isDir ? (event) => api.onDragLeaveNode?.(node, event) : undefined
         }
-        onDrop={isDir ? (event) => api.onDropNode?.(node, event) : undefined}
+        onDrop={
+          isDir
+            ? (event) => api.onDropNode?.(node, event, reload)
+            : undefined
+        }
         className={`group flex items-center gap-1 rounded pr-1 text-[11px] ${
           isSelected ? "bg-accent/10" : "hover:bg-base-200/70"
         } ${
@@ -311,29 +319,58 @@ function StorageRow({ node, depth, api }) {
           <span className="min-w-0 flex-1 truncate text-base-content">
             {label}
           </span>
-          {readOnly && (
-            <span
-              className="shrink-0 text-warning"
-              title={t("workspace.mount_read_only")}
-              aria-label={t("workspace.mount_read_only")}
-            >
-              <Locked size={11} />
-            </span>
-          )}
-          {/* The pill always ends the row and keeps one width, so every
-              location lines up no matter how long its label is. */}
-          {badge && (
-            <span className="inline-flex w-14 shrink-0 items-center justify-center rounded-full border border-base-300 px-1.5 py-px text-[9px] font-medium tracking-wide text-base-content/55">
-              {badge}
-            </span>
-          )}
         </button>
+        {/* Not every provider reports a size (an agent's remote listing can omit
+            it), so the column only appears when there is a number to show. */}
+        {!isDir && typeof node.entry.size === "number" && (
+          <span
+            className="w-14 shrink-0 text-right text-[10px] tabular-nums text-base-content/40"
+            title={
+              node.entry.size > 1024
+                ? `${node.entry.size} B`
+                : undefined
+            }
+          >
+            {formatBytes(node.entry.size)}
+          </span>
+        )}
+        {deletable && (
+          <button
+            type="button"
+            data-guide="workspace-row-delete"
+            title={t("common.delete")}
+            aria-label={t("common.delete")}
+            onClick={(event) => {
+              event.stopPropagation();
+              api.deleteRow?.(node);
+            }}
+            className="flex h-4 w-4 shrink-0 items-center justify-center rounded text-base-content/35 hover:bg-error/10 hover:text-error"
+          >
+            <TrashCan size={12} />
+          </button>
+        )}
+        {readOnly && (
+          <span
+            className="shrink-0 text-warning"
+            title={t("workspace.mount_read_only")}
+            aria-label={t("workspace.mount_read_only")}
+          >
+            <Locked size={11} />
+          </span>
+        )}
+        {/* The pill always ends the row and keeps one width, so every
+            location lines up no matter how long its label is. */}
+        {badge && (
+          <span className="inline-flex w-14 shrink-0 items-center justify-center rounded-full border border-base-300 px-1.5 py-px text-[9px] font-medium tracking-wide text-base-content/55">
+            {badge}
+          </span>
+        )}
       </div>
       {isDir && open && (
         <div
           onDragOver={(event) => api.onDragOverNode?.(node, event)}
           onDragLeave={(event) => api.onDragLeaveNode?.(node, event)}
-          onDrop={(event) => api.onDropNode?.(node, event)}
+          onDrop={(event) => api.onDropNode?.(node, event, reload)}
         >
           {loading && (
             <div
@@ -379,6 +416,8 @@ function StorageRow({ node, depth, api }) {
 
 export default function WorkspaceStorageTree({
   workspaceId,
+  // A chat without a workspace browses its own OPFS tree through this same tree.
+  conversationId,
   className = "",
   showTitle = true,
   onPreview,
@@ -386,16 +425,26 @@ export default function WorkspaceStorageTree({
   onCreateEntry,
 }) {
   const { t } = useTranslation();
-  const { openModal } = useModal();
+  const { openModal, confirmAction } = useModal();
+  // Workspace hooks take an id, so a chat tree gets their empty results.
   const sources = useWorkspaceSources(workspaceId ?? undefined);
   const mounts = useWorkspaceMounts(workspaceId ?? undefined);
   useWorkspaceChats(workspaceId ?? undefined);
   const conversations = useConversationList() || [];
   const { providers } = useWorkspaceProviders(sources);
-  const rootProvider = useMemo(
-    () => (workspaceId ? createWorkspaceRootProvider(workspaceId) : null),
-    [workspaceId],
-  );
+  // Key session state (open folders, drafts, change events) by the storage this
+  // tree shows: a workspace id, or the conversation id for a chat's own tree.
+  const storageId = workspaceId ?? conversationId;
+  const rootProvider = useMemo(() => {
+    if (workspaceId) return createWorkspaceRootProvider(workspaceId);
+    if (conversationId) {
+      return new ConversationStorageProvider(
+        `chat-storage:${conversationId}`,
+        conversationId,
+      );
+    }
+    return null;
+  }, [workspaceId, conversationId]);
   const uploadInputRef = useRef(null);
 
   const [rootEntries, setRootEntries] = useState(null);
@@ -404,6 +453,9 @@ export default function WorkspaceStorageTree({
   const [rootRevision, setRootRevision] = useState(0);
   const [actionError, setActionError] = useState("");
   const [uploading, setUploading] = useState(false);
+  // The file being written right now: named before the first byte moves, and
+  // with a percentage once its provider reports accepted bytes.
+  const [uploadPart, setUploadPart] = useState(null);
   // A file manager selects more than one row: a shift-click picks a range, Ctrl
   // or Cmd toggles single rows. `selection` holds one entry per selected row —
   // everything a button needs about it — and `selected` is the single-row read
@@ -542,7 +594,7 @@ export default function WorkspaceStorageTree({
     setRootEntries(null);
     setSelection([]);
     anchorKeyRef.current = null;
-  }, [workspaceId]);
+  }, [storageId]);
 
   useEffect(() => {
     void loadRoot();
@@ -551,11 +603,11 @@ export default function WorkspaceStorageTree({
   // The agent's own writes are announced by the workspace VFS: the tree follows
   // them, coalescing a burst of files into one re-list.
   useEffect(() => {
-    if (!workspaceId || typeof window === "undefined") return undefined;
+    if (!storageId || typeof window === "undefined") return undefined;
     let timer = null;
     const onChange = (event) => {
       const changedId = event?.detail?.workspaceId;
-      if (!changedId || changedId !== workspaceId) return;
+      if (!changedId || changedId !== storageId) return;
       markFile(event.detail.path, event.detail.kind);
       if (timer !== null) return;
       timer = window.setTimeout(() => {
@@ -568,7 +620,7 @@ export default function WorkspaceStorageTree({
       window.removeEventListener(WORKSPACE_FILES_CHANGED_EVENT, onChange);
       if (timer !== null) window.clearTimeout(timer);
     };
-  }, [workspaceId, markFile]);
+  }, [storageId, markFile]);
 
   const rootTarget = useCallback(
     () => ({
@@ -598,13 +650,12 @@ export default function WorkspaceStorageTree({
       switch (source?.kind) {
         case "local":
           return t("workspace.storage_badge_device");
-        case "arcana":
-        case "arcana-filesystem":
-          return t("workspace.storage_badge_arcana");
         case "mcp":
           return t("workspace.storage_badge_mcp");
         case "saia-fs":
           return t("workspace.storage_badge_saia");
+        case "saia-rag":
+          return t("workspace.storage_badge_rag");
         case "agent":
           return t("workspace.storage_badge_agent");
         default:
@@ -670,7 +721,7 @@ export default function WorkspaceStorageTree({
     // builds it lazily may not, so the row's own ids are the fallback.
     const sourceId =
       provider?.sourceId ?? node.entry?.sourceId ?? node.entry?.mount?.sourceId;
-    return editorDraftKey(workspaceId, sourceId, providerPathForNode(node));
+    return editorDraftKey(storageId, sourceId, providerPathForNode(node));
   };
 
   const entryForNode = (node) => ({
@@ -701,6 +752,49 @@ export default function WorkspaceStorageTree({
     ? { provider: rootProvider, dir: "/", displayDir: "/" }
     : null;
 
+  // --- drag and drop: files from the computer -------------------------------
+  // A drag that carries `Files` comes from the OS, not from this tree, and is
+  // an upload: it lands in the folder it is dropped on (or the workspace root)
+  // and needs a provider that can write, exactly like the toolbar's Add file.
+  const isFileDrag = (event) => {
+    const types = event.dataTransfer?.types;
+    return types ? Array.from(types).includes("Files") : false;
+  };
+  const droppedFiles = (event) =>
+    Array.from(event.dataTransfer?.files ?? []);
+
+  const uploadDestination = (node, reload) => {
+    if (!node) {
+      if (rootProvider?.capabilities?.write !== true) return null;
+      return {
+        provider: rootProvider,
+        dir: "/",
+        displayDir: "/",
+        reload: loadRoot,
+      };
+    }
+    const drop = dropTargetForNode(node);
+    if (!drop || drop.provider.capabilities?.write !== true) return null;
+    return {
+      provider: drop.provider,
+      dir: drop.dir,
+      displayDir: drop.displayDir,
+      // The row knows how to re-list itself; the revision bump behind it keeps
+      // the root and every other open folder in step.
+      reload: async () => {
+        await reload?.();
+        bumpRevision();
+      },
+    };
+  };
+
+  const acceptFileDrag = (destination, event, key) => {
+    if (!destination) return;
+    event.preventDefault();
+    if (event.dataTransfer) event.dataTransfer.dropEffect = "copy";
+    setDropKey(key);
+  };
+
   const isNoopDrop = (from, entry, target) =>
     from.sourceId === target.provider.sourceId &&
     joinPath(target.dir, entry.name) === normalizePath(entry.path);
@@ -710,11 +804,15 @@ export default function WorkspaceStorageTree({
     entry.kind === "dir" && isWithinPath(target.dir, entry.path);
 
   const canDragNode = (node) => {
-    if (!workspaceId || transferring || !node?.entry) return false;
+    if (!storageId || transferring || !node?.entry) return false;
     if (node.entry.mount) return false;
     // Only an entry of a real provider moves: mounts, `/chats` and the parents of a
     // nested mount belong to no folder that could give them up.
     if (!node.context && node.entry.local !== true) return false;
+    const provider = providerForNode(node);
+    // A drag always moves (transferPlanner.ts), so a provider without a move of
+    // its own — saia-rag removes nothing — must not offer the row for dragging.
+    if (provider?.capabilities?.move !== true) return false;
     return !readOnlyFor(node);
   };
 
@@ -740,6 +838,7 @@ export default function WorkspaceStorageTree({
     if (selectedForDrag.length > 1) {
       return selectedForDrag.map((item) => ({
         provider: item.provider,
+        displayPath: item.displayPath,
         entry: {
           sourceId: item.provider.sourceId,
           path: item.sourcePath,
@@ -751,7 +850,9 @@ export default function WorkspaceStorageTree({
       }));
     }
     const provider = providerForNode(node);
-    return provider ? [{ provider, entry: entryForNode(node) }] : [];
+    return provider
+      ? [{ provider, entry: entryForNode(node), displayPath: node.displayPath }]
+      : [];
   };
 
   const performMove = async (draggedItems, target) => {
@@ -759,7 +860,7 @@ export default function WorkspaceStorageTree({
     const items = (draggedItems ?? []).filter(
       (item) => item?.provider && item?.entry,
     );
-    if (!workspaceId || !to || items.length === 0) return;
+    if (!storageId || !to || items.length === 0) return;
     // A row dropped on the folder it already lives in has nowhere to go.
     const movable = items.filter(
       (item) => !isNoopDrop(item.provider, item.entry, target),
@@ -830,7 +931,7 @@ export default function WorkspaceStorageTree({
             const targetPath = joinPath(target.dir, item.entry.name);
             try {
               await runTransfer({
-                workspaceId,
+                workspaceId: storageId,
                 from: item.provider,
                 to,
                 entry: item.entry,
@@ -842,7 +943,7 @@ export default function WorkspaceStorageTree({
               movedKeys.add(`${item.provider.sourceId}:${item.entry.path}`);
               // The same change feed the agent's writes use: every open folder
               // re-lists and the moved row is marked as new where it landed.
-              notifyWorkspaceFilesChanged(workspaceId, {
+              notifyWorkspaceFilesChanged(storageId, {
                 path: joinPath(target.displayDir, item.entry.name),
                 kind: "create",
               });
@@ -920,6 +1021,18 @@ export default function WorkspaceStorageTree({
     );
 
   const dragOverNode = (node, event) => {
+    if (isFileDrag(event)) {
+      // A file row is not a folder to put a file into, so the drop falls through
+      // to the list behind it (the workspace root). A folder that cannot take
+      // files blocks it instead: silently redirecting the drop to the root would
+      // put the file somewhere the user did not aim at.
+      if (node?.entry?.kind !== "dir") return;
+      const destination = uploadDestination(node);
+      event.stopPropagation();
+      if (!destination) return;
+      acceptFileDrag(destination, event, nodeKey(node));
+      return;
+    }
     if (!dragging) return;
     const target = dropTargetForNode(node);
     if (!target) return;
@@ -944,7 +1057,18 @@ export default function WorkspaceStorageTree({
     setDropKey((current) => (current === nodeKey(node) ? null : current));
   };
 
-  const dropOnNode = (node, event) => {
+  const dropOnNode = (node, event, reload) => {
+    if (isFileDrag(event)) {
+      if (node?.entry?.kind !== "dir") return;
+      event.preventDefault();
+      event.stopPropagation();
+      setDropKey(null);
+      const files = droppedFiles(event);
+      if (files.length > 0) {
+        void runUpload(uploadDestination(node, reload), files);
+      }
+      return;
+    }
     event.preventDefault();
     event.stopPropagation();
     const target = dropTargetForNode(node);
@@ -953,6 +1077,12 @@ export default function WorkspaceStorageTree({
   };
 
   const dragOverRoot = (event) => {
+    if (isFileDrag(event)) {
+      const destination = uploadDestination(null);
+      if (!destination) return;
+      acceptFileDrag(destination, event, ROOT_DROP_KEY);
+      return;
+    }
     if (!dragging || !rootDropTarget) return;
     const accepts = dragging.items.some(
       (item) => !isNoopDrop(item.provider, item.entry, rootDropTarget),
@@ -969,9 +1099,59 @@ export default function WorkspaceStorageTree({
   };
 
   const dropOnRoot = (event) => {
+    if (isFileDrag(event)) {
+      event.preventDefault();
+      setDropKey(null);
+      const files = droppedFiles(event);
+      if (files.length > 0) void runUpload(uploadDestination(null), files);
+      return;
+    }
     if (!dragging) return;
     event.preventDefault();
     dropDragged(rootDropTarget);
+  };
+
+  // The trash accepts rows that can actually be removed. Moving a row there is
+  // a delete, so it goes through the same confirmation as the Delete button and
+  // the drag never copies or renames anything.
+  const trashItemsFor = (items) =>
+    (items ?? [])
+      .filter(
+        (item) =>
+          item?.provider?.capabilities?.delete === true && item?.entry,
+      )
+      .map((item) => ({
+        provider: item.provider,
+        sourcePath: item.entry.path,
+        displayPath: item.displayPath ?? item.entry.path,
+        name: item.entry.name,
+        kind: item.entry.kind === "dir" ? "dir" : "file",
+        deletable: true,
+      }));
+
+  const dragOverTrash = (event) => {
+    // Files from the computer are an upload, not a row being thrown away.
+    if (isFileDrag(event) || !dragging) return;
+    if (trashItemsFor(dragging.items).length === 0) return;
+    event.preventDefault();
+    event.stopPropagation();
+    if (event.dataTransfer) event.dataTransfer.dropEffect = "move";
+    setDropKey(TRASH_DROP_KEY);
+  };
+
+  const dragLeaveTrash = (event) => {
+    if (event?.currentTarget?.contains?.(event.relatedTarget)) return;
+    setDropKey((current) => (current === TRASH_DROP_KEY ? null : current));
+  };
+
+  const dropOnTrash = (event) => {
+    if (isFileDrag(event) || !dragging) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const items = trashItemsFor(dragging.items);
+    setDragging(null);
+    setDropKey(null);
+    if (items.length > 0) deleteEntries(items);
   };
 
   // The root row is a drop target of its own: the list background below the rows
@@ -1221,7 +1401,7 @@ export default function WorkspaceStorageTree({
         setSelection([]);
         anchorKeyRef.current = null;
         // Re-list through the change feed, which also marks the new row.
-        notifyWorkspaceFilesChanged(workspaceId, {
+        notifyWorkspaceFilesChanged(storageId, {
           path: joinPath(folder, name),
           kind: "create",
         });
@@ -1293,15 +1473,15 @@ export default function WorkspaceStorageTree({
     if (failures.length) setActionError(failures.join(" · "));
   };
 
-  // Deleting is the one destructive action here, so it always asks first: the
-  // confirmation is the shared dialog, never a "don't show this again" switch.
+  // Deleting is destructive, so it asks first through the shared warning. The
+  // "don't show this again" choice is remembered in `warn_workspace_file_delete`.
   // A set is deleted one row after another, and the rows that failed stay
   // selected so a second attempt is one click.
-  const deleteSelection = () => {
-    const items = selection.filter((item) => item.deletable && item.provider);
+  const deleteEntries = (items, { alwaysAsk = false } = {}) => {
     if (items.length === 0) return;
     const multiple = items.length > 1;
-    openModal("confirmAction", {
+    const dialog = {
+      ...(alwaysAsk ? {} : { warningKey: "warn_workspace_file_delete" }),
       messageKey: multiple
         ? "workspace.delete_selection_confirm"
         : items[0].kind === "dir"
@@ -1312,8 +1492,9 @@ export default function WorkspaceStorageTree({
         : { name: items[0].name },
       confirmKey: "common.delete",
       danger: true,
-      showDontShowAgain: false,
-      onConfirm: () => {
+      ...(alwaysAsk ? { showDontShowAgain: false } : {}),
+    };
+    const run = () => {
         void (async () => {
           const failures = [];
           const failed = [];
@@ -1335,7 +1516,7 @@ export default function WorkspaceStorageTree({
                 targetGone = true;
               }
               // Re-list every open folder through the change feed, no mark.
-              notifyWorkspaceFilesChanged(workspaceId, {
+              notifyWorkspaceFilesChanged(storageId, {
                 path: item.displayPath,
                 kind: "remove",
               });
@@ -1349,8 +1530,35 @@ export default function WorkspaceStorageTree({
           if (targetGone) setTarget(rootTarget());
           setActionError(failures.join(" · "));
         })();
-      },
-    });
+    };
+    if (alwaysAsk) {
+      openModal("confirmAction", { ...dialog, onConfirm: run });
+    } else {
+      confirmAction(dialog, run);
+    }
+  };
+
+  const deleteSelection = () =>
+    deleteEntries(selection.filter((item) => item.deletable && item.provider));
+
+  // The row's own trash icon always asks, even when the bulk Delete warning was
+  // suppressed: it is a single, easy-to-hit action right beside the file name.
+  const deleteRow = (node) => {
+    const info = describeNode(node);
+    if (!info.deletable || !info.provider) return;
+    deleteEntries(
+      [
+        {
+          provider: info.provider,
+          sourcePath: info.sourcePath,
+          displayPath: info.displayPath,
+          name: info.name,
+          kind: info.kind,
+          deletable: info.deletable,
+        },
+      ],
+      { alwaysAsk: true },
+    );
   };
 
   const detachSelection = async () => {
@@ -1377,6 +1585,17 @@ export default function WorkspaceStorageTree({
     }
     return rootProvider;
   };
+
+  // The toolbar offers only what the folder it writes into can do. saia-rag has
+  // no folder tree and no delete of its own, so New folder and New file are
+  // simply absent there; Upload remains the one way in.
+  const targetCapabilities = useMemo(() => {
+    const provider =
+      target?.provider ??
+      (target?.mount ? providers.get(target.mount.sourceId) : null) ??
+      rootProvider;
+    return provider?.capabilities ?? {};
+  }, [target, providers, rootProvider]);
 
   // A file row asks the preview pane to show its content. The pane gets a
   // loading request at once, then the bytes (or a plain error).
@@ -1450,7 +1669,7 @@ export default function WorkspaceStorageTree({
               });
               // The tree re-lists and marks the row from this, and every other view
               // of the file follows the same event.
-              notifyWorkspaceFilesChanged(workspaceId, {
+              notifyWorkspaceFilesChanged(storageId, {
                 path: node.displayPath,
                 kind: "modify",
               });
@@ -1502,7 +1721,7 @@ export default function WorkspaceStorageTree({
                 size: data.byteLength,
                 overwrite: true,
               });
-              notifyWorkspaceFilesChanged(workspaceId, {
+              notifyWorkspaceFilesChanged(storageId, {
                 path: target,
                 kind: "create",
               });
@@ -1557,35 +1776,67 @@ export default function WorkspaceStorageTree({
         onPreview({ entry, error: errorMessage(reason), key: previewKey });
       }
     },
-    [onPreview, rootProvider, readOnlyFor, workspaceId, describeNode],
+    [onPreview, rootProvider, readOnlyFor, storageId, describeNode],
   );
 
   useEffect(() => {
     openFileRef.current = openFile;
   }, [openFile]);
 
-  const uploadFiles = async (event) => {
-    const files = Array.from(event.target.files || []);
-    event.target.value = "";
-    const provider = targetProvider();
-    if (!provider || files.length === 0) return;
+  // Both ways in — the Add file picker and files dropped from the computer —
+  // write through the same function, so progress, the conflict rule and the
+  // refresh behave identically.
+  const runUpload = async (destination, files) => {
+    if (!destination?.provider || files.length === 0 || uploading) return;
     setUploading(true);
     setActionError("");
+    // The first file is named before its bytes are read, so the pane moves on
+    // the click even when the provider reports no progress of its own.
+    if (files[0]) {
+      setUploadPart({ name: files[0].name, sent: 0, total: files[0].size });
+    }
+    const failed = new Set();
     try {
-      await provider.connect();
+      await destination.provider.connect();
       await uploadLocalFiles(
-        provider,
-        target.sourcePath,
+        destination.provider,
+        destination.dir,
         files,
-        (file, reason) => setActionError(`${file.name}: ${errorMessage(reason)}`),
+        (file, reason) => {
+          failed.add(file.name);
+          setActionError(`${file.name}: ${errorMessage(reason)}`);
+        },
+        {
+          onProgress: (file, sent, total) =>
+            setUploadPart({ name: file.name, sent, total }),
+        },
       );
-      for (const file of files) markFile(joinPath(target.path, file.name), "create");
-      await target.reload?.();
+      for (const file of files) {
+        if (failed.has(file.name)) continue;
+        markFile(joinPath(destination.displayDir, file.name), "create");
+      }
+      await destination.reload?.();
     } catch (reason) {
       setActionError(errorMessage(reason));
     } finally {
       setUploading(false);
+      setUploadPart(null);
     }
+  };
+
+  const uploadFiles = async (event) => {
+    const files = Array.from(event.target.files || []);
+    event.target.value = "";
+    if (files.length === 0) return;
+    await runUpload(
+      {
+        provider: targetProvider(),
+        dir: target.sourcePath,
+        displayDir: target.path,
+        reload: target.reload,
+      },
+      files,
+    );
   };
 
   const createEntry = (kind) => {
@@ -1624,9 +1875,9 @@ export default function WorkspaceStorageTree({
       const key = draftKeyForNode(node);
       return key ? hasEditorDraft(key) : false;
     },
-    isExpanded: (node) => expandedSet(workspaceId).has(nodeKey(node)),
+    isExpanded: (node) => expandedSet(storageId).has(nodeKey(node)),
     setExpanded: (node, value) => {
-      const set = expandedSet(workspaceId);
+      const set = expandedSet(storageId);
       if (value) set.add(nodeKey(node));
       else set.delete(nodeKey(node));
     },
@@ -1649,6 +1900,8 @@ export default function WorkspaceStorageTree({
     selectNode,
     openFile,
     isReadOnly: readOnlyFor,
+    canDeleteRow: (node) => describeNode(node).deletable,
+    deleteRow,
   };
 
   const showLoading = rootEntries === null;
@@ -1699,6 +1952,7 @@ export default function WorkspaceStorageTree({
             type="button"
             className="btn btn-ghost btn-xs"
             onClick={() => createEntry("dir")}
+            hidden={targetCapabilities.mkdir !== true}
           >
             <FolderAdd size={14} />
             {t("workspace.new_folder")}
@@ -1707,10 +1961,30 @@ export default function WorkspaceStorageTree({
             type="button"
             className="btn btn-ghost btn-xs"
             onClick={() => createEntry("file")}
+            hidden={
+              targetCapabilities.write !== true ||
+              targetCapabilities.delete !== true
+            }
           >
             <DocumentAdd size={14} />
             {t("workspace.new_file")}
           </button>
+          <div
+            data-guide="workspace-trash"
+            title={t("workspace.trash_hint")}
+            aria-label={t("workspace.trash")}
+            onDragOver={dragOverTrash}
+            onDragLeave={dragLeaveTrash}
+            onDrop={dropOnTrash}
+            className={`btn btn-ghost btn-xs shrink-0 gap-1 ${
+              dropKey === TRASH_DROP_KEY
+                ? "bg-error/10 text-error ring-1 ring-inset ring-error"
+                : "text-error"
+            }`}
+          >
+            <TrashCan size={14} />
+            <span className="truncate">{t("workspace.trash")}</span>
+          </div>
           <div className="ml-auto flex items-center gap-1">
             {selection.length > 1 && (
               <div className="flex shrink-0 items-center gap-0.5">
@@ -1814,11 +2088,30 @@ export default function WorkspaceStorageTree({
             {t("workspace.downloading")}
           </div>
         )}
+        {uploading && (
+          <div
+            data-guide="workspace-uploading"
+            className="truncate px-3 py-1 text-[10px] text-base-content/60"
+            title={uploadPart?.name}
+          >
+            {uploadPart
+              ? uploadPart.total > 0
+                ? t("workspace.uploading_progress", {
+                    name: uploadPart.name,
+                    percent: Math.min(
+                      100,
+                      Math.round((uploadPart.sent / uploadPart.total) * 100),
+                    ),
+                  })
+                : t("workspace.uploading_name", { name: uploadPart.name })
+              : t("workspace.uploading_files")}
+          </div>
+        )}
         <div
           ref={listRef}
           data-guide="workspace-files"
           className={`min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-1 py-1 ${
-            dragging && dropKey === ROOT_DROP_KEY
+            dropKey === ROOT_DROP_KEY
               ? "ring-1 ring-inset ring-primary"
               : ""
           }`}
@@ -1853,7 +2146,7 @@ export default function WorkspaceStorageTree({
               onDragLeave={rootRowDragLeave}
               onDrop={rootRowDrop}
               className={`flex cursor-pointer items-center gap-1 rounded px-1 text-[11px] ${
-                dragging && dropKey === ROOT_DROP_KEY
+                dropKey === ROOT_DROP_KEY
                   ? "bg-accent/15 ring-1 ring-inset ring-primary"
                   : "hover:bg-base-200/70"
               }`}
@@ -1887,6 +2180,11 @@ export default function WorkspaceStorageTree({
             <div className="flex flex-col items-center gap-2 px-3 py-6 text-center text-[11px] text-base-content/60">
               <Folder size={20} className="text-base-content/30" />
               <p>{t("workspace.root_empty_hint")}</p>
+              {rootProvider?.capabilities?.write === true && (
+                <p className="text-base-content/45">
+                  {t("workspace.drop_files_hint")}
+                </p>
+              )}
             </div>
           )}
         </div>

@@ -21,6 +21,11 @@ import i18n from "../i18n";
 import { activeMcpServers, connectMcpServers, McpUnavailableError, type McpServer, type McpToolPolicy, type McpTools } from "./mcp";
 import { beginMcpConfirmationSession } from "./mcpConfirmation";
 import { createTools } from "./tools";
+import { createArcanaChatTools } from "./arcanaChatTools";
+import { arcanaRefId, arcanaSharesFromSettings } from "../utils/arcanaShareLink";
+import type { ArcanaDocument } from "../utils/arcanaDocuments";
+import { stripArcanaDocumentMarkers } from "../utils/arcanaDocuments";
+import { isArcanasEnabled } from "../utils/modules";
 import { createConnectedAgentTools, type ConnectedAgentContext } from "./connectedAgentTools";
 import { createWorkspaceTools, type WorkspaceFileAccess, type WorkspaceToolContext } from "./workspaceTools";
 import { storageAccessEnabled, storageToolSettings, writeAccessEnabled } from "./storageAccess";
@@ -42,8 +47,16 @@ const NO_TOOLS_PROMPT = "You cannot call tools in this conversation. The text of
 
 const NO_BROWSER_STORAGE_PROMPT = "The user has turned off access to storage for this conversation, so you cannot read or write files and have no file tools. The text of attached text and document files is included in the message; attachments whose text could not be extracted are referenced by name only, so do not claim to have read those.";
 
-const ARCANA_TOOLS_PROMPT = "Arcana Tools is enabled. Use these tools to inspect Arcana collections, manage their files, check or start indexing, and manage sharing. Ask the user for explicit confirmation before deleting files or an index, changing sharing, or uploading and replacing files unless they already asked for that exact change.";
-
+const arcanaSharesPrompt = (
+  shares: { name: string; collection: string; description?: string }[],
+) =>
+  `This chat can read the Arcana collections ${shares
+    .map((share) =>
+      share.description
+        ? `"${arcanaRefId(share)}" (${share.collection}) — ${share.description}`
+        : `"${arcanaRefId(share)}" (${share.collection})`,
+    )
+    .join(", ")}. Call list_arcanas to see them with their descriptions and in-app links (arcana_details gives one collection's owner, description and link), then pass the wanted collection to search_arcana, list_arcana_documents, read_arcana_document or retrieve_document. When you quote a passage, or when the user asks you to link, show or download a file, call retrieve_document with the file and the page the search hit reported (p.N): it returns that page and the next one and shows the user a source card that opens the document at the page. To link the whole collection, write a Markdown link with the Link line that list_arcanas returned (the app routes /arcana/... itself). Base answers about a collection on those results, and say so when they contain nothing relevant.`;
 
 type ModelSpec = { id: string; name?: string; input?: string[] };
 
@@ -54,6 +67,8 @@ export interface TurnUpdate {
   text: string;
   /** Files the agent wrote, as UI content items. */
   files: { type: "file"; fileId: string }[];
+  /** Arcana pages this turn cited, for the source cards under the answer. */
+  documents: ArcanaDocument[];
 }
 
 export interface TurnResult extends TurnUpdate {
@@ -61,8 +76,11 @@ export interface TurnResult extends TurnUpdate {
   error?: string;
 }
 
-// External models are proxied to commercial APIs that refuse tool calls on this endpoint.
-export const isExternalModel = (model: ModelSpec) => (model?.name ?? "").toLowerCase().includes("external");
+// Models served through a commercial API that rejects parts of our sampling payload.
+// This is a property of the upstream API shape, not the `external` field of /models: that
+// field is the data-safety label (and bridge models are external there while keeping their
+// tools and sampling parameters). Name-based on purpose, exactly as before.
+const isCommercialApiModel = (model: ModelSpec) => (model?.name ?? "").toLowerCase().includes("external");
 
 function toModel(spec: ModelSpec): Model<"openai-completions"> {
   return {
@@ -232,7 +250,7 @@ async function toAgentMessages(
         out.push(...message.meta.agent);
         continue;
       }
-      const answer = stripThink(text);
+      const answer = stripThink(String(stripArcanaDocumentMarkers(text) ?? ""));
       if (!answer) continue;
       out.push({
         role: "assistant",
@@ -272,16 +290,18 @@ export async function runAgentTurn({
 }): Promise<TurnResult> {
   beginMcpConfirmationSession(conversationId);
   const spec: ModelSpec = typeof settings.model === "string" ? { id: settings.model } : settings.model;
-  const external = isExternalModel(spec);
+  const commercialApi = isCommercialApiModel(spec);
   const useTools = modelSupportsTools(spec);
   // Access storage is the master switch: with it off the model gets no data-access tools at all,
   // even when a local folder is mounted or the chat is attached to a workspace.
   const browserStorage = storageAccessEnabled(settings);
-  // `arcana_v2` and `remote_file_access` are the old names of this toggle.
-  const arcanaTools =
-    settings.tools?.arcana_tools === true ||
-    settings.tools?.arcana_v2 === true ||
-    settings.tools?.remote_file_access === true;
+  // The chat's Arcana collections; the tools are read-only and each call is
+  // limited to this list, so a prompt cannot point them at another collection.
+  // They are data access, so "Access storage" off means they are not offered.
+  const arcanaShares =
+    isArcanasEnabled() && useTools && browserStorage
+      ? arcanaSharesFromSettings(settings)
+      : [];
   const model = toModel(spec);
   const vision = model.input.includes("image");
 
@@ -289,6 +309,7 @@ export async function runAgentTurn({
   const attachedWorkspace = isFeatureEnabled("workspaces")
     ? await getChatWorkspaceBundle(conversationId).catch(() => null)
     : null;
+  let arcanaChatTools: ReturnType<typeof createArcanaChatTools> | null = null;
   try {
     // Writing is always on in the chat's own storage; an attached workspace has its own switch.
     const writeAccess =
@@ -355,7 +376,10 @@ export async function runAgentTurn({
     };
 
     const extra = { top_p: settings.top_p, ...reasoningParams(spec.id, settings) };
-    const gatewayFields = external || !agentGatewayTools() ? {} : gatewayRequestFields(settings);
+    // Gateway fields (the server-side `arcana` selector) are a deployment capability, not a
+    // model one: sending them for an external model is what makes the legacy gateway path
+    // reachable from a bridge model too. The model's own tools are decided by useTools.
+    const gatewayFields = agentGatewayTools() ? gatewayRequestFields(settings) : {};
     const onPayload = (payload: any) => {
       // Let the server pick the output limit, as the plain chat path does.
       delete payload.max_tokens;
@@ -366,7 +390,7 @@ export async function runAgentTurn({
         delete payload.tools;
         payload.messages = flattenToolHistory(payload.messages);
       }
-      if (external) {
+      if (commercialApi) {
         // reasoningParams also sets this for OpenAI models, which reject it; back/ never forwarded it.
         delete payload.chat_template_kwargs;
         // OpenAI's reasoning models only accept the default sampling parameters.
@@ -424,6 +448,18 @@ export async function runAgentTurn({
         })
       : [];
     tools.push(...workspaceToolList);
+    if (useTools && arcanaShares.length) {
+      arcanaChatTools = createArcanaChatTools(arcanaShares);
+      // The chat-scoped `list_arcanas` describes this chat's collections, which
+      // is what the read tools accept. Arcana Tools may register a tool of the
+      // same name; a duplicate name would break the request, so the chat's one
+      // wins and the legacy listing steps aside.
+      const chatNames = new Set(arcanaChatTools.tools.map((tool) => tool.name));
+      for (let index = tools.length - 1; index >= 0; index -= 1) {
+        if (chatNames.has(tools[index].name)) tools.splice(index, 1);
+      }
+      tools.push(...arcanaChatTools.tools);
+    }
     let connectedAgentContext: ConnectedAgentContext | null = null;
     if (useTools && browserStorage) {
       try {
@@ -503,7 +539,7 @@ export async function runAgentTurn({
               ? AGENT_PROMPT
               : NO_BROWSER_STORAGE_PROMPT
             : NO_TOOLS_PROMPT,
-          useTools && arcanaTools ? ARCANA_TOOLS_PROMPT : "",
+          arcanaShares.length ? arcanaSharesPrompt(arcanaShares) : "",
           workspaceContext?.workspaces.length
             ? `This chat is attached to the workspace(s) ${workspaceContext.workspaces
                 .map((workspace) => `${workspace.name} (${workspace.id})`)
@@ -546,7 +582,12 @@ export async function runAgentTurn({
     let streaming: AgentMessage | undefined;
     const snapshot = (): TurnUpdate => {
       const agentMessages = streaming ? [...done, streaming] : [...done];
-      return { agentMessages, text: agentText(agentMessages), files: written.items() };
+      return {
+        agentMessages,
+        text: agentText(agentMessages),
+        files: written.items(),
+        documents: arcanaChatTools?.getDocuments() ?? [],
+      };
     };
 
     // Arguments of each tool call, by id, to name the images its result carries after the path.
@@ -625,6 +666,7 @@ export async function runAgentTurn({
     }
     return { ...snapshot(), usage, error };
   } finally {
+    arcanaChatTools?.close();
     attachedWorkspace?.close();
   }
 }

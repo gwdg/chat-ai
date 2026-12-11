@@ -18,6 +18,8 @@ import { useModal } from "../../../modals/ModalContext";
 import MetaBox from "./MetaBox";
 import PersonaCard from "../../Others/PersonaCard";
 import MetaActionCard from "./MetaActionCard";
+import ArcanaActionCard from "./ArcanaActionCard";
+import ArcanaDocumentCard from "./ArcanaDocumentCard";
 import FeedbackButtons from "./FeedbackButtons";
 import ForkButton from "./ForkButton";
 import SpeakButton from "./SpeakButton";
@@ -28,6 +30,9 @@ import { getFeatureGuideMarker } from "../../../config/featureGuides";
 import { getUseCaseMarker } from "../../../config/useCases";
 import { getPersonaMarkers } from "../../../utils/personaCatalog";
 import { getMetaActionProposals } from "../../../utils/metaActions";
+import { getArcanaActionProposals } from "../../../utils/arcanaActions";
+import { getArcanaDocuments } from "../../../utils/arcanaDocuments";
+import { arcanaSharesFromSettings } from "../../../utils/arcanaShareLink";
 import {
   enrichedFeedbackMessagesFromConversation,
   feedbackTextOf,
@@ -42,6 +47,7 @@ import {
 import { useFeedbackTranscriptConsent } from "../../../hooks/useFeedbackTranscriptConsent";
 import { useToast } from "../../../hooks/useToast";
 import { stripThinking } from "../../../utils/thinking";
+import { isDataClassificationConfidential } from "../../../config/dataClassification";
 import { useBrand } from "../../../config/BrandProvider";
 import { localizeBrandValue, withBase } from "../../../config/brands";
 import { useTranslation } from "react-i18next";
@@ -115,6 +121,42 @@ export default React.memo(({ localState, setLocalState, message_index, modelsDat
   const metaActions = loading
     ? []
     : getMetaActionProposals(message?.content?.[0]?.text);
+  // The Arcana chat is not a conversation row; its id carries the collection.
+  // A marker in an ordinary chat therefore never reaches the approval card.
+  const arcanaCollection = String(localState?.id || "").startsWith(
+    "arcana-chat:",
+  )
+    ? localState.id.slice("arcana-chat:".length)
+    : null;
+  const arcanaActions =
+    arcanaCollection && !loading
+      ? getArcanaActionProposals(
+          message?.content?.[0]?.text,
+          arcanaCollection,
+        )
+      : [];
+  // Source cards belong to the chat's own collection list (the Arcana page) or
+  // to the normal chat's bindings. A marker naming any other collection is
+  // ignored, so a replayed answer cannot open a document this chat lacks.
+  const arcanaShareCollections = useMemo(
+    () =>
+      arcanaSharesFromSettings(localState?.settings).map(
+        (share) => share.collection,
+      ),
+    [localState?.settings],
+  );
+  const arcanaDocuments =
+    loading
+      ? []
+      : arcanaCollection
+        ? getArcanaDocuments(message?.content?.[0]?.text, arcanaCollection)
+        : arcanaShareCollections.length
+          ? getArcanaDocuments(
+              message?.content?.[0]?.text,
+              null,
+              arcanaShareCollections,
+            )
+          : [];
   const [renderMode, setRenderMode] = useState("Default");
   // Define render modes with better styling
   const renderModes = ["Default", "Markdown", "Plaintext"];
@@ -123,13 +165,18 @@ export default React.memo(({ localState, setLocalState, message_index, modelsDat
   const { forkConversation } = useForkConversation(localState);
   const { confirmAction } = useModal();
   const feedbackEnabled = useSelector(selectFeedbackEnabled);
-  const feedbackModule = feedbackEnabled && isChatFeedbackEnabled();
+  // saia-feedback receives the answer (and optionally the transcript) outside
+  // the chat, so a confidential chat never offers it.
+  const confidential = isDataClassificationConfidential(localState);
+  const feedbackModule =
+    feedbackEnabled && isChatFeedbackEnabled() && !confidential;
   // A rating always carries the thumbs value (and a comment, when written). The
   // surrounding chat only travels with it while transcripts are switched on and
   // the brand's chat-content consent, if it has one, has been granted.
   const sendTranscripts = useSelector(selectFeedbackSendTranscripts);
   const transcriptConsent = useFeedbackTranscriptConsent();
-  const shareTranscript = sendTranscripts && transcriptConsent;
+  const shareTranscript =
+    sendTranscripts && transcriptConsent && !confidential;
   const { notifyError } = useToast();
   const { i18n, t } = useTranslation();
   const { brand } = useBrand();
@@ -166,6 +213,7 @@ export default React.memo(({ localState, setLocalState, message_index, modelsDat
     expectedStr,
     { submitComment = false } = {},
   ) => {
+    if (confidential) return;
     const target = localState.messages[message_index];
     if (!target) return;
     const rated = ratingInt === 1 || ratingInt === -1;
@@ -506,6 +554,17 @@ export default React.memo(({ localState, setLocalState, message_index, modelsDat
                   modelsData={modelsData}
                   message_index={message_index}
                 />
+              )}
+              {arcanaActions.length > 0 && (
+                <ArcanaActionCard
+                  actions={arcanaActions}
+                  localState={localState}
+                  setLocalState={setLocalState}
+                  message_index={message_index}
+                />
+              )}
+              {arcanaDocuments.length > 0 && (
+                <ArcanaDocumentCard documents={arcanaDocuments} />
               )}
               {/* Attachments Section */}
               {Array.isArray(message?.content) && message?.content.length > 1 && (

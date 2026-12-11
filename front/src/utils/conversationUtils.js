@@ -6,6 +6,7 @@ import {
   isBrandExternalAllowed,
   isBrandLocked,
 } from "../config/brandPolicy";
+import { dataClassificationDefault } from "../config/dataClassification";
 import { processContentItems } from "./sendMessage";
 import packageJson from "../../package.json";
 import i18n from "../i18n";
@@ -44,8 +45,12 @@ export const getDefaultSettings = (userSettings = {}) => {
     memory: 0,
     memory_mode_override: "default",
     memory_group_override: "default",
+    // Which workflow runs the turn: the browser agent (pi) when on, the plain
+    // chat path when off (the default). Both use the same `tools` switches above and below.
+    agentic_mode: false,
     enable_tools: false,
     reasoning_effort: null,
+    data_classification: dataClassificationDefault(),
     tools: {
       "web_search": false,
       "image_generation": true,
@@ -66,6 +71,7 @@ export const getDefaultSettings = (userSettings = {}) => {
     },
     enable_web_search: false,
     arcana: {id: "",},
+    arcana_shares: [],
   };
 
   // Merged default settings
@@ -128,6 +134,32 @@ const applyBrandRestrictionsToDefaults = (settings, deploymentDefaults = {}) => 
       settings.tools.mcp = false;
     }
   }
+};
+
+/**
+ * Whether a conversation's stored model object is out of date with the row the
+ * deployment lists for that id.
+ *
+ * `ModelSelectorWrapper` writes the fresh row into the conversation, and that
+ * write autosaves, so identical data must not be rewritten every time `/models`
+ * is refetched (every 30 s). Every field the UI *reads from the stored object*
+ * therefore has to be compared, not just the ones that drive the list: `external`
+ * decides the data-safety warning and the blue lock, and a chat saved while an
+ * in-house bridge model was still labelled external would otherwise keep the
+ * warning forever — same id, same name, same status. `null`/`undefined` are
+ * compared as-is, so a deployment that stops sending the field clears a stored
+ * `false`.
+ */
+export const storedModelNeedsRefresh = (next, stored) => {
+  if (!next) return false;
+  if (!stored) return true;
+  return (
+    next.status !== stored.status ||
+    next.name !== stored.name ||
+    next.external !== stored.external ||
+    JSON.stringify(next.input) !== JSON.stringify(stored.input) ||
+    JSON.stringify(next.output) !== JSON.stringify(stored.output)
+  );
 };
 
 export const getDefaultChatAIModel = (userSettings = {}) => {

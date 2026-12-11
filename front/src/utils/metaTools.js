@@ -15,6 +15,11 @@ import {
 } from "../config/useCases";
 import { isFeatureEnabled } from "../config/deployment";
 import {
+  isDataClassificationEnabled,
+  normalizeDataClassification,
+} from "../config/dataClassification";
+import { resolveShowDataClassification } from "../Redux/reducers/userSettingsReducer";
+import {
   brandRestrictionLines,
   brandRestrictionSummary,
 } from "../config/brandPolicy";
@@ -25,6 +30,7 @@ import {
   requiresBrandConsent,
 } from "../config/consent";
 import { loadPersonaCatalog } from "./personaCatalog";
+import { arcanaSharesFromSettings } from "./arcanaShareLink";
 import { getSpeechModule } from "./speechAudio";
 import getModelDefaults from "../config/getModelDefaults";
 import { modelSupportsReasoning } from "./modelCapabilities";
@@ -183,7 +189,7 @@ function buildSettingsLines(userSettings = {}, interfaceSettings = {}) {
         ? userSettings.mcp_servers
             .map(
               (server) =>
-                `${server.name || server.url} (id: ${server.id}${server.url ? `, url: ${server.url}` : ""})`,
+                `${server.name || server.url} (id: ${server.id}${server.url ? `, url: ${server.url}` : ""}${server.authMode === "oauth" ? ", OAuth sign-in" : ""})`,
             )
             .join(", ")
         : "none"
@@ -206,6 +212,13 @@ function buildSettingsLines(userSettings = {}, interfaceSettings = {}) {
     `- Set title only on first prompt: ${yesNo(userSettings.set_title_once)}`,
     `- Conversation summaries: ${yesNo(userSettings.conversation_summaries)}`,
     `- Show message timestamps: ${yesNo(userSettings.show_timestamps)}`,
+    ...(isDataClassificationEnabled()
+      ? [
+          `- Show the data classification switch: ${yesNo(
+            resolveShowDataClassification(userSettings.show_data_classification),
+          )}`,
+        ]
+      : []),
     `- Send message with: ${sendWithEnter}`,
     `- Answer feedback and conversation analysis: ${feedbackEnabled ? "enabled" : "disabled"} (${feedbackSource}); ratings appear under answers while enabled, and a changed conversation is sent for analysis as ${feedbackEnabled && userSettings.feedback_send_transcripts !== false ? "only the new turns, which the service appends to the stored chat" : "nothing, because chat transcripts are switched off"}`,
     `- HTML rendering: ${userSettings.html_render_mode ?? "off"}`,
@@ -285,6 +298,16 @@ export function buildConversationSettingsSummary(
       ? "default"
       : settings.reasoning_effort;
   const arcanaId = settings.arcana?.id || "";
+  const arcanaShares = arcanaSharesFromSettings(settings);
+  const arcanaSharesText = arcanaShares.length
+    ? arcanaShares
+        .map((share) =>
+          share.description
+            ? `${share.name || share.collection} (${share.collection}): ${share.description}`
+            : `${share.name || share.collection} (${share.collection})`,
+        )
+        .join(", ")
+    : "none";
   const mcpServers = Array.isArray(settings.mcp_servers)
     ? settings.mcp_servers
     : [];
@@ -303,9 +326,17 @@ export function buildConversationSettingsSummary(
     `temperature ${settings.temperature ?? "default"}`,
     `top_p ${settings.top_p ?? "default"}`,
     `reasoning effort ${reasoning}`,
+    ...(isDataClassificationEnabled()
+      ? [
+          `data classification ${normalizeDataClassification(
+            settings.data_classification,
+          )}`,
+        ]
+      : []),
     ...(isFeatureEnabled("memories")
       ? [`memory mode override ${memoryOverride}`]
       : []),
+    `agentic mode ${settings.agentic_mode === true ? "on" : "off"}`,
     `tools ${settings.enable_tools ? "enabled" : "disabled"}${
       settings.enable_tools && enabledTools.length
         ? ` (${enabledTools.join(", ")})`
@@ -318,7 +349,8 @@ export function buildConversationSettingsSummary(
           `writing in attached workspaces ${workspaceWrite ? "enabled" : "disabled"}`,
         ]
       : []),
-    `arcana collection ${arcanaId || "none"}`,
+    `arcana (legacy) ${arcanaId || "none"}`,
+    `arcanas this chat can read ${arcanaSharesText}`,
     `MCP ${tools.mcp ? "enabled" : "disabled"}${mcpDescription ? ` (${mcpDescription})` : ""}`,
   ];
   if (detailed) {
@@ -1512,6 +1544,7 @@ export function createMetaToolRunner({
           const result = await testMcpServer({
             url: normalizeMcpUrl(server.url),
             headers: server.headers,
+            authMode: server.authMode,
             enabled: true,
           });
           window.dispatchEvent(

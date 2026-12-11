@@ -272,9 +272,10 @@ export default {
     sessions_tab: "Sitzungen",
     agents_tab: "Agenten",
     sessions_empty: "Noch keine Chats in diesem Arbeitsbereich.",
-    collapse_changes: "Was ist neu einklappen",
-    expand_changes: "Was ist neu ausklappen",
-    resize_changes: "Breite von Was ist neu ändern",
+    collapse_changes: "Rechtes Seitenpanel einklappen",
+    expand_changes: "Rechtes Seitenpanel ausklappen",
+    open_right_panel: "Rechtes Seitenpanel öffnen",
+    resize_changes: "Breite des rechten Seitenpanels ändern",
     check_now: "Jetzt prüfen",
     changes_empty: "Noch keine Prüfung. Klicken Sie auf „Jetzt prüfen“, um Chats, Agenten, MCP-Server und neue Agentendateien zu prüfen.",
     banner_description: "Metachat kann Ihnen auf zwei Arten helfen:",
@@ -502,9 +503,9 @@ export default {
       step2: "Wählen Sie „Arbeitsbereich verwalten“, um die Dateien hinter diesem Schalter zu verwalten. Bei einem verknüpften Arbeitsbereich öffnet sich dessen Editor — derselbe Dialog wie „Arbeitsbereich erstellen“, mit Speicherorten, Name, Symbol und Farbe sowie „Änderungen übernehmen“. Bei mehreren wird das Menü zur Liste der verknüpften Arbeitsbereiche: ein Klick öffnet den Editor des gewählten Arbeitsbereichs, der Pfeil zurück führt wieder zu diesen Einstellungen.",
     },
     workspace_saia_fs: {
-      title: "Ihre SAIA-Dateien in einem Arbeitsbereich",
+      title: "Ihr SAIA-FS-Speicher in einem Arbeitsbereich",
       step1: "Erstellen Sie mit „Arbeitsbereich erstellen“ einen neuen Arbeitsbereich. In der Quellen-Leiste erhält er seine Dateien.",
-      step2: "SAIA-Dateien ist Ihr Kontoordner. Er erscheint nur, solange der Dienst saia-fs dieser Installation seinen Health-Check beantwortet; öffnen Sie ihn, wählen Sie einen Ordner und fügen Sie ihn dem Arbeitsbereich hinzu.",
+      step2: "SAIA-FS ist Ihr Cloud-HPC-Speicher. Er erscheint nur, solange der Dienst saia-fs dieser Installation seinen Health-Check beantwortet; öffnen Sie ihn, wählen Sie einen Ordner und fügen Sie ihn dem Arbeitsbereich hinzu.",
     },
     workspace_edit_storage: {
       title: "Einen Arbeitsbereich verwalten",
@@ -535,7 +536,7 @@ export default {
     workspace_upload: {
       title: "Dateien in einen Arbeitsbereich hochladen",
       step1: "Öffnen Sie einen Arbeitsbereich, wählen Sie rechts den Reiter Dateien und dort Datei hinzufügen; der Browser fragt nach einer Datei von diesem Computer.",
-      step2: "Die hochgeladene Datei erscheint in dem Ordner, den Sie gerade ansehen.",
+      step2: "Die hochgeladene Datei erscheint in dem Ordner, den Sie gerade ansehen. Sie können Dateien von Ihrem Computer auch direkt auf eine Ordnerzeile oder in die Liste ziehen, um sie dort hochzuladen.",
     },
     workspace_edit_file: {
       title: "Eine Datei in einem Arbeitsbereich bearbeiten",
@@ -569,6 +570,15 @@ export default {
       step2: "Klicken Sie eine Zeile an und Shift-klicken Sie eine weitere, um den Bereich auszuwählen; Strg/Cmd-Klick schaltet einzelne Zeilen um.",
       step3:
         "Mit der Auswahl bietet die Werkzeugleiste über der Liste Umbenennen, Herunterladen und Löschen — und Abtrennen für einen eingehängten Ordner. Löschen fragt zuerst nach.",
+    },
+    workspace_saia_rag: {
+      title: "SAIA-RAG-Sammlungen verwenden",
+      step1:
+        "Deine Dokumentensammlungen liegen im SAIA-RAG-Laufwerk der Quellenleiste.",
+      step2:
+        "Eine Sammlung erscheint als Ordner; öffne sie, um ihre Dateien zu durchsuchen und sie dem Arbeitsbereich hinzuzufügen.",
+      step3:
+        "Lege hier eine Sammlung an. Ihr Eigentümer kann Bearbeiter ernennen und sie für Personen und Gruppen freigeben.",
     },
     arcana_filesystem: {
       title: "Ein Arcana-Dateisystem verwenden",
@@ -690,6 +700,13 @@ export default {
       step2:
         "Passen Sie Erinnerungsmodus, Temperatur, top_p, Denkaufwand oder den System-Prompt für diesen Chat an.",
     },
+    data_classification: {
+      title: "Die Daten dieses Chats einordnen",
+      step1:
+        "Nutzen Sie die Steuerung oben im Chat: Vertrauliche Daten halten externes Modell, Websuche und MCP ausgeschaltet, Öffentliche Daten erlauben sie.",
+      step2:
+        "Ist im vertraulichen Chat das gelbe Dreieck aktiv, klicken Sie neben der Steuerung auf Sichere Einstellungen. Senden bleibt gesperrt, bis der Chat wieder sicher ist.",
+    },
     voice_input: {
       title: "Eine Sprachnachricht aufnehmen",
       step1:
@@ -707,9 +724,13 @@ export default {
     arcana: {
       title: "Arcana für RAG verwenden",
       step1: "Öffnen Sie GWDG Tools im Eingabefeld.",
-      step2: "Öffnen Sie Arcana und schalten Sie es ein.",
+      step2: "Aktivieren Sie die Tools.",
       step3:
-        "Geben Sie Ihre Arcana-ID ein. Über den Hilfe-Link können Sie eine Sammlung erstellen.",
+        "Wählen Sie Arcana Tools. Die separate Zeile Arcana ist veraltet: Sie sendet eine einzelne Collection-ID mit der Anfrage.",
+      step4:
+        "Fügen Sie jede Sammlung, die der Chat lesen soll, hinzu: den Owner im ersten Feld, den Arcana-Namen im zweiten (z. B. alice und papers). Wofür eine Sammlung gedacht ist, bearbeiten Sie auf ihrer eigenen Seite; der Agent listet die Sammlungen mit list_arcanas auf und wählt die passende.",
+      step5:
+        "Stellen Sie Ihre Frage und nennen Sie einen Tag (z. B. „durchsuche nur die mit finance getaggten Dateien“). Der Agent gibt den Tag an den Dienst weiter, sodass Suche und Dateiliste nur die Dateien mit diesem Tag erfassen. Ohne Tag wird die ganze Sammlung durchsucht.",
     },
     web_search: {
       title: "Websuche verwenden",
@@ -749,6 +770,28 @@ export default {
       step2:
         "Schalten Sie Arcana Tools ein, damit der Assistent Arcana-Sammlungen, ihre Dateien und Indizes sowie Freigaben verwalten kann.",
     },
+    arcana_manager: {
+      title: "Arcanas verwalten",
+      step1:
+        "Der Bereich Arcanas listet die Dokumentensammlungen, die Ihnen gehören oder mit Ihnen geteilt wurden. Dateien werden auf dem Server gespeichert und dort indexiert. Sie können jede Datei hochladen; PDFs, Word-, PowerPoint- und Excel-Dateien, HTML, Markdown und Bilder werden zuerst über den Docling-Dienst konvertiert und sind danach ebenfalls durchsuchbar. Ein Format, das Docling nicht lesen kann, wird in seiner Zeile mit dem Grund als fehlgeschlagen markiert.",
+      step2:
+        "Erstellen Sie mit der +-Schaltfläche eine Sammlung. Sie werden ihr Eigentümer und können sie später teilen.",
+      step3:
+        "Klicken Sie auf eine Sammlung, um ihre Seite zu öffnen: Dateien hochladen, Tags pro Datei bearbeiten, die Indexierung starten, den Inhalt durchsuchen und die Sammlung teilen. Die Tag-Chips über der Dateiliste filtern sie; klicken Sie einen oder mehrere Tags, um nur die Dateien mit allen diesen Tags zu sehen, und derselbe Filter schränkt eine Suche im Reiter Suchen ein. Der Arcana-Chat daneben kann die Sammlung untersuchen, Fragen aus ihren Dateien beantworten und — nach Ihrer Bestätigung — hochladen, schreiben, löschen, indexieren und Tags setzen. Dieser Chat wird nicht in Ihrer Chatliste gespeichert.",
+      step4:
+        "Klicken Sie auf eine Datei, um sie im rechten Vorschau-Panel zu öffnen: Ein PDF oder Bild behält seine Originalbytes, eine Textdatei wird als Text angezeigt. Neben der Download-Schaltfläche öffnet Markdown bearbeiten den indexierten Text in diesem Panel. Beim Speichern bleibt die hochgeladene Datei erhalten — ein PDF oder Word-Dokument wird nicht ersetzt — und die Indexeinträge werden neu aufgebaut, sodass die Suche den neuen statt des alten Textes liefert.",
+    },
+    arcana_share: {
+      title: "Eine Arcana teilen",
+      step1:
+        "Öffnen Sie eine Arcana, die Ihnen gehört. Bei Sammlungen, die mit Ihnen geteilt wurden, stehen der Eigentümer und Ihre Rolle unter dem Namen in der Seitenleiste.",
+      step2:
+        "Der Reiter Teilen listet alle Personen, die diese Arcana öffnen können, mit ihrer Rolle auf.",
+      step3:
+        "Eigentümer fügen eine Person über Benutzername oder E-Mail-Adresse hinzu und wählen Darf bearbeiten oder Nur lesen. Nur der Eigentümer kann Personen hinzufügen oder entfernen.",
+      step4:
+        "Schalten Sie Öffentlich lesbar ein, damit alle angemeldeten SAIA-Nutzerinnen und -Nutzer diese Arcana lesen und durchsuchen können. Erst dann erscheint der Chat-Link: Er öffnet einen neuen Chat, dessen Arcana-Tools diese Arcana bereits durchsuchen und daraus lesen. Unter GWDG-Werkzeuge → Arcana-Tools sehen Sie, mit welchen Sammlungen der Chat verbunden ist, und können die Verbindung dort prüfen oder entfernen.",
+    },
     diagram_renderers: {
       title: "Diagramme aus Codeblöcken rendern",
       step1: "Fragen Sie nach einem Codeblock: ```dot für Graphviz, ```vega-lite für Vega-Lite oder ```chart für eine Chart.js-JSON-Konfiguration.",
@@ -757,6 +800,12 @@ export default {
     mcp_server: {
       title: "Einen MCP-Server verbinden",
       step1: "Fügen Sie einen MCP-Server im Bereich MCP-Server der Seitenleiste hinzu (aktivieren Sie zuerst den erweiterten Modus unter Einstellungen → Erweitert, wenn er ausgeblendet ist).",
+      catalog:
+        "Der öffentliche Katalog listet externe Server für Forschung, Lehre und Entwicklung mit einer kurzen Beschreibung und dem nötigen Konto beziehungsweise Key. Server ohne Konto werden mit einem Klick hinzugefügt; bei Servern mit Key den Eintrag wählen, den Key einfügen und speichern. OAuth-Server öffnen ihre Anmeldeseite in einem Pop-up. Diese Server werden von Dritten betrieben – fügen Sie nur solche hinzu, denen Sie vertrauen.",
+      oauth:
+        "Bei einem Server mit OAuth schalten Sie hier die OAuth-Anmeldung ein, statt einen Authorization-Header einzufügen. Speichern legt den Server an und öffnet die Login-Seite des Servers in einem Pop-up; die Tokens bleiben unverschlüsselt in diesem Browser und lassen sich über „Abmelden“ entfernen.",
+      manual_tab:
+        "Der Reiter „Manueller Server“ ist für eine eigene Server-URL und die lokale Suche. Der öffentliche Reiter bleibt die Standardansicht.",
       scan: "Oder lassen Sie die App nach lokalen Servern suchen: „Suchen“ prüft auf diesem Rechner alle Ports über 5000 auf einen /mcp-Endpunkt und fügt die Funde hinzu.",
       step2: "Geben Sie die Server-URL ein und testen Sie die Verbindung.",
       details:
@@ -769,7 +818,7 @@ export default {
       title: "GWDG Tools verwenden",
       step1: "Öffnen Sie GWDG Tools im Eingabefeld.",
       step2:
-        "Jedes Werkzeug ist eine eigene Zeile mit eigenem Schalter. Wählen Sie das passende; Installationen mit einem Hauptschalter zeigen ihn über der Liste.",
+        "Jedes Werkzeug ist eine eigene Zeile mit eigenem Schalter. Wählen Sie das passende; der Browser-Agent zeigt seinen Agentenmodus-Schalter über der Liste, eine Installation ohne ihn zeigt dort einen Hauptschalter.",
     },
     search_chats: {
       title: "Chats durchsuchen",
@@ -858,6 +907,13 @@ export default {
       step3:
         "Klicken Sie auf eine Persona, um einen neuen Chat mit Titel, Modell und Systemprompt zu starten.",
     },
+    courses_sidebar: {
+      title: "Deine Kurse in der Seitenleiste",
+      step1:
+        "Der Bereich „Kurse“ listet deine abonnierten Kurse. Klicke auf einen Kurs, um seine Seite mit den Ansichten „Lernen“ und „Prüfen“ zu öffnen.",
+      step2:
+        "Klicke neben dem Bereichstitel auf +, um einen weiteren Kurs aus der Persona-Bibliothek zu abonnieren. Das Zeilenmenü öffnet den Kurs ebenfalls und beendet das Abo.",
+    },
     course_view: {
       title: "Einen Kurs öffnen",
       step1:
@@ -866,6 +922,10 @@ export default {
         "Wählen Sie links den Ordner „Courses“ (Kurse).",
       step3:
         "Klicken Sie auf eine Kurs-Persona. Die Kursseite öffnet sich mit den Ansichten Lernen und Prüfen.",
+      step4:
+        "Öffnen Sie den Reiter „Kursmaterial“, um die Dateien der mit dem Kurs verlinkten Arcanas mit ihren Tags zu sehen. Öffnen Sie eine Sammlung, um eine Datei zu lesen oder herunterzuladen.",
+      step5:
+        "Öffnen Sie den Reiter „Skillbaum“, um zu sehen, welche Skills aufeinander aufbauen. Wählen Sie einen Skill, um seine Voraussetzungen und abhängigen Skills hervorzuheben.",
     },
     course_quiz_chat: {
       title: "Im Kurs-Chat üben",
@@ -917,11 +977,11 @@ export default {
         "Wählen Sie den Tab Chat, um Standardmodell, Sendetaste, Zusammenfassungen, Zeitstempel und Dokumentkonvertierung zu ändern; die Darstellung liegt im Tab Erweitert.",
     },
     advanced_mode: {
-      title: "Agenten und MCP-Server in der Seitenleiste zeigen",
+      title: "Agenten, MCP-Server und Arcanas in der Seitenleiste zeigen",
       step1: "Öffnen Sie Ihre Benutzereinstellungen.",
       step2: "Wählen Sie den Tab Erweitert.",
       step3:
-        "Schalten Sie den erweiterten Modus ein, um die Bereiche Agenten und MCP-Server in der Seitenleiste zu zeigen. Ausgeblendet enthält die Seitenleiste nur Chats, Themen und Workspaces.",
+        "Schalten Sie den erweiterten Modus ein, um die Bereiche Agenten, MCP-Server und Arcanas in der Seitenleiste zu zeigen. Ausgeblendet enthält die Seitenleiste nur Chats und Themen.",
     },
     e2ee: {
       title: "Ein Modell Ende-zu-Ende verschlüsseln",
@@ -1021,14 +1081,14 @@ export default {
     brand_consent: {
       title: "Einwilligungen prüfen",
       step1: "Öffnen Sie Ihre Benutzereinstellungen.",
-      step2: "Wählen Sie den Reiter Profil und dort den Bereich Einwilligungen.",
+      step2: "Wählen Sie den Reiter Datenschutz und dort den Bereich Einwilligungen.",
       step3:
         "Ändern Sie hier die freiwilligen Einwilligungen; die Links zu Nutzungsbedingungen und Datenschutz stehen unter den Schaltern.",
     },
     feedback: {
       title: "Feedback senden",
       step1:
-        "Bewerten Sie eine Antwort mit den Feedback-Schaltflächen unter einer Assistenten-Nachricht. Ein geänderter Chat wird bei aktivierten Chatverläufen zusätzlich zur Auswertung an den Feedback-Dienst gesendet; verlangt der Betrieb eine Einwilligung zur Chat-Auswertung, erteilen Sie sie zuerst unter Profil → Einwilligungen.",
+        "Bewerten Sie eine Antwort mit den Feedback-Schaltflächen unter einer Assistenten-Nachricht. Ein geänderter Chat wird bei aktivierten Chatverläufen zusätzlich zur Auswertung an den Feedback-Dienst gesendet; verlangt der Betrieb eine Einwilligung zur Chat-Auswertung, erteilen Sie sie zuerst unter Datenschutz → Einwilligungen.",
       step2:
         "Unter Profil → Feedback können Sie Antwort-Bewertungen und Chatverläufe ein- oder ausschalten. Chatverläufe werden als nur die neuen Nachrichten gesendet, die der Feedback-Dienst an den bereits gespeicherten Chat anhängt; ausgeschaltet übertragen Bewertungen keinen Chattext, nur den Daumenwert und Ihren Kommentar.",
       step3:
@@ -1149,10 +1209,12 @@ export default {
       title: "Fragen aus eigenen Dokumenten beantworten",
       description: "Verwenden Sie Arcana (RAG), um aus einer eigenen Dokumentensammlung zu antworten.",
       step1: "Öffnen Sie GWDG Tools im Eingabefeld.",
-      step2: "Öffnen Sie Arcana und schalten Sie es ein.",
-      step3: "Geben Sie Ihre Arcana-ID ein.",
+      step2: "Aktivieren Sie die Tools und wählen Sie Arcana Tools.",
+      step3: "Fügen Sie eine Sammlung hinzu: den Owner im ersten Feld, den Arcana-Namen im zweiten.",
       step4: "Fragen Sie: „Was sagt unsere interne Richtlinie dazu?“",
       step5: "Fragen Sie: „Welches Dokument belegt diese Antwort?“",
+      step6:
+        "Schränken Sie mit einem Tag ein: „Durchsuche nur die mit finance getaggten Dateien und nenne mir das Budget.“ Der Agent gibt den Tag an den Dienst weiter, statt die ganze Sammlung zu durchsuchen.",
     },
     organize_topics: {
       title: "Chats nach Projekt organisieren",
@@ -1260,6 +1322,11 @@ export default {
     },
     tools_enabled: "Werkzeuge sind aktiviert",
     tools_disabled: "Werkzeuge sind deaktiviert",
+    label_agentic_mode: "Agentenmodus",
+    agentic_mode_on: "Agentenmodus ist an",
+    agentic_mode_off: "Agentenmodus ist aus",
+    agentic_mode_hint:
+      "Führt den Pi-Agenten aus. Ist er aus, laufen dieselben Werkzeuge über den normalen Chat.",
     web_search_enabled: "Websuche ist erlaubt",
     web_search_disabled: "Websuche ist deaktiviert",
     close_panel: "Einstellungen schließen",
@@ -1342,6 +1409,9 @@ export default {
     label_audio_generation: "Audiogenerierung",
     label_arcana_tools: "Arcana Tools",
     label_arcana: "Arcana",
+    arcana_legacy_badge: "Veraltet",
+    arcana_legacy_notice:
+      "Veraltet: Diese Zeile sendet eine einzelne Collection-ID mit der Anfrage und lässt die Suche auf dem Server laufen. Die Collections des Chats und die Werkzeuge, die sie lesen, liegen jetzt unter Arcana Tools.",
     label_mcp_server: "MCP-Server",
     label_write_access: "Schreiben erlauben",
     label_browser_storage: "Browserspeicher",
@@ -1355,6 +1425,16 @@ export default {
     model_no_tools_warning:
       "Dieses Modell unterstützt keine Werkzeuge. Der Chat läuft ohne Dateizugriff, Websuche oder MCP-Werkzeuge.",
     placeholder_arcana_id: "Arcana-ID",
+    arcana_in_use: "Arcanas in diesem Chat",
+    arcana_in_use_tool: "Arcana-Werkzeug",
+    arcana_in_use_readonly: "Nur-Lese-Werkzeuge",
+    arcana_in_use_remove: "{{name}} entfernen",
+    arcana_add_title: "Arcana hinzufügen",
+    arcana_add_owner_placeholder: "Owner, z. B. alice",
+    arcana_add_name_placeholder: "Arcana, z. B. papers",
+    arcana_add_button: "Hinzufügen",
+    arcana_invalid_ref: "Gib den Owner und den Arcana-Namen ein, z. B. alice und papers.",
+    arcana_already_added: "Dieses Arcana ist bereits im Chat.",
     placeholder_mcp_url: "http://localhost:3000/mcp",
     placeholder_mcp_auth: "Authorization-Header (optional)",
     mcp_add: "MCP-Server hinzufügen",
@@ -1377,6 +1457,29 @@ export default {
     codemode_running: "Code wird ausgeführt…",
     codemode_output: "Code-Ausgabe",
     close_chat: "Chat schließen",
+    data_classification: {
+      title: "Datenklassifizierung",
+      confidential: "Vertrauliche Daten",
+      public: "Öffentliche Daten",
+      confidential_hint:
+        "Alle Optionen, die Daten an externe Dienste senden könnten, sind deaktiviert.",
+      public_hint: "Externes Modell und externe Werkzeuge sind erlaubt.",
+      fix: "Sichere Einstellungen",
+      fix_hint:
+        "Externes Modell, Websuche und MCP ausschalten, damit dieser Chat gesendet werden kann.",
+      model_locked:
+        "Vertrauliche Daten: Es werden nur nicht-externe Modelle angeboten.",
+      confidential_switch_warning:
+        "Das lässt sich für diesen Chat nicht rückgängig machen.",
+      public_locked:
+        "Ein vertraulicher Chat bleibt vertraulich, damit frühere Nachrichten nicht erneut außerhalb der Grenze gesendet werden.",
+      locked: "Dieses Deployment legt die Datenklassifizierung fest.",
+      send_blocked:
+        "Vertrauliche Daten: Schalten Sie die externen Optionen aus, bevor Sie senden.",
+      send_blocked_short: "Mit vertraulichen Daten nicht erlaubt",
+      no_safe_model:
+        "In diesem Deployment ist kein nicht-externes Modell verfügbar.",
+    },
     speech_mode_title: "Sprachgespräch",
     speech_mode_button: "Sprachgespräch starten",
     speech_mode_close: "Sprachgespräch beenden",
@@ -1475,7 +1578,7 @@ export default {
     imprint: "Impressum",
     terms: "Nutzungsbedingungen",
     docs: "Doku",
-    privacy: "Datenschutz (ChatAI)",
+    privacy: "Datenschutz",
     faq: "FAQ",
     contact: "Kontakt",
     about: "Über uns",
@@ -1506,6 +1609,12 @@ export default {
         title: "Chat-Einstellungen",
         description:
           "Legen Sie Standards für alle Unterhaltungen auf diesem Gerät fest.",
+      },
+      privacy: {
+        label: "Datenschutz",
+        title: "Datenschutz",
+        description:
+          "Steuern Sie die Datenschutz-Optionen Ihrer Chats und prüfen Sie die freiwilligen Einwilligungen dieses Dienstes.",
       },
       memories: {
         label: "Erinnerungen",
@@ -1702,7 +1811,7 @@ export default {
         advanced: {
           label: "Erweiterter Modus",
           description:
-            "Zeigt Agenten und MCP-Server in der Seitenleiste. Ausgeschaltet zeigt die Seitenleiste nur Chats und Arbeitsbereiche.",
+            "Zeigt Agenten, MCP-Server und Arcanas in der Seitenleiste. Ausgeschaltet zeigt die Seitenleiste nur Chats und Themen.",
         },
       },
       mcp_tools: {
@@ -1735,16 +1844,21 @@ export default {
             "Zeigt Datum und Uhrzeit unter jeder Nachricht an, zu der sie gesendet wurde.",
         },
       },
+      data_classification: {
+        label: "Datenklassifizierungs-Schalter anzeigen",
+        description:
+          "Zeigt den Schalter für vertrauliche/öffentliche Daten oben in jedem Chat. Deployment oder Brand entscheiden, ob der Schalter existiert und ob er umgestellt werden kann. Ein bereits vertraulicher Chat behält den Schalter immer sichtbar.",
+      },
       feedback: {
         label: "Feedback an den Betrieb senden",
         description:
-          "Zeigt unter jeder Antwort Daumen hoch/runter. Wenn Sie dies ausschalten, verschwinden die Bewertungsschaltflächen und es werden auch keine Chatverläufe mehr gesendet.",
+          "Zeigt unter jeder Antwort Daumen hoch/runter. Wenn Sie dies ausschalten, verschwinden die Bewertungsschaltflächen und es werden auch keine Chatverläufe mehr gesendet. Vertrauliche Chats senden niemals Feedback.",
         transcript: {
           label: "Chatverläufe senden",
           description:
             "Sendet den Chat bei jeder Änderung zur Auswertung, und zwar nur die neuen Nachrichten, die der Feedback-Dienst an den gespeicherten Chat anhängt. Ausgeschaltet übertragen Bewertungen keinen Chattext, nur den Daumenwert und Ihren Kommentar.",
           consent_required:
-            "Chatverläufe setzen die Einwilligung „Inhalte von Chats und Dokumenten“ voraus. Erteilen Sie sie zuerst unter Profil → Einwilligungen.",
+            "Chatverläufe setzen die Einwilligung „Inhalte von Chats und Dokumenten“ voraus. Erteilen Sie sie zuerst unter Datenschutz → Einwilligungen.",
         },
       },
       submission: {
@@ -2125,8 +2239,10 @@ export default {
     mode_review: "Prüfen",
     tabs_label: "Kursbereiche",
     tab_skills: "Skills",
+    tab_tree: "Skillbaum",
     tab_quiz: "Quiz",
     tab_lernseiten: "Lernseiten",
+    tab_material: "Kursmaterial",
     tab_skills_review: "Skills (Prüfansicht)",
     tab_quiz_review: "Quiz (Prüfansicht)",
     stat_topics: "{{n}} Themen",
@@ -2145,6 +2261,14 @@ export default {
       chat_about: "Den Kurs-Tutor zu diesem Skill fragen",
       chat_prompt:
         "Erkläre mir den Skill „{{name}}“ aus diesem Kurs.\n\n{{description}}",
+    },
+    tree: {
+      topic_filter: "Thema",
+      all_topics: "Alle Themen",
+      legend: "{{nodes}} Skills · {{edges}} Voraussetzungen",
+      hint: "Wählen Sie einen Skill, um seine Voraussetzungen und die verfügbaren Aktionen zu sehen.",
+      clear: "Auswahl aufheben",
+      empty: "Für diesen Kurs sind noch keine Skills zum Darstellen hinterlegt.",
     },
     quiz: {
       empty: "Für diesen Filter sind keine Fragen vorhanden.",
@@ -2169,7 +2293,7 @@ export default {
       type_open: "Offene Frage",
     },
     material_chat: {
-      hint: "Der Tutor kann dir hier im Chat eine Quizfrage oder eine Lernseite aus diesem Kurs zeigen.",
+      hint: "Der Tutor kann dir hier im Chat eine Quizfrage, eine Lernseite oder eine Stelle aus dem Kursmaterial zeigen.",
     },
     quiz_chat: {
       button: "Nach einer Quizfrage fragen",
@@ -2197,6 +2321,30 @@ export default {
       close: "Schließen",
       pick: "Wählen Sie oben eine Lernseite aus.",
     },
+    progress: {
+      title: "Kompetenzen",
+      overall: "Gesamtniveau",
+      loading: "Niveaus werden geladen…",
+      load_error: "Der Lernfortschritt konnte nicht geladen werden.",
+      retry: "Niveaus neu laden",
+      consent_required:
+        "Für Skill-Niveaus ist die Einwilligung „Inhalte von Chats und Dokumenten“ nötig. Sie lässt sich unter Datenschutz → Einwilligungen erteilen; der Kurs funktioniert auch ohne.",
+    },
+    material: {
+      title: "Kursmaterial",
+      description:
+        "Die Dateien der mit diesem Kurs verlinkten Arcanas mit ihren Tags. Öffnen Sie eine Sammlung, um eine Datei zu lesen oder herunterzuladen.",
+      empty: "Dieser Kurs ist mit keiner Arcana für Kursmaterial verlinkt.",
+      loading: "Kursmaterial wird geladen…",
+      load_error: "Das Kursmaterial konnte nicht geladen werden.",
+      not_available: "Diese Arcana ist im Dokumentendienst nicht verfügbar.",
+      no_files: "Diese Arcana enthält keine Dateien.",
+      no_tags: "Keine Tags",
+      open_collection: "Sammlung öffnen",
+      retry: "Neu laden",
+      preview: "Datei ansehen",
+      preview_error: "Die Datei konnte nicht geöffnet werden: {{reason}}",
+    },
     review: {
       description:
         "Die Prüfansicht zeigt die Lösungen und die Abdeckung des Kurses. Sie ist für Lehrende gedacht, nicht zum Üben.",
@@ -2211,6 +2359,34 @@ export default {
       loading: "Prüfansicht wird geladen…",
       load_error: "Die Prüfansicht konnte nicht geladen werden.",
     },
+  },
+  courses: {
+    section_title: "Kurse",
+    tooltip:
+      "Deine abonnierten Kurse. Öffne einen Kurs, um mit seinen Skills, dem Quiz und den Lernseiten zu lernen. Mit + abonnierst du einen weiteren Kurs.",
+    add: "Kurs abonnieren",
+    add_empty: "Ersten Kurs abonnieren",
+    loading: "Kurse werden geladen…",
+    load_error: "Kurse konnten nicht geladen werden: {{error}}",
+    retry: "Erneut versuchen",
+    options: "Kursoptionen",
+    open: "Kurs öffnen",
+    collapse: "Kurs einklappen",
+    expand: "Kurs ausklappen",
+    unsubscribe: "Abo beenden",
+    unsubscribe_warning:
+      "Beim Beenden des Abos von „{{title}}“ werden alle Kurs-Chats dieses Kurses gelöscht. Das kann nicht rückgängig gemacht werden.",
+    unsubscribe_confirm: "Abo beenden und Chats löschen",
+    subscribe_title: "Kurs abonnieren",
+    subscribe_hint:
+      "Wähle einen Kurs aus der Persona-Bibliothek. Er erscheint in der Seitenleiste und öffnet sich auf seiner eigenen Kursseite.",
+    search_placeholder: "Kurse durchsuchen",
+    subscribe: "Abonnieren",
+    subscribed: "Abonniert",
+    no_results: "Kein Kurs passt zu deiner Suche.",
+    none_available: "Zurzeit sind keine Kurse verfügbar.",
+    subscribed_to: "Kurs „{{title}}“ abonniert.",
+    unsubscribed_from: "Abo für „{{title}}“ beendet.",
   },
   // Memory Modal
   memory: {
@@ -2299,6 +2475,8 @@ export default {
   model_selector: {
     change_model: "Modell wechseln",
     locked: "Das Modell wird von Ihrer Einrichtung vorgegeben",
+    unavailable:
+      "Das vorgegebene Modell ist auf diesem Server nicht verfügbar. Bitte wenden Sie sich an die Administration.",
     docs_hint_text: "Unsicher, welches Modell Sie wählen sollen?",
     docs_hint_link: "Lesen Sie die Modellübersicht.",
     scope_filter: "Modelle filtern",
@@ -2441,8 +2619,199 @@ export default {
     resize: "Vorschau skalieren",
     back_to_chat: "Zurück",
   },
+  arcanas: {
+    section_title: "Arcanas",
+    tooltip:
+      "Arcanas sind deine Dokumentensammlungen in SAIA. Öffne eine, um Dateien hochzuladen, Tags pro Datei zu bearbeiten, die Indexierung zu starten und den Inhalt zu durchsuchen. Dateien werden auf dem Server gespeichert und indexiert, nicht in diesem Chat.",
+    add: "Neue Arcana",
+    add_empty: "Erste Arcana erstellen",
+    loading: "Arcanas werden geladen…",
+    unavailable: "Keine Verbindung zum Arcana-Dienst.",
+    retry: "Erneut versuchen",
+    reload: "Neu laden",
+    options: "Arcana-Optionen",
+    open_files: "Dateien und Suche",
+    add_files: "Dateien hinzufügen",
+    search: "Suchen",
+    delete: "Arcana löschen",
+    delete_confirm:
+      "Die Arcana „{{name}}“ mit allen Dateien löschen? Das kann nicht rückgängig gemacht werden.",
+    delete_confirm_yes: "Arcana löschen",
+    deleted: "Arcana „{{name}}“ gelöscht.",
+    shared_by: "geteilt von {{owner}} · {{role}}",
+    role_owner: "Eigentümer",
+    role_editor: "Darf bearbeiten",
+    role_reader: "Nur lesen",
+    create_title: "Neue Arcana",
+    create_hint:
+      "Eine Arcana ist eine Dokumentensammlung in SAIA. Dateien und Tags kannst du nach dem Erstellen hinzufügen.",
+    name_label: "Name",
+    name_placeholder: "z. B. vorlesungsnotizen",
+    description_label: "Beschreibung für den Agenten",
+    description_hint:
+      "Wird bei der Sammlung gespeichert. Die Arcana-Tools eines Chats zeigen sie dem Agenten, damit er die passende Sammlung wählt.",
+    description_placeholder:
+      "Wofür ist diese Sammlung gedacht? z. B. Begutachtete Aufsätze zur Suche.",
+    description_empty:
+      "Noch keine Beschreibung. Der Agent sieht sie, wenn er zwischen Sammlungen wählt.",
+    description_edit: "Beschreibung bearbeiten",
+    description_saved: "Beschreibung gespeichert.",
+    create: "Erstellen",
+    creating: "Wird erstellt…",
+    created: "Arcana „{{name}}“ erstellt.",
+    tab_files: "Dateien",
+    tab_search: "Suche",
+    refresh: "Aktualisieren",
+    index: "Dateien indexieren",
+    indexing: "Indexierung…",
+    index_started:
+      "Indexierung gestartet. Dieser Dialog aktualisiert sich, während die Dateien verarbeitet werden.",
+    index_done: "Indexierung abgeschlossen.",
+    index_still_running:
+      "Die Indexierung läuft noch. Große Dokumente brauchen länger; die Dateiliste aktualisiert sich weiter, solange dieser Dialog geöffnet ist.",
+    index_done_failed:
+      "Die Indexierung ist abgeschlossen, aber {{count}} Datei(en) konnten nicht indexiert werden. Der Status der Datei nennt den Grund.",
+    index_done_failed_one: "„{{name}}“ konnte nicht indexiert werden: {{reason}}",
+    upload: "Hochladen",
+    uploading: "Lädt hoch {{sent}}/{{total}}",
+    uploading_progress: "Lädt hoch {{sent}}/{{total}} · {{percent}} %",
+    uploading_name: "Lädt hoch: {{name}}",
+    upload_done: "{{count}} Datei(en) gespeichert.",
+    read_only_hint:
+      "Du hast nur Lesezugriff auf diese Arcana, daher können Dateien nicht geändert werden.",
+    pending_hint:
+      "{{count}} gespeicherte Datei(en) sind noch nicht indexiert. Mit „Dateien indexieren“ werden sie konvertiert und indexiert; PDFs, Office-Dokumente und Bilder laufen zuerst über den Docling-Dienst.",
+    filter_by_tag: "Nach diesem Tag filtern",
+    remove_filter_tag: "Diesen Tag-Filter entfernen",
+    clear_filter: "Zurücksetzen",
+    filter_active:
+      "{{shown}} von {{total}} Datei(en) entsprechen den gewählten Tags.",
+    loading_files: "Dateien werden geladen…",
+    no_files: "Noch keine Dateien. Lade eine Datei hoch, um zu beginnen.",
+    no_tagged_files: "Keine Datei trägt die ausgewählten Tags.",
+    chunks: "{{count}} Abschnitte",
+    edit_tags: "Tags bearbeiten",
+    download: "Herunterladen",
+    download_markdown: "Indexiertes Markdown herunterladen",
+    preview_file: "{{name}} in der Vorschau öffnen",
+    preview_failed: "„{{name}}“ konnte nicht geöffnet werden: {{reason}}",
+    edit_markdown: "Markdown bearbeiten",
+    markdown_close: "Editor schließen",
+    markdown_editor_label: "Markdown von {{name}}",
+    markdown_loading: "Markdown wird geladen…",
+    markdown_save: "Speichern und neu indexieren",
+    markdown_saved: "{{name}} gespeichert und neu indexiert.",
+    markdown_index_failed:
+      "{{name}} gespeichert, aber der Index konnte nicht neu aufgebaut werden: {{reason}}",
+    markdown_empty: "Das Markdown ist leer; es wurde nichts gespeichert.",
+    markdown_reindex_hint:
+      "Beim Speichern bleibt die gespeicherte Datei erhalten, das für den Index gelesene Markdown wird ersetzt und die Einträge werden neu aufgebaut, damit die Suche nicht mehr den alten Text liefert.",
+    remove_file: "Datei entfernen",
+    tags_placeholder: "tag-eins, tag-zwei",
+    save_tags: "Tags speichern",
+    remove_confirm:
+      "„{{name}}“ aus dieser Arcana entfernen? Gespeicherte Bytes und Indexeinträge werden gelöscht.",
+    remove: "Entfernen",
+    file_removed: "„{{name}}“ entfernt.",
+    status_stored: "Nicht indexiert",
+    status_indexed: "Indexiert",
+    status_failed: "Fehlgeschlagen",
+    index_current: "Index aktuell",
+    index_pending: "Noch nicht indexiert",
+    index_partial: "Teilweise indexiert",
+    index_unknown: "Indexstatus unbekannt",
+    search_placeholder: "Diese Arcana durchsuchen",
+    mode_previews: "Dokumentvorschauen",
+    mode_documents: "Dokumentliste",
+    mode_chunks: "Textabschnitte",
+    result_count: "{{count}} Treffer",
+    no_results: "Keine passenden Dokumente.",
+    search_hint: "Gib eine Suchanfrage ein, um diese Arcana zu durchsuchen.",
+    result: "Treffer",
+    tab_share: "Teilen",
+    share_public_title: "Öffentlich lesbar",
+    share_public_hint:
+      "Alle angemeldeten SAIA-Nutzerinnen und -Nutzer können diese Arcana lesen und durchsuchen. Der Chat-Link unten setzt das voraus, weil jemand außerhalb der Liste sonst keinen Zugang hat.",
+    share_public_unavailable:
+      "Dieser Arcana-Dienst kann eine Sammlung nicht öffentlich machen; nur die unten gelisteten Personen können sie öffnen.",
+    share_public_badge: "Öffentlich lesbar",
+    share_public_enabled: "„{{name}}“ ist jetzt öffentlich lesbar.",
+    share_public_disabled: "„{{name}}“ ist nicht mehr öffentlich lesbar.",
+    share_link_title: "Chat-Link",
+    share_link_hint:
+      "Alle angemeldeten Personen starten mit diesem Link einen Chat, dessen Arcana-Tools diese Arcana durchsuchen und daraus lesen.",
+    share_link_needs_public:
+      "Schalte „Öffentlich lesbar“ ein, um einen Link zu erhalten, der auch für Personen außerhalb der Liste unten funktioniert.",
+    share_link_needs_members:
+      "Dieser Arcana-Dienst kann eine Sammlung nicht öffentlich machen; der Link funktioniert daher nur für die unten gelisteten Personen.",
+    share_link_copy: "Link kopieren",
+    share_link_copied: "Kopiert",
+    share_link_copy_failed: "Der Link konnte nicht kopiert werden.",
+    share_link_open: "Chat öffnen",
+    share_hint:
+      "Alle Personen in dieser Liste können diese Arcana mit der angezeigten Rolle öffnen. Teile sie über einen Benutzernamen oder eine E-Mail-Adresse.",
+    share_owner_only:
+      "Diese Arcana wurde mit dir geteilt. Nur die Eigentümerin oder der Eigentümer kann den Zugriff ändern.",
+    share_placeholder: "Benutzername oder E-Mail",
+    share_role: "Rolle",
+    share_add: "Teilen",
+    share_loading: "Personen werden geladen…",
+    share_empty: "Derzeit kannst nur du diese Arcana öffnen.",
+    share_added: "Mit {{name}} geteilt.",
+    share_removed: "{{name}} entfernt.",
+    share_remove: "Entfernen",
+    share_remove_confirm: "{{name}} aus dieser Arcana entfernen?",
+    share_group: "Gruppe",
+    page_kind: "Arcana",
+    page_file_count: "{{count}} Datei(en)",
+    page_missing_title: "Diese Arcana ist nicht verfügbar",
+    page_missing_body:
+      "Vielleicht wurde sie gelöscht, oder die Liste deiner Arcanas konnte nicht geladen werden.",
+    page_unavailable_body:
+      "Der Dienst hat nicht geantwortet. Vielleicht startet er noch, oder diese Installation bietet noch keine Arcanas an — lade neu, um es erneut zu versuchen.",
+    page_back_to_chat: "Zurück zum Chat",
+    page_editor: "Dateien und Einstellungen",
+    page_editor_show: "Dateien und Einstellungen anzeigen",
+    page_editor_hide: "Dateien und Einstellungen ausblenden",
+    page_editor_resize: "Arcana-Bereich breiter oder schmaler ziehen",
+  },
+  arcana_chat: {
+    subtitle:
+      "Dieser Chat liest die Arcana über SAIA und schlägt Änderungen zur Bestätigung vor. Er wird nicht in deiner Chatliste gespeichert.",
+    reset: "Neuer Chat",
+    prompt_placeholder:
+      "Frage zu dieser Arcana, lade eine Datei hoch oder teste eine Suche…",
+    no_model: "Für diesen Chat ist kein Modell ausgewählt.",
+    no_tools:
+      "Dieser Chat braucht ein Modell, das Werkzeuge unterstützt. Wähle eines in den Chat-Einstellungen.",
+    error: "Der Arcana-Chat konnte nicht antworten.",
+    done: "Fertig.",
+    action_title: "Vorgeschlagene Änderungen",
+    action_warning:
+      "Noch wurde nichts geändert. Der Arcana-Chat schlägt diese Änderungen nur vor; erst das Annehmen schreibt in die Sammlung.",
+    action_upload: "„{{name}}“ ({{size}}) in „{{collection}}“ speichern",
+    action_write: "„{{name}}“ ({{size}}) in diese Arcana schreiben",
+    action_delete:
+      "„{{name}}“ aus dieser Arcana löschen und die Indexeinträge entfernen",
+    action_index: "Alle gespeicherten Dateien in „{{collection}}“ indexieren",
+    action_tags: "Die Tags von „{{name}}“ setzen auf: {{tags}}",
+    action_error: "Die Änderung konnte nicht angewendet werden: {{reason}}",
+    action_partial:
+      "{{applied}} von {{total}} Änderungen wurden angewendet. {{reason}}",
+    sources: "Quellen",
+    source_page: "Seite {{page}}",
+    source_pages: "Seiten {{from}}–{{to}}",
+    source_text: "Textdatei",
+    source_open: "Das Dokument auf dieser Seite öffnen",
+    source_markdown_open: "Die zitierten Seiten als Markdown öffnen",
+    source_failed: "Das Dokument konnte nicht geöffnet werden: {{reason}}",
+  },
   mcp: {
     section_title: "MCP-Server",
+    tab_public: "Öffentliche Server",
+    tab_manual: "Manueller Server",
+    catalog_remove: "Löschen",
+    catalog_removed_toast: "{{name}} wurde aus den MCP-Servern entfernt.",
     add: "MCP-Server hinzufügen",
     add_empty: "MCP-Server hinzufügen",
     edit_title: "MCP-Server bearbeiten",
@@ -2481,6 +2850,89 @@ export default {
     details_retry: "Erneut versuchen",
     details_none: "Nicht angegeben",
     none_configured: "Fügen Sie zuerst einen Server im Bereich MCP-Server hinzu.",
+    catalog_title: "Öffentliche MCP-Server",
+    catalog_warning:
+      "Diese Server werden von Dritten betrieben, nicht von der GWDG. Das Modell entscheidet, wann es sie aufruft; Teile Ihrer Anfrage und die Werkzeug-Argumente verlassen die GWDG. Behandeln Sie die Antworten als nicht vertrauenswürdig. Fügen Sie nur Server hinzu, denen Sie vertrauen, und senden Sie keine vertraulichen Daten. Keys und OAuth-Tokens werden unverschlüsselt in diesem Browser gespeichert.",
+    catalog_loading: "Öffentlicher Katalog wird geladen…",
+    catalog_error: "Der öffentliche Katalog konnte nicht geladen werden.",
+    catalog_retry: "Erneut versuchen",
+    catalog_search: "Server durchsuchen",
+    catalog_reload: "Katalog neu laden",
+    catalog_partial:
+      "Ein Teil des Katalogs konnte nicht geladen werden; die Einträge unten sind vollständig.",
+    catalog_empty: "Kein Server passt zu diesem Filter.",
+    catalog_no_servers:
+      "Der öffentliche Katalog ist nicht verfügbar oder leer. Prüfen Sie die Verbindung und versuchen Sie es erneut.",
+    catalog_source: "gwdg/chat-ai-personas",
+    catalog_source_hint:
+      "Kennen Sie einen guten öffentlichen Server? Tragen Sie ihn in die Liste ein:",
+    catalog_filter_all: "Alle",
+    catalog_filter_research: "Forschung",
+    catalog_filter_teaching: "Lehre",
+    catalog_filter_development: "Entwicklung",
+    catalog_show: "Anzeigen",
+    catalog_auth_filter_all: "Alle Anmeldearten",
+    catalog_auth_filter_none: "Sofort nutzbar",
+    catalog_auth_filter_api_key: "API-Key nötig",
+    catalog_auth_filter_token: "Token nötig",
+    catalog_auth_filter_oauth: "OAuth-Anmeldung",
+    catalog_auth_none: "Ohne Konto",
+    catalog_auth_none_hint: "sofort nutzbar",
+    catalog_auth_api_key: "API-Key",
+    catalog_auth_api_key_hint: "Key erforderlich",
+    catalog_auth_token: "Persönlicher Token",
+    catalog_auth_token_hint: "Token erforderlich",
+    catalog_auth_oauth: "OAuth",
+    catalog_added: "Hinzugefügt",
+    catalog_add: "Hinzufügen",
+    catalog_add_hint: "Diesen Server zur globalen Liste hinzufügen",
+    catalog_use: "Eintragen",
+    catalog_use_hint: "Formular ausfüllen, Key einfügen und speichern",
+    catalog_external: "Externer Server",
+    catalog_external_hint: "Von Dritten betrieben; Daten verlassen die GWDG.",
+    catalog_website: "Website",
+    catalog_get_key: "Key erstellen",
+    catalog_verified: "erreichbar {{date}}",
+    catalog_added_toast: "{{name}} wurde zu den MCP-Servern hinzugefügt.",
+    catalog_auth_oauth_hint: "Anmeldung in einem Pop-up",
+    catalog_oauth_providers: "Anmeldung über: {{providers}}",
+    catalog_signed_in: "Angemeldet",
+    catalog_sign_in: "Anmelden",
+    catalog_add_oauth: "Hinzufügen & anmelden",
+    catalog_oauth_action_hint: "Öffnet die Anmeldeseite des Servers in einem Pop-up",
+    catalog_key_hint: "Key für {{name}} einfügen und speichern.",
+    oauth_toggle: "OAuth-Anmeldung",
+    oauth_toggle_hint:
+      "Anmeldung über die Login-Seite des Servers statt über einen Authorization-Header. Die Tokens werden unverschlüsselt in diesem Browser gespeichert.",
+    oauth_state_connected: "Angemeldet",
+    oauth_state_signed_out: "Nicht angemeldet",
+    oauth_state_hint:
+      "Speichern legt den Server an und öffnet das Anmelde-Pop-up. Eine abgebrochene Anmeldung lässt den Server in der Liste, damit Sie es erneut versuchen können.",
+    oauth_sign_in: "Anmelden",
+    oauth_sign_out: "Abmelden",
+    oauth_signed_out: "Vom MCP-Server abgemeldet.",
+    oauth_sign_in_first: "Melden Sie sich zuerst bei diesem MCP-Server an.",
+    oauth_pending: "Warte auf den Abschluss der Anmeldung…",
+    oauth_check_provider: "Anbieter prüfen",
+    oauth_provider_label: "OAuth-Anbieter: {{provider}}",
+    oauth_provider_scopes: "Scopes: {{scopes}}",
+    oauth_provider_no_registration:
+      "Dieser Anbieter unterstützt keine Selbstregistrierung. Verwenden Sie stattdessen einen API-Key oder Token.",
+    oauth_provider_not_found: "Für diese URL wurde kein OAuth-Anbieter gefunden.",
+    oauth_provider_failed: "Der OAuth-Anbieter konnte nicht gelesen werden: {{error}}",
+    oauth_connected: "Bei {{name}} angemeldet.",
+    oauth_failed: "Die Anmeldung ist fehlgeschlagen.",
+    oauth_failed_reason: "Die Anmeldung ist fehlgeschlagen: {{error}}",
+    oauth_missing_code:
+      "Die Antwort der Anmeldung enthielt keinen Autorisierungscode.",
+    oauth_missing_verifier:
+      "Die Anmeldeanfrage ist in diesem Tab nicht mehr vorhanden. Starten Sie die Anmeldung erneut.",
+    oauth_popup_blocked:
+      "Das Anmelde-Pop-up wurde blockiert. Erlauben Sie Pop-ups für diese Seite und versuchen Sie es erneut.",
+    oauth_popup_title: "MCP-Anmeldung",
+    oauth_popup_loading: "Die Anmeldeseite des Servers wird geöffnet…",
+    oauth_cancelled: "Das Anmeldefenster wurde geschlossen.",
+    oauth_timeout: "Die Anmeldung ist abgelaufen. Versuchen Sie es erneut.",
     scan_title: "Nach lokalen MCP-Servern suchen",
     scan_hint:
       "Prüft auf diesem Gerät alle Ports über 5000 auf einen /mcp-Endpunkt und fügt jeden gefundenen Server hinzu. Funktioniert nur, wenn diese App im Browser auf demselben Rechner geöffnet ist.",
@@ -2785,6 +3237,12 @@ export default {
     add_file: "Datei hinzufügen",
     upload_success: "{{count}} Datei(en) hochgeladen",
     upload_not_supported: "Diese Quelle unterstützt keine Uploads.",
+    uploading_files: "Dateien werden hochgeladen…",
+    uploading_name: "Lädt hoch: {{name}}…",
+    uploading_progress: "Lädt hoch: {{name}} · {{percent}} %",
+    drop_files_hint: "Dateien hier ablegen, um sie hochzuladen.",
+    trash: "Papierkorb",
+    trash_hint: "Dateien oder Ordner hierher ziehen, um sie zu löschen.",
     create_in: "In {{path}} erstellen",
     folder_name_placeholder: "Ordnername",
     file_name_placeholder: "Dateiname",
@@ -3024,10 +3482,33 @@ export default {
       source_error_detail: "„{{name}}“ konnte nicht geöffnet werden: {{detail}}",
       device: "Dieses Gerät",
       chats: "Browser",
-      arcanas: "Arcanas",
       mcp: "MCP",
-      saia_fs: "SAIA-Dateien",
-      saia_hint: "Dein SAIA-Kontoordner",
+      saia_fs: "SAIA-FS",
+      saia_hint: "Dein Cloud-HPC-Speicher",
+      rag: "SAIA RAG",
+      rag_hint: "Deine Dokumentensammlungen",
+      rag_empty: "Noch keine Sammlungen",
+      rag_new_collection: "Neue Sammlung",
+      rag_new_collection_placeholder: "Name der Sammlung",
+      rag_create: "Anlegen",
+      rag_delete_confirm: "Sammlung mit allen Dateien löschen",
+      rag_manage_members: "Freigabe / Zugriff verwalten",
+      rag_role_owner: "Eigentümer",
+      rag_role_editor: "Bearbeiter",
+      rag_role_reader: "Leser",
+      rag_kind_user: "Person",
+      rag_kind_group: "Gruppe",
+      rag_members_title: "Zugriff auf {{name}}",
+      rag_members_hint:
+        "Der Eigentümer kann Bearbeiter ernennen und die Sammlung für Gruppen freigeben.",
+      rag_members_empty: "Bisher hast nur du Zugriff.",
+      rag_add_member: "Person oder Gruppe hinzufügen",
+      rag_member_placeholder: "Benutzername, E-Mail oder Gruppe",
+      rag_member_kind: "Prinzipal",
+      rag_member_role: "Rolle",
+      rag_add_member_action: "Hinzufügen",
+      rag_remove_member: "Zugriff entfernen",
+      rag_members_close: "Schließen",
       add_to_workspace: "Zum Arbeitsbereich hinzufügen",
       add_to_workspace_count: "Zum Arbeitsbereich hinzufügen ({{count}})",
       unmount: "Aushängen",
@@ -3075,10 +3556,10 @@ export default {
     },
     storage_badge_browser: "Browser",
     storage_badge_device: "Gerät",
-    storage_badge_arcana: "Arcana",
     storage_badge_mcp: "MCP",
     storage_badge_agent: "Agent",
     storage_badge_saia: "SAIA",
+    storage_badge_rag: "RAG",
     add_source: "Quelle hinzufügen",
     source_kind: "Quellentyp",
     choose_folder: "Ordner auswählen…",
@@ -3093,10 +3574,10 @@ export default {
     kind_local: "Lokaler Ordner",
     kind_agent: "Agent-Dateisystem",
     kind_chat: "Chat-Ordner",
-    kind_arcana: "Arcana",
     "kind_arcana-filesystem": "Arcana-Dateisystem",
     kind_mcp: "MCP",
     "kind_saia-fs": "SAIA-Dateisystem",
+    "kind_saia-rag": "SAIA-Dokumentensammlungen",
     local_hint:
       "Der Browser fragt nach Zugriff auf den Ordner. Der Ordner bleibt auf diesem Gerät und wird nie hochgeladen.",
     local_unsupported: "Dieser Browser kann keine lokalen Ordner öffnen.",
@@ -3129,6 +3610,8 @@ export default {
     download: "Herunterladen",
     downloading: "Dateien werden gespeichert…",
     preview_too_large: "Diese Datei ist zu groß für die Vorschau.",
+    preview_too_large_hint:
+      "Die Vorschau ist auf {{limit}} begrenzt. Laden Sie die Datei herunter, um sie zu öffnen.",
     preview_unavailable: "Für diesen Dateityp gibt es keine Vorschau.",
     mode_preview: "Vorschau",
     mode_edit: "Bearbeiten",
@@ -3343,6 +3826,7 @@ export default {
     pdf_mobile_title: "Die PDF-Vorschau ist auf Mobilgeräten nicht verfügbar",
     pdf_mobile_hint: "Bitte nutzen Sie einen Desktop-Browser für die PDF-Vorschau",
     pdf_original_title: "Vorschau des Original-PDFs",
+    pdf_page: "Geöffnet auf Seite {{page}}",
     pdf_original_hint: "Dieses PDF wurde noch nicht verarbeitet. Klicken Sie auf \"Verarbeiten\", um den Text zu extrahieren.",
     pdf_missing_title: "PDF-Inhalt nicht verfügbar",
     pdf_missing_hint: "Die Daten des Original-PDFs sind für die Vorschau nicht verfügbar",

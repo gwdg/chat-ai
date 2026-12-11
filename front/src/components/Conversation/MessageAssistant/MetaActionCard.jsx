@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useDispatch, useSelector } from "react-redux";
+import ApprovalCard from "./ApprovalCard";
 import {
   Brain,
   Folder,
@@ -9,8 +10,6 @@ import {
   Server,
   Settings,
   SlidersHorizontal,
-  TriangleAlert,
-  Undo2,
 } from "lucide-react";
 import { normalizeMcpUrl } from "../../../agent/mcp";
 import {
@@ -57,6 +56,7 @@ import {
 } from "../../../db/workspaceDb";
 import { getDefaultSettings } from "../../../utils/conversationUtils";
 import { isConversationSettingLocked } from "../../../utils/metaActions";
+import { parseArcanaShareRef } from "../../../utils/arcanaShareLink";
 import { useToast } from "../../../hooks/useToast";
 import {
   importUserSettings,
@@ -184,6 +184,11 @@ const applyGlobalMcpAction = (servers, action) => {
   if (action.url) entry.url = action.url;
   if (action.authorization !== undefined) {
     withAuthorization(entry, action.authorization);
+    delete entry.authMode;
+  }
+  if (action.authMode === "oauth") {
+    entry.authMode = "oauth";
+    delete entry.headers;
   }
   if (index >= 0) next[index] = entry;
   else next.push(entry);
@@ -255,6 +260,9 @@ const buildCreateChatPayload = (
       throw new Error("Memory group not found");
     }
     settings.memory_group_override = overrides.memory_group_override;
+  }
+  if (overrides.agentic_mode !== undefined) {
+    settings.agentic_mode = overrides.agentic_mode;
   }
   if (
     overrides.enable_tools !== undefined &&
@@ -420,6 +428,7 @@ export default function MetaActionCard({
     top_p: "meta_chat.setting_top_p",
     reasoning_effort: "settings.reasoning_effort.title",
     memory_mode_override: "settings.memory_mode.label",
+    agentic_mode: "settings.label_agentic_mode",
     enable_tools: "settings.tools_title",
     enable_web_search: "settings.label_web_search",
     web_search: "settings.label_web_search",
@@ -433,6 +442,9 @@ export default function MetaActionCard({
     browser_storage: "settings.label_browser_storage",
     workspace_write_access: "settings.label_write_access",
     arcana_tools: "settings.label_arcana_tools",
+    arcana_share: "arcanas.share_link_title",
+    arcana_shares: "settings.arcana_in_use",
+    data_classification: "conversation.data_classification.title",
   };
 
   const formatSettingValue = (key, value) => {
@@ -489,6 +501,13 @@ export default function MetaActionCard({
   };
 
   const formatConversationSettingValue = (key, value) => {
+    if (key === "data_classification") {
+      return t(
+        value === "public"
+          ? "conversation.data_classification.public"
+          : "conversation.data_classification.confidential",
+      );
+    }
     if (key === "model") {
       const modelId = typeof value === "string" ? value : value?.id;
       const model = modelsData.find((item) => item.id === modelId);
@@ -507,6 +526,24 @@ export default function MetaActionCard({
       return value === null || value === undefined
         ? t("settings.default")
         : String(value);
+    }
+    if (key === "arcana_share") {
+      if (!value) return t("meta_chat.setting_off");
+      return (
+        (typeof value === "object" && (value.name || value.collection)) ||
+        String(value)
+      );
+    }
+    if (key === "arcana_shares") {
+      const list = Array.isArray(value) ? value : [];
+      const names = list
+        .map((item) =>
+          typeof item === "string"
+            ? item
+            : item?.name || item?.collection || "",
+        )
+        .filter(Boolean);
+      return names.length ? names.join(", ") : t("meta_chat.setting_off");
     }
     if (typeof value === "boolean") {
       return value ? t("meta_chat.setting_on") : t("meta_chat.setting_off");
@@ -926,6 +963,39 @@ export default function MetaActionCard({
             if (!model) throw new Error("Model not found");
             nextValue = model;
           }
+          if (action.key === "arcana_share") {
+            // The marker carries the collection reference; the chat stores the
+            // resolved object the agent tools read.
+            nextValue =
+              parseArcanaShareRef(
+                typeof action.value === "string"
+                  ? action.value
+                  : action.value?.collection,
+              ) ?? undefined;
+          }
+          if (action.key === "arcana_shares") {
+            // The chat owns the list the read tools take; the marker carries
+            // references, so resolve each one and keep its short description.
+            const list = Array.isArray(action.value)
+              ? action.value
+              : action.value === null || action.value === ""
+                ? []
+                : [action.value];
+            nextValue = list
+              .map((item) => {
+                const ref = parseArcanaShareRef(
+                  typeof item === "string" ? item : item?.collection,
+                );
+                if (!ref) return null;
+                const description =
+                  typeof item?.description === "string"
+                    ? item.description.trim()
+                    : "";
+                return description ? { ...ref, description } : ref;
+              })
+              .filter(Boolean);
+            if (!nextValue.length) nextValue = undefined;
+          }
           entry.previous[action.key] = readConversationSetting(
             conversation.settings,
             action.key,
@@ -1321,6 +1391,15 @@ export default function MetaActionCard({
     const next = { ...(settings || {}) };
     let tools;
     for (const [key, value] of Object.entries(values)) {
+      // Confidential is permanent: never write "public" over a stored
+      // "confidential", not even through a revert of an older change.
+      if (
+        key === "data_classification" &&
+        value === "public" &&
+        next.data_classification === "confidential"
+      ) {
+        continue;
+      }
       if (CONVERSATION_TOOL_SETTING_KEYS.has(key)) {
         tools ??= { ...(next.tools || {}) };
         if (value === undefined) delete tools[key];
@@ -1627,145 +1706,76 @@ export default function MetaActionCard({
 
   if (!Array.isArray(actions) || actions.length === 0) return null;
 
-  return (
-    <div className="rounded-lg border border-warning/40 bg-warning/10 p-2.5">
-      <div className="flex items-start gap-1.5">
-        <TriangleAlert
-          size={16}
-          className="mt-0.5 shrink-0 text-warning"
-          aria-hidden="true"
-        />
-        <div className="min-w-0 flex-1">
-          <p className="text-xs font-semibold text-base-content">
-            {t("meta_chat.proposed_changes")}
+  const iconFor = (action) => {
+    if (action.type === "rename") return PencilLine;
+    if (action.type === "move") return Folder;
+    if (
+      action.type === "pin" ||
+      action.type === "pin_topic" ||
+      action.type === "pin_workspace" ||
+      action.type === "pin_agent"
+    ) {
+      return Pin;
+    }
+    if (action.type === "setting") return Settings;
+    if (action.type === "conversation_setting") return SlidersHorizontal;
+    if (action.type === "mcp_server") return Server;
+    return Brain;
+  };
+
+  // The card chrome is shared with the Arcana chat (ApprovalCard), so this only
+  // decides what belongs in it: one row per proposal plus the agent prompt.
+  const prompts = actions
+    .filter(
+      (action) =>
+        action.type === "agent_action" &&
+        action.op === "prompt" &&
+        typeof action.text === "string" &&
+        action.text.length > 0,
+    )
+    .map((action, index) => (
+      <div key={`agent-prompt:${index}`} className="mt-2 min-w-0">
+        <div className="flex items-baseline justify-between gap-2 text-[11px] leading-snug">
+          <p className="font-medium text-base-content">
+            {t("meta_chat.agent_prompt_text_label")}
           </p>
-          <p className="mt-0.5 text-[11px] leading-snug text-base-content/70">
-            {t("meta_chat.mutation_warning")}
+          <p className="shrink-0 text-base-content/70">
+            {t("meta_chat.agent_prompt_meta", {
+              agent: action.agentId,
+              chars: action.text.length,
+            })}
           </p>
-
-          <ul className="mt-1.5 space-y-0.5 text-[11px] leading-snug text-base-content">
-            {actions.map((action, index) => (
-              <li
-                key={`${action.type}:${action.conversationId || action.topicId || action.workspaceId || action.agentId}:${index}`}
-                className="flex items-start gap-1.5"
-              >
-                {action.type === "rename" ? (
-                  <PencilLine
-                    size={12}
-                    className="mt-0.5 shrink-0 text-warning"
-                    aria-hidden="true"
-                  />
-                ) : action.type === "move" ? (
-                  <Folder
-                    size={12}
-                    className="mt-0.5 shrink-0 text-warning"
-                    aria-hidden="true"
-                  />
-                ) : action.type === "pin" ||
-                  action.type === "pin_topic" ||
-                  action.type === "pin_workspace" ||
-                  action.type === "pin_agent" ? (
-                  <Pin
-                    size={12}
-                    className="mt-0.5 shrink-0 text-warning"
-                    aria-hidden="true"
-                  />
-                ) : action.type === "setting" ? (
-                  <Settings
-                    size={12}
-                    className="mt-0.5 shrink-0 text-warning"
-                    aria-hidden="true"
-                  />
-                ) : action.type === "conversation_setting" ? (
-                  <SlidersHorizontal
-                    size={12}
-                    className="mt-0.5 shrink-0 text-warning"
-                    aria-hidden="true"
-                  />
-                ) : action.type === "mcp_server" ? (
-                  <Server
-                    size={12}
-                    className="mt-0.5 shrink-0 text-warning"
-                    aria-hidden="true"
-                  />
-                ) : (
-                  <Brain
-                    size={12}
-                    className="mt-0.5 shrink-0 text-warning"
-                    aria-hidden="true"
-                  />
-                )}
-                <span>{summaryFor(action)}</span>
-              </li>
-            ))}
-          </ul>
-
-          {actions
-            .filter(
-              (action) =>
-                action.type === "agent_action" &&
-                action.op === "prompt" &&
-                typeof action.text === "string" &&
-                action.text.length > 0,
-            )
-            .map((action, index) => (
-              <div key={`agent-prompt:${index}`} className="mt-2 min-w-0">
-                <div className="flex items-baseline justify-between gap-2 text-[11px] leading-snug">
-                  <p className="font-medium text-base-content">
-                    {t("meta_chat.agent_prompt_text_label")}
-                  </p>
-                  <p className="shrink-0 text-base-content/70">
-                    {t("meta_chat.agent_prompt_meta", {
-                      agent: action.agentId,
-                      chars: action.text.length,
-                    })}
-                  </p>
-                </div>
-                <pre className="mt-1 max-h-64 overflow-auto whitespace-pre-wrap break-words rounded border border-base-300 bg-base-200 p-2 font-mono text-xs text-base-content">
-                  {action.text}
-                </pre>
-                <p className="mt-1 text-[11px] leading-snug text-base-content/70">
-                  {t("meta_chat.agent_prompt_notice")}
-                </p>
-              </div>
-            ))}
-
-          {error && <p className="mt-1.5 text-[11px] text-error">{error}</p>}
-
-          <div className="mt-2 flex justify-end gap-1.5">
-            {applied && !reversible ? (
-              <span className="text-[11px] text-base-content/60">
-                {t("meta_chat.applied_not_reversible")}
-              </span>
-            ) : applied ? (
-              <button
-                type="button"
-                className="btn btn-ghost btn-xs gap-1.5"
-                onClick={handleRevert}
-                disabled={reverting}
-              >
-                <Undo2 size={14} aria-hidden="true" />
-                {reverting
-                  ? t("meta_chat.reverting")
-                  : t("meta_chat.revert_changes")}
-              </button>
-            ) : (
-              <button
-                type="button"
-                data-guide="meta-action-accept"
-                className="btn btn-warning btn-xs gap-1.5"
-                onClick={handleAccept}
-                disabled={applying}
-              >
-                <TriangleAlert size={14} aria-hidden="true" />
-                {applying
-                  ? t("meta_chat.applying_changes")
-                  : t("meta_chat.accept_changes")}
-              </button>
-            )}
-          </div>
         </div>
+        <pre className="mt-1 max-h-64 overflow-auto whitespace-pre-wrap break-words rounded border border-base-300 bg-base-200 p-2 font-mono text-xs text-base-content">
+          {action.text}
+        </pre>
+        <p className="mt-1 text-[11px] leading-snug text-base-content/70">
+          {t("meta_chat.agent_prompt_notice")}
+        </p>
       </div>
-    </div>
+    ));
+
+  return (
+    <ApprovalCard
+      rows={actions.map((action, index) => ({
+        key: `${action.type}:${
+          action.conversationId ||
+          action.topicId ||
+          action.workspaceId ||
+          action.agentId
+        }:${index}`,
+        icon: iconFor(action),
+        text: summaryFor(action),
+      }))}
+      preview={prompts}
+      error={error}
+      applied={applied}
+      reversible={reversible}
+      applying={applying}
+      reverting={reverting}
+      onAccept={handleAccept}
+      onRevert={handleRevert}
+      acceptGuide="meta-action-accept"
+    />
   );
 }

@@ -10,17 +10,26 @@ import { getFileType, readFileAsBase64, readFileAsText } from "./attachments";
 import { isAgentEnabled, modelSupportsTools } from "../apis/agentEndpoints";
 import { resolveMcpServers } from "../agent/mcp";
 import { isArcanasEnabled, isChoicesEnabled, isToolsEnabled } from "./modules";
+import { appendArcanaDocumentMarkers } from "./arcanaDocuments";
+import {
+  arcanaSharesFromSettings,
+  parseArcanaShareRef,
+} from "./arcanaShareLink";
 import { isBrandExternalAllowed } from "../config/brandPolicy";
 import { brandChatToolsFor } from "./brandChatTools";
 import { confirmMcpNameChange } from "./mcpNameChange";
 import { BINARY_DOCUMENT_TYPES, modelSupportsFileType } from "./modelCapabilities";
+import { isExternalModel } from "./modelExternality";
 
 /**
- * The Browser agent is the default workflow. A model without tool support cannot run it, so that
- * chat uses the plain chat path instead and never gets a tool.
+ * The plain chat path is the default workflow. A chat can turn the Browser agent on per
+ * conversation (`settings.agentic_mode === true`), and a model without tool support cannot run
+ * it, so both fall back to the plain chat path. The same `settings.tools` switches drive either.
  */
-export const shouldUseBrowserAgent = (model) =>
-  isAgentEnabled() && modelSupportsTools(model);
+export const shouldUseBrowserAgent = (model, settings) =>
+  isAgentEnabled() &&
+  settings?.agentic_mode === true &&
+  modelSupportsTools(model);
 
 // Text to be appended to system prompt for memories
 const memoryExplanation = "The following list of memories was gathered by the system from previous conversations and may be irrelevant now. You may refer to relevant items only if justified to provide a more personalized and contextual response. Do not make any assumptions based on memories, instead focus on the user messages and requests:"
@@ -343,22 +352,40 @@ const sendMessage = async ({
     const choicesModule = isChoicesEnabled();
 
     const arcanasModule = isArcanasEnabled();
-    const isExternalModel =
-      typeof localState.settings.model?.name === "string" &&
-      localState.settings.model.name.toLowerCase().includes("external");
+    // The plain (non-agent) path still keeps gateway tools off for an external model: the
+    // tool gateway cannot route every model it points at. This is a routing limit, not a
+    // capability claim; the agent path decides tools from modelSupportsTools alone.
+    const externalModel = isExternalModel(localState.settings.model);
+    const agenticModeOff =
+      isAgentEnabled() && localState.settings?.agentic_mode !== true;
     // A model without tool support never gets a tool. It uses the plain chat workflow instead of
     // the Browser agent, which needs tools to act on files.
-    const useBrowserAgent = shouldUseBrowserAgent(localState.settings.model);
+    const useBrowserAgent = shouldUseBrowserAgent(
+      localState.settings.model,
+      localState.settings,
+    );
     const modelSupports = modelSupportsTools(localState.settings.model);
+    // Both workflows offer the same tools. Turning Agentic mode off routes the turn through the
+    // gateway, so the panel's tool switches must still take effect even when the deployment does
+    // not list the tools module separately (the agent module renders the same panel).
+    const toolsAvailable = toolsModule || agenticModeOff;
     // Named separately from the `isToolsEnabled()` module gate above: a local
     // binding with that name would shadow the import and throw a TDZ error.
     const toolsActive =
       modelSupports &&
-      toolsModule &&
-      !isExternalModel &&
-      localState.settings?.enable_tools;
+      toolsAvailable &&
+      !externalModel &&
+      (localState.settings?.enable_tools || agenticModeOff);
     const isArcanaSupported =
       arcanasModule && toolsActive && !!localState.settings.tools.arcana;
+    // A collection this chat reads through Arcana Tools must not also go to the
+    // server-side gateway, which would look for it in a different service.
+    const legacyArcanaRef = parseArcanaShareRef(localState.settings?.arcana?.id);
+    const legacyArcanaCovered =
+      legacyArcanaRef !== null &&
+      arcanaSharesFromSettings(localState.settings).some(
+        (share) => share.collection === legacyArcanaRef.collection,
+      );
   
     let finalConversationForState; // For local state updates
     let conversationForAPI = await buildConversationForAPI(localState, {
@@ -393,6 +420,9 @@ const sendMessage = async ({
           blockedToolTypes.add("fetch_url");
         }
         if (!isBrandExternalAllowed("mcp")) blockedToolTypes.add("mcp");
+        // The gateway only reads `tools` when `enable_tools` is set. Agentic mode off does not
+        // depend on the old master switch (the panel no longer renders it), so set it here.
+        conversationForAPI.settings.enable_tools = true;
         conversationForAPI.settings.tools = Object.entries(localState.settings.tools)
                   .filter(
                     ([toolKey, enabled]) =>
@@ -401,13 +431,18 @@ const sendMessage = async ({
                       (arcanasModule ||
                         (toolKey !== "arcana" &&
                           toolKey !== "arcana_tools" &&
-                          toolKey !== "arcana_v2"))
+                          toolKey !== "arcana_v2")) &&
+                      !(legacyArcanaCovered && toolKey === "arcana")
                   )
                   .map(([toolKey]) => ({ type: toolKey }));
         if (conversationForAPI.settings?.arcana?.id && conversationForAPI.settings.arcana.id !== "") {
           conversationForAPI.settings.arcana.limit = 3;
         }
-        if (!arcanasModule || !localState.settings.tools.arcana) {
+        if (
+          !arcanasModule ||
+          !localState.settings.tools.arcana ||
+          legacyArcanaCovered
+        ) {
           delete conversationForAPI.settings.arcana;
         }
       } else {
@@ -830,7 +865,15 @@ const sendMessage = async ({
       if (result.error && !result.text) throw new Error(result.error);
       if (result.error) notifyError(result.error);
       return {
-        answer: [{ type: "text", text: result.text }, ...result.files],
+        // The source cards are appended here, by the app, so the model's own text
+        // can never produce one and a stored answer keeps them.
+        answer: [
+          {
+            type: "text",
+            text: appendArcanaDocumentMarkers(result.text, result.documents),
+          },
+          ...result.files,
+        ],
         usage: result.usage,
         agent: result.agentMessages,
       };

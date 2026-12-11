@@ -79,6 +79,8 @@ async function* chatCompletions (
 
     if (conversation.settings?.arcana && conversation.settings.arcana.id !== "") {
       params.arcana = conversation.settings.arcana;
+      // The gateway only reads `arcana` on a tool request.
+      params.enable_tools = true;
     }
 
     // Define openai object to call backend

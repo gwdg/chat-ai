@@ -33,6 +33,8 @@ import { agentGatewayTools, isAgentEnabled, modelSupportsTools } from "../../api
 import { mcpServers } from "../../agent/mcp";
 import { isArcanasEnabled } from "../../utils/modules";
 import { isBrandExternalAllowed } from "../../config/brandPolicy";
+import { isDataClassificationConfidential } from "../../config/dataClassification";
+import { isExternalModel } from "../../utils/modelExternality";
 import { isFeatureEnabled } from "../../config/deployment";
 
 // Tools the agent has no counterpart for
@@ -40,7 +42,7 @@ const AGENT_UNAVAILABLE = new Set(
   agentGatewayTools() ? [] : ["arcana"],
 );
 // Agent tools that are off unless switched on: web search (agent/tools.ts), Arcana Tools
-// (agent/arcanaTools.ts), arcana, which the gateway runs (agent/gateway.ts), and MCP servers
+// (agent/arcanaChatTools.ts), arcana, which the gateway runs (agent/gateway.ts), and MCP servers
 // (agent/mcp.ts). Writing files is part of Access storage (agent/storageAccess.ts).
 const AGENT_OPT_IN = new Set([
   "web_search",
@@ -52,6 +54,10 @@ const AGENT_OPT_IN = new Set([
 const AGENT_ONLY = new Set([
   "create_docx",
   "image_analysis",
+  // Arcana Tools are the browser agent's read-only collection tools
+  // (agent/arcanaChatTools.ts); the plain chat path has no counterpart, so the
+  // row would be a switch with no effect.
+  "arcana_tools",
 ]);
 
 export default function ToolsContainer({ localState, setLocalState }) {
@@ -64,19 +70,30 @@ export default function ToolsContainer({ localState, setLocalState }) {
   const mcpToolPolicy = useSelector(selectMcpToolPolicy);
   
   const settings = localState?.settings || {};
-  const modelName = settings?.model?.name;
-  const isExternalModel =
-    typeof modelName === "string" &&
-    modelName.toLowerCase().includes("external");
+  // Data first (`external` in /models), "(External)" name only as the fallback for a
+  // deployment without that field.
+  const externalModel = isExternalModel(settings?.model);
 
   const toolsState = settings.tools || {};
-  const toolsEnabled = !!settings.enable_tools && !isExternalModel;
+  const toolsEnabled = !!settings.enable_tools && !externalModel;
   // In agent mode every tool is switched on its own and a missing key counts as on
   // (as in agent/tools.ts); the master switch and the server-side tools do not apply.
   const agentMode = isAgentEnabled();
+  // Agentic mode picks the pi agent (on) or the plain chat path (off, the default). Both use
+  // the same `tools` switches below, so the list does not change with the mode.
+  const agenticMode = settings.agentic_mode === true;
   const agentWithoutTools = agentMode && !modelSupportsTools(settings?.model);
-  const bulkActionsDisabled = agentMode ? agentWithoutTools : isExternalModel;
+  const confidential = isDataClassificationConfidential(localState);
+  const bulkActionsDisabled =
+    (agentMode ? agentWithoutTools : externalModel) || confidential;
   const arcanasEnabled = isArcanasEnabled();
+  // The chat's collection list is edited by ArcanaContainer through the
+  // browser agent's read tools, so it stays available while the gateway
+  // "Arcana" switch is off (see ArcanaContainer.jsx). Only when that list
+  // cannot be edited either does the "turn this tool on" hint explain the
+  // missing fields. Externality is not a capability: a bridge model keeps the
+  // list (see `apis/agentEndpoints.ts#modelSupportsTools`).
+  const arcanaSharesEditable = agentMode && !agentWithoutTools;
 
   // One switch for every configured MCP server.
   const mcpEnabled = !!toolsState.mcp;
@@ -104,6 +121,7 @@ export default function ToolsContainer({ localState, setLocalState }) {
         key: "arcana_tools",
         Icon: Database,
         label: t("settings.label_arcana_tools"),
+        detail: true,
       },
       {
         key: "image_analysis",
@@ -115,12 +133,15 @@ export default function ToolsContainer({ localState, setLocalState }) {
         Icon: FileText,
         label: t("settings.label_create_docx"),
       },
-      // The two with a settings page sit last: they are the ones you open, not tick.
+      // The collection and server rows open a settings page instead of only
+      // toggling on the row itself. Arcana is the legacy gateway path; Arcana
+      // Tools is where a chat's collection list is edited.
       {
         key: "arcana",
         Icon: BookOpen,
         label: t("settings.label_arcana"),
         detail: true,
+        legacy: true,
       },
       {
         key: "mcp",
@@ -162,6 +183,20 @@ export default function ToolsContainer({ localState, setLocalState }) {
     setTools({ [toolKey]: nextValue });
   };
 
+  // The two workflows share the tool switches. The plain path needs the gateway switch, which
+  // the panel no longer shows next to Agentic mode, so turning the agent off sets it.
+  const toggleAgenticMode = (nextValue) => {
+    setLocalState((prev) => ({
+      ...prev,
+      settings: {
+        ...prev.settings,
+        agentic_mode: nextValue,
+        ...(nextValue ? {} : { enable_tools: true }),
+      },
+      flush: true,
+    }));
+  };
+
   // Turning MCP support on without picking a server means "all configured servers", so the
   // picker shows every server ticked. An explicit selection, or a chat that still carries
   // legacy per-chat server entries, keeps what it has.
@@ -182,6 +217,7 @@ export default function ToolsContainer({ localState, setLocalState }) {
   };
 
   const handleEnableAll = () => {
+    if (confidential) return;
     const patch = { fetch_url: true };
     TOOL_DEFS.forEach(({ key }) => {
       patch[key] = true;
@@ -193,7 +229,7 @@ export default function ToolsContainer({ localState, setLocalState }) {
           ...next,
           settings: {
             ...next.settings,
-            ...(agentMode ? {} : { enable_tools: true }),
+            ...(agentMode && agenticMode ? {} : { enable_tools: true }),
             tools: { ...next.settings?.tools, ...patch },
           },
           flush: true,
@@ -221,6 +257,7 @@ export default function ToolsContainer({ localState, setLocalState }) {
 
   // First-time disclaimer for Web Search only
   const handleToggleWebSearch = (nextValue) => {
+    if (confidential) return;
     if (nextValue && !agreedWebSearch) {
       openModal("disclaimerWebSearch", {
         onAgree: () => {
@@ -240,6 +277,7 @@ export default function ToolsContainer({ localState, setLocalState }) {
     toggleTool("arcana", nextValue);
   };
   const handleToggleMcp = (nextValue) => {
+    if (confidential) return;
     if (!nextValue) {
       toggleTool("mcp", false);
       return;
@@ -275,9 +313,10 @@ export default function ToolsContainer({ localState, setLocalState }) {
         : key === "mcp"
           ? () => handleToggleMcp(!active)
           : () => toggleTool(key, !active);
-    const disabled = agentMode
-      ? unavailable || agentWithoutTools
-      : !toolsEnabled;
+    const leavesBoundary = key === "web_search" || key === "mcp";
+    const disabled =
+      (agentMode ? unavailable || agentWithoutTools : !toolsEnabled) ||
+      (confidential && leavesBoundary);
     return { active, onToggle, disabled, unavailable };
   };
 
@@ -336,11 +375,36 @@ export default function ToolsContainer({ localState, setLocalState }) {
         </div>
 
         {agentMode ? (
-          agentWithoutTools && (
-            <span className="text-sm font-medium text-gray-600 dark:text-gray-300 select-none">
-              {t("settings.tools_agent_external")}
-            </span>
-          )
+          <div className="flex items-center gap-3 select-none">
+            <button
+              type="button"
+              role="switch"
+              aria-checked={agenticMode}
+              aria-label={t("settings.label_agentic_mode")}
+              title={t("settings.agentic_mode_hint")}
+              data-guide="agentic-mode"
+              onClick={() => toggleAgenticMode(!agenticMode)}
+              className="inline-flex shrink-0 cursor-pointer"
+            >
+              <input
+                type="checkbox"
+                readOnly
+                checked={agenticMode}
+                className="toggle toggle-sm toggle-success pointer-events-none"
+                tabIndex={-1}
+                aria-hidden="true"
+              />
+            </button>
+            {agenticMode ? (
+              <span className="text-sm font-medium text-success">
+                {t("settings.agentic_mode_on")}
+              </span>
+            ) : (
+              <span className="text-sm font-medium text-base-content/70">
+                {t("settings.agentic_mode_off")}
+              </span>
+            )}
+          </div>
         ) : (
         <div className="flex items-center gap-3 select-none">
           <button
@@ -352,7 +416,7 @@ export default function ToolsContainer({ localState, setLocalState }) {
                 flush: true,
               }))
             }
-            disabled={isExternalModel}
+            disabled={externalModel}
             data-guide="tools-enable"
             className="inline-flex cursor-pointer disabled:cursor-not-allowed"
             aria-label={
@@ -367,7 +431,7 @@ export default function ToolsContainer({ localState, setLocalState }) {
               tabIndex={-1}
               readOnly
               checked={toolsEnabled}
-              disabled={isExternalModel}
+              disabled={externalModel}
               className="toggle toggle-success pointer-events-none"
             />
           </button>
@@ -382,6 +446,11 @@ export default function ToolsContainer({ localState, setLocalState }) {
             </span>
           )}
         </div>
+        )}
+        {agentMode && agentWithoutTools && (
+          <span className="text-sm font-medium text-gray-600 dark:text-gray-300 select-none">
+            {t("settings.tools_agent_external")}
+          </span>
         )}
         {!detailKey && (
           <div className="ml-auto flex items-center gap-1">
@@ -430,28 +499,44 @@ export default function ToolsContainer({ localState, setLocalState }) {
               dataGuide: `tool-${detailTool.key}`,
             })}
           </div>
-          {detailState.active && !detailState.disabled ? (
-            detailTool.key === "arcana" ? (
+          {detailTool.key === "arcana" || detailTool.key === "arcana_tools" ? (
+            <div className="space-y-3">
+              {/* A chat's collections stay listed even while the row's switch is
+                  off, so a share link's binding is visible and editable. The
+                  list lives under Arcana Tools; the legacy Arcana row keeps
+                  only its own single id. */}
               <ArcanaContainer
                 localState={localState}
                 setLocalState={setLocalState}
+                configurable={
+                  detailState.active && !detailState.disabled
+                }
+                legacy={detailTool.key === "arcana"}
+                collections={detailTool.key === "arcana_tools"}
               />
-            ) : (
-              <div className="space-y-3">
-                {mcpToolPolicy === "never" && (
-                  <p
-                    className="rounded-lg border border-base-300 bg-base-200 px-3 py-2 text-xs leading-relaxed text-base-content/80"
-                    data-guide="mcp-tool-policy-notice"
-                  >
-                    {t("mcp.policy_never_notice")}
-                  </p>
-                )}
-                <McpServerPicker
-                  localState={localState}
-                  setLocalState={setLocalState}
-                />
-              </div>
-            )
+              {!(detailState.active && !detailState.disabled) &&
+                (detailTool.key === "arcana" || !arcanaSharesEditable) && (
+                <p className="text-sm text-base-content/70">
+                  {t("settings.tools_enable_to_configure")}
+                </p>
+              )}
+            </div>
+          ) : detailState.active && !detailState.disabled ? (
+            <div className="space-y-3">
+              {mcpToolPolicy === "never" && (
+                <p
+                  className="rounded-lg border border-base-300 bg-base-200 px-3 py-2 text-xs leading-relaxed text-base-content/80"
+                  data-guide="mcp-tool-policy-notice"
+                >
+                  {t("mcp.policy_never_notice")}
+                </p>
+              )}
+              <McpServerPicker
+                localState={localState}
+                setLocalState={setLocalState}
+                disabled={confidential}
+              />
+            </div>
           ) : (
             <p className="text-sm text-base-content/70">
               {t("settings.tools_enable_to_configure")}
@@ -463,7 +548,7 @@ export default function ToolsContainer({ localState, setLocalState }) {
           data-guide="tools-grid"
           className="overflow-hidden rounded-xl border border-base-300 bg-base-100"
         >
-          {TOOL_DEFS.map(({ key, Icon, label, detail }) => {
+          {TOOL_DEFS.map(({ key, Icon, label, detail, legacy }) => {
             const { active, onToggle, disabled, unavailable } =
               getToolState(key);
             const title = unavailable
@@ -492,6 +577,11 @@ export default function ToolsContainer({ localState, setLocalState }) {
                       <span className="min-w-0 flex-1 truncate font-medium">
                         {label}
                       </span>
+                      {legacy && (
+                        <span className="badge badge-ghost badge-xs shrink-0">
+                          {t("settings.arcana_legacy_badge")}
+                        </span>
+                      )}
                       {(key === "web_search" || key === "mcp") && (
                         <Tooltip text={warningTooltip(key)}>
                           <TriangleAlert
@@ -543,6 +633,11 @@ export default function ToolsContainer({ localState, setLocalState }) {
                     <span className="min-w-0 flex-1 truncate font-medium">
                       {label}
                     </span>
+                    {legacy && (
+                      <span className="badge badge-ghost badge-xs shrink-0">
+                        {t("settings.arcana_legacy_badge")}
+                      </span>
+                    )}
                     {(key === "web_search" || key === "mcp") && (
                       <Tooltip text={warningTooltip(key)}>
                         <TriangleAlert

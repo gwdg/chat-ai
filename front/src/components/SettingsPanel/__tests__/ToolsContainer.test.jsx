@@ -309,6 +309,77 @@ describe("ToolsContainer detail pages", () => {
     expect(screen.queryByPlaceholderText("Arcana id")).not.toBeInTheDocument();
   });
 
+  it("offers the collection add field under Arcana Tools in agent mode", () => {
+    agentMocks.agent = true;
+    render(
+      <ToolsContainer
+        localState={stateWith({ arcana: false, arcana_tools: false })}
+        setLocalState={vi.fn()}
+      />,
+    );
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Arcana Tools settings" }),
+    );
+
+    // The chat's own read tools do not need the gateway switch, and the list
+    // of collections lives with the tools that read it.
+    expect(
+      screen.getByPlaceholderText("owner, e.g. alice"),
+    ).toBeInTheDocument();
+    expect(screen.queryByPlaceholderText("Arcana id")).not.toBeInTheDocument();
+    expect(
+      screen.queryByText("Turn this tool on to configure it."),
+    ).not.toBeInTheDocument();
+  });
+
+  it("offers the collection add field for a bridge model marked (External)", () => {
+    // The add field used to disappear for every model whose name carried the marker,
+    // which is exactly what a bridge model does.
+    agentMocks.agent = true;
+    render(
+      <ToolsContainer
+        localState={{
+          settings: {
+            enable_tools: true,
+            model: { id: "bridge/deepseek", name: "DeepSeek (External)" },
+            tools: { arcana: false, arcana_tools: false },
+          },
+        }}
+        setLocalState={vi.fn()}
+      />,
+    );
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Arcana Tools settings" }),
+    );
+
+    expect(
+      screen.getByPlaceholderText("owner, e.g. alice"),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByText("Turn this tool on to configure it."),
+    ).not.toBeInTheDocument();
+  });
+
+  it("marks the Arcana row as legacy", () => {
+    render(
+      <ToolsContainer
+        localState={stateWith({ arcana: true })}
+        setLocalState={vi.fn()}
+      />,
+    );
+
+    const row = screen.getByRole("button", { name: "Arcana settings" });
+    expect(row.textContent).toContain("Legacy");
+    fireEvent.click(row);
+
+    expect(
+      document.querySelector('[data-guide="arcana-legacy-notice"]'),
+    ).toBeInTheDocument();
+    expect(screen.getByPlaceholderText("Arcana id")).toBeInTheDocument();
+  });
+
   it("keeps the page honest while the master tools switch is off", () => {
     const localState = {
       settings: {
@@ -336,7 +407,7 @@ describe("ToolsContainer Arcana Tools", () => {
     const setLocalState = vi.fn((updater) => updater(localState));
     render(<ToolsContainer localState={localState} setLocalState={setLocalState} />);
 
-    const button = screen.getByRole("button", { name: /arcana tools/i });
+    const button = screen.getByRole("switch", { name: "Arcana Tools" });
     expect(button).not.toBeDisabled();
     fireEvent.click(button);
 
@@ -345,14 +416,17 @@ describe("ToolsContainer Arcana Tools", () => {
   });
 
   it("toggles Arcana Tools independently", () => {
+    agentMocks.agent = true;
     const localState = stateWith({ arcana_tools: false });
     const setLocalState = vi.fn((updater) => updater(localState));
     render(<ToolsContainer localState={localState} setLocalState={setLocalState} />);
 
-    fireEvent.click(screen.getByRole("button", { name: /arcana tools/i }));
+    fireEvent.click(screen.getByRole("switch", { name: "Arcana Tools" }));
 
     const next = setLocalState.mock.results[0].value;
     expect(next.settings.tools.arcana_tools).toBe(true);
+    // The legacy Arcana row keeps its own state.
+    expect(next.settings.tools.arcana).toBeUndefined();
   });
 
   it("hides both Arcana tools when the arcanas module is off", () => {
@@ -374,8 +448,54 @@ describe("ToolsContainer Arcana Tools", () => {
   });
 });
 
+describe("ToolsContainer Agentic mode", () => {
+  it("is off by default and turns the agent on without changing the tool list", () => {
+    agentMocks.agent = true;
+    const localState = stateWith({ image_generation: true });
+    const setLocalState = vi.fn((updater) => updater(localState));
+    render(<ToolsContainer localState={localState} setLocalState={setLocalState} />);
+
+    const toggle = screen.getByRole("switch", { name: /agentic mode/i });
+    expect(toggle).toHaveAttribute("aria-checked", "false");
+    const rowsBefore = document.querySelectorAll(
+      '[data-guide="tools-grid"] > li',
+    ).length;
+
+    fireEvent.click(toggle);
+
+    const next = setLocalState.mock.results[0].value;
+    expect(next.settings.agentic_mode).toBe(true);
+    expect(
+      document.querySelectorAll('[data-guide="tools-grid"] > li').length,
+    ).toBe(rowsBefore);
+  });
+
+  it("turns Agentic mode off and keeps the same tools on the plain chat path", () => {
+    agentMocks.agent = true;
+    const localState = {
+      settings: {
+        enable_tools: false,
+        agentic_mode: true,
+        model: { id: "test-model", name: "Test Model" },
+        tools: { image_generation: true },
+      },
+    };
+    const setLocalState = vi.fn((updater) => updater(localState));
+    render(<ToolsContainer localState={localState} setLocalState={setLocalState} />);
+
+    fireEvent.click(screen.getByRole("switch", { name: /agentic mode/i }));
+
+    const next = setLocalState.mock.results[0].value;
+    expect(next.settings.agentic_mode).toBe(false);
+    // The plain chat path reads the gateway switch, which the panel no longer shows.
+    expect(next.settings.enable_tools).toBe(true);
+    expect(next.settings.tools.image_generation).toBe(true);
+  });
+});
+
 describe("ToolsContainer bulk actions", () => {
   it("enables every tool and the master switch", () => {
+    agentMocks.agent = true;
     const localState = stateWith({ web_search: false });
     const setLocalState = vi.fn((updater) => updater(localState));
     render(<ToolsContainer localState={localState} setLocalState={setLocalState} />);
@@ -399,6 +519,7 @@ describe("ToolsContainer bulk actions", () => {
   });
 
   it("disables every tool while keeping the master switch", () => {
+    agentMocks.agent = true;
     const localState = stateWith({ web_search: true });
     const setLocalState = vi.fn((updater) => updater(localState));
     render(<ToolsContainer localState={localState} setLocalState={setLocalState} />);
@@ -475,9 +596,10 @@ describe("ToolsContainer list layout", () => {
       />,
     );
 
-    const arrow = [
-      ...document.querySelectorAll('[data-guide="tools-grid"] svg.lucide-chevron-right'),
-    ][0].closest("button");
+    const row = screen
+      .getByRole("button", { name: "Arcana settings" })
+      .closest("li");
+    const arrow = row.querySelector("svg.lucide-chevron-right").closest("button");
     fireEvent.click(arrow);
 
     expect(screen.getByPlaceholderText("Arcana id")).toBeInTheDocument();

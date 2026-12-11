@@ -34,6 +34,7 @@ import {
 } from "../Redux/reducers/userSettingsReducer";
 import { createMetaToolRunner, getMetaToolDefinitions } from "../utils/metaTools";
 import { isFeatureEnabled } from "../config/deployment";
+import { isDataClassificationEnabled } from "../config/dataClassification";
 import { saveFileReady } from "../db";
 
 const MAX_TOOL_ROUNDS = 6;
@@ -53,7 +54,7 @@ For navigation, give the user an inline Markdown link:
 - Topic: [<topic name>](/topic/<topic id>)
 - Workspace: [<workspace name>](/workspace/<workspace id>); its files: [<workspace name>, Files](/workspace/<workspace id>/files)
 - Course: [<course title>](/course/<course id>)
-- Settings tab: [Open settings](/settings/<tab>), where <tab> is one of profile, profile/user, profile/institution, chat, advanced, memories, encryption, data, data/manage, data/backup, data/sync, usage.
+- Settings tab: [Open settings](/settings/<tab>), where <tab> is one of profile, profile/user, profile/institution, chat, privacy, advanced, memories, encryption, data, data/manage, data/backup, data/sync, usage.
 - Agent message: [Agent name, role](/agent/<agent id>?message=<message id>)
 - Agent file: [file path](/agent/<agent id>?file=<URL-encoded path>)
 
@@ -102,12 +103,13 @@ To propose changes, include one marker per change on its own line at the end of 
 [[MCP_SERVER:{"op":"add","server":"local","target":"global","name":"<name>","url":"localhost:9000"}]]
 [[MCP_SERVER:{"op":"update","server":"local","target":"global","entryId":"<server entry id>","name":"<new name>"}]]
 [[MCP_SERVER:{"op":"remove","server":"local","target":"global","entryId":"<server entry id>"}]]
+[[MCP_SERVER:{"op":"add","server":"local","target":"global","name":"<name>","url":"https://mcp.example.org/mcp","authMode":"oauth"}]]
 [[ADD_MEMORY:{"text":"<new memory>","group":"<group name>"}]]
 [[UPDATE_MEMORY:{"index":0,"text":"<updated memory>","group":"<group name>"}]]
 [[DELETE_MEMORY:{"index":0}]]
 [[CLEAR_MEMORIES:{}]]
 
-Use only ids returned by the tools. Use "folderId": null for Unsorted, or provide a new folderName to create a topic. Use "pinned": true to pin a chat, topic, workspace, or agent and "pinned": false to unpin it; pinned items appear in the top-level pinned section of the sidebar. CREATE_CHAT messages must be text-only, use only system/user/assistant roles, and total at most 200 messages. Settings are optional and are validated before the chat is created. Use MCP_SERVER "target":"global" to change the sidebar MCP server list; get the entryId from get_user_settings. Use list_e2ee_keys before E2EE_ASSIGN and use an existing key name or id; "key": null stops encrypting that model. Encrypting a model only works after its public key was imported, and E2EE_ASSIGN never imports a key. Use list_workspaces before WORKSPACE_LINK or PIN_WORKSPACE and provide exactly one of agentId or conversationId for the link. Use list_agents before AGENT_ACTION or PIN_AGENT; prompt and interrupt actions cannot be reverted. list_workspaces and list_agents return each item's creation time, modification time, and pinned state, so use those values when the user asks when something was created or last changed. Use list_agent_sessions before AGENT_SESSION and get the session id from that tool; AGENT_SESSION can create a new top-level session, switch the agent to an existing session or subagent session, or delete a session when the user explicitly asks to remove it. Deleting a session cannot be reverted. Use get_agent_history with a session id or title to read a specific session. To link to an agent, call list_agents and use [Agent name](/agent/<agent id>). To download or display a file from an agent, call list_agent_files and then fetch_agent_file; that attaches the file to this Meta chat. Use read_agent_file only for text. Do not claim that binary files cannot be accessed or shown. When the user asks what is new, which files are new, or for recent activity, use get_whats_new with the last-check timestamp supplied in the system context. Report changed chats, new topics/memories, agent status, new or changed sessions and subagent sessions, and recently modified agent files with their agents.
+Use only ids returned by the tools. Use "folderId": null for Unsorted, or provide a new folderName to create a topic. Use "pinned": true to pin a chat, topic, workspace, or agent and "pinned": false to unpin it; pinned items appear in the top-level pinned section of the sidebar. CREATE_CHAT messages must be text-only, use only system/user/assistant roles, and total at most 200 messages. Settings are optional and are validated before the chat is created. Use MCP_SERVER "target":"global" to change the sidebar MCP server list; get the entryId from get_user_settings. Set "authMode":"oauth" for a server that signs in through OAuth; the proposal only adds the server, and the user completes the sign-in in the MCP server list. Use list_e2ee_keys before E2EE_ASSIGN and use an existing key name or id; "key": null stops encrypting that model. Encrypting a model only works after its public key was imported, and E2EE_ASSIGN never imports a key. Use list_workspaces before WORKSPACE_LINK or PIN_WORKSPACE and provide exactly one of agentId or conversationId for the link. Use list_agents before AGENT_ACTION or PIN_AGENT; prompt and interrupt actions cannot be reverted. list_workspaces and list_agents return each item's creation time, modification time, and pinned state, so use those values when the user asks when something was created or last changed. Use list_agent_sessions before AGENT_SESSION and get the session id from that tool; AGENT_SESSION can create a new top-level session, switch the agent to an existing session or subagent session, or delete a session when the user explicitly asks to remove it. Deleting a session cannot be reverted. Use get_agent_history with a session id or title to read a specific session. To link to an agent, call list_agents and use [Agent name](/agent/<agent id>). To download or display a file from an agent, call list_agent_files and then fetch_agent_file; that attaches the file to this Meta chat. Use read_agent_file only for text. Do not claim that binary files cannot be accessed or shown. When the user asks what is new, which files are new, or for recent activity, use get_whats_new with the last-check timestamp supplied in the system context. Report changed chats, new topics/memories, agent status, new or changed sessions and subagent sessions, and recently modified agent files with their agents.
 
 Supported setting keys and values:
 - memory_mode: 0 (none), 1 (recall), 2 (learn)
@@ -132,6 +134,9 @@ Supported per-chat setting keys and values:
 - browser_storage: true or false (agent mode: lets the agent read and write this chat's browser workspace)
 - workspace_write_access: true or false (agent mode: lets the agent change files in the workspaces attached to this chat; a chat without an attached workspace always writes in its own storage)
 - arcana_tools: true or false (lets the assistant inspect Arcana collections, their files, indexes, and sharing)
+- arcana_share: a collection reference "owner/name" or null (wires this chat to that shared collection with the read-only search_arcana, list_arcana_documents and read_arcana_document tools)
+- arcana_shares: a list of collection references "owner/name", each optionally as {"collection": "owner/name", "description": "what it is for"}; [] or null clears the chat's list
+${isDataClassificationEnabled() ? '- data_classification: "confidential" (one-way: once a chat is confidential it cannot be made public again; this disables external model, web search and MCP)' : ""}
 
 Use SET_CONVERSATION_SETTING with "target":"all" only when the user explicitly asks to change all chats; otherwise use a conversation id from list_chats. Call get_chat before proposing a per-chat setting so the current value and the tool switches come from the stored chat; a tool switch marked default still follows the chat's built-in default, so say that instead of guessing. The Meta chat's own settings are read-only.
 

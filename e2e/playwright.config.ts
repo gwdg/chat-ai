@@ -29,6 +29,26 @@ const GATED_APP_URL =
 const GATED_APP_PORT = new URL(GATED_APP_URL).port || "8094";
 const GATED_SPEC = /tutorial-catalog-gated\.spec\.ts/;
 
+/**
+ * The Arcana tags scenario needs a saia-rag service the browser can reach, and
+ * the app derives it from `backendPath` alone (`<backend>/mcp/saia-rag`), which
+ * is compiled in at Vite startup. So it gets its own app instance on 8095
+ * pointed at `scripts/mock-saia-rag.mjs` on 8096; `/models`, `/user` and
+ * `/chat/completions` stay mocked, so no model or service is needed.
+ *
+ * It belongs to the deterministic matrix, so it runs by default. `E2E_RAG=0`
+ * drops it (and its two servers) for a shorter run.
+ */
+const RAG_DISABLED = ["0", "false", "no"].includes(
+  (process.env.E2E_RAG ?? "").toLowerCase(),
+);
+const RAG_APP_URL = process.env.E2E_RAG_APP_URL ?? "http://127.0.0.1:8095";
+const RAG_APP_PORT = new URL(RAG_APP_URL).port || "8095";
+// The fixture hard-codes this port as the app's `backendPath`, so it is not a
+// knob: moving it needs both the fixture and the mock to agree.
+const RAG_MOCK_URL = "http://127.0.0.1:8096";
+const RAG_SPEC = /arcana-tags\.spec\.ts/;
+
 /** Opt-in integration scenario against a local `opencode serve` instance. */
 const OPENCODE_ENABLED = process.env.E2E_OPENCODE === "1";
 const OPENCODE_URL = (process.env.E2E_OPENCODE_URL ?? "http://127.0.0.1:4096").replace(/\/$/, "");
@@ -69,15 +89,16 @@ const REAL_SPEC = /chat-real-model\.spec\.ts/;
 
 /**
  * Opt-in scenario against a real SAIA filesystem: the workspace's "SAIA Files"
- * drive. Chat AI normally reaches it at `<backendPath>/saia-fs`, which only a
- * deployment hop can serve (AGENTS.md §4.31), so the scenario runs in one of two
+ * drive. Chat AI reaches it at `<backendPath>/mcp/saia-fs`, which the engine's
+ * generic MCP hop serves (AGENTS.md §4.31), so the scenario runs in one of two
  * shapes — see `src/saiaFsTarget.ts` for how each variable is resolved:
  *
- * - a hop: `E2E_SAIA_FS_EDGE=harness` starts `scripts/saia-fs-edge.mjs`, a
- *   stand-in for the deployment edge, and the app keeps the deployment path;
- * - a bare instance: `E2E_SAIA_FS_URL` (default `http://127.0.0.1:8003`) is
- *   written as `saiaFsEndpoint`, and `fakeAuthHeaders` carries the identity
- *   because no hop stamps it.
+ * - the bundled edge: `scripts/saia-fs-edge.mjs` stands in for the deployment
+ *   hop. Its upstream is the registry, or a bare instance named by
+ *   `E2E_SAIA_FS_URL` (default `http://127.0.0.1:8003`);
+ * - a real hop: `E2E_SAIA_FS_BACKEND_URL` names the deployment origin and no
+ *   harness is started; `fakeAuthHeaders` carries the identity because the
+ *   engine forwards `x-auth-claim-uid` verbatim.
  *
  * `/models`, `/user` and `/chat/completions` stay mocked, so no model is needed.
  */
@@ -95,8 +116,8 @@ const SAIA_FS_CONFIG_FILE = "results/front.e2e-saia-fs.json";
 
 /**
  * Same app as the mocked matrix, built against whatever serves saia-fs.
- * `fakeAuthHeaders` gives the deployment hop the claim it maps onto
- * `x-auth-claim-uid`; without a hop it carries that header itself.
+ * `fakeAuthHeaders` carries the claim the edge stamps (and the header itself for
+ * a real deployment hop, whose engine forwards it verbatim).
  */
 function writeSaiaFsConfig(): void {
   const base = JSON.parse(readFileSync("fixtures/front.e2e.json", "utf8"));
@@ -105,10 +126,7 @@ function writeSaiaFsConfig(): void {
   base.backendPath = SAIA_FS_BACKEND_URL;
   base.modelsPath = `${SAIA_FS_BACKEND_URL}/models`;
   base.userDataPath = `${SAIA_FS_BACKEND_URL}/user`;
-  base.fakeAuthHeaders = SAIA_FS_TARGET.endpoint
-    ? { oidc_claim_uid: SAIA_FS_USER, "x-auth-claim-uid": SAIA_FS_USER }
-    : { oidc_claim_uid: SAIA_FS_USER };
-  if (SAIA_FS_TARGET.endpoint) base.saiaFsEndpoint = SAIA_FS_TARGET.endpoint;
+  base.fakeAuthHeaders = { oidc_claim_uid: SAIA_FS_USER, "x-auth-claim-uid": SAIA_FS_USER };
 
   mkdirSync(dirname(resolve(SAIA_FS_CONFIG_FILE)), { recursive: true });
   writeFileSync(SAIA_FS_CONFIG_FILE, `${JSON.stringify(base, null, 2)}\n`);
@@ -164,6 +182,19 @@ const GATED_ENABLED =
   !OPENCODE_ENABLED &&
   (!USE_EXTERNAL_APP || Boolean(process.env.E2E_GATED_APP_URL));
 
+/**
+ * The Arcana scenario belongs to the mocked matrix. An app you already run
+ * (`E2E_APP_URL`) was not built from `fixtures/front.e2e-rag.json`, so the
+ * scenario is dropped there unless its own URL is given explicitly.
+ */
+const RAG_ENABLED =
+  !RAG_DISABLED &&
+  !REAL_MODEL_ENABLED &&
+  !SAIA_FS_ENABLED &&
+  !OPENCODE_ENABLED &&
+  (!USE_EXTERNAL_APP || Boolean(process.env.E2E_RAG_APP_URL));
+const START_RAG_APP = RAG_ENABLED && !process.env.E2E_RAG_APP_URL;
+
 const webServer: any[] = [];
 if (!USE_EXTERNAL_APP && !REAL_MODEL_ENABLED && !SAIA_FS_ENABLED) {
   webServer.push({
@@ -181,6 +212,27 @@ if (GATED_ENABLED && !process.env.E2E_GATED_APP_URL) {
     command: `CONFIG_LOCATION=../e2e/fixtures/front.e2e-gated.json npm run dev -- --port ${GATED_APP_PORT} --strictPort`,
     cwd: "../front",
     url: GATED_APP_URL,
+    reuseExistingServer: !process.env.CI,
+    timeout: 180_000,
+  });
+}
+if (RAG_ENABLED) {
+  // The service the app probes at `<backendPath>/mcp/saia-rag`: one collection
+  // with tagged files, answering MCP over plain JSON.
+  webServer.push({
+    command: "node scripts/mock-saia-rag.mjs",
+    url: `${RAG_MOCK_URL}/mcp/saia-rag/health`,
+    reuseExistingServer: false,
+    timeout: 60_000,
+  });
+}
+if (START_RAG_APP) {
+  // Same upstreams, but `backendPath` points at the mock saia-rag, which is
+  // compiled into the bundle.
+  webServer.push({
+    command: `CONFIG_LOCATION=../e2e/fixtures/front.e2e-rag.json npm run dev -- --port ${RAG_APP_PORT} --strictPort`,
+    cwd: "../front",
+    url: RAG_APP_URL,
     reuseExistingServer: !process.env.CI,
     timeout: 180_000,
   });
@@ -223,7 +275,8 @@ if (REAL_MODEL_ENABLED && !USE_EXTERNAL_APP) {
   });
 }
 if (SAIA_FS_ENABLED && SAIA_FS_EDGE) {
-  // The deployment hop chat-ai expects, for a local stack that has none.
+  // The deployment hop chat-ai expects, for a local stack that has none. Its
+  // upstream is the registry, or a bare instance E2E_SAIA_FS_URL names.
   webServer.push({
     command: "node scripts/saia-fs-edge.mjs",
     url: `http://127.0.0.1:${SAIA_FS_EDGE_PORT}/__edge/health`,
@@ -232,6 +285,7 @@ if (SAIA_FS_ENABLED && SAIA_FS_EDGE) {
     env: {
       E2E_SAIA_FS_EDGE_PORT: SAIA_FS_EDGE_PORT,
       E2E_SAIA_FS_USER: SAIA_FS_USER,
+      ...(SAIA_FS_TARGET.upstream ? { E2E_SAIA_FS_URL: SAIA_FS_TARGET.upstream } : {}),
       ...(process.env.E2E_SAIA_FS_REGISTRY
         ? { E2E_SAIA_FS_REGISTRY: process.env.E2E_SAIA_FS_REGISTRY }
         : {}),
@@ -239,7 +293,7 @@ if (SAIA_FS_ENABLED && SAIA_FS_EDGE) {
   });
 }
 if (SAIA_FS_ENABLED && !USE_EXTERNAL_APP) {
-  // Same front end, built against the backend that serves `/saia-fs`.
+  // Same front end, built against the backend that serves the MCP hop.
   webServer.push({
     command: `CONFIG_LOCATION=../e2e/${SAIA_FS_CONFIG_FILE} npm run dev -- --port ${SAIA_FS_APP_PORT} --strictPort`,
     cwd: "../front",
@@ -257,7 +311,7 @@ const chrome = { browserName: "chromium", channel: "chrome" } as const;
 const deviceProjects: Project[] = [
   {
     name: "chrome-desktop",
-    testIgnore: [OPENCODE_SPEC, REAL_SPEC, SAIA_FS_SPEC, GATED_SPEC],
+    testIgnore: [OPENCODE_SPEC, REAL_SPEC, SAIA_FS_SPEC, GATED_SPEC, RAG_SPEC],
     use: {
       ...devices["Desktop Chrome"],
       ...chrome,
@@ -266,19 +320,19 @@ const deviceProjects: Project[] = [
   },
   {
     name: "chrome-tablet",
-    testIgnore: [OPENCODE_SPEC, REAL_SPEC, SAIA_FS_SPEC, GATED_SPEC],
+    testIgnore: [OPENCODE_SPEC, REAL_SPEC, SAIA_FS_SPEC, GATED_SPEC, RAG_SPEC],
     // 1194 x 834: below the app's 1280 px desktop breakpoint, so it keeps the
     // tablet layout (rail sidebar, drawer-free content) while still being wide.
     use: { ...devices["iPad Pro 11 landscape"], ...chrome },
   },
   {
     name: "chrome-phone",
-    testIgnore: [OPENCODE_SPEC, REAL_SPEC, SAIA_FS_SPEC, GATED_SPEC],
+    testIgnore: [OPENCODE_SPEC, REAL_SPEC, SAIA_FS_SPEC, GATED_SPEC, RAG_SPEC],
     use: { ...devices["Pixel 7"], ...chrome },
   },
   {
     name: "firefox-desktop",
-    testIgnore: [OPENCODE_SPEC, REAL_SPEC, SAIA_FS_SPEC, GATED_SPEC],
+    testIgnore: [OPENCODE_SPEC, REAL_SPEC, SAIA_FS_SPEC, GATED_SPEC, RAG_SPEC],
     // Same desktop class as chrome-desktop: 1280 x 720 squeezes the Meta chat
     // prompt row far enough that the model chip covers the send button.
     use: {
@@ -298,7 +352,7 @@ const realApp = { baseURL: REAL_APP_URL, mockUpstream: false } as const;
 const realDeviceProjects: Project[] = [
   {
     name: "chrome-desktop",
-    testIgnore: [GATED_SPEC],
+    testIgnore: [GATED_SPEC, RAG_SPEC],
     use: {
       ...devices["Desktop Chrome"],
       ...chrome,
@@ -308,17 +362,17 @@ const realDeviceProjects: Project[] = [
   },
   {
     name: "chrome-tablet",
-    testIgnore: [GATED_SPEC],
+    testIgnore: [GATED_SPEC, RAG_SPEC],
     use: { ...devices["iPad Pro 11 landscape"], ...chrome, ...realApp },
   },
   {
     name: "chrome-phone",
-    testIgnore: [GATED_SPEC],
+    testIgnore: [GATED_SPEC, RAG_SPEC],
     use: { ...devices["Pixel 7"], ...chrome, ...realApp },
   },
   {
     name: "firefox-desktop",
-    testIgnore: [GATED_SPEC],
+    testIgnore: [GATED_SPEC, RAG_SPEC],
     use: {
       ...devices["Desktop Firefox"],
       ...realApp,
@@ -343,6 +397,21 @@ if (GATED_ENABLED) {
       ...devices["Desktop Chrome"],
       ...chrome,
       baseURL: GATED_APP_URL,
+      viewport: { width: 1440, height: 900 },
+    },
+  });
+}
+
+if (RAG_ENABLED) {
+  // One desktop run: the scenario drives the Arcana page and a chat turn, not
+  // device-specific layout. The panel it opens is the desktop right-hand one.
+  projects.push({
+    name: "arcana-tags",
+    testMatch: RAG_SPEC,
+    use: {
+      ...devices["Desktop Chrome"],
+      ...chrome,
+      baseURL: RAG_APP_URL,
       viewport: { width: 1440, height: 900 },
     },
   });
@@ -383,7 +452,7 @@ if (OPENCODE_ENABLED) {
 if (!REAL_MODEL_ENABLED && !OPENCODE_ENABLED && process.env.E2E_WEBKIT === "1") {
   projects.push({
     name: "webkit-desktop",
-    testIgnore: [OPENCODE_SPEC, REAL_SPEC, SAIA_FS_SPEC, GATED_SPEC],
+    testIgnore: [OPENCODE_SPEC, REAL_SPEC, SAIA_FS_SPEC, GATED_SPEC, RAG_SPEC],
     use: { ...devices["Desktop Safari"] },
   });
 }
