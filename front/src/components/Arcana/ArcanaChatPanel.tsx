@@ -50,7 +50,7 @@ export default function ArcanaChatPanel({
 }: ArcanaChatPanelProps) {
   const { t } = useTranslation();
   const userSettings = useSelector(selectUserSettings);
-  const sendMessage = useArcanaChatSend(collection);
+  const sendMessage = useArcanaChatSend(collection, modelsData);
 
   const collectionKey = collection.collection;
   const [localState, setLocalState] = useState(() => {

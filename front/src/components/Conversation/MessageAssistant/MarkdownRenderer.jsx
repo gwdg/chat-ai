@@ -168,7 +168,7 @@ const MarkdownLink = ({ href, children, plain = false }) => {
   const settingsMatch =
     typeof href === "string" &&
     href.match(
-      /^\/settings\/(profile\/(?:user|institution)|(?:profile|chat|memories|data)(?:\/(?:manage|backup|sync))?)$/,
+      /^\/settings\/(profile\/(?:user|institution|consents)|(?:profile|chat|privacy|memories|data)(?:\/(?:manage|backup|sync))?)$/,
     );
   if (settingsMatch) {
     const tab = settingsMatch[1];

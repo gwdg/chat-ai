@@ -105,7 +105,10 @@ import TutorialStatus from "../Others/TutorialStatus";
 import WorkspaceList from "../Workspace/WorkspaceList";
 import AgentList from "./AgentList";
 import ArcanaList from "./ArcanaList";
+import CourseList from "./CourseList";
 import McpServerList from "./McpServerList";
+import { useBrand } from "../../config/BrandProvider";
+import { brandFeatureFlag } from "../../config/brandFeatures";
 import { isFeatureEnabled } from "../../config/deployment";
 import { isBrandExternalAllowed } from "../../config/brandPolicy";
 
@@ -131,6 +134,11 @@ export default function SidebarContent({
   const { openModal } = useModal();
   const { t, i18n } = useTranslation();
   const { notifyError } = useToast();
+  const { brand } = useBrand();
+  // GAIA shows courses as a sidebar section instead of hiding them behind the
+  // persona library. The flag is brand data, so a deployment that does not ship
+  // the brand never renders the section.
+  const showCourses = brandFeatureFlag("courses", brand);
   const currentConversationId = localState?.id;
   const showUsageInSidebar = useSelector(selectShowUsageInSidebar);
   const isDark = useSelector(selectDarkMode);
@@ -212,14 +220,46 @@ export default function SidebarContent({
       ),
     [conversationsWithSize, conversationSort, conversationGrouping, t],
   );
-  
-  const pinnedConversations = useMemo(
-    () => orderedConversations.filter((conv) => conv.pinned),
+
+  // A course chat belongs to its course, not to the Chats section. The id lives
+  // on the conversation's persona, which the course page writes when it starts
+  // the chat.
+  const courseConversations = useMemo(
+    () =>
+      orderedConversations.filter((conv) =>
+        Boolean(String(conv.persona?.courseId ?? "").trim()),
+      ),
     [orderedConversations],
   );
-  const groupableConversations = useMemo(
-    () => orderedConversations.filter((conv) => !conv.pinned),
+  const chatConversations = useMemo(
+    () =>
+      orderedConversations.filter(
+        (conv) => !String(conv.persona?.courseId ?? "").trim(),
+      ),
     [orderedConversations],
+  );
+
+  // Course chats grouped by their course id. CourseList renders these directly
+  // under their course, including chats of courses the user no longer follows.
+  const conversationsByCourse = useMemo(() => {
+    const grouped = new Map<string, any[]>();
+    courseConversations.forEach((conv) => {
+      const courseId = String(conv.persona?.courseId ?? "").trim();
+      if (!courseId) return;
+      const bucket = grouped.get(courseId);
+      if (bucket) bucket.push(conv);
+      else grouped.set(courseId, [conv]);
+    });
+    return grouped;
+  }, [courseConversations]);
+
+  const pinnedConversations = useMemo(
+    () => chatConversations.filter((conv) => conv.pinned),
+    [chatConversations],
+  );
+  const groupableConversations = useMemo(
+    () => chatConversations.filter((conv) => !conv.pinned),
+    [chatConversations],
   );
   const pinnedTopics = useMemo(
     () => folders.filter((folder) => folder.pinned),
@@ -309,14 +349,14 @@ export default function SidebarContent({
   });
 
   const visibleConversations = useMemo(() => {
-    if (!hasSearch) return orderedConversations;
-    return orderedConversations.filter((conv) => {
+    if (!hasSearch) return chatConversations;
+    return chatConversations.filter((conv) => {
       const title =
         conv.title ||
         t("conversation.untitled", { defaultValue: "Untitled Chat" });
       return title.toLowerCase().includes(normalizedSearch);
     });
-  }, [orderedConversations, hasSearch, normalizedSearch, t]);
+  }, [chatConversations, hasSearch, normalizedSearch, t]);
 
   const conversationsByTopic = useMemo(() => {
     const grouped = new Map<string, any[]>();
@@ -947,7 +987,11 @@ export default function SidebarContent({
     >
       {/* Header with close button */}
       <div className="flex items-center justify-between px-3 pt-3 pb-2 gap-2">
-        <AiServicesMenu />
+        {/* The mobile header already carries the brand mark, so the drawer does
+            not repeat it; the close control stays on the right either way. */}
+        <div className="min-w-0 flex-1">
+          {isDesktop && <AiServicesMenu />}
+        </div>
         <ShortcutTooltip
           label={t("sidebar.close_sidebar")}
           position="left"
@@ -1062,7 +1106,7 @@ export default function SidebarContent({
               <span className="truncate">{t("folders.title")}</span>
             </button>
             <span className="text-[11px] font-normal tabular-nums text-base-content/35">
-              {conversations.length}
+              {chatConversations.length}
             </span>
             {!(chatsCollapsed && !hasSearch) && (
             <div className="flex items-center gap-1">
@@ -1182,7 +1226,7 @@ export default function SidebarContent({
                 type="button"
                 onClick={() =>
                   openModal("organizeChats", {
-                    conversations,
+                    conversations: chatConversations,
                     folders,
                     localState,
                     setLocalState,
@@ -1288,6 +1332,12 @@ export default function SidebarContent({
           )}
           {!hasSearch && (
             <>
+              {showCourses && (
+                <CourseList
+                  conversationsByCourse={conversationsByCourse}
+                  renderConversationRow={renderConversationRow}
+                />
+              )}
               {isFeatureEnabled("workspaces") && (
                 <>
                   <WorkspaceList
@@ -1300,18 +1350,13 @@ export default function SidebarContent({
                 </>
               )}
               {showArcanas && <ArcanaList />}
+              {/* Agents and MCP servers are independent advanced sections. Nesting
+                  AgentList inside the MCP gate made the Agents list disappear on a
+                  deployment (or brand) that switched MCP servers off. */}
+              {showAgents && <AgentList />}
               {showMcpServers &&
                 isFeatureEnabled("mcp_servers") &&
-                isBrandExternalAllowed("mcp") && (
-                <>
-                  {showAgents && (
-                    <>
-                      <AgentList />
-                    </>
-                  )}
-                  <McpServerList />
-                </>
-              )}
+                isBrandExternalAllowed("mcp") && <McpServerList />}
             </>
           )}
         </div>

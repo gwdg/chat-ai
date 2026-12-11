@@ -7,6 +7,7 @@ import { addSource } from "../../db/workspaceDb";
 import { newId } from "../../db";
 import { hasLocalMcpServerValue } from "../../agent/mcp";
 import { isBrandExternalAllowed } from "../../config/brandPolicy";
+import { isFeatureEnabled } from "../../config/deployment";
 import { useAgents } from "../../agents/agentStore";
 import { selectUserSettings } from "../../Redux/reducers/userSettingsReducer";
 import { defaultCapabilities } from "../../workspace/capabilities";
@@ -69,7 +70,15 @@ export default function AddSourceModal({
     hasLocalMcpServerValue(userSettings?.mcp_servers);
 
   const availableKinds = useMemo(
-    () => KINDS.filter((item) => item !== "mcp" || localMcpEnabled),
+    () =>
+      KINDS.filter(
+        (item) =>
+          (item !== "mcp" || localMcpEnabled) &&
+          // Cloning a repository into a workspace runs git through a local
+          // agent. `import_git` is the deployment/brand switch for that flow;
+          // the browser-side Git client in the file manager is separate.
+          (item !== "git" || isFeatureEnabled("import_git")),
+      ),
     [localMcpEnabled],
   );
 

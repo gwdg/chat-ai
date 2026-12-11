@@ -111,6 +111,27 @@ describe("User settings tabs", () => {
     expect(store.getState().user_settings.show_timestamps).toBe(true);
   });
 
+  it("offers the data classification switch in the privacy tab, not in chat", () => {
+    const store = renderTab("privacy");
+    const toggle = screen.getByRole("switch", {
+      name: "Show the data classification switch",
+    });
+    expect(toggle).toBeChecked();
+
+    fireEvent.click(toggle);
+    expect(store.getState().user_settings.show_data_classification).toBe(false);
+  });
+
+  it("does not show the data classification switch in the chat tab", () => {
+    renderTab("chat");
+
+    expect(
+      screen.queryByRole("switch", {
+        name: "Show the data classification switch",
+      }),
+    ).not.toBeInTheDocument();
+  });
+
   it("offers Usage and Advanced in the tab list", () => {
     renderTab("profile");
 
@@ -146,7 +167,7 @@ describe("User settings tabs", () => {
     ).toBeInTheDocument();
     expect(
       screen.getByText(
-        "Show Agents and MCP servers in the sidebar. When this is off, the sidebar shows only chats and workspaces.",
+        "Show Agents, MCP servers and Arcanas in the sidebar. When this is off, the sidebar shows only chats and topics.",
       ),
     ).toBeInTheDocument();
     expect(store.getState().user_settings.advanced_mode).toBe(false);

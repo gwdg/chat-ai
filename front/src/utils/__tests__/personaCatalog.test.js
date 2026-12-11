@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   fetchPersona,
   getPersonaDownloadUrl,
@@ -7,6 +7,7 @@ import {
   isCourseAssetPath,
   isIgnoredPersonaFolder,
   isIgnoredPersonaPath,
+  isLocalPersonaSource,
   loadPersonaCatalog,
   parsePersonaText,
   PERSONA_MARKER_PATTERN,
@@ -17,6 +18,10 @@ describe("persona catalog", () => {
   beforeEach(() => {
     sessionStorage.clear();
     vi.restoreAllMocks();
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
   });
 
   it("parses JSON with trailing commas and builds download URLs", () => {
@@ -113,5 +118,52 @@ describe("persona catalog", () => {
       path: "courses/c-programmierung.json",
       course: { id: "c-programmierung", title: "C course" },
     });
+  });
+
+  it("reads the catalog from the configured directory", async () => {
+    vi.stubEnv("VITE_PERSONA_BASE_PATH", "/persona-source/");
+    vi.stubEnv(
+      "VITE_PERSONA_PATHS",
+      JSON.stringify(["learning/tutor.json", "assistant.json"]),
+    );
+    const fetchMock = vi
+      .spyOn(globalThis, "fetch")
+      .mockImplementation(async (input) => {
+        const url = String(input);
+        if (url.includes("api.github.com")) {
+          throw new Error("the web catalog must not be requested");
+        }
+        return new Response(
+          JSON.stringify({
+            title: url.endsWith("assistant.json") ? "Assistant" : "Tutor",
+          }),
+          { status: 200 },
+        );
+      });
+
+    expect(isLocalPersonaSource()).toBe(true);
+    expect(getPersonaDownloadUrl("learning/tutor.json")).toBe(
+      "/persona-source/learning/tutor.json",
+    );
+
+    const personas = await loadPersonaCatalog({ force: true });
+
+    expect(personas.map((persona) => persona.path)).toEqual([
+      "assistant.json",
+      "learning/tutor.json",
+    ]);
+    expect(fetchMock).not.toHaveBeenCalledWith(
+      expect.stringContaining("api.github.com"),
+      expect.anything(),
+    );
+  });
+
+  it("keeps an empty configured directory empty", async () => {
+    vi.stubEnv("VITE_PERSONA_BASE_PATH", "/persona-source/");
+    vi.stubEnv("VITE_PERSONA_PATHS", "[]");
+    const fetchMock = vi.spyOn(globalThis, "fetch");
+
+    await expect(loadPersonaCatalog({ force: true })).resolves.toEqual([]);
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 });

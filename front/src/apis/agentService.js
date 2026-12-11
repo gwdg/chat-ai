@@ -146,3 +146,15 @@ export async function deleteServiceAgent(agentId) {
     if (!/responded with 404\b/.test(String(error?.message))) throw error;
   }
 }
+
+/**
+ * The agents this user owns on the service.
+ *
+ * The service is the only place that knows about an agent created from another
+ * browser or device; the sidebar keeps its own rows in localStorage, so it
+ * reconciles the two with this list (`mergeServiceAgents` in the agent store).
+ * The service already excludes stopped rows by default.
+ */
+export async function listServiceAgents() {
+  return (await request("/agents")) ?? [];
+}

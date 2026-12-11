@@ -303,10 +303,26 @@ export function useImportConversation() {
       // Replace model if we have all information
       if (model?.id && model?.name) settings.model = model;
 
+      const dataClassification =
+        extractParameter(data, "data_classification") ??
+        extractParameter(data, "settings.data_classification");
+      if (
+        dataClassification === "confidential" ||
+        dataClassification === "public"
+      ) {
+        settings.data_classification = dataClassification;
+      }
+
       // tools
       const enable_tools = extractParameter(data, "enable_tools")
       if (typeof enable_tools === "boolean") {
         settings.enable_tools = enable_tools;
+      }
+      const agentic_mode =
+        extractParameter(data, "agentic_mode") ??
+        extractParameter(data, "settings.agentic_mode");
+      if (typeof agentic_mode === "boolean") {
+        settings.agentic_mode = agentic_mode;
       }
       const tools = extractParameter(data, "tools");
       if (Array.isArray(tools)) {

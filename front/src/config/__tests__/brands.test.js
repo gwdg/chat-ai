@@ -56,6 +56,13 @@ describe("brand lookup", () => {
     });
   });
 
+  it("shows the sidebar Courses section for GAIA and its sub-brand", () => {
+    expect(getBrandProfile("gaia").ui.courses).toBe(true);
+    // `gaia-tutor` extends gaia, so it inherits the flag with the module.
+    expect(getBrandProfile("gaia-tutor").ui.courses).toBe(true);
+    expect(getBrandProfile("chat-ai").ui?.courses).not.toBe(true);
+  });
+
   it("resolves a brand's information pages from its own folder", () => {
     const brand = getBrandProfile("gaia");
     // The markdown lives in the brand folder and is read for both languages.
@@ -81,26 +88,26 @@ describe("brand lookup", () => {
   it("keeps the Chat AI docs link in both languages", () => {
     const docs = getBrandProfile("chat-ai")?.links?.docs;
     expect(localizeBrandValue(docs, "de")).toBe(
-      "https://docs.ai.gwdg.de/user/ai-services/chat-ai/index.html",
+      "https://docs.ai.gwdg.de/services/chat-ai/index.html",
     );
     expect(localizeBrandValue(docs, "en-GB")).toBe(
-      "https://docs.ai.gwdg.de/en/user/ai-services/chat-ai/index.html",
+      "https://docs.ai.gwdg.de/en/services/chat-ai/index.html",
     );
   });
 
   it("keeps the Chat AI legal and model links in both languages", () => {
     const links = getBrandProfile("chat-ai")?.links;
     expect(localizeBrandValue(links.privacy, "de")).toBe(
-      "https://docs.ai.gwdg.de/user/ai-services/chat-ai/features/data-and-privacy/index.html",
+      "https://docs.ai.gwdg.de/user/terms-and-conditions/data-privacy/index.html",
     );
     expect(localizeBrandValue(links.privacy, "en")).toBe(
-      "https://docs.ai.gwdg.de/en/user/ai-services/chat-ai/features/data-and-privacy/index.html",
+      "https://docs.ai.gwdg.de/en/user/terms-and-conditions/data-privacy/index.html",
     );
     expect(localizeBrandValue(links.terms, "de")).toBe(
-      "https://docs.ai.gwdg.de/user/terms-and-conditions/index.html",
+      "https://docs.ai.gwdg.de/user/terms-and-conditions/terms-of-use/index.html",
     );
     expect(localizeBrandValue(links.terms, "en-GB")).toBe(
-      "https://docs.ai.gwdg.de/en/user/terms-and-conditions/index.html",
+      "https://docs.ai.gwdg.de/en/user/terms-and-conditions/terms-of-use/index.html",
     );
     expect(localizeBrandValue(links.models, "de")).toBe(
       "https://docs.ai.gwdg.de/user/ai-services/chat-ai/models/index.html",

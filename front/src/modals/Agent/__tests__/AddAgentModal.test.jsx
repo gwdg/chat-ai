@@ -19,7 +19,18 @@ const serviceMocks = vi.hoisted(() => ({
 
 // jsdom runs on localhost, which allows direct connections. A deployment is
 // simulated by flipping this for the hosted cases below.
-const accessMocks = vi.hoisted(() => ({ direct: true }));
+const accessMocks = vi.hoisted(() => {
+  const isLocal = (agent) => {
+    try {
+      return ["localhost", "127.0.0.1", "::1"].includes(
+        new URL(String(agent?.serverUrl ?? "")).hostname,
+      );
+    } catch {
+      return false;
+    }
+  };
+  return { direct: true, isLocal };
+});
 
 // Whether the engine lists `saia-agent` for this user. The hook itself is
 // covered by its own test; here the states are set directly.
@@ -46,6 +57,9 @@ vi.mock("../../../agents/agentStore", () => ({
 }));
 vi.mock("../../../apis/agentAccess", () => ({
   directAgentAccessAllowed: () => accessMocks.direct,
+  directAgentAccessAllowedFor: (agent) =>
+    accessMocks.direct || accessMocks.isLocal(agent),
+  isLocalAgentServer: (agent) => accessMocks.isLocal(agent),
 }));
 vi.mock("../../../apis/opencodeAgents", () => ({
   opencodeDefaults: () => apiMocks.defaults,
@@ -64,6 +78,7 @@ beforeEach(() => {
   apiMocks.createSession.mockResolvedValue({ id: "session-1" });
   serviceMocks.create.mockReset();
   serviceMocks.remove.mockReset();
+  apiMocks.defaults.serverUrl = "http://127.0.0.1:9000";
   accessMocks.direct = true;
   serviceAccess.value = "granted";
   storeMocks.update.mockReset();
@@ -324,6 +339,9 @@ describe("AddAgentModal", () => {
 
   it("forces the service and hides the direct option outside local access", async () => {
     accessMocks.direct = false;
+    // A deployment whose configured OpenCode server is not local keeps the
+    // direct option hidden; a loopback default is always offered (next test).
+    apiMocks.defaults.serverUrl = "https://agent.example.com:9000";
     serviceMocks.create.mockResolvedValue({
       serviceAgentId: "svc-3",
       serverUrl: "/agents/svc-3/opencode",
@@ -364,7 +382,8 @@ describe("AddAgentModal", () => {
       name: "Direct agent",
       projectId: "hpc-project-1",
       local: true,
-      serverUrl: "http://127.0.0.1:9000",
+      // A remote OpenCode server still needs the deployment opt-in.
+      serverUrl: "https://agent.example.com:9000",
       username: "opencode",
       password: "custom",
       passwordSource: "custom",
@@ -398,6 +417,41 @@ describe("AddAgentModal", () => {
     );
     expect(onCreate).not.toHaveBeenCalled();
     expect(onClose).toHaveBeenCalled();
+  });
+
+  it("keeps a local OpenCode agent direct outside local access", async () => {
+    accessMocks.direct = false;
+    const agent = {
+      id: "agent-local",
+      name: "Local agent",
+      local: true,
+      serverUrl: "http://127.0.0.1:9000",
+      username: "opencode",
+      password: "custom",
+      passwordSource: "custom",
+      sessionId: "session-local",
+    };
+    render(
+      <AddAgentModal isOpen onClose={vi.fn()} onCreate={vi.fn()} agent={agent} />,
+    );
+
+    // A loopback server belongs to the browser's own machine, so it stays a
+    // direct connection wherever Chat AI is served from.
+    expect(screen.getByLabelText("opencode server")).toHaveValue(
+      "http://127.0.0.1:9000",
+    );
+    expect(
+      screen.getByRole("button", { name: "OpenCode server" }),
+    ).toHaveAttribute("aria-pressed", "true");
+
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    await waitFor(() => expect(storeMocks.update).toHaveBeenCalledTimes(1));
+    const patch = storeMocks.update.mock.calls[0][1];
+    expect(patch.serviceAgentId).toBeNull();
+    expect(patch.serviceManaged).toBe(false);
+    expect(patch.serverUrl).toBe("http://127.0.0.1:9000");
+    expect(serviceMocks.create).not.toHaveBeenCalled();
   });
 
   it("opens an existing direct agent in the external mode", () => {
@@ -543,9 +597,11 @@ describe("AddAgentModal", () => {
 
     await waitFor(() => expect(storeMocks.update).toHaveBeenCalledTimes(1));
     const patch = storeMocks.update.mock.calls[0][1];
-    expect(patch.serviceAgentId).toBeUndefined();
-    expect(patch.serviceManaged).toBeUndefined();
-    expect(patch.projectId).toBeUndefined();
+    // The store merges shallowly, so the service identity is cleared with
+    // explicit values rather than by omission.
+    expect(patch.serviceAgentId).toBeNull();
+    expect(patch.serviceManaged).toBe(false);
+    expect(patch.projectId).toBeNull();
     expect(patch).toEqual(
       expect.objectContaining({
         local: true,

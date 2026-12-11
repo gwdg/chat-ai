@@ -18,6 +18,7 @@ import {
   transcriptHash,
   writeFeedbackCursor,
 } from "../utils/feedbackCursor";
+import { isDataClassificationConfidential } from "../config/dataClassification";
 import { useFeedbackTranscriptConsent } from "./useFeedbackTranscriptConsent";
 
 /** Wait for the reply to settle before sending the conversation again. */
@@ -47,8 +48,14 @@ export function useFeedbackConversationSync(localState) {
   // A brand that makes chat-content analysis opt-in (GAIA's
   // `advanced_logging`) only gets a transcript once the user has granted it.
   const transcriptConsent = useFeedbackTranscriptConsent();
+  // A confidential chat is never sent to saia-feedback, even when the global
+  // feedback preference and the transcript mode are switched on.
   const enabled =
-    preference && sendTranscripts && transcriptConsent && isChatFeedbackEnabled();
+    !isDataClassificationConfidential(localState) &&
+    preference &&
+    sendTranscripts &&
+    transcriptConsent &&
+    isChatFeedbackEnabled();
   const conversationId = localState?.id ?? null;
   const messages = localState?.messages ?? [];
   const signature = useMemo(
@@ -104,6 +111,9 @@ export function useFeedbackConversationSync(localState) {
       }
       inFlightRef.current = true;
       const state = latestStateRef.current;
+      // The chat may have been switched to confidential after the debounce
+      // started; never deliver a transcript that has since left the boundary.
+      if (isDataClassificationConfidential(state)) return;
       try {
         const transcripts =
           await enrichedFeedbackMessagesFromConversation(state?.messages);

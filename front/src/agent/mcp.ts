@@ -6,6 +6,14 @@ import i18n from "../i18n";
 import { isBrandExternalAllowed } from "../config/brandPolicy";
 import { isFeatureEnabled } from "../config/deployment";
 import { requestMcpConfirmation } from "./mcpConfirmation";
+import { normalizeMcpUrl } from "./mcpUrl";
+import {
+  McpOAuthLoginRequired,
+  createMcpOAuthProvider,
+  hasMcpOAuth,
+} from "./mcpOAuth";
+
+export { normalizeMcpUrl } from "./mcpUrl";
 
 export interface McpServer {
   url: string;
@@ -14,6 +22,8 @@ export interface McpServer {
   name?: string;
   /** Extra request headers, e.g. Authorization. Not shared or exported. */
   headers?: Record<string, string>;
+  /** "oauth" uses the MCP OAuth flow; otherwise a static header or no auth. */
+  authMode?: "oauth";
 }
 
 export interface GlobalMcpServer {
@@ -21,6 +31,7 @@ export interface GlobalMcpServer {
   name?: string;
   url: string;
   headers?: Record<string, string>;
+  authMode?: "oauth";
 }
 
 /** How the advanced setting lets chat turns call tools of user-added MCP servers. */
@@ -70,6 +81,7 @@ export function resolveMcpServers(settings: any, globals: GlobalMcpServer[] = []
       url: server.url,
       name: server.name,
       headers: server.headers,
+      authMode: server.authMode,
       enabled: true,
       globalId: server.id,
     }));
@@ -85,36 +97,6 @@ export function resolveMcpServers(settings: any, globals: GlobalMcpServer[] = []
 
 export const hasSelectedLocalMcpServers = (settings: any) =>
   selectedIds(settings?.mcp_local_server_ids).length > 0;
-
-const LOCAL_HOST = /^(localhost|127(?:\.\d{1,3}){3}|\[?::1\]?|0\.0\.0\.0)(?::\d+)?(?:[/?#]|$)/i;
-const HOST_LABEL = /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/i;
-
-/**
- * URL accepts host names that DNS does not, such as `julian_kunkel`; a bare word like that is
- * usually a user name or a label, not a server address. Reject those instead of contacting them.
- */
-function isValidMcpHost(hostname: string): boolean {
-  if (!hostname) return false;
-  if (hostname.startsWith("[")) return true; // IPv6 literal, already validated by URL
-  const labels = hostname.replace(/\.$/, "").split(".");
-  return labels.every((label) => HOST_LABEL.test(label));
-}
-
-/** A server URL with a scheme; bare hosts like `localhost:9000` default to http on this machine. */
-export function normalizeMcpUrl(value: unknown): string {
-  const raw = String(value ?? "").trim();
-  if (!raw) return "";
-  const candidate = /^[a-z][a-z0-9+.-]*:\/\//i.test(raw)
-    ? raw
-    : `${LOCAL_HOST.test(raw) ? "http" : "https"}://${raw}`;
-  try {
-    const url = new URL(candidate);
-    if (url.protocol !== "http:" && url.protocol !== "https:") return "";
-    return isValidMcpHost(url.hostname) ? url.toString() : "";
-  } catch {
-    return "";
-  }
-}
 
 /**
  * The servers in `settings.mcp_servers`. Older conversations held a gateway server id (a
@@ -222,6 +204,23 @@ function drop(key: string, connection?: Promise<Connection>) {
   current.then(({ client }) => client.close()).catch(() => {});
 }
 
+// Signing in or out changes the Authorization header, so a connection opened
+// with the previous token must not be reused. mcpOAuth.ts announces the URL;
+// this module owns the connection map and drops the matching entry.
+if (typeof window !== "undefined") {
+  window.addEventListener("chatai:mcp-oauth-reconnect", (event: Event) => {
+    const url = normalizeMcpUrl((event as CustomEvent).detail?.url);
+    if (!url) return;
+    for (const key of [...connections.keys()]) {
+      try {
+        if (JSON.parse(key)[0] === url) drop(key);
+      } catch {
+        // A malformed key is not ours to drop.
+      }
+    }
+  });
+}
+
 /**
  * The browser reports a refused connection, a rejected CORS preflight and a mixed-content
  * block all as a bare `TypeError: Failed to fetch` (Firefox: `NetworkError`; Safari: `Load
@@ -246,13 +245,22 @@ async function open(server: McpServer): Promise<Connection> {
   // which does normalize — reports the same server as working.
   const url = normalizeMcpUrl(server.url);
   if (!url) throw new Error(i18n.t("settings.mcp_test_invalid_url"));
+  // A server marked as OAuth needs an explicit sign-in before it can be used. Checking
+  // here avoids discovery and dynamic registration on every background prefetch.
+  if (server.authMode === "oauth" && !hasMcpOAuth(url)) {
+    throw new McpOAuthLoginRequired(url);
+  }
+  const useOAuth =
+    server.authMode === "oauth" || (!server.headers && hasMcpOAuth(url));
   const [{ Client }, { StreamableHTTPClientTransport }] = await Promise.all([
     import("@modelcontextprotocol/sdk/client/index.js"),
     import("@modelcontextprotocol/sdk/client/streamableHttp.js"),
   ]);
   const client = new Client({ name: "chat-ai", version: "1.0.0" });
   const transport = new StreamableHTTPClientTransport(new URL(url), {
-    requestInit: server.headers ? { headers: server.headers } : undefined,
+    requestInit:
+      !useOAuth && server.headers ? { headers: server.headers } : undefined,
+    authProvider: useOAuth ? createMcpOAuthProvider(url) : undefined,
   });
   try {
     await client.connect(transport);

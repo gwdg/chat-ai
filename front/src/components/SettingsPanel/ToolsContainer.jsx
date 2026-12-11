@@ -33,6 +33,7 @@ import { agentGatewayTools, isAgentEnabled, modelSupportsTools } from "../../api
 import { mcpServers } from "../../agent/mcp";
 import { isArcanasEnabled } from "../../utils/modules";
 import { isBrandExternalAllowed } from "../../config/brandPolicy";
+import { isDataClassificationConfidential } from "../../config/dataClassification";
 import { isExternalModel } from "../../utils/modelExternality";
 import { isFeatureEnabled } from "../../config/deployment";
 
@@ -53,6 +54,10 @@ const AGENT_OPT_IN = new Set([
 const AGENT_ONLY = new Set([
   "create_docx",
   "image_analysis",
+  // Arcana Tools are the browser agent's read-only collection tools
+  // (agent/arcanaChatTools.ts); the plain chat path has no counterpart, so the
+  // row would be a switch with no effect.
+  "arcana_tools",
 ]);
 
 export default function ToolsContainer({ localState, setLocalState }) {
@@ -74,8 +79,13 @@ export default function ToolsContainer({ localState, setLocalState }) {
   // In agent mode every tool is switched on its own and a missing key counts as on
   // (as in agent/tools.ts); the master switch and the server-side tools do not apply.
   const agentMode = isAgentEnabled();
+  // Agentic mode picks the pi agent (on) or the plain chat path (off, the default). Both use
+  // the same `tools` switches below, so the list does not change with the mode.
+  const agenticMode = settings.agentic_mode === true;
   const agentWithoutTools = agentMode && !modelSupportsTools(settings?.model);
-  const bulkActionsDisabled = agentMode ? agentWithoutTools : externalModel;
+  const confidential = isDataClassificationConfidential(localState);
+  const bulkActionsDisabled =
+    (agentMode ? agentWithoutTools : externalModel) || confidential;
   const arcanasEnabled = isArcanasEnabled();
   // The chat's collection list is edited by ArcanaContainer through the
   // browser agent's read tools, so it stays available while the gateway
@@ -173,6 +183,20 @@ export default function ToolsContainer({ localState, setLocalState }) {
     setTools({ [toolKey]: nextValue });
   };
 
+  // The two workflows share the tool switches. The plain path needs the gateway switch, which
+  // the panel no longer shows next to Agentic mode, so turning the agent off sets it.
+  const toggleAgenticMode = (nextValue) => {
+    setLocalState((prev) => ({
+      ...prev,
+      settings: {
+        ...prev.settings,
+        agentic_mode: nextValue,
+        ...(nextValue ? {} : { enable_tools: true }),
+      },
+      flush: true,
+    }));
+  };
+
   // Turning MCP support on without picking a server means "all configured servers", so the
   // picker shows every server ticked. An explicit selection, or a chat that still carries
   // legacy per-chat server entries, keeps what it has.
@@ -193,6 +217,7 @@ export default function ToolsContainer({ localState, setLocalState }) {
   };
 
   const handleEnableAll = () => {
+    if (confidential) return;
     const patch = { fetch_url: true };
     TOOL_DEFS.forEach(({ key }) => {
       patch[key] = true;
@@ -204,7 +229,7 @@ export default function ToolsContainer({ localState, setLocalState }) {
           ...next,
           settings: {
             ...next.settings,
-            ...(agentMode ? {} : { enable_tools: true }),
+            ...(agentMode && agenticMode ? {} : { enable_tools: true }),
             tools: { ...next.settings?.tools, ...patch },
           },
           flush: true,
@@ -232,6 +257,7 @@ export default function ToolsContainer({ localState, setLocalState }) {
 
   // First-time disclaimer for Web Search only
   const handleToggleWebSearch = (nextValue) => {
+    if (confidential) return;
     if (nextValue && !agreedWebSearch) {
       openModal("disclaimerWebSearch", {
         onAgree: () => {
@@ -251,6 +277,7 @@ export default function ToolsContainer({ localState, setLocalState }) {
     toggleTool("arcana", nextValue);
   };
   const handleToggleMcp = (nextValue) => {
+    if (confidential) return;
     if (!nextValue) {
       toggleTool("mcp", false);
       return;
@@ -286,9 +313,10 @@ export default function ToolsContainer({ localState, setLocalState }) {
         : key === "mcp"
           ? () => handleToggleMcp(!active)
           : () => toggleTool(key, !active);
-    const disabled = agentMode
-      ? unavailable || agentWithoutTools
-      : !toolsEnabled;
+    const leavesBoundary = key === "web_search" || key === "mcp";
+    const disabled =
+      (agentMode ? unavailable || agentWithoutTools : !toolsEnabled) ||
+      (confidential && leavesBoundary);
     return { active, onToggle, disabled, unavailable };
   };
 
@@ -347,11 +375,36 @@ export default function ToolsContainer({ localState, setLocalState }) {
         </div>
 
         {agentMode ? (
-          agentWithoutTools && (
-            <span className="text-sm font-medium text-gray-600 dark:text-gray-300 select-none">
-              {t("settings.tools_agent_external")}
-            </span>
-          )
+          <div className="flex items-center gap-3 select-none">
+            <button
+              type="button"
+              role="switch"
+              aria-checked={agenticMode}
+              aria-label={t("settings.label_agentic_mode")}
+              title={t("settings.agentic_mode_hint")}
+              data-guide="agentic-mode"
+              onClick={() => toggleAgenticMode(!agenticMode)}
+              className="inline-flex shrink-0 cursor-pointer"
+            >
+              <input
+                type="checkbox"
+                readOnly
+                checked={agenticMode}
+                className="toggle toggle-sm toggle-success pointer-events-none"
+                tabIndex={-1}
+                aria-hidden="true"
+              />
+            </button>
+            {agenticMode ? (
+              <span className="text-sm font-medium text-success">
+                {t("settings.agentic_mode_on")}
+              </span>
+            ) : (
+              <span className="text-sm font-medium text-base-content/70">
+                {t("settings.agentic_mode_off")}
+              </span>
+            )}
+          </div>
         ) : (
         <div className="flex items-center gap-3 select-none">
           <button
@@ -393,6 +446,11 @@ export default function ToolsContainer({ localState, setLocalState }) {
             </span>
           )}
         </div>
+        )}
+        {agentMode && agentWithoutTools && (
+          <span className="text-sm font-medium text-gray-600 dark:text-gray-300 select-none">
+            {t("settings.tools_agent_external")}
+          </span>
         )}
         {!detailKey && (
           <div className="ml-auto flex items-center gap-1">
@@ -476,6 +534,7 @@ export default function ToolsContainer({ localState, setLocalState }) {
               <McpServerPicker
                 localState={localState}
                 setLocalState={setLocalState}
+                disabled={confidential}
               />
             </div>
           ) : (

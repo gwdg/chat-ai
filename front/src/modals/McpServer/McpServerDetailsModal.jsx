@@ -8,6 +8,8 @@ import { CircleAlert, ExternalLink, Loader2, RefreshCw } from "lucide-react";
 
 import BaseModal from "../BaseModal";
 import { describeMcpServer } from "../../agent/mcp";
+import { isMcpOAuthConnected, runMcpOAuth } from "../../agent/mcpOAuth";
+import { useToast } from "../../hooks/useToast";
 
 function Row({ label, children }) {
   return (
@@ -20,6 +22,7 @@ function Row({ label, children }) {
 
 export default function McpServerDetailsModal({ isOpen, onClose, server }) {
   const { t } = useTranslation();
+  const { notifySuccess, notifyError } = useToast();
   const [details, setDetails] = useState(null);
   const [error, setError] = useState(null);
   const [loading, setLoading] = useState(false);
@@ -34,6 +37,7 @@ export default function McpServerDetailsModal({ isOpen, onClose, server }) {
     describeMcpServer({
       url: server.url,
       headers: server.headers,
+      authMode: server.authMode,
       enabled: true,
     })
       .then((info) => {
@@ -84,6 +88,22 @@ export default function McpServerDetailsModal({ isOpen, onClose, server }) {
             <p className="mt-1 break-words text-xs text-base-content/70">
               {error}
             </p>
+            {server?.authMode === "oauth" && !isMcpOAuthConnected(server.url) && (
+              <button
+                type="button"
+                onClick={() => {
+                  void runMcpOAuth(server, {
+                    notifySuccess,
+                    notifyError,
+                  })
+                    .then(() => setAttempt((value) => value + 1))
+                    .catch(() => {});
+                }}
+                className="btn btn-accent btn-xs mt-2"
+              >
+                {t("mcp.oauth_sign_in")}
+              </button>
+            )}
             <button
               type="button"
               onClick={() => setAttempt((value) => value + 1)}

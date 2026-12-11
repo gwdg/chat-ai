@@ -296,7 +296,7 @@ describe("WorkspaceRightPanel opening tab", () => {
 
     expect(screen.queryByRole("tablist")).toBeNull();
     expect(
-      screen.getByRole("button", { name: "Expand What's New" }),
+      screen.getByRole("button", { name: "Expand right side panel" }),
     ).toBeInTheDocument();
   });
 

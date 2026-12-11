@@ -15,6 +15,10 @@ import {
   META_LAST_CHECK_KEY,
   META_LAST_CHECK_RESULT_KEY,
 } from "../../hooks/useMetaChatSend";
+import {
+  announceRightSidePanel,
+  RIGHT_PANEL_TOGGLE_EVENT,
+} from "../../utils/rightSidePanel";
 
 const COLLAPSED_KEY = "chatai.meta.changes-collapsed";
 const WIDTH_KEY = "chatai.meta.changes-width-v2";
@@ -36,9 +40,9 @@ const readWidth = () => {
   }
 };
 
-const readStoredCollapsed = () => {
+const readStoredCollapsed = (key = COLLAPSED_KEY) => {
   try {
-    const stored = localStorage.getItem(COLLAPSED_KEY);
+    const stored = localStorage.getItem(key);
     if (stored === "true") return true;
     if (stored === "false") return false;
     return null;
@@ -47,9 +51,10 @@ const readStoredCollapsed = () => {
   }
 };
 
-const readCollapsed = () => {
-  const stored = readStoredCollapsed();
+const readCollapsed = (key = COLLAPSED_KEY, defaultCollapsed) => {
+  const stored = readStoredCollapsed(key);
   if (stored !== null) return stored;
+  if (typeof defaultCollapsed === "boolean") return defaultCollapsed;
   return window.innerWidth < 1280;
 };
 
@@ -90,13 +95,22 @@ export default function MetaChangesPanel({
   onActiveTabChange,
   revealSignal = 0,
   expandSignal = 0,
+  collapsedStorageKey = COLLAPSED_KEY,
+  defaultCollapsed,
+  // The global Meta chat and workspace chats show the What's new report. A
+  // normal chat's Files rail has no workspace scope, so the tab is left out.
+  showChanges = true,
+  // On a narrow screen an open rail replaces the chat instead of sitting beside it.
+  fullWidth = false,
 }) {
   const { t, i18n } = useTranslation();
   const [state, setState] = useState(() => readStored(scopeKey));
   // A caller that arrives with an expand signal (a click that opened a workspace or
   // one of its chats) starts unfolded, without waiting a frame in the rail.
   const [collapsed, setCollapsed] = useState(() =>
-    expandSignal > 0 ? false : readCollapsed(),
+    expandSignal > 0
+      ? false
+      : readCollapsed(collapsedStorageKey, defaultCollapsed),
   );
   const [width, setWidth] = useState(readWidth);
   const [innerTab, setInnerTab] = useState("changes");
@@ -114,9 +128,30 @@ export default function MetaChangesPanel({
   const activeContentTab = tabs.find((tab) => tab.id === activeTab) ?? null;
   const changesTitle = t("meta_chat.changes_title");
 
+  // A Files-only rail has no changes tab to stay on. Its caller starts on
+  // `files`; this covers a caller that leaves the controlled tab at the default.
+  useEffect(() => {
+    if (showChanges || activeTab !== "changes" || tabs.length === 0) return;
+    const first = tabs[0].id;
+    setInnerTab(first);
+    onActiveTabChange?.(first);
+  }, [showChanges, activeTab, tabs, onActiveTabChange]);
+
   useEffect(() => {
     setState(readStored(scopeKey));
   }, [scopeKey]);
+
+  // A per-chat rail keeps its own fold state; switching conversations must not
+  // inherit the previous one's choice.
+  useEffect(() => {
+    if (expandSignal > 0) return;
+    setCollapsed(
+      readCollapsed(collapsedStorageKey, defaultCollapsed),
+    );
+    // `expandSignal` is deliberately not a dependency: a new arrival unfolds
+    // through the effect below, not by re-reading the stored state.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [collapsedStorageKey, defaultCollapsed]);
 
   // Opening a file must show its tab, even when the panel was collapsed for the
   // narrower window — the file is the reason the panel is being looked at.
@@ -128,12 +163,37 @@ export default function MetaChangesPanel({
     if (expandSignal) setCollapsed(false);
   }, [expandSignal]);
 
+  // The phone header toggles the rail; the open state is announced so the chat
+  // page can give the rail the full width.
+  useEffect(() => {
+    const toggle = () =>
+      setCollapsed((current) => {
+        const next = !current;
+        try {
+          localStorage.setItem(collapsedStorageKey, String(next));
+        } catch {}
+        return next;
+      });
+    window.addEventListener(RIGHT_PANEL_TOGGLE_EVENT, toggle);
+    return () => {
+      window.removeEventListener(RIGHT_PANEL_TOGGLE_EVENT, toggle);
+    };
+  }, [collapsedStorageKey]);
+
+  useEffect(() => {
+    announceRightSidePanel(!collapsed);
+  }, [collapsed]);
+
   useEffect(() => {
     if (typeof window.matchMedia !== "function") return undefined;
     const mediaQuery = window.matchMedia("(max-width: 1279px)");
     const syncCollapsed = () => {
-      if (readStoredCollapsed() !== null) return;
-      setCollapsed(mediaQuery.matches);
+      if (readStoredCollapsed(collapsedStorageKey) !== null) return;
+      setCollapsed(
+        typeof defaultCollapsed === "boolean"
+          ? defaultCollapsed
+          : mediaQuery.matches,
+      );
     };
     mediaQuery.addEventListener?.("change", syncCollapsed);
     window.addEventListener("resize", syncCollapsed);
@@ -141,7 +201,7 @@ export default function MetaChangesPanel({
       mediaQuery.removeEventListener?.("change", syncCollapsed);
       window.removeEventListener("resize", syncCollapsed);
     };
-  }, []);
+  }, [collapsedStorageKey, defaultCollapsed]);
 
   useEffect(() => {
     const reload = (event) => {
@@ -225,7 +285,7 @@ export default function MetaChangesPanel({
     const next = !collapsed;
     setCollapsed(next);
     try {
-      localStorage.setItem(COLLAPSED_KEY, String(next));
+      localStorage.setItem(collapsedStorageKey, String(next));
     } catch {}
   };
 
@@ -253,8 +313,14 @@ export default function MetaChangesPanel({
 
   return (
     <aside
-      className="relative hidden h-full min-h-0 shrink-0 self-stretch flex-col overflow-hidden rounded-xl border border-base-300 bg-base-100 shadow-sm md:flex"
-      style={{ width: `${width}px` }}
+      className={`relative flex h-full min-h-0 self-stretch flex-col overflow-hidden rounded-xl border border-base-300 bg-base-100 shadow-sm ${
+        fullWidth ? "min-w-0 flex-1" : "shrink-0"
+      }`}
+      style={
+        fullWidth
+          ? { width: "100%", maxWidth: "100%" }
+          : { width: `${width}px`, maxWidth: "calc(100vw - 4rem)" }
+      }
     >
       <button
         type="button"
@@ -270,16 +336,18 @@ export default function MetaChangesPanel({
             data-guide="meta-tab-strip"
             className="flex min-w-0 flex-1 flex-wrap items-center gap-0.5"
           >
-            <button
-              type="button"
-              role="tab"
-              data-guide="meta-tab-changes"
-              aria-selected={activeTab === "changes"}
-              onClick={() => selectTab("changes")}
-              className={tabClass(activeTab === "changes")}
-            >
-              {changesTitle}
-            </button>
+            {showChanges && (
+              <button
+                type="button"
+                role="tab"
+                data-guide="meta-tab-changes"
+                aria-selected={activeTab === "changes"}
+                onClick={() => selectTab("changes")}
+                className={tabClass(activeTab === "changes")}
+              >
+                {changesTitle}
+              </button>
+            )}
             {tabs.map((tab) => (
               <button
                 key={tab.id}
@@ -299,7 +367,7 @@ export default function MetaChangesPanel({
             {changesTitle}
           </span>
         )}
-        {(tabs.length === 0 || activeTab === "changes") && (
+        {showChanges && (tabs.length === 0 || activeTab === "changes") && (
           <button
             type="button"
             data-guide="meta-check-now"

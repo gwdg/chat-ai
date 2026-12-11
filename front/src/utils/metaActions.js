@@ -1,6 +1,13 @@
-import { isBrandLocked } from "../config/brandPolicy.js";
+import { isBrandExternalAllowed, isBrandLocked } from "../config/brandPolicy.js";
 import { isFeatureEnabled } from "../config/deployment.js";
-import { isAgentsEnabled } from "./modules";
+import { isDataClassificationEnabled } from "../config/dataClassification.js";
+import {
+  isAdvancedModeUseful,
+  isArcanasEnabled,
+  isSyncEnabled,
+  isToolPanelAvailable,
+} from "./modules";
+import { isChatFeedbackEnabled } from "../apis/feedback.js";
 import { parseArcanaShareRef } from "./arcanaShareLink";
 
 const ACTION_TYPES =
@@ -34,6 +41,7 @@ const SUPPORTED_SETTING_KEYS = new Set([
   "timeout",
   "sync_enabled",
   "sync_auto",
+  "show_data_classification",
 ]);
 
 const SUPPORTED_CONVERSATION_SETTING_KEYS = new Set([
@@ -42,6 +50,7 @@ const SUPPORTED_CONVERSATION_SETTING_KEYS = new Set([
   "top_p",
   "reasoning_effort",
   "memory_mode_override",
+  "agentic_mode",
   "enable_tools",
   "enable_web_search",
   "web_search",
@@ -57,6 +66,7 @@ const SUPPORTED_CONVERSATION_SETTING_KEYS = new Set([
   "workspace_write_access",
   "arcana_share",
   "arcana_shares",
+  "data_classification",
 ]);
 
 const LOCKED_CHAT_SETTING_KEYS = new Set([
@@ -107,6 +117,11 @@ function isValidConversationSetting(key, value) {
   if (key === "memory_mode_override") {
     return value === "default" || [0, 1, 2].includes(Number(value));
   }
+  if (key === "data_classification") {
+    // One-way: a confidential chat cannot be made public again, so the only
+    // accepted change is the move to confidential.
+    return value === "confidential";
+  }
   if (key === "arcana_share") {
     if (value === null || value === "") return true;
     return Boolean(
@@ -152,10 +167,12 @@ const CREATE_CHAT_SETTING_KEYS = new Set([
   "reasoning_effort",
   "memory_mode_override",
   "memory_group_override",
+  "agentic_mode",
   "enable_tools",
   "enable_web_search",
   "tools",
   "mcp_local_server_ids",
+  "data_classification",
 ]);
 
 function normalizeCreateChat(payload, memoriesEnabled = true) {
@@ -226,7 +243,18 @@ function normalizeCreateChat(payload, memoriesEnabled = true) {
         const group = String(value || "").trim();
         if (group) settings.memory_group_override = group.slice(0, 120);
       }
-    } else if (key === "enable_tools" || key === "enable_web_search") {
+    } else if (key === "data_classification") {
+      if (
+        isDataClassificationEnabled() &&
+        (value === "confidential" || value === "public")
+      ) {
+        settings[key] = value;
+      }
+    } else if (
+      key === "agentic_mode" ||
+      key === "enable_tools" ||
+      key === "enable_web_search"
+    ) {
       if (typeof value === "boolean") settings[key] = value;
     } else if (key === "tools" && value && typeof value === "object" && !Array.isArray(value)) {
       const tools = {};
@@ -272,6 +300,12 @@ export function getMetaActionProposals(text) {
   const proposals = new Map();
   const memoriesEnabled = isFeatureEnabled("memories");
   const workspacesEnabled = isFeatureEnabled("workspaces");
+  const arcanasEnabled = isArcanasEnabled();
+  const feedbackEnabled = isChatFeedbackEnabled();
+  const mcpEnabled =
+    isToolPanelAvailable() &&
+    isFeatureEnabled("mcp_servers") &&
+    isBrandExternalAllowed("mcp");
   let match;
 
   if (memoriesEnabled && new RegExp(BARE_CLEAR_SOURCE, "i").test(value)) {
@@ -321,8 +355,28 @@ export function getMetaActionProposals(text) {
     if (type === "SET_SETTING") {
       const key = String(payload.key || "").trim();
       if (!SUPPORTED_SETTING_KEYS.has(key)) continue;
+      if (key === "show_data_classification" && !isDataClassificationEnabled()) {
+        continue;
+      }
       if (key === "memory_mode" && !memoriesEnabled) continue;
-      if (key === "feedback_send_transcripts" && !isFeatureEnabled("feedback")) continue;
+      // The feedback preferences only exist while the module is on and the
+      // deployment has a receiver (apis/feedback.js#isChatFeedbackEnabled).
+      if (
+        (key === "feedback_enabled" ||
+          key === "feedback_send_transcripts") &&
+        !feedbackEnabled
+      ) {
+        continue;
+      }
+      // Server synchronization is an opt-in module; without it the Data tab has
+      // no section and the two settings do nothing.
+      if (
+        (key === "sync_enabled" || key === "sync_auto") &&
+        !isSyncEnabled()
+      ) {
+        continue;
+      }
+      if (key === "mcp_tool_policy" && !mcpEnabled) continue;
       if (
         key === "mcp_tool_policy" &&
         !["ask", "always", "never"].includes(payload.value)
@@ -339,11 +393,7 @@ export function getMetaActionProposals(text) {
       ) {
         continue;
       }
-      if (
-        key === "advanced_mode" &&
-        !isAgentsEnabled() &&
-        !isFeatureEnabled("mcp_servers")
-      ) {
+      if (key === "advanced_mode" && !isAdvancedModeUseful()) {
         continue;
       }
       if (!Object.prototype.hasOwnProperty.call(payload, "value")) continue;
@@ -356,6 +406,8 @@ export function getMetaActionProposals(text) {
     }
 
     if (type === "E2EE_ASSIGN") {
+      // The Encryption tab and the sealed transport only exist with the feature.
+      if (!isFeatureEnabled("e2ee")) continue;
       const modelId = String(payload.modelId || payload.model || "").trim();
       if (!modelId) continue;
       const keyField = ["keyId", "key", "keyName"].find((field) =>
@@ -379,8 +431,18 @@ export function getMetaActionProposals(text) {
     if (type === "SET_CONVERSATION_SETTING") {
       const key = String(payload.key || "").trim();
       if (!SUPPORTED_CONVERSATION_SETTING_KEYS.has(key)) continue;
+      if (key === "data_classification" && !isDataClassificationEnabled()) continue;
       if (key === "memory_mode_override" && !memoriesEnabled) continue;
       if (key === "workspace_write_access" && !workspacesEnabled) continue;
+      if (
+        ["arcana", "arcana_tools", "arcana_share", "arcana_shares"].includes(
+          key,
+        ) &&
+        !arcanasEnabled
+      ) {
+        continue;
+      }
+      if (key === "mcp" && !mcpEnabled) continue;
       if (!Object.prototype.hasOwnProperty.call(payload, "value")) continue;
       if (!isValidConversationSetting(key, payload.value)) continue;
       // A locked setting keeps the deployment's value; the proposal is dropped
@@ -509,11 +571,18 @@ export function getMetaActionProposals(text) {
         typeof payload.authorization === "string"
           ? payload.authorization
           : undefined;
+      const authMode =
+        payload.authMode === "oauth" ||
+        payload.auth_mode === "oauth" ||
+        payload.oauth === true
+          ? "oauth"
+          : undefined;
       if (
         scope !== "global" &&
         op === "update" &&
         enabled === undefined &&
-        authorization === undefined
+        authorization === undefined &&
+        authMode === undefined
       ) {
         continue;
       }
@@ -533,6 +602,7 @@ export function getMetaActionProposals(text) {
           url,
           enabled,
           authorization,
+          ...(authMode ? { authMode } : {}),
         },
       );
       continue;
