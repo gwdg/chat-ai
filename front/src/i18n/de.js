@@ -3108,7 +3108,6 @@ export default {
       open_root: "Projektstamm öffnen",
       move_prompt: "Verschieben nach",
       move_confirm: "{{from}} nach {{to}} verschieben?",
-      delete_confirm: "{{name}} löschen?",
       too_large: "{{name}} ist größer als 100 MB",
       transfer_limit: "Die Datei ist größer als 100 MB.",
       quota: "Projekt: {{used}} MB / {{limit}} MB",

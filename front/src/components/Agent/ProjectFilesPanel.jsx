@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Add, Download, Folder, TrashCan, Upload } from "@carbon/icons-react";
 
+import { useModal } from "../../modals/ModalContext";
 import {
   createProjectFolder,
   deleteProjectEntry,
@@ -23,6 +24,7 @@ const ICON_BUTTON =
 
 export default function ProjectFilesPanel({ agent }) {
   const { t } = useTranslation();
+  const { confirmAction } = useModal();
   const project = agent?.projectId;
   const [path, setPath] = useState(agent?.workspaceRoot ?? "");
   const [entries, setEntries] = useState([]);
@@ -250,14 +252,31 @@ export default function ProjectFilesPanel({ agent }) {
     }
   };
 
-  const remove = async (entry) => {
-    if (!window.confirm(t("agents.project_files.delete_confirm", { name: entry.name }))) return;
-    try {
-      await deleteProjectEntry(project, join(path, entry.name), entry.type === "dir");
-      await load(path);
-    } catch (reason) {
-      setError(reason instanceof Error ? reason.message : String(reason));
-    }
+  const remove = (entry) => {
+    confirmAction(
+      {
+        warningKey: "warn_workspace_file_delete",
+        messageKey:
+          entry.type === "dir"
+            ? "workspace.delete_folder_confirm"
+            : "workspace.delete_file_confirm",
+        messageValues: { name: entry.name },
+        confirmKey: "common.delete",
+        danger: true,
+      },
+      async () => {
+        try {
+          await deleteProjectEntry(
+            project,
+            join(path, entry.name),
+            entry.type === "dir",
+          );
+          await load(path);
+        } catch (reason) {
+          setError(reason instanceof Error ? reason.message : String(reason));
+        }
+      },
+    );
   };
 
   const createFolder = async () => {

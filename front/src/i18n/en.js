@@ -3082,7 +3082,6 @@ export default {
       open_root: "Open project root",
       move_prompt: "Move to",
       move_confirm: "Move {{from}} to {{to}}?",
-      delete_confirm: "Delete {{name}}?",
       too_large: "{{name}} is larger than 100 MB",
       transfer_limit: "File is larger than 100 MB.",
       quota: "Project: {{used}} MB / {{limit}} MB",
