@@ -124,6 +124,19 @@ Results go to `e2e/results/` (gitignored): the HTML report under `results/html`,
 screenshots and videos of failures under `results/test-results`, and the analyser's JSON reports
 plus `latest.json` under `results/analysis`.
 
+### Performance budgets
+
+`npm run test:perf` runs one desktop Chromium scenario with a loose, CI-safe budget and writes the
+measured values to the Playwright report annotations:
+
+- page ready and navigation DOMContentLoaded under `PERF_LOAD_BUDGET_MS` (default 5000)
+- Chat settings click-to-visible under `PERF_INTERACTION_BUDGET_MS` (default 1500)
+- 120 prompt input updates under `PERF_INPUT_BUDGET_MS` (default 5000)
+- no main-thread long task over `PERF_LONG_TASK_BUDGET_MS` (default 500)
+
+The performance spec is excluded from the device matrix. Point it at an existing app with
+`E2E_APP_URL=http://127.0.0.1:8088`; otherwise the normal mocked server starts on port 8090.
+
 ### Documentation screenshots and narratives
 
 Every run also writes user-facing documentation under
