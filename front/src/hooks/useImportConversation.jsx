@@ -318,6 +318,12 @@ export function useImportConversation() {
       if (typeof enable_tools === "boolean") {
         settings.enable_tools = enable_tools;
       }
+      const agentic_mode =
+        extractParameter(data, "agentic_mode") ??
+        extractParameter(data, "settings.agentic_mode");
+      if (typeof agentic_mode === "boolean") {
+        settings.agentic_mode = agentic_mode;
+      }
       const tools = extractParameter(data, "tools");
       if (Array.isArray(tools)) {
         const allFalse = Object.fromEntries(

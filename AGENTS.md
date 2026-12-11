@@ -609,7 +609,12 @@ It is in `interfaceSettingsSlice`'s `initialState` and `getDefaultState()`; an o
 without the key falls back to `"topic"` in the selector, so no migration is needed.
 
 Every page mounts its own sidebar (`ChatPage`, `TopicMasterPage`, `WorkspacePage`, `MetaChatPage`,
-`AgentPage`), so opening a topic or workspace row unmounts this instance. The list offset therefore
+`AgentPage`), so opening a topic or workspace row unmounts this instance. Below `1280px` it renders
+as `SidebarDrawer`, which starts at `top-14` and `h-[calc(100dvh-3.5rem)]` so the 56 px mobile header
+(and its hamburger) stays visible and clickable; the backdrop starts there too. The drawer still has
+its own close control, and the hamburger toggles it. The drawer does not render `AiServicesMenu`/
+`BrandLogo` again on mobile: the brand mark stays in the docked desktop sidebar only, because the
+mobile header already shows it. The list offset therefore
 cannot live in the component: `Sidebar/sidebarScroll.ts` keeps it in module state, the scroll
 handler records it and a `useLayoutEffect` restores it before paint, retrying while Dexie still
 returns an empty list. The restore accepts a 64 px tolerance because the same list renders a few
@@ -758,7 +763,10 @@ in `user_settings.mcp_servers`; the Meta chat reads the entry ids from `get_user
 it globally, while the panel inside a workspace chat (`ChatAgentSidebar`) passes a `scope` of that
 chat's workspace ids, so `getWhatsNew` only reports the workspace's chats, agents and the sessions
 attached to them (subagents of an attached session are kept; an active session outside the scope is
-not named). That panel shows only the report: connected agents and their sessions are listed in the
+not named). A chat without a workspace still gets this right-hand rail: `ChatAgentSidebar` renders
+`WorkspaceRightPanel` with a `conversationId`, whose Files tab is `WorkspaceStorageTree` over that
+chat's own OPFS tree (`ConversationStorageProvider`), and the rail starts collapsed with a
+per-conversation key (`chatai.chat.files-collapsed:<id>`). That panel shows only the report: connected agents and their sessions are listed in the
 sidebar, not repeated below the report. The same panel carries three more tabs besides the report —
 **Workspace** (`files_tab`, a read-only `WorkspaceFilesPanel` tree of the workspace root, chat
 folders labelled by chat title) and **Sessions** (`sessions_tab`, a `WorkspaceSessionsPanel` list of
@@ -772,7 +780,15 @@ conventions: it defaults to 240 px (the sidebar's
 `15rem`, clamp 200–1024 after a drag; a dragged width is saved in `chatai.meta.changes-width-v2`
 and reopened at that width), starts collapsed below 1280 px to the same 64 px rail as the
 sidebar, and an explicit collapse/expand (localStorage `chatai.meta.changes-collapsed`) overrides
-the viewport on every later load. Its tab strip is compact (11 px, `whitespace-nowrap`) and wraps:
+the viewport on every later load. Its collapse/expand/resize labels say "right side panel", not
+"What's New". On a phone the closed 64 px rail stays hidden (the collapsed aside is still
+`hidden … md:flex`); the mobile `Header` renders a right-panel toggle next to
+`WarningExternalModel` instead (gated by the `workspaces` feature). It dispatches
+`chatai:toggle-right-side-panel`, `MetaChangesPanel` toggles and announces
+`chatai:right-side-panel-state` with `{open}`, and `ChatPage` uses that on widths below 768 px to
+render either the chat or the rail. An open rail therefore replaces the chat instead of squeezing it,
+and closing it leaves no rail; `WorkspaceRightPanel` passes `replaceChat` down and
+`MetaChangesPanel` gets `fullWidth`. Its tab strip is compact (11 px, `whitespace-nowrap`) and wraps:
 four tabs no longer fit one 240 px row, and a hidden scroll would have put **Agents** out of reach.
 A scoped report shows a topic only when one of those chats
 is in it and omits memories,
@@ -1197,7 +1213,11 @@ GWDG Tools now contains the document-creation and image-analysis toggles, while 
 moved to the Workspace popover.
 GWDG Tools renders one row per tool in a list (`data-guide="tools-grid"` is the `<ul>`): icon and
 label on the left, an on/off `toggle` on the right, warning triangles kept for web search and MCP.
-The Browser agent is the default and only workflow, so codemode is
+Its header carries the per-chat **Agentic mode** switch (`settings.agentic_mode`, off by default,
+`data-guide="agentic-mode"`): on runs the pi agent, off the plain chat path. Both read the same
+`settings.tools` switches; turning it off sets `enable_tools` so the gateway receives the same
+selection, and the tool list itself does not change with the mode.
+The Browser agent is the default workflow, so codemode is
 always on. When a chat has a workspace link, `runAgent` uses
 `workspace/agentVfs.ts` over that workspace's root and mounts for the file tools.
 `agent/workspaceTools.ts` adds the workspace-scoped tools that the plain file tools cannot cover:
@@ -1526,11 +1546,18 @@ Manage/Create dialogs through `WorkspaceStorageManager` — shows the same set:
   saves every downloadable file one after another and reports the failures together. It stays
   available on a read-only source: taking a copy out is a read.
 - **Delete** (`workspace-delete`, `common.delete`) for a writable entry whose provider reports
-  `capabilities.delete`; it is shown only while **every** selected row is deletable. It always asks
-  through `openModal("confirmAction", …)` with `showDontShowAgain: false` and `danger: true`,
-  recursing for a folder; a set asks once (`workspace.delete_selection_confirm` with `count`) and is
-  deleted sequentially, keeping failed rows selected. It then drops the rows that went, resets the
-  upload target if a removed folder held it, and announces `notifyWorkspaceFilesChanged`.
+  `capabilities.delete`; it is shown only while **every** selected row is deletable. It asks through
+  `confirmAction` with `warningKey: "warn_workspace_file_delete"` and `danger: true`, recursing for a
+  folder; a set asks once (`workspace.delete_selection_confirm` with `count`) and is deleted
+  sequentially, keeping failed rows selected. The "don't show this again" choice suppresses the
+  warning for later deletes. It then drops the rows that went, resets the upload target if a removed
+  folder held it, and announces `notifyWorkspaceFilesChanged`. The tree's **trash** control
+  (`data-guide="workspace-trash"`, next to New file) accepts a dragged row set and calls the same
+  `deleteEntries`, so a drop is confirmed exactly like the Delete button and never moves a row;
+  `Files` dragged in from the computer are refused there and go through the normal upload path
+  instead. A deletable row also has a trash icon right of its size
+  (`data-guide="workspace-row-delete"`); it calls `deleteEntries(..., { alwaysAsk: true })`, so it
+  opens the dialog even after the bulk warning was suppressed.
 
 Dragging any row of a selection carries the whole set (`dragging.items`): one `planTransfer` call,
 one confirmation, then one `runTransfer` per item, so a cross-source batch asks once. Rows a provider
@@ -1582,9 +1609,11 @@ because then no file tool is offered at all.
 The attachment hint is dynamic: unattached it invites attaching, attached it names the workspaces and
 says the chat can use all files there. GWDG Tools no longer renders the call limit.
 
-The Browser agent is the default workflow (`utils/sendMessage.jsx#shouldUseBrowserAgent`). A model
-without tool support (`apis/agentEndpoints.ts#modelSupportsTools`) falls back to the plain chat path
-with no tools, and the prompt shows a warning above the input. `runAgent` also refuses to attach any
+The plain chat path is the default workflow; a chat can switch the Browser agent on per
+conversation with Agentic mode (`settings.agentic_mode === true`, missing means off,
+`utils/sendMessage.jsx#shouldUseBrowserAgent`). A model without tool support
+(`apis/agentEndpoints.ts#modelSupportsTools`) also falls back to the plain chat path with no tools,
+and the prompt shows a warning above the input. `runAgent` also refuses to attach any
 tool to such a model, including workspace and connected-agent tools.
 
 pi-ai's `openai-completions` client requires a stream to end with a chunk that carries
@@ -2475,7 +2504,9 @@ while editing:
   removes the ISO 27001 line, which is GWDG's certificate and must not appear under another
   institution's brand. A link URL that is a route of this app renders as a router `Link`; any
   other URL renders as an `<a target="_blank">` — including a same-origin brand `help` asset
-  under `/assets/…pdf`, so `isInternalUrl` excludes paths with a file extension.
+  under `/assets/…pdf`, so `isInternalUrl` excludes paths with a file extension. On phones the
+  links wrap and the theme/install/feedback/language controls sit in a centered second row under
+  a hairline; the version and ISO line stay desktop-only. Desktop keeps one compact row.
 - **Brands are resolved, not persisted.** Precedence is `?brand=` (test override, kept in
   `sessionStorage` for the visit) → `userData[brands.trustedField]` → the first matching
   claim rule → `brands.default`. Nothing brand-related goes into Redux or `localStorage`.
@@ -3096,8 +3127,11 @@ unindexed, need no Dexie version bump, and travel in the full export.
 **A chat owns a list, not one collection.** `settings.arcana_shares` is an array of
 `{collection, name, owner, description?}` written by the user in GWDG Tools → **Arcana Tools**;
 `settings.arcana_share` (the single object an older link writes) is still accepted.
-`arcanaSharesFromSettings(settings)` is the one reader: it merges both, deduplicates by reference
-(`owner/name`), keeps the first entry's name and fills a missing `description` from the second.
+`arcanaSharesFromSettings(settings)` is the one reader: it merges those two link/list bindings,
+deduplicates by reference (`owner/name`), keeps the first entry's name and fills a missing
+`description` from the second. The old single `settings.arcana.id` is deliberately **not** one of
+them: it belongs to the server-side gateway, and turning it into app-side read tools made
+`search_arcana` fail against collections the gateway owns.
 `arcanaShareFromSettings` is just its first element. What a collection is for belongs to the
 **collection**: the saia-rag service stores it (a singleton `collection_info` row, schema v12, read
 with `Repository.get_description()` and written by `set_description()`, which collapses whitespace

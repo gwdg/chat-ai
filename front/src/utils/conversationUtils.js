@@ -45,6 +45,9 @@ export const getDefaultSettings = (userSettings = {}) => {
     memory: 0,
     memory_mode_override: "default",
     memory_group_override: "default",
+    // Which workflow runs the turn: the browser agent (pi) when on, the plain
+    // chat path when off (the default). Both use the same `tools` switches above and below.
+    agentic_mode: false,
     enable_tools: false,
     reasoning_effort: null,
     data_classification: dataClassificationDefault(),

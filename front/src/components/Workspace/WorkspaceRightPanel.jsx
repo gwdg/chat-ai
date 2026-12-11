@@ -30,11 +30,22 @@ const sectionHeading =
  * more than one workspace; then each workspace gets its own tree and agent
  * panel under a heading with its name.
  */
-function WorkspaceFilesTab({ workspaceIds, names, onPreview }) {
+function WorkspaceFilesTab({ workspaceIds, names, onPreview, conversationId }) {
   if (workspaceIds.length === 1) {
     return (
       <WorkspaceStorageTree
         workspaceId={workspaceIds[0]}
+        className="min-h-0 min-w-0 flex-1"
+        showTitle={false}
+        onPreview={onPreview}
+      />
+    );
+  }
+  // A chat without a workspace still owns an OPFS tree; the same Files tab shows it.
+  if (!workspaceIds.length && conversationId) {
+    return (
+      <WorkspaceStorageTree
+        conversationId={conversationId}
         className="min-h-0 min-w-0 flex-1"
         showTitle={false}
         onPreview={onPreview}
@@ -165,9 +176,11 @@ export function WorkspacePreviewPane({ request, onClose, onBack }) {
 
 export default function WorkspaceRightPanel({
   workspaceIds,
+  conversationId,
   userSettings,
   scope,
   scopeKey,
+  replaceChat = false,
 }) {
   const { t } = useTranslation();
   const location = useLocation();
@@ -250,9 +263,9 @@ export default function WorkspaceRightPanel({
 
   // The panel only hosts the preview while it is actually on screen.
   useLayoutEffect(() => {
-    if (!ids.length || !wide) return undefined;
+    if ((!ids.length && !conversationId) || !wide) return undefined;
     return registerPreviewHost();
-  }, [ids.length, wide, registerPreviewHost]);
+  }, [ids.length, conversationId, wide, registerPreviewHost]);
 
   const tabs = useMemo(() => {
     const list = [
@@ -264,9 +277,13 @@ export default function WorkspaceRightPanel({
             workspaceIds={ids}
             names={names}
             onPreview={openFilePreview}
+            conversationId={conversationId}
           />
         ),
-        contentClassName: ids.length === 1 ? "flex flex-col" : undefined,
+        contentClassName:
+          ids.length === 1 || (!ids.length && conversationId)
+            ? "flex flex-col"
+            : undefined,
       },
     ];
     // The tab only exists while there is a file in it.
@@ -288,6 +305,7 @@ export default function WorkspaceRightPanel({
   }, [
     ids,
     names,
+    conversationId,
     t,
     openFilePreview,
     filePreview,
@@ -295,7 +313,14 @@ export default function WorkspaceRightPanel({
     closePreview,
   ]);
 
-  if (!ids.length) return null;
+  if (!ids.length && !conversationId) return null;
+
+  // A chat's own files start folded: the chat is the main view, and the rail is
+  // one click away. Its choice is remembered per conversation, not by the shared
+  // workspace key.
+  const chatCollapsedKey = conversationId
+    ? `chatai.chat.files-collapsed:${conversationId}`
+    : undefined;
 
   return (
     <MetaChangesPanel
@@ -307,6 +332,10 @@ export default function WorkspaceRightPanel({
       onActiveTabChange={setActiveTab}
       revealSignal={filePreview?.key ?? 0}
       expandSignal={expandSignal}
+      collapsedStorageKey={chatCollapsedKey}
+      defaultCollapsed={ids.length ? undefined : true}
+      showChanges={ids.length > 0}
+      fullWidth={replaceChat}
     />
   );
 }

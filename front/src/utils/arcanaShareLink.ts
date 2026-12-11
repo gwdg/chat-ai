@@ -125,7 +125,6 @@ export function buildArcanaShareLink(
  */
 export function arcanaSharesFromSettings(
   settings: any,
-  { includeLegacy = true }: { includeLegacy?: boolean } = {},
 ): ArcanaShareRef[] {
   const shares: ArcanaShareRef[] = [];
   const byCollection = new Map<string, ArcanaShareRef>();
@@ -146,19 +145,9 @@ export function arcanaSharesFromSettings(
     for (const value of stored) add(refFromStored(value));
   }
   add(refFromStored(settings?.arcana_share));
-  // A persona imported before the read tools existed (or one written for the
-  // old gateway) carries only `settings.arcana.id`. It is still a collection
-  // binding of this chat, so the read tools and the banner link follow it.
-  if (includeLegacy) {
-    const legacy = settings?.arcana;
-    if (typeof legacy === "string") {
-      add(parseArcanaShareRef(legacy));
-    } else if (legacy && typeof legacy === "object") {
-      const id = (legacy as Record<string, unknown>).id;
-      if (typeof id === "string") add(parseArcanaShareRef(id));
-      else add(refFromStored(legacy));
-    }
-  }
+  // The old single `settings.arcana.id` is not a read binding: it belongs to the
+  // server-side gateway, which runs its own tools. Turning it into app-side
+  // Arcana Tools made `search_arcana` fail against collections the gateway owns.
   return shares;
 }
 

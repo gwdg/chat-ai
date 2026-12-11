@@ -25,6 +25,8 @@ export type ConversationSettings = {
   top_p: number
   memory: number
   reasoning_effort: number
+  /** Browser agent (true, default) or the plain chat path (false). */
+  agentic_mode?: boolean
   enable_tools: boolean
   enable_web_search: boolean
   tools: Record<string, any>

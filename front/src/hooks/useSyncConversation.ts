@@ -215,11 +215,7 @@ async function repairPersonaArcana(conversation: any): Promise<boolean> {
     Boolean(persona?.courseId) ||
     String(persona?.path || "").trim().startsWith("courses/");
   if (!isCourse) return false;
-  if (
-    arcanaSharesFromSettings(conversation.settings, {
-      includeLegacy: false,
-    }).length > 0
-  ) {
+  if (arcanaSharesFromSettings(conversation.settings).length > 0) {
     return false;
   }
   let path = typeof persona.path === "string" ? persona.path.trim() : "";

@@ -28,7 +28,7 @@ export function gatewayRequestFields(settings: any) {
   const legacyRef = parseArcanaShareRef(arcana?.id);
   const coveredByReadTools =
     legacyRef !== null &&
-    arcanaSharesFromSettings(settings, { includeLegacy: false }).some(
+    arcanaSharesFromSettings(settings).some(
       (share) => share.collection === legacyRef.collection,
     );
   if (
