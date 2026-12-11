@@ -16,6 +16,9 @@ const state = vi.hoisted(() => ({
 
 vi.mock("../../../utils/modules", () => ({
   isToolsEnabled: () => state.tools,
+  isToolPanelAvailable: () => state.tools || state.agent,
+  isAdvancedModeUseful: () =>
+    state.agents || state.features.mcp_servers !== false || state.arcanas,
   isAgentEnabled: () => state.agent,
   isAgentsEnabled: () => state.agents,
   isArcanasEnabled: () => state.arcanas,

@@ -37,6 +37,8 @@ const mocks = vi.hoisted(() => ({
   status: vi.fn(async () => ({})),
   notifyError: vi.fn(),
   deleteServiceAgent: vi.fn(async () => null),
+  serviceAgentRows: [],
+  listServiceAgents: vi.fn(async () => []),
   sessionTree: { roots: [], all: [], children: new Map() },
 }));
 
@@ -58,6 +60,8 @@ vi.mock("../../../hooks/useToast", () => ({
 }));
 vi.mock("../../../apis/agentService", () => ({
   deleteServiceAgent: (...args) => mocks.deleteServiceAgent(...args),
+  listServiceAgents: (...args) => mocks.listServiceAgents(...args),
+  serviceOpencodeUrl: (id) => `/agents/${id}/opencode`,
 }));
 // The session list otherwise needs a live agent server; the tree is the part the
 // grouping and the row menu read.
@@ -76,16 +80,20 @@ beforeEach(async () => {
   mocks.status.mockReset();
   mocks.notifyError.mockReset();
   mocks.deleteServiceAgent.mockReset();
+  mocks.listServiceAgents.mockReset();
   mocks.interrupt.mockResolvedValue(null);
   mocks.deleteSession.mockResolvedValue(null);
   mocks.status.mockResolvedValue({});
   mocks.deleteServiceAgent.mockResolvedValue(null);
+  mocks.serviceAgentRows = [];
+  mocks.listServiceAgents.mockImplementation(async () => mocks.serviceAgentRows);
   mocks.sessionTree = { roots: [], all: [], children: new Map() };
   localStorage.clear();
   // The drag payload lives in module state until a dragend or drop clears it.
   clearAgentSessionDrag();
   removeAgent("agent-1");
   removeAgent("agent-2");
+  removeAgent("svc-listed");
   await db.workspace_agent_sessions.clear();
   await db.workspace_agents.clear();
   await db.workspaces.clear();
@@ -168,6 +176,24 @@ describe("AgentList", () => {
 
     expect(screen.getByText("HPC project 1")).toBeInTheDocument();
     expect(screen.getByText("http://127.0.0.1:9000")).toBeInTheDocument();
+  });
+
+  it("lists an agent the service owns but this browser has not stored", async () => {
+    mocks.serviceAgentRows = [
+      {
+        id: "svc-listed",
+        name: "Service agent",
+        status: "running",
+        created_at: "2026-01-01T00:00:00Z",
+        updated_at: "2026-01-01T00:00:00Z",
+      },
+    ];
+    renderAgentList();
+
+    expect(await screen.findByText("Service agent")).toBeInTheDocument();
+    expect(
+      screen.getByText("/agents/svc-listed/opencode"),
+    ).toBeInTheDocument();
   });
 
   it("shows the live connection status for an agent", async () => {

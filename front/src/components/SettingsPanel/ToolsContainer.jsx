@@ -33,6 +33,7 @@ import { agentGatewayTools, isAgentEnabled, modelSupportsTools } from "../../api
 import { mcpServers } from "../../agent/mcp";
 import { isArcanasEnabled } from "../../utils/modules";
 import { isBrandExternalAllowed } from "../../config/brandPolicy";
+import { isDataClassificationConfidential } from "../../config/dataClassification";
 import { isExternalModel } from "../../utils/modelExternality";
 import { isFeatureEnabled } from "../../config/deployment";
 
@@ -53,6 +54,10 @@ const AGENT_OPT_IN = new Set([
 const AGENT_ONLY = new Set([
   "create_docx",
   "image_analysis",
+  // Arcana Tools are the browser agent's read-only collection tools
+  // (agent/arcanaChatTools.ts); the plain chat path has no counterpart, so the
+  // row would be a switch with no effect.
+  "arcana_tools",
 ]);
 
 export default function ToolsContainer({ localState, setLocalState }) {
@@ -75,7 +80,9 @@ export default function ToolsContainer({ localState, setLocalState }) {
   // (as in agent/tools.ts); the master switch and the server-side tools do not apply.
   const agentMode = isAgentEnabled();
   const agentWithoutTools = agentMode && !modelSupportsTools(settings?.model);
-  const bulkActionsDisabled = agentMode ? agentWithoutTools : externalModel;
+  const confidential = isDataClassificationConfidential(localState);
+  const bulkActionsDisabled =
+    (agentMode ? agentWithoutTools : externalModel) || confidential;
   const arcanasEnabled = isArcanasEnabled();
   // The chat's collection list is edited by ArcanaContainer through the
   // browser agent's read tools, so it stays available while the gateway
@@ -193,6 +200,7 @@ export default function ToolsContainer({ localState, setLocalState }) {
   };
 
   const handleEnableAll = () => {
+    if (confidential) return;
     const patch = { fetch_url: true };
     TOOL_DEFS.forEach(({ key }) => {
       patch[key] = true;
@@ -232,6 +240,7 @@ export default function ToolsContainer({ localState, setLocalState }) {
 
   // First-time disclaimer for Web Search only
   const handleToggleWebSearch = (nextValue) => {
+    if (confidential) return;
     if (nextValue && !agreedWebSearch) {
       openModal("disclaimerWebSearch", {
         onAgree: () => {
@@ -251,6 +260,7 @@ export default function ToolsContainer({ localState, setLocalState }) {
     toggleTool("arcana", nextValue);
   };
   const handleToggleMcp = (nextValue) => {
+    if (confidential) return;
     if (!nextValue) {
       toggleTool("mcp", false);
       return;
@@ -286,9 +296,10 @@ export default function ToolsContainer({ localState, setLocalState }) {
         : key === "mcp"
           ? () => handleToggleMcp(!active)
           : () => toggleTool(key, !active);
-    const disabled = agentMode
-      ? unavailable || agentWithoutTools
-      : !toolsEnabled;
+    const leavesBoundary = key === "web_search" || key === "mcp";
+    const disabled =
+      (agentMode ? unavailable || agentWithoutTools : !toolsEnabled) ||
+      (confidential && leavesBoundary);
     return { active, onToggle, disabled, unavailable };
   };
 
@@ -476,6 +487,7 @@ export default function ToolsContainer({ localState, setLocalState }) {
               <McpServerPicker
                 localState={localState}
                 setLocalState={setLocalState}
+                disabled={confidential}
               />
             </div>
           ) : (

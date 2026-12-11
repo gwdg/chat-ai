@@ -92,6 +92,83 @@ describe("agentStore timestamps", () => {
   });
 });
 
+describe("agentStore service reconciliation", () => {
+  it("imports unknown service agents once and keeps existing local rows", async () => {
+    const store = await freshStore();
+    store.addAgent({
+      id: "local-1",
+      name: "Local name",
+      serverUrl: "/agents/svc-1/opencode",
+      serviceAgentId: "svc-1",
+    });
+
+    const added = store.mergeServiceAgents([
+      { id: "svc-1", name: "Remote name", status: "running" },
+      {
+        id: "svc-2",
+        name: "Second agent",
+        status: "failed",
+        created_at: "2026-01-01T00:00:00Z",
+        updated_at: "2026-01-02T00:00:00Z",
+      },
+      { id: "svc-3", name: "Stopped", status: "terminated" },
+    ]);
+
+    expect(added).toBe(1);
+    expect(store.getAgent("local-1").name).toBe("Local name");
+    expect(store.getAgent("svc-2")).toMatchObject({
+      name: "Second agent",
+      serviceAgentId: "svc-2",
+      serverUrl: "/agents/svc-2/opencode",
+      createdAt: Date.UTC(2026, 0, 1),
+      updatedAt: Date.UTC(2026, 0, 2),
+    });
+    expect(store.getAgent("svc-3")).toBeUndefined();
+
+    // A second pass must not duplicate the row.
+    expect(
+      store.mergeServiceAgents([
+        { id: "svc-2", name: "Second agent", status: "running" },
+      ]),
+    ).toBe(0);
+  });
+
+  it("repairs a service id left behind on a direct server", async () => {
+    localStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify([
+        {
+          id: "stale",
+          name: "Local agent",
+          serviceAgentId: "svc-old",
+          serviceManaged: true,
+          serverUrl: "http://127.0.0.1:9000",
+        },
+        {
+          id: "proxy",
+          name: "Service agent",
+          serviceAgentId: "svc-2",
+          serviceManaged: true,
+          serverUrl: "/agents/svc-2/opencode",
+        },
+      ]),
+    );
+
+    const store = await freshStore();
+
+    // The row points at a direct server, so the leftover id must not keep it
+    // on `/agents` (and through the tunnel).
+    expect(store.getAgent("stale")).toMatchObject({
+      serviceAgentId: null,
+      serviceManaged: false,
+    });
+    expect(store.getAgent("proxy").serviceAgentId).toBe("svc-2");
+
+    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
+    expect(saved.find((agent) => agent.id === "stale").serviceAgentId).toBeNull();
+  });
+});
+
 describe("agentStore sync apply", () => {
   // A pull must not look like a local edit: the record's `updatedAt` is adopted
   // as-is, so the next `list()` produces the payload that was just pulled.

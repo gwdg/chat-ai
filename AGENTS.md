@@ -654,16 +654,21 @@ rendered only while `user_settings.advanced_mode` is on (`selectAdvancedMode`, d
 switch lives in one place only — the profile modal's Advanced tab
 (`modals/UserSettings/ChatPreferences.jsx`, `data-guide="profile-advanced-mode-preference"`). It was
 removed from the prompt box's chat settings panel at the admin's request (2026-11-17) so the prompt
-panel stays to model/temperature; with it off the sidebar is chats, topics and workspaces. The
-Arcanas section (`Sidebar/ArcanaList.tsx`) is the third advanced section and is additionally gated by
-`isArcanasEnabled()` through `showAdvancedSidebarSections`. Its own saia-rag health probe does **not**
+panel stays to model/temperature; with it off the sidebar is chats and topics. The switch is offered
+only while `isAdvancedModeUseful()` says a section can appear at all: the `agents` module, or the
+`mcp_servers` feature with brand `external.mcp` allowed, or the `arcanas` module. It must not
+require one of the others — a deployment with only Arcanas would otherwise have no way to reach its
+own section. The three sections are independent: the Agents list is not part of the MCP gate.
+The Arcanas section (`Sidebar/ArcanaList.tsx`) is the third advanced section and is additionally
+gated by `isArcanasEnabled()` through `showAdvancedSidebarSections`. Its own saia-rag health probe does **not**
 remove it: a deployment whose service is down (or is not reachable from this browser) still shows the
 section header, with a muted `arcanas.unavailable` line and a disabled New Arcana button, plus a
 Reload control that re-runs the probe (`useSaiaRagAccessWithReload`: every mounted surface shares
 one probe and a confirmed answer is reused for a minute, so a page and its own sidebar do not each
 pay for it; reload returns the shared status to `checking` while the new attempt runs), and it only
 starts reading the list once the probe answers `available` (`useArcanas(enabled)`). Only the module
-gate hides it.
+gate hides it. The full switch-to-entry-point matrix, including the runtime services each one needs,
+is in `docs/deployment-profiles.md` §8.1.
 
 The chat's close control is a circle X (`Conversation/CloseChatButton.jsx`, `data-guide="close-chat"`)
 rendered in normal flow at the top of the messages area, directly below `HallucinationWarning` and any
@@ -694,7 +699,14 @@ emits it as `meta_chat` and `useImportConversation` recreates it silently. Do no
 full conversations on the fly without accounting for the extra model calls.
 
 Personas come from `list_personas` (`gwdg/chat-ai-personas` via `utils/personaCatalog.js`, cached in
-memory and `sessionStorage`). The model links to one inline with `[label](/persona/<path>)`;
+memory and `sessionStorage`). A deployment can instead set `personaDirectory` in `front.json` to a
+local persona folder, for example `../chat-ai-personas`: Vite serves it under `/persona-source/` in
+development and copies it into the bundle, and `personaCatalog.js` then lists and fetches from that
+directory (it skips the `sessionStorage` copy, so a web catalog cannot mask it). Its persona URLs are
+root-relative (`/persona-source/courses/x.json`), so code that resolves a course's files against one
+must resolve it through `document.baseURI` first (`courseCatalog.js#resolveBaseUrl`); a relative path
+is not a valid `new URL` base and throws `Invalid base URL`. The same catalog
+feeds the "Import persona" browser. The model links to one inline with `[label](/persona/<path>)`;
 `MarkdownRenderer` routes that link to `PersonaStartLink`, which fetches the persona JSON and starts
 a new chat through `useImportConversation`. The legacy `[[PERSONA:<path>]]` marker still renders a
 `PersonaCard` below the message. The catalog is metadata only: the full persona JSON is fetched when
@@ -708,16 +720,17 @@ to the message, and highlights it briefly. `MarkdownLink` routes `/chat/...`, `/
 settings links dispatch `chatai:open-settings`, handled by
 `useSettingsDeepLink` in `ChatPage`/`MetaChatPage`, and `UserSettingsModal` opens the requested tab
 with a brief highlight. Its tabs are Profile, Usage (`UsageSettings.jsx` — the monthly and
-organization limits plus the sidebar switch), Chat, Advanced (`AdvancedModePreference` and
+organization limits plus the sidebar switch), Chat, Privacy, Advanced (`AdvancedModePreference` and
 `RenderingPreferences`, including the reasoning-streaming switch), Memories, Encryption and Data;
-every rendering setting lives in Advanced, never in Chat. Profile is itself
-`ProfileSettings.jsx` with four sections: **User** (`UserInfoContainer`), **Institution**
-(`InstituteSection`, brand data that also renders while `/user` is loading), **Feedback**
+every rendering setting lives in Advanced, never in Chat. Privacy (`PrivacySettings.jsx`) holds the
+data-classification preference (`show_data_classification`, formerly in Chat) and the brand's
+voluntary **Consents** (`BrandConsentSettings`, the `consentGate` switches); the tab appears only
+while one of the two exists, so a brand without either has no Privacy tab. Profile is itself
+`ProfileSettings.jsx` with three sections: **User** (`UserInfoContainer`), **Institution**
+(`InstituteSection`, brand data that also renders while `/user` is loading) and **Feedback**
 (the switch for `feedback_enabled` above the collected-feedback card, only while a receiver is
-configured) and **Consents** (`BrandConsentSettings`, the brand's `consentGate` switches). The
-Institution section is absent for a brand that neither describes itself nor narrows anything,
-Feedback without `feedbackPath`, and Consents for a brand without a `consentGate`; the consent
-switches are not in the Advanced tab.
+configured). The Institution section is absent for a brand that neither describes itself nor
+narrows anything, and Feedback without `feedbackPath`; consents are no longer a Profile section.
 A brand that records chat-content consent (GAIA's `advanced_logging` purpose) gates the transcript
 switch on it: until that purpose is granted, the switch is disabled and nothing is uploaded but a
 thumbs value and a comment the user typed. `hooks/useFeedbackTranscriptConsent.js` answers the
@@ -1683,6 +1696,40 @@ CORS or mixed-content policy blocks the probe is not found — the request is cr
 `localhost`. A full scan of 5001‑65535 takes about ten seconds; a test can inject
 `scanLocalMcpServers({ probe })` instead of touching the network.
 
+**The add dialog also offers a public catalog.** It is maintained in
+`gwdg/chat-ai-personas/_mcp_catalog/`, one JSON file per authentication kind
+(`no-login.json`, `api-key.json`, `token.json`, `oauth.json`), and appears only in the add dialog, not
+while editing. `utils/mcpCatalog.js` fetches the four files from
+`raw.githubusercontent.com` (CORS-enabled), validates HTTPS URLs, both descriptions, categories and
+the auth metadata, dedupes by URL across files, and caches the merged list in
+`sessionStorage["chatai:mcp-catalog:v1"]` for six hours; an explicit reload bypasses it, a partial
+failure keeps the files that loaded, and a failed reload falls back to the cached list.
+`modals/McpServer/McpCatalogSection.jsx` groups by auth kind and filters by category and text. A
+`none` entry is added with one click; an `api-key`/`token` entry only pre-fills name, URL and
+`Authorization: Bearer ` so the user can paste the credential before saving — never add a credential
+server with an empty key. An `oauth.json` entry is added with `authMode: "oauth"` and then starts the
+sign-in. `agent/mcpOAuth.ts` implements the SDK's `OAuthClientProvider`: dynamic client registration,
+PKCE, a fixed callback page (`front/public/oauth-callback.html` + `oauth-callback.js`) and tokens in
+`localStorage` under `chatai:mcp-oauth:v1` (never in Redux, an export or the sync archive). The flow
+runs in a popup so the chat and the dialog stay open; the callback page posts the code to the opener
+and writes a one-use `localStorage["chatai:mcp-oauth-callback:v1"]` fallback for browsers whose COOP
+severs `window.opener`. `finishMcpOAuth` validates the state against the flow in `sessionStorage`
+before exchanging the code, so a callback from another flow is refused. One tab owns a flow: other
+tabs see the `storage` event but have no matching state and ignore it. A server is connected from the
+row (key icon or options menu), the edit dialog (OAuth toggle, Sign in/Sign out) or the catalog; save
+on an OAuth server without tokens opens the popup as part of the same user gesture. `open()` throws
+`McpOAuthLoginRequired` when `authMode === "oauth"` and no tokens exist, so background prefetch and
+chat turns never open a popup; with tokens the transport refreshes them and a failed refresh asks for a
+new sign-in. Removing a server, signing out, or changing tokens drops the pooled connection through
+`chatai:mcp-oauth-reconnect` so the old token is not reused. Tokens are unencrypted in localStorage;
+the catalog and edit dialog warn about that. The section is gated by `isFeatureEnabled("mcp_servers")` and
+`isBrandExternalAllowed("mcp")`, and every row carries the yellow warning triangle plus a banner
+naming the third-party data flow; adding a server does **not** switch on `tools.mcp` in a chat. The
+folder is deliberately `_`-prefixed so the persona browser and the persona test suite ignore it; do
+not rename it or the four files without updating `utils/mcpCatalog.js`. The personas repository also
+ships `validate.mjs`, `sync.mjs` (live CORS/initialize/tools check, `--write` refreshes `verified`),
+`probe.mjs` and `registry.mjs` (new candidates from the official registry, never merged
+automatically).
 
 ### 4.26 Sidebar agents connect to a local opencode server
 
@@ -1832,17 +1879,29 @@ HTTP-basic credentials default from `opencodeServerUrl` / `opencodeServerUsernam
 agent. The browser talks to the server directly (opencode allows the app origin via CORS), so the
 back service is not involved.
 
-**A direct OpenCode server is a local-only affordance.** Everything else must go through the agent
-service, which in a deployment sits behind SAIA. `apis/agentAccess.js` is the policy:
-`directAgentAccessAllowed()` is true only for a loopback hostname (`localhost`, `127.0.0.1`, `::1`,
-bracketed or not), and `isServiceManagedAgent()` is "the agent carries a `serviceAgentId`".
-`apis/opencodeAgents.js#rawRequest` enforces it for every request, so a direct agent outside local
-access throws `DIRECT_AGENT_BLOCKED` without touching the network. `AddAgentModal` mirrors the policy
-outside local access: it replaces the connection choice with `agents.service_forced_hint`, forces the
-service mode and hides the server URL/password fields, so an existing direct agent is migrated when
-it is saved (creates the service agent, stores its proxy prefix, drops the basic-auth password).
-There is no config flag that bypasses this; a LAN/IP deployment counts as
-deployment.
+**A local OpenCode server is always reached directly; everything else follows the deployment.**
+`apis/agentAccess.js` is the policy. `directAgentAccessAllowed()` is true for a loopback app
+hostname (`localhost`, `127.0.0.1`, `::1`, bracketed or not), and
+`directAgentAccessAllowedFor(agent)` additionally allows any agent whose own `serverUrl` is loopback:
+a local `opencode serve` is the browser user's own process, so it works from a deployed page too and
+is never sent through the tunnel. `isServiceManagedAgent()` is "the agent carries a
+`serviceAgentId`". `apis/opencodeAgents.js#rawRequest` enforces the rule for every request: a remote
+direct agent outside local access throws `DIRECT_AGENT_BLOCKED` without touching the network, while
+a loopback one always proceeds. `AddAgentModal` offers the direct option when the app is local, the
+configured default server is loopback, or an existing agent points at a loopback server; a remote
+server outside local access still needs `allowDirectAgents: true` in `front.json`
+(`VITE_ALLOW_DIRECT_AGENTS`, mapped in `vite.config.js`), which is off by default and is not a
+deployment option — the OpenCode API runs commands in its project directory, so on a public origin it
+hands that shell to every visitor. Converting a service agent to a direct server clears
+`serviceAgentId`/`serviceManaged`/`projectId` explicitly, because the agent store merges shallowly
+and a surviving id would keep routing requests to the service (and the tunnel).
+
+The tunnel itself is only for a service-managed agent: `agentServiceMode: "tunnel"` is a deployment
+transport, so a direct agent keeps its plain fetch. When `agentServiceDevProxy` (or
+`AGENT_SERVICE_DEV_PROXY`) names a local service, `vite.config.js` forces the direct `/agents` path
+instead, because the dev server already forwards it — the tunnel would bypass that proxy and send a
+locally running OpenCode through the engine. `front-local-conf.json` without a dev proxy keeps the
+tunnel, because that stack has no `/agents` route at all.
 
 The SAIA agent service, which lives in its own repository, has **no config key**: the browser always calls it
 at `/agents` on the app's own origin, which the SAIA gateway routes to the service. `AddAgentModal`
@@ -2331,7 +2390,10 @@ while editing:
   or a tour points at an element that is no longer rendered: add the guide (and every use case
   that steps through it) to `FEATURE_GUIDE_AVAILABILITY` / `USE_CASE_AVAILABILITY` in
   `config/featureGuides.js` / `config/useCases.js` (§4.18). `import_git` is the worked
-  example: it hides the "clone repository" mode in `CreateWorkspaceModal` and nothing else.
+  example: it hides the "Git repository" source kind in `AddSourceModal` (clone into a
+  workspace) and nothing else; the file manager's own Git client is unaffected.
+  `docs/deployment-profiles.md` §8.1 lists every switch with the gates and runtime
+  services its entry point needs.
 - **A brand may narrow, never widen.** It cannot enable a module, feature or model the
   deployment disabled, and it cannot change layout or routes. Through
   `config/brandPolicy.js` it may switch modules/features off (`restrictions.modules` /

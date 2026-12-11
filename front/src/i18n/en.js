@@ -688,6 +688,13 @@ export default {
       step2:
         "Adjust the memory mode, temperature, top_p, reasoning effort, or system prompt for this chat.",
     },
+    data_classification: {
+      title: "Classify this chat's data",
+      step1:
+        "Use the control at the top of the chat: Confidential data keeps external models, web search and MCP off, while Public data allows them.",
+      step2:
+        "If the yellow warning is on in a confidential chat, click Set safe settings beside the control. Sending stays blocked until the chat is safe again.",
+    },
     voice_input: {
       title: "Record a voice message",
       step1:
@@ -759,7 +766,7 @@ export default {
       step3:
         "Click a collection to open its page: upload files, edit per-file tags, start indexing, search inside it and share it. The tag chips above the file list filter it; click one or several tags to show only the files carrying all of them, and the same filter narrows a search in the Search tab. The Arcana chat beside it can inspect the collection, answer questions from its files and — after asking you first — upload, write, delete, index and tag. That chat is not saved to your chat list.",
       step4:
-        "Next to a file's download button, Edit Markdown opens the indexed text in the right-hand panel. Saving keeps the uploaded file — a PDF or Word document is not replaced — and rebuilds its index entries, so search returns the new text instead of the old one.",
+        "Click a file to open it in the preview panel on the right: a PDF or image keeps its original bytes, and a text file opens as text. Next to its download button, Edit Markdown opens the indexed text in that panel. Saving keeps the uploaded file — a PDF or Word document is not replaced — and rebuilds its index entries, so search returns the new text instead of the old one.",
     },
     arcana_share: {
       title: "Share an Arcana",
@@ -780,6 +787,12 @@ export default {
     mcp_server: {
       title: "Connect an MCP server",
       step1: "Add an MCP server in the sidebar's MCP Servers section (turn on Advanced mode first if it is hidden).",
+      catalog:
+        "The public catalog lists external servers for research, teaching and development with a short description and the account or key they need. Servers without an account are added with one click; for servers that need a key, use the entry, paste the key and save. OAuth servers open their sign-in page in a popup. These servers are operated by third parties, so only add ones you trust.",
+      oauth:
+        "For a server that uses OAuth, switch on OAuth sign-in here instead of pasting an Authorization header. Save adds the server and opens the server's login page in a popup; the tokens stay unencrypted in this browser and can be removed with Sign out.",
+      manual_tab:
+        "The manual tab is for your own server URL and for the local scan. The public tab stays the default view.",
       scan: "Or let the app search for local servers: Scan probes every port above 5000 on this machine for a /mcp endpoint and adds what it finds.",
       step2: "Enter the server URL and test the connection.",
       details:
@@ -881,6 +894,13 @@ export default {
       step3:
         "Click a persona to start a new chat with its title, model, and system prompt.",
     },
+    courses_sidebar: {
+      title: "Find your courses in the sidebar",
+      step1:
+        "The Courses section lists the courses you subscribed to. Click a course to open its page with the Learn and Review views.",
+      step2:
+        "Click + next to the section title to subscribe to another course from the persona library. The row menu also opens the course and ends the subscription.",
+    },
     course_view: {
       title: "Open a course",
       step1:
@@ -943,11 +963,11 @@ export default {
         "Choose the Chat tab to change the default model, send key, summaries, timestamps and document conversion; rendering is in the Advanced tab.",
     },
     advanced_mode: {
-      title: "Show agents and MCP servers in the sidebar",
+      title: "Show agents, MCP servers and Arcanas in the sidebar",
       step1: "Open your user settings.",
       step2: "Choose the Advanced tab.",
       step3:
-        "Turn on Advanced mode to add the Agents and MCP Servers sections to the sidebar. With it off the sidebar shows chats, topics and workspaces only.",
+        "Turn on Advanced mode to add the Agents, MCP Servers and Arcanas sections to the sidebar. With it off the sidebar shows only chats and topics.",
     },
     e2ee: {
       title: "Encrypt a model end to end",
@@ -1046,14 +1066,14 @@ export default {
     brand_consent: {
       title: "Review your consents",
       step1: "Open your user settings.",
-      step2: "Choose the Profile tab, then its Consents section.",
+      step2: "Choose the Privacy tab, then its consents section.",
       step3:
         "Change the voluntary consents here; the terms of use and privacy links sit below the switches.",
     },
     feedback: {
       title: "Send feedback",
       step1:
-        "Use the feedback buttons under an assistant message to rate an answer. A changed conversation is also sent to the feedback service for analysis while chat transcripts are on; a deployment that asks for chat-content consent collects it in Profile → Consents first.",
+        "Use the feedback buttons under an assistant message to rate an answer. A changed conversation is also sent to the feedback service for analysis while chat transcripts are on; a deployment that asks for chat-content consent collects it in Privacy → Consents first.",
       step2:
         "Under Profile → Feedback you can switch answer ratings and chat transcripts on or off. Transcripts are sent as only the new messages, which the feedback service appends to the chat it already holds; switched off, a rating carries no chat text, only the thumbs value and your comment.",
       step3:
@@ -1418,6 +1438,29 @@ export default {
     codemode_running: "Running code…",
     codemode_output: "Code output",
     close_chat: "Close chat",
+    data_classification: {
+      title: "Data classification",
+      confidential: "Confidential data",
+      public: "Public data",
+      confidential_hint:
+        "All options that could send data to external services are disabled.",
+      public_hint: "External model and tools may be used.",
+      fix: "Set safe settings",
+      fix_hint:
+        "Turn off external model, web search and MCP so this chat can be sent.",
+      model_locked:
+        "Confidential data: only non-external models are offered.",
+      confidential_switch_warning:
+        "This cannot be undone for this chat.",
+      public_locked:
+        "Once a chat is confidential it stays confidential, so earlier messages are never sent outside the boundary again.",
+      locked: "This deployment fixes the data classification.",
+      send_blocked:
+        "Confidential data: turn off external options before sending.",
+      send_blocked_short: "Not allowed with confidential data",
+      no_safe_model:
+        "No non-external model is available on this deployment.",
+    },
     speech_mode_title: "Voice conversation",
     speech_mode_button: "Start voice conversation",
     speech_mode_close: "Close voice conversation",
@@ -1546,6 +1589,12 @@ export default {
         title: "Chat preferences",
         description:
           "Choose defaults that apply to every conversation on this device.",
+      },
+      privacy: {
+        label: "Privacy",
+        title: "Privacy",
+        description:
+          "Control the data-protection options for your chats and review the voluntary consents of this service.",
       },
       memories: {
         label: "Memories",
@@ -1737,7 +1786,7 @@ export default {
         advanced: {
           label: "Advanced mode",
           description:
-            "Show Agents and MCP servers in the sidebar. When this is off, the sidebar shows only chats and workspaces.",
+            "Show Agents, MCP servers and Arcanas in the sidebar. When this is off, the sidebar shows only chats and topics.",
         },
       },
       mcp_tools: {
@@ -1770,16 +1819,21 @@ export default {
             "Display the date and time each message was sent below the message.",
         },
       },
+      data_classification: {
+        label: "Show the data classification switch",
+        description:
+          "Show the confidential/public data switch at the top of every chat. The deployment or brand decides whether the switch exists and whether it can be changed. A chat that is already confidential always keeps its switch visible.",
+      },
       feedback: {
         label: "Send feedback to the operator",
         description:
-          "Show thumbs up/down under each answer. Turning this off removes the rating buttons and stops chat transcripts as well.",
+          "Show thumbs up/down under each answer. Turning this off removes the rating buttons and stops chat transcripts as well. Confidential chats never send feedback.",
         transcript: {
           label: "Send chat transcripts",
           description:
             "Send the chat for analysis whenever it changes, as only the new messages, which the feedback service appends to the stored conversation. Turned off, ratings carry no chat text: only the thumbs value and your comment are sent.",
           consent_required:
-            "Chat transcripts need the \"Contents of chats and documents\" consent. Grant it under Profile → Consents first.",
+            "Chat transcripts need the \"Contents of chats and documents\" consent. Grant it under Privacy → Consents first.",
         },
       },
       submission: {
@@ -2249,7 +2303,7 @@ export default {
       load_error: "The learning progress could not be loaded.",
       retry: "Reload levels",
       consent_required:
-        "Skill levels need your consent to “Contents of chats and documents”. You can grant it in Profile → Consents; the course works without it.",
+        "Skill levels need your consent to “Contents of chats and documents”. You can grant it in Privacy → Consents; the course works without it.",
     },
     material: {
       title: "Course material",
@@ -2280,6 +2334,34 @@ export default {
       loading: "Loading review view…",
       load_error: "The review view could not be loaded.",
     },
+  },
+  courses: {
+    section_title: "Courses",
+    tooltip:
+      "Your subscribed courses. Open one to learn with its skills, quiz and learning pages. Use + to subscribe to another course.",
+    add: "Subscribe to a course",
+    add_empty: "Subscribe to your first course",
+    loading: "Loading courses…",
+    load_error: "Courses could not be loaded: {{error}}",
+    retry: "Retry",
+    options: "Course options",
+    open: "Open course",
+    collapse: "Collapse course",
+    expand: "Expand course",
+    unsubscribe: "Unsubscribe",
+    unsubscribe_warning:
+      "Unsubscribing from “{{title}}” deletes every course chat of this course. This cannot be undone.",
+    unsubscribe_confirm: "Unsubscribe and delete chats",
+    subscribe_title: "Subscribe to a course",
+    subscribe_hint:
+      "Choose a course from the persona library. It appears in the sidebar and opens on its own course page.",
+    search_placeholder: "Search courses",
+    subscribe: "Subscribe",
+    subscribed: "Subscribed",
+    no_results: "No course matches your search.",
+    none_available: "No courses are available right now.",
+    subscribed_to: "Subscribed to “{{title}}”.",
+    unsubscribed_from: "Unsubscribed from “{{title}}”.",
   },
   // Memory Modal
   memory: {
@@ -2584,6 +2666,8 @@ export default {
     edit_tags: "Edit tags",
     download: "Download",
     download_markdown: "Download indexed Markdown",
+    preview_file: "Preview {{name}}",
+    preview_failed: "“{{name}}” could not be opened: {{reason}}",
     edit_markdown: "Edit Markdown",
     markdown_close: "Close the editor",
     markdown_editor_label: "Markdown of {{name}}",
@@ -2695,6 +2779,10 @@ export default {
   },
   mcp: {
     section_title: "MCP Servers",
+    tab_public: "Public servers",
+    tab_manual: "Manual server",
+    catalog_remove: "Remove",
+    catalog_removed_toast: "{{name}} removed from the MCP servers.",
     add: "Add MCP server",
     add_empty: "Add an MCP server",
     edit_title: "Edit MCP server",
@@ -2733,6 +2821,89 @@ export default {
     details_retry: "Try again",
     details_none: "Not provided",
     none_configured: "Add a server in the MCP Servers section first.",
+    catalog_title: "Public MCP servers",
+    catalog_warning:
+      "These servers are operated by third parties, not by GWDG. The model decides when to call them, so parts of your request and the tool arguments leave GWDG; treat their answers as untrusted. Add only servers you trust, and do not send confidential data. Keys and OAuth tokens are stored unencrypted in this browser.",
+    catalog_loading: "Loading the public catalog…",
+    catalog_error: "The public catalog could not be loaded.",
+    catalog_retry: "Try again",
+    catalog_search: "Search servers",
+    catalog_reload: "Reload catalog",
+    catalog_partial:
+      "Part of the catalog could not be loaded; the entries below are complete.",
+    catalog_empty: "No server matches this filter.",
+    catalog_no_servers:
+      "The public catalog is unavailable or empty. Check the connection and try again.",
+    catalog_source: "gwdg/chat-ai-personas",
+    catalog_source_hint:
+      "Know a good public server? Add it to the list:",
+    catalog_filter_all: "All",
+    catalog_filter_research: "Research",
+    catalog_filter_teaching: "Teaching",
+    catalog_filter_development: "Development",
+    catalog_show: "Show",
+    catalog_auth_filter_all: "All sign-in types",
+    catalog_auth_filter_none: "Ready to use",
+    catalog_auth_filter_api_key: "API key required",
+    catalog_auth_filter_token: "Token required",
+    catalog_auth_filter_oauth: "OAuth sign-in",
+    catalog_auth_none: "No account",
+    catalog_auth_none_hint: "works right away",
+    catalog_auth_api_key: "API key",
+    catalog_auth_api_key_hint: "key required",
+    catalog_auth_token: "Personal token",
+    catalog_auth_token_hint: "token required",
+    catalog_auth_oauth: "OAuth",
+    catalog_added: "Added",
+    catalog_add: "Add",
+    catalog_add_hint: "Add this server to the global list",
+    catalog_use: "Use",
+    catalog_use_hint: "Fill the form, then paste the key and save",
+    catalog_external: "External server",
+    catalog_external_hint: "Operated by a third party; data leaves GWDG.",
+    catalog_website: "Website",
+    catalog_get_key: "Get a key",
+    catalog_verified: "reachable {{date}}",
+    catalog_added_toast: "{{name}} added to the MCP servers.",
+    catalog_auth_oauth_hint: "sign-in in a popup",
+    catalog_oauth_providers: "Sign in with: {{providers}}",
+    catalog_signed_in: "Signed in",
+    catalog_sign_in: "Sign in",
+    catalog_add_oauth: "Add & sign in",
+    catalog_oauth_action_hint: "Opens the server's sign-in page in a popup",
+    catalog_key_hint: "Paste the key for {{name}} and save.",
+    oauth_toggle: "OAuth sign-in",
+    oauth_toggle_hint:
+      "Use the server's login page instead of an Authorization header. The tokens are kept unencrypted in this browser.",
+    oauth_state_connected: "Signed in",
+    oauth_state_signed_out: "Not signed in",
+    oauth_state_hint:
+      "Save adds the server and opens the sign-in popup. A cancelled sign-in leaves the server in the list so you can retry.",
+    oauth_sign_in: "Sign in",
+    oauth_sign_out: "Sign out",
+    oauth_signed_out: "Signed out of the MCP server.",
+    oauth_sign_in_first: "Sign in to this MCP server first.",
+    oauth_pending: "Waiting for the sign-in to finish…",
+    oauth_check_provider: "Check provider",
+    oauth_provider_label: "OAuth provider: {{provider}}",
+    oauth_provider_scopes: "Scopes: {{scopes}}",
+    oauth_provider_no_registration:
+      "This provider does not support self-registration. Use an API key or token instead.",
+    oauth_provider_not_found: "No OAuth provider found for this URL.",
+    oauth_provider_failed: "Could not read the OAuth provider: {{error}}",
+    oauth_connected: "Signed in to {{name}}.",
+    oauth_failed: "The sign-in failed.",
+    oauth_failed_reason: "The sign-in failed: {{error}}",
+    oauth_missing_code:
+      "The sign-in response did not contain an authorization code.",
+    oauth_missing_verifier:
+      "The sign-in request is no longer in this tab. Start the sign-in again.",
+    oauth_popup_blocked:
+      "The sign-in popup was blocked. Allow pop-ups for this site and try again.",
+    oauth_popup_title: "MCP sign-in",
+    oauth_popup_loading: "Opening the server's sign-in page…",
+    oauth_cancelled: "The sign-in window was closed.",
+    oauth_timeout: "The sign-in timed out. Try again.",
     scan_title: "Scan for local MCP servers",
     scan_hint:
       "Checks every port above 5000 on this device for a /mcp endpoint and adds every server it finds. Only works when this app is opened in a browser on the same machine.",

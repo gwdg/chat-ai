@@ -56,6 +56,13 @@ describe("brand lookup", () => {
     });
   });
 
+  it("shows the sidebar Courses section for GAIA and its sub-brand", () => {
+    expect(getBrandProfile("gaia").ui.courses).toBe(true);
+    // `gaia-tutor` extends gaia, so it inherits the flag with the module.
+    expect(getBrandProfile("gaia-tutor").ui.courses).toBe(true);
+    expect(getBrandProfile("chat-ai").ui?.courses).not.toBe(true);
+  });
+
   it("resolves a brand's information pages from its own folder", () => {
     const brand = getBrandProfile("gaia");
     // The markdown lives in the brand folder and is read for both languages.

@@ -30,14 +30,16 @@ import {
   topicNameEntered,
 } from "./featureGuideActions.js";
 import {
+  isAdvancedModeUseful,
   isAgentEnabled,
   isAgentsEnabled,
   isArcanasEnabled,
   isSpeechEnabled,
   isSyncEnabled,
-  isToolsEnabled,
+  isToolPanelAvailable,
 } from "../utils/modules.js";
 import { isFeatureEnabled } from "./deployment.js";
+import { isDataClassificationEnabled } from "./dataClassification.js";
 import { hasBrandInstitute, isBrandLocked, isBrandUiVisible } from "./brandPolicy.js";
 import { canInstallApp } from "../utils/installPrompt.js";
 import { isFeedbackReportEnabled, isChatFeedbackEnabled } from "../apis/feedback.js";
@@ -641,6 +643,29 @@ export const featureGuides = {
       },
     ],
   },
+  data_classification: {
+    titleKey: "feature_guide.data_classification.title",
+    prompt:
+      "Use the data-classification control at the top of a chat. Confidential data disables external models, web search and MCP; Public data allows them. If a confidential chat still shows the yellow warning, Set safe settings turns those options off so the chat can be sent.",
+    keywords: [
+      "data classification",
+      "confidential data",
+      "public data",
+      "sensitive data",
+      "external model",
+      "data protection",
+    ],
+    steps: [
+      {
+        target: '[data-guide="data-classification"]',
+        textKey: "feature_guide.data_classification.step1",
+      },
+      {
+        target: '[data-guide="data-classification-fix"]',
+        textKey: "feature_guide.data_classification.step2",
+      },
+    ],
+  },
   voice_input: {
     titleKey: "feature_guide.voice_input.title",
     prompt:
@@ -887,7 +912,7 @@ export const featureGuides = {
   arcana_manager: {
     titleKey: "feature_guide.arcana_manager.title",
     prompt:
-      "The Arcanas section of the sidebar lists your SAIA document collections. Open one to upload files, edit its per-file tags, start indexing and search inside it. Any file can be uploaded; plain text is indexed directly while PDFs, Word, PowerPoint, Excel, HTML, Markdown and images are converted through the docling service, so they become searchable too; a format it cannot read is marked failed with the reason. A file's Markdown can be edited next to its download button; saving keeps the uploaded original and replaces the indexed text, so search returns the new text. An Arcana also has its own chat: ask a question about the collection and the answer cites the pages it used in a Sources card under the reply, and clicking a card opens the original document at that page.",
+      "The Arcanas section of the sidebar lists your SAIA document collections. Open one to upload files, edit its per-file tags, start indexing and search inside it. Click a file to open it in the preview panel on the right; a PDF or image keeps its original bytes, and a text file opens as text. Any file can be uploaded; plain text is indexed directly while PDFs, Word, PowerPoint, Excel, HTML, Markdown and images are converted through the docling service, so they become searchable too; a format it cannot read is marked failed with the reason. A file's Markdown can be edited next to its download button; saving keeps the uploaded original and replaces the indexed text, so search returns the new text. An Arcana also has its own chat: ask a question about the collection and the answer cites the pages it used in a Sources card under the reply, and clicking a card opens the original document at that page.",
     keywords: [
       "arcana",
       "arcanas",
@@ -907,6 +932,8 @@ export const featureGuides = {
       "citation",
       "cite",
       "page",
+      "preview",
+      "pdf",
     ],
     steps: [
       {
@@ -997,12 +1024,25 @@ export const featureGuides = {
   mcp_server: {
     titleKey: "feature_guide.mcp_server.title",
     prompt:
-      "Configure an MCP server once in the sidebar's MCP Servers section, test the connection, then select the server for this chat under MCP Servers in GWDG Tools.",
+      "Configure an MCP server once in the sidebar's MCP Servers section — either from the public catalog or by entering a URL — test the connection, then select the server for this chat under MCP Servers in GWDG Tools.",
     keywords: ["mcp", "mcp server", "model context protocol"],
     steps: [
       {
         target: '[data-guide="mcp-servers-add"]',
         textKey: "feature_guide.mcp_server.step1",
+        completeOnTargetClick: true,
+      },
+      {
+        target: '[data-guide="mcp-catalog"]',
+        textKey: "feature_guide.mcp_server.catalog",
+      },
+      {
+        target: '[data-guide="mcp-oauth-toggle"]',
+        textKey: "feature_guide.mcp_server.oauth",
+      },
+      {
+        target: '[data-guide="mcp-tab-manual"]',
+        textKey: "feature_guide.mcp_server.manual_tab",
         completeOnTargetClick: true,
       },
       {
@@ -1345,6 +1385,23 @@ export const featureGuides = {
       },
     ],
   },
+  courses_sidebar: {
+    titleKey: "feature_guide.courses_sidebar.title",
+    prompt:
+      "Open the Courses section in the sidebar. It lists the courses you subscribed to, and clicking one opens its course page with the Learn and Review views. Use the + button next to the section title to subscribe to another course from the persona library, and the row menu to unsubscribe.",
+    keywords: ["courses", "course", "subscribe", "kurse", "kurs", "abo"],
+    steps: [
+      {
+        target: '[data-guide="courses"]',
+        textKey: "feature_guide.courses_sidebar.step1",
+      },
+      {
+        target: '[data-guide="courses-add"]',
+        textKey: "feature_guide.courses_sidebar.step2",
+        completeOnTargetClick: true,
+      },
+    ],
+  },
   course_view: {
     titleKey: "feature_guide.course_view.title",
     prompt:
@@ -1638,8 +1695,8 @@ export const featureGuides = {
   advanced_mode: {
     titleKey: "feature_guide.advanced_mode.title",
     prompt:
-      "Show the Agents and MCP Servers sections in the sidebar. Open user settings, choose the Advanced tab, and switch Advanced mode on; with it off the sidebar keeps chats, topics and workspaces only.",
-    keywords: ["advanced mode", "sidebar sections", "show agents", "show mcp"],
+      "Show the Agents, MCP Servers and Arcanas sections in the sidebar. Open user settings, choose the Advanced tab, and switch Advanced mode on; with it off the sidebar keeps chats and topics only.",
+    keywords: ["advanced mode", "sidebar sections", "show agents", "show mcp", "show arcanas"],
     steps: [
       {
         target: ['[data-guide="user-settings"]', ".user-profile-button", ".user-profile-block"],
@@ -1662,7 +1719,7 @@ export const featureGuides = {
   brand_consent: {
     titleKey: "feature_guide.brand_consent.title",
     prompt:
-      "Review or change the voluntary consents of this service. Open user settings, choose the Profile tab and its Consents section, and use the consent switches; the terms themselves are linked there.",
+      "Review or change the voluntary consents of this service. Open user settings, choose the Privacy tab, and use the consent switches; the terms themselves are linked there.",
     keywords: [
       "consent",
       "consents",
@@ -1679,8 +1736,8 @@ export const featureGuides = {
         completeOnTargetClick: true,
       },
       {
-        target: '[data-guide="profile-subtab-consents"]',
-        prepare: () => selectProfileSection("consents"),
+        target: '[data-guide="settings-tab-privacy"]',
+        prepare: () => selectSettingsTab("privacy"),
         textKey: "feature_guide.brand_consent.step2",
         completeOnTargetClick: true,
       },
@@ -2344,8 +2401,7 @@ export const featureGuides = {
 // module, and agent mode renders the same panel with the agent's own toggles.
 // A brand that locks GWDG Tools removes the panel entirely
 // (components/Prompt/ToolsButton.jsx#isBrandLocked), so no tool guide can run.
-const isToolPanelAvailable = () =>
-  !isBrandLocked("tools") && (isToolsEnabled() || isAgentEnabled());
+// `isToolPanelAvailable()` in utils/modules.js holds that rule for every reader.
 const modelIsSelectable = () =>
   !isBrandLocked("model") && isBrandUiVisible("model_selector");
 // The chat settings panel (temperature, top_p, reasoning effort, memory mode,
@@ -2386,6 +2442,7 @@ export const FEATURE_GUIDE_AVAILABILITY = {
   pin_agent: () => isAgentsEnabled(),
   select_model: modelIsSelectable,
   conversation_settings: chatSettingsEditable,
+  data_classification: () => isDataClassificationEnabled(),
   share_conversation: chatSettingsEditable,
   tools_overview: () => isToolPanelAvailable(),
   web_search: () => isToolPanelAvailable(),
@@ -2396,7 +2453,8 @@ export const FEATURE_GUIDE_AVAILABILITY = {
   image_analysis: () => isToolPanelAvailable() && isAgentEnabled(),
   audio_generation: () => isToolPanelAvailable(),
   arcana: () => isToolPanelAvailable() && isArcanasEnabled(),
-  arcana_tools: () => isToolPanelAvailable() && isArcanasEnabled(),
+  arcana_tools: () =>
+    isToolPanelAvailable() && isArcanasEnabled() && isAgentEnabled(),
   arcana_manager: () => isArcanasEnabled(),
   arcana_share: () => isArcanasEnabled(),
   mcp_server: () => isFeatureEnabled("mcp_servers") && isToolPanelAvailable(),
@@ -2408,8 +2466,11 @@ export const FEATURE_GUIDE_AVAILABILITY = {
   speech_output: () => isSpeechEnabled(),
   e2ee: () => isFeatureEnabled("e2ee"),
   memories: () => isFeatureEnabled("memories"),
-  advanced_mode: () => isAgentsEnabled() || isFeatureEnabled("mcp_servers"),
+  advanced_mode: () => isAdvancedModeUseful(),
   sync_setup: () => isSyncEnabled(),
+  // The sidebar's Courses section is brand data (`ui.courses`), like the brand
+  // feature flags, so the tour exists only where the section is rendered.
+  courses_sidebar: () => brandFeatureFlag("courses"),
   // The quiz card ships with the brand feature that contributes its tool.
   course_quiz_chat: () => brandFeatureFlag("course_material"),
   // The consent section exists only for a brand that declares a consent gate.
@@ -2476,6 +2537,7 @@ export const FEATURE_CATEGORIES = {
   chats: [
     "search_chats",
     "manage_topics",
+    "data_classification",
     "attach_chat_to_workspace",
     "sort_group_chats",
     "sort_organize",
@@ -2489,7 +2551,7 @@ export const FEATURE_CATEGORIES = {
     "close_chat",
   ],
   workspace: ["workspace_overview", "manage_chat_data", "pin_workspace", "pin_agent", "workspace_edit_storage", "workspace_clone", "workspace_git", "workspace_upload", "workspace_edit_file", "workspace_typst_preview", "workspace_multiselect", "arcana_filesystem", "workspace_saia_fs", "attach_from_workspace", "remote_agents", "agent_recovery", "close_group_sessions", "session_workspaces", "agent_workspace_access", "workspace_saia_rag"],
-  personas: ["chat_with_persona", "course_view", "course_quiz_chat"],
+  personas: ["chat_with_persona", "courses_sidebar", "course_view", "course_quiz_chat"],
   settings: [
     "settings_overview",
     "institution",
@@ -2553,6 +2615,7 @@ const germanGuideKeywords = {
   process_attachment: ["anhang verarbeit", "datei verarbeit", "pdf konvertier", "docx konvertier", "dokument konvertier"],
   select_model: ["modell wechsel", "modell auswähl", "modell änder", "welches modell", "modell"],
   conversation_settings: ["unterhaltungseinstellung", "konversationseinstellung", "temperatur", "top p", "systemprompt", "system prompt", "reasoning effort", "denkaufwand"],
+  data_classification: ["datenklassifizierung", "vertrauliche daten", "öffentliche daten", "datenschutz", "externes modell", "sensible daten"],
   voice_input: ["mikrofon", "sprachnachricht", "sprachaufnahme", "spracheingabe", "aufnehm", "aufnimm", "diktier"],
   send_key: ["sende taste", "senden taste", "eingabetaste", "umschalt enter", "shift enter", "enter taste"],
   arcana: ["arcana", "rag", "retrieval", "wissensdatenbank"],

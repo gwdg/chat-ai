@@ -28,6 +28,9 @@ function baseInitialState() {
     document_conversion_mode: "choice",
     conversation_summaries: true,
     show_timestamps: false,
+    // Show the confidential/public data switch at the top of a chat when the
+    // deployment and brand offer it.
+    show_data_classification: true,
     // Off by default: the sidebar shows chats and workspaces only. The Agents and
     // MCP server lists are advanced tools and appear when this is switched on.
     advanced_mode: false,
@@ -136,6 +139,7 @@ function importUserSettingsState(state, incoming) {
         ...(server.headers && typeof server.headers === "object"
           ? { headers: { ...server.headers } }
           : {}),
+        ...(server.authMode === "oauth" ? { authMode: "oauth" } : {}),
       }));
   }
   const timeout = Number(incoming.timeout);
@@ -213,6 +217,7 @@ function importUserSettingsState(state, incoming) {
     "collapse_reasoning_while_streaming",
     "conversation_summaries",
     "show_timestamps",
+    "show_data_classification",
     "advanced_mode",
   ]) {
     if (typeof incoming[key] === "boolean") state[key] = incoming[key];
@@ -486,6 +491,10 @@ const userSettingsSlice = createSlice({
       state.show_timestamps = Boolean(action.payload);
     },
 
+    setShowDataClassification: (state, action) => {
+      state.show_data_classification = Boolean(action.payload);
+    },
+
     setAdvancedMode: (state, action) => {
       state.advanced_mode = Boolean(action.payload);
     },
@@ -652,7 +661,7 @@ export const {
   setHtmlLoadExternal, setHtmlSanitization, setSetTitleOnce, setRenderTypst,
   setRenderLatex, setRenderGraphviz, setRenderVega, setRenderChartjs,
   setCollapseReasoningWhileStreaming, setDocumentConversionMode,
-  setConversationSummaries, setShowTimestamps,
+  setConversationSummaries, setShowTimestamps, setShowDataClassification,
   setAdvancedMode,
   setSendWithEnter, setMcpToolPolicy, importUserSettings,
   setFeedbackEnabled,
@@ -725,6 +734,8 @@ export const selectConversationSummaries = (state) =>
   state.user_settings.conversation_summaries ?? true;
 export const selectShowTimestamps = (state) =>
   state.user_settings.show_timestamps ?? false;
+export const selectShowDataClassification = (state) =>
+  state.user_settings.show_data_classification ?? true;
 // Advanced mode reveals the Agents and MCP server lists in the sidebar; off by default so
 // an ordinary account sees only chats, topics and workspaces.
 export const selectAdvancedMode = (state) =>

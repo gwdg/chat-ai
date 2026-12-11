@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const api = vi.hoisted(() => ({
@@ -8,6 +8,7 @@ const api = vi.hoisted(() => ({
   cloneIntoWorkspace: vi.fn(),
   agents: [],
   settings: { tools: { mcp: false }, mcp_servers: [] },
+  importGit: true,
 }));
 
 vi.mock("../../../db/workspaceDb", () => ({
@@ -27,6 +28,11 @@ vi.mock("../../../agents/agentStore", () => ({
 
 vi.mock("../../../workspace/cloneIntoWorkspace", () => ({
   cloneIntoWorkspace: (...args) => api.cloneIntoWorkspace(...args),
+}));
+
+vi.mock("../../../config/deployment", () => ({
+  isFeatureEnabled: (name) =>
+    name !== "import_git" || api.importGit,
 }));
 
 import AddSourceModal from "../AddSourceModal";
@@ -63,6 +69,7 @@ beforeEach(() => {
   api.listWorkspaceMounts.mockResolvedValue([]);
   api.cloneIntoWorkspace.mockReset();
   api.agents = [];
+  api.importGit = true;
   api.settings.tools.mcp = false;
   api.settings.mcp_servers = [];
   vi.spyOn(console, "warn").mockImplementation(() => {});
@@ -212,6 +219,19 @@ describe("AddSourceModal local folder", () => {
 });
 
 describe("AddSourceModal Git repository", () => {
+  it("hides the Git repository kind when the deployment disables import_git", () => {
+    api.importGit = false;
+
+    render(<AddSourceModal isOpen workspaceId="ws-1" onClose={vi.fn()} />);
+
+    const select = screen.getByLabelText("Source type");
+    expect(
+      within(select)
+        .getAllByRole("option")
+        .map((option) => option.textContent),
+    ).toEqual(["Local folder"]);
+  });
+
   it("requires a repository URL before OK is enabled", async () => {
     api.agents = [localAgent];
 

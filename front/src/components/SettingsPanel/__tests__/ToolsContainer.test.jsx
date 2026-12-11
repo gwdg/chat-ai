@@ -416,6 +416,7 @@ describe("ToolsContainer Arcana Tools", () => {
   });
 
   it("toggles Arcana Tools independently", () => {
+    agentMocks.agent = true;
     const localState = stateWith({ arcana_tools: false });
     const setLocalState = vi.fn((updater) => updater(localState));
     render(<ToolsContainer localState={localState} setLocalState={setLocalState} />);
@@ -449,6 +450,7 @@ describe("ToolsContainer Arcana Tools", () => {
 
 describe("ToolsContainer bulk actions", () => {
   it("enables every tool and the master switch", () => {
+    agentMocks.agent = true;
     const localState = stateWith({ web_search: false });
     const setLocalState = vi.fn((updater) => updater(localState));
     render(<ToolsContainer localState={localState} setLocalState={setLocalState} />);
@@ -472,6 +474,7 @@ describe("ToolsContainer bulk actions", () => {
   });
 
   it("disables every tool while keeping the master switch", () => {
+    agentMocks.agent = true;
     const localState = stateWith({ web_search: true });
     const setLocalState = vi.fn((updater) => updater(localState));
     render(<ToolsContainer localState={localState} setLocalState={setLocalState} />);

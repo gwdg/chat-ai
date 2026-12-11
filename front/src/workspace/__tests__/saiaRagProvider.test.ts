@@ -27,6 +27,8 @@ const rag = vi.hoisted(() => ({
   // collection storage name -> public read flag
   publicRead: new Map<string, boolean>(),
   calls: [] as { name: string; args: Record<string, any> }[],
+  /** The `timeout` option of each call, in the order the calls were made. */
+  timeouts: [] as (number | undefined)[],
   connectError: null as Error | null,
   connectCalls: 0,
   staleSessionFailures: 0,
@@ -66,7 +68,11 @@ vi.mock("@modelcontextprotocol/sdk/client/index.js", () => ({
     async listTools() {
       return { tools: rag.tools.map((name) => ({ name })) };
     }
-    async callTool(request: { name: string; arguments: Record<string, any> }) {
+    async callTool(
+      request: { name: string; arguments: Record<string, any> },
+      _schema?: unknown,
+      options?: { timeout?: number },
+    ) {
       if (rag.callError) throw rag.callError;
       if (rag.staleSessionFailures > 0) {
         rag.staleSessionFailures -= 1;
@@ -77,6 +83,7 @@ vi.mock("@modelcontextprotocol/sdk/client/index.js", () => ({
         );
       }
       rag.calls.push({ name: request.name, args: request.arguments });
+      rag.timeouts.push(options?.timeout);
       const reference = String(request.arguments?.collection ?? "");
       // The service takes `owner/name` and stores `owner__name`; the fake keys
       // its maps by the storage form, so resolve the reference the same way.
@@ -403,6 +410,7 @@ describe("SaiaRagProvider", () => {
     rag.markdown = new Set();
     rag.markdownText = new Map();
     rag.calls = [];
+    rag.timeouts = [];
     rag.connectError = null;
     rag.connectCalls = 0;
     rag.staleSessionFailures = 0;
@@ -636,6 +644,40 @@ describe("SaiaRagProvider", () => {
       [2 * 1024 * 1024, size],
       [size, size],
     ]);
+  });
+
+  it("lets an upload outlast a slow service hop", async () => {
+    const ragProvider = provider();
+    const size = 2 * 1024 * 1024;
+
+    await ragProvider.write(
+      "/recipes/big.pdf",
+      streamOf(new Uint8Array(size)),
+      { overwrite: true, size, timeoutMs: 180_000 },
+    );
+
+    // One request per chunk: a hop that stalls for tens of seconds must not
+    // turn a stored file into a reported failure.
+    const chunkTimeouts = rag.calls
+      .map((call, index) =>
+        call.name === "upload_file_chunk" ? rag.timeouts[index] : null,
+      )
+      .filter((timeout) => timeout !== null);
+    expect(chunkTimeouts).toEqual([180_000, 180_000, 180_000]);
+
+    // And the legacy text upload takes the same ceiling.
+    await ragProvider.uploadTextFile("recipes", "new.md", "# new");
+    expect(rag.timeouts.at(-1)).toBe(180_000);
+  });
+
+  it("keeps the ordinary call timeout when a write does not ask for a longer one", async () => {
+    const ragProvider = provider();
+
+    await ragProvider.write("/recipes/notes.md", streamOf("small"), {
+      overwrite: true,
+    });
+
+    expect(rag.timeouts.at(-1)).toBe(60_000);
   });
 
   it("does not list the collection before an overwriting write", async () => {

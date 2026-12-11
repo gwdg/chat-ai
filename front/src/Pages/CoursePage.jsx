@@ -1,8 +1,13 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { useSelector } from "react-redux";
 import { useParams } from "react-router";
 import { Bot, GraduationCap, RotateCcw } from "lucide-react";
 
+import AnnouncementBar from "../components/Header/AnnouncementBar";
+import Header from "../components/Header/Header";
+import CollapsibleFooter from "../components/Footer/CollapsibleFooter";
+import SidebarWrapper from "../components/Sidebar/SidebarWrapper";
 import InfoLayout from "../components/Others/InfoLayout";
 import ChatFilePreviewPanel from "../components/Conversation/ChatFilePreviewPanel";
 import CourseLernseiten from "../components/Course/CourseLernseiten";
@@ -14,6 +19,10 @@ import CourseSkills from "../components/Course/CourseSkills";
 import CourseSkillTree from "../components/Course/CourseSkillTree";
 import { useImportConversation } from "../hooks/useImportConversation";
 import { useToast } from "../hooks/useToast";
+import { useUpdateModelsData } from "../hooks/useUpdateModelsData";
+import { useUpdateUserData } from "../hooks/useUpdateUserData";
+import { selectUserSettings } from "../Redux/reducers/userSettingsReducer";
+import { getDefaultConversation } from "../utils/conversationUtils";
 import { loadCourse } from "../utils/courseCatalog";
 
 const LEARN_TABS = [
@@ -75,8 +84,17 @@ function Stats({ stats }) {
 export default function CoursePage() {
   const { courseId } = useParams();
   const { t } = useTranslation();
+  const userSettings = useSelector(selectUserSettings);
+  const modelsData = useUpdateModelsData();
+  const userData = useUpdateUserData();
   const importConversation = useImportConversation();
   const { notifyError } = useToast();
+
+  // The page keeps the normal app shell, so the sidebar and the mobile header
+  // need a draft conversation and the deployment's user/model data.
+  const [draftState, setDraftState] = useState(() =>
+    getDefaultConversation(userSettings, null),
+  );
 
   const [status, setStatus] = useState("loading");
   const [course, setCourse] = useState(null);
@@ -145,12 +163,46 @@ export default function CoursePage() {
   const title = status === "ready" ? course.title : t("course.title");
   const subtitle = status === "ready" ? course.subtitle : "";
 
+  // The course is a page of the app, not a standalone screen: it keeps the
+  // sidebar/rail on the left while its content takes the centre column.
+  const renderShell = (content) => (
+    <div className="grid h-dvh grid-rows-[auto_1fr]">
+      <div className="min-w-0 overflow-x-clip">
+        <AnnouncementBar />
+        <Header
+          className="md:hidden"
+          localState={draftState}
+          setLocalState={setDraftState}
+          modelsData={modelsData}
+          userData={userData}
+        />
+      </div>
+
+      <div className="grid grid-cols-1 grid-rows-[1fr_auto] gap-y-1 overflow-hidden bg-base-200 md:grid-cols-[auto_1fr] md:grid-rows-[1fr_auto] md:gap-x-2 md:pt-1">
+        <SidebarWrapper
+          localState={draftState}
+          setLocalState={setDraftState}
+          userData={userData}
+          modelsData={modelsData}
+        />
+
+        <main className="relative flex min-h-0 min-w-0 flex-col overflow-hidden">
+          {content}
+        </main>
+
+        <CollapsibleFooter className="row-start-3 col-span-full md:row-start-2 md:col-start-1 md:col-end-3" />
+      </div>
+    </div>
+  );
+
   if (status === "loading") {
-    return (
+    return renderShell(
       <InfoLayout
         title={title}
         subtitle={subtitle}
         maxWidthClass="max-w-6xl"
+        showBack={false}
+        showBrand={false}
       >
         <div className="flex items-center gap-3 py-10">
           <span className="loading loading-spinner loading-md" />
@@ -158,13 +210,18 @@ export default function CoursePage() {
             {t("course.loading")}
           </span>
         </div>
-      </InfoLayout>
+      </InfoLayout>,
     );
   }
 
   if (status === "error" || status === "not-a-course") {
-    return (
-      <InfoLayout title={title} maxWidthClass="max-w-2xl">
+    return renderShell(
+      <InfoLayout
+        title={title}
+        maxWidthClass="max-w-2xl"
+        showBack={false}
+        showBrand={false}
+      >
         <div className="flex flex-col items-start gap-3">
           <p className="text-sm text-error" role="alert">
             {status === "not-a-course"
@@ -186,17 +243,19 @@ export default function CoursePage() {
             {t("course.retry")}
           </button>
         </div>
-      </InfoLayout>
+      </InfoLayout>,
     );
   }
 
-  return (
-    <div className="flex h-full min-h-0 w-full">
+  return renderShell(
+    <div className="flex min-h-0 flex-1">
       <div className="min-h-0 min-w-0 flex-1">
         <InfoLayout
           title={title}
           subtitle={subtitle}
           maxWidthClass="max-w-6xl"
+          showBack={false}
+          showBrand={false}
         >
           <div className="flex flex-col gap-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
@@ -342,6 +401,6 @@ export default function CoursePage() {
       </div>
       <CourseProgressSidebar course={course} />
       <ChatFilePreviewPanel />
-    </div>
+    </div>,
   );
 }
