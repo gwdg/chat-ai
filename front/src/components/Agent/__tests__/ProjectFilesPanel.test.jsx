@@ -8,6 +8,15 @@ const mocks = vi.hoisted(() => ({
   raw: vi.fn(),
   save: vi.fn(),
   transfer: vi.fn(),
+  openModal: vi.fn(),
+  confirmAction: vi.fn(),
+}));
+
+vi.mock("../../../modals/ModalContext", () => ({
+  useModal: () => ({
+    openModal: mocks.openModal,
+    confirmAction: mocks.confirmAction,
+  }),
 }));
 
 vi.mock("../../../apis/projectFiles", () => ({
@@ -24,6 +33,8 @@ vi.mock("../../../apis/projectFiles", () => ({
 
 beforeEach(() => {
   mocks.list.mockReset();
+  mocks.openModal.mockReset();
+  mocks.confirmAction.mockReset();
   mocks.list.mockResolvedValue({
     entries: [
       { name: ".env", type: "file", size: 1 },
@@ -101,6 +112,27 @@ describe("ProjectFilesPanel", () => {
     resolveStale({ entries: [{ name: "Stale file", type: "file", size: 1 }] });
 
     await waitFor(() => expect(screen.queryByText("Stale file")).toBeNull());
+  });
+
+  it("opens the shared entry modal for folders and moves", async () => {
+    render(
+      <ProjectFilesPanel agent={{ id: "a1", projectId: "project-1", workspaceRoot: "" }} />,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "New folder" }));
+    expect(mocks.openModal).toHaveBeenCalledWith(
+      "workspaceCreateEntry",
+      expect.objectContaining({ kind: "dir" }),
+    );
+
+    fireEvent.click(await screen.findByRole("button", { name: "Move file" }));
+    expect(mocks.openModal).toHaveBeenCalledWith(
+      "workspaceCreateEntry",
+      expect.objectContaining({
+        allowPath: true,
+        initialName: "README.md",
+      }),
+    );
   });
 
   it("shows transfer commands when a file is too large", async () => {

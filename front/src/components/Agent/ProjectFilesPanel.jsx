@@ -24,7 +24,7 @@ const ICON_BUTTON =
 
 export default function ProjectFilesPanel({ agent }) {
   const { t } = useTranslation();
-  const { confirmAction } = useModal();
+  const { confirmAction, openModal } = useModal();
   const project = agent?.projectId;
   const [path, setPath] = useState(agent?.workspaceRoot ?? "");
   const [entries, setEntries] = useState([]);
@@ -212,22 +212,24 @@ export default function ProjectFilesPanel({ agent }) {
     }
   };
 
-  const move = async (entry) => {
+  const move = (entry) => {
     const from = join(path, entry.name);
-    const to = window.prompt(t("agents.project_files.move_prompt"), from);
-    if (
-      !to ||
-      to === from ||
-      !window.confirm(t("agents.project_files.move_confirm", { from, to }))
-    ) {
-      return;
-    }
-    try {
-      await moveProjectEntry(project, from, to);
-      await load(path);
-    } catch (reason) {
-      setError(reason instanceof Error ? reason.message : String(reason));
-    }
+    openModal("workspaceCreateEntry", {
+      kind: "file",
+      path: path ? `/${path}` : "/",
+      initialName: entry.name,
+      allowPath: true,
+      titleKey: "agents.project_files.move_to",
+      confirmKey: "agents.project_files.move",
+      introKey: "agents.project_files.move_prompt_hint",
+      placeholderKey: "agents.project_files.move_placeholder",
+      onCreate: async (target) => {
+        const to = join(path, target);
+        if (to === from) return;
+        await moveProjectEntry(project, from, to);
+        await load(path);
+      },
+    });
   };
 
   const uploadFile = async (file) => {
@@ -279,15 +281,17 @@ export default function ProjectFilesPanel({ agent }) {
     );
   };
 
-  const createFolder = async () => {
-    const name = window.prompt(t("agents.new_folder_prompt"));
-    if (!name?.trim()) return;
-    try {
-      await createProjectFolder(project, join(path, name.trim()));
-      await load(path);
-    } catch (reason) {
-      setError(reason instanceof Error ? reason.message : String(reason));
-    }
+  const createFolder = () => {
+    openModal("workspaceCreateEntry", {
+      kind: "dir",
+      path: path ? `/${path}` : "/",
+      titleKey: "agents.new_folder",
+      confirmKey: "agents.new_folder",
+      onCreate: async (name) => {
+        await createProjectFolder(project, join(path, name));
+        await load(path);
+      },
+    });
   };
 
   return (
