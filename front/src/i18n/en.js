@@ -3212,6 +3212,8 @@ export default {
     uploading_name: "Uploading {{name}}…",
     uploading_progress: "Uploading {{name}} · {{percent}} %",
     drop_files_hint: "Drop files to upload them here.",
+    trash: "Trash",
+    trash_hint: "Drag files or folders here to delete them.",
     create_in: "Create in {{path}}",
     folder_name_placeholder: "Folder name",
     file_name_placeholder: "File name",

@@ -3240,6 +3240,8 @@ export default {
     uploading_name: "Lädt hoch: {{name}}…",
     uploading_progress: "Lädt hoch: {{name}} · {{percent}} %",
     drop_files_hint: "Dateien hier ablegen, um sie hochzuladen.",
+    trash: "Papierkorb",
+    trash_hint: "Dateien oder Ordner hierher ziehen, um sie zu löschen.",
     create_in: "In {{path}} erstellen",
     folder_name_placeholder: "Ordnername",
     file_name_placeholder: "Dateiname",

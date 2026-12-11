@@ -333,6 +333,7 @@ export default function WorkspaceRightPanel({
       expandSignal={expandSignal}
       collapsedStorageKey={chatCollapsedKey}
       defaultCollapsed={ids.length ? undefined : true}
+      showChanges={ids.length > 0}
     />
   );
 }

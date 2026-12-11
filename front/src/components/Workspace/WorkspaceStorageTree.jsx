@@ -94,6 +94,7 @@ const WORKSPACE_DRAG_TYPE = "application/x-chat-ai-workspace";
 // The open folder's own background is the workspace root. A folder row has a key of
 // its own, so the two never highlight at the same time.
 const ROOT_DROP_KEY = "__workspace_root__";
+const TRASH_DROP_KEY = "__workspace_trash__";
 
 // The Files tab is unmounted while another tab is showing, and with it every row's open
 // state. Which folders are unfolded belongs to the workspace, not to the mount, so it is
@@ -144,6 +145,7 @@ function StorageRow({ node, depth, api }) {
   const mark = isDir ? null : api.markFor?.(node);
   const draft = isDir ? false : (api.hasDraft?.(node) ?? false);
   const draggable = api.canDrag?.(node) ?? false;
+  const deletable = api.canDeleteRow?.(node) ?? false;
   const isDropTarget = api.isDropTarget?.(node) ?? false;
 
   // A shift-click can extend the selection across rows that were never clicked, so
@@ -317,37 +319,52 @@ function StorageRow({ node, depth, api }) {
           <span className="min-w-0 flex-1 truncate text-base-content">
             {label}
           </span>
-          {/* Not every provider reports a size (an agent's remote listing can omit
-              it), so the column only appears when there is a number to show. */}
-          {!isDir && typeof node.entry.size === "number" && (
-            <span
-              className="w-14 shrink-0 text-right text-[10px] tabular-nums text-base-content/40"
-              title={
-                node.entry.size > 1024
-                  ? `${node.entry.size} B`
-                  : undefined
-              }
-            >
-              {formatBytes(node.entry.size)}
-            </span>
-          )}
-          {readOnly && (
-            <span
-              className="shrink-0 text-warning"
-              title={t("workspace.mount_read_only")}
-              aria-label={t("workspace.mount_read_only")}
-            >
-              <Locked size={11} />
-            </span>
-          )}
-          {/* The pill always ends the row and keeps one width, so every
-              location lines up no matter how long its label is. */}
-          {badge && (
-            <span className="inline-flex w-14 shrink-0 items-center justify-center rounded-full border border-base-300 px-1.5 py-px text-[9px] font-medium tracking-wide text-base-content/55">
-              {badge}
-            </span>
-          )}
         </button>
+        {/* Not every provider reports a size (an agent's remote listing can omit
+            it), so the column only appears when there is a number to show. */}
+        {!isDir && typeof node.entry.size === "number" && (
+          <span
+            className="w-14 shrink-0 text-right text-[10px] tabular-nums text-base-content/40"
+            title={
+              node.entry.size > 1024
+                ? `${node.entry.size} B`
+                : undefined
+            }
+          >
+            {formatBytes(node.entry.size)}
+          </span>
+        )}
+        {deletable && (
+          <button
+            type="button"
+            data-guide="workspace-row-delete"
+            title={t("common.delete")}
+            aria-label={t("common.delete")}
+            onClick={(event) => {
+              event.stopPropagation();
+              api.deleteRow?.(node);
+            }}
+            className="flex h-4 w-4 shrink-0 items-center justify-center rounded text-base-content/35 hover:bg-error/10 hover:text-error"
+          >
+            <TrashCan size={12} />
+          </button>
+        )}
+        {readOnly && (
+          <span
+            className="shrink-0 text-warning"
+            title={t("workspace.mount_read_only")}
+            aria-label={t("workspace.mount_read_only")}
+          >
+            <Locked size={11} />
+          </span>
+        )}
+        {/* The pill always ends the row and keeps one width, so every
+            location lines up no matter how long its label is. */}
+        {badge && (
+          <span className="inline-flex w-14 shrink-0 items-center justify-center rounded-full border border-base-300 px-1.5 py-px text-[9px] font-medium tracking-wide text-base-content/55">
+            {badge}
+          </span>
+        )}
       </div>
       {isDir && open && (
         <div
@@ -408,7 +425,7 @@ export default function WorkspaceStorageTree({
   onCreateEntry,
 }) {
   const { t } = useTranslation();
-  const { openModal } = useModal();
+  const { openModal, confirmAction } = useModal();
   // Workspace hooks take an id, so a chat tree gets their empty results.
   const sources = useWorkspaceSources(workspaceId ?? undefined);
   const mounts = useWorkspaceMounts(workspaceId ?? undefined);
@@ -821,6 +838,7 @@ export default function WorkspaceStorageTree({
     if (selectedForDrag.length > 1) {
       return selectedForDrag.map((item) => ({
         provider: item.provider,
+        displayPath: item.displayPath,
         entry: {
           sourceId: item.provider.sourceId,
           path: item.sourcePath,
@@ -832,7 +850,9 @@ export default function WorkspaceStorageTree({
       }));
     }
     const provider = providerForNode(node);
-    return provider ? [{ provider, entry: entryForNode(node) }] : [];
+    return provider
+      ? [{ provider, entry: entryForNode(node), displayPath: node.displayPath }]
+      : [];
   };
 
   const performMove = async (draggedItems, target) => {
@@ -1089,6 +1109,49 @@ export default function WorkspaceStorageTree({
     if (!dragging) return;
     event.preventDefault();
     dropDragged(rootDropTarget);
+  };
+
+  // The trash accepts rows that can actually be removed. Moving a row there is
+  // a delete, so it goes through the same confirmation as the Delete button and
+  // the drag never copies or renames anything.
+  const trashItemsFor = (items) =>
+    (items ?? [])
+      .filter(
+        (item) =>
+          item?.provider?.capabilities?.delete === true && item?.entry,
+      )
+      .map((item) => ({
+        provider: item.provider,
+        sourcePath: item.entry.path,
+        displayPath: item.displayPath ?? item.entry.path,
+        name: item.entry.name,
+        kind: item.entry.kind === "dir" ? "dir" : "file",
+        deletable: true,
+      }));
+
+  const dragOverTrash = (event) => {
+    // Files from the computer are an upload, not a row being thrown away.
+    if (isFileDrag(event) || !dragging) return;
+    if (trashItemsFor(dragging.items).length === 0) return;
+    event.preventDefault();
+    event.stopPropagation();
+    if (event.dataTransfer) event.dataTransfer.dropEffect = "move";
+    setDropKey(TRASH_DROP_KEY);
+  };
+
+  const dragLeaveTrash = (event) => {
+    if (event?.currentTarget?.contains?.(event.relatedTarget)) return;
+    setDropKey((current) => (current === TRASH_DROP_KEY ? null : current));
+  };
+
+  const dropOnTrash = (event) => {
+    if (isFileDrag(event) || !dragging) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const items = trashItemsFor(dragging.items);
+    setDragging(null);
+    setDropKey(null);
+    if (items.length > 0) deleteEntries(items);
   };
 
   // The root row is a drop target of its own: the list background below the rows
@@ -1410,15 +1473,15 @@ export default function WorkspaceStorageTree({
     if (failures.length) setActionError(failures.join(" · "));
   };
 
-  // Deleting is the one destructive action here, so it always asks first: the
-  // confirmation is the shared dialog, never a "don't show this again" switch.
+  // Deleting is destructive, so it asks first through the shared warning. The
+  // "don't show this again" choice is remembered in `warn_workspace_file_delete`.
   // A set is deleted one row after another, and the rows that failed stay
   // selected so a second attempt is one click.
-  const deleteSelection = () => {
-    const items = selection.filter((item) => item.deletable && item.provider);
+  const deleteEntries = (items, { alwaysAsk = false } = {}) => {
     if (items.length === 0) return;
     const multiple = items.length > 1;
-    openModal("confirmAction", {
+    const dialog = {
+      ...(alwaysAsk ? {} : { warningKey: "warn_workspace_file_delete" }),
       messageKey: multiple
         ? "workspace.delete_selection_confirm"
         : items[0].kind === "dir"
@@ -1429,8 +1492,9 @@ export default function WorkspaceStorageTree({
         : { name: items[0].name },
       confirmKey: "common.delete",
       danger: true,
-      showDontShowAgain: false,
-      onConfirm: () => {
+      ...(alwaysAsk ? { showDontShowAgain: false } : {}),
+    };
+    const run = () => {
         void (async () => {
           const failures = [];
           const failed = [];
@@ -1466,8 +1530,35 @@ export default function WorkspaceStorageTree({
           if (targetGone) setTarget(rootTarget());
           setActionError(failures.join(" · "));
         })();
-      },
-    });
+    };
+    if (alwaysAsk) {
+      openModal("confirmAction", { ...dialog, onConfirm: run });
+    } else {
+      confirmAction(dialog, run);
+    }
+  };
+
+  const deleteSelection = () =>
+    deleteEntries(selection.filter((item) => item.deletable && item.provider));
+
+  // The row's own trash icon always asks, even when the bulk Delete warning was
+  // suppressed: it is a single, easy-to-hit action right beside the file name.
+  const deleteRow = (node) => {
+    const info = describeNode(node);
+    if (!info.deletable || !info.provider) return;
+    deleteEntries(
+      [
+        {
+          provider: info.provider,
+          sourcePath: info.sourcePath,
+          displayPath: info.displayPath,
+          name: info.name,
+          kind: info.kind,
+          deletable: info.deletable,
+        },
+      ],
+      { alwaysAsk: true },
+    );
   };
 
   const detachSelection = async () => {
@@ -1809,6 +1900,8 @@ export default function WorkspaceStorageTree({
     selectNode,
     openFile,
     isReadOnly: readOnlyFor,
+    canDeleteRow: (node) => describeNode(node).deletable,
+    deleteRow,
   };
 
   const showLoading = rootEntries === null;
@@ -1876,6 +1969,22 @@ export default function WorkspaceStorageTree({
             <DocumentAdd size={14} />
             {t("workspace.new_file")}
           </button>
+          <div
+            data-guide="workspace-trash"
+            title={t("workspace.trash_hint")}
+            aria-label={t("workspace.trash")}
+            onDragOver={dragOverTrash}
+            onDragLeave={dragLeaveTrash}
+            onDrop={dropOnTrash}
+            className={`btn btn-ghost btn-xs shrink-0 gap-1 ${
+              dropKey === TRASH_DROP_KEY
+                ? "bg-error/10 text-error ring-1 ring-inset ring-error"
+                : "text-error"
+            }`}
+          >
+            <TrashCan size={14} />
+            <span className="truncate">{t("workspace.trash")}</span>
+          </div>
           <div className="ml-auto flex items-center gap-1">
             {selection.length > 1 && (
               <div className="flex shrink-0 items-center gap-0.5">

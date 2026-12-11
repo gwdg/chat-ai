@@ -380,4 +380,29 @@ describe("MetaChangesPanel", () => {
     expect(screen.getByText("Logs content")).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Chat title" })).toBeNull();
   });
+
+  it("can leave out the What's new tab for a normal chat's Files rail", () => {
+    render(
+      <MemoryRouter>
+        <MetaChangesPanel
+          userSettings={{}}
+          showChanges={false}
+          tabs={[
+            {
+              id: "files",
+              label: "Files",
+              content: <div>Chat files content</div>,
+            },
+          ]}
+        />
+      </MemoryRouter>,
+    );
+
+    expect(screen.queryByRole("tab", { name: "What's New" })).toBeNull();
+    expect(screen.getByRole("tab", { name: "Files" })).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Check now" }),
+    ).not.toBeInTheDocument();
+    expect(screen.getByText("Chat files content")).toBeInTheDocument();
+  });
 });

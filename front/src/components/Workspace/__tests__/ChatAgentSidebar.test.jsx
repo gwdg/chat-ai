@@ -97,6 +97,7 @@ describe("ChatAgentSidebar what's new scope", () => {
     const tabs = lastPanel().tabs;
     expect(tabs.map((tab) => tab.id)).toEqual(["files"]);
     expect(tabs.map((tab) => tab.label)).not.toContain("Agents");
+    expect(lastPanel().showChanges).toBe(true);
   });
 
   it("reports only the chat's workspaces, agents and attached sessions", () => {
@@ -152,6 +153,7 @@ describe("ChatAgentSidebar what's new scope", () => {
     });
     expect(lastPanel().scopeKey).toBe("chat:chat-1");
     expect(lastPanel().defaultCollapsed).toBe(true);
+    expect(lastPanel().showChanges).toBe(false);
     expect(lastPanel().collapsedStorageKey).toBe(
       "chatai.chat.files-collapsed:chat-1",
     );

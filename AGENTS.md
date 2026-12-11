@@ -1533,11 +1533,18 @@ Manage/Create dialogs through `WorkspaceStorageManager` — shows the same set:
   saves every downloadable file one after another and reports the failures together. It stays
   available on a read-only source: taking a copy out is a read.
 - **Delete** (`workspace-delete`, `common.delete`) for a writable entry whose provider reports
-  `capabilities.delete`; it is shown only while **every** selected row is deletable. It always asks
-  through `openModal("confirmAction", …)` with `showDontShowAgain: false` and `danger: true`,
-  recursing for a folder; a set asks once (`workspace.delete_selection_confirm` with `count`) and is
-  deleted sequentially, keeping failed rows selected. It then drops the rows that went, resets the
-  upload target if a removed folder held it, and announces `notifyWorkspaceFilesChanged`.
+  `capabilities.delete`; it is shown only while **every** selected row is deletable. It asks through
+  `confirmAction` with `warningKey: "warn_workspace_file_delete"` and `danger: true`, recursing for a
+  folder; a set asks once (`workspace.delete_selection_confirm` with `count`) and is deleted
+  sequentially, keeping failed rows selected. The "don't show this again" choice suppresses the
+  warning for later deletes. It then drops the rows that went, resets the upload target if a removed
+  folder held it, and announces `notifyWorkspaceFilesChanged`. The tree's **trash** control
+  (`data-guide="workspace-trash"`, next to New file) accepts a dragged row set and calls the same
+  `deleteEntries`, so a drop is confirmed exactly like the Delete button and never moves a row;
+  `Files` dragged in from the computer are refused there and go through the normal upload path
+  instead. A deletable row also has a trash icon right of its size
+  (`data-guide="workspace-row-delete"`); it calls `deleteEntries(..., { alwaysAsk: true })`, so it
+  opens the dialog even after the bulk warning was suppressed.
 
 Dragging any row of a selection carries the whole set (`dragging.items`): one `planTransfer` call,
 one confirmation, then one `runTransfer` per item, so a cross-source batch asks once. Rows a provider

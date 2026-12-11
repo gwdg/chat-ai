@@ -93,6 +93,9 @@ export default function MetaChangesPanel({
   expandSignal = 0,
   collapsedStorageKey = COLLAPSED_KEY,
   defaultCollapsed,
+  // The global Meta chat and workspace chats show the What's new report. A
+  // normal chat's Files rail has no workspace scope, so the tab is left out.
+  showChanges = true,
 }) {
   const { t, i18n } = useTranslation();
   const [state, setState] = useState(() => readStored(scopeKey));
@@ -118,6 +121,15 @@ export default function MetaChangesPanel({
   const [error, setError] = useState("");
   const activeContentTab = tabs.find((tab) => tab.id === activeTab) ?? null;
   const changesTitle = t("meta_chat.changes_title");
+
+  // A Files-only rail has no changes tab to stay on. Its caller starts on
+  // `files`; this covers a caller that leaves the controlled tab at the default.
+  useEffect(() => {
+    if (showChanges || activeTab !== "changes" || tabs.length === 0) return;
+    const first = tabs[0].id;
+    setInnerTab(first);
+    onActiveTabChange?.(first);
+  }, [showChanges, activeTab, tabs, onActiveTabChange]);
 
   useEffect(() => {
     setState(readStored(scopeKey));
@@ -291,16 +303,18 @@ export default function MetaChangesPanel({
             data-guide="meta-tab-strip"
             className="flex min-w-0 flex-1 flex-wrap items-center gap-0.5"
           >
-            <button
-              type="button"
-              role="tab"
-              data-guide="meta-tab-changes"
-              aria-selected={activeTab === "changes"}
-              onClick={() => selectTab("changes")}
-              className={tabClass(activeTab === "changes")}
-            >
-              {changesTitle}
-            </button>
+            {showChanges && (
+              <button
+                type="button"
+                role="tab"
+                data-guide="meta-tab-changes"
+                aria-selected={activeTab === "changes"}
+                onClick={() => selectTab("changes")}
+                className={tabClass(activeTab === "changes")}
+              >
+                {changesTitle}
+              </button>
+            )}
             {tabs.map((tab) => (
               <button
                 key={tab.id}
@@ -320,7 +334,7 @@ export default function MetaChangesPanel({
             {changesTitle}
           </span>
         )}
-        {(tabs.length === 0 || activeTab === "changes") && (
+        {showChanges && (tabs.length === 0 || activeTab === "changes") && (
           <button
             type="button"
             data-guide="meta-check-now"
