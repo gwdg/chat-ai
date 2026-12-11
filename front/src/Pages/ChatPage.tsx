@@ -37,6 +37,7 @@ import { selectGlobalMcpServers, selectMcpToolPolicy } from "../Redux/reducers/u
 import { useNavigate } from "react-router";
 import AnnouncementBar from "../components/Header/AnnouncementBar";
 import { isFeatureEnabled } from "../config/deployment";
+import { RIGHT_PANEL_STATE_EVENT } from "../utils/rightSidePanel";
 
 export default function ChatPage() {
   const params = useParams();
@@ -44,14 +45,16 @@ export default function ChatPage() {
   const { conversationId } = useParams();
   const dispatch = useDispatch();
   const navigate = useNavigate();
-  const { isMobile } = useWindowSize();
+  const { isMobile, windowWidth } = useWindowSize();
 
   const [localState, setLocalState] = useState(() => getDefaultConversation());
   const [filePreview, setFilePreview] = useState<{
     agentId: string;
     path: string;
   } | null>(null);
+  const [rightPanelOpen, setRightPanelOpen] = useState(false);
   const agents = useAgents();
+  const narrowRightPanel = windowWidth < 768;
 
   const modelsData = useUpdateModelsData();
   const userData = useUpdateUserData();
@@ -141,6 +144,18 @@ export default function ChatPage() {
     resetMcpConfirmationSession();
   }, [conversationId]);
 
+  useEffect(() => {
+    const onChange = (event) =>
+      setRightPanelOpen(Boolean((event as CustomEvent).detail?.open));
+    window.addEventListener(RIGHT_PANEL_STATE_EVENT, onChange);
+    return () => window.removeEventListener(RIGHT_PANEL_STATE_EVENT, onChange);
+  }, []);
+
+  const rightPanelAvailable =
+    isFeatureEnabled("workspaces") && !filePreview;
+  const showChat =
+    !narrowRightPanel || !rightPanelOpen || !rightPanelAvailable;
+
   return (
     <div className="flex h-dvh min-h-0">
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
@@ -177,28 +192,34 @@ export default function ChatPage() {
         />
 
         <div className="flex min-h-0 min-w-0 flex-1 gap-2">
-          <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-            {localState?.persona && (
-              <PersonaChatBanner
-                persona={localState.persona}
-                localState={localState}
-                setLocalState={setLocalState}
-                sendMessage={sendMessage}
-              />
-            )}
-            <div className="min-h-0 flex-1">
-              <Conversation
-                localState={localState}
-                setLocalState={setLocalState}
-                userData={userData}
-                modelsData={modelsData}
-              />
+          {showChat && (
+            <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+              {localState?.persona && (
+                <PersonaChatBanner
+                  persona={localState.persona}
+                  localState={localState}
+                  setLocalState={setLocalState}
+                  sendMessage={sendMessage}
+                />
+              )}
+              <div className="min-h-0 flex-1">
+                <Conversation
+                  localState={localState}
+                  setLocalState={setLocalState}
+                  userData={userData}
+                  modelsData={modelsData}
+                />
+              </div>
             </div>
-          </div>
+          )}
           {/* A chat file opens in this sidebar's Preview tab, so the sidebar stays
-              put while it shows one. */}
-          {isFeatureEnabled("workspaces") && !filePreview && (
-            <ChatAgentSidebar conversationId={localState?.id} />
+              put while it shows one. On a phone the open rail replaces the chat
+              instead of squeezing it. */}
+          {rightPanelAvailable && (
+            <ChatAgentSidebar
+              conversationId={localState?.id}
+              replaceChat={narrowRightPanel && rightPanelOpen}
+            />
           )}
         </div>
 

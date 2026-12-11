@@ -987,7 +987,11 @@ export default function SidebarContent({
     >
       {/* Header with close button */}
       <div className="flex items-center justify-between px-3 pt-3 pb-2 gap-2">
-        <AiServicesMenu />
+        {/* The mobile header already carries the brand mark, so the drawer does
+            not repeat it; the close control stays on the right either way. */}
+        <div className="min-w-0 flex-1">
+          {isDesktop && <AiServicesMenu />}
+        </div>
         <ShortcutTooltip
           label={t("sidebar.close_sidebar")}
           position="left"

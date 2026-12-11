@@ -180,6 +180,7 @@ export default function WorkspaceRightPanel({
   userSettings,
   scope,
   scopeKey,
+  replaceChat = false,
 }) {
   const { t } = useTranslation();
   const location = useLocation();
@@ -334,6 +335,7 @@ export default function WorkspaceRightPanel({
       collapsedStorageKey={chatCollapsedKey}
       defaultCollapsed={ids.length ? undefined : true}
       showChanges={ids.length > 0}
+      fullWidth={replaceChat}
     />
   );
 }

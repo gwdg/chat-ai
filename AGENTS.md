@@ -609,7 +609,12 @@ It is in `interfaceSettingsSlice`'s `initialState` and `getDefaultState()`; an o
 without the key falls back to `"topic"` in the selector, so no migration is needed.
 
 Every page mounts its own sidebar (`ChatPage`, `TopicMasterPage`, `WorkspacePage`, `MetaChatPage`,
-`AgentPage`), so opening a topic or workspace row unmounts this instance. The list offset therefore
+`AgentPage`), so opening a topic or workspace row unmounts this instance. Below `1280px` it renders
+as `SidebarDrawer`, which starts at `top-14` and `h-[calc(100dvh-3.5rem)]` so the 56 px mobile header
+(and its hamburger) stays visible and clickable; the backdrop starts there too. The drawer still has
+its own close control, and the hamburger toggles it. The drawer does not render `AiServicesMenu`/
+`BrandLogo` again on mobile: the brand mark stays in the docked desktop sidebar only, because the
+mobile header already shows it. The list offset therefore
 cannot live in the component: `Sidebar/sidebarScroll.ts` keeps it in module state, the scroll
 handler records it and a `useLayoutEffect` restores it before paint, retrying while Dexie still
 returns an empty list. The restore accepts a 64 px tolerance because the same list renders a few
@@ -775,7 +780,15 @@ conventions: it defaults to 240 px (the sidebar's
 `15rem`, clamp 200–1024 after a drag; a dragged width is saved in `chatai.meta.changes-width-v2`
 and reopened at that width), starts collapsed below 1280 px to the same 64 px rail as the
 sidebar, and an explicit collapse/expand (localStorage `chatai.meta.changes-collapsed`) overrides
-the viewport on every later load. Its tab strip is compact (11 px, `whitespace-nowrap`) and wraps:
+the viewport on every later load. Its collapse/expand/resize labels say "right side panel", not
+"What's New". On a phone the closed 64 px rail stays hidden (the collapsed aside is still
+`hidden … md:flex`); the mobile `Header` renders a right-panel toggle next to
+`WarningExternalModel` instead (gated by the `workspaces` feature). It dispatches
+`chatai:toggle-right-side-panel`, `MetaChangesPanel` toggles and announces
+`chatai:right-side-panel-state` with `{open}`, and `ChatPage` uses that on widths below 768 px to
+render either the chat or the rail. An open rail therefore replaces the chat instead of squeezing it,
+and closing it leaves no rail; `WorkspaceRightPanel` passes `replaceChat` down and
+`MetaChangesPanel` gets `fullWidth`. Its tab strip is compact (11 px, `whitespace-nowrap`) and wraps:
 four tabs no longer fit one 240 px row, and a hidden scroll would have put **Agents** out of reach.
 A scoped report shows a topic only when one of those chats
 is in it and omits memories,
@@ -2491,7 +2504,9 @@ while editing:
   removes the ISO 27001 line, which is GWDG's certificate and must not appear under another
   institution's brand. A link URL that is a route of this app renders as a router `Link`; any
   other URL renders as an `<a target="_blank">` — including a same-origin brand `help` asset
-  under `/assets/…pdf`, so `isInternalUrl` excludes paths with a file extension.
+  under `/assets/…pdf`, so `isInternalUrl` excludes paths with a file extension. On phones the
+  links wrap and the theme/install/feedback/language controls sit in a centered second row under
+  a hairline; the version and ISO line stay desktop-only. Desktop keeps one compact row.
 - **Brands are resolved, not persisted.** Precedence is `?brand=` (test override, kept in
   `sessionStorage` for the visit) → `userData[brands.trustedField]` → the first matching
   claim rule → `brands.default`. Nothing brand-related goes into Redux or `localStorage`.

@@ -15,6 +15,10 @@ import {
   META_LAST_CHECK_KEY,
   META_LAST_CHECK_RESULT_KEY,
 } from "../../hooks/useMetaChatSend";
+import {
+  announceRightSidePanel,
+  RIGHT_PANEL_TOGGLE_EVENT,
+} from "../../utils/rightSidePanel";
 
 const COLLAPSED_KEY = "chatai.meta.changes-collapsed";
 const WIDTH_KEY = "chatai.meta.changes-width-v2";
@@ -96,6 +100,8 @@ export default function MetaChangesPanel({
   // The global Meta chat and workspace chats show the What's new report. A
   // normal chat's Files rail has no workspace scope, so the tab is left out.
   showChanges = true,
+  // On a narrow screen an open rail replaces the chat instead of sitting beside it.
+  fullWidth = false,
 }) {
   const { t, i18n } = useTranslation();
   const [state, setState] = useState(() => readStored(scopeKey));
@@ -156,6 +162,27 @@ export default function MetaChangesPanel({
   useEffect(() => {
     if (expandSignal) setCollapsed(false);
   }, [expandSignal]);
+
+  // The phone header toggles the rail; the open state is announced so the chat
+  // page can give the rail the full width.
+  useEffect(() => {
+    const toggle = () =>
+      setCollapsed((current) => {
+        const next = !current;
+        try {
+          localStorage.setItem(collapsedStorageKey, String(next));
+        } catch {}
+        return next;
+      });
+    window.addEventListener(RIGHT_PANEL_TOGGLE_EVENT, toggle);
+    return () => {
+      window.removeEventListener(RIGHT_PANEL_TOGGLE_EVENT, toggle);
+    };
+  }, [collapsedStorageKey]);
+
+  useEffect(() => {
+    announceRightSidePanel(!collapsed);
+  }, [collapsed]);
 
   useEffect(() => {
     if (typeof window.matchMedia !== "function") return undefined;
@@ -286,8 +313,14 @@ export default function MetaChangesPanel({
 
   return (
     <aside
-      className="relative hidden h-full min-h-0 shrink-0 self-stretch flex-col overflow-hidden rounded-xl border border-base-300 bg-base-100 shadow-sm md:flex"
-      style={{ width: `${width}px` }}
+      className={`relative flex h-full min-h-0 self-stretch flex-col overflow-hidden rounded-xl border border-base-300 bg-base-100 shadow-sm ${
+        fullWidth ? "min-w-0 flex-1" : "shrink-0"
+      }`}
+      style={
+        fullWidth
+          ? { width: "100%", maxWidth: "100%" }
+          : { width: `${width}px`, maxWidth: "calc(100vw - 4rem)" }
+      }
     >
       <button
         type="button"

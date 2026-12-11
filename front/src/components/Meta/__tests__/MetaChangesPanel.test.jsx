@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { MemoryRouter } from "react-router";
 import MetaChangesPanel from "../MetaChangesPanel";
@@ -204,7 +204,7 @@ describe("MetaChangesPanel", () => {
     // A trailing action: still before the collapse control.
     expect(header.lastElementChild).toHaveAttribute(
       "aria-label",
-      "Collapse What's New",
+      "Collapse right side panel",
     );
 
     fireEvent.click(screen.getByRole("tab", { name: "Workspace" }));
@@ -253,7 +253,7 @@ describe("MetaChangesPanel", () => {
         <MetaChangesPanel userSettings={{}} />
       </MemoryRouter>,
     );
-    const handle = screen.getByRole("button", { name: "Resize What's New" });
+    const handle = screen.getByRole("button", { name: "Resize right side panel" });
 
     fireEvent.pointerDown(handle, { clientX: 1200 });
     fireEvent.pointerMove(window, { clientX: 1100 });
@@ -285,11 +285,63 @@ describe("MetaChangesPanel", () => {
     expect(screen.queryByRole("tablist")).toBeNull();
 
     fireEvent.click(
-      screen.getByRole("button", { name: "Expand What's New" }),
+      screen.getByRole("button", { name: "Expand right side panel" }),
     );
 
     expect(screen.getByRole("tablist")).toBeInTheDocument();
     expect(localStorage.getItem("chatai.meta.changes-collapsed")).toBe("false");
+  });
+
+  it("hides the closed rail on a phone", () => {
+    setViewportWidth(375);
+    localStorage.setItem("chatai.meta.changes-collapsed", "true");
+
+    render(
+      <MemoryRouter>
+        <MetaChangesPanel
+          userSettings={{}}
+          tabs={[
+            { id: "files", label: "Files", content: <div>Files content</div> },
+          ]}
+        />
+      </MemoryRouter>,
+    );
+
+    const expand = screen.getByRole("button", {
+      name: "Expand right side panel",
+    });
+    expect(expand.closest("aside")).toHaveClass("hidden");
+  });
+
+  it("toggles from the header's right-panel button", () => {
+    setViewportWidth(375);
+    localStorage.setItem("chatai.meta.changes-collapsed", "true");
+
+    render(
+      <MemoryRouter>
+        <MetaChangesPanel
+          userSettings={{}}
+          tabs={[
+            { id: "files", label: "Files", content: <div>Files content</div> },
+          ]}
+        />
+      </MemoryRouter>,
+    );
+
+    expect(screen.queryByRole("tablist")).toBeNull();
+    act(() => {
+      window.dispatchEvent(new CustomEvent("chatai:toggle-right-side-panel"));
+    });
+
+    expect(screen.getByRole("tablist")).toBeInTheDocument();
+    expect(localStorage.getItem("chatai.meta.changes-collapsed")).toBe("false");
+
+    act(() => {
+      window.dispatchEvent(new CustomEvent("chatai:toggle-right-side-panel"));
+    });
+
+    expect(screen.queryByRole("tablist")).toBeNull();
+    expect(localStorage.getItem("chatai.meta.changes-collapsed")).toBe("true");
   });
 
   it("starts expanded on desktop when the user has never chosen", () => {
