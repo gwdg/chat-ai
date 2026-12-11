@@ -132,6 +132,8 @@ the measured values to the Playwright report annotations:
 - page ready and navigation DOMContentLoaded under `PERF_LOAD_BUDGET_MS` (default 2000)
 - Chat settings click-to-visible under `PERF_INTERACTION_BUDGET_MS` (default 1500)
 - 120 prompt input updates under `PERF_INPUT_BUDGET_MS` (default 5000)
+- per-update dispatch p95/max under `PERF_INPUT_DISPATCH_BUDGET_MS` (default 8)
+- per-update frame p95/max under `PERF_INPUT_FRAME_BUDGET_MS` (default 32)
 - no main-thread long task over `PERF_LONG_TASK_BUDGET_MS` (default 500)
 
 The script builds the mocked fixture, serves it at `127.0.0.1:8097`, and stops it afterward. The
