@@ -493,10 +493,10 @@ if (OPENCODE_ENABLED) {
   });
 }
 
-// One desktop-only performance run. It uses bundled Chromium so the budgets
-// describe the app rather than a locally installed Chrome channel, and runs
-// against the same mocked app as the deterministic matrix.
-if (!REAL_MODEL_ENABLED && !SAIA_FS_ENABLED && !OPENCODE_ENABLED) {
+// One desktop-only performance run. It only exists in E2E_PERF=1 mode, where
+// the webServer builds and serves the production preview; the normal matrix
+// must not run the 2000ms budget against the Vite dev server.
+if (PERF_MODE && !REAL_MODEL_ENABLED && !SAIA_FS_ENABLED && !OPENCODE_ENABLED) {
   projects.push({
     name: "performance",
     testMatch: PERF_SPEC,
