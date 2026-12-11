@@ -699,7 +699,14 @@ emits it as `meta_chat` and `useImportConversation` recreates it silently. Do no
 full conversations on the fly without accounting for the extra model calls.
 
 Personas come from `list_personas` (`gwdg/chat-ai-personas` via `utils/personaCatalog.js`, cached in
-memory and `sessionStorage`). The model links to one inline with `[label](/persona/<path>)`;
+memory and `sessionStorage`). A deployment can instead set `personaDirectory` in `front.json` to a
+local persona folder, for example `../chat-ai-personas`: Vite serves it under `/persona-source/` in
+development and copies it into the bundle, and `personaCatalog.js` then lists and fetches from that
+directory (it skips the `sessionStorage` copy, so a web catalog cannot mask it). Its persona URLs are
+root-relative (`/persona-source/courses/x.json`), so code that resolves a course's files against one
+must resolve it through `document.baseURI` first (`courseCatalog.js#resolveBaseUrl`); a relative path
+is not a valid `new URL` base and throws `Invalid base URL`. The same catalog
+feeds the "Import persona" browser. The model links to one inline with `[label](/persona/<path>)`;
 `MarkdownRenderer` routes that link to `PersonaStartLink`, which fetches the persona JSON and starts
 a new chat through `useImportConversation`. The legacy `[[PERSONA:<path>]]` marker still renders a
 `PersonaCard` below the message. The catalog is metadata only: the full persona JSON is fetched when

@@ -5,6 +5,31 @@ const PERSONA_REPO_BRANCH = "main";
 const CATALOG_TTL_MS = 6 * 60 * 60 * 1000;
 const CATALOG_STORAGE_KEY = "chatai:persona-catalog:v1";
 
+/**
+ * A deployment can serve the persona library from a directory instead of the
+ * GitHub repository. `vite.config.js` copies it into the bundle (and serves it
+ * in development) and supplies the file list, so nothing leaves the deployment.
+ */
+const localPersonaBase = () =>
+  String(import.meta.env.VITE_PERSONA_BASE_PATH || "").trim();
+
+const localPersonaPaths = () => {
+  const raw = import.meta.env.VITE_PERSONA_PATHS;
+  if (!raw) return [];
+  try {
+    const parsed = typeof raw === "string" ? JSON.parse(raw) : raw;
+    return Array.isArray(parsed)
+      ? parsed.filter((entry) => typeof entry === "string" && entry)
+      : [];
+  } catch {
+    return [];
+  }
+};
+
+/** True when the deployment config names a local persona directory. */
+export const isLocalPersonaSource = () => Boolean(localPersonaBase());
+
+
 export const PERSONA_REPO = {
   owner: PERSONA_REPO_OWNER,
   name: PERSONA_REPO_NAME,
@@ -69,6 +94,10 @@ export function getPersonaDownloadUrl(path) {
   }
 
   const encodedPath = segments.map((segment) => encodeURIComponent(segment));
+  const base = localPersonaBase();
+  if (base) {
+    return `${base.replace(/\/+$/, "")}/${encodedPath.join("/")}`;
+  }
   return `https://raw.githubusercontent.com/${PERSONA_REPO_OWNER}/${PERSONA_REPO_NAME}/${PERSONA_REPO_BRANCH}/${encodedPath.join("/")}`;
 }
 
@@ -148,42 +177,50 @@ export async function loadPersona(path) {
 }
 
 export async function loadPersonaCatalog({ force = false } = {}) {
+  const local = isLocalPersonaSource();
   if (!force) {
     if (catalogCache && Date.now() - catalogCache.timestamp < CATALOG_TTL_MS) {
       return catalogCache.personas;
     }
-    const stored = readStoredCatalog();
-    if (stored) {
-      catalogCache = stored;
-      for (const persona of stored.personas) {
-        personaCache.set(persona.path, persona);
+    // The session copy belongs to the web catalog; a local directory is read
+    // from the bundle and must not be replaced by a stale GitHub result.
+    if (!local) {
+      const stored = readStoredCatalog();
+      if (stored) {
+        catalogCache = stored;
+        for (const persona of stored.personas) {
+          personaCache.set(persona.path, persona);
+        }
+        return stored.personas;
       }
-      return stored.personas;
     }
   }
 
   if (catalogPromise) return catalogPromise;
 
   catalogPromise = (async () => {
-    const treeResponse = await fetch(
-      `https://api.github.com/repos/${PERSONA_REPO_OWNER}/${PERSONA_REPO_NAME}/git/trees/${PERSONA_REPO_BRANCH}?recursive=1`,
-      { headers: { Accept: "application/vnd.github+json" } },
-    );
-    if (!treeResponse.ok) {
-      throw new Error(`Failed to load persona catalog: ${treeResponse.status}`);
-    }
+    let paths = local ? localPersonaPaths() : null;
+    if (!paths) {
+      const treeResponse = await fetch(
+        `https://api.github.com/repos/${PERSONA_REPO_OWNER}/${PERSONA_REPO_NAME}/git/trees/${PERSONA_REPO_BRANCH}?recursive=1`,
+        { headers: { Accept: "application/vnd.github+json" } },
+      );
+      if (!treeResponse.ok) {
+        throw new Error(`Failed to load persona catalog: ${treeResponse.status}`);
+      }
 
-    const tree = await treeResponse.json();
-    const paths = (tree?.tree || [])
-      .filter(
-        (item) =>
-          item?.type === "blob" &&
-          /\.json$/i.test(item.path || "") &&
-          !String(item.path).startsWith(".github/") &&
-          !isCourseAssetPath(item.path) &&
-          !isIgnoredPersonaPath(item.path),
-      )
-      .map((item) => item.path);
+      const tree = await treeResponse.json();
+      paths = (tree?.tree || [])
+        .filter(
+          (item) =>
+            item?.type === "blob" &&
+            /\.json$/i.test(item.path || "") &&
+            !String(item.path).startsWith(".github/") &&
+            !isCourseAssetPath(item.path) &&
+            !isIgnoredPersonaPath(item.path),
+        )
+        .map((item) => item.path);
+    }
 
     const personas = await Promise.all(
       paths.map(async (path) => {
@@ -201,7 +238,7 @@ export async function loadPersonaCatalog({ force = false } = {}) {
     for (const persona of personas) {
       personaCache.set(persona.path, persona);
     }
-    storeCatalog(personas);
+    if (!local) storeCatalog(personas);
     return personas;
   })();
 
