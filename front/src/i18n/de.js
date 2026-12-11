@@ -1578,7 +1578,7 @@ export default {
     imprint: "Impressum",
     terms: "Nutzungsbedingungen",
     docs: "Doku",
-    privacy: "Datenschutz (ChatAI)",
+    privacy: "Datenschutz",
     faq: "FAQ",
     contact: "Kontakt",
     about: "Über uns",
