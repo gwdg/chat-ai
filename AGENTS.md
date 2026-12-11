@@ -1197,7 +1197,11 @@ GWDG Tools now contains the document-creation and image-analysis toggles, while 
 moved to the Workspace popover.
 GWDG Tools renders one row per tool in a list (`data-guide="tools-grid"` is the `<ul>`): icon and
 label on the left, an on/off `toggle` on the right, warning triangles kept for web search and MCP.
-The Browser agent is the default and only workflow, so codemode is
+Its header carries the per-chat **Agentic mode** switch (`settings.agentic_mode`, on by default,
+`data-guide="agentic-mode"`): on runs the pi agent, off the plain chat path. Both read the same
+`settings.tools` switches; turning it off sets `enable_tools` so the gateway receives the same
+selection, and the tool list itself does not change with the mode.
+The Browser agent is the default workflow, so codemode is
 always on. When a chat has a workspace link, `runAgent` uses
 `workspace/agentVfs.ts` over that workspace's root and mounts for the file tools.
 `agent/workspaceTools.ts` adds the workspace-scoped tools that the plain file tools cannot cover:
@@ -1582,9 +1586,10 @@ because then no file tool is offered at all.
 The attachment hint is dynamic: unattached it invites attaching, attached it names the workspaces and
 says the chat can use all files there. GWDG Tools no longer renders the call limit.
 
-The Browser agent is the default workflow (`utils/sendMessage.jsx#shouldUseBrowserAgent`). A model
-without tool support (`apis/agentEndpoints.ts#modelSupportsTools`) falls back to the plain chat path
-with no tools, and the prompt shows a warning above the input. `runAgent` also refuses to attach any
+The Browser agent is the default workflow (`utils/sendMessage.jsx#shouldUseBrowserAgent`); a chat
+can switch it off per conversation with Agentic mode (`settings.agentic_mode === false`, missing
+means on). A model without tool support (`apis/agentEndpoints.ts#modelSupportsTools`) also falls
+back to the plain chat path with no tools, and the prompt shows a warning above the input. `runAgent` also refuses to attach any
 tool to such a model, including workspace and connected-agent tools.
 
 pi-ai's `openai-completions` client requires a stream to end with a chunk that carries

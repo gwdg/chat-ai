@@ -79,6 +79,9 @@ export default function ToolsContainer({ localState, setLocalState }) {
   // In agent mode every tool is switched on its own and a missing key counts as on
   // (as in agent/tools.ts); the master switch and the server-side tools do not apply.
   const agentMode = isAgentEnabled();
+  // Agentic mode picks the pi agent (on, the default) or the plain chat path (off). Both use
+  // the same `tools` switches below, so the list does not change with the mode.
+  const agenticMode = settings.agentic_mode !== false;
   const agentWithoutTools = agentMode && !modelSupportsTools(settings?.model);
   const confidential = isDataClassificationConfidential(localState);
   const bulkActionsDisabled =
@@ -180,6 +183,20 @@ export default function ToolsContainer({ localState, setLocalState }) {
     setTools({ [toolKey]: nextValue });
   };
 
+  // The two workflows share the tool switches. The plain path needs the gateway switch, which
+  // the panel no longer shows next to Agentic mode, so turning the agent off sets it.
+  const toggleAgenticMode = (nextValue) => {
+    setLocalState((prev) => ({
+      ...prev,
+      settings: {
+        ...prev.settings,
+        agentic_mode: nextValue,
+        ...(nextValue ? {} : { enable_tools: true }),
+      },
+      flush: true,
+    }));
+  };
+
   // Turning MCP support on without picking a server means "all configured servers", so the
   // picker shows every server ticked. An explicit selection, or a chat that still carries
   // legacy per-chat server entries, keeps what it has.
@@ -212,7 +229,7 @@ export default function ToolsContainer({ localState, setLocalState }) {
           ...next,
           settings: {
             ...next.settings,
-            ...(agentMode ? {} : { enable_tools: true }),
+            ...(agentMode && agenticMode ? {} : { enable_tools: true }),
             tools: { ...next.settings?.tools, ...patch },
           },
           flush: true,
@@ -358,11 +375,36 @@ export default function ToolsContainer({ localState, setLocalState }) {
         </div>
 
         {agentMode ? (
-          agentWithoutTools && (
-            <span className="text-sm font-medium text-gray-600 dark:text-gray-300 select-none">
-              {t("settings.tools_agent_external")}
-            </span>
-          )
+          <div className="flex items-center gap-3 select-none">
+            <button
+              type="button"
+              role="switch"
+              aria-checked={agenticMode}
+              aria-label={t("settings.label_agentic_mode")}
+              title={t("settings.agentic_mode_hint")}
+              data-guide="agentic-mode"
+              onClick={() => toggleAgenticMode(!agenticMode)}
+              className="inline-flex shrink-0 cursor-pointer"
+            >
+              <input
+                type="checkbox"
+                readOnly
+                checked={agenticMode}
+                className="toggle toggle-sm toggle-success pointer-events-none"
+                tabIndex={-1}
+                aria-hidden="true"
+              />
+            </button>
+            {agenticMode ? (
+              <span className="text-sm font-medium text-success">
+                {t("settings.agentic_mode_on")}
+              </span>
+            ) : (
+              <span className="text-sm font-medium text-base-content/70">
+                {t("settings.agentic_mode_off")}
+              </span>
+            )}
+          </div>
         ) : (
         <div className="flex items-center gap-3 select-none">
           <button
@@ -404,6 +446,11 @@ export default function ToolsContainer({ localState, setLocalState }) {
             </span>
           )}
         </div>
+        )}
+        {agentMode && agentWithoutTools && (
+          <span className="text-sm font-medium text-gray-600 dark:text-gray-300 select-none">
+            {t("settings.tools_agent_external")}
+          </span>
         )}
         {!detailKey && (
           <div className="ml-auto flex items-center gap-1">

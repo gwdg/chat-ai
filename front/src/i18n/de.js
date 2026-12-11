@@ -817,7 +817,7 @@ export default {
       title: "GWDG Tools verwenden",
       step1: "Öffnen Sie GWDG Tools im Eingabefeld.",
       step2:
-        "Jedes Werkzeug ist eine eigene Zeile mit eigenem Schalter. Wählen Sie das passende; Installationen mit einem Hauptschalter zeigen ihn über der Liste.",
+        "Jedes Werkzeug ist eine eigene Zeile mit eigenem Schalter. Wählen Sie das passende; der Browser-Agent zeigt seinen Agentenmodus-Schalter über der Liste, eine Installation ohne ihn zeigt dort einen Hauptschalter.",
     },
     search_chats: {
       title: "Chats durchsuchen",
@@ -1321,6 +1321,11 @@ export default {
     },
     tools_enabled: "Werkzeuge sind aktiviert",
     tools_disabled: "Werkzeuge sind deaktiviert",
+    label_agentic_mode: "Agentenmodus",
+    agentic_mode_on: "Agentenmodus ist an",
+    agentic_mode_off: "Agentenmodus ist aus",
+    agentic_mode_hint:
+      "Führt den Pi-Agenten aus. Ist er aus, laufen dieselben Werkzeuge über den normalen Chat.",
     web_search_enabled: "Websuche ist erlaubt",
     web_search_disabled: "Websuche ist deaktiviert",
     close_panel: "Einstellungen schließen",

@@ -805,7 +805,7 @@ export default {
       title: "Use GWDG Tools",
       step1: "Open GWDG Tools in the prompt box.",
       step2:
-        "Every tool is a row with its own switch. Choose the one you need; a deployment with a master switch shows it above the list.",
+        "Every tool is a row with its own switch. Choose the one you need; the browser agent shows its Agentic mode switch above the list, a deployment without one shows a master switch there.",
     },
     search_chats: {
       title: "Search chats",
@@ -1305,6 +1305,11 @@ export default {
     },
     tools_enabled: "Tools are enabled",
     tools_disabled: "Tools are disabled",
+    label_agentic_mode: "Agentic mode",
+    agentic_mode_on: "Agentic mode is on",
+    agentic_mode_off: "Agentic mode is off",
+    agentic_mode_hint:
+      "Runs the pi agent. When off, the same tools run through the plain chat path.",
     web_search_enabled: "Web search is enabled",
     web_search_disabled: "Web search is disabled",
     close_panel: "Close Settings",

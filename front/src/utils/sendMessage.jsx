@@ -22,11 +22,14 @@ import { BINARY_DOCUMENT_TYPES, modelSupportsFileType } from "./modelCapabilitie
 import { isExternalModel } from "./modelExternality";
 
 /**
- * The Browser agent is the default workflow. A model without tool support cannot run it, so that
- * chat uses the plain chat path instead and never gets a tool.
+ * The Browser agent is the default workflow. A chat can turn it off per conversation
+ * (`settings.agentic_mode`), and a model without tool support cannot run it at all, so both
+ * fall back to the plain chat path. The same `settings.tools` switches drive either path.
  */
-export const shouldUseBrowserAgent = (model) =>
-  isAgentEnabled() && modelSupportsTools(model);
+export const shouldUseBrowserAgent = (model, settings) =>
+  isAgentEnabled() &&
+  settings?.agentic_mode !== false &&
+  modelSupportsTools(model);
 
 // Text to be appended to system prompt for memories
 const memoryExplanation = "The following list of memories was gathered by the system from previous conversations and may be irrelevant now. You may refer to relevant items only if justified to provide a more personalized and contextual response. Do not make any assumptions based on memories, instead focus on the user messages and requests:"
@@ -353,17 +356,26 @@ const sendMessage = async ({
     // tool gateway cannot route every model it points at. This is a routing limit, not a
     // capability claim; the agent path decides tools from modelSupportsTools alone.
     const externalModel = isExternalModel(localState.settings.model);
+    const agenticModeOff =
+      isAgentEnabled() && localState.settings?.agentic_mode === false;
     // A model without tool support never gets a tool. It uses the plain chat workflow instead of
     // the Browser agent, which needs tools to act on files.
-    const useBrowserAgent = shouldUseBrowserAgent(localState.settings.model);
+    const useBrowserAgent = shouldUseBrowserAgent(
+      localState.settings.model,
+      localState.settings,
+    );
     const modelSupports = modelSupportsTools(localState.settings.model);
+    // Both workflows offer the same tools. Turning Agentic mode off routes the turn through the
+    // gateway, so the panel's tool switches must still take effect even when the deployment does
+    // not list the tools module separately (the agent module renders the same panel).
+    const toolsAvailable = toolsModule || agenticModeOff;
     // Named separately from the `isToolsEnabled()` module gate above: a local
     // binding with that name would shadow the import and throw a TDZ error.
     const toolsActive =
       modelSupports &&
-      toolsModule &&
+      toolsAvailable &&
       !externalModel &&
-      localState.settings?.enable_tools;
+      (localState.settings?.enable_tools || agenticModeOff);
     const isArcanaSupported =
       arcanasModule && toolsActive && !!localState.settings.tools.arcana;
     // A collection this chat reads through Arcana Tools must not also go to the
@@ -408,6 +420,9 @@ const sendMessage = async ({
           blockedToolTypes.add("fetch_url");
         }
         if (!isBrandExternalAllowed("mcp")) blockedToolTypes.add("mcp");
+        // The gateway only reads `tools` when `enable_tools` is set. Agentic mode off does not
+        // depend on the old master switch (the panel no longer renders it), so set it here.
+        conversationForAPI.settings.enable_tools = true;
         conversationForAPI.settings.tools = Object.entries(localState.settings.tools)
                   .filter(
                     ([toolKey, enabled]) =>

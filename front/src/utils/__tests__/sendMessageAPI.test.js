@@ -122,6 +122,29 @@ describe("Browser agent routing", () => {
       vi.unstubAllEnvs();
     }
   });
+
+  it("turns the agent off for a chat that switched Agentic mode off", () => {
+    vi.stubEnv("VITE_MODULE_AGENT", "true");
+    try {
+      expect(
+        shouldUseBrowserAgent(
+          { id: "some-tool-model" },
+          { agentic_mode: false },
+        ),
+      ).toBe(false);
+      expect(
+        shouldUseBrowserAgent({ id: "some-tool-model" }, {}),
+      ).toBe(true);
+      expect(
+        shouldUseBrowserAgent(
+          { id: "some-tool-model" },
+          { agentic_mode: true },
+        ),
+      ).toBe(true);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
 });
 
 describe("buildConversationForAPI", () => {

@@ -29,6 +29,10 @@ describe("conversation defaults", () => {
     expect(getDefaultSettings().tools.browser_storage).toBe(true);
   });
 
+  it("turns Agentic mode on by default", () => {
+    expect(getDefaultSettings().agentic_mode).toBe(true);
+  });
+
   it("keeps Arcana Tools off by default", () => {
     expect(getDefaultSettings().tools.arcana_tools).toBe(false);
   });
