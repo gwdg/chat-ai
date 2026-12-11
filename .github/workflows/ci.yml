@@ -45,20 +45,4 @@ jobs:
       - name: Install Chromium
         run: cd e2e && npx playwright install --with-deps chromium
       - name: Performance budgets
-        run: |
-          cd front
-          CONFIG_LOCATION=../e2e/fixtures/front.e2e.json npm run dev -- --port 8097 --strictPort > /tmp/front-perf.log 2>&1 &
-          server_pid=$!
-          trap 'kill "$server_pid" 2>/dev/null || true' EXIT
-          for attempt in $(seq 1 60); do
-            if curl -fsS http://127.0.0.1:8097 >/dev/null; then
-              break
-            fi
-            if [ "$attempt" -eq 60 ]; then
-              cat /tmp/front-perf.log
-              exit 1
-            fi
-            sleep 1
-          done
-          cd ../e2e
-          E2E_APP_URL=http://127.0.0.1:8097 npm run test:perf
+        run: cd e2e && npm run test:perf
