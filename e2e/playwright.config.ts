@@ -10,8 +10,9 @@ import { SAIA_FS_TARGET } from "./src/saiaFsTarget";
  *
  * Unlike the VLM scenarios in `scenarios/`, these tests drive the app with explicit
  * selectors and mocked upstream APIs, so they need no model, no API key and no
- * judgement. Every run starts a dedicated Vite dev server on port 8090 unless
- * `E2E_APP_URL` points at an already running instance.
+ * judgement. A normal run starts a dedicated Vite dev server on port 8090;
+ * `E2E_PERF=1` instead builds and serves the production preview on port 8097.
+ * `E2E_APP_URL` points either mode at an already running instance.
  */
 const PERF_MODE = process.env.E2E_PERF === "1";
 const PERF_APP_URL = process.env.E2E_PERF_APP_URL ?? "http://127.0.0.1:8097";

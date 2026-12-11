@@ -10,11 +10,11 @@ declare global {
 }
 
 /**
- * Responsiveness budgets for the real browser.
+ * Responsiveness budgets for the production preview.
  *
- * These are deliberately loose enough for a developer Vite server and CI, but
- * they catch a page that blocks the main thread or a click that takes seconds.
- * Override any budget with the matching PERF_* environment variable.
+ * `npm run test:perf` builds and serves the production bundle, so the budgets
+ * describe shipped work rather than Vite dev-server transform time. Override
+ * any budget with the matching PERF_* environment variable.
  */
 const LOAD_BUDGET_MS = Number(process.env.PERF_LOAD_BUDGET_MS ?? 2_000);
 const INTERACTION_BUDGET_MS = Number(
