@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { getBrandProfile, setCurrentBrand } from "../../config/brands";
 import {
   getDefaultChatAIModel,
@@ -31,6 +31,20 @@ describe("conversation defaults", () => {
 
   it("turns Agentic mode off by default", () => {
     expect(getDefaultSettings().agentic_mode).toBe(false);
+  });
+
+  it("takes Agentic mode and data classification from the deployment", () => {
+    vi.stubEnv(
+      "VITE_DEFAULT_SETTINGS",
+      JSON.stringify({ agentic_mode: true, data_classification: "confidential" }),
+    );
+    try {
+      const settings = getDefaultSettings();
+      expect(settings.agentic_mode).toBe(true);
+      expect(settings.data_classification).toBe("confidential");
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 
   it("keeps Arcana Tools off by default", () => {
