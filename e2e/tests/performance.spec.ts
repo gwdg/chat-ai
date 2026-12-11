@@ -6,6 +6,8 @@ import { dismissWelcome, mockApi } from "./fixtures";
 declare global {
   interface Window {
     __chatAiLongTasks?: number[];
+    __chatAiInputDispatchDurations?: number[];
+    __chatAiInputFrameDurations?: number[];
   }
 }
 
@@ -21,6 +23,12 @@ const INTERACTION_BUDGET_MS = Number(
   process.env.PERF_INTERACTION_BUDGET_MS ?? 1_500,
 );
 const INPUT_BUDGET_MS = Number(process.env.PERF_INPUT_BUDGET_MS ?? 5_000);
+const INPUT_DISPATCH_BUDGET_MS = Number(
+  process.env.PERF_INPUT_DISPATCH_BUDGET_MS ?? 8,
+);
+const INPUT_FRAME_BUDGET_MS = Number(
+  process.env.PERF_INPUT_FRAME_BUDGET_MS ?? 32,
+);
 const LONG_TASK_BUDGET_MS = Number(
   process.env.PERF_LONG_TASK_BUDGET_MS ?? 500,
 );
@@ -94,6 +102,8 @@ test.describe("performance budgets", () => {
     await input.click();
     await page.evaluate(() => {
       window.__chatAiLongTasks = [];
+      window.__chatAiInputDispatchDurations = [];
+      window.__chatAiInputFrameDurations = [];
     });
 
     const start = Date.now();
@@ -108,23 +118,59 @@ test.describe("performance budgets", () => {
       )?.set;
       element.focus();
       for (let index = 0; index < 120; index += 1) {
+        const updateStarted = performance.now();
         setter?.call(element, "x".repeat(index + 1));
         element.dispatchEvent(new Event("input", { bubbles: true }));
+        window.__chatAiInputDispatchDurations?.push(
+          performance.now() - updateStarted,
+        );
         const { promise, resolve } = Promise.withResolvers<void>();
-        requestAnimationFrame(() => resolve());
+        requestAnimationFrame(() => {
+          window.__chatAiInputFrameDurations?.push(
+            performance.now() - updateStarted,
+          );
+          resolve();
+        });
         await promise;
       }
     });
     const inputMs = Date.now() - start;
-    const tasks = await page.evaluate(() => window.__chatAiLongTasks ?? []);
-    const longestTask = Math.max(0, ...tasks);
+    const timings = await page.evaluate(() => ({
+      dispatch: window.__chatAiInputDispatchDurations ?? [],
+      frame: window.__chatAiInputFrameDurations ?? [],
+      longTasks: window.__chatAiLongTasks ?? [],
+    }));
+    const p95 = (values: number[]) => {
+      if (values.length === 0) return 0;
+      const sorted = [...values].sort((left, right) => left - right);
+      return sorted[Math.ceil(sorted.length * 0.95) - 1];
+    };
+    const dispatchP95 = p95(timings.dispatch);
+    const dispatchMax = Math.max(0, ...timings.dispatch);
+    const frameP95 = p95(timings.frame);
+    const frameMax = Math.max(0, ...timings.frame);
+    const longestTask = Math.max(0, ...timings.longTasks);
 
     test.info().annotations.push(
       { type: "perf", description: `input=${inputMs}ms` },
+      {
+        type: "perf",
+        description: `dispatch-p95=${dispatchP95.toFixed(1)}ms`,
+      },
+      {
+        type: "perf",
+        description: `dispatch-max=${dispatchMax.toFixed(1)}ms`,
+      },
+      { type: "perf", description: `frame-p95=${frameP95.toFixed(1)}ms` },
+      { type: "perf", description: `frame-max=${frameMax.toFixed(1)}ms` },
       { type: "perf", description: `longest-task=${longestTask.toFixed(0)}ms` },
     );
 
     expect(inputMs).toBeLessThan(INPUT_BUDGET_MS);
+    expect(dispatchP95).toBeLessThan(INPUT_DISPATCH_BUDGET_MS);
+    expect(dispatchMax).toBeLessThan(INPUT_DISPATCH_BUDGET_MS);
+    expect(frameP95).toBeLessThan(INPUT_FRAME_BUDGET_MS);
+    expect(frameMax).toBeLessThan(INPUT_FRAME_BUDGET_MS);
     expect(longestTask).toBeLessThan(LONG_TASK_BUDGET_MS);
   });
 });
