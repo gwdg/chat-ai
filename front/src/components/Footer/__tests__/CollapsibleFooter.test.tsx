@@ -19,6 +19,10 @@ vi.mock("../../../modals/ModalContext", () => ({
   useModal: () => ({ openModal }),
 }));
 
+vi.mock("../../../hooks/useInstallPrompt", () => ({
+  default: () => ({ canInstall: true, promptInstall: vi.fn() }),
+}));
+
 import CollapsibleFooter from "../CollapsibleFooter";
 
 const store = configureStore({
@@ -51,6 +55,19 @@ describe("CollapsibleFooter", () => {
     );
     expect(linkFor("Imprint")).toHaveAttribute("href", "https://gwdg.de/imprint/");
     expect(screen.getByText("ISO 27001 Certified")).toBeInTheDocument();
+  });
+
+  it("puts the install button before the theme toggle", () => {
+    currentBrand.current = getBrandProfile("chat-ai");
+    renderFooter();
+
+    const install = document.querySelector("[data-guide='pwa-install']");
+    const theme = document.querySelector("[data-guide='theme-toggle']");
+    expect(install).not.toBeNull();
+    expect(theme).not.toBeNull();
+    expect(
+      install.compareDocumentPosition(theme) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
   });
 
   it("uses a brand's own link and drops the GWDG ISO claim", () => {
