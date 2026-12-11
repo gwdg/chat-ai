@@ -174,7 +174,6 @@ export default function AgentList({
   const workspaceLinks = useWorkspaceAgentLinks();
   const sessionLinks = useWorkspaceAgentSessionLinks();
   const workspaces = useWorkspaceList();
-  const seededRef = useRef<Set<string>>(new Set());
   const collapsedTopicIds = useSelector(selectCollapsedTopics) ?? [];
   const expandedAgentIds = useSelector(selectExpandedAgents) ?? [];
   const collapsed = collapsedTopicIds.includes("__agents__");
@@ -265,9 +264,8 @@ export default function AgentList({
     if (variant === "pinned") return;
     for (const agent of agents) {
       for (const workspaceId of agentWorkspaceIds(workspaceLinks, agent.id)) {
-        const key = `${workspaceId}:${agent.id}`;
-        if (seededRef.current.has(key)) continue;
-        seededRef.current.add(key);
+        // The database marks each link seeded, so repeating this is cheap and
+        // lets a detached-then-reattached agent get its active session back.
         void seedWorkspaceAgentSessions(workspaceId, [agent]);
       }
     }

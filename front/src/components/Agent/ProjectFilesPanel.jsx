@@ -116,6 +116,7 @@ export default function ProjectFilesPanel({ agent }) {
 
   const loadMore = async () => {
     if (!paged || !nextCursor || loadingMore) return;
+    const seq = loadSeq.current;
     setLoadingMore(true);
     try {
       const body = await listProjectFiles(project, path, {
@@ -123,9 +124,11 @@ export default function ProjectFilesPanel({ agent }) {
         limit: 200,
         cursor: nextCursor,
       });
+      if (seq !== loadSeq.current) return;
       setEntries((current) => [...current, ...(body?.entries ?? [])]);
       setNextCursor(body?.next ?? "");
     } catch (reason) {
+      if (seq !== loadSeq.current) return;
       setError(reason instanceof Error ? reason.message : String(reason));
     } finally {
       setLoadingMore(false);
@@ -160,7 +163,7 @@ export default function ProjectFilesPanel({ agent }) {
       link.href = url;
       link.download = entry.name;
       link.click();
-      URL.revokeObjectURL(url);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
     } catch (reason) {
       if (reason?.body?.code === "too_large") {
         await showTransfer(entry);

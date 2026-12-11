@@ -74,6 +74,9 @@ export default function AddAgentModal({
   );
   const connectionMode = directAllowed ? mode : "service";
   const serviceMode = connectionMode === "service";
+  // A service agent's workspace is fixed when the service starts it; this
+  // dialog only edits the local row, so changing it here would lie.
+  const serviceAgentLocked = Boolean(editing && agent?.serviceAgentId);
   const [serverUrl, setServerUrl] = useState(
     agent?.serverUrl ?? defaults.serverUrl,
   );
@@ -153,8 +156,10 @@ export default function AddAgentModal({
   }, [isOpen, serviceMode, access]);
 
   useEffect(() => {
-    setWorkspaceRoot(agent?.workspaceRoot ?? "");
-  }, [projectId, agent?.workspaceRoot]);
+    setWorkspaceRoot(
+      projectId && agent?.projectId === projectId ? agent.workspaceRoot ?? "" : "",
+    );
+  }, [projectId, agent?.projectId, agent?.workspaceRoot]);
 
   useEffect(() => {
     if (!isOpen || !serviceMode || !projectId) return;
@@ -224,8 +229,10 @@ export default function AddAgentModal({
         }
         next = {
           ...next,
-          projectId: project.id,
-          workspaceRoot,
+          projectId: serviceAgentLocked ? agent.projectId : project.id,
+          workspaceRoot: serviceAgentLocked
+            ? agent.workspaceRoot ?? ""
+            : workspaceRoot,
           serviceAgentId,
           apiVersion,
           serviceManaged: true,
@@ -358,7 +365,7 @@ export default function AddAgentModal({
                 <select
                   value={projectId}
                   onChange={(event) => setProjectId(event.target.value)}
-                  disabled={serviceLocked || projectsLoading}
+                  disabled={serviceLocked || projectsLoading || serviceAgentLocked}
                   className="select select-bordered w-full"
                 >
                   {projectsLoading ? (
@@ -379,7 +386,10 @@ export default function AddAgentModal({
                 </p>
               )}
             </div>
-            <div className="flex flex-col gap-1">
+            <fieldset
+              disabled={serviceAgentLocked}
+              className="flex flex-col gap-1"
+            >
               <span className="text-xs font-medium text-base-content/70">
                 {t("agents.workspace_folder")}
               </span>
@@ -489,7 +499,7 @@ export default function AddAgentModal({
                   {t("agents.workspace_overlap", { name: overlap.name })}
                 </div>
               ) : null}
-            </div>
+            </fieldset>
             {access === AGENT_SERVICE_DENIED ? (
               <div role="alert" className="alert alert-warning text-xs">
                 <FontAwesomeIcon icon={faCircleInfo} className="text-base shrink-0" />

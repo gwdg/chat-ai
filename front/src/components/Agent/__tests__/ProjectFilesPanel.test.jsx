@@ -65,6 +65,44 @@ describe("ProjectFilesPanel", () => {
     expect(mocks.list).toHaveBeenCalledTimes(1);
   });
 
+  it("does not append a stale page after opening another folder", async () => {
+    let resolveStale;
+    const stale = new Promise((resolve) => {
+      resolveStale = resolve;
+    });
+    mocks.list.mockImplementation(async (_project, path, options) => {
+      if (path === "") {
+        if (options.limit === 201) {
+          return { entries: [{ name: "Folder", type: "dir" }], next: "cursor-1" };
+        }
+        if (options.cursor === "cursor-1") return stale;
+        return { entries: [{ name: "Folder", type: "dir" }], next: "cursor-1" };
+      }
+      return { entries: [{ name: "Fresh file", type: "file", size: 1 }] };
+    });
+
+    const { container } = render(
+      <ProjectFilesPanel agent={{ id: "a1", projectId: "project-1", workspaceRoot: "" }} />,
+    );
+    expect(await screen.findByRole("button", { name: "Folder" })).toBeInTheDocument();
+
+    const scroller = container.querySelector(".min-h-0.flex-1.overflow-auto");
+    fireEvent.scroll(scroller);
+    await waitFor(() =>
+      expect(mocks.list).toHaveBeenCalledWith("project-1", "", {
+        hidden: true,
+        limit: 200,
+        cursor: "cursor-1",
+      }),
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Folder" }));
+    expect(await screen.findByText("Fresh file")).toBeInTheDocument();
+    resolveStale({ entries: [{ name: "Stale file", type: "file", size: 1 }] });
+
+    await waitFor(() => expect(screen.queryByText("Stale file")).toBeNull());
+  });
+
   it("shows transfer commands when a file is too large", async () => {
     mocks.raw.mockRejectedValue({ body: { code: "too_large" } });
     mocks.transfer.mockResolvedValue({ rsync: "rsync-file", scp: "scp-file" });

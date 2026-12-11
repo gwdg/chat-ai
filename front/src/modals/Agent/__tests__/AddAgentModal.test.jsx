@@ -640,6 +640,38 @@ describe("AddAgentModal", () => {
     expect(onCreate.mock.calls[0][0].serviceAgentId).toBe("svc-new");
   });
 
+  it("keeps an existing service agent's project and workspace read-only", async () => {
+    const agent = {
+      id: "agent-service",
+      name: "Service agent",
+      projectId: "hpc-project-1",
+      workspaceRoot: "data",
+      serviceAgentId: "svc-old",
+      serviceManaged: true,
+      local: true,
+      serverUrl: "/agents/svc-old/opencode",
+      username: "opencode",
+      password: "",
+      passwordSource: "service",
+      sessionId: "session-1",
+    };
+    render(
+      <AddAgentModal isOpen onClose={vi.fn()} onCreate={vi.fn()} agent={agent} />,
+    );
+
+    expect(screen.getByLabelText("HPC project")).toBeDisabled();
+    expect(screen.getByRole("button", { name: "New folder" })).toBeDisabled();
+
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(storeMocks.update).toHaveBeenCalled());
+    expect(storeMocks.update.mock.calls[0][1]).toEqual(
+      expect.objectContaining({
+        projectId: "hpc-project-1",
+        workspaceRoot: "data",
+      }),
+    );
+  });
+
   it("switches a service agent to an external server and drops the service id", async () => {
     const agent = {
       id: "agent-service",
