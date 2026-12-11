@@ -22,13 +22,13 @@ import { BINARY_DOCUMENT_TYPES, modelSupportsFileType } from "./modelCapabilitie
 import { isExternalModel } from "./modelExternality";
 
 /**
- * The Browser agent is the default workflow. A chat can turn it off per conversation
- * (`settings.agentic_mode`), and a model without tool support cannot run it at all, so both
- * fall back to the plain chat path. The same `settings.tools` switches drive either path.
+ * The plain chat path is the default workflow. A chat can turn the Browser agent on per
+ * conversation (`settings.agentic_mode === true`), and a model without tool support cannot run
+ * it, so both fall back to the plain chat path. The same `settings.tools` switches drive either.
  */
 export const shouldUseBrowserAgent = (model, settings) =>
   isAgentEnabled() &&
-  settings?.agentic_mode !== false &&
+  settings?.agentic_mode === true &&
   modelSupportsTools(model);
 
 // Text to be appended to system prompt for memories
@@ -357,7 +357,7 @@ const sendMessage = async ({
     // capability claim; the agent path decides tools from modelSupportsTools alone.
     const externalModel = isExternalModel(localState.settings.model);
     const agenticModeOff =
-      isAgentEnabled() && localState.settings?.agentic_mode === false;
+      isAgentEnabled() && localState.settings?.agentic_mode !== true;
     // A model without tool support never gets a tool. It uses the plain chat workflow instead of
     // the Browser agent, which needs tools to act on files.
     const useBrowserAgent = shouldUseBrowserAgent(
@@ -383,9 +383,9 @@ const sendMessage = async ({
     const legacyArcanaRef = parseArcanaShareRef(localState.settings?.arcana?.id);
     const legacyArcanaCovered =
       legacyArcanaRef !== null &&
-      arcanaSharesFromSettings(localState.settings, {
-        includeLegacy: false,
-      }).some((share) => share.collection === legacyArcanaRef.collection);
+      arcanaSharesFromSettings(localState.settings).some(
+        (share) => share.collection === legacyArcanaRef.collection,
+      );
   
     let finalConversationForState; // For local state updates
     let conversationForAPI = await buildConversationForAPI(localState, {

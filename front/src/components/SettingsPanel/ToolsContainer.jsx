@@ -79,9 +79,9 @@ export default function ToolsContainer({ localState, setLocalState }) {
   // In agent mode every tool is switched on its own and a missing key counts as on
   // (as in agent/tools.ts); the master switch and the server-side tools do not apply.
   const agentMode = isAgentEnabled();
-  // Agentic mode picks the pi agent (on, the default) or the plain chat path (off). Both use
+  // Agentic mode picks the pi agent (on) or the plain chat path (off, the default). Both use
   // the same `tools` switches below, so the list does not change with the mode.
-  const agenticMode = settings.agentic_mode !== false;
+  const agenticMode = settings.agentic_mode === true;
   const agentWithoutTools = agentMode && !modelSupportsTools(settings?.model);
   const confidential = isDataClassificationConfidential(localState);
   const bulkActionsDisabled =

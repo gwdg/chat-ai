@@ -335,7 +335,7 @@ export function buildConversationSettingsSummary(
     ...(isFeatureEnabled("memories")
       ? [`memory mode override ${memoryOverride}`]
       : []),
-    `agentic mode ${settings.agentic_mode === false ? "off" : "on"}`,
+    `agentic mode ${settings.agentic_mode === true ? "on" : "off"}`,
     `tools ${settings.enable_tools ? "enabled" : "disabled"}${
       settings.enable_tools && enabledTools.length
         ? ` (${enabledTools.join(", ")})`

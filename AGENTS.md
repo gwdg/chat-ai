@@ -758,7 +758,10 @@ in `user_settings.mcp_servers`; the Meta chat reads the entry ids from `get_user
 it globally, while the panel inside a workspace chat (`ChatAgentSidebar`) passes a `scope` of that
 chat's workspace ids, so `getWhatsNew` only reports the workspace's chats, agents and the sessions
 attached to them (subagents of an attached session are kept; an active session outside the scope is
-not named). That panel shows only the report: connected agents and their sessions are listed in the
+not named). A chat without a workspace still gets this right-hand rail: `ChatAgentSidebar` renders
+`WorkspaceRightPanel` with a `conversationId`, whose Files tab is `WorkspaceStorageTree` over that
+chat's own OPFS tree (`ConversationStorageProvider`), and the rail starts collapsed with a
+per-conversation key (`chatai.chat.files-collapsed:<id>`). That panel shows only the report: connected agents and their sessions are listed in the
 sidebar, not repeated below the report. The same panel carries three more tabs besides the report —
 **Workspace** (`files_tab`, a read-only `WorkspaceFilesPanel` tree of the workspace root, chat
 folders labelled by chat title) and **Sessions** (`sessions_tab`, a `WorkspaceSessionsPanel` list of
@@ -1197,7 +1200,7 @@ GWDG Tools now contains the document-creation and image-analysis toggles, while 
 moved to the Workspace popover.
 GWDG Tools renders one row per tool in a list (`data-guide="tools-grid"` is the `<ul>`): icon and
 label on the left, an on/off `toggle` on the right, warning triangles kept for web search and MCP.
-Its header carries the per-chat **Agentic mode** switch (`settings.agentic_mode`, on by default,
+Its header carries the per-chat **Agentic mode** switch (`settings.agentic_mode`, off by default,
 `data-guide="agentic-mode"`): on runs the pi agent, off the plain chat path. Both read the same
 `settings.tools` switches; turning it off sets `enable_tools` so the gateway receives the same
 selection, and the tool list itself does not change with the mode.
@@ -1586,10 +1589,11 @@ because then no file tool is offered at all.
 The attachment hint is dynamic: unattached it invites attaching, attached it names the workspaces and
 says the chat can use all files there. GWDG Tools no longer renders the call limit.
 
-The Browser agent is the default workflow (`utils/sendMessage.jsx#shouldUseBrowserAgent`); a chat
-can switch it off per conversation with Agentic mode (`settings.agentic_mode === false`, missing
-means on). A model without tool support (`apis/agentEndpoints.ts#modelSupportsTools`) also falls
-back to the plain chat path with no tools, and the prompt shows a warning above the input. `runAgent` also refuses to attach any
+The plain chat path is the default workflow; a chat can switch the Browser agent on per
+conversation with Agentic mode (`settings.agentic_mode === true`, missing means off,
+`utils/sendMessage.jsx#shouldUseBrowserAgent`). A model without tool support
+(`apis/agentEndpoints.ts#modelSupportsTools`) also falls back to the plain chat path with no tools,
+and the prompt shows a warning above the input. `runAgent` also refuses to attach any
 tool to such a model, including workspace and connected-agent tools.
 
 pi-ai's `openai-completions` client requires a stream to end with a chunk that carries
@@ -3101,8 +3105,11 @@ unindexed, need no Dexie version bump, and travel in the full export.
 **A chat owns a list, not one collection.** `settings.arcana_shares` is an array of
 `{collection, name, owner, description?}` written by the user in GWDG Tools → **Arcana Tools**;
 `settings.arcana_share` (the single object an older link writes) is still accepted.
-`arcanaSharesFromSettings(settings)` is the one reader: it merges both, deduplicates by reference
-(`owner/name`), keeps the first entry's name and fills a missing `description` from the second.
+`arcanaSharesFromSettings(settings)` is the one reader: it merges those two link/list bindings,
+deduplicates by reference (`owner/name`), keeps the first entry's name and fills a missing
+`description` from the second. The old single `settings.arcana.id` is deliberately **not** one of
+them: it belongs to the server-side gateway, and turning it into app-side read tools made
+`search_arcana` fail against collections the gateway owns.
 `arcanaShareFromSettings` is just its first element. What a collection is for belongs to the
 **collection**: the saia-rag service stores it (a singleton `collection_info` row, schema v12, read
 with `Repository.get_description()` and written by `set_description()`, which collapses whitespace

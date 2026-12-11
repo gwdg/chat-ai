@@ -449,14 +449,14 @@ describe("ToolsContainer Arcana Tools", () => {
 });
 
 describe("ToolsContainer Agentic mode", () => {
-  it("is on by default and turns the agent off without changing the tool list", () => {
+  it("is off by default and turns the agent on without changing the tool list", () => {
     agentMocks.agent = true;
     const localState = stateWith({ image_generation: true });
     const setLocalState = vi.fn((updater) => updater(localState));
     render(<ToolsContainer localState={localState} setLocalState={setLocalState} />);
 
     const toggle = screen.getByRole("switch", { name: /agentic mode/i });
-    expect(toggle).toHaveAttribute("aria-checked", "true");
+    expect(toggle).toHaveAttribute("aria-checked", "false");
     const rowsBefore = document.querySelectorAll(
       '[data-guide="tools-grid"] > li',
     ).length;
@@ -464,20 +464,18 @@ describe("ToolsContainer Agentic mode", () => {
     fireEvent.click(toggle);
 
     const next = setLocalState.mock.results[0].value;
-    expect(next.settings.agentic_mode).toBe(false);
-    // The plain chat path reads the gateway switch, which the panel no longer shows.
-    expect(next.settings.enable_tools).toBe(true);
+    expect(next.settings.agentic_mode).toBe(true);
     expect(
       document.querySelectorAll('[data-guide="tools-grid"] > li').length,
     ).toBe(rowsBefore);
   });
 
-  it("turns Agentic mode back on while keeping the tool switches", () => {
+  it("turns Agentic mode off and keeps the same tools on the plain chat path", () => {
     agentMocks.agent = true;
     const localState = {
       settings: {
-        enable_tools: true,
-        agentic_mode: false,
+        enable_tools: false,
+        agentic_mode: true,
         model: { id: "test-model", name: "Test Model" },
         tools: { image_generation: true },
       },
@@ -488,7 +486,9 @@ describe("ToolsContainer Agentic mode", () => {
     fireEvent.click(screen.getByRole("switch", { name: /agentic mode/i }));
 
     const next = setLocalState.mock.results[0].value;
-    expect(next.settings.agentic_mode).toBe(true);
+    expect(next.settings.agentic_mode).toBe(false);
+    // The plain chat path reads the gateway switch, which the panel no longer shows.
+    expect(next.settings.enable_tools).toBe(true);
     expect(next.settings.tools.image_generation).toBe(true);
   });
 });

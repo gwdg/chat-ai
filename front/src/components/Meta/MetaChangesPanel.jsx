@@ -36,9 +36,9 @@ const readWidth = () => {
   }
 };
 
-const readStoredCollapsed = () => {
+const readStoredCollapsed = (key = COLLAPSED_KEY) => {
   try {
-    const stored = localStorage.getItem(COLLAPSED_KEY);
+    const stored = localStorage.getItem(key);
     if (stored === "true") return true;
     if (stored === "false") return false;
     return null;
@@ -47,9 +47,10 @@ const readStoredCollapsed = () => {
   }
 };
 
-const readCollapsed = () => {
-  const stored = readStoredCollapsed();
+const readCollapsed = (key = COLLAPSED_KEY, defaultCollapsed) => {
+  const stored = readStoredCollapsed(key);
   if (stored !== null) return stored;
+  if (typeof defaultCollapsed === "boolean") return defaultCollapsed;
   return window.innerWidth < 1280;
 };
 
@@ -90,13 +91,17 @@ export default function MetaChangesPanel({
   onActiveTabChange,
   revealSignal = 0,
   expandSignal = 0,
+  collapsedStorageKey = COLLAPSED_KEY,
+  defaultCollapsed,
 }) {
   const { t, i18n } = useTranslation();
   const [state, setState] = useState(() => readStored(scopeKey));
   // A caller that arrives with an expand signal (a click that opened a workspace or
   // one of its chats) starts unfolded, without waiting a frame in the rail.
   const [collapsed, setCollapsed] = useState(() =>
-    expandSignal > 0 ? false : readCollapsed(),
+    expandSignal > 0
+      ? false
+      : readCollapsed(collapsedStorageKey, defaultCollapsed),
   );
   const [width, setWidth] = useState(readWidth);
   const [innerTab, setInnerTab] = useState("changes");
@@ -118,6 +123,18 @@ export default function MetaChangesPanel({
     setState(readStored(scopeKey));
   }, [scopeKey]);
 
+  // A per-chat rail keeps its own fold state; switching conversations must not
+  // inherit the previous one's choice.
+  useEffect(() => {
+    if (expandSignal > 0) return;
+    setCollapsed(
+      readCollapsed(collapsedStorageKey, defaultCollapsed),
+    );
+    // `expandSignal` is deliberately not a dependency: a new arrival unfolds
+    // through the effect below, not by re-reading the stored state.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [collapsedStorageKey, defaultCollapsed]);
+
   // Opening a file must show its tab, even when the panel was collapsed for the
   // narrower window — the file is the reason the panel is being looked at.
   useEffect(() => {
@@ -132,8 +149,12 @@ export default function MetaChangesPanel({
     if (typeof window.matchMedia !== "function") return undefined;
     const mediaQuery = window.matchMedia("(max-width: 1279px)");
     const syncCollapsed = () => {
-      if (readStoredCollapsed() !== null) return;
-      setCollapsed(mediaQuery.matches);
+      if (readStoredCollapsed(collapsedStorageKey) !== null) return;
+      setCollapsed(
+        typeof defaultCollapsed === "boolean"
+          ? defaultCollapsed
+          : mediaQuery.matches,
+      );
     };
     mediaQuery.addEventListener?.("change", syncCollapsed);
     window.addEventListener("resize", syncCollapsed);
@@ -141,7 +162,7 @@ export default function MetaChangesPanel({
       mediaQuery.removeEventListener?.("change", syncCollapsed);
       window.removeEventListener("resize", syncCollapsed);
     };
-  }, []);
+  }, [collapsedStorageKey, defaultCollapsed]);
 
   useEffect(() => {
     const reload = (event) => {
@@ -225,7 +246,7 @@ export default function MetaChangesPanel({
     const next = !collapsed;
     setCollapsed(next);
     try {
-      localStorage.setItem(COLLAPSED_KEY, String(next));
+      localStorage.setItem(collapsedStorageKey, String(next));
     } catch {}
   };
 

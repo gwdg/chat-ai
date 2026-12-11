@@ -73,6 +73,7 @@ import {
   createWorkspaceRootProvider,
   emptyStream,
 } from "../../workspace/workspaceRoot";
+import { ConversationStorageProvider } from "../../workspace/providers/conversation";
 import WorkspaceGitButton from "./WorkspaceGitButton";
 
 const errorMessage = (error) =>
@@ -398,6 +399,8 @@ function StorageRow({ node, depth, api }) {
 
 export default function WorkspaceStorageTree({
   workspaceId,
+  // A chat without a workspace browses its own OPFS tree through this same tree.
+  conversationId,
   className = "",
   showTitle = true,
   onPreview,
@@ -406,15 +409,25 @@ export default function WorkspaceStorageTree({
 }) {
   const { t } = useTranslation();
   const { openModal } = useModal();
+  // Workspace hooks take an id, so a chat tree gets their empty results.
   const sources = useWorkspaceSources(workspaceId ?? undefined);
   const mounts = useWorkspaceMounts(workspaceId ?? undefined);
   useWorkspaceChats(workspaceId ?? undefined);
   const conversations = useConversationList() || [];
   const { providers } = useWorkspaceProviders(sources);
-  const rootProvider = useMemo(
-    () => (workspaceId ? createWorkspaceRootProvider(workspaceId) : null),
-    [workspaceId],
-  );
+  // Key session state (open folders, drafts, change events) by the storage this
+  // tree shows: a workspace id, or the conversation id for a chat's own tree.
+  const storageId = workspaceId ?? conversationId;
+  const rootProvider = useMemo(() => {
+    if (workspaceId) return createWorkspaceRootProvider(workspaceId);
+    if (conversationId) {
+      return new ConversationStorageProvider(
+        `chat-storage:${conversationId}`,
+        conversationId,
+      );
+    }
+    return null;
+  }, [workspaceId, conversationId]);
   const uploadInputRef = useRef(null);
 
   const [rootEntries, setRootEntries] = useState(null);
@@ -564,7 +577,7 @@ export default function WorkspaceStorageTree({
     setRootEntries(null);
     setSelection([]);
     anchorKeyRef.current = null;
-  }, [workspaceId]);
+  }, [storageId]);
 
   useEffect(() => {
     void loadRoot();
@@ -573,11 +586,11 @@ export default function WorkspaceStorageTree({
   // The agent's own writes are announced by the workspace VFS: the tree follows
   // them, coalescing a burst of files into one re-list.
   useEffect(() => {
-    if (!workspaceId || typeof window === "undefined") return undefined;
+    if (!storageId || typeof window === "undefined") return undefined;
     let timer = null;
     const onChange = (event) => {
       const changedId = event?.detail?.workspaceId;
-      if (!changedId || changedId !== workspaceId) return;
+      if (!changedId || changedId !== storageId) return;
       markFile(event.detail.path, event.detail.kind);
       if (timer !== null) return;
       timer = window.setTimeout(() => {
@@ -590,7 +603,7 @@ export default function WorkspaceStorageTree({
       window.removeEventListener(WORKSPACE_FILES_CHANGED_EVENT, onChange);
       if (timer !== null) window.clearTimeout(timer);
     };
-  }, [workspaceId, markFile]);
+  }, [storageId, markFile]);
 
   const rootTarget = useCallback(
     () => ({
@@ -691,7 +704,7 @@ export default function WorkspaceStorageTree({
     // builds it lazily may not, so the row's own ids are the fallback.
     const sourceId =
       provider?.sourceId ?? node.entry?.sourceId ?? node.entry?.mount?.sourceId;
-    return editorDraftKey(workspaceId, sourceId, providerPathForNode(node));
+    return editorDraftKey(storageId, sourceId, providerPathForNode(node));
   };
 
   const entryForNode = (node) => ({
@@ -774,7 +787,7 @@ export default function WorkspaceStorageTree({
     entry.kind === "dir" && isWithinPath(target.dir, entry.path);
 
   const canDragNode = (node) => {
-    if (!workspaceId || transferring || !node?.entry) return false;
+    if (!storageId || transferring || !node?.entry) return false;
     if (node.entry.mount) return false;
     // Only an entry of a real provider moves: mounts, `/chats` and the parents of a
     // nested mount belong to no folder that could give them up.
@@ -827,7 +840,7 @@ export default function WorkspaceStorageTree({
     const items = (draggedItems ?? []).filter(
       (item) => item?.provider && item?.entry,
     );
-    if (!workspaceId || !to || items.length === 0) return;
+    if (!storageId || !to || items.length === 0) return;
     // A row dropped on the folder it already lives in has nowhere to go.
     const movable = items.filter(
       (item) => !isNoopDrop(item.provider, item.entry, target),
@@ -898,7 +911,7 @@ export default function WorkspaceStorageTree({
             const targetPath = joinPath(target.dir, item.entry.name);
             try {
               await runTransfer({
-                workspaceId,
+                workspaceId: storageId,
                 from: item.provider,
                 to,
                 entry: item.entry,
@@ -910,7 +923,7 @@ export default function WorkspaceStorageTree({
               movedKeys.add(`${item.provider.sourceId}:${item.entry.path}`);
               // The same change feed the agent's writes use: every open folder
               // re-lists and the moved row is marked as new where it landed.
-              notifyWorkspaceFilesChanged(workspaceId, {
+              notifyWorkspaceFilesChanged(storageId, {
                 path: joinPath(target.displayDir, item.entry.name),
                 kind: "create",
               });
@@ -1325,7 +1338,7 @@ export default function WorkspaceStorageTree({
         setSelection([]);
         anchorKeyRef.current = null;
         // Re-list through the change feed, which also marks the new row.
-        notifyWorkspaceFilesChanged(workspaceId, {
+        notifyWorkspaceFilesChanged(storageId, {
           path: joinPath(folder, name),
           kind: "create",
         });
@@ -1439,7 +1452,7 @@ export default function WorkspaceStorageTree({
                 targetGone = true;
               }
               // Re-list every open folder through the change feed, no mark.
-              notifyWorkspaceFilesChanged(workspaceId, {
+              notifyWorkspaceFilesChanged(storageId, {
                 path: item.displayPath,
                 kind: "remove",
               });
@@ -1565,7 +1578,7 @@ export default function WorkspaceStorageTree({
               });
               // The tree re-lists and marks the row from this, and every other view
               // of the file follows the same event.
-              notifyWorkspaceFilesChanged(workspaceId, {
+              notifyWorkspaceFilesChanged(storageId, {
                 path: node.displayPath,
                 kind: "modify",
               });
@@ -1617,7 +1630,7 @@ export default function WorkspaceStorageTree({
                 size: data.byteLength,
                 overwrite: true,
               });
-              notifyWorkspaceFilesChanged(workspaceId, {
+              notifyWorkspaceFilesChanged(storageId, {
                 path: target,
                 kind: "create",
               });
@@ -1672,7 +1685,7 @@ export default function WorkspaceStorageTree({
         onPreview({ entry, error: errorMessage(reason), key: previewKey });
       }
     },
-    [onPreview, rootProvider, readOnlyFor, workspaceId, describeNode],
+    [onPreview, rootProvider, readOnlyFor, storageId, describeNode],
   );
 
   useEffect(() => {
@@ -1771,9 +1784,9 @@ export default function WorkspaceStorageTree({
       const key = draftKeyForNode(node);
       return key ? hasEditorDraft(key) : false;
     },
-    isExpanded: (node) => expandedSet(workspaceId).has(nodeKey(node)),
+    isExpanded: (node) => expandedSet(storageId).has(nodeKey(node)),
     setExpanded: (node, value) => {
-      const set = expandedSet(workspaceId);
+      const set = expandedSet(storageId);
       if (value) set.add(nodeKey(node));
       else set.delete(nodeKey(node));
     },

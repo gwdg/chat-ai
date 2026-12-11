@@ -106,9 +106,17 @@ describe("Browser agent routing", () => {
     vi.stubEnv("VITE_MODULE_AGENT", "true");
     try {
       expect(
-        shouldUseBrowserAgent({ id: "qwen3-omni-30b-a3b-instruct" }),
+        shouldUseBrowserAgent(
+          { id: "qwen3-omni-30b-a3b-instruct" },
+          { agentic_mode: true },
+        ),
       ).toBe(false);
-      expect(shouldUseBrowserAgent({ id: "some-tool-model" })).toBe(true);
+      expect(
+        shouldUseBrowserAgent(
+          { id: "some-tool-model" },
+          { agentic_mode: true },
+        ),
+      ).toBe(true);
     } finally {
       vi.unstubAllEnvs();
     }
@@ -123,7 +131,7 @@ describe("Browser agent routing", () => {
     }
   });
 
-  it("turns the agent off for a chat that switched Agentic mode off", () => {
+  it("runs the agent only where Agentic mode is switched on", () => {
     vi.stubEnv("VITE_MODULE_AGENT", "true");
     try {
       expect(
@@ -134,7 +142,7 @@ describe("Browser agent routing", () => {
       ).toBe(false);
       expect(
         shouldUseBrowserAgent({ id: "some-tool-model" }, {}),
-      ).toBe(true);
+      ).toBe(false);
       expect(
         shouldUseBrowserAgent(
           { id: "some-tool-model" },
