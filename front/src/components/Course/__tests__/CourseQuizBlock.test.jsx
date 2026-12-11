@@ -4,6 +4,10 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const { ensureCourse } = vi.hoisted(() => ({ ensureCourse: vi.fn() }));
 vi.mock("../../../utils/courseCatalog", () => ({ ensureCourse }));
+vi.mock("../../../hooks/useQuizFeedback", () => ({
+  useQuizFeedback: () => ({ submit: vi.fn() }),
+  newQuizAttemptId: () => "attempt-1",
+}));
 
 import i18n from "../../../i18n";
 import CourseQuizBlock from "../../../config/branding/gaia/features/course-material/CourseQuizBlock";
@@ -138,11 +142,10 @@ describe("CourseQuizBlock", () => {
     fireEvent.click(screen.getByLabelText("Right"));
     fireEvent.click(screen.getByRole("button", { name: /check/i }));
 
-    expect(message.meta.quizAnswers["question-1"]).toEqual({
-      selection: [1],
-      checked: true,
-      text: "",
-    });
+    const kept = message.meta.quizAnswers["question-1"];
+    expect(kept).toMatchObject({ checked: true, text: "" });
+    expect(kept.selection).toHaveLength(1);
+    expect(kept.optionOrder).toHaveLength(2);
 
     fireEvent.click(screen.getByRole("button", { name: /reset/i }));
 

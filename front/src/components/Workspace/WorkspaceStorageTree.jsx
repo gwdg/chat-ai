@@ -49,6 +49,7 @@ import {
 } from "../../workspace/download";
 import { WorkspaceError } from "../../workspace/providers/types";
 import { readAll, streamOf } from "../../workspace/bytes";
+import { formatBytes } from "../../utils/formatBytes";
 import { isTypstFileName } from "../../utils/typstFiles";
 import { runTransfer } from "../../workspace/transfer";
 import { planTransfer } from "../../workspace/transferPlanner";
@@ -315,6 +316,20 @@ function StorageRow({ node, depth, api }) {
           <span className="min-w-0 flex-1 truncate text-base-content">
             {label}
           </span>
+          {/* Not every provider reports a size (an agent's remote listing can omit
+              it), so the column only appears when there is a number to show. */}
+          {!isDir && typeof node.entry.size === "number" && (
+            <span
+              className="w-14 shrink-0 text-right text-[10px] tabular-nums text-base-content/40"
+              title={
+                node.entry.size > 1024
+                  ? `${node.entry.size} B`
+                  : undefined
+              }
+            >
+              {formatBytes(node.entry.size)}
+            </span>
+          )}
           {readOnly && (
             <span
               className="shrink-0 text-warning"

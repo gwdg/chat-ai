@@ -8,7 +8,10 @@ import { createConversation, deleteConversation, ensureFolder, getFolder, newId,
 import { attachWorkspaceChat } from "../db/workspaceDb";
 import { dataURLtoFile } from "../utils/attachments";
 import { selectUserSettings, importUserSettings } from "../Redux/reducers/userSettingsReducer";
-import { parseArcanaShareRef } from "../utils/arcanaShareLink";
+import {
+  arcanaShareRefsFromPersona,
+  parseArcanaShareRef,
+} from "../utils/arcanaShareLink";
 import { isBrandLocked } from "../config/brandPolicy";
 
 /**
@@ -349,8 +352,14 @@ export function useImportConversation() {
       }
 
       // arcana
+      //
+      // Only an exported chat's own `settings.arcana` is the legacy gateway
+      // binding. A persona's top-level `arcana` is its knowledge base and is
+      // imported below as an app-side read collection instead; sending the same
+      // id to the server-side gateway would ask a second service for a
+      // collection it does not know.
       let arcana = {};
-      const arcana_id = extractParameter(data, "arcana");
+      const arcana_id = data?.settings?.arcana ?? data?.model?.arcana;
       if (arcana_id) {
         if (typeof arcana_id === "string") {
           arcana.id = arcana_id;
@@ -379,26 +388,44 @@ export function useImportConversation() {
 
       // The chat may carry several collections, each with a short description.
       const arcanaShares = extractParameter(data, "arcana_shares");
+      const shareList = [];
+      const seenShares = new Set();
       if (Array.isArray(arcanaShares)) {
-        const list = [];
-        const seen = new Set();
         for (const item of arcanaShares) {
           const ref = parseArcanaShareRef(
             typeof item === "string" ? item : item?.collection,
           );
-          if (!ref || seen.has(ref.collection)) continue;
-          seen.add(ref.collection);
+          if (!ref || seenShares.has(ref.collection)) continue;
+          seenShares.add(ref.collection);
           const description =
             typeof item?.description === "string" ? item.description.trim() : "";
-          list.push({
+          shareList.push({
             ...ref,
             name: String(item?.name || ref.name).trim(),
             ...(description ? { description } : {}),
           });
         }
-        if (list.length) {
-          settings.arcana_shares = list;
+        if (shareList.length) {
           if (!isBrandLocked("tools")) settings.enable_tools = true;
+        }
+      }
+
+      // A persona's `arcana` block is its knowledge base. Import it as a read
+      // binding of this chat (the Arcana Tools list), so the agent can search
+      // the collection, quote a page and show it as a source card. The legacy
+      // `settings.arcana` above stays for the server-side gateway, but it is
+      // not what the app-side read tools use. `enable_tools` is deliberately
+      // left alone: the Arcana tools run in the agent path and a course persona
+      // may keep GWDG Tools off.
+      for (const ref of arcanaShareRefsFromPersona(data?.arcana)) {
+        if (seenShares.has(ref.collection)) continue;
+        seenShares.add(ref.collection);
+        shareList.push(ref);
+      }
+      if (shareList.length) {
+        settings.arcana_shares = shareList;
+        if (!isBrandLocked("tools")) {
+          settings.tools = { ...(settings.tools || {}), arcana_tools: true };
         }
       }
 

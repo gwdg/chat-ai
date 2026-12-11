@@ -1348,7 +1348,7 @@ export const featureGuides = {
   course_view: {
     titleKey: "feature_guide.course_view.title",
     prompt:
-      "Open the persona library with the Chat with Persona button in the sidebar, choose the Courses folder, and pick a course. A course page opens with two modes: Learn (skills browser, practice quiz, self-learning pages) and Review (the course's own lecturer pages plus coverage numbers). The course tutor chat starts from the same page.",
+      "Open the persona library with the Chat with Persona button in the sidebar, choose the Courses folder, and pick a course. A course page opens with two modes: Learn (skills browser, skill tree, practice quiz, self-learning pages and course material) and Review (the course's own lecturer pages plus coverage numbers). The course tutor chat starts from the same page.",
     keywords: [
       "course",
       "courses",
@@ -1374,6 +1374,16 @@ export const featureGuides = {
       {
         target: '[data-guide="persona-course-badge"]',
         textKey: "feature_guide.course_view.step3",
+        completeOnTargetClick: true,
+      },
+      {
+        target: '[data-guide="course-tab-material"]',
+        textKey: "feature_guide.course_view.step4",
+        completeOnTargetClick: true,
+      },
+      {
+        target: '[data-guide="course-tab-tree"]',
+        textKey: "feature_guide.course_view.step5",
         completeOnTargetClick: true,
       },
     ],

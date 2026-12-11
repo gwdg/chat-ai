@@ -888,6 +888,10 @@ export default {
       step2: "Choose the Courses folder on the left.",
       step3:
         "Click a course persona. The course page opens with the Learn and Review views.",
+      step4:
+        "Open the Course material tab to see the files of the Arcanas linked to the course, with their tags. Open a collection to read or download a file.",
+      step5:
+        "Open the Skill tree tab to see which skills build on each other. Select a skill to highlight its prerequisites and dependents.",
     },
     course_quiz_chat: {
       title: "Practise inside the course chat",
@@ -2156,8 +2160,10 @@ export default {
     mode_review: "Review",
     tabs_label: "Course sections",
     tab_skills: "Skills",
+    tab_tree: "Skill tree",
     tab_quiz: "Quiz",
     tab_lernseiten: "Learning pages",
+    tab_material: "Course material",
     tab_skills_review: "Skills (review)",
     tab_quiz_review: "Quiz (review)",
     stat_topics: "{{n}} topics",
@@ -2176,6 +2182,14 @@ export default {
       chat_about: "Ask the course tutor about this skill",
       chat_prompt:
         "Explain the skill “{{name}}” from this course to me.\n\n{{description}}",
+    },
+    tree: {
+      topic_filter: "Topic",
+      all_topics: "All topics",
+      legend: "{{nodes}} skills · {{edges}} prerequisites",
+      hint: "Select a skill to see its prerequisites and the actions available for it.",
+      clear: "Clear selection",
+      empty: "This course has no skills to draw yet.",
     },
     quiz: {
       empty: "There are no questions for this filter.",
@@ -2200,7 +2214,7 @@ export default {
       type_open: "Open question",
     },
     material_chat: {
-      hint: "The tutor can show a quiz question or a learning page from this course here in the chat.",
+      hint: "The tutor can show a quiz question, a learning page or a passage from the course material here in the chat.",
     },
     quiz_chat: {
       button: "Ask for a quiz question",
@@ -2227,6 +2241,30 @@ export default {
       unknown_skill: "No skill assigned",
       close: "Close",
       pick: "Pick a learning page above.",
+    },
+    progress: {
+      title: "Competences",
+      overall: "Overall level",
+      loading: "Loading levels…",
+      load_error: "The learning progress could not be loaded.",
+      retry: "Reload levels",
+      consent_required:
+        "Skill levels need your consent to “Contents of chats and documents”. You can grant it in Profile → Consents; the course works without it.",
+    },
+    material: {
+      title: "Course material",
+      description:
+        "The files of the Arcanas linked to this course, with their tags. Open a collection to read or download a file.",
+      empty: "This course is not linked to any course-material Arcana.",
+      loading: "Loading course material…",
+      load_error: "The course material could not be loaded.",
+      not_available: "This Arcana is not available in the document service.",
+      no_files: "This Arcana has no files.",
+      no_tags: "No tags",
+      open_collection: "Open collection",
+      retry: "Reload",
+      preview: "Preview file",
+      preview_error: "The file could not be opened: {{reason}}",
     },
     review: {
       description:

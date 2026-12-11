@@ -785,11 +785,30 @@ export class SaiaRagProvider implements FileProvider {
   }
 
   private async resolveCollection(display: string): Promise<RagCollection> {
-    let collection = this.collections.get(display);
+    const find = (key: string): RagCollection | undefined => {
+      const direct = this.collections.get(key);
+      if (direct) return direct;
+      const rows = [...this.collections.values()];
+      // A caller may hand over the readable reference (`owner/name`) instead of
+      // the display segment (`owner__name`).
+      const byReference = rows.filter((row) => row.collection === key);
+      if (byReference.length === 1) return byReference[0];
+      // A bare name is what the service itself accepts for the caller's own
+      // collection, but for a shared/public one it must be qualified. Resolve
+      // it here when exactly one visible collection carries that name; the
+      // request then goes out with the owner, not into the caller's namespace.
+      if (!key.includes("/") && !key.includes("__")) {
+        const byName = rows.filter((row) => row.name === key);
+        if (byName.length === 1) return byName[0];
+      }
+      return undefined;
+    };
+
+    let collection = find(display);
     if (!collection) {
       // A mount can open before the collections were listed in this session.
       await this.listCollections();
-      collection = this.collections.get(display);
+      collection = find(display);
     }
     if (!collection) {
       throw new WorkspaceError("NOT_FOUND", `Collection not found: ${display}`);

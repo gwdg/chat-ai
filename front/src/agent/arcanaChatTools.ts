@@ -43,6 +43,7 @@ import {
   type ArcanaDocument,
 } from "../utils/arcanaDocuments";
 import {
+  arcanaPageHref,
   arcanaRefId,
   parseArcanaShareRef,
   type ArcanaShareRef,
@@ -108,7 +109,12 @@ const collectionList = (
   descriptions?: Map<string, string>,
 ) =>
   refs
-    .map((ref) => `- ${refLabel(ref, descriptions)}`)
+    .map(
+      (ref) =>
+        `- ${refLabel(ref, descriptions)}\n  Link: ${arcanaPageHref(
+          ref.collection,
+        )}`,
+    )
     .join("\n");
 
 /**
@@ -361,7 +367,7 @@ export function createArcanaChatTools(refs: ArcanaShareRef[]): ArcanaChatTools {
   const tools = [
     tool(
       "list_arcanas",
-      "List the Arcana collections this chat can read, with a short description of each. Use it to choose the collection for search_arcana, list_arcana_documents and read_arcana_document.",
+      "List the Arcana collections this chat can read, with a short description and the in-app link of each. Use it to choose the collection for search_arcana, list_arcana_documents and read_arcana_document, and to link a whole collection when the user asks for the material.",
       Type.Object({}),
       async () => {
         if (!refs.length) {
@@ -391,6 +397,7 @@ export function createArcanaChatTools(refs: ArcanaShareRef[]): ArcanaChatTools {
             `Arcana: ${id}`,
             `Owner: ${owner || "(unknown)"}`,
             `Description: ${description || "(none)"}`,
+            `Link: ${arcanaPageHref(id)}`,
           ].join("\n"),
         );
       },
@@ -497,7 +504,11 @@ export function createArcanaChatTools(refs: ArcanaShareRef[]): ArcanaChatTools {
           return `- ${name} (${size}, ${status}${chunks}${tagText})`;
         });
         const scope = wanted.length ? ` tagged with ${wanted.join(", ")}` : "";
-        return text(`Files in "${ref.name}"${scope}:\n${lines.join("\n")}`);
+        return text(
+          `Files in "${ref.name}"${scope}:\n${lines.join(
+            "\n",
+          )}\n\nCollection page: ${arcanaPageHref(ref.collection)}`,
+        );
       },
     ),
     tool(
@@ -539,7 +550,7 @@ export function createArcanaChatTools(refs: ArcanaShareRef[]): ArcanaChatTools {
     ),
     tool(
       "retrieve_document",
-      `Show the page a passage came from. Returns that page and the page after it and adds a source card under your answer that opens the document at that page. Pass the p.N of a search result; without a page, pass the user's question as query and the best page of that file is used. Use it whenever you quote from a document.`,
+      `Show the page a passage came from and turn it into a clickable source card under your answer. Call it whenever you quote from a document, and when the user asks you to link, show or download a file. Pass the p.N of a search result; without a page, pass the user's question as query and the best page of that file is used. For a whole collection, use the link line that list_arcanas returns.`,
       Type.Object({
         filename: Type.String({
           description:

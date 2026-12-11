@@ -11,6 +11,10 @@ import { isAgentEnabled, modelSupportsTools } from "../apis/agentEndpoints";
 import { resolveMcpServers } from "../agent/mcp";
 import { isArcanasEnabled, isChoicesEnabled, isToolsEnabled } from "./modules";
 import { appendArcanaDocumentMarkers } from "./arcanaDocuments";
+import {
+  arcanaSharesFromSettings,
+  parseArcanaShareRef,
+} from "./arcanaShareLink";
 import { isBrandExternalAllowed } from "../config/brandPolicy";
 import { brandChatToolsFor } from "./brandChatTools";
 import { confirmMcpNameChange } from "./mcpNameChange";
@@ -362,6 +366,14 @@ const sendMessage = async ({
       localState.settings?.enable_tools;
     const isArcanaSupported =
       arcanasModule && toolsActive && !!localState.settings.tools.arcana;
+    // A collection this chat reads through Arcana Tools must not also go to the
+    // server-side gateway, which would look for it in a different service.
+    const legacyArcanaRef = parseArcanaShareRef(localState.settings?.arcana?.id);
+    const legacyArcanaCovered =
+      legacyArcanaRef !== null &&
+      arcanaSharesFromSettings(localState.settings, {
+        includeLegacy: false,
+      }).some((share) => share.collection === legacyArcanaRef.collection);
   
     let finalConversationForState; // For local state updates
     let conversationForAPI = await buildConversationForAPI(localState, {
@@ -404,13 +416,18 @@ const sendMessage = async ({
                       (arcanasModule ||
                         (toolKey !== "arcana" &&
                           toolKey !== "arcana_tools" &&
-                          toolKey !== "arcana_v2"))
+                          toolKey !== "arcana_v2")) &&
+                      !(legacyArcanaCovered && toolKey === "arcana")
                   )
                   .map(([toolKey]) => ({ type: toolKey }));
         if (conversationForAPI.settings?.arcana?.id && conversationForAPI.settings.arcana.id !== "") {
           conversationForAPI.settings.arcana.limit = 3;
         }
-        if (!arcanasModule || !localState.settings.tools.arcana) {
+        if (
+          !arcanasModule ||
+          !localState.settings.tools.arcana ||
+          legacyArcanaCovered
+        ) {
           delete conversationForAPI.settings.arcana;
         }
       } else {

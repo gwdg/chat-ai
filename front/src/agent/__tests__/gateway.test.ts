@@ -1,6 +1,27 @@
 import { describe, expect, it } from "vitest";
 
-import { addGatewayFields } from "../gateway";
+import { addGatewayFields, gatewayRequestFields } from "../gateway";
+
+describe("gatewayRequestFields", () => {
+  it("keeps a legacy Arcana that is not a read collection", () => {
+    expect(
+      gatewayRequestFields({
+        tools: { arcana: true },
+        arcana: { id: "owner/collection" },
+      }),
+    ).toEqual({ arcana: { id: "owner/collection" } });
+  });
+
+  it("does not ask the gateway for a collection the chat reads itself", () => {
+    expect(
+      gatewayRequestFields({
+        tools: { arcana: true },
+        arcana: { id: "owner/collection" },
+        arcana_shares: [{ collection: "owner/collection" }],
+      }),
+    ).toEqual({});
+  });
+});
 
 describe("addGatewayFields", () => {
   it("turns a legacy Arcana into a tool request", () => {

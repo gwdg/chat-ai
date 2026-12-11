@@ -114,6 +114,9 @@ describe("Arcana chat tools", () => {
     expect(result.content[0].text).toContain(
       "- bob/notes: Meeting minutes and decisions",
     );
+    expect(result.content[0].text).toContain(
+      "Link: /arcana/alice%2Fpapers",
+    );
   });
 
   it("reports one collection's owner and description", async () => {
@@ -142,6 +145,7 @@ describe("Arcana chat tools", () => {
     expect(result.content[0].text).toContain(
       "Description: Peer-reviewed papers on retrieval",
     );
+    expect(result.content[0].text).toContain("Link: /arcana/alice%2Fpapers");
   });
 
   it("answers details from the binding when the service cannot", async () => {
@@ -314,6 +318,9 @@ describe("Arcana chat tools", () => {
     });
     expect(result.content[0].text).toContain("- a.md (2.0 KB, indexed, 3 chunks)");
     expect(result.content[0].text).toContain("- b.pdf (10 B, stored)");
+    expect(result.content[0].text).toContain(
+      "Collection page: /arcana/alice%2Fpapers",
+    );
   });
 
   it("says so when the collection is empty", async () => {

@@ -901,6 +901,10 @@ export default {
         "Wählen Sie links den Ordner „Courses“ (Kurse).",
       step3:
         "Klicken Sie auf eine Kurs-Persona. Die Kursseite öffnet sich mit den Ansichten Lernen und Prüfen.",
+      step4:
+        "Öffnen Sie den Reiter „Kursmaterial“, um die Dateien der mit dem Kurs verlinkten Arcanas mit ihren Tags zu sehen. Öffnen Sie eine Sammlung, um eine Datei zu lesen oder herunterzuladen.",
+      step5:
+        "Öffnen Sie den Reiter „Skillbaum“, um zu sehen, welche Skills aufeinander aufbauen. Wählen Sie einen Skill, um seine Voraussetzungen und abhängigen Skills hervorzuheben.",
     },
     course_quiz_chat: {
       title: "Im Kurs-Chat üben",
@@ -2175,8 +2179,10 @@ export default {
     mode_review: "Prüfen",
     tabs_label: "Kursbereiche",
     tab_skills: "Skills",
+    tab_tree: "Skillbaum",
     tab_quiz: "Quiz",
     tab_lernseiten: "Lernseiten",
+    tab_material: "Kursmaterial",
     tab_skills_review: "Skills (Prüfansicht)",
     tab_quiz_review: "Quiz (Prüfansicht)",
     stat_topics: "{{n}} Themen",
@@ -2195,6 +2201,14 @@ export default {
       chat_about: "Den Kurs-Tutor zu diesem Skill fragen",
       chat_prompt:
         "Erkläre mir den Skill „{{name}}“ aus diesem Kurs.\n\n{{description}}",
+    },
+    tree: {
+      topic_filter: "Thema",
+      all_topics: "Alle Themen",
+      legend: "{{nodes}} Skills · {{edges}} Voraussetzungen",
+      hint: "Wählen Sie einen Skill, um seine Voraussetzungen und die verfügbaren Aktionen zu sehen.",
+      clear: "Auswahl aufheben",
+      empty: "Für diesen Kurs sind noch keine Skills zum Darstellen hinterlegt.",
     },
     quiz: {
       empty: "Für diesen Filter sind keine Fragen vorhanden.",
@@ -2219,7 +2233,7 @@ export default {
       type_open: "Offene Frage",
     },
     material_chat: {
-      hint: "Der Tutor kann dir hier im Chat eine Quizfrage oder eine Lernseite aus diesem Kurs zeigen.",
+      hint: "Der Tutor kann dir hier im Chat eine Quizfrage, eine Lernseite oder eine Stelle aus dem Kursmaterial zeigen.",
     },
     quiz_chat: {
       button: "Nach einer Quizfrage fragen",
@@ -2246,6 +2260,30 @@ export default {
       unknown_skill: "Kein Skill zugeordnet",
       close: "Schließen",
       pick: "Wählen Sie oben eine Lernseite aus.",
+    },
+    progress: {
+      title: "Kompetenzen",
+      overall: "Gesamtniveau",
+      loading: "Niveaus werden geladen…",
+      load_error: "Der Lernfortschritt konnte nicht geladen werden.",
+      retry: "Niveaus neu laden",
+      consent_required:
+        "Für Skill-Niveaus ist die Einwilligung „Inhalte von Chats und Dokumenten“ nötig. Sie lässt sich unter Profil → Einwilligungen erteilen; der Kurs funktioniert auch ohne.",
+    },
+    material: {
+      title: "Kursmaterial",
+      description:
+        "Die Dateien der mit diesem Kurs verlinkten Arcanas mit ihren Tags. Öffnen Sie eine Sammlung, um eine Datei zu lesen oder herunterzuladen.",
+      empty: "Dieser Kurs ist mit keiner Arcana für Kursmaterial verlinkt.",
+      loading: "Kursmaterial wird geladen…",
+      load_error: "Das Kursmaterial konnte nicht geladen werden.",
+      not_available: "Diese Arcana ist im Dokumentendienst nicht verfügbar.",
+      no_files: "Diese Arcana enthält keine Dateien.",
+      no_tags: "Keine Tags",
+      open_collection: "Sammlung öffnen",
+      retry: "Neu laden",
+      preview: "Datei ansehen",
+      preview_error: "Die Datei konnte nicht geöffnet werden: {{reason}}",
     },
     review: {
       description:

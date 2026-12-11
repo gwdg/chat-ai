@@ -1,5 +1,10 @@
 import { fireEvent, render, screen } from "@testing-library/react";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+vi.mock("../../../hooks/useQuizFeedback", () => ({
+  useQuizFeedback: () => ({ submit: vi.fn() }),
+  newQuizAttemptId: () => "attempt-1",
+}));
 
 import i18n from "../../../i18n";
 import { parseQuizDocument, parseSkillsDocument } from "../../../utils/gaiaContent";

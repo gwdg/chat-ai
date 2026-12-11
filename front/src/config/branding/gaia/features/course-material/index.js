@@ -11,6 +11,7 @@ import CourseMaterialAsk from "./CourseMaterialAsk.jsx";
 import CourseQuizBlock from "./CourseQuizBlock.jsx";
 import { combineTools } from "./combineTools";
 import { coursePageTool } from "./coursePageTool";
+import { courseProgressTool } from "./courseProgressTool";
 import {
   courseMaterialFeedbackSignature,
   courseMaterialFeedbackText,
@@ -30,5 +31,6 @@ export default {
     combineTools(
       courseQuizTool({ courseId: persona?.courseId }),
       coursePageTool({ courseId: persona?.courseId }),
+      courseProgressTool({ courseId: persona?.courseId }),
     ),
 };

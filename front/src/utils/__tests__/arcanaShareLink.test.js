@@ -3,8 +3,10 @@ import { describe, expect, it } from "vitest";
 import {
   ARCANA_LEGACY_LINK_PARAM,
   ARCANA_LINK_PARAM,
+  arcanaPageHref,
   arcanaRefId,
   arcanaShareFromSettings,
+  arcanaShareRefsFromPersona,
   arcanaSharesFromSettings,
   buildArcanaShareLink,
   parseArcanaShareRef,
@@ -130,6 +132,64 @@ describe("buildArcanaShareLink", () => {
   });
 });
 
+describe("arcanaShareRefsFromPersona", () => {
+  it("reads the older {id} block and keeps its description", () => {
+    expect(
+      arcanaShareRefsFromPersona({
+        id: "alice/papers",
+        description: "  Course   material ",
+      }),
+    ).toEqual([
+      {
+        collection: "alice/papers",
+        owner: "alice",
+        name: "papers",
+        description: "Course material",
+      },
+    ]);
+  });
+
+  it("reads a reference string, owner/name and a list", () => {
+    expect(arcanaShareRefsFromPersona("alice/papers")).toHaveLength(1);
+    expect(
+      arcanaShareRefsFromPersona({ owner: "bob", name: "notes" }),
+    ).toEqual([{ collection: "bob/notes", owner: "bob", name: "notes" }]);
+    expect(
+      arcanaShareRefsFromPersona({
+        shares: ["alice/papers", { collection: "bob__notes" }, "papers"],
+      }).map((ref) => ref.collection),
+    ).toEqual(["alice/papers", "bob/notes"]);
+  });
+
+  it("deduplicates the two spellings and ignores unusable entries", () => {
+    expect(
+      arcanaShareRefsFromPersona([
+        "alice/papers",
+        { collection: "alice__papers" },
+        { id: "papers" },
+        null,
+      ]).map((ref) => ref.collection),
+    ).toEqual(["alice/papers"]);
+  });
+
+  it("returns an empty list without a usable binding", () => {
+    expect(arcanaShareRefsFromPersona(undefined)).toEqual([]);
+    expect(arcanaShareRefsFromPersona({ id: "papers" })).toEqual([]);
+    expect(arcanaShareRefsFromPersona([])).toEqual([]);
+  });
+});
+
+describe("arcanaPageHref", () => {
+  it("links the readable reference on the in-app page", () => {
+    expect(arcanaPageHref("alice/papers")).toBe("/arcana/alice%2Fpapers");
+    expect(arcanaPageHref("alice__papers")).toBe("/arcana/alice%2Fpapers");
+  });
+
+  it("refuses an unusable reference", () => {
+    expect(arcanaPageHref("papers")).toBe("");
+  });
+});
+
 describe("arcanaSharesFromSettings", () => {
   it("reads every list binding with its description", () => {
     expect(
@@ -192,6 +252,22 @@ describe("arcanaSharesFromSettings", () => {
         arcana_shares: ["papers", null, { collection: "eve/x/y" }, { collection: "bob/notes" }],
       }),
     ).toEqual([{ collection: "bob/notes", owner: "bob", name: "notes" }]);
+  });
+
+  it("reads the legacy single Arcana id of an imported persona", () => {
+    expect(arcanaSharesFromSettings({ arcana: { id: "alice/papers" } })).toEqual([
+      { collection: "alice/papers", owner: "alice", name: "papers" },
+    ]);
+    expect(arcanaSharesFromSettings({ arcana: "alice__papers" })).toEqual([
+      { collection: "alice/papers", owner: "alice", name: "papers" },
+    ]);
+    expect(arcanaSharesFromSettings({ arcana: { id: "" } })).toEqual([]);
+    expect(
+      arcanaSharesFromSettings(
+        { arcana: { id: "alice/papers" } },
+        { includeLegacy: false },
+      ),
+    ).toEqual([]);
   });
 
   it("returns an empty list for a chat without bindings", () => {
