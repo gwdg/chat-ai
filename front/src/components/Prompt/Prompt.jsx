@@ -10,8 +10,8 @@ import WarningExternalModel from "../Header/WarningExternalModel";
 import ModelButton from "./ModelButton";
 import ToolsButton from "./ToolsButton";
 import AttachButton from "./AttachButton";
-import AttachFromWorkspaceButton from "./AttachFromWorkspaceButton";
 import WorkspaceAttachButton from "./WorkspaceAttachButton";
+import { isFeatureEnabled } from "../../config/deployment";
 import AttachMediaButton from "./AttachMediaButton";
 import PromptTextArea from "./PromptTextArea";
 import ModelNoToolsWarning from "./ModelNoToolsWarning";
@@ -26,8 +26,11 @@ import { modelSupportsFileType } from "../../utils/modelCapabilities";
 import { getSpeechModule } from "../../utils/speechAudio";
 import { useModal } from "../../modals/ModalContext";
 import { useDebounce } from "../../hooks/useDebounce";
+import { useToast } from "../../hooks/useToast";
+import { isDataClassificationBlocked } from "../../utils/dataSafety";
 import UndoButton from "../Conversation/UndoButton";
 import { MetaChatSendContext } from "../../context/MetaChatContext";
+import { ArcanaChatSendContext } from "../../context/ArcanaChatContext";
 
 export default function Prompt({
   localState,
@@ -39,9 +42,12 @@ export default function Prompt({
 }) {
   const { t } = useTranslation();
   const metaChatSend = useContext(MetaChatSendContext);
+  const arcanaChatSend = useContext(ArcanaChatSendContext);
+  const ephemeralChat = Boolean(metaChatSend || arcanaChatSend);
   const defaultSendMessage = useSendMessage();
   const sendMessage = sendMessageOverride ?? defaultSendMessage;
   const { openModal } = useModal();
+  const { notifyError } = useToast();
   const speechModeAvailable = Boolean(getSpeechModule()) && !sendMessageOverride;
   const speechSession = useSpeechSession({
     localState,
@@ -127,6 +133,13 @@ export default function Prompt({
       event.preventDefault();
       const promptToSend = typeof nextPrompt === "string" ? nextPrompt : prompt;
       if (promptToSend?.trim() === "" && attachments.length === 0) return;
+      if (isDataClassificationBlocked(localState)) {
+        notifyError(
+          t("conversation.data_classification.send_blocked"),
+          { autoClose: 5000 },
+        );
+        return;
+      }
       if (await hasUnprocessedFile()) {
         openModal("unprocessedFiles");
         return;
@@ -179,7 +192,12 @@ export default function Prompt({
           handleChange={handleChange}
           prompt={prompt}
           placeholder={
-            placeholder ?? (metaChatSend ? t("meta_chat.prompt_placeholder") : undefined)
+            placeholder ??
+            (metaChatSend
+              ? t("meta_chat.prompt_placeholder")
+              : arcanaChatSend
+                ? t("arcana_chat.prompt_placeholder")
+                : undefined)
           }
         />
         
@@ -189,10 +207,6 @@ export default function Prompt({
           <div className="flex gap-4 items-center justify-start">
             {/* Attach Button */}
             <AttachButton
-              localState={localState}
-              setLocalState={setLocalState}
-            />
-            <AttachFromWorkspaceButton
               localState={localState}
               setLocalState={setLocalState}
             />
@@ -206,12 +220,14 @@ export default function Prompt({
           </div>
           {/* Buttons in the center */}
           <div className="flex gap-4 items-center justify-center">
-            {!metaChatSend && (
+            {!ephemeralChat && (
               <>
-                <WorkspaceAttachButton
-                  localState={localState}
-                  setLocalState={setLocalState}
-                />
+                {isFeatureEnabled("workspaces") && (
+                  <WorkspaceAttachButton
+                    localState={localState}
+                    setLocalState={setLocalState}
+                  />
+                )}
                 {/* Tools Button */}
                 <ToolsButton
                   localState={localState}

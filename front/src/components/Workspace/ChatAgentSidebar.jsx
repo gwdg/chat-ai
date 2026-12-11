@@ -10,12 +10,12 @@ import {
   useWorkspaceChatLinks,
 } from "../../db/workspaceDb";
 import { workspaceSessionIds } from "../../agents/workspaceAgentSessions";
-import MetaChangesPanel from "../Meta/MetaChangesPanel";
+import WorkspaceRightPanel from "./WorkspaceRightPanel";
 import { selectUserSettings } from "../../Redux/reducers/userSettingsReducer";
 
 // The right-hand panel of an attached chat: a What's new report scoped to the chat's
 // workspaces. Connected agents are listed in the sidebar, so the panel does not repeat them.
-export default function ChatAgentSidebar({ conversationId }) {
+export default function ChatAgentSidebar({ conversationId, replaceChat = false }) {
   const userSettings = useSelector(selectUserSettings);
   const agents = useAgents();
   const chatLinks = useChatWorkspaces(conversationId);
@@ -96,13 +96,27 @@ export default function ChatAgentSidebar({ conversationId }) {
     };
   }, [connectedAgents, sessionIdsFor, workspaceChatLinks, workspaceIds]);
 
-  if (!workspaceIds.length) return null;
+  // A chat without a workspace still gets the Files rail over its own OPFS tree;
+  // it starts folded and has no workspace-scoped What's new report.
+  if (!workspaceIds.length) {
+    return conversationId ? (
+      <WorkspaceRightPanel
+        conversationId={conversationId}
+        userSettings={userSettings}
+        scope={whatsNewScope}
+        scopeKey={`chat:${conversationId}`}
+        replaceChat={replaceChat}
+      />
+    ) : null;
+  }
 
   return (
-    <MetaChangesPanel
+    <WorkspaceRightPanel
+      workspaceIds={workspaceIds}
       userSettings={userSettings}
       scope={whatsNewScope}
       scopeKey={workspaceIds.join(",")}
+      replaceChat={replaceChat}
     />
   );
 }

@@ -130,11 +130,9 @@ describe("MetaActionCard", () => {
           {
             type: "mcp_server",
             op: "add",
-            serverScope: "local",
             scope: "all",
             conversationId: null,
             url: "localhost:9000",
-            serverId: "",
             enabled: true,
           },
         ]}
@@ -159,7 +157,6 @@ describe("MetaActionCard", () => {
       {
         id: "crm-1",
         name: "crm-mcp",
-        kind: "local",
         url: "http://localhost:9000/mcp",
       },
     ];
@@ -169,13 +166,11 @@ describe("MetaActionCard", () => {
           {
             type: "mcp_server",
             op: "add",
-            serverScope: "local",
             scope: "global",
             conversationId: null,
             entryId: "",
             name: "crm-mcp2",
             url: "http://localhost:9000/mcp",
-            serverId: "",
           },
         ]}
         localState={localState}
@@ -226,6 +221,100 @@ describe("MetaActionCard", () => {
     await waitFor(() =>
       expect(updateConversationMeta).toHaveBeenCalledWith("chat-1", {
         settings: { tools: { arcana_tools: true } },
+      }),
+    );
+  });
+
+  it("applies an image generation tool setting", async () => {
+    vi.mocked(getConversationMeta).mockResolvedValue({
+      ...conversation,
+      settings: { tools: { image_generation: false } },
+    });
+    render(
+      <MetaActionCard
+        actions={[
+          {
+            type: "conversation_setting",
+            scope: "conversation",
+            conversationId: "chat-1",
+            key: "image_generation",
+            value: true,
+          },
+        ]}
+        localState={localState}
+        setLocalState={vi.fn()}
+        message_index={0}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: /accept changes/i }));
+    await waitFor(() =>
+      expect(updateConversationMeta).toHaveBeenCalledWith("chat-1", {
+        settings: { tools: { image_generation: true } },
+      }),
+    );
+  });
+
+  it("applies and reverts a chat's list of Arcana collections", async () => {
+    vi.mocked(getConversationMeta).mockResolvedValue({
+      ...conversation,
+      settings: { arcana_shares: [] },
+    });
+    render(
+      <MetaActionCard
+        actions={[
+          {
+            type: "conversation_setting",
+            scope: "conversation",
+            conversationId: "chat-1",
+            key: "arcana_shares",
+            value: [
+              {
+                collection: "alice/papers",
+                description: " Peer-reviewed papers ",
+              },
+              { collection: "bob/notes" },
+            ],
+          },
+        ]}
+        localState={localState}
+        setLocalState={vi.fn()}
+        message_index={0}
+      />,
+    );
+
+    // The proposal names the collections it would bind.
+    expect(screen.getByText(/alice\/papers, bob\/notes/)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: /accept changes/i }));
+    await waitFor(() =>
+      expect(updateConversationMeta).toHaveBeenCalledWith("chat-1", {
+        settings: {
+          arcana_shares: [
+            {
+              collection: "alice/papers",
+              owner: "alice",
+              name: "papers",
+              description: "Peer-reviewed papers",
+            },
+            { collection: "bob/notes", owner: "bob", name: "notes" },
+          ],
+        },
+      }),
+    );
+
+    // The applied settings are what the chat now holds; the revert only runs
+    // when they still match, exactly like a real conversation row.
+    const appliedSettings = vi.mocked(updateConversationMeta).mock.calls[0][1]
+      .settings;
+    vi.mocked(getConversationMeta).mockResolvedValue({
+      ...conversation,
+      settings: appliedSettings,
+    });
+    fireEvent.click(await screen.findByRole("button", { name: /revert changes/i }));
+    await waitFor(() =>
+      expect(updateConversationMeta).toHaveBeenLastCalledWith("chat-1", {
+        settings: { arcana_shares: [] },
       }),
     );
   });
@@ -363,5 +452,64 @@ describe("MetaActionCard", () => {
         }),
       ]);
     });
+  });
+  it("shows the full prompt text for an agent prompt action", () => {
+    const longText = "x".repeat(1500);
+    const { container } = render(
+      <MetaActionCard
+        actions={[
+          {
+            type: "agent_action",
+            op: "prompt",
+            agentId: "agent-1",
+            text: longText,
+          },
+        ]}
+        localState={localState}
+        setLocalState={vi.fn()}
+        message_index={0}
+      />,
+    );
+
+    expect(container.querySelector("pre")?.textContent).toBe(longText);
+  });
+
+  it("includes the prompt character count in the agent prompt summary", () => {
+    render(
+      <MetaActionCard
+        actions={[
+          {
+            type: "agent_action",
+            op: "prompt",
+            agentId: "agent-1",
+            text: "x".repeat(1500),
+          },
+        ]}
+        localState={localState}
+        setLocalState={vi.fn()}
+        message_index={0}
+      />,
+    );
+
+    expect(
+      screen.getByText(/Send 1500 characters to agent agent-1/),
+    ).toBeInTheDocument();
+  });
+
+  it("renders no prompt text block for an agent interrupt action", () => {
+    const { container } = render(
+      <MetaActionCard
+        actions={[
+          { type: "agent_action", op: "interrupt", agentId: "agent-1" },
+        ]}
+        localState={localState}
+        setLocalState={vi.fn()}
+        message_index={0}
+      />,
+    );
+
+    expect(screen.getByText(/Interrupt agent agent-1/)).toBeInTheDocument();
+    expect(screen.queryByText("Prompt text")).not.toBeInTheDocument();
+    expect(container.querySelector("pre")).toBeNull();
   });
 });

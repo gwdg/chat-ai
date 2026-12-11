@@ -1,8 +1,8 @@
  
 //Libraries
 import { useEffect, useRef, useState } from "react";
-import { Trans, useTranslation } from "react-i18next";
-import { useDispatch, useSelector } from "react-redux";
+import { Trans } from "react-i18next";
+import { useSelector } from "react-redux";
 
 //Components
 
@@ -24,6 +24,7 @@ import { useConversationList } from "../../db";
 import { getDefaultSettings } from "../../utils/conversationUtils";
 import ReasoningEffortContainer from "./ReasoningEffortContainer";
 import { getSpeechModule } from "../../utils/speechAudio";
+import { isFeatureEnabled } from "../../config/deployment";
 
 const sleep = (delay) => new Promise((resolve) => setTimeout(resolve, delay));
 const SPEECH_MODULE_ENABLED = Boolean(getSpeechModule());
@@ -32,8 +33,6 @@ const SettingsPanel = ({ localState, setLocalState, userData, modelsData }) => {
   const conversations = useConversationList();
 
   //Hooks
-  const { t } = useTranslation();
-  const dispatch = useDispatch();
   const userSettings = useSelector(selectUserSettings);
   const settings = localState.settings;
   const tools = settings?.tools || {};
@@ -104,10 +103,12 @@ const SettingsPanel = ({ localState, setLocalState, userData, modelsData }) => {
               setLocalState={setLocalState}
             />
           )}
-          <MemoryModeContainer
-            localState={localState}
-            setLocalState={setLocalState}
-          />
+          {isFeatureEnabled("memories") && (
+            <MemoryModeContainer
+              localState={localState}
+              setLocalState={setLocalState}
+            />
+          )}
           {/* temperature Slider */}
           <TemperatureSlider
             localState={localState}

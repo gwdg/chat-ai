@@ -1,3 +1,15 @@
+import { isBrandExternalAllowed, isBrandLocked } from "../config/brandPolicy.js";
+import { isFeatureEnabled } from "../config/deployment.js";
+import { isDataClassificationEnabled } from "../config/dataClassification.js";
+import {
+  isAdvancedModeUseful,
+  isArcanasEnabled,
+  isSyncEnabled,
+  isToolPanelAvailable,
+} from "./modules";
+import { isChatFeedbackEnabled } from "../apis/feedback.js";
+import { parseArcanaShareRef } from "./arcanaShareLink";
+
 const ACTION_TYPES =
   "CREATE_CHAT|RENAME_CHAT|MOVE_CHAT|PIN_CHAT|PIN_TOPIC|PIN_WORKSPACE|PIN_AGENT|SET_SETTING|SET_CONVERSATION_SETTING|WORKSPACE_LINK|AGENT_ACTION|AGENT_SESSION|MCP_SERVER|ADD_MEMORY|UPDATE_MEMORY|DELETE_MEMORY|CLEAR_MEMORIES|E2EE_ASSIGN";
 const ACTION_SOURCE = `\\[\\[(${ACTION_TYPES}):\\s*(\\{[\\s\\S]*?\\})\\]\\]`;
@@ -21,8 +33,15 @@ const SUPPORTED_SETTING_KEYS = new Set([
   "document_conversion_mode",
   "conversation_summaries",
   "show_timestamps",
+  "advanced_mode",
   "send_with_enter",
+  "feedback_enabled",
+  "feedback_send_transcripts",
+  "mcp_tool_policy",
   "timeout",
+  "sync_enabled",
+  "sync_auto",
+  "show_data_classification",
 ]);
 
 const SUPPORTED_CONVERSATION_SETTING_KEYS = new Set([
@@ -31,12 +50,59 @@ const SUPPORTED_CONVERSATION_SETTING_KEYS = new Set([
   "top_p",
   "reasoning_effort",
   "memory_mode_override",
+  "agentic_mode",
   "enable_tools",
   "enable_web_search",
+  "web_search",
+  "image_generation",
+  "image_modification",
+  "audio_generation",
+  "image_analysis",
+  "create_docx",
+  "arcana",
+  "arcana_tools",
+  "mcp",
+  "browser_storage",
+  "workspace_write_access",
+  "arcana_share",
+  "arcana_shares",
+  "data_classification",
+]);
+
+const LOCKED_CHAT_SETTING_KEYS = new Set([
+  "temperature",
+  "top_p",
+  "reasoning_effort",
+  "memory_mode_override",
+  "memory_group_override",
+]);
+const LOCKED_TOOL_SETTING_KEYS = new Set([
+  "enable_tools",
+  "enable_web_search",
+  "web_search",
+  "image_generation",
+  "image_modification",
+  "audio_generation",
+  "image_analysis",
+  "create_docx",
+  "arcana",
+  "mcp",
   "browser_storage",
   "workspace_write_access",
   "arcana_tools",
 ]);
+
+/**
+ * A brand may fix the model, the chat settings or GWDG Tools. The Meta chat can
+ * propose per-conversation settings and create a chat with overrides, so it must
+ * not become the way around a control the brand removed from the interface.
+ */
+export const isConversationSettingLocked = (key) => {
+  if (key === "model") return isBrandLocked("model");
+  if (LOCKED_CHAT_SETTING_KEYS.has(key)) return isBrandLocked("chat_settings");
+  if (LOCKED_TOOL_SETTING_KEYS.has(key)) return isBrandLocked("tools");
+  return false;
+};
 
 function isValidConversationSetting(key, value) {
   if (key === "model") {
@@ -51,6 +117,33 @@ function isValidConversationSetting(key, value) {
   if (key === "memory_mode_override") {
     return value === "default" || [0, 1, 2].includes(Number(value));
   }
+  if (key === "data_classification") {
+    // One-way: a confidential chat cannot be made public again, so the only
+    // accepted change is the move to confidential.
+    return value === "confidential";
+  }
+  if (key === "arcana_share") {
+    if (value === null || value === "") return true;
+    return Boolean(
+      parseArcanaShareRef(
+        typeof value === "string" ? value : value?.collection,
+      ),
+    );
+  }
+  if (key === "arcana_shares") {
+    // `null` or an empty list clears the chat's collections; otherwise every
+    // entry has to name a collection the tools can address.
+    if (value === null) return true;
+    if (!Array.isArray(value)) return false;
+    if (value.length === 0) return true;
+    return value.every((item) =>
+      Boolean(
+        parseArcanaShareRef(
+          typeof item === "string" ? item : item?.collection,
+        ),
+      ),
+    );
+  }
   return typeof value === "boolean";
 }
 
@@ -62,7 +155,6 @@ const CREATE_CHAT_TOOL_KEYS = new Set([
   "arcana_tools",
   "arcana",
   "mcp",
-  "mcp_remote",
   "workspace_write_access",
   "browser_storage",
   "create_docx",
@@ -75,14 +167,15 @@ const CREATE_CHAT_SETTING_KEYS = new Set([
   "reasoning_effort",
   "memory_mode_override",
   "memory_group_override",
+  "agentic_mode",
   "enable_tools",
   "enable_web_search",
   "tools",
   "mcp_local_server_ids",
-  "mcp_remote_server_ids",
+  "data_classification",
 ]);
 
-function normalizeCreateChat(payload) {
+function normalizeCreateChat(payload, memoriesEnabled = true) {
   const title = String(payload?.title || "").trim().slice(0, 200);
   const folderId =
     payload?.folderId === null || payload?.folder_id === null
@@ -139,13 +232,29 @@ function normalizeCreateChat(payload) {
         settings[key] = value;
       }
     } else if (key === "memory_mode_override") {
-      if (value === "default" || [0, 1, 2].includes(Number(value))) {
+      if (
+        memoriesEnabled &&
+        (value === "default" || [0, 1, 2].includes(Number(value)))
+      ) {
         settings[key] = value === "default" ? "default" : Number(value);
       }
     } else if (key === "memory_group_override") {
-      const group = String(value || "").trim();
-      if (group) settings.memory_group_override = group.slice(0, 120);
-    } else if (key === "enable_tools" || key === "enable_web_search") {
+      if (memoriesEnabled) {
+        const group = String(value || "").trim();
+        if (group) settings.memory_group_override = group.slice(0, 120);
+      }
+    } else if (key === "data_classification") {
+      if (
+        isDataClassificationEnabled() &&
+        (value === "confidential" || value === "public")
+      ) {
+        settings[key] = value;
+      }
+    } else if (
+      key === "agentic_mode" ||
+      key === "enable_tools" ||
+      key === "enable_web_search"
+    ) {
       if (typeof value === "boolean") settings[key] = value;
     } else if (key === "tools" && value && typeof value === "object" && !Array.isArray(value)) {
       const tools = {};
@@ -155,10 +264,7 @@ function normalizeCreateChat(payload) {
         }
       }
       if (Object.keys(tools).length) settings.tools = tools;
-    } else if (
-      (key === "mcp_local_server_ids" || key === "mcp_remote_server_ids") &&
-      Array.isArray(value)
-    ) {
+    } else if (key === "mcp_local_server_ids" && Array.isArray(value)) {
       settings[key] = value
         .map((item) => String(item || "").trim())
         .filter(Boolean)
@@ -192,9 +298,17 @@ export function getMetaActionProposals(text) {
   const value = String(text || "");
   const pattern = new RegExp(ACTION_SOURCE, "gi");
   const proposals = new Map();
+  const memoriesEnabled = isFeatureEnabled("memories");
+  const workspacesEnabled = isFeatureEnabled("workspaces");
+  const arcanasEnabled = isArcanasEnabled();
+  const feedbackEnabled = isChatFeedbackEnabled();
+  const mcpEnabled =
+    isToolPanelAvailable() &&
+    isFeatureEnabled("mcp_servers") &&
+    isBrandExternalAllowed("mcp");
   let match;
 
-  if (new RegExp(BARE_CLEAR_SOURCE, "i").test(value)) {
+  if (memoriesEnabled && new RegExp(BARE_CLEAR_SOURCE, "i").test(value)) {
     proposals.set("memory:clear", { type: "clear_memories" });
   }
 
@@ -209,8 +323,26 @@ export function getMetaActionProposals(text) {
 
     const type = match[1].toUpperCase();
 
+    // Memory proposals are meaningless while the deployment has no memories.
+    if (
+      !memoriesEnabled &&
+      ["ADD_MEMORY", "UPDATE_MEMORY", "DELETE_MEMORY", "CLEAR_MEMORIES"].includes(
+        type,
+      )
+    ) {
+      continue;
+    }
+
+    // Workspace links and pins have no meaning when the feature is absent.
+    if (
+      !workspacesEnabled &&
+      ["WORKSPACE_LINK", "PIN_WORKSPACE"].includes(type)
+    ) {
+      continue;
+    }
+
     if (type === "CREATE_CHAT") {
-      const proposal = normalizeCreateChat(payload);
+      const proposal = normalizeCreateChat(payload, memoriesEnabled);
       if (proposal) {
         proposals.set(
           `create-chat:${proposal.title}:${proposal.folderId || proposal.folderName}:${proposal.messages.length}`,
@@ -223,6 +355,47 @@ export function getMetaActionProposals(text) {
     if (type === "SET_SETTING") {
       const key = String(payload.key || "").trim();
       if (!SUPPORTED_SETTING_KEYS.has(key)) continue;
+      if (key === "show_data_classification" && !isDataClassificationEnabled()) {
+        continue;
+      }
+      if (key === "memory_mode" && !memoriesEnabled) continue;
+      // The feedback preferences only exist while the module is on and the
+      // deployment has a receiver (apis/feedback.js#isChatFeedbackEnabled).
+      if (
+        (key === "feedback_enabled" ||
+          key === "feedback_send_transcripts") &&
+        !feedbackEnabled
+      ) {
+        continue;
+      }
+      // Server synchronization is an opt-in module; without it the Data tab has
+      // no section and the two settings do nothing.
+      if (
+        (key === "sync_enabled" || key === "sync_auto") &&
+        !isSyncEnabled()
+      ) {
+        continue;
+      }
+      if (key === "mcp_tool_policy" && !mcpEnabled) continue;
+      if (
+        key === "mcp_tool_policy" &&
+        !["ask", "always", "never"].includes(payload.value)
+      ) {
+        continue;
+      }
+      if (
+        (key === "sync_enabled" ||
+          key === "sync_auto" ||
+          key === "feedback_enabled" ||
+          key === "feedback_send_transcripts" ||
+          key === "advanced_mode") &&
+        typeof payload.value !== "boolean"
+      ) {
+        continue;
+      }
+      if (key === "advanced_mode" && !isAdvancedModeUseful()) {
+        continue;
+      }
       if (!Object.prototype.hasOwnProperty.call(payload, "value")) continue;
       proposals.set(`setting:${key}`, {
         type: "setting",
@@ -233,6 +406,8 @@ export function getMetaActionProposals(text) {
     }
 
     if (type === "E2EE_ASSIGN") {
+      // The Encryption tab and the sealed transport only exist with the feature.
+      if (!isFeatureEnabled("e2ee")) continue;
       const modelId = String(payload.modelId || payload.model || "").trim();
       if (!modelId) continue;
       const keyField = ["keyId", "key", "keyName"].find((field) =>
@@ -256,8 +431,23 @@ export function getMetaActionProposals(text) {
     if (type === "SET_CONVERSATION_SETTING") {
       const key = String(payload.key || "").trim();
       if (!SUPPORTED_CONVERSATION_SETTING_KEYS.has(key)) continue;
+      if (key === "data_classification" && !isDataClassificationEnabled()) continue;
+      if (key === "memory_mode_override" && !memoriesEnabled) continue;
+      if (key === "workspace_write_access" && !workspacesEnabled) continue;
+      if (
+        ["arcana", "arcana_tools", "arcana_share", "arcana_shares"].includes(
+          key,
+        ) &&
+        !arcanasEnabled
+      ) {
+        continue;
+      }
+      if (key === "mcp" && !mcpEnabled) continue;
       if (!Object.prototype.hasOwnProperty.call(payload, "value")) continue;
       if (!isValidConversationSetting(key, payload.value)) continue;
+      // A locked setting keeps the deployment's value; the proposal is dropped
+      // rather than offered and then silently ignored.
+      if (isConversationSettingLocked(key)) continue;
 
       const targetAll =
         payload.target === "all" || payload.scope === "all" || payload.all === true;
@@ -347,8 +537,9 @@ export function getMetaActionProposals(text) {
     if (type === "MCP_SERVER") {
       const op = String(payload.op || "").trim().toLowerCase();
       if (!["add", "remove", "update"].includes(op)) continue;
-      const serverScope = String(payload.server || "").trim().toLowerCase();
-      if (!["local", "remote"].includes(serverScope)) continue;
+      const serverScope = String(payload.server || "local").trim().toLowerCase();
+      // Only browser-connected servers exist; a legacy "remote" proposal is dropped.
+      if (serverScope !== "local") continue;
 
       const rawTarget =
         payload.target ?? payload.conversationId ?? payload.conversation_id;
@@ -364,26 +555,13 @@ export function getMetaActionProposals(text) {
       const entryId = String(
         payload.entryId ?? payload.entry_id ?? "",
       ).trim();
-      const serverId = String(
-        payload.serverId ??
-          payload.server_id ??
-          (serverScope === "remote" && !entryId ? payload.id : "") ??
-          "",
-      ).trim();
       const name = String(payload.name || "").trim();
       const scope = targetGlobal
         ? "global"
         : targetAll
           ? "all"
           : "conversation";
-      if (serverScope === "local" && !url && !(scope === "global" && entryId)) {
-        continue;
-      }
-      if (
-        serverScope === "remote" &&
-        !serverId &&
-        !(scope === "global" && entryId)
-      ) {
+      if (!url && !(scope === "global" && entryId)) {
         continue;
       }
 
@@ -393,33 +571,38 @@ export function getMetaActionProposals(text) {
         typeof payload.authorization === "string"
           ? payload.authorization
           : undefined;
+      const authMode =
+        payload.authMode === "oauth" ||
+        payload.auth_mode === "oauth" ||
+        payload.oauth === true
+          ? "oauth"
+          : undefined;
       if (
         scope !== "global" &&
         op === "update" &&
         enabled === undefined &&
-        authorization === undefined
+        authorization === undefined &&
+        authMode === undefined
       ) {
         continue;
       }
-      if (scope === "global" && op === "update" && !entryId && !url && !serverId) {
+      if (scope === "global" && op === "update" && !entryId && !url) {
         continue;
       }
 
-      const key = serverScope === "local" ? url : serverId;
       proposals.set(
-        `mcp:${scope}:${conversationId || "all"}:${op}:${serverScope}:${entryId || key}`,
+        `mcp:${scope}:${conversationId || "all"}:${op}:${entryId || url}`,
         {
           type: "mcp_server",
           op,
-          serverScope,
           scope,
           conversationId: targetGlobal || targetAll ? null : conversationId,
           entryId,
           name,
           url,
-          serverId,
           enabled,
           authorization,
+          ...(authMode ? { authMode } : {}),
         },
       );
       continue;

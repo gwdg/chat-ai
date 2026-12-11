@@ -1,4 +1,11 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import type { DragEvent } from "react";
 import { Trans, useTranslation } from "react-i18next";
 import { useDispatch, useSelector } from "react-redux";
@@ -27,7 +34,6 @@ import {
   SortAscending,
 } from "@carbon/icons-react";
 import {
-  assignConversationToFolder,
   setConversationPinned,
   setFolderPinned,
   useConversationList,
@@ -46,13 +52,16 @@ import {
   toggleSidebar,
   toggleTopic,
 } from "../../Redux/reducers/interfaceSettingsSlice";
-import { selectConversationSummaries } from "../../Redux/reducers/userSettingsReducer";
+import {
+  selectAdvancedMode,
+  selectConversationSummaries,
+} from "../../Redux/reducers/userSettingsReducer";
 
 import { useWindowSize } from "../../hooks/useWindowSize";
 import { getWorkspaceSize } from "../../agent/workspace";
 import { sortConversations } from "../../utils/conversationSort";
 import { formatBytes } from "../../utils/formatBytes";
-import { isAgentsEnabled } from "../../utils/modules";
+import { isAgentsEnabled, isArcanasEnabled } from "../../utils/modules";
 import {
   formatCompactDate,
   formatModifiedTime,
@@ -67,7 +76,17 @@ import TopicList, {
   dateBucketCollapseId,
 } from "./TopicList";
 import TopicCreateBubble from "./TopicCreateBubble";
+import {
+  dropConversationOnTopic,
+  dropConversationOnWorkspace,
+  setChatDragData,
+} from "./chatDrop";
+import { dropAgentSessionOnWorkspace } from "./sessionDrop";
+import { rememberSidebarScroll, restoreSidebarScroll } from "./sidebarScroll";
+import { chatRowTint, neutralRowTint, topicColor } from "./topicColors";
+import { SECTION_BOTTOM, SECTION_TOP } from "./sectionSpacing";
 import PinnedSection from "./PinnedSection";
+import { showAdvancedSidebarSections } from "./sidebarVisibility";
 import SidebarUserCard from "./SidebarUserCard";
 import AiServicesMenu from "./AiServicesMenu";
 import { useToast } from "../../hooks/useToast";
@@ -85,18 +104,27 @@ import RenameChatButton from "./Buttons/RenameChatButton";
 import TutorialStatus from "../Others/TutorialStatus";
 import WorkspaceList from "../Workspace/WorkspaceList";
 import AgentList from "./AgentList";
+import ArcanaList from "./ArcanaList";
+import CourseList from "./CourseList";
 import McpServerList from "./McpServerList";
+import { useBrand } from "../../config/BrandProvider";
+import { brandFeatureFlag } from "../../config/brandFeatures";
+import { isFeatureEnabled } from "../../config/deployment";
+import { isBrandExternalAllowed } from "../../config/brandPolicy";
 
 export default function SidebarContent({
   localState,
   setLocalState,
   handleNewConversation,
+  activeWorkspaceId = null,
   userData,
   modelsData,
 }: {
   localState: any;
   setLocalState: (state: any) => void;
   handleNewConversation: (folderId?: string | null) => Promise<void>;
+  /** Workspace the new-chat and import actions create their chat in. */
+  activeWorkspaceId?: string | null;
   userData?: any;
   modelsData?: any;
 }) {
@@ -106,12 +134,26 @@ export default function SidebarContent({
   const { openModal } = useModal();
   const { t, i18n } = useTranslation();
   const { notifyError } = useToast();
+  const { brand } = useBrand();
+  // GAIA shows courses as a sidebar section instead of hiding them behind the
+  // persona library. The flag is brand data, so a deployment that does not ship
+  // the brand never renders the section.
+  const showCourses = brandFeatureFlag("courses", brand);
   const currentConversationId = localState?.id;
   const showUsageInSidebar = useSelector(selectShowUsageInSidebar);
   const isDark = useSelector(selectDarkMode);
   const conversationSort = useSelector(selectConversationSort);
   const conversationGrouping = useSelector(selectConversationGrouping);
   const summariesEnabled = useSelector(selectConversationSummaries);
+  // Advanced mode is off by default: an ordinary account sees chats, topics and
+  // workspaces only; the Agents and MCP server lists stay hidden until it is on.
+  const advancedMode = useSelector(selectAdvancedMode);
+  const { agents: showAgents, mcpServers: showMcpServers, arcanas: showArcanas } =
+    showAdvancedSidebarSections(
+      advancedMode,
+      isAgentsEnabled(),
+      isArcanasEnabled(),
+    );
   const collapsedTopicIds = useSelector(selectCollapsedTopics) ?? [];
   const chatsCollapsed = collapsedTopicIds.includes("__chats__");
 
@@ -178,14 +220,46 @@ export default function SidebarContent({
       ),
     [conversationsWithSize, conversationSort, conversationGrouping, t],
   );
-  
-  const pinnedConversations = useMemo(
-    () => orderedConversations.filter((conv) => conv.pinned),
+
+  // A course chat belongs to its course, not to the Chats section. The id lives
+  // on the conversation's persona, which the course page writes when it starts
+  // the chat.
+  const courseConversations = useMemo(
+    () =>
+      orderedConversations.filter((conv) =>
+        Boolean(String(conv.persona?.courseId ?? "").trim()),
+      ),
     [orderedConversations],
   );
-  const groupableConversations = useMemo(
-    () => orderedConversations.filter((conv) => !conv.pinned),
+  const chatConversations = useMemo(
+    () =>
+      orderedConversations.filter(
+        (conv) => !String(conv.persona?.courseId ?? "").trim(),
+      ),
     [orderedConversations],
+  );
+
+  // Course chats grouped by their course id. CourseList renders these directly
+  // under their course, including chats of courses the user no longer follows.
+  const conversationsByCourse = useMemo(() => {
+    const grouped = new Map<string, any[]>();
+    courseConversations.forEach((conv) => {
+      const courseId = String(conv.persona?.courseId ?? "").trim();
+      if (!courseId) return;
+      const bucket = grouped.get(courseId);
+      if (bucket) bucket.push(conv);
+      else grouped.set(courseId, [conv]);
+    });
+    return grouped;
+  }, [courseConversations]);
+
+  const pinnedConversations = useMemo(
+    () => chatConversations.filter((conv) => conv.pinned),
+    [chatConversations],
+  );
+  const groupableConversations = useMemo(
+    () => chatConversations.filter((conv) => !conv.pinned),
+    [chatConversations],
   );
   const pinnedTopics = useMemo(
     () => folders.filter((folder) => folder.pinned),
@@ -215,6 +289,11 @@ export default function SidebarContent({
   const [draggingConversationId, setDraggingConversationId] = useState<
     string | null
   >(null);
+  // Set while a chat row is dragged out of a workspace row, so the drop can
+  // detach it from that workspace.
+  const [draggingWorkspaceId, setDraggingWorkspaceId] = useState<string | null>(
+    null,
+  );
   const [dragOverTopicId, setDragOverTopicId] = useState<string | null>(null);
 
   useEffect(() => {
@@ -252,22 +331,32 @@ export default function SidebarContent({
   const scrollContainerRef = useRef<HTMLDivElement | null>(null);
   const [chatsHeaderElevated, setChatsHeaderElevated] = useState(false);
   const syncChatsHeaderShadow = useCallback(() => {
-    setChatsHeaderElevated((scrollContainerRef.current?.scrollTop ?? 0) > 0);
+    const container = scrollContainerRef.current;
+    // Opening a topic or workspace row replaces this page, and with it this
+    // component, so the offset is kept outside it (see ./sidebarScroll).
+    rememberSidebarScroll(container);
+    setChatsHeaderElevated((container?.scrollTop ?? 0) > 0);
   }, []);
 
-  useEffect(() => {
+  // The list is new after such a navigation. Restore the offset before paint,
+  // and keep retrying while the first render still shows an empty list.
+  const scrollRestorePending = useRef(true);
+  useLayoutEffect(() => {
+    if (!scrollRestorePending.current) return;
+    if (!restoreSidebarScroll(scrollContainerRef.current)) return;
+    scrollRestorePending.current = false;
     syncChatsHeaderShadow();
-  }, [syncChatsHeaderShadow]);
+  });
 
   const visibleConversations = useMemo(() => {
-    if (!hasSearch) return orderedConversations;
-    return orderedConversations.filter((conv) => {
+    if (!hasSearch) return chatConversations;
+    return chatConversations.filter((conv) => {
       const title =
         conv.title ||
         t("conversation.untitled", { defaultValue: "Untitled Chat" });
       return title.toLowerCase().includes(normalizedSearch);
     });
-  }, [orderedConversations, hasSearch, normalizedSearch, t]);
+  }, [chatConversations, hasSearch, normalizedSearch, t]);
 
   const conversationsByTopic = useMemo(() => {
     const grouped = new Map<string, any[]>();
@@ -287,6 +376,24 @@ export default function SidebarContent({
       (conv) => !conv.folderId || !known.has(conv.folderId),
     );
   }, [groupableConversations, folders]);
+
+  // The colour a chat wears when it is the open one: its own topic's, or the
+  // unsorted bucket's slate. Every list — under a topic, in a pinned group, in
+  // a date bucket, in the search results — asks this map, so the selected row
+  // is never the neutral grey.
+  const topicHexByConversation = useMemo(() => {
+    const hexByFolder = new Map<string, string>();
+    folders.forEach((folder) =>
+      hexByFolder.set(folder.id, topicColor(folder).hex),
+    );
+    const unsortedHex = isDark ? "#94A3B8" : "#64748B";
+    const map = new Map<string, string>();
+    orderedConversations.forEach((conv) => {
+      const hex = conv.folderId ? hexByFolder.get(conv.folderId) : undefined;
+      map.set(conv.id, hex ?? unsortedHex);
+    });
+    return map;
+  }, [orderedConversations, folders, isDark]);
 
   const dateGroups = useMemo(
     () => groupConversationsByDate(dateGroupableConversations),
@@ -329,9 +436,20 @@ export default function SidebarContent({
 
   const handleConversationDragStart = useCallback(
     (event: DragEvent<HTMLDivElement>, conversationId: string) => {
-      event.dataTransfer?.setData("text/plain", conversationId);
-      event.dataTransfer.effectAllowed = "move";
+      setChatDragData(event.dataTransfer, conversationId);
       setDraggingConversationId(conversationId);
+      setDraggingWorkspaceId(null);
+      setDragOverTopicId(null);
+    },
+    [],
+  );
+
+  // A chat row inside a workspace row: the same drag, but it also remembers the
+  // workspace it came from so dropping it elsewhere detaches it.
+  const handleWorkspaceChatDragStart = useCallback(
+    (conversationId: string, workspaceId: string) => {
+      setDraggingConversationId(conversationId);
+      setDraggingWorkspaceId(workspaceId);
       setDragOverTopicId(null);
     },
     [],
@@ -339,6 +457,7 @@ export default function SidebarContent({
 
   const handleConversationDragEnd = useCallback(() => {
     setDraggingConversationId(null);
+    setDraggingWorkspaceId(null);
     setDragOverTopicId(null);
   }, []);
 
@@ -351,29 +470,97 @@ export default function SidebarContent({
       );
       if (!conversation) {
         setDraggingConversationId(null);
+        setDraggingWorkspaceId(null);
         setDragOverTopicId(null);
         return;
       }
 
       // The Unsorted row is virtual, so dropping on it clears the topic.
       const nextFolderId = targetId === UNSORTED_TOPIC_ID ? null : targetId;
-      if ((conversation.folderId ?? null) === nextFolderId) {
-        setDraggingConversationId(null);
-        setDragOverTopicId(null);
-        return;
-      }
 
       try {
-        await assignConversationToFolder(draggingConversationId, nextFolderId);
+        await dropConversationOnTopic({
+          conversationId: draggingConversationId,
+          currentFolderId: conversation.folderId ?? null,
+          targetFolderId: nextFolderId,
+          sourceWorkspaceId: draggingWorkspaceId,
+        });
       } catch (error) {
         console.error("Failed to move conversation via drag & drop", error);
         notifyError(t("folders.error_generic"));
       } finally {
         setDraggingConversationId(null);
+        setDraggingWorkspaceId(null);
         setDragOverTopicId(null);
       }
     },
-    [orderedConversations, draggingConversationId, notifyError, t],
+    [
+      orderedConversations,
+      draggingConversationId,
+      draggingWorkspaceId,
+      notifyError,
+      t,
+    ],
+  );
+
+  // Dropping a chat on a workspace row attaches it. A chat dragged out of
+  // another workspace moves instead of being attached to both.
+  const handleWorkspaceDrop = useCallback(
+    async ({
+      conversationId,
+      targetWorkspaceId,
+      sourceWorkspaceId,
+    }: {
+      conversationId: string;
+      targetWorkspaceId: string;
+      sourceWorkspaceId: string | null;
+    }) => {
+      try {
+        await dropConversationOnWorkspace({
+          conversationId,
+          targetWorkspaceId,
+          sourceWorkspaceId,
+        });
+      } catch (error) {
+        console.error("Failed to attach conversation via drag & drop", error);
+        notifyError(t("workspace.attach_chat_error"));
+      } finally {
+        setDraggingConversationId(null);
+        setDraggingWorkspaceId(null);
+        setDragOverTopicId(null);
+      }
+    },
+    [notifyError, t],
+  );
+
+  // Dropping an agent session on a workspace row attaches the session there.
+  // A session dragged out of another workspace moves instead of being
+  // attached to both.
+  const handleWorkspaceSessionDrop = useCallback(
+    async ({
+      agentId,
+      sessionId,
+      targetWorkspaceId,
+      sourceWorkspaceId,
+    }: {
+      agentId: string;
+      sessionId: string;
+      targetWorkspaceId: string;
+      sourceWorkspaceId: string | null;
+    }) => {
+      try {
+        await dropAgentSessionOnWorkspace({
+          agentId,
+          sessionId,
+          targetWorkspaceId,
+          sourceWorkspaceId,
+        });
+      } catch (error) {
+        console.error("Failed to attach session via drag & drop", error);
+        notifyError(t("workspace.attach_session_error"));
+      }
+    },
+    [notifyError, t],
   );
 
   function onClose() {
@@ -411,6 +598,16 @@ export default function SidebarContent({
     openModal("deleteFolder", {
       folderId: folder.id,
       folderName: folder.name,
+    });
+  };
+
+  // Removing every unsorted chat deletes the chats themselves, so it goes
+  // through a confirmation dialog instead of acting on the menu click.
+  const handleDeleteUnsortedChats = (conversations: any[]) => {
+    if (!conversations?.length) return;
+    openModal("deleteUnsortedChats", {
+      conversations,
+      currentConversationId,
     });
   };
 
@@ -490,7 +687,8 @@ export default function SidebarContent({
   const handleSelectConversation = (id) => {
     if (id === currentConversationId) return;
     setSelectedConversationId(id); // update selected now for nicer user interaction
-    navigate(`/chat/${id}`);
+    // A chat that lives in a workspace opens its Files panel too; a plain chat has no panel.
+    navigate(`/chat/${id}`, { state: { openWorkspacePanel: true } });
     if (!isDesktop) {
       onClose();
     }
@@ -604,6 +802,28 @@ export default function SidebarContent({
     const showCreated = options.showCreated === true;
     const showDateModified = options.showModified === true;
     const leadingDash = options.leadingDash === true;
+    // A chat listed under a topic or a workspace takes that group's colour, so
+    // its selected state is a tint of the group, never the neutral grey. It
+    // also runs edge to edge between the group's two coloured rules.
+    const accentHex = options.accentHex ?? topicHexByConversation.get(id);
+    // A row inside a topic's or a workspace's four-pixel rails runs edge to
+    // edge between them; nowhere else has rules to sit between.
+    const flush = options.flush === true;
+    const accentStyle = accentHex
+      ? options.neutral
+        ? {
+            // Chats under Unsorted Chats follow that group's near-transparent scale.
+            "--chat-tint": neutralRowTint(isDark, { active: true, chat: true }),
+            "--chat-tint-hover": neutralRowTint(isDark, {
+              hover: true,
+              chat: true,
+            }),
+          }
+        : {
+            "--chat-tint": chatRowTint(accentHex, isDark, { active: true }),
+            "--chat-tint-hover": chatRowTint(accentHex, isDark, { hover: true }),
+          }
+      : undefined;
     const showDates =
       !showCreated &&
       (showDateModified || (isActive && options.showMetadata !== false));
@@ -637,15 +857,22 @@ export default function SidebarContent({
           onMouseLeave={() => setHoveredId(null)}
           onDragStart={(event) => handleConversationDragStart(event, id)}
           onDragEnd={handleConversationDragEnd}
-          className={`sidebar-wrapper group relative px-2 py-1 rounded-xl touch-manipulation border border-transparent ${
+          className={`sidebar-wrapper group relative px-2 py-1 touch-manipulation border border-transparent ${
+            flush ? "-mx-2" : ""
+          } ${flush || isActive ? "" : "rounded-xl"} ${
             isActive
-              ? "bg-base-200 text-base-content shadow-sm"
-              : "text-base-content hover:bg-base-200 transition-all duration-100"
+              ? accentHex
+                ? "bg-[var(--chat-tint)] text-base-content"
+                : "bg-base-200 text-base-content"
+              : accentHex
+                ? "text-base-content hover:bg-[var(--chat-tint-hover)] transition-all duration-100"
+                : "text-base-content hover:bg-base-200 transition-all duration-100"
           } ${isDragging ? "border-accent/60 bg-accent/10 dark:bg-accent/20" : ""}`}
           data-current={isActive ? "true" : "false"}
           style={{
             WebkitTapHighlightColor: "transparent",
             minHeight: "16px",
+            ...accentStyle,
           }}
         >
           {/* Title container */}
@@ -737,6 +964,7 @@ export default function SidebarContent({
     onRenameTopic: handleRenameFolder,
     onDeleteTopic: handleDeleteFolder,
     onToggleTopicPinned: handleToggleTopicPinned,
+    onDeleteUnsortedChats: handleDeleteUnsortedChats,
     onOpenTopic: handleOpenTopic,
     draggingConversationId,
     dragOverTopicId,
@@ -760,7 +988,11 @@ export default function SidebarContent({
     >
       {/* Header with close button */}
       <div className="flex items-center justify-between px-3 pt-3 pb-2 gap-2">
-        <AiServicesMenu />
+        {/* The mobile header already carries the brand mark, so the drawer does
+            not repeat it; the close control stays on the right either way. */}
+        <div className="min-w-0 flex-1">
+          {isDesktop && <AiServicesMenu />}
+        </div>
         <ShortcutTooltip
           label={t("sidebar.close_sidebar")}
           position="left"
@@ -777,57 +1009,94 @@ export default function SidebarContent({
         </ShortcutTooltip>
       </div>
 
-      <div className="px-3 pb-1">
-        <Tooltip text={t("meta_chat.help_tooltip")}>
-          <button
-            type="button"
-            onClick={() => navigate("/meta")}
-            data-guide="meta-chat"
-            className={`flex w-full items-center gap-1.5 rounded-lg px-1.5 py-1 text-left text-xs transition ${
-              location.pathname === "/meta"
-                ? "bg-accent/10 text-accent"
-                : "text-base-content/80 hover:bg-base-200 hover:text-base-content"
-            }`}
-          >
-            <ChattyLogo className="h-4 w-4 shrink-0" />
-            <span className="min-w-0 truncate font-medium">
-              {t("meta_chat.help_label")}
-            </span>
-          </button>
-        </Tooltip>
+      {isFeatureEnabled("meta_chat") && (
+        <div className="px-1 pb-1">
+          <Tooltip text={t("meta_chat.help_tooltip")}>
+            <button
+              type="button"
+              onClick={() => navigate("/meta")}
+              data-guide="meta-chat"
+              className={`flex min-h-8 w-full items-center gap-1.5 rounded-lg py-1 pl-4 pr-1.5 text-left text-xs transition ${
+                location.pathname === "/meta"
+                  ? "bg-accent/10 text-accent"
+                  : "text-base-content/80 hover:bg-base-200 hover:text-base-content"
+              }`}
+            >
+              <ChattyLogo className="h-4 w-4 shrink-0" />
+              <span className="min-w-0 truncate font-medium">
+                {t("meta_chat.help_label")}
+              </span>
+            </button>
+          </Tooltip>
+        </div>
+      )}
+
+      <div className="flex items-center justify-between gap-1 px-3 pb-0">
+        <NewChatButton
+          topicId={localState?.folderId}
+          variant={"sidebar"}
+          onNewConversation={handleNewConversation}
+        />
+        <div className="flex items-center justify-between gap-1">
+          <ImportPersonaButton
+            topicId={localState?.folderId}
+            workspaceId={activeWorkspaceId}
+            variant={"sidebar"}
+          />
+          <ImportChatButton
+            topicId={localState?.folderId}
+            workspaceId={activeWorkspaceId}
+            variant={"sidebar"}
+          />
+        </div>
       </div>
 
       <div className="flex-1 flex flex-col overflow-hidden">
-        <div className="px-3 pb-1">
-          <TutorialStatus />
-        </div>
+        {isFeatureEnabled("tutorials") && (
+          <div className="px-3 pb-1">
+            <TutorialStatus />
+          </div>
+        )}
         <div
           ref={scrollContainerRef}
           onScroll={syncChatsHeaderShadow}
+          data-guide="sidebar-list"
           className="flex-1 overflow-y-auto overflow-x-hidden"
           style={{ WebkitOverflowScrolling: "touch" }}
         >
           {!hasSearch && (
             <PinnedSection
               chatCount={pinnedTopics.length + pinnedConversations.length}
+              showAgents={showAgents}
             >
               <TopicList {...topicListProps} variant="pinned" />
-              <WorkspaceList variant="pinned" />
-              {isAgentsEnabled() && <AgentList variant="pinned" />}
+              {isFeatureEnabled("workspaces") && (
+                <WorkspaceList
+                  variant="pinned"
+                  draggingConversationId={draggingConversationId}
+                  onChatDragStart={handleWorkspaceChatDragStart}
+                  onChatDragEnd={handleConversationDragEnd}
+                  onChatDrop={handleWorkspaceDrop}
+                  onSessionDrop={handleWorkspaceSessionDrop}
+                />
+              )}
+              {showAgents && <AgentList variant="pinned" />}
             </PinnedSection>
           )}
           <div
-            className={`sticky top-0 z-20 bg-base-100 px-3 pt-2 pb-2 ${
+            className={`sticky top-0 z-20 bg-base-100 px-3 ${SECTION_TOP} ${
+              chatsCollapsed && !hasSearch ? SECTION_BOTTOM : "pb-0"
+            } ${
               chatsHeaderElevated
                 ? "shadow-[0_2px_6px_rgba(15,23,42,0.08)] dark:shadow-[0_2px_6px_rgba(0,0,0,0.5)]"
                 : ""
             }`}
           >
-          <div className="mb-1 flex items-center justify-between rounded-lg bg-base-200/70 px-2 py-1">
+          <div className="-mx-2 mb-1 flex min-h-8 items-center gap-1 rounded-lg bg-base-200/70 px-3 py-1">
             <button
               type="button"
               onClick={() => dispatch(toggleTopic("__chats__"))}
-              className="flex min-h-6 min-w-0 items-center gap-1 rounded-md text-left text-[11px] font-semibold uppercase tracking-wide text-base-content/70 transition hover:text-base-content"
+              className="flex min-h-6 min-w-0 flex-1 cursor-pointer items-center gap-1 rounded-md text-left text-[11px] font-semibold uppercase tracking-wide text-base-content/70 transition hover:text-base-content"
               aria-expanded={!chatsCollapsed}
             >
               <ChevronDown
@@ -836,18 +1105,18 @@ export default function SidebarContent({
               />
               <Chat size={12} className="shrink-0" />
               <span className="truncate">{t("folders.title")}</span>
-              <span className="ml-1 font-normal tabular-nums text-base-content/35">
-                {conversations.length}
-              </span>
             </button>
-            {(!chatsCollapsed || hasSearch) && (
+            <span className="text-[11px] font-normal tabular-nums text-base-content/35">
+              {chatConversations.length}
+            </span>
+            {!(chatsCollapsed && !hasSearch) && (
             <div className="flex items-center gap-1">
               <Popover className="relative">
                 <PopoverButton
                   aria-label={t("folders.sort_label")}
                   title={t("folders.sort_label")}
                   data-guide="sort-chats"
-                  className="btn btn-ghost btn-sm btn-square text-base-content/70 hover:text-base-content"
+                  className="flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded-md text-base-content/60 transition hover:bg-base-200 hover:text-base-content"
                 >
                   {conversationGrouping === "date" ? (
                     <Calendar size={16} />
@@ -958,14 +1227,14 @@ export default function SidebarContent({
                 type="button"
                 onClick={() =>
                   openModal("organizeChats", {
-                    conversations,
+                    conversations: chatConversations,
                     folders,
                     localState,
                     setLocalState,
                   })
                 }
                 data-guide="sort-organize"
-                className="btn btn-ghost btn-sm btn-square text-base-content/70 hover:text-base-content"
+                className="flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded-md text-base-content/60 transition hover:bg-base-200 hover:text-base-content"
                 aria-label={t("sorter.button")}
                 title={t("sorter.button")}
               >
@@ -975,7 +1244,7 @@ export default function SidebarContent({
                 type="button"
                 onClick={openSearch}
                 data-guide="search-chats"
-                className={`flex items-center rounded-lg p-1.5 text-base-content/70 hover:text-base-content hover:bg-base-200 transition cursor-pointer ${
+                className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-base-content/60 hover:text-base-content hover:bg-base-200 transition cursor-pointer ${
                   searchVisible ? "opacity-0 pointer-events-none" : "opacity-100"
                 }`}
                 aria-label={t("folders.search_label")}
@@ -983,16 +1252,8 @@ export default function SidebarContent({
                 <Search size={16} />
               </button>
             </div>
-            )}          </div>
-          {(!chatsCollapsed || hasSearch) && (
-          <div className="flex items-center justify-between gap-1 pb-2">
-            <NewChatButton topicId={localState?.folderId} variant={"sidebar"} onNewConversation={handleNewConversation} />
-          <div className="flex items-center justify-between gap-1">
-            <ImportPersonaButton topicId={localState?.folderId} variant={"sidebar"} />
-            <ImportChatButton topicId={localState?.folderId} variant={"sidebar"} />
+            )}
           </div>
-          </div>
-          )}
           {(!chatsCollapsed || hasSearch) && (
           <div
             className={`relative overflow-hidden transform-gpu transition-[max-height,opacity,transform,padding] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] ${
@@ -1052,7 +1313,7 @@ export default function SidebarContent({
 
           {/* Conversations, grouped by topic */}
           {(!chatsCollapsed || hasSearch) && (
-          <div className="pl-3 pr-2 pt-2 pb-1 space-y-1">
+          <div className="pl-3 pr-2 pb-1 space-y-1">
             {hasSearch ? (
               <div className="space-y-1">
                 {noSearchResults ? (
@@ -1073,16 +1334,31 @@ export default function SidebarContent({
           )}
           {!hasSearch && (
             <>
-              <div className="mx-2 my-1.5 border-t border-base-300" />
-              <WorkspaceList />
-              {isAgentsEnabled() && (
+              {showCourses && (
+                <CourseList
+                  conversationsByCourse={conversationsByCourse}
+                  renderConversationRow={renderConversationRow}
+                />
+              )}
+              {isFeatureEnabled("workspaces") && (
                 <>
-                  <div className="mx-2 my-1.5 border-t border-base-300" />
-                  <AgentList />
+                  <WorkspaceList
+                    draggingConversationId={draggingConversationId}
+                    onChatDragStart={handleWorkspaceChatDragStart}
+                    onChatDragEnd={handleConversationDragEnd}
+                    onChatDrop={handleWorkspaceDrop}
+                    onSessionDrop={handleWorkspaceSessionDrop}
+                  />
                 </>
               )}
-              <div className="mx-2 my-1.5 border-t border-base-300" />
-              <McpServerList />
+              {showArcanas && <ArcanaList />}
+              {/* Agents and MCP servers are independent advanced sections. Nesting
+                  AgentList inside the MCP gate made the Agents list disappear on a
+                  deployment (or brand) that switched MCP servers off. */}
+              {showAgents && <AgentList />}
+              {showMcpServers &&
+                isFeatureEnabled("mcp_servers") &&
+                isBrandExternalAllowed("mcp") && <McpServerList />}
             </>
           )}
         </div>
@@ -1090,9 +1366,19 @@ export default function SidebarContent({
         {/* Pinned footer: the user block */}
         <div className="mx-2 my-1.5 border-t border-base-300" />
         <div className="bg-base-100 pb-4">
-          <div className="flex flex-col gap-3 mx-3">
+          <div className="flex flex-col gap-1.5 mx-1">
             {showUsageInSidebar && userData && (
-              <SidebarUsageSummary data={userData} />
+              <SidebarUsageSummary
+                data={userData}
+                onOpenUsage={() =>
+                  openModal("userSettings", {
+                    localState,
+                    userData,
+                    modelsData,
+                    initialTab: "usage",
+                  })
+                }
+              />
             )}
             <SidebarUserCard
               localState={localState}

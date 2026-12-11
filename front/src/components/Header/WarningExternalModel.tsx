@@ -3,36 +3,17 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 import { createPortal } from "react-dom";
 import { useSelector } from "react-redux";
 import { Link, Locked, WarningAltFilled, Close } from "@carbon/icons-react";
-import { isAgentEnabled } from "../../apis/agentEndpoints";
 import {
   selectE2eeKeys,
   selectE2eeModels,
 } from "../../Redux/reducers/userSettingsReducer";
 import { isModelKeyed } from "../../e2ee/registry";
-
-function isSafeSettings(localState) {
-  const modelName = localState?.settings?.model?.name;
-  const isExternalModel =
-    typeof modelName === "string" &&
-    modelName.toLowerCase().includes("external");
-
-  // The agent does not use the gateway web search; it calls MCP servers itself (agent/mcp.ts)
-  const toolsEnabled = !!localState?.settings?.enable_tools && !isAgentEnabled();
-  const tools = localState?.settings?.tools || {};
-
-  // Web search should only trigger warnings when the toolset is active
-  const webSearchEnabled =
-    toolsEnabled &&
-    (localState?.settings?.enable_web_search ||
-      !!tools.web_search ||
-      !!tools.fetch_url);
-
-  const mcpEnabled = !!(tools.mcp || tools.mcp_remote);
-
-  return !(isExternalModel || webSearchEnabled || mcpEnabled);
-}
+import { isBrandUiVisible } from "../../config/brandPolicy";
+import { isSafeSettings } from "../../utils/dataSafety";
 
 export function DataSafetyText({ localState, userData }) {
+  // A brand may drop the data-safety indicator entirely.
+  if (!isBrandUiVisible("external_warning")) return null;
   const isSafe = isSafeSettings(localState);
   if(isSafe) return null;
   return (
@@ -96,12 +77,16 @@ export default function WarningExternalModel({
     Boolean(modelId) &&
     isModelKeyed({ keys: e2eeKeys, models: e2eeModels }, modelId);
 
+  // The notice is an aid, not a dialog: it opens on hover or click, and an
+  // unsafe setting opens it once so the warning cannot be missed. Keeping the
+  // safe notice closed at mount and on every model change stops it covering
+  // the conversation (#123).
+  const [showTextBox, setShowTextBox] = useState(!isSafe);
+
   useEffect(() => {
-    setShowTextBox(true);
+    setShowTextBox(!isSafe);
     setSuppressHoverTooltip(false);
   }, [isSafe]);
-
-  const [showTextBox, setShowTextBox] = useState(true);
   const [isHovering, setIsHovering] = useState(false);
   const [suppressHoverTooltip, setSuppressHoverTooltip] = useState(false);
   const isPopoverVisible = (showTextBox && !isSafe) || (isHovering && !suppressHoverTooltip);
@@ -165,7 +150,7 @@ export default function WarningExternalModel({
   const panel = (
     <div
       className={`${
-        portalPanel ? "fixed z-[999999]" : "absolute right-0 bottom-full mb-2 z-20"
+        portalPanel ? "fixed z-[45]" : "absolute right-0 bottom-full mb-2 z-20"
       } p-4 bg-base-100
  border border-base-300
          rounded-lg shadow-xl w-56 max-w-[calc(100vw-2rem)]`}
@@ -196,6 +181,10 @@ export default function WarningExternalModel({
       )}
     </div>
   );
+
+  // A brand may drop the data-safety indicator entirely (GAIA). Placed after the
+  // hooks so the hook order does not change when the brand resolves.
+  if (!isBrandUiVisible("external_warning")) return null;
 
   return (
     <div onMouseEnter={handleMouseEnter} onMouseLeave={handleMouseLeave}>

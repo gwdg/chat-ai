@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <title>Chat AI · MCP sign-in</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+        font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+      }
+      body {
+        margin: 0;
+        min-height: 100vh;
+        display: grid;
+        place-items: center;
+        background: #f6f5f8;
+        color: #1f1b24;
+      }
+      main {
+        max-width: 26rem;
+        padding: 2rem;
+        text-align: center;
+      }
+      h1 {
+        font-size: 1.05rem;
+        margin: 0 0 0.6rem;
+      }
+      p {
+        font-size: 0.85rem;
+        line-height: 1.5;
+        color: #5d5566;
+        margin: 0 0 1.2rem;
+      }
+      a {
+        font-size: 0.85rem;
+        color: #b4388d;
+      }
+      @media (prefers-color-scheme: dark) {
+        body {
+          background: #17151a;
+          color: #f3f0f5;
+        }
+        p {
+          color: #b9b2c1;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>MCP sign-in</h1>
+      <p id="status">Finishing the sign-in…</p>
+      <a id="back" href="./chat">Back to Chat AI</a>
+    </main>
+    <script src="./oauth-callback.js"></script>
+  </body>
+</html>

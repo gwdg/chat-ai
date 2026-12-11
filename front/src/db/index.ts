@@ -5,9 +5,11 @@ import {v4 as uuidv4} from 'uuid';
 import { deleteAllWorkspaces, deleteWorkspace } from '../agent/workspace'
 import i18n from '../i18n'
 import { isArcanasEnabled } from '../utils/modules'
+import { notifyConversationMoved } from '../utils/conversationEvents'
 import { defaultCapabilities } from '../workspace/capabilities'
 import { SHARED_BROWSER_STORAGE_ID, workspaceBrowserStorageId } from '../workspace/browserStorage'
 import { chatStorageSourceId } from '../workspace/chatStorage'
+import { collapseDuplicateWorkspaceNodes } from './workspaceTreeDedupe'
 
 import type { 
   ConversationRow, 
@@ -35,7 +37,9 @@ import type {
   AgentSessionMessageRow,
   WorkspaceNodeRow,
   WorkspaceBlobRow,
-  WorkspaceFileReferenceRow
+  WorkspaceFileReferenceRow,
+  SyncMetaRow,
+  SyncRecordRow
 } from "./dbTypes"
 
 // ---------- Dexie DB ----------
@@ -60,6 +64,8 @@ export class AppDB extends Dexie {
   workspace_nodes!: Table<WorkspaceNodeRow, string>
   workspace_blobs!: Table<WorkspaceBlobRow, string>
   workspace_file_references!: Table<WorkspaceFileReferenceRow, string>
+  sync_meta!: Table<SyncMetaRow, string>
+  sync_records!: Table<SyncRecordRow, [string, string]>
 
   constructor() {
     super('app-conversations-db')
@@ -256,7 +262,7 @@ export class AppDB extends Dexie {
           id: uuidv4(),
           workspaceId: workspace.id,
           kind: 'browser',
-          label: i18n.t('workspace.source_browser'),
+          label: i18n.t('workspace.source_browser_label'),
           config: { storage: 'indexeddb' },
           capabilities: defaultCapabilities('browser'),
           readOnly: false,
@@ -358,15 +364,32 @@ export class AppDB extends Dexie {
     // rows. Provenance was lost in v11, so the copy is the safest isolation.
     this.version(16).stores({}).upgrade(isolateWorkspaceBrowserStorage);
 
-    // "Access storage" is on by default now. Every chat created before the switch existed stored
-    // the old opt-in default (`browser_storage: false`), which would otherwise read as an explicit
-    // opt-out and silently take the file tools away from existing conversations.
-    this.version(17).stores({}).upgrade(async (tx) => {
-      const conversations = tx.table('conversations');
-      await conversations.toCollection().modify((conversation) => {
-        enableStorageAccess(conversation?.settings);
-      });
+    // A migration must never change a consent flag. No stored row can tell the old opt-in
+    // default from an explicit opt-out, so v17 leaves `settings.tools.browser_storage` and
+    // every other row value exactly as it is. The version stays registered so PR builds that
+    // already opened as v17 do not hit a downgrade error.
+    this.version(17).stores({}).upgrade(preserveStorageConsent);
+
+    // Encrypted sync bookkeeping: the vault header cache, the per-device id and
+    // the last remote revision each local record agreed on. None of it is
+    // exported and none of it holds key material — only `{rev, hash}` pairs.
+    this.version(18).stores({
+      sync_meta: 'key',
+      sync_records: '[namespace+id], namespace',
     });
+
+    // A synced workspace used to write its tree under a derived id instead of
+    // reusing the row already at that path, so one file was listed twice. Keep
+    // one row per path (the one that holds the bytes), point chat references at
+    // it and drop the extra blobs. New duplicates are prevented by
+    // `applyWorkspaceBundle`.
+    this.version(19).stores({}).upgrade(collapseDuplicateWorkspaceNodesUpgrade);
+
+    // `back` no longer proxies the legacy Arcana REST API, so the `arcana` and
+    // `arcana-filesystem` drives cannot be read. Their files lived in the old
+    // service, never in this database; only the source rows and their mounts are
+    // left over, and a source without a provider would break the workspace page.
+    this.version(20).stores({}).upgrade(removeLegacyArcanaSourcesUpgrade);
   }
 }
 
@@ -450,17 +473,46 @@ export function migrateLegacyToolKeys(settings: any) {
 }
 
 /**
- * Sets the storage switch of a conversation to the new default. Runs inside the
- * Dexie v17 upgrade transaction: the old default was `false` (opt-in), so every
- * existing row would otherwise look like an explicit opt-out.
+ * The Dexie v17 upgrade, and deliberately a no-op: a migration must never change
+ * a consent flag. A row that stored `browser_storage: false` (the old opt-in
+ * default) is indistinguishable from an explicit opt-out, so row values stay as
+ * they are. Absent values read as enabled through `storageAccessEnabled`.
  */
-export function enableStorageAccess(settings: any) {
-  const tools = settings?.tools;
-  if (!tools || typeof tools !== 'object' || Array.isArray(tools)) return settings;
-  if (tools.browser_storage === undefined || tools.browser_storage === false) {
-    tools.browser_storage = true;
+export async function preserveStorageConsent(_tx: any) {}
+
+/**
+ * The Dexie v19 upgrade: one row per path in every workspace tree, so a file a
+ * pull once wrote twice is listed once. Runs inside the version-change
+ * transaction, which has every table in scope.
+ */
+export async function collapseDuplicateWorkspaceNodesUpgrade(tx: any) {
+  await collapseDuplicateWorkspaceNodes({
+    nodes: tx.table('workspace_nodes'),
+    blobs: tx.table('workspace_blobs'),
+    refs: tx.table('workspace_file_references'),
+  })
+}
+
+/**
+ * The Dexie v20 upgrade: remove the retired Arcana drives and every mount that
+ * pointed at them. `back` no longer serves `/arcana-tools/*` or `/remote-files`,
+ * so a row of either kind has no provider; the old files stayed in the legacy
+ * service and were never copied into this database.
+ */
+export async function removeLegacyArcanaSourcesUpgrade(tx: any) {
+  const sources = tx.table('workspace_sources')
+  const legacy = await sources
+    .where('kind')
+    .anyOf(['arcana', 'arcana-filesystem'])
+    .toArray()
+  if (!legacy.length) return
+  const ids = legacy.map((source: any) => source.id)
+  await sources.bulkDelete(ids)
+  const mounts = tx.table('workspace_mounts')
+  const mountRows = await mounts.where('sourceId').anyOf(ids).toArray()
+  if (mountRows.length) {
+    await mounts.bulkDelete(mountRows.map((mount: any) => mount.id))
   }
-  return settings;
 }
 
 export const db = new AppDB()
@@ -590,9 +642,15 @@ export async function createConversation(params: {
   hasFirstPrompt?: boolean
   isMetaChat?: boolean
   persona?: PersonaInfo | null
+  /** Import/sync: keep the original creation time instead of stamping `now`. */
+  createdAt?: number
 }) {
   const id = params?.id ?? newId()
   const now = Date.now()
+  const createdAt =
+    Number.isFinite(params.createdAt) && params.createdAt! > 0
+      ? params.createdAt!
+      : now
   const title = params.title
   const settings = params.settings
   const messages = params.messages ?? []
@@ -603,7 +661,7 @@ export async function createConversation(params: {
     await db.conversations.add({
       id,
       title,
-      createdAt: now,
+      createdAt,
       lastModified: now,
       settings,
       messageCount: 0,
@@ -1175,6 +1233,14 @@ function debounce<T extends (...args: any[]) => any>(fn: T, wait = 1000) {
 }
 
 // Hook to list conversation metas for a sidebar
+//
+// Every page mounts its own sidebar, and `useLiveQuery` starts from its default
+// result until the query resolves. An empty default empties the list for the
+// first frames of a topic or workspace page, which reads as a flash while the
+// page swaps, so the last snapshot is the default. The query still replaces it
+// as soon as it answers.
+let conversationListSnapshot: ConversationRow[] = []
+
 export function useConversationList() {
   const list = useLiveQuery(
     async () => {
@@ -1191,8 +1257,9 @@ export function useConversationList() {
         )
     },
   [],
-  [] as ConversationRow[]
+  conversationListSnapshot
   )
+  conversationListSnapshot = list
   return list
 }
 
@@ -1291,10 +1358,15 @@ export async function deleteFolder(folderId: string) {
 }
 
 export async function assignConversationToFolder(conversationId: string, folderId: string | null) {
+  const lastModified = Date.now();
   await db.conversations.update(conversationId, {
     folderId: folderId ?? null,
-    lastModified: Date.now(),
+    lastModified,
   });
+  // The move bumps lastModified outside the chat page's own save bookkeeping.
+  // Tell the open conversation, or its next autosave reports a false conflict.
+  notifyConversationMoved({ conversationId, folderId, lastModified });
+  return lastModified;
 }
 
 export async function ensureFolder(name: string, id?: string | null): Promise<string | null> {
@@ -1305,11 +1377,15 @@ export async function ensureFolder(name: string, id?: string | null): Promise<st
   return await createFolder(trimmed, {}, id);
 }
 
+// Same snapshot default as `useConversationList`: without it the topics vanish
+// for the first frames of every page that mounts its own sidebar.
+let folderListSnapshot: FolderRow[] = []
+
 export function useFolderList() {
-  return useLiveQuery(
+  const folders = useLiveQuery(
     async () => {
-      const folders = await db.folders.toArray();
-      return folders.sort((a, b) => {
+      const rows = await db.folders.toArray();
+      return rows.sort((a, b) => {
         const aOrder = typeof a.sortOrder === 'number' ? a.sortOrder : null;
         const bOrder = typeof b.sortOrder === 'number' ? b.sortOrder : null;
         if (aOrder !== null && bOrder !== null) return aOrder - bOrder;
@@ -1319,8 +1395,10 @@ export function useFolderList() {
       });
     },
     [],
-    [] as FolderRow[],
+    folderListSnapshot,
   );
+  folderListSnapshot = folders;
+  return folders;
 }
 
 // ---------- Files ----------

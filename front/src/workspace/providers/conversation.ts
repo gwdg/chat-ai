@@ -9,31 +9,11 @@ import type { WorkspaceCapabilities, WorkspaceFileEntry } from "../../db/dbTypes
 import { defaultCapabilities } from "../capabilities";
 import { chatStorageDir } from "../chatStorage";
 import { joinPath, normalizePath } from "../paths";
+import { readAll } from "../bytes";
 import type { DirectoryPage, FileProvider, QuotaInfo } from "./types";
 import { WorkspaceError } from "./types";
 
 const PAGE_SIZE = 200;
-
-const readAll = async (stream: ReadableStream<Uint8Array>): Promise<Uint8Array> => {
-  const reader = stream.getReader();
-  const chunks: Uint8Array[] = [];
-  let length = 0;
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    if (value) {
-      chunks.push(value);
-      length += value.length;
-    }
-  }
-  const data = new Uint8Array(length);
-  let offset = 0;
-  for (const chunk of chunks) {
-    data.set(chunk, offset);
-    offset += chunk.length;
-  }
-  return data;
-};
 
 const segments = (path: string) =>
   normalizePath(path).split("/").filter(Boolean);
@@ -152,12 +132,11 @@ export class ConversationStorageProvider implements FileProvider {
     }
     const file = await (handle as FileSystemFileHandle).getFile();
     const blob = range ? file.slice(range.start, range.end) : file;
-    return new ReadableStream<Uint8Array>({
-      start(controller) {
-        controller.enqueue(blob);
-        controller.close();
-      },
-    });
+    // A `File`/`Blob` is not a byte chunk. Handing one to a stream typed
+    // `ReadableStream<Uint8Array>` made `readAll` add `Blob.length` (undefined) to
+    // its total, so the length was `NaN` and every read of this tree came back
+    // empty. `Blob.stream()` yields real `Uint8Array` chunks and copies nothing.
+    return blob.stream();
   }
 
   async write(
@@ -193,6 +172,29 @@ export class ConversationStorageProvider implements FileProvider {
     let handle = await this.rootHandle();
     for (const segment of segments(path)) {
       handle = await handle.getDirectoryHandle(segment, { create: true });
+    }
+  }
+
+  /** OPFS: open the file with `keepExistingData` and seek to its end. Parents are created. */
+  async append(path: string, data: Uint8Array | string) {
+    const normalized = normalizePath(path);
+    const parts = segments(normalized);
+    const name = parts.pop();
+    if (!name) throw new WorkspaceError("PROVIDER_ERROR", "Not a file path");
+    if (parts.length) await this.mkdir(`/${parts.join("/")}`);
+    const parent = parts.length
+      ? await this.dir(`/${parts.join("/")}`)
+      : await this.rootHandle();
+    const handle = await parent.getFileHandle(name, { create: true });
+    const size = (await handle.getFile()).size;
+    const writable = await handle.createWritable({ keepExistingData: true });
+    try {
+      const bytes =
+        typeof data === "string" ? new TextEncoder().encode(data) : data;
+      await writable.seek(size);
+      await writable.write(bytes as Uint8Array<ArrayBuffer>);
+    } finally {
+      await writable.close();
     }
   }
 

@@ -9,18 +9,44 @@ import ChatPage from "../Pages/ChatPage";
 import MetaChatPage from "../Pages/MetaChatPage";
 import TopicMasterPage from "../Pages/TopicMasterPage";
 import WorkspacePage from "../Pages/WorkspacePage";
+import WorkspaceFilesPage from "../Pages/WorkspaceFilesPage";
 import AgentPage from "../Pages/AgentPage";
+import ArcanaPage from "../Pages/ArcanaPage";
 import ToolFormDemoPage from "../Pages/ToolFormDemoPage";
-import { isAgentsEnabled } from "../utils/modules";
+import BrandPage from "../Pages/BrandPage";
+import SitemapPage from "../Pages/SitemapPage";
+import CoursePage from "../Pages/CoursePage";
+import { isAgentsEnabled, isArcanasEnabled } from "../utils/modules";
+import { isFeatureEnabled } from "../config/deployment";
 
 const PublicRoute = () => {
   return (
     <Routes>
       <Route path="/landing" element={<LandingPage />} />
       <Route path="/notfound" element={<NotFoundPage />} />
-      <Route path="/meta" element={<MetaChatPage />} />
+      <Route path="/about" element={<BrandPage page="about" titleKey="about.title" />} />
+      <Route
+        path="/accessibility"
+        element={<BrandPage page="accessibility" titleKey="accessibility.title" />}
+      />
+      <Route path="/sitemap" element={<SitemapPage />} />
+      <Route path="/course/:courseId" element={<CoursePage />} />
+      {isFeatureEnabled("meta_chat") && (
+        <Route path="/meta" element={<MetaChatPage />} />
+      )}
       <Route path="/topic/:topicId" element={<TopicMasterPage />} />
-      <Route path="/workspace/:workspaceId" element={<WorkspacePage />} />
+      {isFeatureEnabled("workspaces") && (
+        <>
+          <Route path="/workspace/:workspaceId" element={<WorkspacePage />} />
+          <Route
+            path="/workspace/:workspaceId/files"
+            element={<WorkspaceFilesPage />}
+          />
+        </>
+      )}
+      {isArcanasEnabled() && (
+        <Route path="/arcana/:collection" element={<ArcanaPage />} />
+      )}
       {isAgentsEnabled() && (
         <Route path="/agent/:agentId" element={<AgentPage />} />
       )}

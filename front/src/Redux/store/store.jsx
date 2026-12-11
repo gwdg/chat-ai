@@ -9,6 +9,7 @@ import {
 } from "redux-state-sync";
 import { migrations } from "./migrations";
 import { stateSyncConfig } from "./stateSync";
+import { getDefaultUserSettings } from "../reducers/userSettingsReducer";
 
 const persistConfig = {
   key: "root",
@@ -19,7 +20,7 @@ const persistConfig = {
     "user_settings",
     "migration_data",
   ],
-  version: 10,
+  version: 12,
   migrate: createMigrate(migrations, { debug: true })
 };
 
@@ -50,33 +51,13 @@ const getDefaultState = () => {
       completed_tutorials: [],
       completed_use_cases: [],
       suppressed_tutorials: [],
+      sync_onboarding_dismissed: false,
+      theme: "default",
+      consent_acceptance: {},
     },
-    // Conditionally preserve memories
-    user_settings: {
-      memories: [],
-      memory_groups: [],
-      default_memory_group: "default",
-      mcp_servers: [],
-      timeout: 300000,
-      memory_mode: 0,
-      suggest_user_prompts: false,
-      html_render_mode: "off",
-      html_load_external: false,
-      html_sanitization: "strict",
-      set_title_once: true,
-      render_typst: false,
-      render_latex: false,
-      render_graphviz: false,
-      render_vega: false,
-      render_chartjs: false,
-      collapse_reasoning_while_streaming: true,
-      document_conversion_mode: "choice",
-      conversation_summaries: true,
-      show_timestamps: false,
-      send_with_enter: null,
-      e2ee_keys: [],
-      e2ee_models: {},
-    },
+    // Conditionally preserve memories. Defaults come from the reducer, so front.json
+    // can seed a deployment's `userSettings` and a reset picks them up too.
+    user_settings: getDefaultUserSettings(),
   };
 };
 

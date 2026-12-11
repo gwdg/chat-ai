@@ -1,6 +1,7 @@
 import type { WorkspaceCapabilities, WorkspaceFileEntry } from "../../db/dbTypes";
 import { READ_ONLY_CAPABILITIES } from "../capabilities";
 import { baseName, joinPath, normalizePath } from "../paths";
+import { streamOf } from "../bytes";
 import type { DirectoryPage, FileProvider, QuotaInfo } from "./types";
 import { WorkspaceError } from "./types";
 
@@ -14,14 +15,6 @@ const COPY_TOOLS = ["copy_file", "filesystem_copy_file"];
 
 const pick = (tools: Set<string>, names: string[]) =>
   names.find((name) => tools.has(name));
-
-const toBytes = (data: Uint8Array): ReadableStream<Uint8Array> =>
-  new ReadableStream<Uint8Array>({
-    start(controller) {
-      controller.enqueue(data);
-      controller.close();
-    },
-  });
 
 export class McpProvider implements FileProvider {
   readonly kind = "mcp" as const;
@@ -116,8 +109,9 @@ export class McpProvider implements FileProvider {
   }
 
   async list(path: string, cursor?: string): Promise<DirectoryPage> {
+    const normalized = normalizePath(path);
     const result = await this.call(pick(this.tools, LIST_TOOLS), {
-      path: normalizePath(path),
+      path: normalized,
       cursor,
     });
     const payload = result?.structuredContent ?? result;
@@ -128,7 +122,7 @@ export class McpProvider implements FileProvider {
         : [];
     const entries: WorkspaceFileEntry[] = rawEntries.map((entry: any) => ({
       sourceId: this.sourceId,
-      path: normalizePath(entry.path ?? joinPath(path, entry.name ?? "")),
+      path: normalizePath(entry.path ?? joinPath(normalized, entry.name ?? "")),
       name: String(entry.name ?? baseName(entry.path ?? "")),
       kind: entry.type === "dir" || entry.isDirectory ? "dir" : "file",
       size: typeof entry.size === "number" ? entry.size : undefined,
@@ -152,13 +146,14 @@ export class McpProvider implements FileProvider {
   }
 
   async read(path: string) {
+    const normalized = normalizePath(path);
     const result = await this.call(pick(this.tools, READ_TOOLS), {
-      path: normalizePath(path),
+      path: normalized,
     });
     const payload = result?.structuredContent ?? result;
     const content = payload?.content ?? payload?.data ?? payload;
-    if (content instanceof Uint8Array) return toBytes(content);
-    if (content instanceof ArrayBuffer) return toBytes(new Uint8Array(content));
+    if (content instanceof Uint8Array) return streamOf(content);
+    if (content instanceof ArrayBuffer) return streamOf(new Uint8Array(content));
     const text =
       typeof content === "string"
         ? content
@@ -167,7 +162,7 @@ export class McpProvider implements FileProvider {
               .map((part: any) => (part?.type === "text" ? part.text : ""))
               .join("")
           : String(content ?? "");
-    return toBytes(new TextEncoder().encode(text));
+    return streamOf(new TextEncoder().encode(text));
   }
 
   async write(
@@ -175,6 +170,7 @@ export class McpProvider implements FileProvider {
     data: ReadableStream<Uint8Array>,
     opts: { size?: number; overwrite: boolean },
   ): Promise<WorkspaceFileEntry> {
+    const normalized = normalizePath(path);
     if (!this.capabilities.write) throw new WorkspaceError("UNSUPPORTED");
     const reader = data.getReader();
     const chunks: Uint8Array[] = [];
@@ -190,35 +186,41 @@ export class McpProvider implements FileProvider {
       offset += part.length;
     }
     await this.call(pick(this.tools, WRITE_TOOLS), {
-      path: normalizePath(path),
+      path: normalized,
       content: new TextDecoder().decode(bytes),
       overwrite: opts.overwrite,
     });
-    return this.stat(path);
+    return this.stat(normalized);
   }
 
   async mkdir(path: string) {
-    await this.call(pick(this.tools, MKDIR_TOOLS), { path: normalizePath(path) });
+    const normalized = normalizePath(path);
+    await this.call(pick(this.tools, MKDIR_TOOLS), { path: normalized });
   }
 
   async remove(path: string, opts: { recursive: boolean }) {
+    const normalized = normalizePath(path);
     await this.call(pick(this.tools, DELETE_TOOLS), {
-      path: normalizePath(path),
+      path: normalized,
       recursive: opts.recursive,
     });
   }
 
   async move(from: string, to: string) {
+    const normalizedFrom = normalizePath(from);
+    const normalizedTo = normalizePath(to);
     await this.call(pick(this.tools, MOVE_TOOLS), {
-      from: normalizePath(from),
-      to: normalizePath(to),
+      from: normalizedFrom,
+      to: normalizedTo,
     });
   }
 
   async copy(from: string, to: string) {
+    const normalizedFrom = normalizePath(from);
+    const normalizedTo = normalizePath(to);
     await this.call(pick(this.tools, COPY_TOOLS), {
-      from: normalizePath(from),
-      to: normalizePath(to),
+      from: normalizedFrom,
+      to: normalizedTo,
     });
   }
 

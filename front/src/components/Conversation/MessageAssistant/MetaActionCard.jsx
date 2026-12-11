@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useDispatch, useSelector } from "react-redux";
+import ApprovalCard from "./ApprovalCard";
 import {
   Brain,
   Folder,
@@ -9,8 +10,6 @@ import {
   Server,
   Settings,
   SlidersHorizontal,
-  TriangleAlert,
-  Undo2,
 } from "lucide-react";
 import { normalizeMcpUrl } from "../../../agent/mcp";
 import {
@@ -56,6 +55,8 @@ import {
   useWorkspaceList,
 } from "../../../db/workspaceDb";
 import { getDefaultSettings } from "../../../utils/conversationUtils";
+import { isConversationSettingLocked } from "../../../utils/metaActions";
+import { parseArcanaShareRef } from "../../../utils/arcanaShareLink";
 import { useToast } from "../../../hooks/useToast";
 import {
   importUserSettings,
@@ -66,6 +67,14 @@ import {
 const cloneMcpServers = (servers) => JSON.parse(JSON.stringify(servers ?? []));
 
 const CONVERSATION_TOOL_SETTING_KEYS = new Set([
+  "web_search",
+  "image_generation",
+  "image_modification",
+  "audio_generation",
+  "image_analysis",
+  "create_docx",
+  "arcana",
+  "mcp",
   "browser_storage",
   "workspace_write_access",
   "arcana_tools",
@@ -76,27 +85,28 @@ const readConversationSetting = (settings, key) =>
     ? settings?.tools?.[key]
     : settings?.[key];
 
+/** `user_settings` values a Meta proposal can read and write. */
+const readUserSetting = (settings, key) => {
+  if (key === "sync_enabled") return settings?.sync?.enabled === true;
+  if (key === "sync_auto") return settings?.sync?.auto !== false;
+  return settings?.[key];
+};
+
 const readMcpServers = (settings) => {
   const raw = settings?.mcp_servers;
-  if (Array.isArray(raw)) return raw.map((server) => ({ ...server }));
-  if (typeof raw === "string" && raw.trim()) {
-    return [{ id: raw.trim(), enabled: true }];
+  if (Array.isArray(raw)) {
+    return raw
+      .filter((server) => server && typeof server.url === "string")
+      .map((server) => ({ ...server }));
   }
   return [];
 };
 
 const mcpServerMatches = (server, action) => {
   if (!server || typeof server !== "object") return false;
-  if (action.serverScope === "local") {
-    if (typeof server.url !== "string") return false;
-    const url = normalizeMcpUrl(action.url);
-    return !!url && normalizeMcpUrl(server.url) === url;
-  }
-  return (
-    typeof server.id === "string" &&
-    typeof server.url !== "string" &&
-    server.id.trim() === action.serverId
-  );
+  if (typeof server.url !== "string") return false;
+  const url = normalizeMcpUrl(action.url);
+  return !!url && normalizeMcpUrl(server.url) === url;
 };
 
 const withAuthorization = (entry, authorization) => {
@@ -108,7 +118,7 @@ const withAuthorization = (entry, authorization) => {
 };
 
 const applyMcpAction = (servers, action) => {
-  if (action.serverScope === "local" && !normalizeMcpUrl(action.url)) {
+  if (!normalizeMcpUrl(action.url)) {
     throw new Error("Invalid MCP server URL");
   }
   const next = servers.map((server) => ({ ...server }));
@@ -129,10 +139,7 @@ const applyMcpAction = (servers, action) => {
       next[index] = entry;
       return next;
     }
-    const entry =
-      action.serverScope === "local"
-        ? { url: action.url, enabled: action.enabled !== false }
-        : { id: action.serverId, enabled: action.enabled !== false };
+    const entry = { url: action.url, enabled: action.enabled !== false };
     if (action.authorization) entry.headers = { Authorization: action.authorization };
     next.push(entry);
     return next;
@@ -148,28 +155,17 @@ const applyMcpAction = (servers, action) => {
 
 const globalMcpMatches = (server, action, forAdd = false) => {
   if (action.entryId && server.id === action.entryId) return true;
-  if (action.serverScope === "local") {
-    const url = normalizeMcpUrl(action.url);
-    const sameUrl =
-      !!url && server.kind === "local" && normalizeMcpUrl(server.url) === url;
-    if (!sameUrl) return false;
-    if (forAdd && action.name) {
-      return (server.name || "").trim() === action.name.trim();
-    }
-    return true;
+  const url = normalizeMcpUrl(action.url);
+  const sameUrl = !!url && normalizeMcpUrl(server.url) === url;
+  if (!sameUrl) return false;
+  if (forAdd && action.name) {
+    return (server.name || "").trim() === action.name.trim();
   }
-  if (server.kind !== "remote" || server.serverId !== action.serverId) {
-    return false;
-  }
-  return !forAdd || !action.name || (server.name || "").trim() === action.name.trim();
+  return true;
 };
 
 const applyGlobalMcpAction = (servers, action) => {
-  if (
-    action.serverScope === "local" &&
-    (action.op === "add" || action.url) &&
-    !normalizeMcpUrl(action.url)
-  ) {
+  if ((action.op === "add" || action.url) && !normalizeMcpUrl(action.url)) {
     throw new Error("Invalid MCP server URL");
   }
   const next = cloneMcpServers(servers);
@@ -183,17 +179,16 @@ const applyGlobalMcpAction = (servers, action) => {
     return next;
   }
 
-  const entry =
-    index >= 0
-      ? { ...next[index] }
-      : { id: newId(), kind: action.serverScope };
+  const entry = index >= 0 ? { ...next[index] } : { id: newId() };
   if (action.name) entry.name = action.name;
-  if (action.serverScope === "local" && action.url) entry.url = action.url;
-  if (action.serverScope === "remote" && action.serverId) {
-    entry.serverId = action.serverId;
-  }
+  if (action.url) entry.url = action.url;
   if (action.authorization !== undefined) {
     withAuthorization(entry, action.authorization);
+    delete entry.authMode;
+  }
+  if (action.authMode === "oauth") {
+    entry.authMode = "oauth";
+    delete entry.headers;
   }
   if (index >= 0) next[index] = entry;
   else next.push(entry);
@@ -225,24 +220,38 @@ const buildCreateChatPayload = (
   };
   const overrides = action.settings || {};
 
-  if (overrides.model) {
+  if (overrides.model && !isConversationSettingLocked("model")) {
     const model = (modelsData || []).find(
       (item) => item.id === overrides.model || item.name === overrides.model,
     );
     if (!model) throw new Error("Model not found");
     settings.model = model;
   }
-  if (overrides.temperature !== undefined) {
+  if (
+    overrides.temperature !== undefined &&
+    !isConversationSettingLocked("temperature")
+  ) {
     settings.temperature = overrides.temperature;
   }
-  if (overrides.top_p !== undefined) settings.top_p = overrides.top_p;
-  if (overrides.reasoning_effort !== undefined) {
+  if (overrides.top_p !== undefined && !isConversationSettingLocked("top_p")) {
+    settings.top_p = overrides.top_p;
+  }
+  if (
+    overrides.reasoning_effort !== undefined &&
+    !isConversationSettingLocked("reasoning_effort")
+  ) {
     settings.reasoning_effort = overrides.reasoning_effort;
   }
-  if (overrides.memory_mode_override !== undefined) {
+  if (
+    overrides.memory_mode_override !== undefined &&
+    !isConversationSettingLocked("memory_mode_override")
+  ) {
     settings.memory_mode_override = overrides.memory_mode_override;
   }
-  if (overrides.memory_group_override !== undefined) {
+  if (
+    overrides.memory_group_override !== undefined &&
+    !isConversationSettingLocked("memory_group_override")
+  ) {
     const groups = new Set([
       "default",
       ...(userSettings.memory_groups || []).map((group) => group.id),
@@ -252,35 +261,37 @@ const buildCreateChatPayload = (
     }
     settings.memory_group_override = overrides.memory_group_override;
   }
-  if (overrides.enable_tools !== undefined) {
+  if (overrides.agentic_mode !== undefined) {
+    settings.agentic_mode = overrides.agentic_mode;
+  }
+  if (
+    overrides.enable_tools !== undefined &&
+    !isConversationSettingLocked("enable_tools")
+  ) {
     settings.enable_tools = overrides.enable_tools;
   }
-  if (overrides.enable_web_search !== undefined) {
+  if (
+    overrides.enable_web_search !== undefined &&
+    !isConversationSettingLocked("enable_web_search")
+  ) {
     settings.enable_web_search = overrides.enable_web_search;
   }
-  if (overrides.tools) {
+  if (overrides.tools && !isConversationSettingLocked("enable_tools")) {
     settings.tools = { ...settings.tools, ...overrides.tools };
   }
 
   const globalServers = userSettings.mcp_servers || [];
   const localIds = new Set(
     globalServers
-      .filter((server) => server.kind === "local")
+      .filter((server) => typeof server?.url === "string")
       .map((server) => server.id),
   );
-  const remoteIds = new Set(
-    globalServers
-      .filter((server) => server.kind === "remote")
-      .map((server) => server.id),
-  );
-  if (Array.isArray(overrides.mcp_local_server_ids)) {
+  if (
+    Array.isArray(overrides.mcp_local_server_ids) &&
+    !isConversationSettingLocked("enable_tools")
+  ) {
     settings.mcp_local_server_ids = overrides.mcp_local_server_ids.filter(
       (id) => localIds.has(id),
-    );
-  }
-  if (Array.isArray(overrides.mcp_remote_server_ids)) {
-    settings.mcp_remote_server_ids = overrides.mcp_remote_server_ids.filter(
-      (id) => remoteIds.has(id),
     );
   }
 
@@ -386,11 +397,15 @@ export default function MetaActionCard({
   const settingLabels = {
     memory_mode: "user_settings.chat_preferences.memory.label",
     suggest_user_prompts: "user_settings.chat_preferences.suggestions.label",
+    advanced_mode: "user_settings.chat_preferences.sidebar.advanced.label",
     set_title_once:
       "user_settings.chat_preferences.suggestions.title_once.label",
     conversation_summaries: "user_settings.chat_preferences.summaries.label",
     show_timestamps: "user_settings.chat_preferences.messages.timestamps.label",
     send_with_enter: "user_settings.chat_preferences.submission.label",
+    feedback_enabled: "user_settings.chat_preferences.feedback.label",
+    feedback_send_transcripts:
+      "user_settings.chat_preferences.feedback.transcript.label",
     html_render_mode: "user_settings.chat_preferences.html_render.label",
     html_load_external:
       "user_settings.chat_preferences.html_render.external_references.label",
@@ -405,16 +420,31 @@ export default function MetaActionCard({
       "user_settings.chat_preferences.reasoning_streaming.label",
     document_conversion_mode:
       "user_settings.chat_preferences.document_conversion.label",
+    mcp_tool_policy: "user_settings.chat_preferences.mcp_tools.label",
     timeout: "user_settings.timeout.title",
+    sync_enabled: "user_settings.data.sync.enable_label",
+    sync_auto: "user_settings.data.sync.auto_label",
     temperature: "meta_chat.setting_temperature",
     top_p: "meta_chat.setting_top_p",
     reasoning_effort: "settings.reasoning_effort.title",
     memory_mode_override: "settings.memory_mode.label",
+    agentic_mode: "settings.label_agentic_mode",
     enable_tools: "settings.tools_title",
     enable_web_search: "settings.label_web_search",
+    web_search: "settings.label_web_search",
+    image_generation: "settings.label_image_generation",
+    image_modification: "settings.label_image_modification",
+    audio_generation: "settings.label_audio_generation",
+    image_analysis: "settings.label_image_analysis",
+    create_docx: "settings.label_create_docx",
+    arcana: "settings.label_arcana",
+    mcp: "mcp.section_title",
     browser_storage: "settings.label_browser_storage",
     workspace_write_access: "settings.label_write_access",
     arcana_tools: "settings.label_arcana_tools",
+    arcana_share: "arcanas.share_link_title",
+    arcana_shares: "settings.arcana_in_use",
+    data_classification: "conversation.data_classification.title",
   };
 
   const formatSettingValue = (key, value) => {
@@ -450,6 +480,15 @@ export default function MetaActionCard({
         defaultValue: String(value),
       });
     }
+    if (key === "feedback_enabled" && (value === null || value === undefined)) {
+      return t("meta_chat.setting_deployment_default");
+    }
+    if (key === "mcp_tool_policy") {
+      return t(
+        `user_settings.chat_preferences.mcp_tools.options.${value}.label`,
+        { defaultValue: String(value) },
+      );
+    }
     if (key === "timeout") {
       return `${Math.round(Number(value) / 1000)} ${t(
         "user_settings.timeout.seconds_short",
@@ -462,6 +501,13 @@ export default function MetaActionCard({
   };
 
   const formatConversationSettingValue = (key, value) => {
+    if (key === "data_classification") {
+      return t(
+        value === "public"
+          ? "conversation.data_classification.public"
+          : "conversation.data_classification.confidential",
+      );
+    }
     if (key === "model") {
       const modelId = typeof value === "string" ? value : value?.id;
       const model = modelsData.find((item) => item.id === modelId);
@@ -481,6 +527,24 @@ export default function MetaActionCard({
         ? t("settings.default")
         : String(value);
     }
+    if (key === "arcana_share") {
+      if (!value) return t("meta_chat.setting_off");
+      return (
+        (typeof value === "object" && (value.name || value.collection)) ||
+        String(value)
+      );
+    }
+    if (key === "arcana_shares") {
+      const list = Array.isArray(value) ? value : [];
+      const names = list
+        .map((item) =>
+          typeof item === "string"
+            ? item
+            : item?.name || item?.collection || "",
+        )
+        .filter(Boolean);
+      return names.length ? names.join(", ") : t("meta_chat.setting_off");
+    }
     if (typeof value === "boolean") {
       return value ? t("meta_chat.setting_on") : t("meta_chat.setting_off");
     }
@@ -490,6 +554,9 @@ export default function MetaActionCard({
   const memoryText = (index) =>
     memories[index]?.text ||
     t("meta_chat.memory_item", { index: index + 1 });
+
+  const promptPreview = (text) =>
+    text.length > 60 ? `${text.slice(0, 60)}…` : text;
 
   const summaryFor = (action) => {
     if (action.type === "rename") {
@@ -575,12 +642,17 @@ export default function MetaActionCard({
       });
     }
     if (action.type === "agent_action") {
-      return t(
-        action.op === "prompt"
-          ? "meta_chat.agent_prompt_summary"
-          : "meta_chat.agent_interrupt_summary",
-        { agent: action.agentId },
-      );
+      if (action.op === "prompt") {
+        const text = typeof action.text === "string" ? action.text : "";
+        return t("meta_chat.agent_prompt_summary", {
+          chars: text.length,
+          agent: action.agentId,
+          preview: promptPreview(text),
+        });
+      }
+      return t("meta_chat.agent_interrupt_summary", {
+        agent: action.agentId,
+      });
     }
     if (action.type === "agent_session") {
       return t(
@@ -601,13 +673,8 @@ export default function MetaActionCard({
           : action.scope === "all"
             ? t("meta_chat.mcp_target_all")
             : titleFor(action.conversationId);
-      const name =
-        action.name ||
-        (action.serverScope === "local" ? action.url : action.serverId);
-      return t(
-        `meta_chat.mcp_${action.op}_${action.serverScope}_summary`,
-        { name, target },
-      );
+      const name = action.name || action.url;
+      return t(`meta_chat.mcp_${action.op}_summary`, { name, target });
     }
     if (action.type === "add_memory") {
       return action.group
@@ -896,6 +963,39 @@ export default function MetaActionCard({
             if (!model) throw new Error("Model not found");
             nextValue = model;
           }
+          if (action.key === "arcana_share") {
+            // The marker carries the collection reference; the chat stores the
+            // resolved object the agent tools read.
+            nextValue =
+              parseArcanaShareRef(
+                typeof action.value === "string"
+                  ? action.value
+                  : action.value?.collection,
+              ) ?? undefined;
+          }
+          if (action.key === "arcana_shares") {
+            // The chat owns the list the read tools take; the marker carries
+            // references, so resolve each one and keep its short description.
+            const list = Array.isArray(action.value)
+              ? action.value
+              : action.value === null || action.value === ""
+                ? []
+                : [action.value];
+            nextValue = list
+              .map((item) => {
+                const ref = parseArcanaShareRef(
+                  typeof item === "string" ? item : item?.collection,
+                );
+                if (!ref) return null;
+                const description =
+                  typeof item?.description === "string"
+                    ? item.description.trim()
+                    : "";
+                return description ? { ...ref, description } : ref;
+              })
+              .filter(Boolean);
+            if (!nextValue.length) nextValue = undefined;
+          }
           entry.previous[action.key] = readConversationSetting(
             conversation.settings,
             action.key,
@@ -1053,7 +1153,10 @@ export default function MetaActionCard({
         settings: Object.fromEntries(
           Object.entries(settingUpdates).map(([key, expected]) => [
             key,
-            { previous: userSettings[key], expected },
+            {
+              previous: readUserSetting(userSettings, key),
+              expected,
+            },
           ]),
         ),
         memories: updatedMemories
@@ -1288,6 +1391,15 @@ export default function MetaActionCard({
     const next = { ...(settings || {}) };
     let tools;
     for (const [key, value] of Object.entries(values)) {
+      // Confidential is permanent: never write "public" over a stored
+      // "confidential", not even through a revert of an older change.
+      if (
+        key === "data_classification" &&
+        value === "public" &&
+        next.data_classification === "confidential"
+      ) {
+        continue;
+      }
       if (CONVERSATION_TOOL_SETTING_KEYS.has(key)) {
         tools ??= { ...(next.tools || {}) };
         if (value === undefined) delete tools[key];
@@ -1366,7 +1478,7 @@ export default function MetaActionCard({
       }
 
       for (const [key, values] of Object.entries(snapshot.settings)) {
-        if (!valuesEqual(userSettings[key], values.expected)) {
+        if (!valuesEqual(readUserSetting(userSettings, key), values.expected)) {
           throw new Error("Setting changed");
         }
       }
@@ -1594,115 +1706,76 @@ export default function MetaActionCard({
 
   if (!Array.isArray(actions) || actions.length === 0) return null;
 
-  return (
-    <div className="rounded-lg border border-warning/40 bg-warning/10 p-2.5">
-      <div className="flex items-start gap-1.5">
-        <TriangleAlert
-          size={16}
-          className="mt-0.5 shrink-0 text-warning"
-          aria-hidden="true"
-        />
-        <div className="min-w-0 flex-1">
-          <p className="text-xs font-semibold text-base-content">
-            {t("meta_chat.proposed_changes")}
+  const iconFor = (action) => {
+    if (action.type === "rename") return PencilLine;
+    if (action.type === "move") return Folder;
+    if (
+      action.type === "pin" ||
+      action.type === "pin_topic" ||
+      action.type === "pin_workspace" ||
+      action.type === "pin_agent"
+    ) {
+      return Pin;
+    }
+    if (action.type === "setting") return Settings;
+    if (action.type === "conversation_setting") return SlidersHorizontal;
+    if (action.type === "mcp_server") return Server;
+    return Brain;
+  };
+
+  // The card chrome is shared with the Arcana chat (ApprovalCard), so this only
+  // decides what belongs in it: one row per proposal plus the agent prompt.
+  const prompts = actions
+    .filter(
+      (action) =>
+        action.type === "agent_action" &&
+        action.op === "prompt" &&
+        typeof action.text === "string" &&
+        action.text.length > 0,
+    )
+    .map((action, index) => (
+      <div key={`agent-prompt:${index}`} className="mt-2 min-w-0">
+        <div className="flex items-baseline justify-between gap-2 text-[11px] leading-snug">
+          <p className="font-medium text-base-content">
+            {t("meta_chat.agent_prompt_text_label")}
           </p>
-          <p className="mt-0.5 text-[11px] leading-snug text-base-content/70">
-            {t("meta_chat.mutation_warning")}
+          <p className="shrink-0 text-base-content/70">
+            {t("meta_chat.agent_prompt_meta", {
+              agent: action.agentId,
+              chars: action.text.length,
+            })}
           </p>
-
-          <ul className="mt-1.5 space-y-0.5 text-[11px] leading-snug text-base-content">
-            {actions.map((action, index) => (
-              <li
-                key={`${action.type}:${action.conversationId || action.topicId || action.workspaceId || action.agentId}:${index}`}
-                className="flex items-start gap-1.5"
-              >
-                {action.type === "rename" ? (
-                  <PencilLine
-                    size={12}
-                    className="mt-0.5 shrink-0 text-warning"
-                    aria-hidden="true"
-                  />
-                ) : action.type === "move" ? (
-                  <Folder
-                    size={12}
-                    className="mt-0.5 shrink-0 text-warning"
-                    aria-hidden="true"
-                  />
-                ) : action.type === "pin" ||
-                  action.type === "pin_topic" ||
-                  action.type === "pin_workspace" ||
-                  action.type === "pin_agent" ? (
-                  <Pin
-                    size={12}
-                    className="mt-0.5 shrink-0 text-warning"
-                    aria-hidden="true"
-                  />
-                ) : action.type === "setting" ? (
-                  <Settings
-                    size={12}
-                    className="mt-0.5 shrink-0 text-warning"
-                    aria-hidden="true"
-                  />
-                ) : action.type === "conversation_setting" ? (
-                  <SlidersHorizontal
-                    size={12}
-                    className="mt-0.5 shrink-0 text-warning"
-                    aria-hidden="true"
-                  />
-                ) : action.type === "mcp_server" ? (
-                  <Server
-                    size={12}
-                    className="mt-0.5 shrink-0 text-warning"
-                    aria-hidden="true"
-                  />
-                ) : (
-                  <Brain
-                    size={12}
-                    className="mt-0.5 shrink-0 text-warning"
-                    aria-hidden="true"
-                  />
-                )}
-                <span>{summaryFor(action)}</span>
-              </li>
-            ))}
-          </ul>
-
-          {error && <p className="mt-1.5 text-[11px] text-error">{error}</p>}
-
-          <div className="mt-2 flex justify-end gap-1.5">
-            {applied && !reversible ? (
-              <span className="text-[11px] text-base-content/60">
-                {t("meta_chat.applied_not_reversible")}
-              </span>
-            ) : applied ? (
-              <button
-                type="button"
-                className="btn btn-ghost btn-xs gap-1.5"
-                onClick={handleRevert}
-                disabled={reverting}
-              >
-                <Undo2 size={14} aria-hidden="true" />
-                {reverting
-                  ? t("meta_chat.reverting")
-                  : t("meta_chat.revert_changes")}
-              </button>
-            ) : (
-              <button
-                type="button"
-                data-guide="meta-action-accept"
-                className="btn btn-warning btn-xs gap-1.5"
-                onClick={handleAccept}
-                disabled={applying}
-              >
-                <TriangleAlert size={14} aria-hidden="true" />
-                {applying
-                  ? t("meta_chat.applying_changes")
-                  : t("meta_chat.accept_changes")}
-              </button>
-            )}
-          </div>
         </div>
+        <pre className="mt-1 max-h-64 overflow-auto whitespace-pre-wrap break-words rounded border border-base-300 bg-base-200 p-2 font-mono text-xs text-base-content">
+          {action.text}
+        </pre>
+        <p className="mt-1 text-[11px] leading-snug text-base-content/70">
+          {t("meta_chat.agent_prompt_notice")}
+        </p>
       </div>
-    </div>
+    ));
+
+  return (
+    <ApprovalCard
+      rows={actions.map((action, index) => ({
+        key: `${action.type}:${
+          action.conversationId ||
+          action.topicId ||
+          action.workspaceId ||
+          action.agentId
+        }:${index}`,
+        icon: iconFor(action),
+        text: summaryFor(action),
+      }))}
+      preview={prompts}
+      error={error}
+      applied={applied}
+      reversible={reversible}
+      applying={applying}
+      reverting={reverting}
+      onAccept={handleAccept}
+      onRevert={handleRevert}
+      acceptGuide="meta-action-accept"
+    />
   );
 }

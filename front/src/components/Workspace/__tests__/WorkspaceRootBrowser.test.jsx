@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import WorkspaceRootBrowser from "../WorkspaceRootBrowser";
@@ -119,5 +119,36 @@ describe("WorkspaceRootBrowser parent row", () => {
     expect(screen.getByText("This folder is empty.")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /\.\./ }));
     expect(onNavigate).toHaveBeenCalledWith("/chats");
+  });
+});
+
+describe("WorkspaceRootBrowser display names", () => {
+  it("renders a display name but opens the real path", () => {
+    const onOpen = vi.fn();
+    renderBrowser({
+      onOpen,
+      displayName: (entry) => (entry.path === "/a.txt" ? "Alpha" : undefined),
+    });
+
+    const label = screen.getByText("Alpha");
+    expect(screen.queryByText("a.txt")).toBeNull();
+    fireEvent.click(label);
+
+    expect(onOpen).toHaveBeenCalledWith(entries[0]);
+  });
+});
+
+describe("WorkspaceRootBrowser entry badges", () => {
+  it("renders a pill only when entryBadge returns a label", () => {
+    renderBrowser({
+      entryBadge: (entry) =>
+        entry.path === "/a.txt" ? "device" : undefined,
+    });
+
+    const badgedRow = screen.getByText("a.txt").closest(".group");
+    expect(within(badgedRow).getByText("device")).toBeInTheDocument();
+
+    const plainRow = screen.getByText("b.txt").closest(".group");
+    expect(within(plainRow).queryByText("device")).toBeNull();
   });
 });

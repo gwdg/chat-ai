@@ -1,19 +1,5 @@
 import getModelDefaults from "../config/getModelDefaults";
-import { isRemoteMcpServer, remoteMcpEnabled } from "../agent/mcp";
 import { createBackendClient } from "./openaiClient";
-
-// Only gateway server ids go to the backend. Local agent URLs stay in the browser.
-const gatewayMcpServers = (settings) => {
-  if (!remoteMcpEnabled(settings)) return [];
-  const servers = settings?.mcp_servers;
-  if (Array.isArray(servers)) {
-    return servers
-      .filter((server) => isRemoteMcpServer(server) && server.enabled !== false)
-      .map((server) => server.id.trim())
-      .filter(Boolean);
-  }
-  return typeof servers === "string" && servers.trim() ? [servers.trim()] : [];
-};
 
 // Request fields that set the reasoning effort for `model`, from its defaults and the conversation settings
 export function reasoningParams(model, settings) {
@@ -93,16 +79,8 @@ async function* chatCompletions (
 
     if (conversation.settings?.arcana && conversation.settings.arcana.id !== "") {
       params.arcana = conversation.settings.arcana;
-    }
-
-    if (conversation.settings?.feedback) {
-      params.feedback = conversation.settings.feedback;
-    }
-
-    // Remote server ids, or the first enabled local server as the gateway server id
-    const mcpServers = gatewayMcpServers(conversation.settings);
-    if (mcpServers.length) {
-      params["mcp-servers"] = mcpServers;
+      // The gateway only reads `arcana` on a tool request.
+      params.enable_tools = true;
     }
 
     // Define openai object to call backend
@@ -132,8 +110,12 @@ async function* chatCompletions (
           throw err;
       }
       try {
+        // `stream_options.include_usage` makes the backend close the stream with a
+        // usage-only chunk that carries no choices. It must still be yielded, or
+        // the turn loses its token counts and every such chunk logs a warning.
+        const choice = chunk?.choices?.[0];
         if (!completed) {
-          answer += chunk.choices[0].delta?.content || ""
+          answer += choice?.delta?.content || ""
           // yield (chunk.choices[0].delta)
           yield chunk
         } else {
@@ -143,7 +125,7 @@ async function* chatCompletions (
             usage: chunk?.usage || null
           };
         }
-        if (chunk?.choices?.[0]?.finish_reason === 'stop') {
+        if (choice?.finish_reason === 'stop') {
           completed = true
         }
       }

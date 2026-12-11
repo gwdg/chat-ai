@@ -1,5 +1,6 @@
 import { useTranslation } from "react-i18next";
 import UsageProgressBar from "./UsageProgressBar";
+import TotalUsageBar from "./TotalUsageBar";
 
 export default function UserLimitsDisplay({ limits, variant = "profile" }) {
   const { t } = useTranslation();
@@ -32,12 +33,19 @@ export default function UserLimitsDisplay({ limits, variant = "profile" }) {
     : `€${usageFormatted}`;
 
   return (
-    <UsageProgressBar
-      label={label}
-      value={value}
-      percent={progressPercent}
-      variant={variant}
-      ariaLabel={label}
-    />
+    <>
+      <UsageProgressBar
+        label={label}
+        value={value}
+        percent={progressPercent}
+        variant={variant}
+        ariaLabel={label}
+      />
+      <TotalUsageBar
+        entry={userLimits}
+        label={t("user_settings.total_usage")}
+        variant={variant}
+      />
+    </>
   );
 }

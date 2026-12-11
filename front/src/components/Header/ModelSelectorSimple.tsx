@@ -18,12 +18,13 @@ import { Menu, MenuButton, MenuItem, MenuItems } from "@headlessui/react";
 import { memo, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { BaseModelInfo } from "../../types/models";
+import { modelSupportsReasoning } from "../../utils/modelCapabilities";
+import { useBrand } from "../../config/BrandProvider";
+import { localizeBrandValue } from "../../config/brands";
 import Tooltip from "../Others/Tooltip";
 import E2eeLock from "../Others/E2eeLock";
 import DemandIndicator from "./DemandIndicator";
-
-const isExternalModel = (model: { name?: string } | undefined) =>
-  typeof model?.name === "string" && model.name.toLowerCase().includes("external");
+import { isExternalModel } from "../../utils/modelExternality";
 
 // persist the filter choice for the session. 
 // a page reload starts at "all" again.
@@ -37,7 +38,9 @@ const scopeOptions = [
 
 export default function ModelSelectorSimple({ selectedModel, modelsData, onChange, inHeader = false, listOnly = false, onSelected }: { selectedModel: BaseModelInfo | null, modelsData: BaseModelInfo[], inHeader: boolean, onChange: (model: BaseModelInfo) => void, listOnly?: boolean, onSelected?: () => void }) {
   
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const { brand } = useBrand();
+  const modelsDocsUrl = localizeBrandValue(brand?.links?.models, i18n.language);
 
   function setSelectedModel(model: BaseModelInfo | null) {
     onChange && onChange(model);
@@ -146,7 +149,7 @@ export default function ModelSelectorSimple({ selectedModel, modelsData, onChang
             {model.input?.includes("video") && <Tooltip text={"Video Input"}><FontAwesomeIcon icon={faVideo} /></Tooltip>}
             {model.input?.includes("audio") && <Tooltip text={"Audio Input"}><FontAwesomeIcon icon={faMicrophone} /></Tooltip>}
             {model.input?.includes("arcana") && <Tooltip text={"Arcana Input"}><FontAwesomeIcon icon={faBookOpen} /></Tooltip>}
-            {model.output?.includes("thought") && <Tooltip text={"Thinking"}><FontAwesomeIcon icon={faBrain} /></Tooltip>}
+            {modelSupportsReasoning(model) && <Tooltip text={"Thinking"}><FontAwesomeIcon icon={faBrain} /></Tooltip>}
           </div>
         </div>
       </div>
@@ -176,12 +179,14 @@ export default function ModelSelectorSimple({ selectedModel, modelsData, onChang
           </div>
 
           <div className="flex items-center gap-2">
-            <div className="ml-2 flex items-center gap-1 text-accent">
+            {/* A phone has no room for the capability icons beside the model
+                name; keep them from pushing the trigger wider than the screen. */}
+            <div className="ml-2 hidden items-center gap-1 text-accent sm:flex">
               {selectedModel?.input?.includes("image") && <Tooltip text={"Image Input"} placement="bottom"><FontAwesomeIcon icon={faImage} /></Tooltip>}
               {selectedModel?.input?.includes("video") && <Tooltip text={"Video Input"} placement="bottom"><FontAwesomeIcon icon={faVideo} /></Tooltip>}
               {selectedModel?.input?.includes("audio") && <Tooltip text={"Audio Input"} placement="bottom"><FontAwesomeIcon icon={faMicrophone} /></Tooltip>}
               {selectedModel?.input?.includes("arcana") && <Tooltip text={"Arcana Input"} placement="bottom"><FontAwesomeIcon icon={faBookOpen} /></Tooltip>}
-              {selectedModel?.output?.includes("thought") && <Tooltip text={"Thinking"} placement="bottom"><FontAwesomeIcon icon={faBrain} /></Tooltip>}
+              {modelSupportsReasoning(selectedModel) && <Tooltip text={"Thinking"} placement="bottom"><FontAwesomeIcon icon={faBrain} /></Tooltip>}
 
             </div>
             <FontAwesomeIcon icon={faChevronDown} />
@@ -204,7 +209,7 @@ export default function ModelSelectorSimple({ selectedModel, modelsData, onChang
               {t("model_selector.docs_hint_text")}{" "}
               <a
                 className="text-accent underline font-medium"
-                href="https://docs.hpc.gwdg.de/services/chat-ai/models/index.html"
+                href={modelsDocsUrl}
                 target="_blank"
                 rel="noreferrer noopener"
               >

@@ -659,6 +659,39 @@ describe("AgentConversation control commands", () => {
     );
   });
 
+  it("drops permission results that resolve after switching sessions", async () => {
+    let resolveFirst;
+    const first = new Promise((resolve) => {
+      resolveFirst = resolve;
+    });
+    apiMocks.permissions.mockImplementation((_currentAgent, sessionId) =>
+      sessionId === "session-1" ? first : Promise.resolve([]),
+    );
+    const nextAgent = { ...agent, sessionId: "session-2" };
+    const { rerender } = render(<AgentConversation agent={agent} />);
+
+    await waitFor(() =>
+      expect(apiMocks.permissions).toHaveBeenCalledWith(agent, "session-1"),
+    );
+    rerender(
+      <MemoryRouter>
+        <AgentConversation agent={nextAgent} />
+      </MemoryRouter>,
+    );
+    await waitFor(() =>
+      expect(apiMocks.permissions).toHaveBeenCalledWith(
+        nextAgent,
+        "session-2",
+      ),
+    );
+
+    await act(async () => {
+      resolveFirst([{ id: "perm-a", action: "bash", resources: ["ls"] }]);
+    });
+
+    expect(screen.queryByText(/bash/)).not.toBeInTheDocument();
+  });
+
   it("interrupts a running turn", async () => {
     apiMocks.send.mockImplementation(() => new Promise(() => {}));
     render(<AgentConversation agent={agent} />);
@@ -737,5 +770,67 @@ describe("AgentConversation command dropdown", () => {
         "",
       ),
     );
+  });
+});
+
+describe("AgentConversation prompt history", () => {
+  const composer = () =>
+    screen.getByPlaceholderText("No messages yet. Ask the agent something.");
+
+  it("recalls a sent prompt with ArrowUp and returns to the draft with ArrowDown", async () => {
+    render(<AgentConversation agent={agent} />);
+    const input = composer();
+
+    fireEvent.change(input, { target: { value: "first prompt" } });
+    fireEvent.click(document.querySelector('[data-guide="send"]'));
+    await waitFor(() =>
+      expect(apiMocks.send).toHaveBeenCalledWith(
+        agent,
+        "session-1",
+        "first prompt",
+        [],
+      ),
+    );
+    await waitFor(() => expect(input).toHaveValue(""));
+
+    fireEvent.keyDown(input, { key: "ArrowUp" });
+    expect(input).toHaveValue("first prompt");
+
+    fireEvent.keyDown(input, { key: "ArrowDown" });
+    expect(input).toHaveValue("");
+  });
+
+  it("restores an unsent draft after walking through the history", async () => {
+    render(<AgentConversation agent={agent} />);
+    const input = composer();
+
+    fireEvent.change(input, { target: { value: "older prompt" } });
+    fireEvent.click(document.querySelector('[data-guide="send"]'));
+    await waitFor(() => expect(apiMocks.send).toHaveBeenCalled());
+    await waitFor(() => expect(input).toHaveValue(""));
+
+    fireEvent.change(input, { target: { value: "half written" } });
+    input.setSelectionRange(4, 4);
+    fireEvent.keyDown(input, { key: "ArrowUp" });
+    expect(input).toHaveValue("older prompt");
+
+    fireEvent.keyDown(input, { key: "ArrowDown" });
+    expect(input).toHaveValue("half written");
+  });
+
+  it("keeps the arrow keys inside a multiline prompt", async () => {
+    render(<AgentConversation agent={agent} />);
+    const input = composer();
+
+    fireEvent.change(input, { target: { value: "older prompt" } });
+    fireEvent.click(document.querySelector('[data-guide="send"]'));
+    await waitFor(() => expect(apiMocks.send).toHaveBeenCalled());
+    await waitFor(() => expect(input).toHaveValue(""));
+
+    fireEvent.change(input, { target: { value: "line one\nline two" } });
+    const end = input.value.length;
+    input.setSelectionRange(end, end);
+    fireEvent.keyDown(input, { key: "ArrowUp" });
+    expect(input).toHaveValue("line one\nline two");
   });
 });

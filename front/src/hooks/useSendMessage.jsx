@@ -4,6 +4,7 @@ import sendMessage from "../utils/sendMessage";
 import { useModal } from "../modals/ModalContext";
 import { useToast } from "./useToast";
 import { MetaChatSendContext } from "../context/MetaChatContext";
+import { ArcanaChatSendContext } from "../context/ArcanaChatContext";
 import {
   selectAllMemories,
   selectDefaultMemoryGroup,
@@ -13,7 +14,9 @@ import {
   selectSetTitleOnce,
   selectSuggestUserPrompts,
   selectTimeout,
+  selectMcpToolPolicy,
 } from "../Redux/reducers/userSettingsReducer";
+import { isFeatureEnabled } from "../config/deployment";
 
 export function useSendMessage() {
   const dispatch = useDispatch();
@@ -27,9 +30,12 @@ export function useSendMessage() {
   const memoryMode = useSelector(selectMemoryMode);
   const suggestUserPrompts = useSelector(selectSuggestUserPrompts);
   const setTitleOnce = useSelector(selectSetTitleOnce);
+  const mcpToolPolicy = useSelector(selectMcpToolPolicy);
   const metaSendMessage = useContext(MetaChatSendContext);
+  const arcanaSendMessage = useContext(ArcanaChatSendContext);
 
   if (metaSendMessage) return metaSendMessage;
+  if (arcanaSendMessage) return arcanaSendMessage;
 
   // Make this async
   return async ({localState, setLocalState, formSubmission, speechMode = false}) => {
@@ -41,6 +47,9 @@ export function useSendMessage() {
           ? Number(override)
           : memoryMode;
 
+    // A deployment or brand without the memories feature gets neither recall nor
+    // learning, even if a stored profile still carries a memory mode.
+    const memoriesEnabled = isFeatureEnabled("memories");
     const groupOverride = localState?.settings?.memory_group_override;
     const requestedGroup =
       groupOverride && groupOverride !== "default"
@@ -59,15 +68,16 @@ export function useSendMessage() {
       await sendMessage({
         localState,
         setLocalState,
-        memories: groupMemories,
+        memories: memoriesEnabled ? groupMemories : [],
         globalMcpServers,
+        mcpToolPolicy,
         dispatch,
         openModal,
         notifyError,
         notifySuccess,
         timeout,
-        memoryMode: effectiveMemoryMode,
-        memoryGroupId: effectiveMemoryGroup,
+        memoryMode: memoriesEnabled ? effectiveMemoryMode : 0,
+        memoryGroupId: memoriesEnabled ? effectiveMemoryGroup : "default",
         suggestUserPrompts,
         formSubmission,
         setTitleOnce,

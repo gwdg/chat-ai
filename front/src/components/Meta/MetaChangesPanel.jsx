@@ -15,11 +15,15 @@ import {
   META_LAST_CHECK_KEY,
   META_LAST_CHECK_RESULT_KEY,
 } from "../../hooks/useMetaChatSend";
+import {
+  announceRightSidePanel,
+  RIGHT_PANEL_TOGGLE_EVENT,
+} from "../../utils/rightSidePanel";
 
 const COLLAPSED_KEY = "chatai.meta.changes-collapsed";
 const WIDTH_KEY = "chatai.meta.changes-width-v2";
-const DEFAULT_WIDTH = 640;
-const MIN_WIDTH = 320;
+const DEFAULT_WIDTH = 240;
+const MIN_WIDTH = 200;
 const MAX_WIDTH = 1024;
 
 const clampWidth = (value) =>
@@ -36,15 +40,32 @@ const readWidth = () => {
   }
 };
 
-const readCollapsed = () => {
+const readStoredCollapsed = (key = COLLAPSED_KEY) => {
   try {
-    return localStorage.getItem(COLLAPSED_KEY) === "true";
+    const stored = localStorage.getItem(key);
+    if (stored === "true") return true;
+    if (stored === "false") return false;
+    return null;
   } catch {
-    return false;
+    return null;
   }
 };
 
+const readCollapsed = (key = COLLAPSED_KEY, defaultCollapsed) => {
+  const stored = readStoredCollapsed(key);
+  if (stored !== null) return stored;
+  if (typeof defaultCollapsed === "boolean") return defaultCollapsed;
+  return window.innerWidth < 1280;
+};
+
 const scopedKey = (base, scopeKey) => (scopeKey ? `${base}:${scopeKey}` : base);
+
+const tabClass = (active) =>
+  `shrink-0 whitespace-nowrap rounded-md px-1 py-1 text-[11px] font-semibold ${
+    active
+      ? "bg-base-200 text-base-content"
+      : "text-base-content/55 hover:text-base-content"
+  }`;
 
 const readStored = (scopeKey = "") => {
   try {
@@ -69,18 +90,118 @@ export default function MetaChangesPanel({
   scope = null,
   scopeKey = "",
   children,
+  tabs = [],
+  activeTab: controlledTab,
+  onActiveTabChange,
+  revealSignal = 0,
+  expandSignal = 0,
+  collapsedStorageKey = COLLAPSED_KEY,
+  defaultCollapsed,
+  // The global Meta chat and workspace chats show the What's new report. A
+  // normal chat's Files rail has no workspace scope, so the tab is left out.
+  showChanges = true,
+  // On a narrow screen an open rail replaces the chat instead of sitting beside it.
+  fullWidth = false,
 }) {
   const { t, i18n } = useTranslation();
   const [state, setState] = useState(() => readStored(scopeKey));
-  const [collapsed, setCollapsed] = useState(readCollapsed);
+  // A caller that arrives with an expand signal (a click that opened a workspace or
+  // one of its chats) starts unfolded, without waiting a frame in the rail.
+  const [collapsed, setCollapsed] = useState(() =>
+    expandSignal > 0
+      ? false
+      : readCollapsed(collapsedStorageKey, defaultCollapsed),
+  );
   const [width, setWidth] = useState(readWidth);
+  const [innerTab, setInnerTab] = useState("changes");
+  const activeTab = controlledTab ?? innerTab;
+  const selectTab = (id) => {
+    setInnerTab(id);
+    onActiveTabChange?.(id);
+  };
   const widthRef = useRef(width);
+  useEffect(() => {
+    widthRef.current = width;
+  }, [width]);
   const [checking, setChecking] = useState(false);
   const [error, setError] = useState("");
+  const activeContentTab = tabs.find((tab) => tab.id === activeTab) ?? null;
+  const changesTitle = t("meta_chat.changes_title");
+
+  // A Files-only rail has no changes tab to stay on. Its caller starts on
+  // `files`; this covers a caller that leaves the controlled tab at the default.
+  useEffect(() => {
+    if (showChanges || activeTab !== "changes" || tabs.length === 0) return;
+    const first = tabs[0].id;
+    setInnerTab(first);
+    onActiveTabChange?.(first);
+  }, [showChanges, activeTab, tabs, onActiveTabChange]);
 
   useEffect(() => {
     setState(readStored(scopeKey));
   }, [scopeKey]);
+
+  // A per-chat rail keeps its own fold state; switching conversations must not
+  // inherit the previous one's choice.
+  useEffect(() => {
+    if (expandSignal > 0) return;
+    setCollapsed(
+      readCollapsed(collapsedStorageKey, defaultCollapsed),
+    );
+    // `expandSignal` is deliberately not a dependency: a new arrival unfolds
+    // through the effect below, not by re-reading the stored state.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [collapsedStorageKey, defaultCollapsed]);
+
+  // Opening a file must show its tab, even when the panel was collapsed for the
+  // narrower window — the file is the reason the panel is being looked at.
+  useEffect(() => {
+    if (revealSignal) setCollapsed(false);
+  }, [revealSignal]);
+
+  useEffect(() => {
+    if (expandSignal) setCollapsed(false);
+  }, [expandSignal]);
+
+  // The phone header toggles the rail; the open state is announced so the chat
+  // page can give the rail the full width.
+  useEffect(() => {
+    const toggle = () =>
+      setCollapsed((current) => {
+        const next = !current;
+        try {
+          localStorage.setItem(collapsedStorageKey, String(next));
+        } catch {}
+        return next;
+      });
+    window.addEventListener(RIGHT_PANEL_TOGGLE_EVENT, toggle);
+    return () => {
+      window.removeEventListener(RIGHT_PANEL_TOGGLE_EVENT, toggle);
+    };
+  }, [collapsedStorageKey]);
+
+  useEffect(() => {
+    announceRightSidePanel(!collapsed);
+  }, [collapsed]);
+
+  useEffect(() => {
+    if (typeof window.matchMedia !== "function") return undefined;
+    const mediaQuery = window.matchMedia("(max-width: 1279px)");
+    const syncCollapsed = () => {
+      if (readStoredCollapsed(collapsedStorageKey) !== null) return;
+      setCollapsed(
+        typeof defaultCollapsed === "boolean"
+          ? defaultCollapsed
+          : mediaQuery.matches,
+      );
+    };
+    mediaQuery.addEventListener?.("change", syncCollapsed);
+    window.addEventListener("resize", syncCollapsed);
+    return () => {
+      mediaQuery.removeEventListener?.("change", syncCollapsed);
+      window.removeEventListener("resize", syncCollapsed);
+    };
+  }, [collapsedStorageKey, defaultCollapsed]);
 
   useEffect(() => {
     const reload = (event) => {
@@ -164,13 +285,13 @@ export default function MetaChangesPanel({
     const next = !collapsed;
     setCollapsed(next);
     try {
-      localStorage.setItem(COLLAPSED_KEY, String(next));
+      localStorage.setItem(collapsedStorageKey, String(next));
     } catch {}
   };
 
   if (collapsed) {
     return (
-      <aside className="hidden h-full min-h-0 w-10 shrink-0 self-stretch flex-col items-center overflow-hidden rounded-xl border border-base-300 bg-base-100 py-2 shadow-sm md:flex">
+      <aside className="hidden h-full min-h-0 w-16 shrink-0 self-stretch flex-col items-center overflow-hidden rounded-xl border border-base-300 bg-base-100 py-2 shadow-sm md:flex">
         <button
           type="button"
           onClick={toggleCollapsed}
@@ -184,7 +305,7 @@ export default function MetaChangesPanel({
           className="mt-3 text-[10px] font-semibold uppercase tracking-wider text-base-content/45"
           style={{ writingMode: "vertical-rl" }}
         >
-          {t("meta_chat.changes_title")}
+          {activeContentTab ? activeContentTab.label : changesTitle}
         </span>
       </aside>
     );
@@ -192,8 +313,14 @@ export default function MetaChangesPanel({
 
   return (
     <aside
-      className="relative hidden h-full min-h-0 shrink-0 self-stretch flex-col overflow-hidden rounded-xl border border-base-300 bg-base-100 shadow-sm md:flex"
-      style={{ width: `${width}px` }}
+      className={`relative flex h-full min-h-0 self-stretch flex-col overflow-hidden rounded-xl border border-base-300 bg-base-100 shadow-sm ${
+        fullWidth ? "min-w-0 flex-1" : "shrink-0"
+      }`}
+      style={
+        fullWidth
+          ? { width: "100%", maxWidth: "100%" }
+          : { width: `${width}px`, maxWidth: "calc(100vw - 4rem)" }
+      }
     >
       <button
         type="button"
@@ -202,60 +329,107 @@ export default function MetaChangesPanel({
         title={t("meta_chat.resize_changes")}
         aria-label={t("meta_chat.resize_changes")}
       />
-      <div className="flex items-center gap-2 border-b border-base-300 px-3 py-2">
-        <span className="min-w-0 flex-1 text-xs font-semibold">
-          {t("meta_chat.changes_title")}
-        </span>
-        <button
-          type="button"
-          onClick={() => void check()}
-          disabled={checking}
-          className="btn btn-ghost btn-xs gap-1"
-          title={t("meta_chat.check_now")}
-          aria-label={t("meta_chat.check_now")}
-        >
-          <RefreshCw size={13} className={checking ? "animate-spin" : ""} />
-          {t("meta_chat.check_now")}
-        </button>
+      <div className="flex items-center gap-1.5 border-b border-base-300 px-2 py-2">
+        {tabs.length > 0 ? (
+          <div
+            role="tablist"
+            data-guide="meta-tab-strip"
+            className="flex min-w-0 flex-1 flex-wrap items-center gap-0.5"
+          >
+            {showChanges && (
+              <button
+                type="button"
+                role="tab"
+                data-guide="meta-tab-changes"
+                aria-selected={activeTab === "changes"}
+                onClick={() => selectTab("changes")}
+                className={tabClass(activeTab === "changes")}
+              >
+                {changesTitle}
+              </button>
+            )}
+            {tabs.map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                role="tab"
+                data-guide={"meta-tab-" + tab.id}
+                aria-selected={activeTab === tab.id}
+                onClick={() => selectTab(tab.id)}
+                className={tabClass(activeTab === tab.id)}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+        ) : (
+          <span className="min-w-0 flex-1 text-xs font-semibold">
+            {changesTitle}
+          </span>
+        )}
+        {showChanges && (tabs.length === 0 || activeTab === "changes") && (
+          <button
+            type="button"
+            data-guide="meta-check-now"
+            onClick={() => void check()}
+            disabled={checking}
+            className="btn btn-ghost btn-xs shrink-0 gap-1 px-1.5"
+            title={t("meta_chat.check_now")}
+            aria-label={t("meta_chat.check_now")}
+          >
+            <RefreshCw size={13} className={checking ? "animate-spin" : ""} />
+            {t("meta_chat.check_now")}
+          </button>
+        )}
         <button
           type="button"
           onClick={toggleCollapsed}
-          className="flex h-5 w-5 items-center justify-center rounded text-base-content/45 hover:bg-base-200 hover:text-base-content"
+          className="flex h-5 w-5 shrink-0 items-center justify-center rounded text-base-content/45 hover:bg-base-200 hover:text-base-content"
           title={t("meta_chat.collapse_changes")}
           aria-label={t("meta_chat.collapse_changes")}
         >
           <ChevronRight size={14} />
         </button>
       </div>
-      <div className="min-h-0 flex-1 overflow-y-auto p-3">
-        {state.at > 0 && (
-          <p
-            data-guide="meta-last-check"
-            className="mb-2 text-[10px] text-base-content/50"
-            title={formatFullTimestamp(state.at, i18n.language)}
-          >
-            {t("meta_chat.last_checked", {
-              date: formatRelativeTime(state.at, i18n.language),
-            })}
-          </p>
-        )}
-        {error ? (
-          <p className="text-xs text-error">{error}</p>
-        ) : state.text ? (
-          <div className="text-xs leading-relaxed text-base-content/80">
-            <SafeMarkdown components={plainRendererComponents}>
-              {state.text}
-            </SafeMarkdown>
-          </div>
-        ) : (
-          <p className="text-xs text-base-content/60">
-            {t("meta_chat.changes_empty")}
-          </p>
-        )}
-        {children && (
-          <div className="mt-3 border-t border-base-300 pt-3">{children}</div>
-        )}
-      </div>
+      {activeContentTab ? (
+        <div
+          className={`min-h-0 flex-1 overflow-y-auto ${
+            activeContentTab.contentClassName ?? "p-2"
+          }`}
+        >
+          {activeContentTab.content}
+        </div>
+      ) : (
+        <div className="min-h-0 flex-1 overflow-y-auto p-3">
+          {state.at > 0 && (
+            <p
+              data-guide="meta-last-check"
+              className="mb-2 text-[10px] text-base-content/50"
+              title={formatFullTimestamp(state.at, i18n.language)}
+            >
+              {t("meta_chat.last_checked", {
+                date: formatRelativeTime(state.at, i18n.language),
+              })}
+            </p>
+          )}
+          {error ? (
+            <p className="text-xs text-error">{error}</p>
+          ) : state.text ? (
+            <div className="text-xs leading-relaxed text-base-content/80">
+              <SafeMarkdown components={plainRendererComponents}>
+                {state.text}
+              </SafeMarkdown>
+            </div>
+          ) : (
+            <p className="text-xs text-base-content/60">
+              {t("meta_chat.changes_empty")}
+            </p>
+          )}
+          {children && (
+            <div className="mt-3 border-t border-base-300 pt-3">{children}</div>
+          )}
+        </div>
+      )}
     </aside>
   );
 }

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type DragEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { useDispatch, useSelector } from "react-redux";
 import { useNavigate } from "react-router";
@@ -21,22 +21,27 @@ import {
 } from "@carbon/icons-react";
 
 import Tooltip from "../Others/Tooltip";
+import { SECTION_RHYTHM } from "./sectionSpacing";
 import { useModal } from "../../modals/ModalContext";
 import { useToast } from "../../hooks/useToast";
 import {
   deleteOpencodeSession,
+  DIRECT_AGENT_BLOCKED,
   getOpencodeInfo,
   getOpencodeLastUserAt,
   getOpencodeSessionStatus,
   interruptOpencodeSession,
+  isAgentServerUnavailable,
 } from "../../apis/opencodeAgents";
 import {
   deleteServiceAgent,
+  listServiceAgents,
   startServiceAgent,
   stopServiceAgent,
 } from "../../apis/agentService";
 import {
   addAgent,
+  mergeServiceAgents,
   removeAgent,
   setAgentPinned,
   updateAgent,
@@ -67,6 +72,7 @@ import {
 } from "../../db/workspaceDb";
 import {
   agentWorkspaceIds,
+  attachSessionToWorkspace,
   createWorkspaceAgentSession,
   detachSessionFromWorkspace,
   filterSessionTree,
@@ -74,14 +80,33 @@ import {
   sessionSubtreeIds,
   unassignedSessionIds,
   workspaceSessionIds,
+  workspacesBySession,
 } from "../../agents/workspaceAgentSessions";
 import { topicIconById } from "./topicIcons";
 import { pinnedStateId } from "./pinnedState";
+import {
+  agentProjectCollapseId,
+  unassignedAgentCollapseId,
+} from "./sessionGroupCollapse";
+import {
+  clearAgentSessionDrag,
+  dropAgentSessionOnWorkspace,
+  getActiveAgentSessionDrag,
+  readAgentSessionDrag,
+} from "./sessionDrop";
 
+// The agent entry and its history belong to this browser, so a server-side
+// cleanup that can never succeed must not keep the row alive. `rawRequest`
+// reports an unreachable server or a non-OpenCode answer as
+// `AGENT_SERVER_UNAVAILABLE` (not a TypeError), which is exactly the case this
+// check used to miss; a direct connection this deployment may not make can
+// never be cleaned up either.
 const canRemoveLocally = (reason: unknown) => {
+  if (isAgentServerUnavailable(reason)) return true;
   const message = String(reason instanceof Error ? reason.message : reason);
   return (
     reason instanceof TypeError ||
+    message === DIRECT_AGENT_BLOCKED ||
     /failed to fetch|networkerror|load failed|fetch failed|rejected the password|unauthorized|forbidden|not found|\b(401|403|404|502|503|504)\b/i.test(
       message,
     )
@@ -155,10 +180,83 @@ export default function AgentList({
   const collapsed = collapsedTopicIds.includes("__agents__");
   const activeId = openAgent.agentId;
 
+  // A workspace group under an expanded agent lights up while one of that agent's
+  // sessions is dragged over it; dropping there moves the session between workspaces.
+  const [dragOverSessionGroup, setDragOverSessionGroup] = useState<{
+    agentId: string;
+    workspaceId: string;
+  } | null>(null);
+
+  const isDragOverSessionGroup = (agentId: string, workspaceId: string) =>
+    dragOverSessionGroup?.agentId === agentId &&
+    dragOverSessionGroup?.workspaceId === workspaceId;
+
+  const handleSessionGroupDragOver = (
+    event: DragEvent<HTMLDivElement>,
+    agentId: string,
+    workspaceId: string,
+  ) => {
+    // The groups under an agent list only that agent's sessions, so another
+    // agent's session is not accepted here; the top-level workspace row takes it.
+    if (getActiveAgentSessionDrag()?.agentId !== agentId) return;
+    // Without preventDefault the browser never fires the drop event.
+    event.preventDefault();
+    event.stopPropagation();
+    if (event.dataTransfer) event.dataTransfer.dropEffect = "move";
+    setDragOverSessionGroup((current) =>
+      current?.agentId === agentId && current?.workspaceId === workspaceId
+        ? current
+        : { agentId, workspaceId },
+    );
+  };
+
+  const handleSessionGroupDragLeave = (
+    event: DragEvent<HTMLDivElement>,
+    agentId: string,
+    workspaceId: string,
+  ) => {
+    // dragleave also fires when the pointer moves onto a child of the group.
+    if (event.currentTarget.contains(event.relatedTarget as Node | null)) return;
+    setDragOverSessionGroup((current) =>
+      current?.agentId === agentId && current?.workspaceId === workspaceId
+        ? null
+        : current,
+    );
+  };
+
+  const handleSessionGroupDrop = (
+    event: DragEvent<HTMLDivElement>,
+    agentId: string,
+    workspaceId: string,
+  ) => {
+    const drag = readAgentSessionDrag(event.dataTransfer);
+    if (!drag || drag.agentId !== agentId) return;
+    event.preventDefault();
+    event.stopPropagation();
+    setDragOverSessionGroup(null);
+    clearAgentSessionDrag();
+    // A session dragged out of another workspace is detached from it first, so the
+    // drop moves the link instead of attaching the same session to both.
+    void dropAgentSessionOnWorkspace({
+      agentId: drag.agentId,
+      sessionId: drag.sessionId,
+      targetWorkspaceId: workspaceId,
+      sourceWorkspaceId: drag.workspaceId,
+    }).catch((reason) => {
+      console.error("Failed to move session via drag & drop", reason);
+      notifyError(t("workspace.attach_session_error"));
+    });
+  };
+
   // The pinned copy is a second instance of this list, so its session folds are
   // keyed apart from the same agent in the Agents section.
   const expandId = (agentId: string) =>
     variant === "pinned" ? pinnedStateId(agentId) : agentId;
+
+  // The pinned copy is a second instance of this list, so its folds are keyed
+  // apart from the same group in the Agents section.
+  const collapseId = (id: string) =>
+    variant === "pinned" ? pinnedStateId(id) : id;
 
   // Make sure an agent attached to a workspace shows its active session there, even when the
   // workspace was attached before sessions were tracked per workspace.
@@ -175,6 +273,34 @@ export default function AgentList({
     }
   }, [agents, workspaceLinks, variant]);
 
+  // The service is the only source for agents created from another browser or
+  // device. Reconcile on mount, on the way back to the tab and every 30 s; an
+  // unreachable service leaves the local rows exactly as they are.
+  useEffect(() => {
+    if (variant === "pinned") return;
+    let cancelled = false;
+    const load = async () => {
+      if (document.visibilityState === "hidden") return;
+      try {
+        const rows = await listServiceAgents();
+        if (!cancelled) mergeServiceAgents(rows);
+      } catch {
+        // No agent service in this deployment, or it is offline.
+      }
+    };
+    void load();
+    const timer = window.setInterval(load, 30000);
+    const onVisible = () => {
+      if (document.visibilityState === "visible") void load();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, [variant]);
+
   useEffect(() => {
     let cancelled = false;
     const runPoll = async () => {
@@ -182,10 +308,6 @@ export default function AgentList({
       const next: Record<
         string,
         "ready" | "working" | "error" | "checking"
-      > = {};
-      const nextSessions: Record<
-        string,
-        Record<string, "ready" | "working" | "error">
       > = {};
       await Promise.all(
         listedAgents.map(async (agent) => {
@@ -197,12 +319,6 @@ export default function AgentList({
             const statusMap = await getOpencodeSessionStatus(agent);
             next[agent.id] = classifySessionStatus(
               statusMap?.[agent.sessionId],
-            );
-            nextSessions[agent.id] = Object.fromEntries(
-              Object.entries(statusMap || {}).map(([id, value]) => [
-                id,
-                classifySessionStatus(value),
-              ]),
             );
           } catch {
             try {
@@ -216,7 +332,6 @@ export default function AgentList({
       );
       if (!cancelled) {
         setStatuses(next);
-        setSessionStatuses(nextSessions);
       }
     };
     const poll = async () => {
@@ -432,16 +547,35 @@ export default function AgentList({
     navigate(`/agent/${agent.id}`);
   };
 
+  // The row menu moves one session between the agent's workspaces; the live session links
+  // re-group the sidebar on their own. `nextAttached` is the state the row asked for.
+  const toggleSessionWorkspace = async (
+    agent,
+    session,
+    workspaceId: string,
+    nextAttached: boolean,
+  ) => {
+    try {
+      if (nextAttached) {
+        await attachSessionToWorkspace(workspaceId, agent, session);
+      } else {
+        await detachSessionFromWorkspace(workspaceId, agent, session);
+      }
+    } catch (reason) {
+      notifyError(reason instanceof Error ? reason.message : String(reason));
+    }
+  };
+
   const toggleSessions = (agentId) => {
     dispatch(toggleExpandedAgent(expandId(agentId)));
   };
 
   const header = variant === "all" && (
-    <div className="mb-1 flex items-center gap-1 rounded-lg bg-base-200/70 px-2 py-1">
+    <div className="-mx-2 mb-1 flex min-h-8 items-center gap-1 rounded-lg bg-base-200/70 px-3 py-1">
       <button
         type="button"
         onClick={() => dispatch(toggleTopic("__agents__"))}
-        className="flex min-h-6 min-w-0 flex-1 items-center gap-1 rounded-md text-left text-[11px] font-semibold uppercase tracking-wide text-base-content/70 transition hover:text-base-content"
+        className="flex min-h-6 min-w-0 flex-1 cursor-pointer items-center gap-1 rounded-md text-left text-[11px] font-semibold uppercase tracking-wide text-base-content/70 transition hover:text-base-content"
         aria-expanded={!collapsed}
       >
         <ChevronDown
@@ -449,10 +583,13 @@ export default function AgentList({
           className={`shrink-0 transition-transform ${collapsed ? "-rotate-90" : ""}`}
         />
         <Bot size={12} className="shrink-0" />
-        <Tooltip text={t("agents.tooltip")}>
-          <span className="truncate">{t("agents.section_title")}</span>
+        <Tooltip text={t("agents.tooltip")} className="min-w-0 flex-1">
+          <span className="block truncate">{t("agents.section_title")}</span>
         </Tooltip>
       </button>
+      <span className="text-[11px] font-normal tabular-nums text-base-content/35">
+        {listedAgents.length}
+      </span>
       <button
         type="button"
         onClick={spawn}
@@ -467,9 +604,14 @@ export default function AgentList({
   );
 
   const body = (variant === "all" && collapsed) ? null : listedAgents.length === 0 ? (
-    <p className="px-1 py-1 text-[10px] text-base-content/50">
-      {t("agents.empty")}
-    </p>
+    <button
+      type="button"
+      onClick={spawn}
+      data-guide="agents-spawn-empty"
+      className="flex w-full items-center gap-1.5 rounded-xl border border-dashed border-base-300 px-3 py-2 text-left text-xs text-base-content/60 transition hover:border-accent/40 hover:bg-base-200/60"
+    >
+      {t("agents.add_empty")}
+    </button>
   ) : (
     <div className="space-y-0.5">
       {listedAgents.map((agent) => {
@@ -652,11 +794,26 @@ export default function AgentList({
                   workspaces.find((workspace) => workspace.id === workspaceId),
                 )
                 .filter(Boolean);
+              const assignedWorkspaces = workspacesBySession(
+                sessionLinks,
+                agent.id,
+              );
+              const toggleWorkspace = (workspaceId, session, nextAttached) =>
+                void toggleSessionWorkspace(
+                  agent,
+                  session,
+                  workspaceId,
+                  nextAttached,
+                );
               const unassigned = unassignedSessionIds(
                 sessionTree,
                 sessionLinks,
                 agent.id,
               );
+              const unassignedKey = collapseId(
+                unassignedAgentCollapseId(agent.id),
+              );
+              const unassignedOpen = !collapsedTopicIds.includes(unassignedKey);
               if (agentWorkspaces.length === 0) {
                 return (
                   <AgentSessionList
@@ -667,6 +824,7 @@ export default function AgentList({
                     fallbackStatus={fallbackStatus(agent.id)}
                     lastUserAt={lastUserAt[agent.id]}
                     summaries={sessionSummariesFor(agent)}
+                    workspaces={[]}
                     onSelect={(session) => switchSession(agent, session)}
                     onCreate={createSession}
                     creating={creatingSession === agent.id}
@@ -683,10 +841,66 @@ export default function AgentList({
                       workspace.id,
                       agent.id,
                     );
+                    const groupKey = collapseId(
+                      agentProjectCollapseId(workspace.id, agent.id),
+                    );
+                    const sessionsOpen = !collapsedTopicIds.includes(groupKey);
                     const WorkspaceIcon = topicIconById(workspace.icon).Icon;
                     return (
-                      <div key={workspace.id}>
+                      <div
+                        key={workspace.id}
+                        data-session-group={workspace.id}
+                        data-guide="agent-session-group"
+                        onDragOver={(event) =>
+                          handleSessionGroupDragOver(
+                            event,
+                            agent.id,
+                            workspace.id,
+                          )
+                        }
+                        onDragLeave={(event) =>
+                          handleSessionGroupDragLeave(
+                            event,
+                            agent.id,
+                            workspace.id,
+                          )
+                        }
+                        onDrop={(event) =>
+                          handleSessionGroupDrop(event, agent.id, workspace.id)
+                        }
+                        className={`rounded-lg transition ${
+                          isDragOverSessionGroup(agent.id, workspace.id)
+                            ? "bg-accent/5 ring-2 ring-accent/60"
+                            : ""
+                        }`}
+                      >
                         <div className="flex items-center gap-1 rounded-md px-1 py-0.5 text-[10px] text-base-content/55">
+                          <button
+                            type="button"
+                            disabled={sessionIds.size === 0}
+                            onClick={() => dispatch(toggleTopic(groupKey))}
+                            className={`flex h-4 w-4 shrink-0 items-center justify-center rounded text-base-content/40 ${
+                              sessionIds.size > 0
+                                ? "hover:bg-base-300 hover:text-base-content"
+                                : "cursor-default opacity-30"
+                            }`}
+                            title={t("agents.sessions_in_workspace", {
+                              workspace: workspace.name,
+                            })}
+                            aria-label={t("agents.sessions_in_workspace", {
+                              workspace: workspace.name,
+                            })}
+                            aria-expanded={
+                              sessionIds.size > 0 ? sessionsOpen : false
+                            }
+                          >
+                            <ChevronDown
+                              size={11}
+                              className={`transition-transform ${
+                                sessionsOpen ? "" : "-rotate-90"
+                              }`}
+                            />
+                          </button>
                           <WorkspaceIcon size={11} className="shrink-0" />
                           <button
                             type="button"
@@ -722,35 +936,63 @@ export default function AgentList({
                             )}
                           </button>
                         </div>
-                        <AgentSessionList
-                          agent={agent}
-                          tree={filterSessionTree(sessionTree, sessionIds)}
-                          activeSessionId={activeSessionIdFor(openAgent, agent)}
-                          statuses={sessionStatuses[agent.id]}
-                          fallbackStatus={fallbackStatus(agent.id)}
-                          lastUserAt={lastUserAt[agent.id]}
-                          summaries={sessionSummariesFor(agent)}
-                          onSelect={(session) =>
-                            switchSession(agent, session, workspace.id)
-                          }
-                          onDetach={(session) =>
-                            void detachSessionFromWorkspace(
-                              workspace.id,
+                        {sessionsOpen && (
+                          <AgentSessionList
+                            agent={agent}
+                            tree={filterSessionTree(sessionTree, sessionIds)}
+                            dragSourceWorkspaceId={workspace.id}
+                            activeSessionId={activeSessionIdFor(
+                              openAgent,
                               agent,
-                              session,
-                            )
-                          }
-                          showHeader={false}
-                          showCreate={false}
-                          emptyKey="agents.no_workspace_sessions"
-                          className="ml-2"
-                        />
+                            )}
+                            statuses={sessionStatuses[agent.id]}
+                            fallbackStatus={fallbackStatus(agent.id)}
+                            lastUserAt={lastUserAt[agent.id]}
+                            summaries={sessionSummariesFor(agent)}
+                            workspaces={agentWorkspaces}
+                            sessionWorkspaceIds={assignedWorkspaces}
+                            onToggleWorkspace={toggleWorkspace}
+                            onSelect={(session) =>
+                              switchSession(agent, session, workspace.id)
+                            }
+                            onDetach={(session) =>
+                              void detachSessionFromWorkspace(
+                                workspace.id,
+                                agent,
+                                session,
+                              )
+                            }
+                            showHeader={false}
+                            showCreate={false}
+                            emptyKey="agents.no_workspace_sessions"
+                            className="ml-2"
+                          />
+                        )}
                       </div>
                     );
                   })}
                   {unassigned.size > 0 && (
                     <div>
                       <div className="flex items-center gap-1 px-1 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-base-content/45">
+                        <button
+                          type="button"
+                          onClick={() => dispatch(toggleTopic(unassignedKey))}
+                          className="flex h-4 w-4 shrink-0 items-center justify-center rounded text-base-content/40 hover:bg-base-300 hover:text-base-content"
+                          title={t("agents.sessions_in_workspace", {
+                            workspace: t("agents.unassigned_sessions"),
+                          })}
+                          aria-label={t("agents.sessions_in_workspace", {
+                            workspace: t("agents.unassigned_sessions"),
+                          })}
+                          aria-expanded={unassignedOpen}
+                        >
+                          <ChevronDown
+                            size={11}
+                            className={`transition-transform ${
+                              unassignedOpen ? "" : "-rotate-90"
+                            }`}
+                          />
+                        </button>
                         <span className="min-w-0 flex-1 truncate">
                           {t("agents.unassigned_sessions")}
                         </span>
@@ -762,20 +1004,29 @@ export default function AgentList({
                           groupName={t("agents.unassigned_sessions")}
                         />
                       </div>
-                      <AgentSessionList
-                        agent={agent}
-                        tree={filterSessionTree(sessionTree, unassigned)}
-                        activeSessionId={activeSessionIdFor(openAgent, agent)}
-                        statuses={sessionStatuses[agent.id]}
-                        fallbackStatus={fallbackStatus(agent.id)}
-                        lastUserAt={lastUserAt[agent.id]}
-                        summaries={sessionSummariesFor(agent)}
-                        onSelect={(session) => switchSession(agent, session)}
-                        showHeader={false}
-                        showCreate={false}
-                        emptyKey="agents.no_unassigned_sessions"
-                        className="ml-2"
-                      />
+                      {unassignedOpen && (
+                        <AgentSessionList
+                          agent={agent}
+                          tree={filterSessionTree(sessionTree, unassigned)}
+                          dragSourceWorkspaceId={null}
+                          activeSessionId={activeSessionIdFor(
+                            openAgent,
+                            agent,
+                          )}
+                          statuses={sessionStatuses[agent.id]}
+                          fallbackStatus={fallbackStatus(agent.id)}
+                          lastUserAt={lastUserAt[agent.id]}
+                          summaries={sessionSummariesFor(agent)}
+                          workspaces={agentWorkspaces}
+                          sessionWorkspaceIds={assignedWorkspaces}
+                          onToggleWorkspace={toggleWorkspace}
+                          onSelect={(session) => switchSession(agent, session)}
+                          showHeader={false}
+                          showCreate={false}
+                          emptyKey="agents.no_unassigned_sessions"
+                          className="ml-2"
+                        />
+                      )}
                     </div>
                   )}
                 </div>
@@ -794,7 +1045,7 @@ export default function AgentList({
   }
 
   return (
-    <div className="px-3 pt-3 pb-1" data-guide="agents-list">
+    <div className={`px-3 ${SECTION_RHYTHM}`} data-guide="agents-list">
       {header}
       {body}
     </div>

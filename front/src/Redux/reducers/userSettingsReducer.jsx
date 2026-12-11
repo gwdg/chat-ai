@@ -1,38 +1,68 @@
 // userMemorySlice.js
-import { createSlice } from "@reduxjs/toolkit";
+import { createSelector, createSlice } from "@reduxjs/toolkit";
 
-const initialState = {
-  memories: [],
-  memory_groups: [],
-  default_memory_group: "default",
-  mcp_servers: [],
-  timeout: 300000,
-  memory_mode: 0,
-  suggest_user_prompts: false,
-  html_render_mode: "off",
-  html_load_external: false,
-  html_sanitization: "strict",
-  set_title_once: true,
-  render_typst: false,
-  render_latex: false,
-  render_graphviz: false,
-  render_vega: false,
-  render_chartjs: false,
-  collapse_reasoning_while_streaming: true,
-  document_conversion_mode: "choice",
-  conversation_summaries: true,
-  show_timestamps: false,
-  // null = device default (Enter on desktop, Shift+Enter on mobile).
-  send_with_enter: null,
-  // End-to-end encryption: published model public keys, and model → key bindings.
-  e2ee_keys: [],
-  e2ee_models: {},
-};
+import { isBrandExternalAllowed } from "../../config/brandPolicy";
+import { isFeedbackEnabled } from "../../utils/modules";
+
+// Every key the store understands, with the built-in defaults. `getDefaultUserSettings()`
+// layers the deployment's `userSettings` from front.json on top of this.
+function baseInitialState() {
+  return {
+    memories: [],
+    memory_groups: [],
+    default_memory_group: "default",
+    mcp_servers: [],
+    timeout: 300000,
+    memory_mode: 0,
+    suggest_user_prompts: false,
+    html_render_mode: "off",
+    html_load_external: false,
+    html_sanitization: "strict",
+    set_title_once: true,
+    render_typst: false,
+    render_latex: false,
+    render_graphviz: false,
+    render_vega: false,
+    render_chartjs: false,
+    collapse_reasoning_while_streaming: true,
+    document_conversion_mode: "choice",
+    conversation_summaries: true,
+    show_timestamps: false,
+    // Show the confidential/public data switch at the top of a chat when the
+    // deployment and brand offer it. `null` follows the deployment's
+    // `userSettings.show_data_classification` (default true); a user's own switch
+    // flip stores an explicit boolean and always wins.
+    show_data_classification: null,
+    // Off by default: the sidebar shows chats and workspaces only. The Agents and
+    // MCP server lists are advanced tools and appear when this is switched on.
+    advanced_mode: false,
+    // null = device default (Enter on desktop, Shift+Enter on mobile).
+    send_with_enter: null,
+    // Ask before each call of a user-added MCP server tool; "always" runs them directly and
+    // "never" leaves them out of chat turns. The agent's own file tools are never affected.
+    mcp_tool_policy: "ask",
+    // End-to-end encryption: published model public keys, and model → key bindings.
+    e2ee_keys: [],
+    e2ee_models: {},
+    // null = follow the deployment: the feedback module is on, so answers can be
+    // rated and a changed conversation is sent for analysis. An explicit boolean
+    // lets the user switch it off (or back on) without changing the deployment.
+    feedback_enabled: null,
+    // true (default) sends the chat for analysis whenever it changes; false
+    // stops sending chat transcripts while ratings keep working.
+    feedback_send_transcripts: true,
+    // Encrypted copy on the user's SAIA filesystem. `enabled` is opt-in and the
+    // Data tab explains the encryption before it is switched on; `auto` runs a
+    // pass every five minutes while the vault is unlocked in this tab.
+    sync: { enabled: false, auto: true },
+  };
+}
 
 const MEMORY_MODES = [0, 1, 2];
 const RENDER_MODES = ["render", "code", "off"];
 const SANITIZATION_MODES = ["strict", "relaxed"];
 const DOCUMENT_CONVERSION_MODES = ["server", "browser", "choice"];
+const MCP_TOOL_POLICIES = ["ask", "always", "never"];
 
 function ensureMemoryState(state) {
   if (!Array.isArray(state.memories)) state.memories = [];
@@ -95,28 +125,23 @@ function importUserSettingsState(state, incoming) {
     };
   });
   if (Array.isArray(incoming.mcp_servers)) {
+    // Only browser-connected servers remain; a legacy gateway entry has no URL and is dropped.
     state.mcp_servers = incoming.mcp_servers
       .filter(
         (server) =>
           server &&
           typeof server.id === "string" &&
-          (server.kind === "local" || server.kind === "remote") &&
-          typeof (server.kind === "local" ? server.url : server.serverId) ===
-            "string" &&
-          String(
-            server.kind === "local" ? server.url : server.serverId,
-          ).trim(),
+          typeof server.url === "string" &&
+          server.url.trim(),
       )
       .map((server) => ({
         id: server.id,
         name: typeof server.name === "string" ? server.name : undefined,
-        kind: server.kind,
-        url: server.kind === "local" ? server.url.trim() : undefined,
-        serverId:
-          server.kind === "remote" ? server.serverId.trim() : undefined,
+        url: server.url.trim(),
         ...(server.headers && typeof server.headers === "object"
           ? { headers: { ...server.headers } }
           : {}),
+        ...(server.authMode === "oauth" ? { authMode: "oauth" } : {}),
       }));
   }
   const timeout = Number(incoming.timeout);
@@ -194,14 +219,78 @@ function importUserSettingsState(state, incoming) {
     "collapse_reasoning_while_streaming",
     "conversation_summaries",
     "show_timestamps",
+    "advanced_mode",
   ]) {
     if (typeof incoming[key] === "boolean") state[key] = incoming[key];
+  }
+  // Also meaningful as null ("follow the deployment"), so it is accepted too.
+  if (
+    typeof incoming.show_data_classification === "boolean" ||
+    incoming.show_data_classification === null
+  ) {
+    state.show_data_classification = incoming.show_data_classification;
   }
   if (typeof incoming.send_with_enter === "boolean" || incoming.send_with_enter === null) {
     state.send_with_enter = incoming.send_with_enter;
   }
+  // null is meaningful here ("follow the deployment"), so it is accepted too.
+  if (typeof incoming.feedback_enabled === "boolean" || incoming.feedback_enabled === null) {
+    state.feedback_enabled = incoming.feedback_enabled;
+  }
+  if (typeof incoming.feedback_send_transcripts === "boolean") {
+    state.feedback_send_transcripts = incoming.feedback_send_transcripts;
+  }
+  if (MCP_TOOL_POLICIES.includes(incoming.mcp_tool_policy)) {
+    state.mcp_tool_policy = incoming.mcp_tool_policy;
+  }
   if (incoming.model !== undefined) state.model = incoming.model;
+  if (incoming.sync && typeof incoming.sync === "object" && !Array.isArray(incoming.sync)) {
+    state.sync = {
+      enabled: incoming.sync.enabled === true,
+      auto: incoming.sync.auto !== false,
+    };
+  }
+  if (typeof incoming.sync_enabled === "boolean") {
+    state.sync = { enabled: incoming.sync_enabled, auto: state.sync?.auto !== false };
+  }
+  if (typeof incoming.sync_auto === "boolean") {
+    state.sync = { enabled: state.sync?.enabled === true, auto: incoming.sync_auto };
+  }
 }
+
+// Deployment defaults from front.json (`userSettings` → VITE_USER_SETTINGS). The value is
+// JSON because it is a whole settings object. An unparseable or non-object value is
+// ignored, so a broken config never prevents the app from starting.
+function readConfiguredUserSettings() {
+  const raw = import.meta.env?.VITE_USER_SETTINGS;
+  if (typeof raw !== "string" || !raw.trim()) return null;
+  try {
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === "object" && !Array.isArray(parsed)
+      ? parsed
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+// The defaults for a profile with no persisted settings yet, and after a reset.
+// Imported user settings still overwrite these on rehydrate, so a deployed default
+// only applies to fresh profiles (or an explicit reset). Validation is shared with
+// the backup import: unknown or malformed fields are ignored.
+export function getDefaultUserSettings() {
+  const state = baseInitialState();
+  const configured = readConfiguredUserSettings();
+  if (configured) importUserSettingsState(state, configured);
+  // The switch keeps following the deployment instead of taking the value as a
+  // user choice: the selector below reads `userSettings.show_data_classification`
+  // itself, so changing the deployment still reaches an existing profile while an
+  // explicit flip of the switch does not.
+  state.show_data_classification = null;
+  return state;
+}
+
+const initialState = getDefaultUserSettings();
 
 const userSettingsSlice = createSlice({
   name: "user_settings",
@@ -415,8 +504,43 @@ const userSettingsSlice = createSlice({
       state.show_timestamps = Boolean(action.payload);
     },
 
+    setShowDataClassification: (state, action) => {
+      state.show_data_classification = Boolean(action.payload);
+    },
+
+    setAdvancedMode: (state, action) => {
+      state.advanced_mode = Boolean(action.payload);
+    },
+
     setSendWithEnter: (state, action) => {
       state.send_with_enter = Boolean(action.payload);
+    },
+
+    setFeedbackEnabled: (state, action) => {
+      state.feedback_enabled = Boolean(action.payload);
+    },
+
+    setFeedbackSendTranscripts: (state, action) => {
+      state.feedback_send_transcripts = Boolean(action.payload);
+    },
+
+    setMcpToolPolicy: (state, action) => {
+      const policy = action.payload;
+      if (MCP_TOOL_POLICIES.includes(policy)) state.mcp_tool_policy = policy;
+    },
+
+    setSyncEnabled: (state, action) => {
+      state.sync = {
+        enabled: Boolean(action.payload),
+        auto: state.sync?.auto !== false,
+      };
+    },
+
+    setSyncAuto: (state, action) => {
+      state.sync = {
+        enabled: state.sync?.enabled === true,
+        auto: Boolean(action.payload),
+      };
     },
 
     addE2eeKey: (state, action) => {
@@ -494,7 +618,7 @@ const userSettingsSlice = createSlice({
     addMcpServer: (state, action) => {
       if (!Array.isArray(state.mcp_servers)) state.mcp_servers = [];
       const server = action.payload;
-      if (!server?.id || !server?.kind) return;
+      if (!server?.id || typeof server.url !== "string" || !server.url.trim()) return;
       if (state.mcp_servers.some((item) => item.id === server.id)) return;
       state.mcp_servers.push(server);
     },
@@ -550,14 +674,30 @@ export const {
   setHtmlLoadExternal, setHtmlSanitization, setSetTitleOnce, setRenderTypst,
   setRenderLatex, setRenderGraphviz, setRenderVega, setRenderChartjs,
   setCollapseReasoningWhileStreaming, setDocumentConversionMode,
-  setConversationSummaries, setShowTimestamps,
-  setSendWithEnter, importUserSettings
+  setConversationSummaries, setShowTimestamps, setShowDataClassification,
+  setAdvancedMode,
+  setSendWithEnter, setMcpToolPolicy, importUserSettings,
+  setFeedbackEnabled,
+  setFeedbackSendTranscripts,
+  setSyncEnabled, setSyncAuto
 } = userSettingsSlice.actions;
 
 // Selectors
 export const selectAllMemories = (state) => state.user_settings.memories;
-export const selectGlobalMcpServers = (state) =>
-  state.user_settings.mcp_servers ?? [];
+// `.filter()` allocates, so memoize: react-redux compares the result by
+// reference and otherwise warns about a selector that "returned a different
+// result when called with the same parameters". The input is the stored array
+// itself, so the empty fallback has to be a stable constant as well.
+const NO_MCP_SERVERS = [];
+const selectStoredMcpServers = (state) =>
+  state.user_settings.mcp_servers ?? NO_MCP_SERVERS;
+export const selectGlobalMcpServers = createSelector(
+  [selectStoredMcpServers],
+  (servers) =>
+    servers.filter(
+      (server) => server && typeof server.url === "string" && server.url.trim(),
+    ),
+);
 export const selectMemoryGroups = (state) =>
   state.user_settings.memory_groups ?? [];
 export const selectDefaultMemoryGroup = (state) =>
@@ -575,7 +715,12 @@ export const selectHtmlRenderMode = (state) => {
   return ["render", "code", "off"].includes(mode) ? mode : "off";
 };
 export const selectHtmlLoadExternal = (state) =>
-  state.user_settings.html_load_external ?? false;
+  // A brand may forbid external references (config/brandPolicy.js). The stored
+  // preference stays, so switching brands does not destroy it, but rendering
+  // never loads a third-party resource while the brand forbids it.
+  isBrandExternalAllowed("external_references")
+    ? (state.user_settings.html_load_external ?? false)
+    : false;
 export const selectHtmlSanitization = (state) => {
   const mode = state.user_settings.html_sanitization;
   return ["strict", "relaxed"].includes(mode) ? mode : "strict";
@@ -602,9 +747,38 @@ export const selectConversationSummaries = (state) =>
   state.user_settings.conversation_summaries ?? true;
 export const selectShowTimestamps = (state) =>
   state.user_settings.show_timestamps ?? false;
+// `null` (or a profile stored before the switch existed) follows the deployment,
+// so hiding the switch in front.json reaches existing profiles too; an explicit
+// true/false from the Privacy tab always wins.
+export const resolveShowDataClassification = (stored) => {
+  if (typeof stored === "boolean") return stored;
+  const deploymentValue = readConfiguredUserSettings()?.show_data_classification;
+  return typeof deploymentValue === "boolean" ? deploymentValue : true;
+};
+export const selectShowDataClassification = (state) =>
+  resolveShowDataClassification(state.user_settings.show_data_classification);
+// Advanced mode reveals the Agents and MCP server lists in the sidebar; off by default so
+// an ordinary account sees only chats, topics and workspaces.
+export const selectAdvancedMode = (state) =>
+  state.user_settings.advanced_mode ?? false;
 // null means "use the device default", resolved in the prompt component.
 export const selectSendWithEnter = (state) =>
   state.user_settings.send_with_enter ?? null;
+// Feedback on answers and conversation analysis: an explicit choice wins, and the
+// unset default follows the deployment's feedback module.
+export const selectFeedbackEnabled = (state) => {
+  const value = state.user_settings.feedback_enabled;
+  return typeof value === "boolean" ? value : isFeedbackEnabled();
+};
+// Whether a changed chat is sent for analysis. Sent as a delta: only the turns
+// added since the last submission, which the receiver appends.
+export const selectFeedbackSendTranscripts = (state) =>
+  state.user_settings.feedback_send_transcripts !== false;
+// Whether chat turns may call tools of the user's MCP servers: "ask" (default), "always", "never".
+export const selectMcpToolPolicy = (state) => {
+  const policy = state.user_settings.mcp_tool_policy;
+  return MCP_TOOL_POLICIES.includes(policy) ? policy : "ask";
+};
 export const selectUserSettings = (state) => state.user_settings;
 export const selectE2eeKeys = (state) => state.user_settings?.e2ee_keys ?? [];
 export const selectE2eeModels = (state) => state.user_settings?.e2ee_models ?? {};

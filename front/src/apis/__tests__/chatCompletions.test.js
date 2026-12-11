@@ -45,13 +45,13 @@ describe("chatCompletions request shaping", () => {
     expect(params.enable_tools).toBeUndefined();
   });
 
-  it("forwards the first enabled remote MCP server", async () => {
+  it("never sends an MCP field: servers are connected in the browser", async () => {
     const iterator = chatCompletions(
       conversation({
-        tools: { mcp: false, mcp_remote: true },
+        tools: { mcp: true },
         mcp_servers: [
-          { id: "server-1", enabled: true },
-          { id: "server-2", enabled: false },
+          { url: "http://localhost:9000/mcp", enabled: true },
+          { id: "legacy-gateway", enabled: true },
         ],
       }),
       5000,
@@ -59,34 +59,32 @@ describe("chatCompletions request shaping", () => {
     );
     await iterator.next();
 
-    expect(create.mock.calls[0][0]["mcp-servers"]).toEqual(["server-1"]);
-  });
-
-  it("keeps remote MCPs working for old conversations that only set tools.mcp", async () => {
-    const iterator = chatCompletions(
-      conversation({
-        tools: { mcp: true },
-        mcp_servers: [{ id: "server-1", enabled: true }],
-      }),
-      5000,
-      false,
-    );
-    await iterator.next();
-
-    expect(create.mock.calls[0][0]["mcp-servers"]).toEqual(["server-1"]);
-  });
-
-  it("does not send local agent MCP URLs to the gateway", async () => {
-    const iterator = chatCompletions(
-      conversation({
-        tools: { mcp: true, mcp_remote: false },
-        mcp_servers: [{ url: "http://localhost:9000/mcp", enabled: true }],
-      }),
-      5000,
-      false,
-    );
-    await iterator.next();
-
     expect(create.mock.calls[0][0]["mcp-servers"]).toBeUndefined();
+  });
+
+  it("passes a usage-only chunk through and keeps its token counts", async () => {
+    // `stream_options.include_usage` closes the stream with a chunk that has no
+    // choices. Dropping it lost the usage of every turn and logged a warning.
+    create.mockImplementation(async function* chunks() {
+      yield { choices: [{ delta: { content: "Hi" } }] };
+      yield { choices: [], usage: { total_tokens: 7 } };
+      yield { choices: [{ delta: {}, finish_reason: "stop" }] };
+      yield { choices: [], usage: { total_tokens: 11 } };
+    });
+
+    const iterator = chatCompletions(conversation({}), 5000, true);
+    const chunks = [];
+    let step = await iterator.next();
+    while (!step.done) {
+      chunks.push(step.value);
+      step = await iterator.next();
+    }
+
+    expect(chunks).toHaveLength(4);
+    expect(chunks[1]).toEqual({ choices: [], usage: { total_tokens: 7 } });
+    expect(step.value).toEqual({
+      answer: "Hi",
+      usage: { total_tokens: 11 },
+    });
   });
 });

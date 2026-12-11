@@ -7,6 +7,7 @@ const readOnlyCapabilities = (
 ): WorkspaceCapabilities => ({
   ...capabilities,
   write: false,
+  append: false,
   delete: false,
   mkdir: false,
   rename: false,
@@ -19,6 +20,15 @@ export class ReadOnlyProvider implements FileProvider {
 
   constructor(private readonly inner: FileProvider) {
     this.capabilities = readOnlyCapabilities(inner.capabilities);
+  }
+
+  /**
+   * The provider this wrapper guards. A host that needs a concrete provider's
+   * own extras (the saia-rag collection list and its management calls) reads it
+   * here instead of guessing at the wrapper.
+   */
+  get innerProvider(): FileProvider {
+    return this.inner;
   }
 
   get sourceId() {
@@ -54,6 +64,14 @@ export class ReadOnlyProvider implements FileProvider {
   }
 
   async write() {
+    throw new WorkspaceError("PERMISSION_DENIED", "Source is read-only");
+  }
+
+  async append() {
+    throw new WorkspaceError("PERMISSION_DENIED", "Source is read-only");
+  }
+
+  async rename() {
     throw new WorkspaceError("PERMISSION_DENIED", "Source is read-only");
   }
 

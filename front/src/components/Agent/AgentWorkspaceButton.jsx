@@ -23,6 +23,7 @@ import {
   resolveBridgeWorkspace,
   setAgentBridgeEnabled,
 } from "../../agents/agentBridgeAccess";
+import { isBrandExternalAllowed } from "../../config/brandPolicy";
 
 /**
  * Workspace settings of one agent: the access switch, the live bridge status, the attached
@@ -38,6 +39,9 @@ export default function AgentWorkspaceButton({
   bridgeError = "",
   bridgeFailure = "",
   bridgeUnavailable = false,
+  mcpInjection = null,
+  wrappedMcp = [],
+  wrappedMcpFailed = [],
 }) {
   const { t } = useTranslation();
   const workspaces = useWorkspaceList();
@@ -49,6 +53,24 @@ export default function AgentWorkspaceButton({
   const enabled = isAgentBridgeEnabled(agent);
   const accessOn = enabled && attachedWorkspaces.length > 0;
   const bridgeWorkspace = resolveBridgeWorkspace(agent, attachedWorkspaces);
+
+  // `bridgeInjectExternal` splits the configured MCP servers: the ones OpenCode can reach
+  // itself become native servers, the rest stay on the relay. The hook reports both lists.
+  const injectEnabled = agent?.bridgeInjectExternal === true;
+  const injectStatus = mcpInjection?.status || "off";
+  const injectInjected = mcpInjection?.injected || [];
+  const injectFallback = mcpInjection?.fallback || [];
+  // A server with a stored token is not relayed when its stdio proxy is running: OpenCode
+  // offers its tools through that entry instead. Counting it as relayed would claim the same
+  // server twice.
+  const wrappedUrls = new Set((wrappedMcp || []).map((entry) => entry.server?.url));
+  const injectRelayed = (mcpInjection?.relayed || []).filter(
+    (server) => !wrappedUrls.has(server.url),
+  );
+  const injectError = mcpInjection?.error || "";
+  // The relay only runs with the bridge, so a count alone would claim servers this session
+  // never sees: the line below names the switch instead.
+  const relayOn = agent?.bridgeMcp === true && accessOn;
 
   // A status only says something about a bridge that is meant to run, so nothing is reported
   // while access is off — except the failure that made the page switch access off.
@@ -226,7 +248,6 @@ export default function AgentWorkspaceButton({
                       })
                     }
                   />
-                  {/* Both options change what the agent may touch, so each label says so. */}
                   <Tooltip
                     text={t("agents.bridge.writable_hint")}
                     className="min-w-0"
@@ -234,31 +255,151 @@ export default function AgentWorkspaceButton({
                     {t("agents.bridge.writable")}
                   </Tooltip>
                 </label>
-                <label className="flex items-center gap-2">
-                  <input
-                    type="checkbox"
-                    className="checkbox checkbox-xs"
-                    disabled={!accessOn}
-                    checked={agent?.bridgeMcp === true}
-                    onChange={(event) =>
-                      updateAgent(agent.id, { bridgeMcp: event.target.checked })
-                    }
-                  />
-                  <Tooltip
-                    text={t("agents.bridge.mcp_hint")}
-                    className="min-w-0"
-                  >
-                    <span className="inline-flex items-center gap-1">
-                      {t("agents.bridge.mcp")}
-                      <TriangleAlert
-                        size={11}
-                        className="shrink-0 text-warning"
-                      />
-                    </span>
-                  </Tooltip>
-                </label>
               </div>
             </div>
+          )}
+
+          {/* The MCP servers have two routes: relaying needs the bridge (and the tab), while an
+              injected server is dialled by OpenCode itself, so that row stays available with no
+              workspace attached and with workspace access switched off. A brand may forbid MCP
+              entirely (config/brandPolicy.js); the whole section is then absent. */}
+          {isBrandExternalAllowed("mcp") && (
+          <div className="mt-2 border-t border-base-300 pt-2">
+            <p className="text-[10px] font-semibold uppercase tracking-wide text-base-content/50">
+              {t("agents.bridge.mcp_servers")}
+            </p>
+            <p className="mt-0.5 text-[10px] leading-snug text-base-content/50">
+              {t("agents.bridge.session_scope")}
+            </p>
+            <div className="mt-1.5 flex flex-col gap-1 text-[11px]">
+              <label className="flex items-center gap-2">
+                <input
+                  type="checkbox"
+                  className="checkbox checkbox-xs"
+                  disabled={!accessOn}
+                  checked={agent?.bridgeMcp === true}
+                  onChange={(event) =>
+                    updateAgent(agent.id, { bridgeMcp: event.target.checked })
+                  }
+                />
+                <Tooltip
+                  text={t("agents.bridge.mcp_hint")}
+                  className="min-w-0"
+                >
+                  <span className="inline-flex items-center gap-1">
+                    {t("agents.bridge.mcp")}
+                    <TriangleAlert
+                      size={11}
+                      className="shrink-0 text-warning"
+                    />
+                  </span>
+                </Tooltip>
+              </label>
+              <label className="flex items-center gap-2">
+                <input
+                  type="checkbox"
+                  className="checkbox checkbox-xs"
+                  checked={injectEnabled}
+                  onChange={(event) =>
+                    updateAgent(agent.id, {
+                      bridgeInjectExternal: event.target.checked,
+                    })
+                  }
+                  aria-label={t("agents.bridge.inject")}
+                />
+                <Tooltip
+                  text={t("agents.bridge.inject_hint")}
+                  className="min-w-0"
+                >
+                  {t("agents.bridge.inject")}
+                </Tooltip>
+              </label>
+              {injectEnabled && (
+                <div className="pl-5 text-[10px] leading-snug">
+                  {injectStatus === "running" ? (
+                    <span className="inline-flex items-center gap-1 text-base-content/60">
+                      <span className="loading loading-spinner loading-xs" />
+                      {t("agents.bridge.inject_running")}
+                    </span>
+                  ) : injectStatus === "error" ? (
+                    <span className="break-words text-error">
+                      {t("agents.bridge.inject_error", {
+                        message: injectError,
+                      })}
+                    </span>
+                  ) : injectStatus === "ready" ? (
+                    <>
+                      <span className="text-base-content/60">
+                        {t("agents.bridge.inject_summary", {
+                          direct: injectInjected.length,
+                          bridge: injectRelayed.length,
+                        })}
+                      </span>
+                      {injectFallback.length > 0 && (
+                        <span
+                          className="mt-0.5 block truncate text-base-content/50"
+                          title={injectFallback
+                            .map(
+                              (server) =>
+                                `${server.name}: ${server.error}`,
+                            )
+                            .join("\n")}
+                        >
+                          {t("agents.bridge.inject_fallback", {
+                            servers: injectFallback
+                              .map((server) => server.name)
+                              .join(", "),
+                          })}
+                        </span>
+                      )}
+                      {injectRelayed.length > 0 && !relayOn && (
+                        <span className="mt-0.5 block text-warning">
+                          {t("agents.bridge.inject_relay_off", {
+                            count: injectRelayed.length,
+                          })}
+                        </span>
+                      )}
+                      {!injectInjected.length &&
+                        !injectFallback.length &&
+                        !injectRelayed.length && (
+                          <span className="block text-base-content/50">
+                            {t("agents.bridge.inject_none")}
+                          </span>
+                        )}
+                    </>
+                  ) : null}
+                </div>
+              )}
+              {(wrappedMcp.length > 0 || wrappedMcpFailed.length > 0) && (
+                <div className="text-[10px] leading-snug">
+                  {wrappedMcp.length > 0 && (
+                    <span className="block text-base-content/60">
+                      {t("agents.bridge.wrapped_summary", {
+                        count: wrappedMcp.length,
+                      })}
+                    </span>
+                  )}
+                  {wrappedMcpFailed.length > 0 && (
+                    <span
+                      className="block truncate text-warning"
+                      title={wrappedMcpFailed
+                        .map(
+                          (entry) =>
+                            `${entry.server?.name || entry.name}: ${entry.error}`,
+                        )
+                        .join("\n")}
+                    >
+                      {t("agents.bridge.wrapped_failed", {
+                        servers: wrappedMcpFailed
+                          .map((entry) => entry.server?.name || entry.name)
+                          .join(", "),
+                      })}
+                    </span>
+                  )}
+                </div>
+              )}
+            </div>
+          </div>
           )}
 
           {attached.size > 0 && accessOn && (

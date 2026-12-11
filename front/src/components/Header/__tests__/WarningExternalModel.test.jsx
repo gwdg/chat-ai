@@ -1,12 +1,20 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { Provider } from "react-redux";
 import { configureStore } from "@reduxjs/toolkit";
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { x25519 } from "@noble/curves/ed25519.js";
 
 import userSettingsReducer from "../../../Redux/reducers/userSettingsReducer";
 import { b64e } from "../../../e2ee/protocol";
 import WarningExternalModel, { DataSafetyText } from "../WarningExternalModel";
+
+const brand = vi.hoisted(() => ({ externalWarningVisible: true }));
+
+vi.mock("../../../config/brandPolicy", async (importOriginal) => ({
+  ...(await importOriginal()),
+  isBrandUiVisible: (key) =>
+    key === "external_warning" ? brand.externalWarningVisible : true,
+}));
 
 const localState = (settings) => ({ settings });
 const publicKey = b64e(x25519.getPublicKey(x25519.utils.randomSecretKey()));
@@ -37,6 +45,26 @@ const renderSafety = (store, settings) =>
   );
 
 describe("data safety warning", () => {
+  beforeEach(() => {
+    brand.externalWarningVisible = true;
+  });
+
+  it("is removed for a brand that hides the indicator", () => {
+    brand.externalWarningVisible = false;
+    const { container } = renderSafety(makeStore(), {
+      model: { name: "External" },
+      tools: {},
+    });
+    expect(container).toBeEmptyDOMElement();
+    // The inline notice in the chat settings panel follows the same flag.
+    const text = render(
+      <DataSafetyText
+        localState={localState({ model: { name: "External" }, tools: {} })}
+        userData={{}}
+      />,
+    );
+    expect(text.container).toBeEmptyDOMElement();
+  });
   it("warns for external models", () => {
     render(
       <DataSafetyText
@@ -49,6 +77,36 @@ describe("data safety warning", () => {
       />,
     );
     expect(screen.getByText(/external model or external tools/i)).toBeInTheDocument();
+  });
+
+  it("warns for a model the engine marks external without the name marker", () => {
+    // A bridge model can answer `external: true` for a cleaned-up display name; the field is
+    // the data source, the "(External)" suffix only the fallback.
+    render(
+      <DataSafetyText
+        localState={localState({
+          model: { id: "bridge/x", name: "X", external: true },
+          enable_tools: true,
+          tools: {},
+        })}
+        userData={{}}
+      />,
+    );
+    expect(screen.getByText(/external model or external tools/i)).toBeInTheDocument();
+  });
+
+  it("trusts external:false over a stale (External) name", () => {
+    const { container } = render(
+      <DataSafetyText
+        localState={localState({
+          model: { id: "x", name: "X (External)", external: false },
+          enable_tools: false,
+          tools: { mcp: false, web_search: false },
+        })}
+        userData={{}}
+      />,
+    );
+    expect(container).toBeEmptyDOMElement();
   });
 
   it("warns when MCP is enabled", () => {
@@ -79,6 +137,51 @@ describe("data safety warning", () => {
     renderSafety(makeStore(), { model: { name: "External" }, tools: {} });
     expect(screen.getByText(/external model or external tools/i)).toBeInTheDocument();
     expect(screen.getAllByRole("button").length).toBeGreaterThan(0);
+  });
+
+  it("keeps the safe notice closed until the lock is hovered", () => {
+    const { container } = renderSafety(makeStore(), {
+      model: { id: "qwen-a", name: "Internal" },
+      tools: {},
+    });
+
+    expect(
+      screen.queryByText(/processed securely within our servers/i),
+    ).toBeNull();
+
+    fireEvent.mouseEnter(container.firstChild);
+
+    expect(
+      screen.getByText(/processed securely within our servers/i),
+    ).toBeInTheDocument();
+  });
+
+  it("does not reopen the safe notice when another safe model is selected", () => {
+    const { container, rerender } = renderSafety(makeStore(), {
+      model: { id: "qwen-a", name: "Internal" },
+      tools: {},
+    });
+    fireEvent.mouseEnter(container.firstChild);
+    expect(
+      screen.getByText(/processed securely within our servers/i),
+    ).toBeInTheDocument();
+    fireEvent.mouseLeave(container.firstChild);
+
+    rerender(
+      <Provider store={makeStore()}>
+        <WarningExternalModel
+          localState={localState({
+            model: { id: "gemma-4-31b-it", name: "Internal" },
+            tools: {},
+          })}
+          userData={{}}
+        />
+      </Provider>,
+    );
+
+    expect(
+      screen.queryByText(/processed securely within our servers/i),
+    ).toBeNull();
   });
 
   it("keeps the green lock for a model without a key", () => {

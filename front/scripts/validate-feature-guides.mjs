@@ -4,9 +4,11 @@ import { fileURLToPath } from "node:url";
 
 import {
   FEATURE_CATEGORIES,
+  FEATURE_GUIDE_AVAILABILITY,
   featureGuides,
 } from "../src/config/featureGuides.js";
 import {
+  USE_CASE_AVAILABILITY,
   USE_CASE_CATEGORIES,
   useCases,
 } from "../src/config/useCases.js";
@@ -24,8 +26,13 @@ function walk(dir) {
   });
 }
 
+const configDir = path.join(srcDir, "config") + path.sep;
+// Brand folders live under `src/config` but hold their own UI components, so a
+// brand's `data-guide` targets must count like any other source file.
+const brandingDir = path.join(srcDir, "config", "branding") + path.sep;
+
 const sourceText = walk(srcDir)
-  .filter((file) => !file.startsWith(path.join(srcDir, "config") + path.sep))
+  .filter((file) => !file.startsWith(configDir) || file.startsWith(brandingDir))
   .map((file) => fs.readFileSync(file, "utf8"))
   .join("\n");
 
@@ -33,6 +40,9 @@ const staticGuideValues = new Set(
   [
     ...sourceText.matchAll(/data-guide="([^"]+)"/g),
     ...sourceText.matchAll(/dataGuide="([^"]+)"/g),
+    // The shared approval card renders the accept button, so the target is a
+    // prop of the card (`acceptGuide`) rather than an attribute of its caller.
+    ...sourceText.matchAll(/acceptGuide="([^"]+)"/g),
   ].map((match) => match[1]),
 );
 const hasDynamicTools = sourceText.includes(
@@ -41,12 +51,31 @@ const hasDynamicTools = sourceText.includes(
 const hasDynamicSettingsTabs = sourceText.includes(
   "data-guide={`settings-tab-${tab.id}`}",
 );
+const hasDynamicArcanaTabs = sourceText.includes(
+  "data-guide={`arcana-tab-${id}`}",
+);
+const hasDynamicDataSubtabs = sourceText.includes(
+  "data-guide={`data-subtab-${section.id}`}",
+);
+const hasDynamicProfileSubtabs = sourceText.includes(
+  "data-guide={`profile-subtab-${section.id}`}",
+);
+const hasDynamicMetaTabs = sourceText.includes(
+  'data-guide={"meta-tab-" + tab.id}',
+);
 const hasDynamicAttachmentCards = sourceText.includes(
   'data-guide={inHistory ? undefined : "attachment-card"}',
 );
 const hasDynamicMessageCitations = sourceText.includes(
   'data-guide={isMessage ? "message-citation" : undefined}',
 );
+const hasDynamicPersonaCourses = sourceText.includes('? "persona-courses"');
+// The course page's tabs are one mapped button; the material tab names its
+// target explicitly so the tour can point at that tab.
+const hasDynamicCourseMaterialTab = sourceText.includes(
+  '? "course-tab-material"',
+);
+const hasDynamicCourseTreeTab = sourceText.includes('? "course-tab-tree"');
 
 function getKey(object, key) {
   return key.split(".").reduce((value, part) => value?.[part], object);
@@ -70,8 +99,15 @@ function checkTarget(target, featureId, label, errors) {
         !staticGuideValues.has(value) &&
         !(value.startsWith("tool-") && hasDynamicTools) &&
         !(value.startsWith("settings-tab-") && hasDynamicSettingsTabs) &&
+        !(value.startsWith("arcana-tab-") && hasDynamicArcanaTabs) &&
+        !(value.startsWith("data-subtab-") && hasDynamicDataSubtabs) &&
+        !(value.startsWith("profile-subtab-") && hasDynamicProfileSubtabs) &&
+        !(value.startsWith("meta-tab-") && hasDynamicMetaTabs) &&
         !(value === "attachment-card" && hasDynamicAttachmentCards) &&
-        !(value === "message-citation" && hasDynamicMessageCitations)
+        !(value === "message-citation" && hasDynamicMessageCitations) &&
+        !(value === "persona-courses" && hasDynamicPersonaCourses) &&
+        !(value === "course-tab-material" && hasDynamicCourseMaterialTab) &&
+        !(value === "course-tab-tree" && hasDynamicCourseTreeTab)
       ) {
         errors.push(`${featureId}: ${label} targets missing data-guide="${value}"`);
       }
@@ -173,6 +209,29 @@ for (const id of Object.keys(featureGuides)) {
   if (!categorised.has(id)) errors.push(`guide ${id} has no category`);
 }
 
+// A guide can only start when this deployment renders what it highlights. The
+// tools and Meta-chat categories exist only behind a module or feature, so every
+// guide in them must say so; a new one without an entry would be offered with
+// its panel switched off.
+for (const [featureId, available] of Object.entries(FEATURE_GUIDE_AVAILABILITY)) {
+  if (!featureGuides[featureId]) {
+    errors.push(`availability names unknown guide ${featureId}`);
+  }
+  if (typeof available !== "function") {
+    errors.push(`availability for ${featureId} is not a function`);
+  }
+}
+for (const featureId of FEATURE_CATEGORIES.tools) {
+  if (!FEATURE_GUIDE_AVAILABILITY[featureId]) {
+    errors.push(`guide ${featureId} is a tools guide without an availability entry`);
+  }
+}
+for (const featureId of FEATURE_CATEGORIES.meta_chat) {
+  if (!FEATURE_GUIDE_AVAILABILITY[featureId]) {
+    errors.push(`guide ${featureId} is a Meta-chat guide without an availability entry`);
+  }
+}
+
 const useCasesCategorised = new Set();
 
 for (const [useCaseId, useCase] of Object.entries(useCases)) {
@@ -237,6 +296,27 @@ for (const [category, ids] of Object.entries(USE_CASE_CATEGORIES)) {
 for (const id of Object.keys(useCases)) {
   if (!useCasesCategorised.has(id)) {
     errors.push(`use case ${id} has no category`);
+  }
+}
+
+for (const [useCaseId, available] of Object.entries(USE_CASE_AVAILABILITY)) {
+  if (!useCases[useCaseId]) {
+    errors.push(`use-case availability names unknown use case ${useCaseId}`);
+  }
+  if (typeof available !== "function") {
+    errors.push(`use-case availability for ${useCaseId} is not a function`);
+  }
+}
+// A walkthrough that steps through a gated tutorial cannot run when that
+// tutorial's module is off, so it must carry the same gate.
+for (const [useCaseId, useCase] of Object.entries(useCases)) {
+  const gatedTutorial = (useCase.steps || []).find(
+    (step) => step.tutorialId && FEATURE_GUIDE_AVAILABILITY[step.tutorialId],
+  );
+  if (gatedTutorial && !USE_CASE_AVAILABILITY[useCaseId]) {
+    errors.push(
+      `use case ${useCaseId} uses gated tutorial ${gatedTutorial.tutorialId} without an availability entry`,
+    );
   }
 }
 

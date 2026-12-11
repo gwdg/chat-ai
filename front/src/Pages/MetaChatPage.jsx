@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useSelector } from "react-redux";
-import { useSearchParams } from "react-router";
+import { useSearchParams, useNavigate } from "react-router";
 import ChattyLogo from "../components/Others/ChattyLogo";
 
 import { getDefaultConversation } from "../utils/conversationUtils";
@@ -24,6 +24,7 @@ import Conversation from "../components/Conversation/Conversation";
 import CloseChatButton from "../components/Conversation/CloseChatButton";
 import TourManager from "../components/SettingsPanel/TourManager";
 import AnnouncementBar from "../components/Header/AnnouncementBar";
+import { isFeatureEnabled } from "../config/deployment";
 import FeatureGuideCard from "../components/Others/FeatureGuideCard";
 import TutorialCatalog from "../components/Others/TutorialCatalog";
 import UseCaseCatalog from "../components/Others/UseCaseCatalog";
@@ -49,6 +50,7 @@ export default function MetaChatPage() {
   useSettingsDeepLink({ localState, userData, modelsData });
   const { startGuide, isActive } = useFeatureGuide();
   const [searchParams, setSearchParams] = useSearchParams();
+  const navigate = useNavigate();
 
   const [loaded, setLoaded] = useState(false);
   const [openCatalog, setOpenCatalog] = useState(null);
@@ -58,6 +60,16 @@ export default function MetaChatPage() {
   const catalogRef = useRef(null);
   const latestStateRef = useRef(localState);
   const loadedRef = useRef(false);
+
+  useEffect(() => {
+    const onStartCourse = (event) => {
+      const courseId = String(event.detail?.courseId || "").trim();
+      if (courseId) navigate(`/course/${courseId}`);
+    };
+    window.addEventListener("chatai:start-course", onStartCourse);
+    return () =>
+      window.removeEventListener("chatai:start-course", onStartCourse);
+  }, [navigate]);
 
   useEffect(() => {
     if (isActive) setOpenCatalog(null);
@@ -199,7 +211,7 @@ export default function MetaChatPage() {
       <div className="flex h-dvh min-h-0">
         <div className="flex min-h-0 min-w-0 flex-1 flex-col">
         <div className="min-w-0 overflow-x-clip">
-          <TourManager />
+          {isFeatureEnabled("tutorials") && <TourManager />}
           <AnnouncementBar />
           <Header
             className="md:hidden"
@@ -247,7 +259,6 @@ export default function MetaChatPage() {
                     <CloseChatButton
                       localState={localState}
                       setLocalState={setLocalState}
-                      inline
                     />
                   </div>
                 </div>
@@ -255,14 +266,16 @@ export default function MetaChatPage() {
                   {t("meta_chat.banner_description")}
                 </p>
                 <ul className="mt-1 list-disc space-y-1 pl-4 text-[11px] leading-relaxed text-base-content/70">
-                  <li>
-                    <span className="font-medium text-base-content/80">
-                      {t("meta_chat.purposes.tutor")}
-                    </span>
-                    {" — "}
-                    {t("meta_chat.purposes.tutor_example")}
-                    <FeatureGuideCard featureId="meta_chat_catalogs" compact />
-                  </li>
+                  {isFeatureEnabled("tutorials") && (
+                    <li>
+                      <span className="font-medium text-base-content/80">
+                        {t("meta_chat.purposes.tutor")}
+                      </span>
+                      {" — "}
+                      {t("meta_chat.purposes.tutor_example")}
+                      <FeatureGuideCard featureId="meta_chat_catalogs" compact />
+                    </li>
+                  )}
                   <li>
                     <span className="font-medium text-base-content/80">
                       {t("meta_chat.purposes.find")}
@@ -273,24 +286,27 @@ export default function MetaChatPage() {
                 </ul>
                 {/* The catalogs anchor their panel to this row, so the panel
                     stays inside the conversation when the buttons wrap or the
-                    second button sits far right on a phone. */}
-                <div
-                  ref={catalogRef}
-                  className="relative mt-2 flex flex-wrap items-center gap-2"
-                >
-                  <TutorialCatalog
-                    open={openCatalog === "tutorials"}
-                    onOpenChange={(next) =>
-                      setOpenCatalog(next ? "tutorials" : null)
-                    }
-                  />
-                  <UseCaseCatalog
-                    open={openCatalog === "useCases"}
-                    onOpenChange={(next) =>
-                      setOpenCatalog(next ? "useCases" : null)
-                    }
-                  />
-                </div>
+                    second button sits far right on a phone. A deployment with
+                    tours off renders no runtime, so the buttons would be dead. */}
+                {isFeatureEnabled("tutorials") && (
+                  <div
+                    ref={catalogRef}
+                    className="relative mt-2 flex flex-wrap items-center gap-2"
+                  >
+                    <TutorialCatalog
+                      open={openCatalog === "tutorials"}
+                      onOpenChange={(next) =>
+                        setOpenCatalog(next ? "tutorials" : null)
+                      }
+                    />
+                    <UseCaseCatalog
+                      open={openCatalog === "useCases"}
+                      onOpenChange={(next) =>
+                        setOpenCatalog(next ? "useCases" : null)
+                      }
+                    />
+                  </div>
+                )}
               </div>
             </div>
             <div className="min-h-0 flex-1">

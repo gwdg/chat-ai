@@ -23,6 +23,8 @@ import {
   listWorkspacesByIds,
 } from "../db/workspaceDb";
 import { DEVICE_PLANE_KINDS, getDeviceId } from "../workspace/deviceId";
+import { streamOf, toBytes } from "../workspace/bytes";
+import { appendToProvider, renameProviderEntry } from "../workspace/entries";
 import {
   baseName,
   isWithinPath,
@@ -58,6 +60,22 @@ export type WorkspaceToolContext = {
   workspaces: WorkspaceToolSummary[];
 };
 
+/**
+ * File access for the tools of `tools.ts` (documents, media). Those tools work on the chat's
+ * virtual filesystem, which only shows the workspace root and the folders that are mounted into
+ * it. A `source` names any source of an attached workspace - mounted or not - so a document in a
+ * saia-fs, Arcana or agent source can be converted or an image written into it, exactly like the
+ * `workspace_*` tools address one.
+ */
+export type WorkspaceFileAccess = {
+  /** False without a workspace link, so a `source` argument cannot be resolved. */
+  readonly enabled: boolean;
+  /** The attached workspaces and their sources, for an error message. */
+  describe(): string;
+  read(source: string, path: string): Promise<Uint8Array>;
+  write(source: string, path: string, data: Uint8Array | string): Promise<void>;
+};
+
 type FileTarget = {
   /** `null` means the workspace root, which overlays the mounted folders. */
   source: WorkspaceSourceRow | null;
@@ -67,44 +85,28 @@ type FileTarget = {
   mount?: WorkspaceMountRow;
 };
 
-const toBytes = async (stream: ReadableStream<Uint8Array>) => {
-  const reader = stream.getReader();
-  const chunks: Uint8Array[] = [];
-  let length = 0;
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    if (value) {
-      chunks.push(value);
-      length += value.length;
-    }
-  }
-  const bytes = new Uint8Array(length);
-  let offset = 0;
-  for (const chunk of chunks) {
-    bytes.set(chunk, offset);
-    offset += chunk.length;
-  }
-  return bytes;
-};
-
-const streamOf = (data: Uint8Array | string) => {
-  const bytes =
-    typeof data === "string" ? new TextEncoder().encode(data) : data;
-  return new ReadableStream<Uint8Array>({
-    start(controller) {
-      controller.enqueue(bytes);
-      controller.close();
-    },
-  });
-};
-
 const availableOnThisDevice = (source: WorkspaceSourceRow) =>
   !DEVICE_PLANE_KINDS.has(source.kind) ||
   !source.deviceId ||
   source.deviceId === getDeviceId();
 
 const agentLabel = (agent: any) => `${agent.name || agent.id} (${agent.id})`;
+
+/** The accessor a chat without a workspace link gets: a `source` argument cannot be resolved. */
+const noWorkspaceFiles: WorkspaceFileAccess = (() => {
+  const refuse = (reference: string): never => {
+    throw new Error(
+      `No workspace is attached to this chat, so the source "${reference}" cannot be used. Attach a workspace to reach files outside this chat's own storage.`,
+    );
+  };
+  return {
+    enabled: false,
+    describe: () =>
+      "none (this chat is not attached to a workspace)",
+    read: async (reference) => refuse(reference),
+    write: async (reference) => refuse(reference),
+  };
+})();
 
 async function loadWorkspaces(workspaceIds: string[]): Promise<WorkspaceBundle[]> {
   const [rows, sources, mounts, links] = await Promise.all([
@@ -132,13 +134,21 @@ export async function createWorkspaceTools(
   workspace: Vfs,
   primaryWorkspaceId?: string,
   { writable = true }: { writable?: boolean } = {},
-): Promise<{ tools: AgentTool<any>[]; context: WorkspaceToolContext }> {
+): Promise<{
+  tools: AgentTool<any>[];
+  context: WorkspaceToolContext;
+  files: WorkspaceFileAccess;
+}> {
   const workspaceIds = await getConversationWorkspaceIds(conversationId);
   const context: WorkspaceToolContext = { workspaceIds, workspaces: [] };
-  if (!workspaceIds.length) return { tools: [], context };
+  if (!workspaceIds.length) {
+    return { tools: [], context, files: noWorkspaceFiles };
+  }
 
   const bundles = await loadWorkspaces(workspaceIds);
-  if (!bundles.length) return { tools: [], context };
+  if (!bundles.length) {
+    return { tools: [], context, files: noWorkspaceFiles };
+  }
   const agents = getAgents();
   context.workspaces = bundles.map(({ workspace: row, sources, mounts, agentIds }) => ({
     id: row.id,
@@ -268,9 +278,11 @@ export async function createWorkspaceTools(
       if (source) {
         const mountPath = normalizePath(mount.path);
         const normalizedPath = normalizePath(pathValue || "/");
-        const relative = isWithinPath(normalizedPath, mountPath)
-          ? normalizedPath.slice(mountPath.length).replace(/^\/+/, "")
-          : String(pathValue || "").replace(/^\/+/, "");
+        const relative = (
+          isWithinPath(normalizedPath, mountPath)
+            ? normalizedPath.slice(mountPath.length)
+            : normalizedPath
+        ).replace(/^\/+/, "");
         return {
           source,
           path: relative
@@ -288,11 +300,22 @@ export async function createWorkspaceTools(
     if (!source) return null;
     const normalizedPath = normalizePath(pathValue || "/");
     // A path expressed in workspace terms can still be read through its mount.
-    const throughMount = bundle.mounts.find(
-      (item) =>
-        item.sourceId === source.id &&
-        isWithinPath(normalizedPath, normalizePath(item.path)),
-    );
+    let throughMount: WorkspaceMountRow | undefined;
+    for (const item of bundle.mounts) {
+      if (
+        item.sourceId !== source.id ||
+        !isWithinPath(normalizedPath, normalizePath(item.path))
+      ) {
+        continue;
+      }
+      if (
+        !throughMount ||
+        normalizePath(item.path).length >
+          normalizePath(throughMount.path).length
+      ) {
+        throughMount = item;
+      }
+    }
     if (throughMount) {
       const mountPath = normalizePath(throughMount.path);
       const relative = normalizedPath
@@ -439,6 +462,121 @@ export async function createWorkspaceTools(
       if (directory !== "/") await provider.mkdir(directory).catch(() => {});
       await provider.write(target.path, streamOf(data), { overwrite: true });
     });
+  };
+
+  const appendTarget = async (
+    bundle: WorkspaceBundle,
+    target: FileTarget,
+    data: Uint8Array | string,
+  ) => {
+    if (target.mount?.readOnly) throw new Error("That mount is read-only.");
+    if (target.source) {
+      if (target.source.readOnly || !target.source.capabilities?.write) {
+        throw new Error(`Source "${target.source.label}" is read-only.`);
+      }
+      await withProvider(target.source, (provider) =>
+        appendToProvider(provider, target.path, data),
+      );
+      return;
+    }
+    if (primaryWorkspaceId && bundle.workspace.id === primaryWorkspaceId) {
+      if (!workspace.appendFile) {
+        throw new Error("This chat's storage cannot append to a file.");
+      }
+      const directory = parentPath(target.path);
+      if (directory !== "/") await workspace.mkdir(directory).catch(() => {});
+      await workspace.appendFile(target.path, data);
+      return;
+    }
+    await withRoot(bundle, (provider) =>
+      appendToProvider(provider, target.path, data),
+    );
+  };
+
+  const renameTarget = async (
+    bundle: WorkspaceBundle,
+    target: FileTarget,
+    newName: string,
+  ) => {
+    if (target.mount?.readOnly) throw new Error("That mount is read-only.");
+    if (target.source) {
+      if (target.source.readOnly || !target.source.capabilities?.write) {
+        throw new Error(`Source "${target.source.label}" is read-only.`);
+      }
+      await withProvider(target.source, (provider) =>
+        renameProviderEntry(provider, target.path, newName),
+      );
+      return;
+    }
+    if (primaryWorkspaceId && bundle.workspace.id === primaryWorkspaceId) {
+      if (!workspace.rename) {
+        throw new Error("This chat's storage cannot rename an entry.");
+      }
+      await workspace.rename(target.path, newName);
+      return;
+    }
+    await withRoot(bundle, (provider) =>
+      renameProviderEntry(provider, target.path, newName),
+    );
+  };
+
+  /** A rename in place must never rename the folder a mount stands for. */
+  const assertNotMount = (target: FileTarget, pathValue: string) => {
+    const normalized = normalizePath(pathValue);
+    if (normalized === "/") {
+      throw new Error("The workspace root cannot be renamed.");
+    }
+    if (target.mount && normalized === normalizePath(target.mount.path)) {
+      throw new Error(`Cannot rename the mount point ${normalized}.`);
+    }
+  };
+
+  /** Every source of every attached workspace, as "label (id)". */
+  const allSources = () =>
+    bundles
+      .flatMap((bundle) =>
+        bundle.sources.map((source) => `${source.label} (${source.id})`),
+      )
+      .join(", ") || "none";
+
+  /**
+   * Resolve a `source` argument across the attached workspaces. The tools of `tools.ts` take one
+   * workspace-less `source`, so the first bundle that knows the id, label or mount path wins.
+   */
+  const externalTarget = (reference: string, pathValue: string) => {
+    const wanted = String(reference || "").trim();
+    if (!wanted) return null;
+    for (const bundle of bundles) {
+      const target = explicitTarget(bundle, wanted, pathValue);
+      if (target?.source) return { bundle, target };
+    }
+    return null;
+  };
+
+  const unknownSource = (reference: string) =>
+    new Error(
+      `Source "${reference}" not found. Available sources: ${allSources()}.`,
+    );
+
+  const fileAccess: WorkspaceFileAccess = {
+    enabled: bundles.length > 0,
+    describe: () =>
+      bundles
+        .map(
+          ({ workspace: row, sources }) =>
+            `${row.name}: ${sources.map((source) => `${source.label} (${source.id})`).join(", ") || "no sources"}`,
+        )
+        .join("; "),
+    read: async (reference, pathValue) => {
+      const found = externalTarget(reference, pathValue);
+      if (!found) throw unknownSource(reference);
+      return readTarget(found.bundle, found.target);
+    },
+    write: async (reference, pathValue, data) => {
+      const found = externalTarget(reference, pathValue);
+      if (!found) throw unknownSource(reference);
+      await writeTarget(found.bundle, found.target, data);
+    },
   };
 
   const listTool: AgentTool<any> = {
@@ -719,6 +857,80 @@ export async function createWorkspaceTools(
     },
   };
 
+  const appendTool: AgentTool<any> = {
+    name: "workspace_append_file",
+    label: "Append workspace file",
+    description:
+      "Append UTF-8 text to a file in a workspace attached to this chat, creating the file and its folders when needed. Pass `source` (id, label or mount path) for a source outside the workspace root; read-only sources and mounts reject the append.",
+    parameters: Type.Object({
+      workspace: Type.Optional(Type.String()),
+      source: Type.Optional(Type.String()),
+      path: Type.String({ description: "File path" }),
+      content: Type.String({ description: "Text to append" }),
+    }),
+    execute: async (_id, args) => {
+      const bundle = resolveWorkspace(args.workspace);
+      if (!bundle) {
+        return text(`Workspace not found. Attached workspaces: ${workspaceNames()}.`);
+      }
+      const pathValue = String(args.path || "").trim();
+      if (!pathValue) return text("A file path is required.");
+      try {
+        const target = resolveTarget(bundle, args.source, pathValue);
+        if (!target) return text(sourceNotFound(bundle, String(args.source)));
+        await appendTarget(bundle, target, String(args.content ?? ""));
+        return text(
+          `Appended to ${normalizePath(pathValue)} in ${bundle.workspace.name}.`,
+        );
+      } catch (error) {
+        return text(
+          `Could not append to workspace file: ${
+            error instanceof Error ? error.message : String(error)
+          }`,
+        );
+      }
+    },
+  };
+
+  const renameTool: AgentTool<any> = {
+    name: "workspace_rename",
+    label: "Rename workspace entry",
+    description:
+      "Rename a file or folder in place in a workspace attached to this chat. `new_name` is a plain name, not a path: this never moves an entry to another folder and never overwrites an existing entry. Pass `source` (id, label or mount path) for a source outside the workspace root; read-only sources and mounts reject the rename.",
+    parameters: Type.Object({
+      workspace: Type.Optional(Type.String()),
+      source: Type.Optional(Type.String()),
+      path: Type.String({ description: "Path of the file or folder" }),
+      new_name: Type.String({ description: "New name, without a slash" }),
+    }),
+    execute: async (_id, args) => {
+      const bundle = resolveWorkspace(args.workspace);
+      if (!bundle) {
+        return text(`Workspace not found. Attached workspaces: ${workspaceNames()}.`);
+      }
+      const pathValue = String(args.path || "").trim();
+      if (!pathValue) return text("A path is required.");
+      const newName = String(args.new_name || "").trim();
+      if (!newName) return text("A new name is required.");
+      try {
+        const target = resolveTarget(bundle, args.source, pathValue);
+        if (!target) return text(sourceNotFound(bundle, String(args.source)));
+        assertNotMount(target, pathValue);
+        await renameTarget(bundle, target, newName);
+        const targetPath = joinPath(parentPath(normalizePath(pathValue)), newName);
+        return text(
+          `Renamed ${normalizePath(pathValue)} to ${targetPath} in ${bundle.workspace.name}.`,
+        );
+      } catch (error) {
+        return text(
+          `Could not rename workspace entry: ${
+            error instanceof Error ? error.message : String(error)
+          }`,
+        );
+      }
+    },
+  };
+
   const fetchTool: AgentTool<any> = {
     name: "workspace_fetch_file",
     label: "Fetch workspace file",
@@ -772,9 +984,10 @@ export async function createWorkspaceTools(
       agentsTool,
       filesTool,
       readTool,
-      ...(writable ? [writeTool] : []),
+      ...(writable ? [writeTool, appendTool, renameTool] : []),
       fetchTool,
     ],
     context,
+    files: fileAccess,
   };
 }

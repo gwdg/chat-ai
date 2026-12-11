@@ -75,10 +75,153 @@ describe("AgentWorkspaceButton", () => {
       bridgeWritable: true,
     });
 
-    fireEvent.click(screen.getByLabelText("Local MCP tools"));
+    fireEvent.click(screen.getByLabelText("MCP tools"));
     expect(mocks.updateAgent).toHaveBeenCalledWith("agent-1", {
       bridgeMcp: true,
     });
+  });
+
+  it("offers the MCP injection without a workspace or bridge access", async () => {
+    // OpenCode dials these servers itself, so this option must not wait for a bridge.
+    mocks.links = [];
+    await openPanel({ bridgeEnabled: false, bridgeInjectExternal: false });
+
+    const inject = screen.getByLabelText("Inject external MCP tools");
+    expect(inject).toBeEnabled();
+    fireEvent.click(inject);
+    expect(mocks.updateAgent).toHaveBeenCalledWith("agent-1", {
+      bridgeInjectExternal: true,
+    });
+  });
+
+  it("shows how many servers OpenCode took and which stay on the bridge", async () => {
+    mocks.links = [{ workspaceId: "ws-1" }];
+    await openPanel(
+      { bridgeInjectExternal: true, bridgeMcp: true },
+      {
+        mcpInjection: {
+          status: "ready",
+          injected: [{ url: "http://search.test/mcp" }],
+          fallback: [
+            { name: "GWDG search", error: "ECONNREFUSED" },
+          ],
+          // The relay is the other half of the split: every configured server OpenCode did
+          // not take, including the ones whose injection failed.
+          relayed: [
+            { name: "GWDG search", url: "http://search.test/mcp" },
+            { name: "CRM", url: "http://crm.test/mcp" },
+          ],
+          error: "",
+        },
+      },
+    );
+
+    expect(
+      screen.getByText("Direct in OpenCode: 1 · via bridge: 2"),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/could not connect GWDG search/),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByText(/MCP tools switch above is off/),
+    ).not.toBeInTheDocument();
+  });
+
+  it("counts a wrapped server once and names its stdio proxy", async () => {
+    // A server with a stored token runs as a native stdio proxy, so it is not relayed too.
+    // Counting it in both columns would claim the same server twice.
+    mocks.links = [{ workspaceId: "ws-1" }];
+    await openPanel(
+      { bridgeInjectExternal: true, bridgeMcp: true },
+      {
+        mcpInjection: {
+          status: "ready",
+          injected: [{ url: "http://search.test/mcp" }],
+          fallback: [],
+          relayed: [
+            { name: "Authorized", url: "http://auth.test/mcp" },
+            { name: "Plain", url: "http://plain.test/mcp" },
+          ],
+          error: "",
+        },
+        wrappedMcp: [
+          {
+            name: "chatai-auth-authorized-ses_a",
+            server: {
+              id: "auth",
+              name: "Authorized",
+              url: "http://auth.test/mcp",
+            },
+          },
+        ],
+        wrappedMcpFailed: [
+          {
+            name: "chatai-auth-broken-ses_a",
+            server: { id: "broken", name: "Broken", url: "http://broken.test/mcp" },
+            error: "Could not connect",
+          },
+        ],
+      },
+    );
+
+    expect(
+      screen.getByText("Direct in OpenCode: 1 · via bridge: 1"),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/MCP servers with a stored token, as native stdio: 1/),
+    ).toBeInTheDocument();
+    // A proxy that could not start leaves its server on the relay, which must be visible.
+    expect(
+      screen.getByText(/The stdio proxy for Broken could not start/),
+    ).toBeInTheDocument();
+  });
+
+  it("says when the relay a server waits for is switched off", async () => {
+    // "via bridge: 0" with servers configured must not read as a broken bridge: the relay row
+    // is simply off, and that is what the note points at.
+    mocks.links = [{ workspaceId: "ws-1" }];
+    await openPanel(
+      { bridgeInjectExternal: true, bridgeMcp: false },
+      {
+        mcpInjection: {
+          status: "ready",
+          injected: [],
+          fallback: [],
+          relayed: [{ name: "CRM", url: "http://crm.test/mcp" }],
+          error: "",
+        },
+      },
+    );
+
+    expect(
+      screen.getByText("Direct in OpenCode: 0 · via bridge: 1"),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/so 1 server is not relayed in this session/),
+    ).toBeInTheDocument();
+  });
+
+  it("reports why the injection could not run without any workspace attached", async () => {
+    // The reported state is part of the option itself, so it must be visible while the bridge
+    // section only offers to attach a workspace.
+    mocks.links = [];
+    await openPanel(
+      { bridgeEnabled: false, bridgeInjectExternal: true },
+      {
+        mcpInjection: {
+          status: "error",
+          injected: [],
+          fallback: [],
+          error: "agent server unavailable",
+        },
+      },
+    );
+
+    expect(
+      screen.getByText(
+        /Could not add the MCP servers to OpenCode: agent server unavailable/,
+      ),
+    ).toBeInTheDocument();
   });
 
   it("explains what the write and MCP options allow", async () => {
@@ -92,16 +235,20 @@ describe("AgentWorkspaceButton", () => {
       screen.getByText(/create, change and delete files/),
     ).toBeInTheDocument();
 
-    fireEvent.mouseEnter(screen.getByText("Local MCP tools"));
-    expect(screen.getByText(/MCP servers of this browser/)).toBeInTheDocument();
+    fireEvent.mouseEnter(screen.getByText("MCP tools"));
+    expect(screen.getByText(/configured MCP servers through this browser/)).toBeInTheDocument();
   });
 
-  it("hides the access options while access is off", async () => {
+  it("keeps the bridge options disabled while access is off", async () => {
     mocks.links = [{ workspaceId: "ws-1" }];
     await openPanel({ bridgeEnabled: false });
 
     expect(screen.queryByLabelText("Allow writes")).not.toBeInTheDocument();
-    expect(screen.queryByLabelText("Local MCP tools")).not.toBeInTheDocument();
+    // The relay needs the bridge, so that row stays disabled; injection does not.
+    expect(screen.getByLabelText("MCP tools")).toBeDisabled();
+    expect(
+      screen.getByLabelText("Inject external MCP tools"),
+    ).toBeEnabled();
   });
 
   it("cannot switch access on while no workspace is attached", async () => {
@@ -122,7 +269,7 @@ describe("AgentWorkspaceButton", () => {
     await openPanel({ bridgeEnabled: true, bridgeWorkspaceId: "ws-2" });
 
     expect(screen.getByLabelText("Allow writes")).toBeDisabled();
-    expect(screen.getByLabelText("Local MCP tools")).toBeDisabled();
+    expect(screen.getByLabelText("MCP tools")).toBeDisabled();
   });
 
   it("switches access off when the last workspace is detached", async () => {

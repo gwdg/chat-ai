@@ -12,11 +12,28 @@ export default {
       "The browser storage is full or unavailable. Export a backup, free some space, and reload.",
     database_generic:
       "The local database could not be opened. Your data may still be present. Reload or close other Chat AI tabs.",
+    database_stalled:
+      "The local database is taking unusually long to open. Another Chat AI tab or window is most likely still using it — close every other Chat AI tab and window, then retry. If that does not help, reload the page.",
+    data_safe_title: "Your data is safe",
+    data_safe:
+      "Nothing has been deleted. Your chats, files and settings are still stored in this browser — only this page could not open them.",
+    save_data: "Save all my data",
+    save_data_hint:
+      "You can keep a copy of everything as a file: it downloads to your computer and can be imported again later.",
+    save_data_saving: "Preparing your file…",
+    save_data_done: "Your file has been downloaded.",
+    save_data_failed:
+      "The local database could not be read, so the file was not created. Close the other Chat AI tabs and windows and try again.",
+    retry: "Retry",
+    details: "Details",
+    support_before: "If this does not go away on its own, please contact",
+    support_after: ".",
     reload: "Reload",
   },
   // Common phrases
   common: {
     loading: "Loading...",
+    back: "Back",
     undo: "Undo",
     scroll: "Scroll to bottom",
     scroll_to_top: "Scroll to top",
@@ -72,7 +89,12 @@ export default {
   feedback:{
     thumbsup:"The response is good.",
     thumbsdown: "The response is not so good.",
-    send: "Send a detailed feedback describing your observation."
+    send: "Send a detailed feedback describing your observation.",
+    data_notice: "Your rating and this conversation are sent to the server for analysis.",
+    comment_placeholder: "Describe what was wrong or what helped…",
+    save_and_send: "Save and send",
+    send_failed: "The feedback could not be sent: {{error}}",
+    unknown_error: "unknown error"
   },
   // Sidebar
   sidebar: {
@@ -85,14 +107,21 @@ export default {
     rename_tooltip: "Rename: {{title}}",
     shortcut_new_conversation: "Ctrl + Shift + O",
     user_section: "User",
+    sync_now: "Sync now",
+    sync_running: "Syncing…",
+    sync_settings: "Open sync settings",
+    sync_done: "Sync complete: {{pulled}} pulled, {{pushed}} pushed.",
+    sync_failed: "Sync failed: {{error}}",
+    sync_auto_on: "Automatic synchronization on — pause it",
+    sync_auto_off: "Automatic synchronization off — resume it",
   },
   folders: {
     title: "Chats",
     all: "All chats",
     uncategorized: "Unsorted Chats",
-    by_date: "All chats by date",
-    by_created: "All chats by creation date",
-    by_size: "All chats by storage size",
+    by_date: "By date",
+    by_created: "By creation date",
+    by_size: "By storage size",
     sort_label: "Sort chats",
     sort_by_topic: "By topic",
     sort_by_date: "By date",
@@ -107,11 +136,14 @@ export default {
       lastMonth: "Last month",
       older: "Older",
     },
+    topics_label: "Topics",
     create_button: "New topic",
     expand_topic: "Expand topic",
     collapse_topic: "Collapse topic",
     expand_all_topics: "Expand all topics",
     collapse_all_topics: "Collapse all topics",
+    expand_all_chats: "Expand all chats",
+    collapse_all_chats: "Collapse all chats",
     empty_topic: "Drag a chat here.",
     search_label: "Search",
     search_action: "Search chats",
@@ -122,6 +154,14 @@ export default {
     edit_title: "Edit topic",
     delete_title: "Delete topic",
     topic_options: "Topic options",
+    unsorted_options: "Unsorted chats options",
+    remove_all_unsorted: "Remove all chats",
+    delete_unsorted_title: "Remove all unsorted chats",
+    delete_unsorted_description:
+      "Delete all {{count}} chats that are not in a topic? This cannot be undone.",
+    removed_unsorted_chats: "Removed {{count}} unsorted chats.",
+    remove_unsorted_error:
+      "Could not remove the unsorted chats: {{error}}",
     pinned: "Pinned",
     pin_action: "Pin chat",
     unpin_action: "Unpin chat",
@@ -150,6 +190,7 @@ export default {
     create_inline: "Create",
   },
   topic_view: {
+    kind: "Topic",
     chat_count_one: "{{count}} chat",
     chat_count_other: "{{count}} chats",
     empty_title: "No chats in this topic yet",
@@ -163,8 +204,8 @@ export default {
     loading: "Loading topic…",
   },
   sorter: {
-    button: "Sort & organize",
-    title: "Sort & organize chats",
+    button: "Smart Sort",
+    title: "Smart Sort",
     intro:
       "Review the suggestions below. Nothing is changed until you apply them.",
     ai_model_note:
@@ -226,10 +267,15 @@ export default {
     help_tooltip:
       "Open the Meta chat: ask about your chats, topics, settings, and memories, or get step-by-step guidance for Chat AI features. Proposed changes apply only after you confirm them.",
     last_checked: "Last checked: {{date}}",
-    changes_title: "What's new",
-    collapse_changes: "Collapse What's new",
-    expand_changes: "Expand What's new",
-    resize_changes: "Resize What's new",
+    changes_title: "What's New",
+    files_tab: "Workspace",
+    sessions_tab: "Sessions",
+    agents_tab: "Agents",
+    sessions_empty: "No chats in this workspace yet.",
+    collapse_changes: "Collapse right side panel",
+    expand_changes: "Expand right side panel",
+    open_right_panel: "Open right side panel",
+    resize_changes: "Resize right side panel",
     check_now: "Check now",
     changes_empty: "No check yet. Click “Check now” to inspect chats, agents, MCP servers, and recent agent files.",
     banner_description: "Metachat can help you in two ways:",
@@ -272,19 +318,21 @@ export default {
     create_chat_summary: "Create chat “{{title}}” with {{count}} initial messages",
     mcp_target_all: "all chats",
     mcp_target_global: "the MCP server list",
-    agent_prompt_summary: "Send a prompt to agent {{agent}}",
+    agent_prompt_summary:
+      "Send {{chars}} characters to agent {{agent}}: “{{preview}}”",
+    agent_prompt_text_label: "Prompt text",
+    agent_prompt_meta: "Agent {{agent}} · {{chars}} characters",
+    agent_prompt_notice:
+      "This text is sent verbatim to the agent, which can run commands on its machine.",
     agent_interrupt_summary: "Interrupt agent {{agent}}",
     agent_session_create_summary: "Create a new session on agent {{agent}}",
     agent_session_switch_summary: "Switch to session {{session}} on agent {{agent}}",
     agent_session_delete_summary: "Remove session {{session}} from agent {{agent}}",
     workspace_attach_summary: "Attach workspace {{workspace}} to {{target}}",
     workspace_detach_summary: "Detach workspace {{workspace}} from {{target}}",
-    mcp_add_local_summary: "Add local MCP server {{name}} to {{target}}",
-    mcp_add_remote_summary: "Add remote MCP server {{name}} to {{target}}",
-    mcp_remove_local_summary: "Remove local MCP server {{name}} from {{target}}",
-    mcp_remove_remote_summary: "Remove remote MCP server {{name}} from {{target}}",
-    mcp_update_local_summary: "Update local MCP server {{name}} in {{target}}",
-    mcp_update_remote_summary: "Update remote MCP server {{name}} in {{target}}",
+    mcp_add_summary: "Add MCP server {{name}} to {{target}}",
+    mcp_remove_summary: "Remove MCP server {{name}} from {{target}}",
+    mcp_update_summary: "Update MCP server {{name}} in {{target}}",
     add_memory_summary: "Add memory “{{text}}”",
     add_memory_group_summary: "Add memory “{{text}}” to group “{{group}}”",
     update_memory_summary: "Update memory “{{from}}” to “{{to}}”",
@@ -297,6 +345,7 @@ export default {
     setting_on: "on",
     setting_off: "off",
     setting_device_default: "device default",
+    setting_deployment_default: "deployment default",
     unsorted_topic: "Unsorted",
     error: "Could not answer. Please try again.",
     no_model: "No default model is configured.",
@@ -428,65 +477,147 @@ export default {
     denied: "The user denied running the MCP tool “{{tool}}” on {{server}}.",
   },
   feature_guide: {
+    common: {
+      start_chat:
+        "Start a new chat from the sidebar (or open a chat you already have), and work there.",
+    },
     workspace_overview: {
       title: "Workspaces",
-      step1: "Create a workspace or open an existing one from the sidebar; it already includes browser storage and an Arcana filesystem source.",
-      step2: "Pick a source on the left. Device sources carry a \"This device only\" badge.",
-      step3: "Browse the files here. Drag a file onto another source to copy it; hold Alt for a move.",
-      step4: "Attach an agent and pick the sessions that belong to this workspace; new sessions created here are attached automatically.",
+      step1:
+        "The right-hand panel belongs to the workspace: Files opens first and shows everything the workspace stores; What's new stays one click away in its tab strip.",
+      step2:
+        "Create or open a workspace from the sidebar. Its Sources rail is where a workspace gets its files, and Manage Workspace in its options menu reopens the same dialog later.",
+      step3:
+        "Browse the tree in the Files tab. The pill on each row says where that entry lives: browser, device, arcana, MCP, SAIA or agent.",
     },
     manage_chat_data: {
       title: "Manage the files of a chat",
-      step1: "Access storage is on by default and sits at the top of the Workspace menu. Switch it off to give the model no file tools at all; attachments are still included in the message where possible.",
-      step2: "Choose Manage data to see the files behind this switch. A chat attached to a workspace opens that workspace, where the file system is shown; a chat without a workspace browses the files kept in this browser for the chat.",
-      step3: "Upload, create, rename, download and delete the chat's files here.",
+      step1: "Open a chat that belongs to a workspace (attach it with the workspace button in the prompt box if it does not). Access storage is on by default and sits at the top of the Workspace menu. Switch it off to give the model no file tools at all; attachments are still included in the message where possible. A chat without a workspace has no such menu — attach it from the workspace first.",
+      step2: "Choose Manage Workspace to manage the files behind this switch. One attached workspace opens its editor — the same dialog as Create workspace, with its storage locations, its name, icon and colour, and Apply Changes. With several, the menu turns into the list of attached workspaces: pick one to open that workspace's editor, or use the back arrow to return to these settings.",
+    },
+    workspace_saia_fs: {
+      title: "Your SAIA-FS storage in a workspace",
+      step1: "Start a new workspace with Create workspace. Its Sources rail is where a workspace gets its files.",
+      step2: "SAIA-FS is your cloud HPC storage. It is listed only while this deployment's saia-fs service answers its health check; open it to pick a folder and add it to the workspace.",
+    },
+    workspace_edit_storage: {
+      title: "Manage a workspace",
+      step1: "Open the options menu of a workspace in the sidebar and choose Manage Workspace.",
+      step2:
+        "Manage Workspace is Create workspace for a workspace that already exists: rename it, change its icon and colour, and edit its storage in the same dialog. Pick a folder, mount a source, or add a local folder, a repository or an MCP server; storage changes are saved as you make them, and Apply Changes saves the name, icon and colour.",
     },
     workspace_clone: {
       title: "Import a Git repository",
-      step1: "Open Create workspace, choose Clone Git repository, select a local agent, and review the storage/manifest confirmation.",
+      step1: "Open Create workspace, pick Git repository on the left, choose the local agent that runs the clone, then press Create.",
+    },
+    workspace_git: {
+      title: "Version files with Git",
+      step1:
+        "Git lives in the file manager: open the Files tab of a workspace (or of a chat attached to one) and click the folder the repository should live in. Without a selection the Git button acts on the workspace root. The workspace's own storage, a folder from this device and the SAIA filesystem can hold a repository; read-only sources and mounts cannot.",
+      step2:
+        "Click Git in the file toolbar. It opens a dialog rather than a dropdown, so nothing is clipped by the file list.",
+      step3:
+        "The menu names the folder and reads its state: the current branch and the number of changed files. While the folder is not a repository yet it instead offers to initialise one or to clone a public repository into the empty folder. Refresh re-reads the state.",
+      step4:
+        "Changes stages, unstages and discards files and writes the commit. Branches creates a branch, switches to a local or remote branch, and deletes one that is not checked out.",
+      step5:
+        "Remote keeps the URL and the credentials and runs Fetch, Pull and Push; a token stays in memory for this browser session and is refused through the public CORS proxy. History lists the last 50 commits, newest first.",
+      step6: "Open Changes to write the commit.",
+      step7:
+        "Stage the file in the list, type the message and check the author name and email — they are remembered in this browser. Commit then writes it, and the dialog reloads its state after every action.",
     },
     workspace_upload: {
       title: "Upload files into a workspace",
-      step1: "Open a workspace and choose Upload file in the file browser; the browser asks for a file from this computer.",
-      step2: "The uploaded file appears in the folder you are viewing.",
+      step1: "Open a workspace, pick the Files tab on the right and choose Add file; the browser asks for a file from this computer.",
+      step2: "The uploaded file appears in the folder you are viewing. You can also drag files from your computer onto a folder row or onto the list to upload them there.",
+    },
+    workspace_edit_file: {
+      title: "Edit a file in a workspace",
+      step1:
+        "The Files tab beside a chat lists everything a workspace stores. Files and folders in the workspace's own storage, a folder from this device, an Arcana and the SAIA filesystem all appear in the same tree.",
+      step2:
+        "Click a text or code file. It opens in the Preview tab, which stays read-only: source code and plain text appear with syntax highlighting, while Markdown, HTML and CSV are rendered.",
+      step3:
+        "Press Edit beside Preview to unlock typing. Preview and Edit share one editor, so the cursor position survives the switch. A read-only source shows a Read-only badge instead and offers no Edit toggle.",
+      step4:
+        "As soon as the text differs from the stored file, the dot beside the name and Revert appear. Revert throws the draft away and reloads the stored bytes; an unsaved draft survives switching to another file until the tab or the page is reloaded.",
+      step5:
+        "Save writes through the folder's own storage, and Ctrl/Cmd+S does the same. A failed write stays visible above the editor instead of losing the change.",
+    },
+    workspace_typst_preview: {
+      title: "Render a Typst file",
+      step1:
+        "Open the Files tab of a workspace that stores a Typst file (.typ or .typst) in its own storage, on this device or on the SAIA filesystem.",
+      step2:
+        "Click the Typst file. It opens in the Preview tab as source, and a Typst file additionally offers Render Typst beside the mode toggle.",
+      step3:
+        "Press Render Typst. The compiled document opens in a pane of its own beside the source — tree, source and document side by side — and follows the text as it changes, also while you edit. Show source swaps back to the code alone.",
+      step4:
+        "The document is compiled in the browser, so nothing is uploaded. Files it includes, imports or reads resolve relative to the open file, and a missing one is reported under the document instead of failing silently.",
+      step5:
+        "Zoom the document with −, the percentage and +; the percentage resets to 100 % and one step is 25 %. The same controls zoom a PDF preview. The content grows instead of being scaled, so the pane scrolls rather than clipping it.",
     },
     workspace_multiselect: {
-      title: "Select several files at once",
-      step1: "A checkbox appears next to each file and folder you can change. Tick the ones you want to act on.",
-      step2: "Select all in the toolbar ticks every entry in the current folder; move or delete the selection from the bar above the list.",
+      title: "Select several files in a workspace",
+      step1: "The Files tab on the right lists everything the workspace stores, each row with its origin pill.",
+      step2: "Click a row, then Shift-click another to select the range; Ctrl/Cmd-click toggles single rows.",
+      step3:
+        "With the selection made, the toolbar above the list offers Rename, Download and Delete — and Detach for a mounted folder. Delete asks to confirm first.",
+    },
+    workspace_saia_rag: {
+      title: "Use your SAIA RAG collections",
+      step1:
+        "Your document collections live in the SAIA RAG drive of the Sources rail.",
+      step2:
+        "A collection appears as a folder; open one to browse its files and add it to the workspace.",
+      step3:
+        "Create a collection here. Its owner can appoint editors and share it with people and groups.",
     },
     arcana_filesystem: {
       title: "Use an Arcana filesystem",
-      step1: "Every workspace already includes an Arcana filesystem source.",
+      step1: "Every workspace already includes an Arcana filesystem source, listed in the Files tab.",
       step2: "Each Arcana appears as a folder; open one to browse its files.",
     },
     attach_from_workspace: {
       title: "Attach files from a workspace",
-      step1: "Attach this chat to a workspace with the workspace button in the prompt box.",
-      step2: "Open Attach from workspace and pick a file from the workspace tree.",
+      step1: "Open a chat and attach it to a workspace with the workspace button in the prompt box.",
+      step2:
+        "Click the attach button and choose From workspace, then pick a file from the workspace tree.",
       step3: "Send the message with the attached file.",
     },
     agent_recovery: {
       title: "Recover an agent session",
-      step1: "Open the agent's tools from the composer. If the agent server is unreachable, exports use the local cache instead.",
+      step1: "Open an agent from the sidebar first, then open its tools from the composer. If the agent server is unreachable, exports use the local cache instead.",
       step2: "Open the Recovery tab to see how much history is cached for this session.",
       step3: "Restore into new session writes the cached transcript into the instructions of a new session. Review the size and confirm first.",
     },
     remote_agents: {
       title: "Spawn a remote agent",
-      step1: "Use the + button in the Agents section to add an agent. Pick the GWDG HPC agentic service and its HPC project, or connect an OpenCode server.",
+      step1: "Turn on Advanced mode in Settings → Advanced if you do not see the Agents section. Use the + button there to add an agent: pick the GWDG HPC agentic service and its HPC project, or connect an OpenCode server.",
       step2: "Agents appear in the list; click one to open its chat on the right.",
-      step3: "Expand an agent with the chevron to see each workspace with the sessions attached there, plus sessions that are not in a workspace. Click a session to switch, use + to create one, or open the ... menu to rename, detach or close it.",
+      step3:
+        "Expand an agent with the chevron to see each workspace with the sessions attached there, plus “Unassigned sessions”. Click a session to switch, use + to create one, or open the ... menu to rename it, move it to a workspace, or close it.",
     },
     close_group_sessions: {
       title: "Close all sessions of a group",
-      step1: "Expand an agent to see its sessions grouped by workspace and under “Not in a workspace”.",
+      step1:
+        "Advanced mode shows the Agents section; expand an agent there to see its sessions grouped by workspace and under “Unassigned sessions”.",
       step2: "The trash icon in the group header closes every session of that group. Running turns are interrupted first, and you must confirm the action in a dialog before any session is removed.",
+    },
+    session_workspaces: {
+      title: "Move a session between workspaces",
+      step1:
+        "Advanced mode shows the Agents section; expand an agent there to see its sessions grouped by the workspaces the agent is attached to.",
+      step2:
+        "Drag a session row onto another workspace group to move it there. The session is detached from its old workspace and attached to the new one, and both groups update right away.",
+      step3:
+        "A workspace can also attach a session itself: open its “…” menu and choose Attach agent session, then pick a session. The list groups the unattached sessions by agent.",
     },
     agent_workspace_access: {
       title: "Give an agent access to workspace files",
-      step1: "Open an agent. The left panel is its file browser.",
+      step1: "Open an agent from the sidebar (turn on Advanced mode first if the Agents section is hidden). The left panel is its file browser.",
       step2: "Open the workspace button next to the prompt box and turn Agent workspace access on to provide the reverse proxy for this agent. Attach a workspace, choose which one the bridge uses, allow writes if the agent may change files, and keep this tab open while the agent works.",
+      step3: "The same panel holds the MCP options. MCP tools lets the agent call your configured MCP servers through this tab; Inject external MCP tools also registers the servers OpenCode reaches itself, so those keep working without the tab while the rest stay on the bridge. Both routes belong to the session that is open: another session of the same agent, and every session of another agent, cannot use them.",
     },
     catalog: {
       open: "Browse tutorials",
@@ -530,9 +661,9 @@ export default {
     close: "Close",
     attach_media: {
       title: "Attach media to a chat",
-      step1: "Click the image button in the prompt box.",
+      step1: "Click the paperclip in the prompt box and choose an image, audio or video file.",
       step2:
-        "Choose an image, audio, or video file if the current model supports it. The file appears above the prompt.",
+        "The file appears above the prompt. Use it only if the selected model accepts that input type.",
       step3: "Add a message and click Send.",
     },
     upload_file: {
@@ -561,6 +692,13 @@ export default {
       step2:
         "Adjust the memory mode, temperature, top_p, reasoning effort, or system prompt for this chat.",
     },
+    data_classification: {
+      title: "Classify this chat's data",
+      step1:
+        "Use the control at the top of the chat: Confidential data keeps external models, web search and MCP off, while Public data allows them.",
+      step2:
+        "If the yellow warning is on in a confidential chat, click Set safe settings beside the control. Sending stays blocked until the chat is safe again.",
+    },
     voice_input: {
       title: "Record a voice message",
       step1:
@@ -579,27 +717,27 @@ export default {
       title: "Use Arcana for RAG",
       step1: "Open GWDG Tools from the prompt box.",
       step2: "Enable tools.",
-      step3: "Select Arcana.",
+      step3:
+        "Select Arcana Tools. The separate Arcana row is legacy: it sends one collection id with the request.",
       step4:
-        "Enter your Arcana ID. Use the help link to create a collection if you do not have one.",
+        "Add each collection the chat should read: the owner in the first field, the Arcana name in the second (e.g. alice and papers). What a collection is for is edited on its own page, and the agent lists the collections with list_arcanas to pick the matching one.",
+      step5:
+        "Ask your question and name a tag (e.g. “search only the files tagged finance”). The agent passes the tag to the service, so searches and file lists cover only the files carrying it. Leave tags out to use the whole collection.",
     },
     web_search: {
       title: "Use Web Search",
-      step1: "Open GWDG Tools from the prompt box.",
-      step2: "Enable tools.",
-      step3: "Select Web Search and accept the disclaimer when it appears.",
+      step1: "Open GWDG Tools in the prompt box.",
+      step2: "Switch on Web Search and accept the disclaimer when it appears.",
     },
     image_generation: {
       title: "Generate images",
-      step1: "Open GWDG Tools from the prompt box.",
-      step2: "Enable tools.",
-      step3: "Select Image Generation, then describe the image you want.",
+      step1: "Open GWDG Tools in the prompt box.",
+      step2: "Switch on Image Generation, then describe the image you want.",
     },
     image_modification: {
       title: "Modify images",
-      step1: "Open GWDG Tools from the prompt box.",
-      step2: "Enable tools.",
-      step3: "Select Image Modification, then attach or describe the image.",
+      step1: "Open GWDG Tools in the prompt box.",
+      step2: "Switch on Image Modification, then attach or describe the image.",
     },
     browser_storage: {
       title: "Enable browser storage",
@@ -609,21 +747,41 @@ export default {
     },
     image_analysis: {
       title: "Analyze images",
-      step1: "Open GWDG Tools from the prompt box.",
-      step2: "Select Analyze images so the assistant can analyze image files with SAIA's Gemma vision model.",
+      step1: "Open GWDG Tools in the prompt box.",
+      step2: "Switch on Analyze images so the assistant can analyze image files with SAIA's Gemma vision model.",
     },
     audio_generation: {
       title: "Generate audio",
-      step1: "Open GWDG Tools from the prompt box.",
-      step2: "Enable tools.",
-      step3: "Select Audio Generation, then describe the audio you want.",
+      step1: "Open GWDG Tools in the prompt box.",
+      step2: "Switch on Audio Generation, then describe the audio you want.",
     },
     arcana_tools: {
       title: "Use Arcana Tools",
-      step1: "Open GWDG Tools from the prompt box.",
-      step2: "Enable tools.",
+      step1: "Open GWDG Tools in the prompt box.",
+      step2:
+        "Switch on Arcana Tools so the assistant can inspect Arcana collections, manage their files and indexes, and handle sharing.",
+    },
+    arcana_manager: {
+      title: "Manage your Arcanas",
+      step1:
+        "The Arcanas section lists the document collections you own or that were shared with you. Files are stored on the server and indexed there. You can upload any file; PDFs, Word, PowerPoint, Excel, HTML, Markdown and images are converted through the docling service first, so they become searchable too. A format docling cannot read is marked failed on its row, with the reason.",
+      step2:
+        "Create a collection with the + button. You become its owner and can share it later.",
       step3:
-        "Select Arcana Tools so the assistant can inspect Arcana collections, manage their files and indexes, and handle sharing.",
+        "Click a collection to open its page: upload files, edit per-file tags, start indexing, search inside it and share it. The tag chips above the file list filter it; click one or several tags to show only the files carrying all of them, and the same filter narrows a search in the Search tab. The Arcana chat beside it can inspect the collection, answer questions from its files and — after asking you first — upload, write, delete, index and tag. That chat is not saved to your chat list.",
+      step4:
+        "Click a file to open it in the preview panel on the right: a PDF or image keeps its original bytes, and a text file opens as text. Next to its download button, Edit Markdown opens the indexed text in that panel. Saving keeps the uploaded file — a PDF or Word document is not replaced — and rebuilds its index entries, so search returns the new text instead of the old one.",
+    },
+    arcana_share: {
+      title: "Share an Arcana",
+      step1:
+        "Open an Arcana that you own. Collections shared with you show who shared them and your role under the name in the sidebar.",
+      step2:
+        "The Share tab lists everyone who can open this Arcana, with their role.",
+      step3:
+        "Owners add a person by username or e-mail address and choose Can edit or Read only. Only the owner can add or remove people.",
+      step4:
+        "Turn on Publicly readable so every signed-in SAIA user can read and search this Arcana. Only then does the chat link appear: it opens a new chat whose Arcana Tools already search and read this Arcana. GWDG Tools → Arcana Tools lists the collections that chat is wired to, so you can check or remove the connection there.",
     },
     diagram_renderers: {
       title: "Render diagrams from code blocks",
@@ -632,16 +790,26 @@ export default {
     },
     mcp_server: {
       title: "Connect an MCP server",
-      step1: "Add an MCP server in the sidebar's MCP Servers section.",
-      step2: "Enter the server URL or gateway id and test the connection.",
-      step3: "Open GWDG Tools, enable MCP Servers, and select the configured server.",
+      step1: "Add an MCP server in the sidebar's MCP Servers section (turn on Advanced mode first if it is hidden).",
+      catalog:
+        "The public catalog lists external servers for research, teaching and development with a short description and the account or key they need. Servers without an account are added with one click; for servers that need a key, use the entry, paste the key and save. OAuth servers open their sign-in page in a popup. These servers are operated by third parties, so only add ones you trust.",
+      oauth:
+        "For a server that uses OAuth, switch on OAuth sign-in here instead of pasting an Authorization header. Save adds the server and opens the server's login page in a popup; the tokens stay unencrypted in this browser and can be removed with Sign out.",
+      manual_tab:
+        "The manual tab is for your own server URL and for the local scan. The public tab stays the default view.",
+      scan: "Or let the app search for local servers: Scan probes every port above 5000 on this machine for a /mcp endpoint and adds what it finds.",
+      step2: "Enter the server URL and test the connection.",
+      details:
+        "Double-click a configured server, or open its options menu and choose Details, to see the name, version, protocol version, capabilities and tools it reports.",
+      step3: "Open GWDG Tools in the chat and switch on MCP Servers, then pick the configured server.",
+      policy:
+        "In Settings → Advanced, choose whether chat turns may call tools of your MCP servers: Ask (the default, confirm each call), Always, or Never. This only affects your MCP servers; Chat AI's own file, workspace and agent tools stay available.",
     },
     tools_overview: {
       title: "Use GWDG Tools",
-      step1: "Open GWDG Tools from the prompt box.",
-      step2: "Enable tools.",
-      step3:
-        "Choose a tool. Tools appear only for models that support them.",
+      step1: "Open GWDG Tools in the prompt box.",
+      step2:
+        "Every tool is a row with its own switch. Choose the one you need; the browser agent shows its Agentic mode switch above the list, a deployment without one shows a master switch there.",
     },
     search_chats: {
       title: "Search chats",
@@ -657,9 +825,18 @@ export default {
       step4:
         "Use the button next to Create topic to collapse or expand all topics at once.",
     },
+    attach_chat_to_workspace: {
+      title: "Attach a chat to a workspace",
+      step1:
+        "Drag a chat from the sidebar onto a workspace row to attach it.",
+      step2:
+        "The attached chat appears under the workspace. Its files are available there too.",
+      step3:
+        "Drag the chat out of the workspace onto a topic to detach it again.",
+    },
     sort_organize: {
-      title: "Sort & organize chats",
-      step1: "Click Sort & organize in the sidebar header.",
+      title: "Smart Sort",
+      step1: "Click Smart Sort in the sidebar header.",
       step2:
         "Review the suggested topics, titles, and deletions. Nothing changes until you apply them.",
       step3:
@@ -693,7 +870,7 @@ export default {
     },
     pin_agent: {
       title: "Pin an agent",
-      step1: "Open the options menu of an agent in the sidebar.",
+      step1: "Open the options menu of an agent in the sidebar (turn on Advanced mode first if the Agents section is hidden).",
       step2:
         "Choose Pin agent. It is added to the pinned section at the top, above the chats, and stays in the agent list.",
     },
@@ -721,6 +898,32 @@ export default {
       step3:
         "Click a persona to start a new chat with its title, model, and system prompt.",
     },
+    courses_sidebar: {
+      title: "Find your courses in the sidebar",
+      step1:
+        "The Courses section lists the courses you subscribed to. Click a course to open its page with the Learn and Review views.",
+      step2:
+        "Click + next to the section title to subscribe to another course from the persona library. The row menu also opens the course and ends the subscription.",
+    },
+    course_view: {
+      title: "Open a course",
+      step1:
+        "Click Chat with Persona in the sidebar to open the persona library.",
+      step2: "Choose the Courses folder on the left.",
+      step3:
+        "Click a course persona. The course page opens with the Learn and Review views.",
+      step4:
+        "Open the Course material tab to see the files of the Arcanas linked to the course, with their tags. Open a collection to read or download a file.",
+      step5:
+        "Open the Skill tree tab to see which skills build on each other. Select a skill to highlight its prerequisites and dependents.",
+    },
+    course_quiz_chat: {
+      title: "Practise inside the course chat",
+      step1:
+        "Open a course chat first (see the Open a course tutorial), then click Ask for a quiz question in its banner. The tutor answers with an interactive quiz question that you can answer right here.",
+      step2:
+        "Click Show a learning page in the banner. The tutor embeds one of the course's own learning pages in its reply, where you can read and interact with it without leaving the chat.",
+    },
     share_conversation: {
       title: "Share conversation settings",
       step1: "Open the conversation settings panel.",
@@ -739,8 +942,17 @@ export default {
     settings_overview: {
       title: "Change settings",
       step1: "Open your user settings from the profile or the sidebar.",
-      step2: "Choose the Chat tab. Memories and Data contain the other settings.",
-      step3: "Change a preference such as rendering or document conversion. Changes are saved automatically.",
+      step2: "Choose the Chat tab. Usage, Advanced, Memories and Data hold the other settings.",
+      step3: "Change a preference such as document conversion. Changes are saved automatically.",
+      step4: "Rendering engines and the reasoning indicator sit in the Advanced tab.",
+    },
+    institution: {
+      title: "See what your institution restricts",
+      step1: "Open your user settings from the profile or the sidebar.",
+      step2: "Choose the Profile tab.",
+      step3: "Open the Institution tab beside User.",
+      step4:
+        "The Institution section names who provides this installation and lists every limitation that applies here, such as a fixed model, disabled features and blocked external communication, with the contact and links.",
     },
     memories: {
       title: "Manage memories",
@@ -752,7 +964,14 @@ export default {
       title: "Open chat preferences",
       step1: "Open your user settings.",
       step2:
-        "Choose the Chat tab to change the default model, send key, summaries, timestamps, rendering, and document conversion.",
+        "Choose the Chat tab to change the default model, send key, summaries, timestamps and document conversion; rendering is in the Advanced tab.",
+    },
+    advanced_mode: {
+      title: "Show agents, MCP servers and Arcanas in the sidebar",
+      step1: "Open your user settings.",
+      step2: "Choose the Advanced tab.",
+      step3:
+        "Turn on Advanced mode to add the Agents, MCP Servers and Arcanas sections to the sidebar. With it off the sidebar shows only chats and topics.",
     },
     e2ee: {
       title: "Encrypt a model end to end",
@@ -777,7 +996,7 @@ export default {
     rendering: {
       title: "Configure rendering",
       step1: "Open your user settings.",
-      step2: "Choose the Chat tab.",
+      step2: "Choose the Advanced tab.",
       step3:
         "Enable Typst or LaTeX rendering. HTML rendering and external references are configured here too.",
     },
@@ -801,14 +1020,68 @@ export default {
       step3:
         "Export local data or clear chats, memories, settings, and attachments.",
     },
+    sync_setup: {
+      title: "Encrypted server synchronization",
+      step1: "Open your user settings.",
+      step2: "Choose the Data tab.",
+      subtab: "Open the Server synchronization section.",
+      step3:
+        "The encrypted server synchronization keeps settings, conversations, workspaces and agents in step across your devices. Everything is encrypted in this browser before it is uploaded, and the passphrase is never stored.",
+      step4:
+        "Switch the server synchronization on, then create it with a passphrase you can remember, or unlock the copy another device already created for this account. Once it is open, you can add a passkey on this device so a reload does not ask for the passphrase again.",
+    },
+    backup_create: {
+      title: "Create an encrypted backup",
+      step1: "Open your user settings.",
+      step2: "Choose the Data tab.",
+      subtab: "Open the Encrypted backup section.",
+      step3:
+        "Under Encrypted backup, one file carries all chats, topics, settings, workspaces and agents. It is encrypted in this browser and stamped with the date and time.",
+      step4:
+        "Create it with a passphrase you can remember. The same passphrase restores the file later; matching items are overwritten and nothing is deleted.",
+    },
+    backup_restore: {
+      title: "Restore an encrypted backup",
+      step1: "Open your user settings.",
+      step2: "Choose the Data tab.",
+      subtab: "Open the Encrypted backup section.",
+      step3:
+        "Choose the backup file and type the passphrase it was created with. Confirm that matching items may be overwritten, then restore: items with the same id are replaced, new ones are added, and nothing is deleted.",
+    },
+    language_picker: {
+      title: "Change the language",
+      step1:
+        "Open the language menu in the footer. English and German switch the interface immediately; Automatic follows your browser language again.",
+    },
+    pwa_install: {
+      title: "Install the app",
+      step1:
+        "Use the install button in the footer to open your browser's installation dialog. The app then starts in its own window, without the address bar.",
+    },
+    bug_report: {
+      title: "Report a problem",
+      step1:
+        "Open the bug report from the footer: choose a type, describe what happened and attach a screenshot if it helps.",
+    },
     dark_mode: {
       title: "Switch theme",
       step1: "Use the theme toggle in the footer to switch between light and dark mode.",
     },
+    brand_consent: {
+      title: "Review your consents",
+      step1: "Open your user settings.",
+      step2: "Choose the Privacy tab, then its consents section.",
+      step3:
+        "Change the voluntary consents here; the terms of use and privacy links sit below the switches.",
+    },
     feedback: {
       title: "Send feedback",
       step1:
-        "Use the feedback buttons under an assistant message when the feedback module is enabled.",
+        "Use the feedback buttons under an assistant message to rate an answer. A changed conversation is also sent to the feedback service for analysis while chat transcripts are on; a deployment that asks for chat-content consent collects it in Privacy → Consents first.",
+      step2:
+        "Under Profile → Feedback you can switch answer ratings and chat transcripts on or off. Transcripts are sent as only the new messages, which the feedback service appends to the chat it already holds; switched off, a rating carries no chat text, only the thumbs value and your comment.",
+      step3:
+        "The same section lists everything this account sent, and deletes it again.",
     },
     speech_output: {
       title: "Read answers aloud",
@@ -874,7 +1147,7 @@ export default {
     },
     meta_chat_mcp: {
       title: "Manage MCP servers from the Meta chat",
-      step1: "Open the MCP Servers section in the sidebar or add a server there.",
+      step1: "Open the MCP Servers section in the sidebar (turn on Advanced mode first if it is hidden) or add a server there.",
       step2: "Return to the Meta chat from the AI icon.",
       step3: "Ask it to test servers, list their tools, or add/update/remove one. Sidebar changes require Accept.",
     },
@@ -925,10 +1198,12 @@ export default {
       title: "Answer questions from your own documents",
       description: "Use Arcana (RAG) to answer from a document collection you control.",
       step1: "Open GWDG Tools from the prompt box.",
-      step2: "Enable tools and select Arcana.",
-      step3: "Enter your Arcana ID.",
+      step2: "Enable tools and select Arcana Tools.",
+      step3: "Add a collection: the owner in the first field, its Arcana name in the second.",
       step4: "Ask: “What does our internal policy say about this?”",
       step5: "Ask: “Which document supports this answer?”",
+      step6:
+        "Narrow it down with a tag: “Search only the files tagged finance and tell me the budget.” The agent passes the tag to the service instead of searching the whole collection.",
     },
     organize_topics: {
       title: "Organize chats by project",
@@ -990,6 +1265,16 @@ export default {
       step1: "Click the speaker icon under an assistant message.",
       step2: "Use the stop button to end playback at any time.",
     },
+    backup_migration: {
+      title: "Move your chats to a new device",
+      description:
+        "Carry chats, topics, settings, workspaces and agents to another browser with one encrypted backup file.",
+      step1:
+        "Create the backup under Encrypted backup, with a passphrase you can remember.",
+      step2: "Copy the downloaded file to the other device or browser.",
+      step3:
+        "Restore it there with the same passphrase. Matching items are overwritten, new ones are added, and nothing is deleted.",
+    },
   },
   // Chat settings
   settings: {
@@ -1024,6 +1309,11 @@ export default {
     },
     tools_enabled: "Tools are enabled",
     tools_disabled: "Tools are disabled",
+    label_agentic_mode: "Agentic mode",
+    agentic_mode_on: "Agentic mode is on",
+    agentic_mode_off: "Agentic mode is off",
+    agentic_mode_hint:
+      "Runs the pi agent. When off, the same tools run through the plain chat path.",
     web_search_enabled: "Web search is enabled",
     web_search_disabled: "Web search is disabled",
     close_panel: "Close Settings",
@@ -1099,6 +1389,8 @@ export default {
     tools_title: "GWDG Tools",
     tools_enable_all: "Enable all",
     tools_disable_all: "Disable all",
+    tools_enable_to_configure: "Turn this tool on to configure it.",
+    tool_details: "{{name}} settings",
     chat_settings: "Chat settings",
     label_web_search: "Web Search",
     label_image_generation: "Image Generation",
@@ -1107,6 +1399,9 @@ export default {
     label_audio_generation: "Audio Generation",
     label_arcana_tools: "Arcana Tools",
     label_arcana: "Arcana",
+    arcana_legacy_badge: "Legacy",
+    arcana_legacy_notice:
+      "Legacy: this row sends a single collection id with the request and lets the server run the retrieval. The chat's collections and the tools that read them now live under Arcana Tools.",
     label_mcp_server: "MCP Server",
     label_write_access: "Allow write",
     label_browser_storage: "Browser storage",
@@ -1120,7 +1415,16 @@ export default {
     model_no_tools_warning:
       "This model does not support tools. The chat runs without file access, web search, or MCP tools.",
     placeholder_arcana_id: "Arcana id",
-    placeholder_mcp_id: "Server id",
+    arcana_in_use: "Arcanas this chat uses",
+    arcana_in_use_tool: "Arcana tool",
+    arcana_in_use_readonly: "Read-only tools",
+    arcana_in_use_remove: "Remove {{name}}",
+    arcana_add_title: "Add an Arcana",
+    arcana_add_owner_placeholder: "owner, e.g. alice",
+    arcana_add_name_placeholder: "arcana, e.g. papers",
+    arcana_add_button: "Add",
+    arcana_invalid_ref: "Enter the owner and the Arcana name, e.g. alice and papers.",
+    arcana_already_added: "This Arcana is already in the chat.",
     placeholder_mcp_url: "http://localhost:3000/mcp",
     placeholder_mcp_auth: "Authorization header (optional)",
     mcp_add: "Add MCP server",
@@ -1130,7 +1434,6 @@ export default {
     mcp_test_failed: "MCP test failed: {{error}}",
     mcp_test_invalid_url: "Enter a valid MCP server URL first.",
     mcp_toggle: "Use this server",
-    mcp_gateway_first: "Without agent mode only the first server is used, as a gateway server id.",
   },
 
   // Conversation
@@ -1144,6 +1447,29 @@ export default {
     codemode_running: "Running code…",
     codemode_output: "Code output",
     close_chat: "Close chat",
+    data_classification: {
+      title: "Data classification",
+      confidential: "Confidential data",
+      public: "Public data",
+      confidential_hint:
+        "All options that could send data to external services are disabled.",
+      public_hint: "External model and tools may be used.",
+      fix: "Set safe settings",
+      fix_hint:
+        "Turn off external model, web search and MCP so this chat can be sent.",
+      model_locked:
+        "Confidential data: only non-external models are offered.",
+      confidential_switch_warning:
+        "This cannot be undone for this chat.",
+      public_locked:
+        "Once a chat is confidential it stays confidential, so earlier messages are never sent outside the boundary again.",
+      locked: "This deployment fixes the data classification.",
+      send_blocked:
+        "Confidential data: turn off external options before sending.",
+      send_blocked_short: "Not allowed with confidential data",
+      no_safe_model:
+        "No non-external model is available on this deployment.",
+    },
     speech_mode_title: "Voice conversation",
     speech_mode_button: "Start voice conversation",
     speech_mode_close: "Close voice conversation",
@@ -1171,6 +1497,8 @@ export default {
     prompt: {
       placeholder: "Ask me",
       attach: "Attach File",
+      attach_device: "From device",
+      attach_workspace: "From workspace",
       attach_media: "Attach Media",
       attachments: "Attachments",
       clear_attachments: "Clear all",
@@ -1234,10 +1562,12 @@ export default {
   },
   // Footer
   footer: {
+    sitemap: "Sitemap",
+    help: "Help",
     imprint: "Imprint",
     terms: "Terms of Use",
     docs: "Docs",
-    privacy: "Privacy",
+    privacy: "Data Privacy",
     faq: "FAQ",
     contact: "Contact Us",
     about: "About",
@@ -1251,14 +1581,29 @@ export default {
       navigation_label: "Profile settings sections",
       profile: {
         label: "Profile",
-        title: "Profile and usage",
-        description: "Review your account details and usage information.",
+        title: "Profile",
+        description: "Review your account details.",
+      },
+      usage: {
+        label: "Usage",
+      },
+      advanced: {
+        label: "Advanced",
+        title: "Advanced settings",
+        description:
+          "Rendering engines, the reasoning indicator and the advanced sidebar sections.",
       },
       chat: {
         label: "Chat",
         title: "Chat preferences",
         description:
           "Choose defaults that apply to every conversation on this device.",
+      },
+      privacy: {
+        label: "Privacy",
+        title: "Privacy",
+        description:
+          "Control the data-protection options for your chats and review the voluntary consents of this service.",
       },
       memories: {
         label: "Memories",
@@ -1273,18 +1618,108 @@ export default {
       },
       data: {
         label: "Data",
-        title: "Data and privacy",
-        description: "Export or remove data stored in this browser.",
+        title: "Data",
+        description:
+          "Manage local data, download an encrypted backup, and keep your devices in step with encrypted server synchronization.",
+      },
+    },
+    profile: {
+      sections: {
+        label: "Profile sections",
+        user: "User",
+        institution: "Institution",
+        feedback: "Feedback",
+        consents: "Consents",
+      },
+      feedback: {
+        label: "Feedback sent from this account",
+        description:
+          "See the ratings, reports and conversations this account sent to the feedback service, and delete them.",
+        open: "View collected feedback",
+        modal_title: "Collected feedback",
+        modal_intro:
+          "Everything this account sent to the feedback service, newest first. Only your own submissions are listed.",
+        loading: "Loading feedback…",
+        load_failed: "The feedback could not be loaded.",
+        retry: "Try again",
+        empty: "This account has not sent any feedback yet.",
+        count: "{{count}} entries",
+        kind_report: "Report",
+        kind_rating: "Rating",
+        type_bug: "Bug",
+        type_feedback: "Feedback",
+        type_accessibility: "Accessibility",
+        type_other: "Other",
+        rating_up: "Thumbs up",
+        rating_down: "Thumbs down",
+        delete_all: "Delete all feedback",
+        delete_confirm:
+          "Delete all {{count}} entries? Ratings, reports and the conversations sent for analysis are removed permanently.",
+        delete_confirm_action: "Delete permanently",
+        deleting: "Deleting…",
+        deleted: "Deleted {{count}} entries.",
+        delete_failed: "The feedback could not be deleted: {{error}}",
       },
     },
     account: {
       username: "Username",
       email: "Email address",
+      institute: {
+        title: "Institution",
+        description:
+          "This Chat AI installation is provided by your institution, which may narrow the options available here.",
+        limitations: "Limitations for this institution",
+        links: "Links",
+        contact: "Contact",
+        model: "Model choice",
+        model_fixed: "Fixed to {{model}}",
+        model_allowed: "Limited to {{models}}",
+        modules_label: "Disabled modules",
+        features_label: "Disabled features",
+        external_label: "Blocked external communication",
+        locks_label: "Fixed settings",
+        ui_label: "Hidden controls",
+        modules: {
+          tools: "Tools",
+          feedback: "Feedback",
+          choices: "Follow-up suggestions",
+          agent: "Browser agent",
+          agents: "Agents",
+          arcanas: "Arcana Tools",
+          speech: "Speech output",
+          sync: "Server synchronization",
+        },
+        features: {
+          meta_chat: "Meta chat",
+          workspaces: "Workspaces",
+          mcp_servers: "MCP servers",
+          e2ee: "End-to-end encryption",
+          tutorials: "Tutorials",
+          import_git: "Cloning Git repositories",
+        },
+        external: {
+          web_search: "Web search",
+          external_models: "External models",
+          mcp: "MCP servers",
+          external_references: "External references in rendered content",
+        },
+        locks: {
+          model: "Model choice",
+          tools: "GWDG Tools",
+          chat_settings: "Chat settings",
+        },
+        ui: {
+          model_selector: "Model name",
+          external_warning: "Data-safety warning",
+        },
+      },
     },
     usage: {
       title: "Usage",
       description:
         "Monitor your monthly usage and organization budget usage.",
+      empty: "No usage limits are recorded for this account.",
+      expand: "Show details",
       monthly: "Monthly",
       total: "Total",
       personal: "Personal",
@@ -1311,7 +1746,9 @@ export default {
       },
     },
     monthly_usage: "Monthly Usage",
+    total_usage: "Total Usage",
     org_usage: "Organization Budget Usage",
+    org_total_usage: "Organization Total Usage",
     sidebar_usage: {
       label: "Show usage in sidebar",
       description: "Keep your current usage visible while chatting.",
@@ -1341,10 +1778,8 @@ export default {
         },
       },
       suggestions: {
-        section_label: "Suggestions",
         label: "Suggest follow-up prompts",
         description: "Show suggested ways to continue after each response.",
-        help_label: "Learn about follow-up prompts",
         title_once: {
           label: "Set title only on first prompt",
           description:
@@ -1352,17 +1787,62 @@ export default {
         },
       },
       summaries: {
-        section_label: "Conversation summaries",
         label: "Show summaries on hover",
         description:
           "Generate a short summary when you switch away from a chat, then show it when hovering over that chat in the sidebar.",
       },
+      sidebar: {
+        advanced: {
+          label: "Advanced mode",
+          description:
+            "Show Agents, MCP servers and Arcanas in the sidebar. When this is off, the sidebar shows only chats and topics.",
+        },
+      },
+      mcp_tools: {
+        label: "MCP tool calls in chats",
+        description:
+          "Choose whether the assistant may call tools of the MCP servers you added. The app's own file, workspace and agent tools are not affected.",
+        note: "This setting only covers your MCP servers; Chat AI's own read, write and workspace tools are always available.",
+        options: {
+          ask: {
+            label: "Ask",
+            description:
+              "Ask before each MCP tool call. You can allow a tool for the current chat.",
+          },
+          always: {
+            label: "Always",
+            description:
+              "Run MCP tools without asking. Only use this with servers you trust.",
+          },
+          never: {
+            label: "Never",
+            description:
+              "Do not offer tools of your MCP servers in chats. The app's own tools stay available.",
+          },
+        },
+      },
       messages: {
-        section_label: "Messages",
         timestamps: {
           label: "Show message timestamps",
           description:
             "Display the date and time each message was sent below the message.",
+        },
+      },
+      data_classification: {
+        label: "Show the data classification switch",
+        description:
+          "Show the confidential/public data switch at the top of every chat. The deployment or brand decides whether the switch exists and whether it can be changed. A chat that is already confidential always keeps its switch visible.",
+      },
+      feedback: {
+        label: "Send feedback to the operator",
+        description:
+          "Show thumbs up/down under each answer. Turning this off removes the rating buttons and stops chat transcripts as well. Confidential chats never send feedback.",
+        transcript: {
+          label: "Send chat transcripts",
+          description:
+            "Send the chat for analysis whenever it changes, as only the new messages, which the feedback service appends to the stored conversation. Turned off, ratings carry no chat text: only the thumbs value and your comment are sent.",
+          consent_required:
+            "Chat transcripts need the \"Contents of chats and documents\" consent. Grant it under Privacy → Consents first.",
         },
       },
       submission: {
@@ -1495,6 +1975,12 @@ export default {
       title: "Manage Data",
       description:
         "Export a copy of your local data or permanently remove chats, memories, settings, and attachments from this browser.",
+      sections: {
+        label: "Data sections",
+        manage: "Manage data",
+        backup: "Encrypted backup",
+        sync: "Server synchronization",
+      },
       export_success: "Local data exported successfully.",
       export_error: "Local data could not be exported.",
       storage_title: "Browser storage",
@@ -1506,6 +1992,162 @@ export default {
       storage_usage: "Using {{used}} of {{quota}}.",
       storage_request: "Request persistent storage",
       storage_requesting: "Requesting…",
+      storage_request_granted:
+        "Persistent storage was granted. The browser should keep your chats when storage is low.",
+      storage_request_denied:
+        "The browser did not make storage persistent. Chrome grants this only to installed apps or sites you use regularly; Firefox may ask for permission. See the browser console for details.",
+      storage_request_unsupported:
+        "This browser does not support requesting persistent storage.",
+      storage_request_failed: "Persistent storage request failed: {{error}}",
+      backup: {
+        title: "Encrypted backup",
+        description:
+          "Download one encrypted file of all chats, topics, settings, workspaces and agents, and restore it later with the same passphrase.",
+        notice:
+          "The backup is encrypted in this browser before it is downloaded. The passphrase is never stored and cannot be recovered; without it the file cannot be opened. Keep the file and the passphrase somewhere safe.",
+        create_title: "Create a backup",
+        create_description:
+          "The file is stamped with the current date and time. Files larger than 8 MB are left out and reported.",
+        passphrase: "Passphrase",
+        passphrase_confirm: "Repeat passphrase",
+        passphrase_hint: "At least {{count}} characters.",
+        create_button: "Create and download backup",
+        creating: "Creating backup…",
+        created: "Backup {{file}} downloaded ({{records}} items).",
+        missing_passphrase: "Enter a passphrase.",
+        mismatch: "The passphrases do not match.",
+        create_error: "The backup could not be created: {{error}}",
+        restore_title: "Restore a backup",
+        restore_description:
+          "Choose a backup file and enter its passphrase. The backup is merged into this browser: items with the same id are overwritten and nothing is deleted.",
+        choose_file: "Backup file",
+        choose_file_first: "Choose a backup file first.",
+        file_summary: "Backup from {{date}} · {{records}} items",
+        inspect_error: "This is not a readable Chat AI backup: {{error}}",
+        restore_passphrase: "Backup passphrase",
+        restore_confirm:
+          "I understand that matching chats, topics, workspaces, agents and settings are overwritten.",
+        confirm_required: "Confirm that the restore may overwrite matching items.",
+        restore_button: "Restore backup",
+        restoring: "Restoring…",
+        restored: "Backup restored: {{records}} items.",
+        restore_error: "The backup could not be restored: {{error}}",
+        unknown_namespaces: "Data from a newer version was skipped: {{namespaces}}.",
+      },
+      sync: {
+        title: "Encrypted server synchronization",
+        description:
+          "Keep conversations, settings, workspaces and agents in step across your devices by storing an encrypted copy on your SAIA filesystem.",
+        notice:
+          "Everything is encrypted in this browser before it is uploaded. The passphrase never leaves your device, the server cannot read the copy, and without the passphrase the data cannot be recovered. Use a passphrase you can remember and keep it safe.",
+        enable_label: "Store an encrypted copy on my SAIA filesystem",
+        enable_description:
+          "Off by default. Nothing is uploaded until you create or unlock the copy below.",
+        create_title: "Create the encrypted copy",
+        create_description:
+          "The passphrase protects the key that encrypts the archive. Losing it means losing access to the copy.",
+        unlock_title: "Unlock the existing copy",
+        unlock_description:
+          "Another device already created a copy for this account. Enter its passphrase to use it here.",
+        passphrase: "Passphrase",
+        passphrase_confirm: "Repeat passphrase",
+        passphrase_hint: "At least {{count}} characters.",
+        create_button: "Create encrypted copy",
+        unlock_button: "Unlock",
+        checking: "Checking the server…",
+        check_again: "Check again",
+        exists_hint:
+          "A copy already exists. Unlock it, or replace it with a new vault and re-upload everything.",
+        replace_warning:
+          "Replacing the vault makes every uploaded file unreadable. This device uploads its data again.",
+        replace_button: "Replace the vault",
+        unlocked_title: "Connected",
+        vault: "Vault",
+        device: "This device",
+        last_sync: "Last sync",
+        never: "Not synced yet",
+        conflicts: "Conflicts",
+        skipped: "Skipped files",
+        skipped_hint:
+          "Files larger than 8 MB are not uploaded. The chat or workspace keeps a placeholder.",
+        conflict_hint:
+          "Conflicts keep both versions. A conversation is copied with “ (conflict copy)” in its title.",
+        sync_now: "Sync now",
+        syncing: "Syncing…",
+        lock: "Lock vault",
+        auto_label: "Sync automatically",
+        auto_description:
+          "Runs every five minutes while this tab is open and the vault is unlocked.",
+        change_title: "Change the passphrase",
+        change_button: "Change passphrase",
+        changed: "The passphrase was changed. The archive was not re-encrypted.",
+        rotate_title: "Replace the vault",
+        rotate_description:
+          "Creates a new vault key and a new key derivation salt. Every uploaded file becomes unreadable, then this device uploads its data again. Use this to revoke a device that should no longer read the copy.",
+        rotate_button: "Replace vault and re-upload",
+        rotated: "The vault was replaced. Run a sync to upload this device again.",
+        cleanup: "Clean up remote files",
+        cleanup_description:
+          "Deletes record revisions and attachments that no device index references any more.",
+        cleanup_done: "Removed {{records}} revisions and {{assets}} attachments.",
+        disable_hint:
+          "Turning the server synchronization off stops syncing and locks the vault. The encrypted files stay on your filesystem until you clean them up or delete them there.",
+        passkey_title: "Passkey on this device",
+        passkey_description:
+          "Keep the vault unlocked across reloads without saving the passphrase. The passkey stores only a wrapped copy of the vault key; the key itself stays in your browser's memory.",
+        passkey_add: "Add a passkey",
+        passkey_default_label: "Sync vault",
+        passkey_label: "Passkey name",
+        passkey_label_placeholder: "e.g. Work laptop",
+        passkey_enrolled: "Enrolled: {{label}}",
+        passkey_forget: "Forget this passkey",
+        passkey_unlock: "Unlock with passkey",
+        passkey_unlock_hint:
+          "Your browser asks for the passkey (fingerprint, face or device PIN) and the vault opens without the passphrase.",
+        passkey_session_hint:
+          "This session unlocked with a passkey. After a reload it is requested again automatically; your browser may need a click first.",
+        passkey_click_hint:
+          "Browsers may require a click before showing the passkey prompt.",
+        passkey_added:
+          "The passkey was added. This device can unlock the vault after a reload.",
+        passkey_unlocked: "Unlocked with the passkey.",
+        passkey_forgotten:
+          "The passkey was forgotten. The passphrase still opens the vault.",
+        passkey_unsupported:
+          "This browser cannot use passkeys. The passphrase remains the only way to unlock the vault here.",
+        onboarding_title: "Keep your chats in step across devices",
+        onboarding_intro:
+          "Chat AI can keep an encrypted copy of your conversations, topics, settings, workspaces and agents in your SAIA filesystem. Your other devices read that copy, so a chat you start here continues there.",
+        onboarding_point_encrypted:
+          "Encrypted before upload: everything is encrypted in this browser, the passphrase never leaves your device, and the server cannot read the copy.",
+        onboarding_point_passphrase:
+          "One passphrase protects the key. Without it the copy cannot be recovered, so use a passphrase you can remember and keep safe (at least {{min}} characters).",
+        onboarding_point_passkey:
+          "Optional passkey: once the copy is open, a passkey on this device (fingerprint, face or device PIN) opens it again after a reload without asking for the passphrase. Only a wrapped copy of the vault key is stored in this browser.",
+        onboarding_point_nothing:
+          "Nothing is uploaded until you create the copy, and you can switch the synchronization off whenever you want.",
+        onboarding_where:
+          "The copy lives in your SAIA filesystem account folder. If another device already created one for this account, unlock that copy instead of creating a second one.",
+        onboarding_privacy:
+          "The passphrase and the vault key are never stored. The Meta chat cannot read them and cannot create or unlock the copy; that stays in Data settings.",
+        onboarding_setup: "Set up synchronization",
+        onboarding_existing_title:
+          "An encrypted synchronization already exists for this account",
+        onboarding_existing_intro:
+          "Another device already stores an encrypted copy of your conversations, topics, settings, workspaces and agents in your SAIA filesystem. Set that copy up on this device to read it — you need the passphrase it was created with.",
+        onboarding_existing_point_passphrase:
+          "Enter the passphrase that copy was created with on the other device. Without it the copy cannot be read here, and there is no recovery.",
+        onboarding_existing_point_nothing:
+          "Nothing is uploaded from this device until you unlock that copy, and you can switch the synchronization off whenever you want.",
+        onboarding_existing_setup: "Set it up on this device",
+        onboarding_later: "Not now",
+        onboarding_footer:
+          "You can find this later in User settings → Data → Server synchronization.",
+        missing_passphrase: "Enter the passphrase.",
+        mismatch: "The passphrases do not match.",
+        session_expired: "The vault was locked. Enter the passphrase again.",
+        error: "Sync failed: {{error}}",
+      },
     },
     clear_data_button: "Delete All Local Data",
     import_data_button: "Import Data",
@@ -1561,6 +2203,174 @@ export default {
     startChatWith: "Start a chat with {{title}}",
     startingChat: "Starting…",
     startError: "Could not load this persona. Please try again.",
+  },
+  course: {
+    title: "Course",
+    badge: "Course",
+    open_course: "Open course",
+    open_named: "Open the course {{title}}",
+    banner_label: "Course chat",
+    loading: "Loading course…",
+    load_error: "The course could not be loaded.",
+    load_error_detail: "Details:",
+    not_a_course: "This persona is not a course.",
+    retry: "Retry",
+    chat_error: "The course chat could not be started.",
+    start_chat: "Start course chat",
+    starting_chat: "Starting…",
+    mode_label: "View",
+    mode_learn: "Learn",
+    mode_review: "Review",
+    tabs_label: "Course sections",
+    tab_skills: "Skills",
+    tab_tree: "Skill tree",
+    tab_quiz: "Quiz",
+    tab_lernseiten: "Learning pages",
+    tab_material: "Course material",
+    tab_skills_review: "Skills (review)",
+    tab_quiz_review: "Quiz (review)",
+    stat_topics: "{{n}} topics",
+    stat_skills: "{{n}} skills",
+    stat_questions: "{{n}} questions",
+    stat_lernseiten: "{{n}} learning pages",
+    skills: {
+      search: "Search skills",
+      empty: "No skills found.",
+      questions: "{{n}} questions",
+      needs: "Needs: {{names}}",
+      lernseite: "Learning page",
+      open_lernseite: "Open learning page",
+      quiz: "Practise",
+      chat: "Ask",
+      chat_about: "Ask the course tutor about this skill",
+      chat_prompt:
+        "Explain the skill “{{name}}” from this course to me.\n\n{{description}}",
+    },
+    tree: {
+      topic_filter: "Topic",
+      all_topics: "All topics",
+      legend: "{{nodes}} skills · {{edges}} prerequisites",
+      hint: "Select a skill to see its prerequisites and the actions available for it.",
+      clear: "Clear selection",
+      empty: "This course has no skills to draw yet.",
+    },
+    quiz: {
+      empty: "There are no questions for this filter.",
+      filter_label: "Skill:",
+      all_skills: "All skills",
+      draft: "Draft",
+      progress: "Question {{current}} of {{total}}",
+      question_label: "Answer",
+      sample_answer: "Sample answer",
+      open_note:
+        "Open questions are not graded automatically. Compare your answer with the sample answer.",
+      correct: "Correct.",
+      incorrect: "Not correct yet.",
+      explanation: "Explanation",
+      check: "Check",
+      show_solution: "Show solution",
+      reset: "Reset",
+      previous: "Previous",
+      next: "Next",
+      type_single: "Single answer",
+      type_multiple: "Multiple answers",
+      type_open: "Open question",
+    },
+    material_chat: {
+      hint: "The tutor can show a quiz question, a learning page or a passage from the course material here in the chat.",
+    },
+    quiz_chat: {
+      button: "Ask for a quiz question",
+      prompt: "Please give me an example quiz question from this course to practise.",
+      block_error: "This quiz question could not be loaded.",
+      block_missing: "This question is no longer part of the course.",
+      block_loading: "Loading quiz question…",
+    },
+    page_chat: {
+      button: "Show a learning page",
+      prompt: "Please show me an example learning page from this course.",
+      block_loading: "Loading learning page…",
+      block_error: "This learning page could not be loaded.",
+      block_missing: "This learning page is no longer part of the course.",
+    },
+    lernseiten: {
+      title: "Learning pages",
+      description:
+        "Interactive explanations that build a skill step by step.",
+      empty: "This course has no learning pages yet.",
+      loading: "Loading learning page…",
+      load_error: "The learning page could not be loaded.",
+      belongs_to: "Belongs to: {{name}}",
+      unknown_skill: "No skill assigned",
+      close: "Close",
+      pick: "Pick a learning page above.",
+    },
+    progress: {
+      title: "Competences",
+      overall: "Overall level",
+      loading: "Loading levels…",
+      load_error: "The learning progress could not be loaded.",
+      retry: "Reload levels",
+      consent_required:
+        "Skill levels need your consent to “Contents of chats and documents”. You can grant it in Privacy → Consents; the course works without it.",
+    },
+    material: {
+      title: "Course material",
+      description:
+        "The files of the Arcanas linked to this course, with their tags. Open a collection to read or download a file.",
+      empty: "This course is not linked to any course-material Arcana.",
+      loading: "Loading course material…",
+      load_error: "The course material could not be loaded.",
+      not_available: "This Arcana is not available in the document service.",
+      no_files: "This Arcana has no files.",
+      no_tags: "No tags",
+      open_collection: "Open collection",
+      retry: "Reload",
+      preview: "Preview file",
+      preview_error: "The file could not be opened: {{reason}}",
+    },
+    review: {
+      description:
+        "The review view shows the solutions and the course coverage. It is meant for lecturers, not for practising.",
+      coverage: "Coverage",
+      skills_with_lernseite: "{{with}} of {{total}} skills have a learning page.",
+      questions_by_type:
+        "{{single}} single choice, {{multiple}} multiple choice, {{open}} open questions.",
+      drafts: "{{n}} questions are still marked as draft.",
+      no_explanations:
+        "No question has an explanation, so checking only shows correct/incorrect.",
+      missing: "This course has no review view yet.",
+      loading: "Loading review view…",
+      load_error: "The review view could not be loaded.",
+    },
+  },
+  courses: {
+    section_title: "Courses",
+    tooltip:
+      "Your subscribed courses. Open one to learn with its skills, quiz and learning pages. Use + to subscribe to another course.",
+    add: "Subscribe to a course",
+    add_empty: "Subscribe to your first course",
+    loading: "Loading courses…",
+    load_error: "Courses could not be loaded: {{error}}",
+    retry: "Retry",
+    options: "Course options",
+    open: "Open course",
+    collapse: "Collapse course",
+    expand: "Expand course",
+    unsubscribe: "Unsubscribe",
+    unsubscribe_warning:
+      "Unsubscribing from “{{title}}” deletes every course chat of this course. This cannot be undone.",
+    unsubscribe_confirm: "Unsubscribe and delete chats",
+    subscribe_title: "Subscribe to a course",
+    subscribe_hint:
+      "Choose a course from the persona library. It appears in the sidebar and opens on its own course page.",
+    search_placeholder: "Search courses",
+    subscribe: "Subscribe",
+    subscribed: "Subscribed",
+    no_results: "No course matches your search.",
+    none_available: "No courses are available right now.",
+    subscribed_to: "Subscribed to “{{title}}”.",
+    unsubscribed_from: "Unsubscribed from “{{title}}”.",
   },
   // Memory Modal
   memory: {
@@ -1649,6 +2459,9 @@ export default {
   },
   model_selector: {
     change_model: "Change model",
+    locked: "The model is set by your institution",
+    unavailable:
+      "The configured model is not available from this server. Please contact your administrator.",
     docs_hint_text: "Need help deciding which model fits best?",
     docs_hint_link: "Read the model overview.",
     scope_filter: "Filter models",
@@ -1658,7 +2471,7 @@ export default {
   },
   // Tour
   tour: {
-    welcome_message: "Welcome to Chat AI",
+    welcome_message: "Welcome to {{app}}",
     start_tour: "Start Tour",
     skip_tour: "Skip tour",
     description:
@@ -1666,13 +2479,17 @@ export default {
     prompt:
       "Simply enter your message here to start the conversation with Chat AI. You can attach files; the model will use it if it supports the file type.",
     model:
-      "Here you can select the model to chat with. Each model has its own characteristics, capabilities and limitations.",
+      "Pick the model to chat with here. Each model has its own strengths, speed and reasoning options.",
     sidebar:
-      "Create, remove, import, export, remove, search, and switch between conversations here. Organize your conversations with topics, and chat with pre-defined personas, if you like.",
+      "Create, search and organize your chats here — with topics, personas, and workspaces that group chats, agents and files in one place.",
+    sidebar_no_workspaces:
+      "Create, search and organize your chats here — with topics and pre-defined personas.",
+    chatty:
+      "Chatty, the Help/Meta Assistant, answers questions about Chat AI itself: features, settings and how-tos.",
     settings:
-      "Here you can adjust conversation-specific settings, including the system prompt, temperature, top_p, and GWDG tools such as Arcana, image generation, and web search. Tools may not work with all models.",
+      "Adjust conversation settings here: system prompt, temperature, top_p, reasoning level, and GWDG tools such as Arcana, image generation and web search.",
     profile:
-      "This button will open your user profile, where you can set your preferences, manage saved memories, and export or clear your data.",
+      "Open your profile to set preferences, manage saved memories, and export or delete your data.",
     interface:
       "In this corner you can switch the theme and language of Chat AI.",
     memory: {
@@ -1785,34 +2602,328 @@ export default {
     resize: "Resize preview",
     back_to_chat: "Back",
   },
+  arcanas: {
+    section_title: "Arcanas",
+    tooltip:
+      "Arcanas are your document collections in SAIA. Open one to upload files, edit per-file tags, start indexing and search its contents. Files are stored and indexed on the server, not in this chat.",
+    add: "New Arcana",
+    add_empty: "Create your first Arcana",
+    loading: "Loading Arcanas…",
+    unavailable: "Not connected to the Arcana service.",
+    retry: "Retry",
+    reload: "Reload",
+    options: "Arcana options",
+    open_files: "Files and search",
+    add_files: "Add files",
+    search: "Search",
+    delete: "Delete Arcana",
+    delete_confirm:
+      "Delete the Arcana “{{name}}” and every file in it? This cannot be undone.",
+    delete_confirm_yes: "Delete Arcana",
+    deleted: "Deleted Arcana “{{name}}”.",
+    shared_by: "shared by {{owner}} · {{role}}",
+    role_owner: "Owner",
+    role_editor: "Can edit",
+    role_reader: "Read only",
+    create_title: "New Arcana",
+    create_hint:
+      "An Arcana is a document collection in SAIA. You can add files and tags after creating it.",
+    name_label: "Name",
+    name_placeholder: "e.g. lecture-notes",
+    description_label: "Description for the agent",
+    description_hint:
+      "Stored with the collection. A chat's Arcana tools show it to the agent, so it can pick the right collection.",
+    description_placeholder:
+      "What is this collection for? e.g. Peer-reviewed papers on retrieval.",
+    description_empty:
+      "No description yet. The agent sees it when it chooses between collections.",
+    description_edit: "Edit description",
+    description_saved: "Description saved.",
+    create: "Create",
+    creating: "Creating…",
+    created: "Created Arcana “{{name}}”.",
+    tab_files: "Files",
+    tab_search: "Search",
+    refresh: "Refresh",
+    index: "Index files",
+    indexing: "Indexing…",
+    index_started:
+      "Indexing started. This dialog updates as files are processed.",
+    index_done: "Indexing finished.",
+    index_still_running:
+      "Still indexing. Large documents take longer; the file list keeps updating while this dialog is open.",
+    index_done_failed:
+      "Indexing finished, but {{count}} file(s) could not be indexed. The file's status shows the reason.",
+    index_done_failed_one: "“{{name}}” could not be indexed: {{reason}}",
+    upload: "Upload",
+    uploading: "Uploading {{sent}}/{{total}}",
+    uploading_progress: "Uploading {{sent}}/{{total}} · {{percent}} %",
+    uploading_name: "Uploading {{name}}",
+    upload_done: "Stored {{count}} file(s).",
+    read_only_hint:
+      "You have read-only access to this Arcana, so files cannot be changed.",
+    pending_hint:
+      "{{count}} stored file(s) are not indexed yet. Use “Index files” to convert and index them; PDFs, Office documents and images go through the docling service first.",
+    filter_by_tag: "Filter by this tag",
+    remove_filter_tag: "Remove this tag filter",
+    clear_filter: "Clear",
+    filter_active: "{{shown}} of {{total}} file(s) match the selected tags.",
+    loading_files: "Loading files…",
+    no_files: "No files yet. Upload a file to get started.",
+    no_tagged_files: "No file carries the selected tags.",
+    chunks: "{{count}} chunks",
+    edit_tags: "Edit tags",
+    download: "Download",
+    download_markdown: "Download indexed Markdown",
+    preview_file: "Preview {{name}}",
+    preview_failed: "“{{name}}” could not be opened: {{reason}}",
+    edit_markdown: "Edit Markdown",
+    markdown_close: "Close the editor",
+    markdown_editor_label: "Markdown of {{name}}",
+    markdown_loading: "Loading Markdown…",
+    markdown_save: "Save and reindex",
+    markdown_saved: "Saved {{name}} and reindexed it.",
+    markdown_index_failed:
+      "Saved {{name}}, but rebuilding its index failed: {{reason}}",
+    markdown_empty: "The Markdown is empty; nothing was saved.",
+    markdown_reindex_hint:
+      "Saving keeps the stored file, replaces the Markdown the index reads and rebuilds its entries, so search stops returning the old text.",
+    remove_file: "Remove file",
+    tags_placeholder: "tag-one, tag-two",
+    save_tags: "Save tags",
+    remove_confirm:
+      "Remove “{{name}}” from this Arcana? Its stored bytes and index entries are deleted.",
+    remove: "Remove",
+    file_removed: "Removed “{{name}}”.",
+    status_stored: "Not indexed",
+    status_indexed: "Indexed",
+    status_failed: "Failed",
+    index_current: "Index up to date",
+    index_pending: "Not indexed yet",
+    index_partial: "Partially indexed",
+    index_unknown: "Index status unknown",
+    search_placeholder: "Search this Arcana",
+    mode_previews: "Document previews",
+    mode_documents: "Document list",
+    mode_chunks: "Text chunks",
+    result_count: "{{count}} results",
+    no_results: "No matching documents.",
+    search_hint: "Type a query to search inside this Arcana.",
+    result: "Result",
+    tab_share: "Share",
+    share_public_title: "Publicly readable",
+    share_public_hint:
+      "Every signed-in SAIA user can read and search this Arcana. The chat link below needs this, because somebody outside the list has no other way in.",
+    share_public_unavailable:
+      "This Arcana service cannot make a collection public, so only the people listed below can open it.",
+    share_public_badge: "Publicly readable",
+    share_public_enabled: "“{{name}}” is now publicly readable.",
+    share_public_disabled: "“{{name}}” is no longer publicly readable.",
+    share_link_title: "Chat link",
+    share_link_hint:
+      "Anyone signed in can use this link to start a chat whose Arcana Tools search and read this Arcana.",
+    share_link_needs_public:
+      "Turn on “Publicly readable” to get a link that works for people who are not in the list below.",
+    share_link_needs_members:
+      "This Arcana service cannot make a collection public, so the link only works for the members listed below.",
+    share_link_copy: "Copy link",
+    share_link_copied: "Copied",
+    share_link_copy_failed: "Could not copy the link.",
+    share_link_open: "Open chat",
+    share_hint:
+      "Everyone in this list can open this Arcana with the role shown. Share it with a username or an e-mail address.",
+    share_owner_only:
+      "This Arcana is shared with you. Only its owner can change who has access.",
+    share_placeholder: "Username or e-mail",
+    share_role: "Role",
+    share_add: "Share",
+    share_loading: "Loading people…",
+    share_empty: "Only you can open this Arcana right now.",
+    share_added: "Shared with {{name}}.",
+    share_removed: "Removed {{name}}.",
+    share_remove: "Remove",
+    share_remove_confirm: "Remove {{name}} from this Arcana?",
+    share_group: "Group",
+    page_kind: "Arcana",
+    page_file_count: "{{count}} file(s)",
+    page_missing_title: "This Arcana is not available",
+    page_missing_body:
+      "It may have been deleted, or the list of your Arcanas could not be loaded.",
+    page_unavailable_body:
+      "The service did not answer. It may still be starting, or this deployment may not offer Arcanas yet — reload to ask again.",
+    page_back_to_chat: "Back to chat",
+    page_editor: "Files and settings",
+    page_editor_show: "Show files and settings",
+    page_editor_hide: "Hide files and settings",
+    page_editor_resize: "Resize the Arcana panel",
+  },
+  arcana_chat: {
+    subtitle:
+      "This chat reads the Arcana through SAIA and proposes changes for you to approve. It is not saved to your chat list.",
+    reset: "New chat",
+    prompt_placeholder: "Ask about this Arcana, upload a file or test a search…",
+    no_model: "No model is selected for this chat.",
+    no_tools:
+      "This chat needs a model that supports tools. Pick one in the chat settings.",
+    error: "The Arcana chat could not answer.",
+    done: "Done.",
+    action_title: "Proposed changes",
+    action_warning:
+      "Nothing has changed yet. The Arcana chat only proposes these edits; accepting them is what writes to the collection.",
+    action_upload: "Store “{{name}}” ({{size}}) in “{{collection}}”",
+    action_write: "Write “{{name}}” ({{size}}) into this Arcana",
+    action_delete:
+      "Delete “{{name}}” from this Arcana and remove its index entries",
+    action_index: "Index every stored file in “{{collection}}”",
+    action_tags: "Set the tags of “{{name}}” to: {{tags}}",
+    action_error: "The change could not be applied: {{reason}}",
+    action_partial: "{{applied}} of {{total}} changes were applied. {{reason}}",
+    sources: "Sources",
+    source_page: "Page {{page}}",
+    source_pages: "Pages {{from}}–{{to}}",
+    source_text: "Text file",
+    source_open: "Open the document at this page",
+    source_markdown_open: "Open the cited pages as Markdown",
+    source_failed: "The document could not be opened: {{reason}}",
+  },
   mcp: {
     section_title: "MCP Servers",
+    tab_public: "Public servers",
+    tab_manual: "Manual server",
+    catalog_remove: "Remove",
+    catalog_removed_toast: "{{name}} removed from the MCP servers.",
     add: "Add MCP server",
+    add_empty: "Add an MCP server",
     edit_title: "Edit MCP server",
     empty: "No MCP servers configured yet.",
     name_label: "Name",
     name_placeholder: "My file server",
-    kind_label: "Connection",
-    kind_local: "Local (streamable HTTP or SSE)",
-    kind_remote: "GWDG gateway",
-    kind_local_short: "Local",
-    kind_remote_short: "GWDG",
     url_label: "Server URL",
-    server_id_label: "Gateway server id",
     auth_label: "Authorization (optional)",
     test: "Test connection",
     remove: "Remove",
     options: "MCP server options",
-    tooltip: "MCP servers expose extra tools and files to the assistant through the Model Context Protocol. Local servers run on this device; GWDG servers are reached through the gateway.",
+    tooltip: "MCP servers expose extra tools and files to the assistant through the Model Context Protocol. This app connects to them directly from this device.",
     configured: "Configured MCP Servers",
+    policy_never_notice:
+      "MCP tool calls in chats are set to Never in Settings → Advanced, so these servers are not used in chats. Your selection is kept and applies again when you switch the setting. Chat AI's own file and workspace tools stay available.",
     invalid_url: "Invalid MCP server URL. Edit the server to fix it.",
     status_unchecked: "Not tested — click to test",
     status_checking: "Testing connection",
     status_ready: "Connected",
     status_error: "Not reachable — click to retry",
+    details: "Details",
+    details_title: "MCP server details",
+    details_name: "Configured as",
+    details_server_name: "Server name",
+    details_address: "Address",
+    details_version: "Version",
+    details_protocol: "Protocol version",
+    details_website: "Website",
+    details_description: "Description",
+    details_capabilities: "Capabilities",
+    details_tools: "Tools ({{count}})",
+    details_no_tools: "This server exposes no tools.",
+    details_instructions: "Instructions",
+    details_loading: "Reading what the server reports…",
+    details_failed: "Could not read the server details.",
+    details_retry: "Try again",
+    details_none: "Not provided",
     none_configured: "Add a server in the MCP Servers section first.",
-    group_local: "Enable local MCP tools",
-    group_remote: "Enable GWDG MCP tools",
+    catalog_title: "Public MCP servers",
+    catalog_warning:
+      "These servers are operated by third parties, not by GWDG. The model decides when to call them, so parts of your request and the tool arguments leave GWDG; treat their answers as untrusted. Add only servers you trust, and do not send confidential data. Keys and OAuth tokens are stored unencrypted in this browser.",
+    catalog_loading: "Loading the public catalog…",
+    catalog_error: "The public catalog could not be loaded.",
+    catalog_retry: "Try again",
+    catalog_search: "Search servers",
+    catalog_reload: "Reload catalog",
+    catalog_partial:
+      "Part of the catalog could not be loaded; the entries below are complete.",
+    catalog_empty: "No server matches this filter.",
+    catalog_no_servers:
+      "The public catalog is unavailable or empty. Check the connection and try again.",
+    catalog_source: "gwdg/chat-ai-personas",
+    catalog_source_hint:
+      "Know a good public server? Add it to the list:",
+    catalog_filter_all: "All",
+    catalog_filter_research: "Research",
+    catalog_filter_teaching: "Teaching",
+    catalog_filter_development: "Development",
+    catalog_show: "Show",
+    catalog_auth_filter_all: "All sign-in types",
+    catalog_auth_filter_none: "Ready to use",
+    catalog_auth_filter_api_key: "API key required",
+    catalog_auth_filter_token: "Token required",
+    catalog_auth_filter_oauth: "OAuth sign-in",
+    catalog_auth_none: "No account",
+    catalog_auth_none_hint: "works right away",
+    catalog_auth_api_key: "API key",
+    catalog_auth_api_key_hint: "key required",
+    catalog_auth_token: "Personal token",
+    catalog_auth_token_hint: "token required",
+    catalog_auth_oauth: "OAuth",
+    catalog_added: "Added",
+    catalog_add: "Add",
+    catalog_add_hint: "Add this server to the global list",
+    catalog_use: "Use",
+    catalog_use_hint: "Fill the form, then paste the key and save",
+    catalog_external: "External server",
+    catalog_external_hint: "Operated by a third party; data leaves GWDG.",
+    catalog_website: "Website",
+    catalog_get_key: "Get a key",
+    catalog_verified: "reachable {{date}}",
+    catalog_added_toast: "{{name}} added to the MCP servers.",
+    catalog_auth_oauth_hint: "sign-in in a popup",
+    catalog_oauth_providers: "Sign in with: {{providers}}",
+    catalog_signed_in: "Signed in",
+    catalog_sign_in: "Sign in",
+    catalog_add_oauth: "Add & sign in",
+    catalog_oauth_action_hint: "Opens the server's sign-in page in a popup",
+    catalog_key_hint: "Paste the key for {{name}} and save.",
+    oauth_toggle: "OAuth sign-in",
+    oauth_toggle_hint:
+      "Use the server's login page instead of an Authorization header. The tokens are kept unencrypted in this browser.",
+    oauth_state_connected: "Signed in",
+    oauth_state_signed_out: "Not signed in",
+    oauth_state_hint:
+      "Save adds the server and opens the sign-in popup. A cancelled sign-in leaves the server in the list so you can retry.",
+    oauth_sign_in: "Sign in",
+    oauth_sign_out: "Sign out",
+    oauth_signed_out: "Signed out of the MCP server.",
+    oauth_sign_in_first: "Sign in to this MCP server first.",
+    oauth_pending: "Waiting for the sign-in to finish…",
+    oauth_check_provider: "Check provider",
+    oauth_provider_label: "OAuth provider: {{provider}}",
+    oauth_provider_scopes: "Scopes: {{scopes}}",
+    oauth_provider_no_registration:
+      "This provider does not support self-registration. Use an API key or token instead.",
+    oauth_provider_not_found: "No OAuth provider found for this URL.",
+    oauth_provider_failed: "Could not read the OAuth provider: {{error}}",
+    oauth_connected: "Signed in to {{name}}.",
+    oauth_failed: "The sign-in failed.",
+    oauth_failed_reason: "The sign-in failed: {{error}}",
+    oauth_missing_code:
+      "The sign-in response did not contain an authorization code.",
+    oauth_missing_verifier:
+      "The sign-in request is no longer in this tab. Start the sign-in again.",
+    oauth_popup_blocked:
+      "The sign-in popup was blocked. Allow pop-ups for this site and try again.",
+    oauth_popup_title: "MCP sign-in",
+    oauth_popup_loading: "Opening the server's sign-in page…",
+    oauth_cancelled: "The sign-in window was closed.",
+    oauth_timeout: "The sign-in timed out. Try again.",
+    scan_title: "Scan for local MCP servers",
+    scan_hint:
+      "Checks every port above 5000 on this device for a /mcp endpoint and adds every server it finds. Only works when this app is opened in a browser on the same machine.",
+    scan_action: "Scan",
+    scan_cancel: "Stop",
+    scan_progress:
+      "{{scanned}} of {{total}} ports checked · {{found}} found",
+    scan_server_name: "Local MCP server (port {{port}})",
+    scan_done: "Added {{servers}} local MCP server(s).",
+    scan_empty: "No local MCP server found on ports above 5000.",
+    scan_failed: "Scan failed: {{error}}",
   },
   agents: {
     section_title: "Agents",
@@ -1820,9 +2931,11 @@ export default {
     new_session: "New session",
     no_sessions: "No sessions yet.",
     no_workspace_sessions: "No sessions attached to this workspace yet.",
-    unassigned_sessions: "Not in a workspace",
+    unassigned_sessions: "Unassigned sessions",
     no_unassigned_sessions: "Every session is attached to a workspace.",
+    sessions_in_workspace: "Sessions in {{workspace}}",
     detach_session: "Remove from workspace",
+    attach_to_workspace: "Attach to workspace",
     offline_cached:
       "The agent is not reachable. Showing the history cached at {{time}}.",
     offline_no_cache:
@@ -1877,6 +2990,12 @@ export default {
       off: "Agent bridge off",
       unavailable: "Agent bridge not available",
       unavailable_detail: "No bridge endpoint at {{url}} (HTTP {{status}}).",
+      disabled_by_server:
+        "An older back service refuses bridge sessions when it has no shared secret (HTTP 503). Update it, or set bridgeSharedSecret in back.json (or BRIDGE_SHARED_SECRET) and the same value as bridgeKey in front.json, then restart both services.",
+      key_rejected:
+        "The back service rejected the bridge key (HTTP 401). bridgeKey in front.json must match bridgeSharedSecret in back.json (or BRIDGE_SHARED_SECRET).",
+      unreachable:
+        "The browser could not reach the bridge at {{url}}. Check that the service is running and that the app origin is allowed: a front end on another port is a different origin, so name it in corsOrigins in back.json (or CORS_ORIGINS).",
       unavailable_hint:
         "This deployment does not provide the agent bridge. It is served by the Chat AI back service (/bridge/*) or by the SAIA agent service (/agents/<id>/bridge).",
       offline_hint:
@@ -1889,14 +3008,37 @@ export default {
       writable: "Allow writes",
       writable_hint:
         "Lets the agent create, change and delete files in the attached workspace. Without it the workspace stays read-only.",
-      mcp: "Local MCP tools",
+      mcp: "MCP tools",
       mcp_hint:
-        "Lets the agent call the MCP servers of this browser session. Their results and data leave the app through those servers.",
-      keep_open: "Keep this tab open. Workspace and MCP tools are available only while the browser is connected.",
-      tab_warning: "The agent bridge needs this tab to stay connected. Workspace and MCP tools may stop until you return.",
+        "Lets the agent call the configured MCP servers through this browser session; this needs agent workspace access. Their results and data leave the app through those servers.",
+      mcp_servers: "MCP servers",
+      inject: "Inject external MCP tools",
+      inject_hint:
+        "OpenCode connects to the MCP servers it can reach that need no password, so their tools work without this tab and without workspace access. The others stay on the local MCP relay.",
+      inject_running: "Adding MCP servers to OpenCode…",
+      inject_summary: "Direct in OpenCode: {{direct}} · via bridge: {{bridge}}",
+      inject_fallback:
+        "OpenCode could not connect {{servers}}, so they stay on the bridge relay",
+      inject_relay_off_one:
+        "The MCP tools switch above is off, so {{count}} server is not relayed in this session.",
+      inject_relay_off_other:
+        "The MCP tools switch above is off, so {{count}} servers are not relayed in this session.",
+      inject_none: "No MCP server without a password is configured.",
+      inject_error: "Could not add the MCP servers to OpenCode: {{message}}",
+      wrapped_summary:
+        "MCP servers with a stored token, as native stdio: {{count}}",
+      wrapped_failed:
+        "The stdio proxy for {{servers}} could not start, so they stay on the bridge relay",
+      session_scope:
+        "Both routes are limited to the session that is open: the entries carry its id and every other session of this agent is denied, including its subagents' siblings.",
+      rescope_failed:
+        "Could not move the bridge to this session: {{message}}",
+      keep_open: "Keep this tab open. Workspace files and the MCP servers kept on the bridge are available only while the browser is connected.",
+      tab_warning: "The agent bridge needs this tab to stay connected. Workspace files and the MCP servers kept on the bridge may stop until you return.",
       start_failed: "Could not start the workspace bridge: {{message}}",
     },
     spawn: "Spawn agent",
+    add_empty: "Add an agent",
     add_title: "Add agent",
     name_label: "Agent name",
     name_placeholder: "e.g. Research assistant",
@@ -2036,7 +3178,7 @@ export default {
       opencode_mcp: "OpenCode MCP servers",
       no_mcp: "No MCP servers configured in OpenCode.",
       chatai_mcp: "Chat AI MCP servers",
-      no_chatai_mcp: "No local MCP servers configured in Chat AI.",
+      no_chatai_mcp: "No MCP server with an address is configured in Chat AI.",
       add_to_opencode: "Add to OpenCode",
       added: "Added to OpenCode",
       mcp_transfer_hint:
@@ -2078,28 +3220,44 @@ export default {
     new_folder: "New folder",
     new_file: "New file",
     upload_file: "Upload file",
+    add_file: "Add file",
     upload_success: "Uploaded {{count}} file(s)",
     upload_not_supported: "This source does not support uploads.",
+    uploading_files: "Uploading files…",
+    uploading_name: "Uploading {{name}}…",
+    uploading_progress: "Uploading {{name}} · {{percent}} %",
+    drop_files_hint: "Drop files to upload them here.",
+    trash: "Trash",
+    trash_hint: "Drag files or folders here to delete them.",
     create_in: "Create in {{path}}",
     folder_name_placeholder: "Folder name",
     file_name_placeholder: "File name",
     entry_name_invalid: "Names cannot contain slashes.",
     rename_entry: "Rename entry",
+    rename_in: "Rename in {{path}}",
     rename_success: "Renamed to {{name}}.",
     git_log: "Git log",
     git_log_empty: "No Git log entries found.",
     root_empty_hint: "Create a folder or file, or mount a folder from a source.",
-    edit_title: "Edit workspace",
+    edit_title: "Manage Workspace",
+    edit_storage: "Edit storage",
+    manage_workspace: "Manage Workspace",
+    file_manager: "File manager",
+    resize_files_split: "Resize file tree and preview",
+    back_to_workspace: "Back to workspace",
+    edit_storage_hint:
+      "Storage locations of {{name}}. Every change is applied immediately.",
+    edit_storage_hint_no_name: "Every change is applied immediately.",
     workspace_options: "Workspace options",
-    pin_action: "Pin workspace",
-    unpin_action: "Unpin workspace",
+    pin_action: "Pin Workspace",
+    unpin_action: "Unpin Workspace",
     workspace_root: "Workspace Root",
+    tab_preview: "Preview",
+    tab_agents: "Agents",
+    root_hint: "Files and folders kept in this workspace.",
     storage: "Storage",
     available_storage: "Available storage",
     add_folder: "Add folder",
-    mode_empty: "Empty workspace",
-    mode_clone: "Clone Git repository",
-    mode_local: "Mount local folder",
     clone_repo_url: "Public repository URL",
     clone_branch: "Branch or tag (optional)",
     clone_default_branch: "Default branch",
@@ -2131,6 +3289,7 @@ export default {
     clone_progress_agent_storage: "Keeping clone in agent storage…",
     clone_progress_agent: "Creating agent…",
     clone_progress_chats: "Creating chats…",
+    clone_progress_mount: "Mounting folder…",
     clone_applying: "Applying workspace setup…",
     clone_confirm_title: "Confirm repository import",
     clone_confirm_intro: "Review what will be created. Nothing has been copied into your workspace yet.",
@@ -2140,9 +3299,27 @@ export default {
     clone_summary_chats: "Chats",
     clone_summary_files: "{{files}} files{{size}}",
     clone_manifest_warning: "The manifest is untrusted repository content. It can configure chats and an agent, but cannot provide commands, scripts, credentials, or server URLs.",
+    clone_manifest_present: "A workspace manifest was found. This clone copies repository files only; it does not create chats or agents.",
+    clone_manifest_none: "No workspace manifest was found. Only repository files will be copied.",
+    clone_browser_hint: "The repository is copied into this workspace's browser storage.",
+    clone_review_action: "Copy into workspace",
     clone_confirm_action: "Create workspace",
     clone_new_session: "New session",
     clone_agent_connection: "Create the agent using this local connection",
+    clone_continue: "Continue",
+    clone_discard: "Discard",
+    clone_discarded: "Clone discarded.",
+    kind_git: "Git repository",
+    sources_included: "Included",
+    source_included_hint:
+      "Created automatically with the workspace and cannot be removed here.",
+    row_pending: "Pending",
+    row_working: "Working…",
+    row_done: "Done",
+    row_failed: "Failed · {{message}}",
+    clone_row_remove: "Remove source",
+    advanced: "Advanced",
+    create_applying: "Creating workspace…",
 
     mounts: "Folders",
     no_mounts: "Add a folder from any source to this workspace.",
@@ -2173,32 +3350,51 @@ export default {
     mount_target_file: "A file already exists at {{path}}.",
     mount_target_covers: "The folder {{path}} already contains a mounted folder.",
     mount_target_nested: "{{path}} is inside the mounted folder {{mount}}.",
+    mount_target_reserved: "The folder {{path}} is reserved for chat uploads.",
     attached_chats: "Chats",
     attached_items: "Attached chats, agents and sessions",
     no_attached_chats: "No chats attached yet.",
     attach_chat: "Attach chat",
+    attach_chat_error: "Could not attach the chat to the workspace",
+    attach_session_error: "Could not attach the session to the workspace",
     new_chat: "New chat in this workspace",
     detach_chat: "Detach chat",
     attach_chat_hint: "Attach any chat to this workspace.",
     attach_agent: "Attach agent",
     attach_agent_hint:
       "Attach an agent to this workspace. The agent can then use it as a bridge workspace.",
-    attach_agent_session: "Attach session",
+    attach_agent_session: "Attach Agent Session",
     attach_agent_session_hint:
       "Pick the sessions of this agent that belong to this workspace. Other workspaces keep their own list.",
+    attach_agent_session_picker_hint:
+      "Pick a session to attach to this workspace. Its agent is attached too when it is not in the workspace yet.",
+    no_unattached_sessions: "Every session is already attached to this workspace.",
+    session_attached: "{{name}} attached to this workspace.",
     no_available_agents: "No unattached agents available.",
     agents: "Agents",
+    agent: {
+      title: "Agent",
+      browser_title: "In-browser Pi agent",
+      browser_description:
+        "Runs in the browser. No shell, but it can read and write files in the workspace.",
+      opencode_title: "OpenCode server",
+      opencode_description:
+        "Connect to an OpenCode server by address and use it with Chat AI.",
+      remote_title: "Remote agent",
+      remote_description:
+        "The GWDG HPC agentic service agent that also appears in the sidebar.",
+      choose_existing: "Choose an existing agent",
+      add_new: "Add new agent",
+      no_agents: "No agents of this kind yet.",
+      in_use: "In use",
+      available: "Available",
+      back: "Back",
+    },
     no_attached_agents: "No agents attached yet.",
     detach_agent: "Detach agent",
     chat_workspaces: "Workspace",
     chat_workspaces_attached_hint:
       "This chat is attached to {{names}} and can use all files there.",
-    chat_workspaces_hint: "Attach this chat to one or more workspaces.",
-    chat_workspaces_none: "No workspaces yet. Create one in the sidebar.",
-    manage_data: "Manage data",
-    manage_data_in: "Manage data in {{name}}",
-    manage_data_workspace_hint:
-      "This chat is attached to several workspaces. Open one to manage its files.",
     access_storage: "Access storage",
     access_storage_hint:
       "The model may read the files of this chat and of its attached workspaces. It may always write in this chat; an attached workspace has its own switch below.",
@@ -2206,49 +3402,165 @@ export default {
       "The model gets no file tools. Attachments are still included in the message where their text can be read.",
     workspace_write_access_hint:
       "Let the model change files in the attached workspaces.",
-    chat_files: "Files in this chat",
-    chat_files_hint:
-      "Kept in this browser for this chat only. The model writes here when no workspace is attached.",
     settings_title: "Local agent",
     attach_from_workspace: "Attach from workspace",
     attach_from_workspace_hint:
       "Pick a file from an attached workspace and add it to this message.",
     attach_from_workspace_loading: "Loading files…",
-    open_workspace: "Open workspace",
-    sidebar_title: "Workspace",
+    sidebar_title: "Workspaces",
     new_workspace: "New workspace",
     empty_sidebar_title: "Create a workspace",
     create_title: "Create workspace",
     name_label: "Workspace name",
     name_placeholder: "e.g. Research",
     create_workspace: "Create workspace",
+    apply_changes: "Apply Changes",
+    apply_applying: "Saving…",
+    create_tree_title: "Workspace",
+    create_add: "Add to workspace",
+    create_empty_hint:
+      "Nothing added yet — pick a folder or a repository on the left.",
+    create_sources_hint:
+      "Pick a folder or clone a repository — it appears in the workspace.",
     name_required: "Enter a workspace name",
+    name_prompt: "Select a name for your workspace",
     name_taken: "A workspace with this name already exists",
     create_error: "Could not create the workspace",
+    update_error: "Could not save the workspace",
     not_found: "Workspace not found",
-    subtitle: "Files from this device and from Arcana, in one place.",
-    delete_workspace: "Delete workspace",
+    files_title: "Workspace files",
+    detach: "Detach",
+    detach_hint: "Detach this folder from the workspace",
+    detach_mount_only:
+      "Only a folder mounted into this workspace can be detached",
+    kind: "Workspace",
+    chat_count_one: "{{count}} chat",
+    chat_count_other: "{{count}} chats",
+    empty_title: "No chats in this workspace yet",
+    empty_body: "Write a prompt below to start the first chat here.",
+    composer_placeholder: "Ask anything — starts a new chat in {{name}}",
+    files_tab: "Files",
+    preview_tab: "Preview",
+    storage_browser_private: "Private to this workspace",
+    repositories: "Repositories",
+    repositories_count_one: "{{count}} repository",
+    repositories_count_other: "{{count}} repositories",
+    storage_mcp_servers: "MCP servers",
+    connect_mcp: "Connect MCP server",
+    clone_repository: "Clone repository",
+    mcp_transport_streamable_http: "Streamable HTTP",
+    mcp_transport_sse: "SSE",
+    delete_workspace: "Delete Workspace",
     delete_confirm:
       "Delete this workspace? Its source list and transfer history are removed. Device files stay on this device; Arcana files stay in their collection.",
     delete_error: "Could not delete the workspace",
     sources: "Sources",
+    source_browser: {
+      title: "Storage locations",
+      source_broken: "{{name}} is not working right now.",
+      source_needs_permission:
+        "{{name}} has lost access permission — open it and allow access again.",
+      source_unreachable:
+        "{{name}} could not be reached — the service is not answering right now.",
+      source_error_detail: "{{name}} could not be opened: {{detail}}",
+      device: "Your Device",
+      chats: "Browser",
+      mcp: "MCP",
+      saia_fs: "SAIA-FS",
+      saia_hint: "Your cloud HPC storage",
+      rag: "SAIA RAG",
+      rag_hint: "Your document collections",
+      rag_empty: "No collections yet",
+      rag_new_collection: "New collection",
+      rag_new_collection_placeholder: "Collection name",
+      rag_create: "Create",
+      rag_delete_confirm: "Delete collection and all its files",
+      rag_manage_members: "Share / manage access",
+      rag_role_owner: "owner",
+      rag_role_editor: "editor",
+      rag_role_reader: "reader",
+      rag_kind_user: "user",
+      rag_kind_group: "group",
+      rag_members_title: "Access to {{name}}",
+      rag_members_hint:
+        "The owner can appoint editors and share the collection with groups.",
+      rag_members_empty: "Only you have access so far.",
+      rag_add_member: "Add a person or group",
+      rag_member_placeholder: "Username, e-mail or group",
+      rag_member_kind: "Principal",
+      rag_member_role: "Role",
+      rag_add_member_action: "Add",
+      rag_remove_member: "Remove access",
+      rag_members_close: "Close",
+      add_to_workspace: "Add to Workspace",
+      add_to_workspace_count: "Add to Workspace ({{count}})",
+      unmount: "Unmount",
+      unmount_count: "Unmount ({{count}})",
+      unmount_hint:
+        "Remove this folder from Chat AI entirely — every workspace stops using it and it leaves this list. You can add it again at any time.",
+      selected_one: "{{count}} selected",
+      selected_many: "{{count}} selected",
+      empty: "Nothing here yet",
+      add_current_folder: "Add this folder to the workspace",
+      add_current_dir: "Add current dir to workspace",
+      empty_folder_hint:
+        "The folder is empty now, but it stays linked: files you create or upload here later appear in it.",
+      loading: "Loading...",
+      unavailable: "This source is unavailable.",
+      back: "Back",
+      select_all: "Select all",
+      clear: "Clear",
+      add_device_folder: "Add folder from this device",
+      device_empty_title: "There's nothing here yet.",
+      device_empty_body:
+        "Drag and drop a folder here, or click to mount one from this device.",
+      device_drop_rejected:
+        "That drop did not carry a folder. Click to mount a folder from this device.",
+      in_workspace: "In workspace",
+      untitled_chat: "Untitled chat",
+      pick_source: "Pick a source on the left to browse its files.",
+      added: "Added {{count}} items",
+      added_one: "Added {{count}} item",
+      added_other: "Added {{count}} items",
+      add_failed: "{{count}} items failed",
+      add_failed_one: "{{count}} item failed",
+      add_failed_other: "{{count}} items failed",
+      adding_progress: "Adding {{done}} of {{total}}…",
+      folders_one: "{{count}} folder",
+      folders_other: "{{count}} folders",
+      chats_count_one: "{{count}} chat",
+      chats_count_other: "{{count}} chats",
+      collections_one: "{{count}} collection",
+      collections_other: "{{count}} collections",
+      servers_one: "{{count}} server",
+      servers_other: "{{count}} servers",
+      usage: "{{used}} of {{quota}} used",
+      chat_usage: "{{used}} of {{quota}} used — shared with this app",
+    },
+    storage_badge_browser: "browser",
+    storage_badge_device: "device",
+    storage_badge_mcp: "MCP",
+    storage_badge_agent: "agent",
+    storage_badge_saia: "SAIA",
+    storage_badge_rag: "RAG",
     add_source: "Add source",
     source_kind: "Source type",
     choose_folder: "Choose folder…",
-    no_sources: "Add a local folder or an MCP server.",
+    no_sources: "Add a local folder, a Git repository, or an MCP server.",
     select_source: "Select a source to browse its files.",
     source_label: "Label",
     source_folder: "Folder",
     choose_folder_required: "Choose a folder first.",
     no_folder_chosen: "No folder chosen yet.",
-    source_browser: "Browser storage",
+    source_browser_label: "Browser storage",
     kind_browser: "Browser",
     kind_local: "Local folder",
     kind_agent: "Agent filesystem",
     kind_chat: "Chat folder",
-    kind_arcana: "Arcana",
     "kind_arcana-filesystem": "Arcana filesystem",
     kind_mcp: "MCP",
+    "kind_saia-fs": "SAIA filesystem",
+    "kind_saia-rag": "SAIA document collections",
     local_hint:
       "The browser asks for access to the folder. The folder stays on this device and is never uploaded.",
     local_unsupported: "This browser cannot open local folders.",
@@ -2269,7 +3581,9 @@ export default {
     status_error: "Error",
     root: "Root",
     retry: "Retry",
+    refresh: "Refresh",
     empty_folder: "This folder is empty.",
+    folder_open_failed: "Could not open “{{name}}”",
     drop_hint: "Drop files here to copy them into this source.",
     load_more: "Load more",
     select_all: "Select all",
@@ -2277,8 +3591,21 @@ export default {
     selected_count_one: "{{count}} item selected",
     selected_count_other: "{{count}} items selected",
     download: "Download",
+    downloading: "Saving files…",
     preview_too_large: "This file is too large to preview.",
+    preview_too_large_hint:
+      "Preview is limited to {{limit}}. Download the file to open it.",
     preview_unavailable: "No preview is available for this file type.",
+    mode_preview: "Preview",
+    mode_edit: "Edit",
+    render_typst: "Render Typst",
+    show_source: "Show source",
+    unsaved_changes: "Unsaved changes",
+    no_unsaved_changes: "All changes saved",
+    revert_changes: "Revert changes",
+    read_only_file: "This file is read-only.",
+    read_only_badge: "Read-only",
+    save_failed: "Could not save: {{message}}",
     remove_source: "Remove source",
     remove_source_confirm:
       "Remove this source from the workspace? Files themselves are not deleted.",
@@ -2312,6 +3639,119 @@ export default {
     transfer_success_one: "Transferred {{count}} item.",
     transfer_success_other: "Transferred {{count}} items.",
     transfer_blocked: "This transfer cannot be started.",
+    transfer_conflict: "“{{name}}” already exists at the destination.",
+    transfer_conflict_many:
+      "{{count}} items already exist at the destination.",
+    transfer_multiple_sources: "several sources",
+    git: {
+      button: "Git",
+      button_hint: "Git actions for {{path}}",
+      button_unsupported: "Git needs a writable browser, device or SAIA filesystem folder.",
+      menu_title: "Git",
+      folder_label: "Folder",
+      reading_status: "Reading repository…",
+      unsupported_source:
+        "Git works in the workspace's own storage, a folder from this device and the SAIA filesystem.",
+      not_a_repository: "This folder is not a Git repository yet.",
+      changes: "Changes",
+      changes_hint: "Stage, discard and commit",
+      branches: "Branches",
+      branches_hint: "Create, switch and delete branches",
+      remote: "Remote",
+      remote_hint: "URL, credentials, fetch, pull and push",
+      history: "History",
+      history_hint: "Commits of this branch",
+      refresh: "Refresh",
+      refresh_hint: "Read the status again",
+      init: "Initialise repository",
+      init_hint: "Create a new .git folder here",
+      init_done: "Repository initialised.",
+      clone: "Clone repository",
+      clone_hint: "Copy an existing repository into this folder",
+      clone_action: "Clone",
+      clone_done: "Repository cloned.",
+      folder_scope:
+        "Git acts on the folder selected in the file manager, not on a single file.",
+      detached: "detached HEAD",
+      clean: "Nothing to commit, working tree clean.",
+      change_count_one: "{{count}} change",
+      change_count_other: "{{count}} changes",
+      working: "Working…",
+      staged_section_one: "Staged ({{count}})",
+      staged_section_other: "Staged ({{count}})",
+      unstaged_section_one: "Changes ({{count}})",
+      unstaged_section_other: "Changes ({{count}})",
+      stage: "Stage",
+      unstage: "Unstage",
+      stage_all: "Stage all",
+      unstage_all: "Unstage all",
+      nothing_staged: "Nothing is staged.",
+      nothing_unstaged: "No unstaged changes.",
+      discard: "Discard",
+      discard_confirm: "Discard the changes in “{{name}}”?",
+      discard_untracked_confirm:
+        "Delete the untracked file “{{name}}”? This cannot be undone.",
+      commit_message: "Commit message",
+      commit_message_placeholder: "Describe the change",
+      author_name: "Author name",
+      author_email: "Author email",
+      commit: "Commit {{count}}",
+      commit_done: "Committed.",
+      repository_url: "Repository URL",
+      branch_optional: "Branch (optional)",
+      shallow: "Shallow clone",
+      credentials_optional: "Credentials (optional)",
+      credentials_this_session: "Credentials for this session",
+      credentials_remembered:
+        "Credentials are kept in memory until you close the app.",
+      forget_credentials: "Forget",
+      credentials_memory_only:
+        "Credentials stay in memory for this session and are never stored.",
+      public_proxy_no_credentials:
+        "A public CORS proxy is configured, so credentials cannot be sent. Set gitCorsProxy to your own proxy to use a token.",
+      username: "Username",
+      token: "Token or password",
+      current_branch: "Current branch:",
+      local_branches: "Local branches",
+      remote_branches: "Remote branches",
+      no_branches: "No local branches yet.",
+      head: "current",
+      delete_branch: "Delete branch",
+      new_branch: "Create a branch",
+      create_branch: "Create",
+      checkout_new_branch: "Switch to it right away",
+      branch_created: "Created branch {{name}}.",
+      branch_checked_out: "Switched to {{name}}.",
+      branch_deleted: "Deleted branch {{name}}.",
+      remote_url: "Remote URL",
+      remote_saved: "Remote saved.",
+      no_remote: "Add a remote URL to fetch, pull or push.",
+      fetch: "Fetch",
+      pull: "Pull",
+      push: "Push",
+      fetch_done: "Fetched the remote.",
+      pull_done: "Pulled the remote.",
+      push_done: "Pushed the branch.",
+      commit_total_one: "{{count}} commit",
+      commit_total_other: "{{count}} commits",
+      history_empty: "This branch has no commits yet.",
+      no_message: "(no message)",
+      unknown_author: "Unknown author",
+      error: {
+        generic: "The Git operation failed.",
+        unsupported_provider: "This source does not support Git.",
+        read_only_provider: "This folder is read-only, so Git cannot write to it.",
+        not_a_repository: "This folder is already a Git repository.",
+        empty_folder: "Clone needs an empty folder.",
+        auth_required: "The remote rejected the credentials.",
+        proxy_credentials:
+          "Credentials are not sent through the public CORS proxy. Configure your own proxy first.",
+        empty_commit: "There is nothing staged to commit.",
+        provider_error: "The source reported an error.",
+        git_unavailable:
+          "The Git client cannot be loaded: this front-end build is missing its Git library. Reload after the deployment has been rebuilt.",
+      },
+    },
   },
 
   // Landing page
@@ -2365,10 +3805,21 @@ export default {
     pdf_mobile_title: "PDF preview is not available on mobile devices",
     pdf_mobile_hint: "Please use a desktop browser to preview PDF files",
     pdf_original_title: "Original PDF Preview",
+    pdf_page: "Opened at page {{page}}",
     pdf_original_hint: "This PDF hasn't been processed yet. Click \"Process\" to extract text content.",
     pdf_missing_title: "PDF content not available",
     pdf_missing_hint: "The original PDF file data is not available for preview",
+    zoom_in: "Zoom in",
+    zoom_out: "Zoom out",
+    zoom_reset: "Reset zoom to 100%",
     docx_failed: "Failed to display Word document",
+    describe_image: "Describe image",
+    describe_unavailable: "No vision model is available for this deployment",
+    describe_byline: "Automatically described with {{model}}",
+    describe_opened: "Opened {{name}}",
+    describe_saved: "Saved {{name}}",
+    describe_downloaded: "Downloaded {{name}}",
+    describe_failed: "Could not describe the image: {{message}}",
     save: "Save to device",
     save_failed: "Failed to download file",
     download_aria: "Download file",
@@ -2378,6 +3829,10 @@ export default {
     rendering: "Rendering Typst document...",
     render_error:
       "Failed to render Typst document. Showing source instead:",
+    missing_files:
+      "These referenced files could not be read: {{files}}",
+    files_truncated:
+      "Some referenced files were skipped because the document loads too many or too large files.",
   },
   latex: {
     download_failed: "Failed to download the LaTeX document.",
@@ -2420,11 +3875,93 @@ export default {
     tool_call: "Tool call",
     select_placeholder: "Select…",
   },
+  // Theme selector (footer): light/dark plus any extra brand themes
+  theme: {
+    label: "Switch theme",
+    light: "Light",
+    dark: "Dark",
+    brand_themes: "Brand themes",
+  },
+  // Brand consent gate and its later settings section
+  consent: {
+    terms_checkbox: "I have read the terms of use.",
+    terms_required: "Please accept the terms of use to continue.",
+    continue: "Continue",
+    back: "Back",
+    save: "Save and continue",
+    settings_title: "Your consents",
+    settings_intro:
+      "Participation is voluntary. You can change these choices at any time.",
+    accepted_on: "Accepted on {{date}}.",
+    not_accepted_yet: "Not accepted yet on this device.",
+  },
   // Dev-only preview at /dev/tool-form
   tool_form_demo: {
     title: "Tool form test",
     description:
       "Development-only preview of the form that tool results render in a chat. Submitting shows the values here instead of sending a message.",
     submitted: "Submitted values",
+  },
+
+  // Footer: language picker, PWA install, bug report
+  language: {
+    label: "Language",
+    automatic: "Automatic (browser language)",
+    auto_short: "Auto",
+    english: "English",
+    german: "German",
+  },
+  pwa: {
+    install: "Install this app",
+  },
+  // Brand-owned information pages (/about, /accessibility) and the sitemap
+  info: {
+    back_to_chat: "Back to chat",
+    page_external: "This page is provided by the institution behind this app.",
+    open_page: "Open the page",
+  },
+  about: {
+    title: "About",
+  },
+  accessibility: {
+    title: "Accessibility",
+  },
+  sitemap: {
+    title: "Sitemap",
+    general: "General",
+    pages: "Information",
+  },
+  bug_report: {
+    title: "Report a problem",
+    intro:
+      "Describe what happened. The report goes to the operators of this service, together with the page address and your browser version.",
+    type_label: "Type",
+    type_bug: "Bug",
+    type_feedback: "Feedback",
+    type_accessibility: "Accessibility",
+    type_other: "Other",
+    message_label: "Description",
+    message_placeholder:
+      "What did you do, what did you expect, and what happened instead?",
+    screenshot_label: "Screenshots (optional)",
+    screenshot_hint: "Up to {{count}} files, {{size}} each (PNG, JPEG or WebP).",
+    email_label: "Contact address (optional)",
+    email_placeholder: "you@example.org",
+    diagnostics_label: "Diagnostics that will be sent",
+    unavailable:
+      "This deployment has no feedback receiver, so the report cannot be sent. You can copy it and pass it on to the operator instead.",
+    copy: "Copy report",
+    copied: "Copied",
+    sent: "Thank you — the report was sent.",
+    success: "Report sent.",
+    sending: "Sending…",
+    submit: "Send report",
+    error_type: "Only PNG, JPEG and WebP images can be attached.",
+    error_size: "Each screenshot may be at most {{size}}.",
+    error_count: "You can attach at most {{count}} screenshots.",
+    error_description: "Please describe the problem.",
+    error_rejected:
+      "The report was rejected. Please shorten it or remove an attachment.",
+    error_failed: "The report could not be sent. Please try again later.",
   },
 };

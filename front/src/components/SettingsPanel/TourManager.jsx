@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { useDispatch, useSelector } from "react-redux";
 import { useWindowSize } from "../../hooks/useWindowSize";
 import { useModal } from "../../modals/ModalContext";
+import { isFeatureEnabled } from "../../config/deployment";
 import {
   closeTour,
   selectShowTour,
@@ -29,66 +30,76 @@ export default function TourManager() {
   const [runTour, setRunTour] = useState(false);
   const [tourStepIndex, setTourStepIndex] = useState(0);
 
+  const plainStep = { disableBeacon: true };
+  const plainStyles = {
+    tooltip: { border: "none", boxShadow: "none" },
+    spotlight: { border: "none" },
+  };
+
   const tourSteps = [
     {
       target: ".prompt-area",
       content: t("tour.prompt"),
       placement: "top",
-      disableBeacon: true,
-      styles: {
-        tooltip: { border: "none", boxShadow: "none" },
-        spotlight: { border: "none" },
-      },
+      sidebarOpen: false,
+      ...plainStep,
+      styles: plainStyles,
     },
     {
       target: isMobile ? ".model-selector-header" : ".model-selector",
       content: t("tour.model"),
       placement: "bottom",
       disableBeacon: false,
-      styles: {
-        tooltip: { border: "none", boxShadow: "none" },
-        spotlight: { border: "none" },
-      },
+      sidebarOpen: false,
+      styles: plainStyles,
     },
     {
       target: ".sidebar-wrapper",
-      content: t("tour.sidebar"),
-      placement: isMobile? "center": "right",
-      disableBeacon: true,
-      styles: {
-        tooltip: { border: "none", boxShadow: "none" },
-        spotlight: { border: "none" },
-      },
+      content: t(
+        isFeatureEnabled("workspaces") ? "tour.sidebar" : "tour.sidebar_no_workspaces"
+      ),
+      placement: isMobile ? "center" : "right",
+      sidebarOpen: true,
+      ...plainStep,
+      styles: plainStyles,
     },
+    // Chatty sits at the top of the sidebar, so it follows the sidebar step and
+    // is only shown where the deployment has the meta chat.
+    ...(isFeatureEnabled("meta_chat")
+      ? [
+          {
+            target: '[data-guide="meta-chat"]',
+            content: t("tour.chatty"),
+            placement: isMobile ? "center" : "right",
+            sidebarOpen: true,
+            ...plainStep,
+            styles: plainStyles,
+          },
+        ]
+      : []),
     {
       target: isMobile ? ".user-profile-block" : ".user-profile-button",
       content: t("tour.profile"),
       placement: "top",
-      disableBeacon: true,
-      styles: {
-        tooltip: { border: "none", boxShadow: "none" },
-        spotlight: { border: "none" },
-      },
+      sidebarOpen: true,
+      ...plainStep,
+      styles: plainStyles,
     },
     {
       target: ".settings-toggle",
       content: t("tour.settings"),
       placement: "left",
-      disableBeacon: true,
-      styles: {
-        tooltip: { border: "none", boxShadow: "none" },
-        spotlight: { border: "none" },
-      },
+      sidebarOpen: false,
+      ...plainStep,
+      styles: plainStyles,
     },
     {
       target: ".interface-toggles",
       content: t("tour.interface"),
       placement: "top",
-      disableBeacon: true,
-      styles: {
-        tooltip: { border: "none", boxShadow: "none" },
-        spotlight: { border: "none" },
-      },
+      sidebarOpen: false,
+      ...plainStep,
+      styles: plainStyles,
     },
   ];
 
@@ -103,25 +114,14 @@ export default function TourManager() {
       } else if (type === "step:after") {
         // Update step index and memory setting when navigating
         const newIndex = index + (action === "prev" ? -1 : 1);
-        if (newIndex === 0) {
-          dispatch(toggleSidebar(false));
-        } else if (newIndex === 1) {
-          dispatch(toggleSidebar(false));
-        } else if (newIndex === 2) {
-          dispatch(toggleSidebar(true));
-        } else if (newIndex === 3) {
-          dispatch(toggleSidebar(true));
-        } else if (newIndex === 4) {
-          dispatch(toggleSidebar(false));
-        } else if (newIndex === 5) {
-          dispatch(toggleSidebar(false));
-        }
+        const nextStep = tourSteps[newIndex];
+        if (nextStep) dispatch(toggleSidebar(Boolean(nextStep.sidebarOpen)));
         setTimeout(() => {
           setTourStepIndex(newIndex);
         }, 500);
       }
     },
-    [dispatch]
+    [dispatch, tourSteps]
   );
 
   useEffect(() => {

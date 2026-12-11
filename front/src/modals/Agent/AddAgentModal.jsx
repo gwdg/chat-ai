@@ -20,7 +20,10 @@ import {
   createProjectFolder,
   listProjectFiles,
 } from "../../apis/projectFiles";
-import { directAgentAccessAllowed } from "../../apis/agentAccess";
+import {
+  directAgentAccessAllowedFor,
+  isLocalAgentServer,
+} from "../../apis/agentAccess";
 import {
   AGENT_SERVICE_CHECKING,
   AGENT_SERVICE_DENIED,
@@ -31,7 +34,18 @@ import {
 // agentic service, or an OpenCode server the user runs and points at itself.
 const CONNECTION_MODES = ["service", "external"];
 
-export default function AddAgentModal({ isOpen, onClose, onCreate, agent }) {
+function resolveConnectionMode(agent, initialMode, directAllowed) {
+  if (agent) return agent.serviceAgentId ? "service" : "external";
+  return directAllowed && initialMode === "external" ? "external" : "service";
+}
+
+export default function AddAgentModal({
+  isOpen,
+  onClose,
+  onCreate,
+  agent,
+  initialMode,
+}) {
   const { t } = useTranslation();
   const editing = Boolean(agent?.id);
   const defaults = useMemo(() => opencodeDefaults(), []);
@@ -45,17 +59,19 @@ export default function AddAgentModal({ isOpen, onClose, onCreate, agent }) {
   const [workspaceLoading, setWorkspaceLoading] = useState(false);
   const [workspaceError, setWorkspaceError] = useState("");
   const agents = useAgents();
-  // New agents run on the GWDG HPC agentic service (the default deployment
-  // path); an existing agent keeps the mode it was created with so editing never
-  // migrates it silently.
-  const [mode, setMode] = useState(
-    agent ? (agent.serviceAgentId ? "service" : "external") : "service",
+  // Direct `opencode serve` connections are a local affordance. Outside a
+  // locally opened Chat AI the service behind SAIA is the default, but a local
+  // OpenCode server (loopback, the configured default) is always offered: it is
+  // the browser user's own process and must keep working directly.
+  const directAllowed =
+    directAgentAccessAllowedFor(agent) ||
+    (!agent && isLocalAgentServer({ serverUrl: defaults.serverUrl }));
+  // New agents run on the GWDG HPC agentic service by default, but a workspace
+  // card can ask for the OpenCode server tab. An existing agent keeps the mode
+  // it was created with so editing never migrates it silently.
+  const [mode, setMode] = useState(() =>
+    resolveConnectionMode(agent, initialMode, directAllowed),
   );
-  // Direct `opencode serve` connections are a local-only affordance. Outside a
-  // locally opened Chat AI every agent must run through the service behind SAIA,
-  // so the external server is not offered and an existing direct agent is
-  // migrated when it is saved.
-  const directAllowed = directAgentAccessAllowed();
   const connectionMode = directAllowed ? mode : "service";
   const serviceMode = connectionMode === "service";
   const [serverUrl, setServerUrl] = useState(
@@ -83,6 +99,18 @@ export default function AddAgentModal({ isOpen, onClose, onCreate, agent }) {
           );
         })
       : null;
+
+  // The modal stays mounted between opens, so each open must start from the
+  // current props rather than leftovers from the previous one.
+  useEffect(() => {
+    if (!isOpen) return;
+    setName(agent?.name ?? "");
+    setProjectId(agent?.projectId ?? projects[0]?.id ?? "");
+    setMode(resolveConnectionMode(agent, initialMode, directAllowed));
+    setServerUrl(agent?.serverUrl ?? defaults.serverUrl);
+    setPassword(agent?.password ?? defaults.password);
+    setError("");
+  }, [isOpen, initialMode]);
 
   // The HPC service exists per user and is granted through an engine access
   // group, so a user without the grant cannot create one at all: the model list
@@ -212,7 +240,20 @@ export default function AddAgentModal({ isOpen, onClose, onCreate, agent }) {
           projectId: _project,
           ...direct
         } = next;
-        next = direct;
+        // `updateAgent` merges shallowly, so omitting these would leave the
+        // service identity of the row this agent used to be on it. Every later
+        // request would then go to `/agents/<id>` (and through the tunnel)
+        // instead of the direct server URL. Clear them explicitly.
+        next = {
+          ...direct,
+          ...(editing
+            ? {
+                serviceAgentId: null,
+                serviceManaged: false,
+                projectId: null,
+              }
+            : {}),
+        };
         if (agent?.serviceAgentId) replacedServiceId = agent.serviceAgentId;
       }
       const connectionChanged =

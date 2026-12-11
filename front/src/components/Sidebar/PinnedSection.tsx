@@ -10,7 +10,9 @@ import {
 import { useAgents } from "../../agents/agentStore";
 import { isAgentsEnabled } from "../../utils/modules";
 import { useWorkspaceList } from "../../db/workspaceDb";
+import { isFeatureEnabled } from "../../config/deployment";
 import { PINNED_COLLAPSE_ID } from "./TopicList";
+import { SECTION_RHYTHM } from "./sectionSpacing";
 
 /**
  * Top-level sidebar section for pinned chats, topics, workspaces and agents.
@@ -24,9 +26,11 @@ import { PINNED_COLLAPSE_ID } from "./TopicList";
 export default function PinnedSection({
   children,
   chatCount = 0,
+  showAgents = isAgentsEnabled(),
 }: {
   children?: ReactNode;
   chatCount?: number;
+  showAgents?: boolean;
 }) {
   const { t } = useTranslation();
   const dispatch = useDispatch();
@@ -34,10 +38,10 @@ export default function PinnedSection({
   const agents = useAgents();
   const collapsedTopicIds = useSelector(selectCollapsedTopics) ?? [];
 
-  const pinnedWorkspaceCount = workspaces.filter(
-    (workspace) => workspace.pinned === true,
-  ).length;
-  const pinnedAgentCount = isAgentsEnabled()
+  const pinnedWorkspaceCount = isFeatureEnabled("workspaces")
+    ? workspaces.filter((workspace) => workspace.pinned === true).length
+    : 0;
+  const pinnedAgentCount = showAgents
     ? agents.filter((agent) => agent.pinned === true).length
     : 0;
   const count = chatCount + pinnedWorkspaceCount + pinnedAgentCount;
@@ -46,13 +50,13 @@ export default function PinnedSection({
   const collapsed = collapsedTopicIds.includes(PINNED_COLLAPSE_ID);
 
   return (
-    <div className="px-3 pt-3 pb-1" data-guide="pinned-section">
-      <div className="mb-1 flex items-center justify-between rounded-lg bg-base-200/70 px-2 py-1">
+    <div className={`px-3 ${SECTION_RHYTHM}`} data-guide="pinned-section">
+      <div className="-mx-2 mb-1 flex min-h-8 items-center gap-1 rounded-lg bg-base-200/70 px-3 py-1">
         <button
           type="button"
           onClick={() => dispatch(toggleTopic(PINNED_COLLAPSE_ID))}
           aria-expanded={!collapsed}
-          className="flex min-w-0 flex-1 items-center gap-1 rounded-md text-left text-[11px] font-semibold uppercase tracking-wide text-base-content/70 transition hover:text-base-content"
+          className="flex min-w-0 flex-1 cursor-pointer items-center gap-1 rounded-md text-left text-[11px] font-semibold uppercase tracking-wide text-base-content/70 transition hover:text-base-content"
         >
           <ChevronDown
             size={12}
@@ -60,10 +64,10 @@ export default function PinnedSection({
           />
           <PinFilled size={12} className="shrink-0" />
           <span className="truncate">{t("folders.pinned")}</span>
-          <span className="ml-1 font-normal tabular-nums text-base-content/35">
-            {count}
-          </span>
         </button>
+        <span className="text-[11px] font-normal tabular-nums text-base-content/35">
+          {count}
+        </span>
       </div>
 
       {collapsed ? null : (

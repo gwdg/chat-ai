@@ -8,9 +8,15 @@ import {
   serviceOpencodeUrl,
 } from "./agentService";
 import {
-  directAgentAccessAllowed,
+  directAgentAccessAllowedFor,
   isServiceManagedAgent,
 } from "./agentAccess";
+import {
+  agentTunnelEnabled,
+  tunnelBody,
+  tunnelRequest,
+  tunnelStream,
+} from "./agentTunnel";
 
 const DEFAULT_SERVER_URL = "http://127.0.0.1:9000";
 const DEFAULT_SERVER_USERNAME = "opencode";
@@ -69,24 +75,45 @@ const authHeaders = (agent) => {
 };
 
 async function rawRequest(agent, path, init = {}) {
+  // `tunnelStream` is ours, not a `RequestInit` field: it asks for the SSE
+  // variant of the tunnel, whose chunks are base64 deltas.
+  const { tunnelStream: wantsStream = false, ...options } = init;
   // Outside a locally opened Chat AI only the agent service may be used, and it
   // is always the app's own origin: a direct OpenCode server is never contacted.
-  if (!directAgentAccessAllowed() && !isServiceManagedAgent(agent)) {
+  // A loopback server is the exception — it is the browser user's own process,
+  // so a local OpenCode always works directly, even from a deployed page.
+  if (!directAgentAccessAllowedFor(agent) && !isServiceManagedAgent(agent)) {
     throw new Error(DIRECT_AGENT_BLOCKED);
   }
+  // A deployment where SAIA forwards only the agent model has no `/agents` path:
+  // the service is then reached by carrying this request in a chat completion
+  // (agentTunnel.js). A direct server always keeps the plain fetch below — a
+  // local OpenCode never goes through the tunnel.
+  const viaTunnel = agentTunnelEnabled() && isServiceManagedAgent(agent);
   let response;
   try {
-    response = await fetch(`${baseUrl(agent)}/api${path}`, {
-      ...init,
-      headers: {
-        ...(init.body ? { "Content-Type": "application/json" } : {}),
-        ...authHeaders(agent),
-        ...init.headers,
-      },
-    });
+    if (viaTunnel) {
+      const call = {
+        method: options.method || "GET",
+        path: `${baseUrl(agent)}/api${path}`,
+        body: tunnelBody(options.body),
+      };
+      response = wantsStream
+        ? await tunnelStream(call, options.signal)
+        : await tunnelRequest(call, options.signal);
+    } else {
+      response = await fetch(`${baseUrl(agent)}/api${path}`, {
+        ...options,
+        headers: {
+          ...(options.body ? { "Content-Type": "application/json" } : {}),
+          ...authHeaders(agent),
+          ...options.headers,
+        },
+      });
+    }
   } catch (reason) {
     // An abort is the caller's own signal, not a server problem.
-    if (init.signal?.aborted || reason?.name === "AbortError") throw reason;
+    if (options.signal?.aborted || reason?.name === "AbortError") throw reason;
     throw unavailableError(reason);
   }
   if (!response.ok) {
@@ -227,6 +254,28 @@ export async function createOpencodeSession(agent, title) {
     body: JSON.stringify({ title }),
   });
   return result?.data ?? result;
+}
+
+/**
+ * Replace one session's permission ruleset.
+ *
+ * OpenCode has no per-session MCP registry: a server added through the
+ * experimental MCP routes belongs to the instance and therefore to every session
+ * of that agent. A session's own ruleset is the only per-session lever, so the
+ * MCP scoping in `agents/agentMcpScope.js` writes the rules here. `PATCH`
+ * replaces the whole array, so the caller has to send the user's own rules back.
+ */
+export async function updateOpencodeSessionPermissions(
+  agent,
+  sessionId,
+  permissions,
+) {
+  return request(agent, `/session/${encodeURIComponent(sessionId)}`, {
+    method: "PATCH",
+    body: JSON.stringify({
+      permissions: Array.isArray(permissions) ? permissions : [],
+    }),
+  });
 }
 
 export async function listOpencodeFiles(agent, path = "") {
@@ -388,7 +437,10 @@ export async function findOpencodeFiles(agent, query, limit = 100) {
 }
 
 export async function subscribeOpencodeEvents(agent, onEvent, signal) {
-  const response = await rawRequest(agent, "/event", { signal });
+  // A tunneled `/event` has no socket either, so its chunks arrive as base64
+  // deltas of a chat completion; the tunnel decodes them back into the SSE the
+  // parser below already understands.
+  const response = await rawRequest(agent, "/event", { signal, tunnelStream: true });
   if (!response.body) return;
   const reader = response.body.getReader();
   const decoder = new TextDecoder();

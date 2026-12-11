@@ -5,6 +5,7 @@ export default function ProfilePreferenceSwitch({
   description,
   checked,
   onChange,
+  disabled = false,
   className = "",
 }) {
   const id = useId();
@@ -15,11 +16,14 @@ export default function ProfilePreferenceSwitch({
     <button
       type="button"
       role="switch"
+      disabled={disabled}
       aria-checked={checked}
       aria-labelledby={labelId}
       aria-describedby={description ? descriptionId : undefined}
-      onClick={() => onChange(!checked)}
-      className={`flex min-h-14 w-full cursor-pointer items-center justify-between gap-4 rounded-lg px-2 py-2 text-left transition-colors hover:bg-base-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 ${className}`}
+      onClick={() => {
+        if (!disabled) onChange(!checked);
+      }}
+      className={`flex min-h-14 w-full cursor-pointer items-center justify-between gap-4 rounded-lg px-2 py-2 text-left transition-colors hover:bg-base-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:bg-transparent ${className}`}
     >
       <span className="min-w-0">
         <span
@@ -42,6 +46,7 @@ export default function ProfilePreferenceSwitch({
         aria-hidden="true"
         tabIndex={-1}
         readOnly
+        disabled={disabled}
         checked={checked}
         className="toggle toggle-accent pointer-events-none shrink-0"
       />

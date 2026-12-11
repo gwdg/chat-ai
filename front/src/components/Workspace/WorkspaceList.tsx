@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { CSSProperties } from "react";
+import type { CSSProperties, DragEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { useDispatch, useSelector } from "react-redux";
 import { useLocation, useNavigate } from "react-router";
@@ -8,6 +8,8 @@ import {
   Bot,
   ChevronDown,
   Edit,
+  Folder,
+  Link,
   OverflowMenuVertical,
   Pin,
   PinFilled,
@@ -26,6 +28,7 @@ import {
   toggleTopic,
 } from "../../Redux/reducers/interfaceSettingsSlice";
 import { selectUserSettings } from "../../Redux/reducers/userSettingsReducer";
+import { SECTION_RHYTHM } from "../Sidebar/sectionSpacing";
 
 import { useConversationList } from "../../db";
 import {
@@ -57,7 +60,24 @@ import { useToast } from "../../hooks/useToast";
 import { activeSessionIdFor, useOpenAgent } from "../../hooks/useOpenAgent";
 import { topicIconById } from "../Sidebar/topicIcons";
 import { pinnedStateId } from "../Sidebar/pinnedState";
-import { groupRowTint, groupRule, topicColor, withAlpha } from "../Sidebar/topicColors";
+import {
+  chatRowTint,
+  groupRowTint,
+  groupRuleGradient,
+  topicColor,
+} from "../Sidebar/topicColors";
+import {
+  isChatDrag,
+  readChatDrag,
+  setChatDragData,
+} from "../Sidebar/chatDrop";
+import {
+  isAgentSessionDrag,
+  readAgentSessionDrag,
+} from "../Sidebar/sessionDrop";
+import { useDelayedSingleClick } from "../../hooks/useDelayedSingleClick";
+import { useWindowSize } from "../../hooks/useWindowSize";
+import { workspaceAgentCollapseId } from "../Sidebar/sessionGroupCollapse";
 import { getDefaultConversation } from "../../utils/conversationUtils";
 
 // Workspace rows and the agent rows inside them default to expanded, so only the
@@ -65,18 +85,37 @@ import { getDefaultConversation } from "../../utils/conversationUtils";
 // topics and the subpanel headers, which already use synthetic ids there.
 export const workspaceRowCollapseId = (workspaceId: string) =>
   `__workspace_row__:${workspaceId}`;
-export const workspaceAgentCollapseId = (
-  workspaceId: string,
-  agentId: string,
-) => `__workspace_agent__:${workspaceId}:${agentId}`;
 
 export default function WorkspaceList({
   onNavigate,
   variant = "all",
+  draggingConversationId = null,
+  onChatDragStart,
+  onChatDragEnd,
+  onChatDrop,
+  onSessionDrop,
 }: {
   onNavigate?: () => void;
   /** "pinned" renders only pinned workspaces, without the section band. */
   variant?: "all" | "pinned";
+  /** The chat row currently being dragged, wherever it came from. */
+  draggingConversationId?: string | null;
+  /** Called when a chat row inside a workspace starts being dragged out. */
+  onChatDragStart?: (conversationId: string, workspaceId: string) => void;
+  onChatDragEnd?: () => void;
+  /** Called when a dragged chat is dropped on a workspace row. */
+  onChatDrop?: (payload: {
+    conversationId: string;
+    targetWorkspaceId: string;
+    sourceWorkspaceId: string | null;
+  }) => void | Promise<void>;
+  /** Called when a dragged agent session is dropped on a workspace row. */
+  onSessionDrop?: (payload: {
+    agentId: string;
+    sessionId: string;
+    targetWorkspaceId: string;
+    sourceWorkspaceId: string | null;
+  }) => void | Promise<void>;
 } = {}) {
   const { t } = useTranslation();
   const dispatch = useDispatch();
@@ -127,10 +166,30 @@ export default function WorkspaceList({
   const [sessionRefresh, setSessionRefresh] = useState(0);
   const [creatingSession, setCreatingSession] = useState<string | null>(null);
   const [creatingChat, setCreatingChat] = useState<string | null>(null);
+  // Workspace row highlighted while a chat is dragged over it.
+  const [dragOverWorkspaceId, setDragOverWorkspaceId] = useState<string | null>(
+    null,
+  );
   const loadedSessionAgents = useRef<Set<string>>(new Set());
+  // A fetch may finish after the list re-rendered (attaching the agent changes
+  // `agentsByWorkspace`), but only an unmount makes its result meaningless.
+  // Cancelling on every dependency change left the agent marked as loaded with
+  // no tree, so a session dropped onto a workspace never appeared.
+  const sessionsMounted = useRef(true);
+  useEffect(
+    () => () => {
+      sessionsMounted.current = false;
+    },
+    [],
+  );
   const collapsedTopicIds = useSelector(selectCollapsedTopics) ?? [];
   const isDark = useSelector(selectDarkMode);
+  const { isDesktop } = useWindowSize();
   const userSettings = useSelector(selectUserSettings);
+  // Opening a workspace mounts another sidebar and destroys this row, so wait
+  // out a possible second click before navigating.
+  const { schedule: scheduleOpenWorkspace, cancel: cancelOpenWorkspace } =
+    useDelayedSingleClick();
 
   // The pinned copy is a second instance of this list, so its folds are keyed
   // apart from the workspace rows in the Workspace section.
@@ -175,12 +234,11 @@ export default function WorkspaceList({
       }
     }
     if (!targets.length) return undefined;
-    let cancelled = false;
     void Promise.all(
       targets.map(async (agent) => {
         try {
           const tree = await fetchAgentSessions(agent);
-          if (cancelled) return;
+          if (!sessionsMounted.current) return;
           setSessionTrees((current) => ({ ...current, [agent.id]: tree }));
         } catch {
           // Keep the agent row usable; a later expand retries the listing.
@@ -188,9 +246,6 @@ export default function WorkspaceList({
         }
       }),
     );
-    return () => {
-      cancelled = true;
-    };
   }, [agentsByWorkspace, expandedWorkspaceIds, sessionRefresh]);
 
   useEffect(() => {
@@ -231,13 +286,83 @@ export default function WorkspaceList({
         workspaceId,
         getDefaultConversation(userSettings),
       );
-      navigate(`/chat/${id}`);
+      navigate(`/chat/${id}`, { state: { openWorkspacePanel: true } });
       onNavigate?.();
     } catch (error) {
       notifyError(error instanceof Error ? error.message : String(error));
     } finally {
       setCreatingChat(null);
     }
+  };
+
+  // Dragging a chat or an agent session onto a workspace row attaches it; a
+  // link dragged out of another workspace moves with it. Only the sidebar's
+  // private MIME types are accepted, so file or text drags keep their own
+  // meaning.
+  const acceptsWorkspaceDrag = (dataTransfer: DataTransfer | null) =>
+    isChatDrag(dataTransfer) || isAgentSessionDrag(dataTransfer);
+
+  const handleWorkspaceDragOver = (
+    event: DragEvent<HTMLDivElement>,
+    workspaceId: string,
+  ) => {
+    if (!acceptsWorkspaceDrag(event.dataTransfer)) return;
+    // Without preventDefault the browser never fires the drop event.
+    event.preventDefault();
+    event.dataTransfer.dropEffect = "move";
+    setDragOverWorkspaceId((current) =>
+      current === workspaceId ? current : workspaceId,
+    );
+  };
+
+  const handleWorkspaceDragLeave = (
+    event: DragEvent<HTMLDivElement>,
+    workspaceId: string,
+  ) => {
+    // dragleave also fires when the pointer moves onto a child of the row.
+    if (event.currentTarget.contains(event.relatedTarget as Node | null)) return;
+    setDragOverWorkspaceId((current) =>
+      current === workspaceId ? null : current,
+    );
+  };
+
+  const handleWorkspaceDrop = (
+    event: DragEvent<HTMLDivElement>,
+    workspaceId: string,
+  ) => {
+    if (!acceptsWorkspaceDrag(event.dataTransfer)) return;
+    event.preventDefault();
+    setDragOverWorkspaceId(null);
+
+    if (isChatDrag(event.dataTransfer)) {
+      const drag = readChatDrag(event.dataTransfer);
+      if (!drag) return;
+      void onChatDrop?.({
+        conversationId: drag.conversationId,
+        targetWorkspaceId: workspaceId,
+        sourceWorkspaceId: drag.workspaceId,
+      });
+      return;
+    }
+
+    const drag = readAgentSessionDrag(event.dataTransfer);
+    if (!drag) return;
+    void onSessionDrop?.({
+      agentId: drag.agentId,
+      sessionId: drag.sessionId,
+      targetWorkspaceId: workspaceId,
+      sourceWorkspaceId: drag.workspaceId,
+    });
+  };
+
+  // A double click on the workspace's name area folds or unfolds its attached
+  // items, like the trailing chevron. The action buttons keep their own clicks.
+  const toggleWorkspaceCollapse = (
+    workspaceId: string,
+    expandable: boolean,
+  ) => {
+    if (!expandable) return;
+    dispatch(toggleTopic(collapseId(workspaceRowCollapseId(workspaceId))));
   };
 
   const remove = (workspace: { id: string; name: string }) => {
@@ -261,11 +386,11 @@ export default function WorkspaceList({
   };
 
   const header = variant === "all" && (
-    <div className="mb-1 flex items-center gap-1 rounded-lg bg-base-200/70 px-2 py-1">
+    <div className="-ml-2 -mr-1 mb-1 flex min-h-8 items-center gap-1 rounded-lg bg-base-200/70 px-3 py-1">
       <button
         type="button"
         onClick={() => dispatch(toggleTopic("__workspaces__"))}
-        className="flex min-h-6 min-w-0 flex-1 items-center gap-1 rounded-md text-left text-[11px] font-semibold uppercase tracking-wide text-base-content/70 transition hover:text-base-content"
+        className="flex min-h-6 min-w-0 flex-1 cursor-pointer items-center gap-1 rounded-md text-left text-[11px] font-semibold uppercase tracking-wide text-base-content/70 transition hover:text-base-content"
         aria-expanded={!collapsed}
       >
         <ChevronDown
@@ -273,8 +398,13 @@ export default function WorkspaceList({
           className={`shrink-0 transition-transform ${collapsed ? "-rotate-90" : ""}`}
         />
         <Workspace size={12} className="shrink-0" />
-        <span className="truncate">{t("workspace.sidebar_title")}</span>
+        <span className="min-w-0 flex-1 truncate">
+          {t("workspace.sidebar_title")}
+        </span>
       </button>
+      <span className="text-[11px] font-normal tabular-nums text-base-content/35">
+        {listedWorkspaces.length}
+      </span>
       <button
         type="button"
         onClick={create}
@@ -312,8 +442,19 @@ export default function WorkspaceList({
         return (
           <div key={workspace.id}>
             <div
-              className={`group flex items-center rounded-xl transition bg-[var(--group-tint)] hover:bg-[var(--group-tint-hover)] ${
+              data-guide="workspace-row"
+              onDragEnter={(event) => handleWorkspaceDragOver(event, workspace.id)}
+              onDragOver={(event) => handleWorkspaceDragOver(event, workspace.id)}
+              onDragLeave={(event) =>
+                handleWorkspaceDragLeave(event, workspace.id)
+              }
+              onDrop={(event) => handleWorkspaceDrop(event, workspace.id)}
+              className={`group flex min-h-9 cursor-pointer items-center rounded-lg px-1 transition bg-[var(--group-tint)] hover:bg-[var(--group-tint-hover)] ${
                 active ? "text-accent" : "text-base-content"
+              } ${
+                dragOverWorkspaceId === workspace.id
+                  ? "ring-2 ring-accent/60 ring-offset-0"
+                  : ""
               }`}
               style={
                 {
@@ -336,9 +477,9 @@ export default function WorkspaceList({
                   )
                 }
                 disabled={!expandable}
-                className={`ml-1 flex h-5 w-5 shrink-0 items-center justify-center rounded text-base-content/40 ${
+                className={`mr-1 flex h-5 w-5 shrink-0 items-center justify-center rounded-md text-base-content/40 ${
                   expandable
-                    ? "hover:text-base-content"
+                    ? "cursor-pointer hover:text-base-content"
                     : "cursor-default opacity-40"
                 }`}
                 aria-expanded={expanded}
@@ -351,21 +492,29 @@ export default function WorkspaceList({
               </button>
               <button
                 type="button"
-                onClick={() => {
-                  navigate(`/workspace/${workspace.id}`);
-                  onNavigate?.();
+                onClick={(event) => {
+                  // The second click of a double click folds the row instead.
+                  if (event.detail > 1) {
+                    cancelOpenWorkspace();
+                    return;
+                  }
+                  scheduleOpenWorkspace(() => {
+                    // Opening a workspace also unfolds its right-hand Files panel.
+                    navigate(`/workspace/${workspace.id}`, {
+                      state: { openWorkspacePanel: true },
+                    });
+                    onNavigate?.();
+                  });
                 }}
-                className="flex min-w-0 flex-1 items-center gap-2 px-2 py-1.5 text-left"
+                onDoubleClick={() => {
+                  cancelOpenWorkspace();
+                  toggleWorkspaceCollapse(workspace.id, expandable);
+                }}
+                className="flex min-w-0 flex-1 cursor-pointer items-center gap-2 self-stretch text-left"
               >
                 <span
-                  className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg"
-                  style={{
-                    color: workspaceColor.hex,
-                    backgroundColor: withAlpha(
-                      workspaceColor.hex,
-                      active ? 0.2 : 0.12,
-                    ),
-                  }}
+                  className="flex h-6 w-6 shrink-0 items-center justify-center"
+                  style={{ color: workspaceColor.hex }}
                 >
                   <WorkspaceIcon size={15} />
                 </span>
@@ -373,6 +522,9 @@ export default function WorkspaceList({
                   {workspace.name}
                 </span>
               </button>
+              <span className="mx-1 shrink-0 text-[11px] tabular-nums font-semibold text-base-content/70">
+                {chats.length > 999 ? "999+" : chats.length}
+              </span>
               <button
                 type="button"
                 disabled={creatingChat === workspace.id}
@@ -387,7 +539,7 @@ export default function WorkspaceList({
                   <Add size={14} />
                 )}
               </button>
-              <Popover className="relative mr-1">
+              <Popover className="relative">
                 <PopoverButton
                   data-guide="workspace-menu"
                   className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-base-content/40 opacity-0 transition hover:bg-base-300 hover:text-base-content group-hover:opacity-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
@@ -429,17 +581,43 @@ export default function WorkspaceList({
                         type="button"
                         onClick={() => {
                           close();
-                          openModal("workspaceRename", {
+                          openModal("workspaceEdit", {
                             workspaceId: workspace.id,
-                            initialName: workspace.name,
-                            initialIcon: workspace.icon,
-                            initialColor: workspaceColor.id,
                           });
                         }}
+                        data-guide="workspace-manage"
                         className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-xs text-base-content/80 transition hover:bg-base-200"
                       >
                         <Edit size={14} />
-                        {t("common.edit")}
+                        {t("workspace.manage_workspace")}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          close();
+                          navigate(`/workspace/${workspace.id}/files`);
+                        }}
+                        data-guide="workspace-file-manager"
+                        className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-xs text-base-content/80 transition hover:bg-base-200"
+                      >
+                        <Folder size={14} />
+                        {t("workspace.file_manager")}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          close();
+                          openModal("workspaceAttachAgentSession", {
+                            workspaceId: workspace.id,
+                            agents,
+                            sessionLinks,
+                          });
+                        }}
+                        data-guide="attach-agent-session-menu-item"
+                        className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-xs text-base-content/80 transition hover:bg-base-200"
+                      >
+                        <Link size={14} />
+                        {t("workspace.attach_agent_session")}
                       </button>
                       <button
                         type="button"
@@ -447,6 +625,7 @@ export default function WorkspaceList({
                           close();
                           remove(workspace);
                         }}
+                        data-guide="delete-workspace-menu-item"
                         className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-xs text-error transition hover:bg-error/10"
                       >
                         <TrashCan size={14} />
@@ -459,34 +638,73 @@ export default function WorkspaceList({
             </div>
             {expanded && expandable && (
               <div
-                className="mb-1 ml-8 flex flex-col gap-0.5 border-x-2 px-2"
-                style={{
-                  borderColor: groupRule(workspaceColor.hex, isDark),
-                }}
+                data-guide="workspace-chats"
+                className="relative ml-2 mr-1 flex flex-col gap-1 px-2"
               >
+                <span
+                  aria-hidden="true"
+                  data-guide="group-rule"
+                  data-side="left"
+                  className="pointer-events-none absolute inset-y-0 left-0 w-0.5"
+                  style={{
+                    background: groupRuleGradient(workspaceColor.hex, isDark),
+                  }}
+                />
+                <span
+                  aria-hidden="true"
+                  data-guide="group-rule"
+                  data-side="right"
+                  className="pointer-events-none absolute inset-y-0 right-0 w-0.5"
+                  style={{
+                    background: groupRuleGradient(workspaceColor.hex, isDark),
+                  }}
+                />
                 {chats.map((chat) => {
                   const chatActive = location.pathname === `/chat/${chat.id}`;
+                  const chatDragging = draggingConversationId === chat.id;
                   return (
                     <div
                       key={chat.id}
-                      className={`group/chat flex items-center gap-1 rounded-md px-1 py-0.5 ${
+                      data-guide="workspace-chat-row"
+                      draggable
+                      onDragStart={(event) => {
+                        setChatDragData(event.dataTransfer, chat.id, workspace.id);
+                        onChatDragStart?.(chat.id, workspace.id);
+                      }}
+                      onDragEnd={() => onChatDragEnd?.()}
+                      className={`group/chat relative -mx-2 flex items-center gap-1 border border-transparent px-2 py-1 ${
                         chatActive
-                          ? "bg-base-200 text-base-content"
-                          : "hover:bg-base-200"
+                          ? "bg-[var(--chat-tint)] text-base-content"
+                          : "text-base-content hover:bg-[var(--chat-tint-hover)] transition-all duration-100"
+                      } ${
+                        chatDragging
+                          ? "border-accent/60 bg-accent/10 dark:bg-accent/20"
+                          : ""
                       }`}
+                      style={{
+                        "--chat-tint": chatRowTint(
+                          workspaceColor.hex,
+                          isDark,
+                          { active: true },
+                        ),
+                        "--chat-tint-hover": chatRowTint(
+                          workspaceColor.hex,
+                          isDark,
+                          { hover: true },
+                        ),
+                      } as CSSProperties}
                     >
                       <button
                         type="button"
                         onClick={() => {
-                          navigate(`/chat/${chat.id}`);
+                          navigate(`/chat/${chat.id}`, {
+                            state: { openWorkspacePanel: true },
+                          });
                           onNavigate?.();
                         }}
                         aria-current={chatActive ? "page" : undefined}
-                        className={`min-w-0 flex-1 truncate text-left text-[11px] ${
-                          chatActive
-                            ? "font-medium text-base-content"
-                            : "text-base-content/80"
-                        }`}
+                        className="min-w-0 flex-1 truncate text-left text-xs leading-relaxed"
+                        style={{ cursor: isDesktop ? "text" : "pointer" }}
                       >
                         {chat.title || t("conversation.untitled")}
                       </button>
@@ -495,18 +713,15 @@ export default function WorkspaceList({
                         onClick={() =>
                           void detachWorkspaceChat(workspace.id, chat.id)
                         }
-                        className="flex h-4 w-4 items-center justify-center rounded text-base-content/40 opacity-0 transition hover:text-error group-hover/chat:opacity-100"
+                        className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-base-content/40 opacity-0 transition-all duration-200 hover:bg-base-300 hover:text-error group-hover/chat:opacity-100"
                         title={t("workspace.detach_chat")}
                         aria-label={t("workspace.detach_chat")}
                       >
-                        ×
+                        <span className="text-[16px] leading-none">×</span>
                       </button>
                     </div>
                     );
                 })}
-                {chats.length > 0 && attachedAgents.length > 0 && (
-                  <div className="my-1 border-t border-base-300/70" />
-                )}
                 {attachedAgents.map((agent) => {
                   const sessionIds = workspaceSessionIds(
                     sessionLinks,
@@ -624,6 +839,7 @@ export default function WorkspaceList({
                         <AgentSessionList
                           agent={agent}
                           tree={scoped}
+                          dragSourceWorkspaceId={workspace.id}
                           activeSessionId={activeSessionIdFor(
                             openAgent,
                             agent,
@@ -670,7 +886,7 @@ export default function WorkspaceList({
   }
 
   return (
-    <div className="px-3 pt-3 pb-1" data-guide="workspace-list">
+    <div className={`pl-3 pr-2 ${SECTION_RHYTHM}`} data-guide="workspace-list">
       {header}
       {body}
     </div>

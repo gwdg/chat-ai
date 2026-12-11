@@ -6,12 +6,13 @@ import { useSyncConversation } from "../hooks/useSyncConversation";
 import { useSendMessage } from "../hooks/useSendMessage";
 import { usePendingPrompt } from "../hooks/usePendingPrompt";
 import { useConversationSummaries } from "../hooks/useConversationSummaries";
+import { useFeedbackConversationSync } from "../hooks/useFeedbackConversationSync";
 import { useAgents } from "../agents/agentStore";
 import { useUpdateModelsData } from "../hooks/useUpdateModelsData";
 import { useUpdateUserData } from "../hooks/useUpdateUserData";
 import { useWindowSize } from "../hooks/useWindowSize";
 import { useSettingsDeepLink } from "../hooks/useSettingsDeepLink";
-import { useFilePreview } from "../context/FilePreviewContext";
+import { useSyncEngine } from "../hooks/useSyncEngine";
 
 import CollapsibleFooter from "../components/Footer/CollapsibleFooter";
 import SidebarWrapper from "../components/Sidebar/SidebarWrapper";
@@ -21,7 +22,6 @@ import ChatAgentSidebar from "../components/Workspace/ChatAgentSidebar";
 import AgentFilePreviewPanel from "../components/Agent/AgentFilePreviewPanel";
 import ChatFilePreviewPanel from "../components/Conversation/ChatFilePreviewPanel";
 import PersonaChatBanner from "../components/Conversation/PersonaChatBanner";
-import HallucinationWarning from "../components/Conversation/HallucinationWarning";
 import TourManager from "../components/SettingsPanel/TourManager";
 import { useEffect, useState } from "react";
 import {
@@ -32,10 +32,12 @@ import {
 import { resetMcpConfirmationSession } from "../agent/mcpConfirmation";
 import { isAgentEnabled } from "../apis/agentEndpoints";
 import { setLastConversation } from "../Redux/reducers/lastConversationSlice";
-import { selectGlobalMcpServers } from "../Redux/reducers/userSettingsReducer";
+import { selectGlobalMcpServers, selectMcpToolPolicy } from "../Redux/reducers/userSettingsReducer";
 
 import { useNavigate } from "react-router";
 import AnnouncementBar from "../components/Header/AnnouncementBar";
+import { isFeatureEnabled } from "../config/deployment";
+import { RIGHT_PANEL_STATE_EVENT } from "../utils/rightSidePanel";
 
 export default function ChatPage() {
   const params = useParams();
@@ -43,22 +45,27 @@ export default function ChatPage() {
   const { conversationId } = useParams();
   const dispatch = useDispatch();
   const navigate = useNavigate();
-  const { isMobile } = useWindowSize();
+  const { isMobile, windowWidth } = useWindowSize();
 
   const [localState, setLocalState] = useState(() => getDefaultConversation());
-  const { preview: chatFilePreview } = useFilePreview();
   const [filePreview, setFilePreview] = useState<{
     agentId: string;
     path: string;
   } | null>(null);
+  const [rightPanelOpen, setRightPanelOpen] = useState(false);
   const agents = useAgents();
+  const narrowRightPanel = windowWidth < 768;
 
   const modelsData = useUpdateModelsData();
   const userData = useUpdateUserData();
   const sendMessage = useSendMessage();
   const globalMcpServers = useSelector(selectGlobalMcpServers);
+  const mcpToolPolicy = useSelector(selectMcpToolPolicy);
 
   useSettingsDeepLink({ localState, userData, modelsData });
+  // Restores the stored sync status and keeps the five-minute timer alive. The
+  // timer does nothing until the vault is unlocked in this tab.
+  useSyncEngine();
 
   // Sync localState conversation with IndexedDB
   useSyncConversation({
@@ -70,7 +77,7 @@ export default function ChatPage() {
   // Connect to the conversation's MCP servers before the first message, so a turn does not
   // wait for it. Debounced, as the list changes with every keystroke while a URL is typed.
   const mcpServers = JSON.stringify(
-    isAgentEnabled()
+    isAgentEnabled() && mcpToolPolicy !== "never"
       ? activeMcpServers({
           ...localState?.settings,
           mcp_servers: resolveMcpServers(
@@ -108,6 +115,9 @@ export default function ChatPage() {
   });
 
   useConversationSummaries({ localState, conversationId });
+  // Sends the conversation for analysis after a finished turn, when the
+  // deployment's feedback module is on.
+  useFeedbackConversationSync(localState);
 
   useEffect(() => {
     const onPreview = (event: Event) => {
@@ -134,12 +144,24 @@ export default function ChatPage() {
     resetMcpConfirmationSession();
   }, [conversationId]);
 
+  useEffect(() => {
+    const onChange = (event) =>
+      setRightPanelOpen(Boolean((event as CustomEvent).detail?.open));
+    window.addEventListener(RIGHT_PANEL_STATE_EVENT, onChange);
+    return () => window.removeEventListener(RIGHT_PANEL_STATE_EVENT, onChange);
+  }, []);
+
+  const rightPanelAvailable =
+    isFeatureEnabled("workspaces") && !filePreview;
+  const showChat =
+    !narrowRightPanel || !rightPanelOpen || !rightPanelAvailable;
+
   return (
     <div className="flex h-dvh min-h-0">
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
       {/* Header + optional Announcement */}
       <div className="min-w-0 overflow-x-clip">
-        <TourManager />
+        {isFeatureEnabled("tutorials") && <TourManager />}
         <AnnouncementBar />
         <Header
           className="md:hidden"
@@ -170,26 +192,34 @@ export default function ChatPage() {
         />
 
         <div className="flex min-h-0 min-w-0 flex-1 gap-2">
-          <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-            {localState?.persona && (
-              <>
-                <div className="mx-auto w-full md:max-w-[85vw] xl:max-w-[1300px]">
-                  <HallucinationWarning />
-                </div>
-                <PersonaChatBanner persona={localState.persona} />
-              </>
-            )}
-            <div className="min-h-0 flex-1">
-              <Conversation
-                localState={localState}
-                setLocalState={setLocalState}
-                userData={userData}
-                modelsData={modelsData}
-              />
+          {showChat && (
+            <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+              {localState?.persona && (
+                <PersonaChatBanner
+                  persona={localState.persona}
+                  localState={localState}
+                  setLocalState={setLocalState}
+                  sendMessage={sendMessage}
+                />
+              )}
+              <div className="min-h-0 flex-1">
+                <Conversation
+                  localState={localState}
+                  setLocalState={setLocalState}
+                  userData={userData}
+                  modelsData={modelsData}
+                />
+              </div>
             </div>
-          </div>
-          {!filePreview && !chatFilePreview && (
-            <ChatAgentSidebar conversationId={localState?.id} />
+          )}
+          {/* A chat file opens in this sidebar's Preview tab, so the sidebar stays
+              put while it shows one. On a phone the open rail replaces the chat
+              instead of squeezing it. */}
+          {rightPanelAvailable && (
+            <ChatAgentSidebar
+              conversationId={localState?.id}
+              replaceChat={narrowRightPanel && rightPanelOpen}
+            />
           )}
         </div>
 

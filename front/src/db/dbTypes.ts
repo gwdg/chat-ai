@@ -16,6 +16,7 @@ export type PersonaInfo = {
   description?: string
   category?: string
   path?: string
+  courseId?: string
 }
 
 export type ConversationSettings = {
@@ -24,10 +25,13 @@ export type ConversationSettings = {
   top_p: number
   memory: number
   reasoning_effort: number
+  /** Browser agent (true, default) or the plain chat path (false). */
+  agentic_mode?: boolean
   enable_tools: boolean
   enable_web_search: boolean
   tools: Record<string, any>
   arcana: Record<string, any>
+  data_classification?: "confidential" | "public"
   [k: string]: any
 }
 
@@ -179,12 +183,22 @@ export type SourceKind =
   | 'browser'
   | 'local'
   | 'mcp'
+  // Historical: the old Arcana REST proxy is gone and the v20 upgrade deletes
+  // these rows. The kinds stay in the union for the v10 upgrade, which still has
+  // to create the row it always created for a very old database.
   | 'arcana'
   | 'arcana-filesystem'
   | 'agent'
   // A chat's own OPFS tree, linked into a workspace at /chats/<conversationId> while the chat is
   // attached (db/workspaceDb.ts#ensureChatStorageSource).
   | 'chat'
+  // The caller's folder on the SAIA filesystem (saia/saia-rag-cli/saia-fs), auto-provisioned per
+  // workspace while the deployment serves it (db/workspaceDb.ts#ensureSaiaFsSource).
+  | 'saia-fs'
+  // The caller's document collections on saia-rag, auto-provisioned per workspace while the
+  // deployment serves it (db/workspaceDb.ts#ensureSaiaRagSource). It replaces the Arcana
+  // filesystem drive in Storage.
+  | 'saia-rag'
 
 export type SourceStatus =
   | 'connected'
@@ -196,6 +210,8 @@ export type SourceStatus =
 export type WorkspaceCapabilities = {
   read: boolean
   write: boolean
+  /** The provider can append to an existing file, or the shared helper can (read + write). */
+  append?: boolean
   delete: boolean
   mkdir: boolean
   rename: boolean
@@ -210,7 +226,11 @@ export type WorkspaceCapabilities = {
 }
 
 export type BrowserConfig = { storage: 'opfs' | 'indexeddb' }
-export type LocalConfig = { handleKey: string }
+export type LocalConfig = {
+  handleKey: string
+  /** The picked folder's own name, so one folder can be recognised across workspaces. */
+  folderName?: string
+}
 export type McpConfig = {
   endpoint: string
   transport: 'streamable-http' | 'sse'
@@ -219,6 +239,12 @@ export type McpConfig = {
 export type ArcanaConfig = { remoteWorkspaceId: string; baseUrl?: string }
 export type AgentFilesConfig = { agentId: string }
 export type ChatStorageConfig = { conversationId: string }
+// The folder belongs to the caller's SAIA account, so the row carries no
+// address of its own: the endpoint is the deployment's `/mcp/saia-fs` path.
+export type SaiaFsConfig = Record<string, never>
+// saia-rag collections also belong to the caller's account, so the row has no
+// address: the endpoint is the deployment's `/mcp/saia-rag` path.
+export type SaiaRagConfig = Record<string, never>
 
 export type SourceConfig =
   | BrowserConfig
@@ -227,6 +253,8 @@ export type SourceConfig =
   | ArcanaConfig
   | AgentFilesConfig
   | ChatStorageConfig
+  | SaiaFsConfig
+  | SaiaRagConfig
 
 export type WorkspaceRow = {
   id: string
@@ -287,6 +315,11 @@ export type WorkspaceFileEntry = {
   mime?: string
   etag?: string
   childCount?: number
+  /**
+   * The entry cannot be written. A saia-rag collection carries the caller's role, so a
+   * reader-only collection marks its row (and everything below it) read-only.
+   */
+  readOnly?: boolean
 }
 
 export type WorkspaceMountRow = {
@@ -379,4 +412,21 @@ export type WorkspaceFileReferenceRow = {
   name?: string
   path?: string
   createdAt: number
+}
+
+/**
+ * Encrypted-sync bookkeeping. `sync_records` stores the remote revision and
+ * content hash a local record last agreed on, which is what turns "did this
+ * change?" into a hash comparison instead of a timestamp guess.
+ */
+export type SyncRecordRow = {
+  namespace: string
+  id: string
+  rev: number
+  hash: string
+}
+
+export type SyncMetaRow = {
+  key: string
+  value: any
 }

@@ -5,8 +5,14 @@ import { useNavigate } from "react-router-dom";
 import { getDefaultSettings } from "../utils/conversationUtils";
 import { useToast } from "./useToast";
 import { createConversation, deleteConversation, ensureFolder, getFolder, newId, saveFileReady } from "../db";
+import { attachWorkspaceChat } from "../db/workspaceDb";
 import { dataURLtoFile } from "../utils/attachments";
 import { selectUserSettings, importUserSettings } from "../Redux/reducers/userSettingsReducer";
+import {
+  arcanaShareRefsFromPersona,
+  parseArcanaShareRef,
+} from "../utils/arcanaShareLink";
+import { isBrandLocked } from "../config/brandPolicy";
 
 /**
  * `arcana_v2` and `remote_file_access` were the previous names of the
@@ -157,7 +163,10 @@ export function useImportConversation() {
       // Handle multiple conversations import
       if (Array.isArray(data?.conversations)) {
         for (const c of data.conversations) {
-          await importConversation(c);
+          // Each imported chat joins the workspace the import was started in.
+          await importConversation(c, false, topicId, {
+            workspaceId: options.workspaceId,
+          });
         }
         return;
       }
@@ -294,10 +303,26 @@ export function useImportConversation() {
       // Replace model if we have all information
       if (model?.id && model?.name) settings.model = model;
 
+      const dataClassification =
+        extractParameter(data, "data_classification") ??
+        extractParameter(data, "settings.data_classification");
+      if (
+        dataClassification === "confidential" ||
+        dataClassification === "public"
+      ) {
+        settings.data_classification = dataClassification;
+      }
+
       // tools
       const enable_tools = extractParameter(data, "enable_tools")
       if (typeof enable_tools === "boolean") {
         settings.enable_tools = enable_tools;
+      }
+      const agentic_mode =
+        extractParameter(data, "agentic_mode") ??
+        extractParameter(data, "settings.agentic_mode");
+      if (typeof agentic_mode === "boolean") {
+        settings.agentic_mode = agentic_mode;
       }
       const tools = extractParameter(data, "tools");
       if (Array.isArray(tools)) {
@@ -343,8 +368,14 @@ export function useImportConversation() {
       }
 
       // arcana
+      //
+      // Only an exported chat's own `settings.arcana` is the legacy gateway
+      // binding. A persona's top-level `arcana` is its knowledge base and is
+      // imported below as an app-side read collection instead; sending the same
+      // id to the server-side gateway would ask a second service for a
+      // collection it does not know.
       let arcana = {};
-      const arcana_id = extractParameter(data, "arcana");
+      const arcana_id = data?.settings?.arcana ?? data?.model?.arcana;
       if (arcana_id) {
         if (typeof arcana_id === "string") {
           arcana.id = arcana_id;
@@ -354,6 +385,65 @@ export function useImportConversation() {
       }
       // Replace arcana if exists
       if (arcana?.id) settings.arcana = arcana;
+
+      // A chat that was exported from a share link keeps its collection binding.
+      const arcanaShare = extractParameter(data, "arcana_share");
+      const arcanaShareRef = parseArcanaShareRef(
+        typeof arcanaShare === "string"
+          ? arcanaShare
+          : arcanaShare?.collection,
+      );
+      if (arcanaShareRef) {
+        settings.arcana_share = {
+          ...arcanaShareRef,
+          name: String(arcanaShare?.name || arcanaShareRef.name).trim(),
+        };
+        // The read tools need tools on, unless a brand fixes that switch.
+        if (!isBrandLocked("tools")) settings.enable_tools = true;
+      }
+
+      // The chat may carry several collections, each with a short description.
+      const arcanaShares = extractParameter(data, "arcana_shares");
+      const shareList = [];
+      const seenShares = new Set();
+      if (Array.isArray(arcanaShares)) {
+        for (const item of arcanaShares) {
+          const ref = parseArcanaShareRef(
+            typeof item === "string" ? item : item?.collection,
+          );
+          if (!ref || seenShares.has(ref.collection)) continue;
+          seenShares.add(ref.collection);
+          const description =
+            typeof item?.description === "string" ? item.description.trim() : "";
+          shareList.push({
+            ...ref,
+            name: String(item?.name || ref.name).trim(),
+            ...(description ? { description } : {}),
+          });
+        }
+        if (shareList.length) {
+          if (!isBrandLocked("tools")) settings.enable_tools = true;
+        }
+      }
+
+      // A persona's `arcana` block is its knowledge base. Import it as a read
+      // binding of this chat (the Arcana Tools list), so the agent can search
+      // the collection, quote a page and show it as a source card. The legacy
+      // `settings.arcana` above stays for the server-side gateway, but it is
+      // not what the app-side read tools use. `enable_tools` is deliberately
+      // left alone: the Arcana tools run in the agent path and a course persona
+      // may keep GWDG Tools off.
+      for (const ref of arcanaShareRefsFromPersona(data?.arcana)) {
+        if (seenShares.has(ref.collection)) continue;
+        seenShares.add(ref.collection);
+        shareList.push(ref);
+      }
+      if (shareList.length) {
+        settings.arcana_shares = shareList;
+        if (!isBrandLocked("tools")) {
+          settings.tools = { ...(settings.tools || {}), arcana_tools: true };
+        }
+      }
 
       // Determine folder assignment
       let folderId = topicId;
@@ -405,6 +495,14 @@ export function useImportConversation() {
               description: personaDescription,
             }
           : null;
+      // A persona that carries a course keeps the id, so the chat banner can
+      // link back to `/course/<id>`.
+      const personaCourseId = String(
+        explicitPersona?.courseId || data?.course?.id || "",
+      ).trim();
+      if (personaInfo && personaCourseId) {
+        personaInfo.courseId = personaCourseId;
+      }
 
       // Create new conversation
       const newId = await createConversation(
@@ -421,6 +519,11 @@ export function useImportConversation() {
 
       if (!newId) {
         throw new Error("Failed to create new conversation");
+      }
+      // An import started inside a workspace (or from a chat that belongs to
+      // one) joins that workspace, exactly like "New chat" does.
+      if (options.workspaceId && !options.metaChat) {
+        await attachWorkspaceChat(options.workspaceId, newId);
       }
       console.log("Navigating to new chat");
       if (!silent && !options.metaChat) navigate(`/chat/${newId}`, { replace: true });

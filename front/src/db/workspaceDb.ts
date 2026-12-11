@@ -1,6 +1,6 @@
 import { useLiveQuery } from "dexie-react-hooks";
+import { useEffect, useState } from "react";
 import i18n from "../i18n";
-import { isArcanasEnabled } from "../utils/modules";
 
 import { db, createConversation, newId } from "./index";
 import type {
@@ -108,11 +108,12 @@ export async function listCloneTargets() {
     .filter(
       (source) =>
         source.kind !== "browser" &&
-        source.kind !== "arcana" &&
-        source.kind !== "arcana-filesystem" &&
         source.kind !== "agent" &&
         // A chat's folder is derived: its files belong to the chat, not to a clone target.
         source.kind !== "chat" &&
+        // saia-fs is an MCP filesystem: a git object database is binary and would be
+        // pushed through base64 one object at a time.
+        source.kind !== "saia-fs" &&
         source.readOnly !== true &&
         (!source.deviceId || source.deviceId === getDeviceId()) &&
         source.capabilities?.write === true &&
@@ -133,7 +134,10 @@ export async function listCloneTargets() {
     );
 }
 
-export async function createWorkspace(name: string): Promise<string> {
+export async function createWorkspace(
+  name: string,
+  options: { icon?: string; color?: string } = {},
+): Promise<string> {
   const trimmed = name.trim();
   if (!trimmed) throw new Error("Workspace name is required");
   const existing = await db.workspaces.toArray();
@@ -145,16 +149,24 @@ export async function createWorkspace(name: string): Promise<string> {
     throw new Error("A workspace with this name already exists");
   }
   const id = newId();
+  const icon =
+    typeof options.icon === "string" && options.icon.trim()
+      ? options.icon
+      : "rocket";
+  const color =
+    typeof options.color === "string" && options.color.trim()
+      ? options.color
+      : undefined;
   const workspace: WorkspaceRow = {
     id,
     name: trimmed,
-    icon: "rocket",
+    icon,
+    ...(color ? { color } : {}),
     createdAt: now(),
     lastModified: now(),
   };
   await db.workspaces.add(workspace);
   await ensureBrowserSource(id);
-  await ensureArcanaFilesystemSource(id);
   return id;
 }
 
@@ -170,7 +182,7 @@ export async function ensureBrowserSource(
   return addSource({
     workspaceId,
     kind: "browser",
-    label: i18n.t("workspace.source_browser"),
+    label: i18n.t("workspace.source_browser_label"),
     config: { storage: "indexeddb" },
     status: "offline",
   });
@@ -360,20 +372,60 @@ export async function syncChatStorageSources(
   );
 }
 
-/** Every workspace gets the Arcana Tools filesystem unless the Arcanas module is off. */
-export async function ensureArcanaFilesystemSource(
+/**
+ * The caller's saia-rag collections, for every workspace.
+ *
+ * Like the SAIA filesystem this is reconciled by `WorkspaceStorageManager` once
+ * the service's health probe answers, because availability is an async HTTP
+ * question that neither a Dexie upgrade nor `createWorkspace` can answer. It
+ * replaced the Arcana filesystem as the document drive; the Dexie v20 upgrade
+ * removed the old rows together with the legacy REST proxy.
+ */
+export async function ensureSaiaRagSource(
   workspaceId: string,
 ): Promise<string | undefined> {
-  if (!isArcanasEnabled()) return undefined;
+  if (!workspaceId) return undefined;
   const existing = await db.workspace_sources
     .where("[workspaceId+kind]")
-    .equals([workspaceId, "arcana-filesystem"])
+    .equals([workspaceId, "saia-rag"])
     .first();
   if (existing) return existing.id;
   return addSource({
     workspaceId,
-    kind: "arcana-filesystem",
-    label: i18n.t("workspace.kind_arcana-filesystem"),
+    kind: "saia-rag",
+    label: i18n.t("workspace.kind_saia-rag"),
+    config: {},
+    status: "offline",
+  });
+}
+
+/**
+ * The caller's SAIA filesystem, for every workspace.
+ *
+ * Unlike the Arcana source this cannot be created in a Dexie upgrade or in
+ * `createWorkspace`: whether the service is available is answered by its health
+ * probe, which is an async HTTP call. `WorkspaceStorageManager` reconciles it
+ * once `hooks/useSaiaFsAccess` reports the service, so a workspace whose dialog
+ * was never opened has no row yet — exactly like the Arcana source before it was
+ * first opened, and nothing else depends on the row existing.
+ *
+ * A row is never removed here. A service that disappears leaves it in place: it
+ * reports its own error, and deleting it would also delete the mounts pointing
+ * into it.
+ */
+export async function ensureSaiaFsSource(
+  workspaceId: string,
+): Promise<string | undefined> {
+  if (!workspaceId) return undefined;
+  const existing = await db.workspace_sources
+    .where("[workspaceId+kind]")
+    .equals([workspaceId, "saia-fs"])
+    .first();
+  if (existing) return existing.id;
+  return addSource({
+    workspaceId,
+    kind: "saia-fs",
+    label: i18n.t("workspace.kind_saia-fs"),
     config: {},
     status: "offline",
   });
@@ -483,14 +535,20 @@ export async function listWorkspaceSummaries() {
   }));
 }
 
+// Same snapshot default as `useConversationList`: every page mounts its own
+// sidebar, and an empty default empties the workspace section for the first
+// frames of a page swap.
+let workspaceListSnapshot: WorkspaceRow[] = [];
+
 export function useWorkspaceList(): WorkspaceRow[] {
-  return (
+  const workspaces =
     useLiveQuery(
       () => db.workspaces.orderBy("lastModified").reverse().toArray(),
       [],
-      [] as WorkspaceRow[],
-    ) ?? []
-  );
+      workspaceListSnapshot,
+    ) ?? [];
+  workspaceListSnapshot = workspaces;
+  return workspaces;
 }
 
 export function useWorkspace(id?: string): WorkspaceRow | undefined {
@@ -511,6 +569,169 @@ export function useWorkspaceSources(workspaceId?: string): WorkspaceSourceRow[] 
       [] as WorkspaceSourceRow[],
     ) ?? []
   );
+}
+
+const localFolderName = (source: WorkspaceSourceRow): string => {
+  const named = (source.config as { folderName?: unknown } | undefined)
+    ?.folderName;
+  const name = typeof named === "string" ? named.trim() : "";
+  return name || source.label;
+};
+
+const sameLocalFolder = async (
+  left: WorkspaceSourceRow,
+  right: WorkspaceSourceRow,
+  handles: Map<string, FileSystemDirectoryHandle | undefined>,
+): Promise<boolean> => {
+  if (left.id === right.id) return true;
+  if (localFolderName(left) !== localFolderName(right)) return false;
+  const leftHandle = handles.get(left.id);
+  const rightHandle = handles.get(right.id);
+  if (!leftHandle || !rightHandle) return true;
+  if (!leftHandle.isSameEntry) return true;
+  try {
+    return await leftHandle.isSameEntry(rightHandle);
+  } catch {
+    return false;
+  }
+};
+
+/**
+ * One row per local folder: the same folder mounted in several workspaces is one
+ * entry, while two different folders that happen to share a name stay apart.
+ */
+export async function distinctLocalSources(
+  rows: WorkspaceSourceRow[],
+  preferredWorkspaceId?: string,
+): Promise<WorkspaceSourceRow[]> {
+  const handles = new Map<string, FileSystemDirectoryHandle | undefined>();
+  for (const row of rows) handles.set(row.id, await getSourceHandle(row.id));
+  return groupLocalSources(rows, handles, preferredWorkspaceId);
+}
+
+/** The dedupe step of `distinctLocalSources`, with the handles already loaded. */
+export async function groupLocalSources(
+  rows: WorkspaceSourceRow[],
+  handles: Map<string, FileSystemDirectoryHandle | undefined>,
+  preferredWorkspaceId?: string,
+): Promise<WorkspaceSourceRow[]> {
+  const ordered = [...rows].sort((left, right) => {
+    const leftPreferred = left.workspaceId === preferredWorkspaceId ? 1 : 0;
+    const rightPreferred = right.workspaceId === preferredWorkspaceId ? 1 : 0;
+    if (leftPreferred !== rightPreferred) return rightPreferred - leftPreferred;
+    return right.lastModified - left.lastModified;
+  });
+  const distinct: WorkspaceSourceRow[] = [];
+  for (const row of ordered) {
+    let duplicate = false;
+    for (const kept of distinct) {
+      if (await sameLocalFolder(kept, row, handles)) {
+        duplicate = true;
+        break;
+      }
+    }
+    if (!duplicate) distinct.push(row);
+  }
+  return distinct;
+}
+
+/** Every local folder this browser has been granted, across all workspaces. */
+export async function listDeviceLocalSources(): Promise<WorkspaceSourceRow[]> {
+  const rows = await db.workspace_sources
+    .where("kind")
+    .equals("local")
+    .toArray();
+  const deviceId = getDeviceId();
+  return rows.filter((row) => !row.deviceId || row.deviceId === deviceId);
+}
+
+/**
+ * Forget a device folder everywhere: the row in every workspace that points at
+ * the same folder, its stored permission and every mount of it. The folder stays
+ * on disk; Chat AI simply stops holding it, and it leaves the device list.
+ */
+export async function unmountLocalFolder(sourceId: string): Promise<void> {
+  const source = await db.workspace_sources.get(sourceId);
+  if (!source) return;
+  if (source.kind !== "local") {
+    await removeSource(sourceId);
+    return;
+  }
+  const rows = await db.workspace_sources.where("kind").equals("local").toArray();
+  const handles = new Map<string, FileSystemDirectoryHandle | undefined>();
+  for (const row of rows) handles.set(row.id, await getSourceHandle(row.id));
+  for (const row of rows) {
+    if (row.id === sourceId || (await sameLocalFolder(source, row, handles))) {
+      await removeSource(row.id);
+    }
+  }
+}
+
+/**
+ * Gives the workspace its own source row for a local folder that was mounted
+ * elsewhere, reusing the row when the folder is already there.
+ */
+export async function adoptLocalSource(
+  workspaceId: string,
+  sourceId: string,
+): Promise<string> {
+  const source = await db.workspace_sources.get(sourceId);
+  if (!source) throw new Error(`Source not found: ${sourceId}`);
+  if (source.workspaceId === workspaceId) return source.id;
+  if (source.kind !== "local") return source.id;
+  const siblings = await db.workspace_sources
+    .where("workspaceId")
+    .equals(workspaceId)
+    .toArray();
+  const handle = await getSourceHandle(sourceId);
+  for (const sibling of siblings) {
+    if (sibling.kind !== "local") continue;
+    const handles = new Map([
+      [sibling.id, await getSourceHandle(sibling.id)],
+      [source.id, handle],
+    ]);
+    if (await sameLocalFolder(sibling, source, handles)) return sibling.id;
+  }
+  return addSource({
+    workspaceId,
+    kind: "local",
+    label: source.label,
+    config: {
+      ...(source.config as Record<string, unknown>),
+    } as WorkspaceSourceRow["config"],
+    capabilities: source.capabilities,
+    readOnly: source.readOnly === true,
+    status: "offline",
+    handle: handle ?? undefined,
+  });
+}
+
+/**
+ * The device-wide folder list for the storage rail: every folder ever mounted on
+ * this device, one row per folder, favouring the caller's own workspace.
+ */
+export function useDeviceLocalSources(
+  preferredWorkspaceId?: string,
+): WorkspaceSourceRow[] {
+  const rows =
+    useLiveQuery(
+      () => db.workspace_sources.where("kind").equals("local").toArray(),
+      [],
+      [] as WorkspaceSourceRow[],
+    ) ?? [];
+  const [distinct, setDistinct] = useState<WorkspaceSourceRow[]>([]);
+  useEffect(() => {
+    let cancelled = false;
+    const deviceId = getDeviceId();
+    const mine = rows.filter((row) => !row.deviceId || row.deviceId === deviceId);
+    void distinctLocalSources(mine, preferredWorkspaceId).then((list) => {
+      if (!cancelled) setDistinct(list);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [rows, preferredWorkspaceId]);
+  return distinct;
 }
 
 export type AddSourceInput = {
@@ -683,6 +904,28 @@ export function useWorkspaceMounts(workspaceId?: string): WorkspaceMountRow[] {
           : [],
       [workspaceId],
       [] as WorkspaceMountRow[],
+    ) ?? []
+  );
+}
+
+/** Every mount in the database, across workspaces — for unmounting from the device pane. */
+export function useAllWorkspaceMounts(): WorkspaceMountRow[] {
+  return (
+    useLiveQuery(
+      () => db.workspace_mounts.toArray(),
+      [],
+      [] as WorkspaceMountRow[],
+    ) ?? []
+  );
+}
+
+/** Every chat link in the database, across workspaces. */
+export function useAllWorkspaceChats(): WorkspaceChatRow[] {
+  return (
+    useLiveQuery(
+      () => db.workspace_chats.toArray(),
+      [],
+      [] as WorkspaceChatRow[],
     ) ?? []
   );
 }
@@ -924,17 +1167,38 @@ export function useWorkspaceAgentLinks(): WorkspaceAgentRow[] {
   );
 }
 
-export function useAgentWorkspaceLinks(agentId?: string): WorkspaceAgentRow[] {
-  return (
-    useLiveQuery(
-      () =>
-        agentId
-          ? db.workspace_agents.where("agentId").equals(agentId).toArray()
-          : [],
-      [agentId],
-      [] as WorkspaceAgentRow[],
-    ) ?? []
+/**
+ * The workspaces this agent is linked to, or `undefined` while Dexie has not answered.
+ *
+ * `AgentPage` clears a stale `bridgeEnabled` flag when this returns an empty list, so it
+ * must wait for the answer: acting on the empty placeholder switched a running bridge off
+ * every time the page mounted.
+ */
+export function useAgentWorkspaceLinksState(
+  agentId?: string,
+): WorkspaceAgentRow[] | undefined {
+  return useLiveQuery(
+    () =>
+      agentId
+        ? db.workspace_agents.where("agentId").equals(agentId).toArray()
+        : [],
+    [agentId],
   );
+}
+
+export function useAgentWorkspaceLinks(agentId?: string): WorkspaceAgentRow[] {
+  return useAgentWorkspaceLinksState(agentId) ?? [];
+}
+
+/**
+ * Drop every workspace link of one agent. Removing an agent deletes it here instead of
+ * waiting for a workspace page to notice the orphan, so its sessions leave the
+ * workspaces immediately, wherever the agent was removed.
+ */
+export async function removeWorkspaceAgentLinks(agentId: string): Promise<void> {
+  if (!agentId) return;
+  await db.workspace_agents.where("agentId").equals(agentId).delete();
+  await db.workspace_agent_sessions.where("agentId").equals(agentId).delete();
 }
 
 export async function removeOrphanWorkspaceAgents(

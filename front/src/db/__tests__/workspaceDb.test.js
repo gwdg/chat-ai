@@ -7,6 +7,7 @@ import {
   addFileReference,
   addSource,
   addWorkspaceMount,
+  adoptLocalSource,
   attachWorkspaceChat,
   attachWorkspaceAgent,
   attachWorkspaceAgentSession,
@@ -16,17 +17,23 @@ import {
   detachWorkspaceChat,
   detachWorkspaceAgent,
   detachWorkspaceAgentSession,
+  distinctLocalSources,
+  groupLocalSources,
   ensureBrowserSource,
   ensureChatStorageSource,
+  ensureSaiaFsSource,
   getChatWorkspaceId,
   getSourceHandle,
   getWorkspace,
   getWorkspaceAgentSessionIds,
+  listDeviceLocalSources,
+  listCloneTargets,
   listWorkspaceSummaries,
   hasWorkspaceAgentSessionLink,
   removeOrphanWorkspaceAgents,
   removeWorkspaceAgentSessionLinks,
   removeSource,
+  unmountLocalFolder,
   saveSourceHandle,
   seedWorkspaceAgentSessions,
   setWorkspaceMountReadOnly,
@@ -75,6 +82,22 @@ describe("workspace database", () => {
     );
   });
 
+  it("stores the chosen icon and colour, defaulting a plain workspace", async () => {
+    const fancyId = await createWorkspace("Fancy", {
+      icon: "star",
+      color: "rose",
+    });
+    expect(await getWorkspace(fancyId)).toMatchObject({
+      icon: "star",
+      color: "rose",
+    });
+
+    const plainId = await createWorkspace("Plain");
+    const plain = await getWorkspace(plainId);
+    expect(plain?.icon).toBe("rocket");
+    expect(plain?.color).toBeUndefined();
+  });
+
   it("pins workspaces and exposes their timestamps", async () => {
     const workspaceId = await createWorkspace("Pinned workspace");
     const created = await getWorkspace(workspaceId);
@@ -98,16 +121,15 @@ describe("workspace database", () => {
     expect((await getWorkspace(workspaceId))?.pinned).toBe(false);
   });
 
-  it("adds browser and Arcana filesystem sources to new workspaces", async () => {
+  it("creates only the browser source; other drives are provisioned on demand", async () => {
     const workspaceId = await createWorkspace("With defaults");
     const sources = await db.workspace_sources
       .where("workspaceId")
       .equals(workspaceId)
       .toArray();
-    expect(sources.map((source) => source.kind).sort()).toEqual([
-      "arcana-filesystem",
-      "browser",
-    ]);
+    // saia-rag and saia-fs are both added by the storage manager once their
+    // health probe answers, so creation cannot know about them yet.
+    expect(sources.map((source) => source.kind)).toEqual(["browser"]);
     expect(
       sources.find((source) => source.kind === "browser"),
     ).toMatchObject({
@@ -116,11 +138,11 @@ describe("workspace database", () => {
     });
   });
 
-  it("keeps the browser source when Arcanas are disabled", async () => {
+  it("does not add the RAG drive at creation, even with Arcanas enabled", async () => {
     const original = import.meta.env.VITE_MODULE_ARCANAS;
-    import.meta.env.VITE_MODULE_ARCANAS = "false";
+    import.meta.env.VITE_MODULE_ARCANAS = "true";
     try {
-      const workspaceId = await createWorkspace("Without Arcana");
+      const workspaceId = await createWorkspace("Without RAG yet");
       const sources = await db.workspace_sources
         .where("workspaceId")
         .equals(workspaceId)
@@ -129,6 +151,66 @@ describe("workspace database", () => {
     } finally {
       import.meta.env.VITE_MODULE_ARCANAS = original;
     }
+  });
+
+  it("adds the SAIA filesystem once per workspace, on demand", async () => {
+    const workspaceId = await createWorkspace("With SAIA files");
+
+    // Availability is an async `/models` answer, so creation cannot add the row:
+    // `ensureSaiaFsSource` adds it when the engine lists the service.
+    expect(
+      (await db.workspace_sources.where("workspaceId").equals(workspaceId).toArray())
+        .map((source) => source.kind),
+    ).not.toContain("saia-fs");
+
+    const first = await ensureSaiaFsSource(workspaceId);
+    const second = await ensureSaiaFsSource(workspaceId);
+
+    expect(first).toBeTruthy();
+    expect(second).toBe(first);
+    const sources = await db.workspace_sources
+      .where("workspaceId")
+      .equals(workspaceId)
+      .toArray();
+    const saia = sources.filter((source) => source.kind === "saia-fs");
+    expect(saia).toHaveLength(1);
+    expect(saia[0]).toMatchObject({
+      id: first,
+      config: {},
+      readOnly: false,
+      status: "offline",
+    });
+    // Account-plane: one folder per user, not bound to this device.
+    expect(saia[0].deviceId).toBeUndefined();
+  });
+
+  it("keeps one SAIA source per workspace", async () => {
+    const one = await createWorkspace("First");
+    const two = await createWorkspace("Second");
+
+    const sourceId = await ensureSaiaFsSource(one);
+    const otherId = await ensureSaiaFsSource(two);
+
+    expect(otherId).not.toBe(sourceId);
+    const rows = await db.workspace_sources
+      .where("workspaceId")
+      .anyOf(one, two)
+      .filter((source) => source.kind === "saia-fs")
+      .toArray();
+    expect(rows).toHaveLength(2);
+    expect(new Set(rows.map((row) => row.workspaceId))).toEqual(
+      new Set([one, two]),
+    );
+  });
+
+  it("does not offer the SAIA filesystem as a clone target", async () => {
+    const workspaceId = await createWorkspace("Clone source");
+    const sourceId = await ensureSaiaFsSource(workspaceId);
+
+    const targets = await listCloneTargets();
+
+    expect(targets.map((target) => target.kind)).not.toContain("saia-fs");
+    expect(targets.map((target) => target.id)).not.toContain(sourceId);
   });
 
   it("binds device-plane sources to this device and leaves Arcana device-free", async () => {
@@ -154,6 +236,151 @@ describe("workspace database", () => {
 
     await removeSource(browserId);
     expect(await db.workspace_sources.get(browserId)).toBeUndefined();
+  });
+
+  it("gives another workspace its own row for a device folder", async () => {
+    const first = await createWorkspace("First");
+    const second = await createWorkspace("Second");
+    const handle = { kind: "directory", name: "Notes" };
+    const sourceId = await addSource({
+      workspaceId: first,
+      kind: "local",
+      label: "Notes",
+      config: { handleKey: "", folderName: "Notes" },
+      handle,
+    });
+
+    const adopted = await adoptLocalSource(second, sourceId);
+    expect(adopted).not.toBe(sourceId);
+    const row = await db.workspace_sources.get(adopted);
+    expect(row?.workspaceId).toBe(second);
+    expect(row?.kind).toBe("local");
+    expect(row?.config).toMatchObject({ folderName: "Notes" });
+    expect(await getSourceHandle(adopted)).toBeTruthy();
+
+    expect(await adoptLocalSource(second, sourceId)).toBe(adopted);
+    expect(await adoptLocalSource(first, sourceId)).toBe(sourceId);
+  });
+
+  it("forgets a device folder in every workspace when unmounted", async () => {
+    const first = await createWorkspace("First");
+    const second = await createWorkspace("Second");
+    const handle = { kind: "directory", name: "Notes" };
+    const firstId = await addSource({
+      workspaceId: first,
+      kind: "local",
+      label: "Notes",
+      config: { handleKey: "", folderName: "Notes" },
+      handle,
+    });
+    const secondId = await addSource({
+      workspaceId: second,
+      kind: "local",
+      label: "Notes",
+      config: { handleKey: "", folderName: "Notes" },
+      handle,
+    });
+    const otherId = await addSource({
+      workspaceId: second,
+      kind: "local",
+      label: "Other",
+      config: { handleKey: "", folderName: "Other" },
+      handle: { kind: "directory", name: "Other" },
+    });
+    await addWorkspaceMount({
+      workspaceId: first,
+      sourceId: firstId,
+      sourcePath: "/",
+      path: "/Notes",
+    });
+    await addWorkspaceMount({
+      workspaceId: second,
+      sourceId: secondId,
+      sourcePath: "/",
+      path: "/Notes",
+    });
+
+    await unmountLocalFolder(firstId);
+
+    expect(await db.workspace_sources.get(firstId)).toBeUndefined();
+    expect(await db.workspace_sources.get(secondId)).toBeUndefined();
+    expect(await db.workspace_sources.get(otherId)).toBeTruthy();
+    expect(await getSourceHandle(firstId)).toBeFalsy();
+    expect(await db.workspace_mounts.toArray()).toHaveLength(0);
+  });
+
+  it("lists one device row per folder, not one per workspace", async () => {
+    const first = await createWorkspace("First");
+    const second = await createWorkspace("Second");
+    const putLocal = (workspaceId, id) =>
+      db.workspace_sources.put({
+        id,
+        workspaceId,
+        kind: "local",
+        label: "Docs",
+        deviceId: getDeviceId(),
+        config: { handleKey: "", folderName: "Docs" },
+        capabilities: {},
+        readOnly: false,
+        status: "offline",
+        createdAt: 1,
+        lastModified: 1,
+      });
+    const inFirst = "local-first";
+    const inSecond = "local-second";
+    const sameNameOtherFolder = "local-other";
+    await putLocal(first, inFirst);
+    await putLocal(second, inSecond);
+    await putLocal(second, sameNameOtherFolder);
+
+    const shared = {
+      kind: "directory",
+      name: "Docs",
+      key: "docs-1",
+      isSameEntry: async (candidate) => candidate?.key === "docs-1",
+    };
+    const other = {
+      kind: "directory",
+      name: "Docs",
+      key: "docs-2",
+      isSameEntry: async (candidate) => candidate?.key === "docs-2",
+    };
+    const handles = new Map([
+      [inFirst, shared],
+      [inSecond, shared],
+      [sameNameOtherFolder, other],
+    ]);
+
+    const rows = await listDeviceLocalSources();
+    expect(rows.map((row) => row.id)).toEqual(
+      expect.arrayContaining([inFirst, inSecond, sameNameOtherFolder]),
+    );
+
+    const distinct = await groupLocalSources(rows, handles, second);
+    const ids = distinct.map((row) => row.id);
+    expect(ids).toContain(inSecond);
+    expect(ids).toContain(sameNameOtherFolder);
+    expect(ids).not.toContain(inFirst);
+  });
+
+  it("still lists a folder once when its handles cannot be compared", async () => {
+    const first = await createWorkspace("First");
+    const second = await createWorkspace("Second");
+    const rows = [
+      { id: "a", workspaceId: first, label: "Docs", config: { folderName: "Docs" } },
+      { id: "b", workspaceId: second, label: "Docs", config: { folderName: "Docs" } },
+    ].map((row) => ({
+      ...row,
+      kind: "local",
+      capabilities: {},
+      status: "offline",
+      createdAt: 1,
+      lastModified: 1,
+    }));
+
+    const distinct = await groupLocalSources(rows, new Map(), second);
+    expect(distinct).toHaveLength(1);
+    expect(distinct[0].id).toBe("b");
   });
 
   it("mounts source folders and attaches chats to workspaces", async () => {
@@ -225,7 +452,7 @@ describe("workspace database", () => {
     await syncChatStorageSources(workspaceId, [
       { id: "chat-1", title: "Trip planning" },
     ]);
-    expect(await db.workspace_sources.count()).toBe(3);
+    expect(await db.workspace_sources.count()).toBe(2);
     expect((await db.workspace_sources.get(source.id))?.lastModified).toBe(
       before.lastModified,
     );

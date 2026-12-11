@@ -6,23 +6,25 @@
 // then talks to `<prefix>/api/...` unchanged.
 
 import { authHeaders } from "./authHeaders";
+import { agentTunnelEnabled, tunnelBody, tunnelRequest } from "./agentTunnel";
 
-/** Data-plane OpenCode routes; Vite proxies these directly in development. */
-export const AGENT_SERVICE_PATH = "/agents";
+// The engine-side model id, shared with the chat-list filter (`apis/serviceModels`).
+export { AGENT_SERVICE_MODEL } from "./serviceModels";
 
 /** Control-plane routes; SAIA-Engine proxies these to SAIA-Agents. */
 export const AGENT_CONTROL_PATH = "/engine/agents";
 
 /**
- * The model the service is registered as in the SAIA engine.
- *
- * It sits in an engine access group (`agent` by default), so `/v1/models` lists
- * it only for a user that was granted that group. The model list is therefore
- * the entitlement answer for this user, and
- * `hooks/useAgentServiceAccess.js` reads it before the add-agent dialog offers
- * the service fields.
+ * The service's routes on the app origin, served by the SAIA gateway.
  */
-export const AGENT_SERVICE_MODEL = "saia-agent";
+export const AGENT_SERVICE_PATH = "/agents";
+
+// `AGENT_SERVICE_MODEL` sits in an engine access group (`agent` by default), so
+// `/v1/models` lists it only for a user that was granted that group. The model
+// list is therefore the entitlement answer for this user, and
+// `hooks/useAgentServiceAccess.js` reads it before the add-agent dialog offers
+// the service fields. It answers `/chat/completions` like any other model,
+// including tunnel mode, so it also stays in the selector.
 
 export const serviceOpencodeUrl = (agentId, apiVersion = "v1") =>
   `${AGENT_SERVICE_PATH}/${encodeURIComponent(agentId)}/opencode/${apiVersion === "v2" ? "v2" : "v1"}`;
@@ -86,14 +88,19 @@ async function request(path, init = {}) {
   const controlPath = path.startsWith("/agents")
     ? `${AGENT_CONTROL_PATH}${path.slice("/agents".length)}`
     : `${AGENT_CONTROL_PATH}${path}`;
-  const response = await fetch(controlPath, {
-    ...init,
-    headers: {
-      ...authHeaders(),
-      ...(init.body ? { "Content-Type": "application/json" } : {}),
-      ...init.headers,
-    },
-  });
+  const response = agentTunnelEnabled()
+    ? await tunnelRequest(
+        { method: init.method || "GET", path, body: tunnelBody(init.body) },
+        init.signal,
+      )
+    : await fetch(controlPath, {
+        ...init,
+        headers: {
+          ...authHeaders(),
+          ...(init.body ? { "Content-Type": "application/json" } : {}),
+          ...init.headers,
+        },
+      });
   if (!response.ok) {
     const raw = await response.text().catch(() => "");
     const details = serviceErrorDetails(raw);
@@ -200,6 +207,14 @@ export async function deleteServiceAgent(agentId) {
   }
 }
 
+/**
+ * The agents this user owns on the service.
+ *
+ * The service is the only place that knows about an agent created from another
+ * browser or device; the sidebar keeps its own rows in localStorage, so it
+ * reconciles the two with this list (`mergeServiceAgents` in the agent store).
+ * The service already excludes stopped rows by default.
+ */
 export async function listServiceAgents() {
   return (await request("/agents?include_stopped=true")) ?? [];
 }

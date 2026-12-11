@@ -1,37 +1,46 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useSelector } from "react-redux";
 import {
   Brain,
+  ChartColumn,
   Database,
-  Download,
   Lock,
+  Settings2,
+  ShieldCheck,
   SlidersHorizontal,
-  Trash2,
   UserRound,
 } from "lucide-react";
 
-import { useModal } from "../ModalContext";
 import BaseModal from "../BaseModal";
 import DefaultModelSelector from "./DefaultModelSelector";
-import UserInfoContainer from "./UserInfoContainer";
+import ProfileSettings from "./ProfileSettings";
 import TimeoutSetter from "./TimeoutSetter";
 import UserMemoryContainer from "./UserMemoryContainer";
 import {
+  AdvancedModePreference,
   ConversationSummaryPreference,
   DocumentConversionPreference,
+  McpToolPolicyPreference,
   MemoryPreference,
   MessageDisplayPreference,
   RenderingPreferences,
   SubmissionPreference,
   SuggestionPreference,
 } from "./ChatPreferences";
-import { getExportData } from "../../utils/conversationUtils";
-import { useToast } from "../../hooks/useToast";
-import { selectUserSettings } from "../../Redux/reducers/userSettingsReducer";
-import ImportChatButton from "../../components/Sidebar/Buttons/ImportChatButton";
-import StorageStatus from "./StorageStatus";
+import DataSettings from "./DataSettings";
+import UsageSettings from "./UsageSettings";
 import EncryptionSettings from "./EncryptionSettings";
+import PrivacySettings from "./PrivacySettings";
+import {
+  isAdvancedModeUseful,
+  isChoicesEnabled,
+  isToolPanelAvailable,
+} from "../../utils/modules";
+import { isFeatureEnabled } from "../../config/deployment";
+import { isBrandExternalAllowed } from "../../config/brandPolicy";
+import { useBrand } from "../../config/BrandProvider";
+import { brandConsentGate } from "../../config/consent";
+import { isDataClassificationEnabled } from "../../config/dataClassification";
 
 const PROFILE_TABS = [
   {
@@ -42,11 +51,32 @@ const PROFILE_TABS = [
     descriptionKey: "user_settings.tabs.profile.description",
   },
   {
+    id: "usage",
+    icon: ChartColumn,
+    labelKey: "user_settings.tabs.usage.label",
+    titleKey: "user_settings.usage.title",
+    descriptionKey: "user_settings.usage.description",
+  },
+  {
     id: "chat",
     icon: SlidersHorizontal,
     labelKey: "user_settings.tabs.chat.label",
     titleKey: "user_settings.tabs.chat.title",
     descriptionKey: "user_settings.tabs.chat.description",
+  },
+  {
+    id: "privacy",
+    icon: ShieldCheck,
+    labelKey: "user_settings.tabs.privacy.label",
+    titleKey: "user_settings.tabs.privacy.title",
+    descriptionKey: "user_settings.tabs.privacy.description",
+  },
+  {
+    id: "advanced",
+    icon: Settings2,
+    labelKey: "user_settings.tabs.advanced.label",
+    titleKey: "user_settings.tabs.advanced.title",
+    descriptionKey: "user_settings.tabs.advanced.description",
   },
   {
     id: "memories",
@@ -71,15 +101,38 @@ const PROFILE_TABS = [
   },
 ];
 
-const generateFileName = (extension, username = "user") => {
-  const date = new Date();
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, "0");
-  const day = String(date.getDate()).padStart(2, "0");
-  const hour = String(date.getHours()).padStart(2, "0");
-  const minute = String(date.getMinutes()).padStart(2, "0");
-  const second = String(date.getSeconds()).padStart(2, "0");
-  return `${username}-chat-ai-${year}${month}${day}-${hour}${minute}${second}.${extension}`;
+const DATA_SUBSECTIONS = new Set(["manage", "backup", "sync"]);
+const PROFILE_SUBSECTIONS = new Set(["user", "institution", "feedback"]);
+
+// A tab that only holds one feature's preferences disappears with that feature,
+// so a deployment or brand never shows a control whose module is switched off.
+const TAB_FEATURES = {
+  memories: "memories",
+  encryption: "e2ee",
+};
+
+/**
+ * `"data"` opens the Data tab; `"data/backup"` also picks a section. The Profile
+ * tab works the same way (`"profile/institution"`), so a link can land on the
+ * institution screen directly.
+ */
+const parseInitialTab = (tab) => {
+  if (typeof tab !== "string") return { tab: null, section: null };
+  const [section, sub] = tab.split("/");
+  if (!sub) return { tab: section, section: null };
+  if (section === "data") {
+    return { tab: "data", section: DATA_SUBSECTIONS.has(sub) ? sub : null };
+  }
+  if (section === "profile") {
+    // Consents moved from Profile to the Privacy tab; keep the old deep link
+    // working instead of dropping the reader on the profile screen.
+    if (sub === "consents") return { tab: "privacy", section: null };
+    return {
+      tab: "profile",
+      section: PROFILE_SUBSECTIONS.has(sub) ? sub : null,
+    };
+  }
+  return { tab: section, section: null };
 };
 
 export default function UserSettingsModal({
@@ -91,53 +144,89 @@ export default function UserSettingsModal({
   initialTab = null,
 }) {
   const { t } = useTranslation();
-  const { openModal } = useModal();
-  const { notifySuccess, notifyError } = useToast();
-  const userSettings = useSelector(selectUserSettings);
-  const choicesModule = import.meta.env.VITE_MODULE_CHOICES === "true";
-  const [activeTab, setActiveTab] = useState(initialTab || "profile");
+  const { brand } = useBrand();
+  const choicesModule = isChoicesEnabled();
+  // Advanced mode toggles the sidebar's Agents, MCP Servers and Arcanas sections.
+  // Offer the switch while at least one of them can appear.
+  const advancedModeUseful = isAdvancedModeUseful();
+  // Privacy exists while there is something to put in it: the data
+  // classification preference, or the brand's voluntary consents (GAIA).
+  const privacyAvailable =
+    isDataClassificationEnabled() || Boolean(brandConsentGate(brand));
+  const availableTabs = PROFILE_TABS.filter((tab) => {
+    if (tab.id === "privacy") return privacyAvailable;
+    const feature = TAB_FEATURES[tab.id];
+    return !feature || isFeatureEnabled(feature);
+  });
+  const resolveTab = (tab) =>
+    availableTabs.some((entry) => entry.id === tab) ? tab : "profile";
+  const initialSelection = parseInitialTab(initialTab);
+  const [activeTab, setActiveTab] = useState(() =>
+    resolveTab(initialSelection.tab),
+  );
+  // The active tab's own section, if it has one: Profile (`user`/`institution`)
+  // or Data (`manage`/`backup`/`sync`). Each screen ignores a value that is not
+  // one of its own, so one state is enough for both.
+  const [section, setSection] = useState(initialSelection.section);
   const [highlightActiveTab, setHighlightActiveTab] = useState(false);
   const activeTabConfig =
-    PROFILE_TABS.find((tab) => tab.id === activeTab) ?? PROFILE_TABS[0];
+    availableTabs.find((tab) => tab.id === activeTab) ?? availableTabs[0];
 
   useEffect(() => {
     if (!isOpen) return undefined;
-    setActiveTab(initialTab || "profile");
+    const selection = parseInitialTab(initialTab);
+    setActiveTab(resolveTab(selection.tab));
+    setSection(selection.section);
     setHighlightActiveTab(Boolean(initialTab));
     if (!initialTab) return undefined;
     const timer = setTimeout(() => setHighlightActiveTab(false), 1800);
     return () => clearTimeout(timer);
   }, [isOpen, initialTab]);
 
-  const handleExportData = async () => {
-    try {
-      const exportData = await getExportData();
-      exportData.user_settings = userSettings;
-      const content = JSON.stringify(exportData, null, 2);
-      const file = new Blob([content], { type: "application/json" });
-      const link = document.createElement("a");
-      const objectUrl = URL.createObjectURL(file);
-      link.download = generateFileName("json", userData?.username);
-      link.href = objectUrl;
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
-      setTimeout(() => URL.revokeObjectURL(objectUrl), 0);
-      notifySuccess(t("user_settings.data.export_success"));
-    } catch (error) {
-      console.error("Failed to export local data", error);
-      notifyError(t("user_settings.data.export_error"));
-    }
-  };
-
   const renderTabContent = () => {
     if (activeTab === "profile") {
-      return userData ? (
-        <UserInfoContainer userData={userData} />
-      ) : (
-        <p className="text-sm text-base-content/70">
-          {t("common.loading")}
-        </p>
+      return (
+        <ProfileSettings
+          userData={userData}
+          modelsData={modelsData}
+          initialSection={section}
+        />
+      );
+    }
+
+    if (activeTab === "usage") {
+      return <UsageSettings userData={userData} />;
+    }
+
+    if (activeTab === "privacy") {
+      return <PrivacySettings />;
+    }
+
+    if (activeTab === "advanced") {
+      const mcpPolicyUseful =
+        isToolPanelAvailable() &&
+        isFeatureEnabled("mcp_servers") &&
+        isBrandExternalAllowed("mcp");
+      const renderingFollowsSomething = advancedModeUseful || mcpPolicyUseful;
+      return (
+        <div className="flex flex-col gap-5">
+          {advancedModeUseful && <AdvancedModePreference />}
+          {mcpPolicyUseful && (
+            <div className="border-t border-base-300 pt-5">
+              <McpToolPolicyPreference />
+            </div>
+          )}
+          <div
+            className={
+              renderingFollowsSomething
+                ? "border-t border-base-300 pt-5"
+                : undefined
+            }
+            data-guide="rendering-preference"
+          >
+            <RenderingPreferences />
+          </div>
+        </div>
       );
     }
 
@@ -151,29 +240,16 @@ export default function UserSettingsModal({
               {t("common.loading")}
             </p>
           )}
-          <div className="border-t border-base-300 pt-5" data-guide="submission-preference">
+          <div data-guide="submission-preference">
             <SubmissionPreference />
           </div>
-          <div className="border-t border-base-300 pt-5">
-            <ConversationSummaryPreference />
-          </div>
-          <div className="border-t border-base-300 pt-5">
-            <MessageDisplayPreference />
-          </div>
-          <div className="border-t border-base-300 pt-5" data-guide="rendering-preference">
-            <RenderingPreferences />
-          </div>
-          <div className="border-t border-base-300 pt-5" data-guide="document-conversion-preference">
+          <ConversationSummaryPreference />
+          <MessageDisplayPreference />
+          <div data-guide="document-conversion-preference">
             <DocumentConversionPreference />
           </div>
-          {choicesModule && (
-            <div className="border-t border-base-300 pt-5">
-              <SuggestionPreference />
-            </div>
-          )}
-          <div className="border-t border-base-300 pt-5">
-            <TimeoutSetter />
-          </div>
+          {choicesModule && <SuggestionPreference />}
+          <TimeoutSetter />
         </div>
       );
     }
@@ -189,45 +265,17 @@ export default function UserSettingsModal({
       );
     }
 
-    if (activeTab === "encryption") {
+    if (activeTab === "encryption" && isFeatureEnabled("e2ee")) {
       return <EncryptionSettings modelsData={modelsData} />;
     }
 
-    return (
-      <div className="flex flex-col gap-5">
-        <div>
-          <h3 className="text-sm font-medium text-base-content">
-            {t("user_settings.data.title")}
-          </h3>
-          <p className="mt-1 text-xs leading-relaxed text-base-content/70">
-            {t("user_settings.data.description")}
-          </p>
-        </div>
-        <StorageStatus />
-        <div className="grid gap-3 sm:grid-cols-3">
-          <ImportChatButton
-            variant={"userData"}
-          />
-          <button
-            type="button"
-            onClick={handleExportData}
-            className="btn w-full"
-            data-guide="export-data"
-          >
-            <Download className="h-4 w-4" aria-hidden="true" />
-            {t("user_settings.export_data_button")}
-          </button>
-          <button
-            type="button"
-            onClick={() => openModal("clearCache")}
-            className="btn btn-error btn-outline"
-          >
-            <Trash2 className="h-4 w-4" aria-hidden="true" />
-            {t("user_settings.clear_data_button")}
-          </button>
-        </div>
-      </div>
-    );
+    if (activeTab === "data") {
+      return (
+        <DataSettings userData={userData} initialSection={section} />
+      );
+    }
+
+    return null;
   };
 
   return (
@@ -243,7 +291,7 @@ export default function UserSettingsModal({
           aria-label={t("user_settings.tabs.navigation_label")}
           className="flex shrink-0 gap-1 overflow-x-auto border-b border-base-300 bg-base-200 p-2 md:w-56 md:flex-col md:overflow-y-auto md:border-r md:border-b-0 md:p-3"
         >
-          {PROFILE_TABS.map((tab) => {
+          {availableTabs.map((tab) => {
             const Icon = tab.icon;
             const selected = tab.id === activeTab;
             return (

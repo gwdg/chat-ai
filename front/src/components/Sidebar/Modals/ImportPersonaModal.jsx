@@ -1,17 +1,20 @@
 import React, { useState, useEffect } from "react";
 import { Trans } from "react-i18next";
+import { useNavigate } from "react-router";
 import BaseModal from "../../../modals/BaseModal";
 import { useImportConversation } from "../../../hooks/useImportConversation";
 import i18n from "../../../i18n";
 import {
   PERSONA_REPO,
-  isIgnoredPersonaFolder,
+  fetchPersona,
+  loadPersonaCatalog,
 } from "../../../utils/personaCatalog";
 import { useToast } from "../../../hooks/useToast";
 import {
   Folder,
   FolderOpen,
   Bot,
+  GraduationCap,
   Menu,
 } from "lucide-react";
 
@@ -22,8 +25,8 @@ export default function ImportPersonaModal({
   onError,
   repoOwner = PERSONA_REPO.owner,
   repoName = PERSONA_REPO.name,
-  branch = PERSONA_REPO.branch,
   topicId = null,
+  workspaceId = null,
 }) {
   const [selectedPath, setSelectedPath] = useState(null);
   const [rootContents, setRootContents] = useState({ folders: [], files: [] });
@@ -36,73 +39,50 @@ export default function ImportPersonaModal({
 
   const { notifySuccess, notifyError } = useToast();
   const importConversation = useImportConversation();
+  const navigate = useNavigate();
 
-  // Fetch root contents and organize into folders and files
+  const toFileEntry = (persona) => {
+    const name = persona.path.split("/").pop() || persona.path;
+    return {
+      path: persona.path,
+      name,
+      title: persona.title || name.replace(/\.json$/i, ""),
+      subtitle: persona.course
+        ? `${i18n.t("course.badge")} • ${
+            persona.description || persona.title || name
+          }`
+        : persona.description || "",
+      course: Boolean(persona.course),
+      courseId: persona.course?.id || "",
+      sha: persona.path,
+    };
+  };
+
+  const sortFiles = (files) =>
+    files.sort((a, b) => (a.title || a.name).localeCompare(b.title || b.name));
+
+  // The catalog is either the GitHub library or the directory configured in
+  // `front.json`; both answer with the same entries, so the browser does not
+  // need to know which source is active.
   const fetchRootContents = async () => {
     setLoading(true);
     setError(null);
 
     try {
-      const url = `https://api.github.com/repos/${repoOwner}/${repoName}/contents/?ref=${branch}`;
-      const response = await fetch(url);
-      if (!response.ok) {
-        throw new Error(`Failed to fetch: ${response.status}`);
-      }
-
-      const data = await response.json();
-
-      // Filter & categorize
-      const folders = [];
-      const files = [];
-
-      for (const item of data) {
-        if (
-          item.name.toLowerCase().includes("license") ||
-          item.name.toLowerCase().includes("readme")
-        )
-          continue;
-
-        if (item.type === "dir") {
-          if (!isIgnoredPersonaFolder(item.name)) folders.push(item);
-        } else if (
-          item.type === "file" &&
-          item.name.toLowerCase().endsWith(".json")
-        ) {
-          // Fetch file metadata
-          try {
-            const resp = await fetch(item.download_url);
-            if (resp.ok) {
-              const text = await resp.text();
-              const cleaned = text.replace(/,(\s*[}$])/g, "$1");
-              const parsed = JSON.parse(cleaned);
-              files.push({
-                ...item,
-                title: parsed.title || item.name.replace(".json", ""),
-                subtitle:
-                  parsed.subtitle ||
-                  `Configuration • ${formatFileSize(item.size)}`,
-              });
-            } else {
-              files.push({
-                ...item,
-                title: item.name.replace(".json", ""),
-                subtitle: `Configuration • ${formatFileSize(item.size)}`,
-              });
-            }
-          } catch {
-            files.push({
-              ...item,
-              title: item.name.replace(".json", ""),
-              subtitle: `Configuration • ${formatFileSize(item.size)}`,
-            });
-          }
-        }
-      }
-
-      // Sort alphabetically
-      folders.sort((a, b) => a.name.localeCompare(b.name));
-      files.sort((a, b) =>
-        (a.title || a.name).localeCompare(b.title || b.name)
+      const personas = await loadPersonaCatalog();
+      const folders = [
+        ...new Set(
+          personas
+            .filter((persona) => persona.path.includes("/"))
+            .map((persona) => persona.path.split("/")[0]),
+        ),
+      ]
+        .sort((a, b) => a.localeCompare(b))
+        .map((name) => ({ name, path: name, sha: name }));
+      const files = sortFiles(
+        personas
+          .filter((persona) => !persona.path.includes("/"))
+          .map(toFileEntry),
       );
 
       setRootContents({ folders, files });
@@ -114,66 +94,23 @@ export default function ImportPersonaModal({
     }
   };
 
-  // Fetch folder contents
   const fetchFolderContents = async (path) => {
     setLoadingFolder(true);
     setError(null);
 
     try {
-      const url = `https://api.github.com/repos/${repoOwner}/${repoName}/contents/${path}?ref=${branch}`;
-      const response = await fetch(url);
-      if (!response.ok) {
-        throw new Error(`Failed to fetch: ${response.status}`);
-      }
-
-      const data = await response.json();
-
-      // Filter and process files
-      const files = [];
-
-      for (const item of data) {
-        if (item.type === "file" && item.name.toLowerCase().endsWith(".json")) {
-          // Fetch file metadata
-          try {
-            const resp = await fetch(item.download_url);
-            if (resp.ok) {
-              const text = await resp.text();
-              const cleaned = text.replace(/,(\s*[}$])/g, "$1");
-              const parsed = JSON.parse(cleaned);
-              files.push({
-                ...item,
-                title: parsed.title || item.name.replace(".json", ""),
-                subtitle:
-                  parsed.subtitle ||
-                  `Configuration • ${formatFileSize(item.size)}`,
-              });
-            } else {
-              files.push({
-                ...item,
-                title: item.name.replace(".json", ""),
-                subtitle: `Configuration • ${formatFileSize(item.size)}`,
-              });
-            }
-          } catch {
-            files.push({
-              ...item,
-              title: item.name.replace(".json", ""),
-              subtitle: `Configuration • ${formatFileSize(item.size)}`,
-            });
-          }
-        }
-      }
-
-      files.sort((a, b) =>
-        (a.title || a.name).localeCompare(b.title || b.name)
+      const personas = await loadPersonaCatalog();
+      const files = sortFiles(
+        personas
+          .filter((persona) => persona.path.startsWith(`${path}/`))
+          .filter(
+            (persona) =>
+              !persona.path.slice(path.length + 1).includes("/"),
+          )
+          .map(toFileEntry),
       );
       setCurrentFolderContents(files);
-
-      // Cache the folder contents
-      setFolderStructure((prev) => ({
-        ...prev,
-        [path]: files,
-      }));
+      setFolderStructure((prev) => ({ ...prev, [path]: files }));
     } catch (err) {
       setError(err.message);
       setCurrentFolderContents([]);
@@ -220,19 +157,17 @@ export default function ImportPersonaModal({
   const handleFileImport = async (file) => {
     try {
       setLoading(true);
-      const resp = await fetch(file.download_url);
-      if (!resp.ok) {
-        throw new Error(
-          resp.status >= 500
-            ? "Server Error: Please try again later."
-            : "Client Error: The provided link might be incorrect."
-        );
+      const { data: parsed } = await fetchPersona(file.path);
+
+      const courseId = String(parsed?.course?.id || file.courseId || "").trim();
+      if (courseId) {
+        onClose();
+        navigate(`/course/${courseId}`);
+        return;
       }
-      const rawText = await resp.text();
-      const cleaned = rawText.replace(/,(\s*[}$])/g, "$1");
-      const parsed = JSON.parse(cleaned);
 
       await importConversation(parsed, false, topicId, {
+        workspaceId,
         persona: {
           title: parsed?.title || file.title,
           description:
@@ -273,6 +208,7 @@ export default function ImportPersonaModal({
       }
       try {
         await importConversation(parsed, false, topicId, {
+          workspaceId,
           persona: {
             title: parsed?.title,
             description: parsed?.subtitle || parsed?.description || "",
@@ -299,26 +235,25 @@ export default function ImportPersonaModal({
     }
   };
 
-  const formatFileSize = (bytes) => {
-    if (bytes === 0) return "0 B";
-    const k = 1024;
-    const sizes = ["B", "KB", "MB", "GB"];
-    const i = Math.floor(Math.log(bytes) / Math.log(k));
-    return parseFloat((bytes / Math.pow(k, i)).toFixed(1)) + " " + sizes[i];
+  const renderSidebarFile = (file) => {
+    const Icon = file.course ? GraduationCap : Bot;
+    return (
+      <div
+        key={file.sha}
+        onClick={() => handleFileImport(file)}
+        className="flex items-center gap-2 px-3 py-1.5 hover:bg-base-200 cursor-pointer rounded transition-colors group"
+      >
+        <Icon
+          className={`w-4 h-4 flex-shrink-0 ${
+            file.course ? "text-accent" : "text-success"
+          }`}
+        />
+        <span className="text-xs text-base-content truncate flex-1">
+          {file.title || file.name.replace(".json", "")}
+        </span>
+      </div>
+    );
   };
-
-  const renderSidebarFile = (file) => (
-    <div
-      key={file.sha}
-      onClick={() => handleFileImport(file)}
-      className="flex items-center gap-2 px-3 py-1.5 hover:bg-base-200 cursor-pointer rounded transition-colors group"
-    >
-      <Bot className="w-4 h-4 text-success flex-shrink-0" />
-      <span className="text-xs text-base-content truncate flex-1">
-        {file.title || file.name.replace(".json", "")}
-      </span>
-    </div>
-  );
 
   const renderContentGrid = () => {
     if (loadingFolder) {
@@ -365,10 +300,22 @@ export default function ImportPersonaModal({
             onClick={() => handleFileImport(file)}
             className="flex flex-col items-center p-3 hover:bg-base-200 rounded-lg cursor-pointer transition-all hover:shadow-md group"
           >
-            <Bot className="w-10 h-10 mb-2 text-info group-hover:scale-110 transition-transform" />
+            {file.course ? (
+              <GraduationCap className="w-10 h-10 mb-2 text-accent group-hover:scale-110 transition-transform" />
+            ) : (
+              <Bot className="w-10 h-10 mb-2 text-info group-hover:scale-110 transition-transform" />
+            )}
             <p className="text-xs font-medium text-base-content text-center line-clamp-2">
               {file.title}
             </p>
+            {file.course && (
+              <span
+                data-guide="persona-course-badge"
+                className="badge badge-accent badge-outline badge-sm mt-1"
+              >
+                {i18n.t("course.badge")}
+              </span>
+            )}
             <p className="text-xs text-base-content/70 mt-1 text-center line-clamp-1">
               {file.subtitle}
             </p>
@@ -434,6 +381,11 @@ export default function ImportPersonaModal({
                   <div
                     key={folder.sha}
                     onClick={() => handleFolderClick(folder)}
+                    data-guide={
+                      folder.name.toLowerCase() === "courses"
+                        ? "persona-courses"
+                        : undefined
+                    }
                     className={`flex items-center gap-2 px-3 py-1.5 rounded cursor-pointer transition-colors ${
                       selectedPath === folder.path
                         ? "bg-info/10 text-info"

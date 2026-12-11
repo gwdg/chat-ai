@@ -7,6 +7,7 @@ import {
 import {
   Add,
   Bot,
+  Checkmark,
   Edit,
   OverflowMenuVertical,
   TrashCan,
@@ -23,9 +24,17 @@ import { useModal } from "../../modals/ModalContext";
 import { useToast } from "../../hooks/useToast";
 import Tooltip from "../Others/Tooltip";
 import ShortcutTooltip from "../Sidebar/ShortcutTooltip";
+import {
+  clearAgentSessionDrag,
+  setAgentSessionDragData,
+} from "../Sidebar/sessionDrop";
+
+// A session that belongs to no workspace must still read `has` safely.
+const NO_WORKSPACES = new Set();
 
 const SessionRow = ({
   session,
+  agent,
   depth,
   active,
   status,
@@ -33,12 +42,15 @@ const SessionRow = ({
   lastUserAt,
   ordinal,
   summary,
+  workspaces = [],
+  sessionWorkspaceIds,
+  dragSourceWorkspaceId = null,
   onSelect,
   onRename,
   onClose,
   onDetach,
+  onToggleWorkspace,
   subLabel,
-  agent,
 }) => {
   const { t } = useTranslation();
   const Icon = depth > 0 ? GitBranch : Bot;
@@ -51,8 +63,21 @@ const SessionRow = ({
         : effectiveStatus === "ready"
           ? "bg-success"
           : "bg-base-content/20";
+  const assignedWorkspaceIds =
+    sessionWorkspaceIds?.get?.(session.id) ?? NO_WORKSPACES;
+  const draggable = Boolean(agent?.id && session?.id);
   const row = (
     <div
+      draggable={draggable}
+      onDragStart={(event) => {
+        setAgentSessionDragData(
+          event.dataTransfer,
+          agent.id,
+          session.id,
+          dragSourceWorkspaceId,
+        );
+      }}
+      onDragEnd={() => clearAgentSessionDrag()}
       className={`group flex items-center rounded-md pr-1 transition ${
         active
           ? "bg-base-200 text-base-content"
@@ -102,10 +127,42 @@ const SessionRow = ({
         </PopoverButton>
         <PopoverPanel
           anchor="bottom end"
-          className="z-50 w-40 rounded-xl border border-base-300 bg-base-100 p-1 shadow-lg"
+          className={`z-50 rounded-xl border border-base-300 bg-base-100 p-1 shadow-lg ${
+            workspaces.length ? "max-h-72 w-56 overflow-y-auto" : "w-40"
+          }`}
         >
           {({ close }) => (
             <>
+              {workspaces.length > 0 && (
+                <>
+                  <div className="px-2 pb-0.5 pt-1 text-[10px] font-semibold uppercase tracking-wide text-base-content/45">
+                    {t("agents.attach_to_workspace")}
+                  </div>
+                  {workspaces.map((workspace) => {
+                    const attached = assignedWorkspaceIds.has(workspace.id);
+                    return (
+                      <button
+                        key={workspace.id}
+                        type="button"
+                        aria-pressed={attached}
+                        onClick={() => {
+                          close();
+                          onToggleWorkspace?.(workspace.id, session, !attached);
+                        }}
+                        className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-xs text-base-content/80 transition hover:bg-base-200"
+                      >
+                        <span className="flex w-3 shrink-0 justify-center text-base-content/70">
+                          {attached && <Checkmark size={12} />}
+                        </span>
+                        <span className="min-w-0 flex-1 truncate">
+                          {workspace.name}
+                        </span>
+                      </button>
+                    );
+                  })}
+                  <div className="my-1 border-t border-base-300" />
+                </>
+              )}
               {onDetach && (
                 <button
                   type="button"
@@ -169,9 +226,14 @@ export default function AgentSessionList({
   fallbackStatus = "checking",
   lastUserAt = {},
   summaries = {},
+  workspaces = [],
+  sessionWorkspaceIds,
+  /** Workspace the rows are shown in, so a drop elsewhere can move the link. */
+  dragSourceWorkspaceId = null,
   onSelect,
   onCreate = undefined,
   onDetach = undefined,
+  onToggleWorkspace = undefined,
   creating = false,
   showCreate = true,
   showHeader = true,
@@ -208,10 +270,14 @@ export default function AgentSessionList({
         fallbackStatus={fallbackStatus}
         lastUserAt={lastUserAt[session.id]}
         summary={summaries[session.id]?.summary}
+        workspaces={workspaces}
+        sessionWorkspaceIds={sessionWorkspaceIds}
+        dragSourceWorkspaceId={dragSourceWorkspaceId}
         onSelect={onSelect}
         onRename={renameSession}
         onClose={closeSession}
         onDetach={onDetach}
+        onToggleWorkspace={onToggleWorkspace}
         subLabel={subLabel}
       />
       {(children.get(session.id) || []).map((child, index) =>

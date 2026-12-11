@@ -46,6 +46,7 @@ const textOf = (result: any) =>
 const capabilities = {
   read: true,
   write: true,
+  append: true,
   delete: true,
   mkdir: true,
   rename: true,
@@ -119,6 +120,8 @@ const providerWith = (overrides: Record<string, any> = {}) => ({
   stat: vi.fn(),
   read: vi.fn(),
   write: vi.fn(async () => ({})),
+  append: vi.fn(async () => {}),
+  rename: vi.fn(async () => {}),
   mkdir: vi.fn(async () => {}),
   remove: vi.fn(),
   ...overrides,
@@ -135,6 +138,10 @@ const bytesOf = (value: string) =>
 const vfs = () => ({
   mkdir: vi.fn(async () => {}),
   writeFile: vi.fn(async () => {}),
+  appendFile: vi.fn(async () => {}),
+  rename: vi.fn(async (path: string, newName: string) =>
+    `${path.slice(0, path.lastIndexOf("/"))}/${newName}`,
+  ),
 });
 
 const tool = async (
@@ -186,6 +193,8 @@ describe("createWorkspaceTools", () => {
 
     const names = tools.map((item) => item.name);
     expect(names).not.toContain("workspace_write_file");
+    expect(names).not.toContain("workspace_append_file");
+    expect(names).not.toContain("workspace_rename");
     expect(names).toContain("workspace_read_file");
   });
 
@@ -319,6 +328,30 @@ describe("createWorkspaceTools", () => {
     expect(provider.read).toHaveBeenCalledWith("/docs/intro.txt");
   });
 
+  it("maps a path inside an explicit mount from the normalised path", async () => {
+    const provider = providerWith({
+      read: vi.fn(async () => bytesOf("hello")),
+    });
+    mocks.createProvider.mockReturnValue(provider);
+
+    const read = await tool("workspace_read_file");
+    await read.run({ source: "/shared", path: "/shared/intro.txt" });
+
+    expect(provider.read).toHaveBeenCalledWith("/docs/intro.txt");
+  });
+
+  it("keeps an explicit mount path that escapes the mount inside its source path", async () => {
+    const provider = providerWith({
+      read: vi.fn(async () => bytesOf("hello")),
+    });
+    mocks.createProvider.mockReturnValue(provider);
+
+    const read = await tool("workspace_read_file");
+    await read.run({ source: "/shared", path: "/shared/../../secret" });
+
+    expect(provider.read).toHaveBeenCalledWith("/docs/secret");
+  });
+
   it("writes a file through a provider", async () => {
     const provider = providerWith();
     mocks.createProvider.mockReturnValue(provider);
@@ -355,6 +388,27 @@ describe("createWorkspaceTools", () => {
     expect(output).toContain("Wrote /notes.md");
   });
 
+  it("routes a named source through the deepest matching mount, including read-only", async () => {
+    mocks.mounts.mockResolvedValue([
+      { ...mount, id: "mount-writable", path: "/x" },
+      { ...mount, id: "mount-readonly", path: "/x/ro", readOnly: true },
+    ]);
+    const provider = providerWith();
+    mocks.createProvider.mockReturnValue(provider);
+
+    const write = await tool("workspace_write_file");
+    const output = textOf(
+      await write.run({
+        source: "Shared documents",
+        path: "/x/ro/file.md",
+        content: "hi",
+      }),
+    );
+
+    expect(provider.write).not.toHaveBeenCalled();
+    expect(output).toContain("That mount is read-only.");
+  });
+
   it("rejects a write through a read-only mount", async () => {
     mocks.mounts.mockResolvedValue([
       mount,
@@ -370,6 +424,87 @@ describe("createWorkspaceTools", () => {
 
     expect(provider.write).not.toHaveBeenCalled();
     expect(output).toContain("That mount is read-only.");
+  });
+
+  it("appends to a file through a provider", async () => {
+    const provider = providerWith();
+    mocks.createProvider.mockReturnValue(provider);
+
+    const append = await tool("workspace_append_file");
+    const output = textOf(
+      await append.run({
+        source: "Shared documents",
+        path: "/docs/log.md",
+        content: "more",
+      }),
+    );
+
+    expect(provider.append).toHaveBeenCalledWith("/docs/log.md", "more");
+    expect(output).toContain("Appended to /docs/log.md");
+  });
+
+  it("renames through a provider", async () => {
+    const provider = providerWith();
+    mocks.createProvider.mockReturnValue(provider);
+
+    const rename = await tool("workspace_rename");
+    const output = textOf(
+      await rename.run({
+        source: "Shared documents",
+        path: "/docs/old.md",
+        new_name: "new.md",
+      }),
+    );
+
+    expect(provider.rename).toHaveBeenCalledWith("/docs/old.md", "new.md");
+    expect(output).toContain("Renamed /docs/old.md to /docs/new.md");
+  });
+
+  it("refuses to rename a mount point", async () => {
+    const provider = providerWith();
+    mocks.createProvider.mockReturnValue(provider);
+
+    const rename = await tool("workspace_rename");
+    const output = textOf(
+      await rename.run({ path: "/shared", new_name: "elsewhere" }),
+    );
+
+    expect(output).toContain("Cannot rename the mount point /shared");
+    expect(provider.rename).not.toHaveBeenCalled();
+  });
+
+  it("rejects an append or rename through a read-only mount", async () => {
+    mocks.mounts.mockResolvedValue([{ ...mount, readOnly: true }]);
+    const provider = providerWith();
+    mocks.createProvider.mockReturnValue(provider);
+
+    const append = await tool("workspace_append_file");
+    expect(
+      textOf(await append.run({ path: "/shared/note.md", content: "hi" })),
+    ).toContain("That mount is read-only.");
+
+    const rename = await tool("workspace_rename");
+    expect(
+      textOf(await rename.run({ path: "/shared/note.md", new_name: "n.md" })),
+    ).toContain("That mount is read-only.");
+
+    expect(provider.append).not.toHaveBeenCalled();
+    expect(provider.rename).not.toHaveBeenCalled();
+  });
+
+  it("appends and renames through the chat VFS when it is the primary workspace", async () => {
+    const workspaceVfs = vfs();
+
+    const append = await tool("workspace_append_file", workspaceVfs, "ws-1");
+    await append.run({ path: "/notes.md", content: "more" });
+    expect(workspaceVfs.appendFile).toHaveBeenCalledWith("/notes.md", "more");
+
+    const rename = await tool("workspace_rename", workspaceVfs, "ws-1");
+    const output = textOf(
+      await rename.run({ path: "/notes.md", new_name: "final.md" }),
+    );
+    expect(workspaceVfs.rename).toHaveBeenCalledWith("/notes.md", "final.md");
+    expect(output).toContain("Renamed /notes.md to /final.md");
   });
 
   it("fetches a file into the chat workspace", async () => {
@@ -400,5 +535,82 @@ describe("createWorkspaceTools", () => {
       expect.any(Uint8Array),
     );
     expect(output).toContain("Attached /workspace-files/Team-files/logo.png");
+  });
+});
+
+describe("workspace file access", () => {
+  const open = async (workspaceVfs = vfs(), primaryWorkspaceId?: string) =>
+    createWorkspaceTools(
+      "chat-1",
+      workspaceVfs as any,
+      primaryWorkspaceId,
+    );
+
+  it("is disabled and refuses a source when no workspace is attached", async () => {
+    mocks.conversationWorkspaces.mockResolvedValue([]);
+
+    const { files } = await open();
+
+    expect(files.enabled).toBe(false);
+    expect(files.describe()).toContain("not attached to a workspace");
+    await expect(files.read("Shared documents", "/a.txt")).rejects.toThrow(
+      /No workspace is attached to this chat/,
+    );
+    await expect(
+      files.write("Shared documents", "/a.txt", "hi"),
+    ).rejects.toThrow(/No workspace is attached to this chat/);
+  });
+
+  it("reads through a source named by label, resolving a mount-relative path", async () => {
+    const provider = providerWith({
+      read: vi.fn(async () => bytesOf("hello")),
+    });
+    mocks.createProvider.mockReturnValue(provider);
+
+    const { files } = await open();
+    const bytes = await files.read("Shared documents", "/shared/intro.txt");
+
+    expect(mocks.createProvider).toHaveBeenCalledWith(arcanaSource);
+    expect(provider.read).toHaveBeenCalledWith("/docs/intro.txt");
+    expect(new TextDecoder().decode(bytes)).toBe("hello");
+  });
+
+  it("writes into the source, creating the parent folder", async () => {
+    const provider = providerWith();
+    mocks.createProvider.mockReturnValue(provider);
+
+    const { files } = await open();
+    await files.write("Shared documents", "/shared/out/note.md", "hi");
+
+    expect(provider.mkdir).toHaveBeenCalledWith("/docs/out");
+    expect(provider.write).toHaveBeenCalledWith(
+      "/docs/out/note.md",
+      expect.anything(),
+      { overwrite: true },
+    );
+  });
+
+  it("refuses a write through a read-only mount", async () => {
+    mocks.mounts.mockResolvedValue([{ ...mount, readOnly: true }]);
+    const provider = providerWith();
+    mocks.createProvider.mockReturnValue(provider);
+
+    const { files } = await open();
+
+    await expect(
+      files.write("Shared documents", "/shared/note.md", "hi"),
+    ).rejects.toThrow(/read-only/);
+    expect(provider.write).not.toHaveBeenCalled();
+  });
+
+  it("names the available sources when the reference is unknown", async () => {
+    const { files } = await open();
+
+    await expect(files.read("Nowhere", "/a.txt")).rejects.toThrow(
+      /Source "Nowhere" not found\. Available sources: Browser storage \(src-browser\), Shared documents \(src-arcana\)\./,
+    );
+    expect(files.describe()).toBe(
+      "Team files: Browser storage (src-browser), Shared documents (src-arcana)",
+    );
   });
 });

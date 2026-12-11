@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, memo, useCallback, useMemo } from "react";
+import { useState, useEffect, useRef, memo, useCallback, useMemo, createContext, useContext } from "react";
 import { useSelector } from "react-redux";
 import { useTranslation } from "react-i18next";
 import ReactMarkdown from "react-markdown";
@@ -8,6 +8,7 @@ import {
   FileText,
   Folder,
   GraduationCap,
+  Library,
   MessageCircle,
   MessageSquare,
   PlayCircle,
@@ -47,19 +48,46 @@ import {
 } from "../../../utils/externalRefs";
 import { stripPersonaMarkers } from "../../../utils/personaCatalog";
 import { stripMetaActionMarkers } from "../../../utils/metaActions";
+import { stripArcanaActionMarkers } from "../../../utils/arcanaActions";
+import { stripArcanaDocumentMarkers } from "../../../utils/arcanaDocuments";
 import { detectJsonDiagram } from "../../../utils/diagramSpec";
 import { downloadHtml, renderedFilename } from "../../../utils/download";
+import { brandFence } from "../../../config/brandFeatures";
 
 // Markdown images load automatically, so keep them on the same origin when
 // external references are disabled. Plain links are not fetched until clicked.
+//
+// A rendered markdown *file* can reference a picture next to it (`![](bild.png)`).
+// Its host passes a resolver through the context below, which turns the relative
+// path into an object URL read from the same provider; a chat message has no
+// resolver, so its images are untouched.
+const MarkdownImageResolverContext = createContext(null);
+
 const MarkdownImage = ({ src, alt, ...props }) => {
   const loadExternal = useSelector(selectHtmlLoadExternal);
+  const resolveImage = useContext(MarkdownImageResolverContext);
+  const [resolved, setResolved] = useState(null);
   // react-markdown passes its AST node as a prop; never forward it to the DOM.
   delete props.node;
-  if (!loadExternal && isExternalUrl(src)) {
+  useEffect(() => {
+    setResolved(null);
+    if (!resolveImage || typeof src !== "string") return undefined;
+    if (src.startsWith("data:") || src.startsWith("#")) return undefined;
+    let cancelled = false;
+    void Promise.resolve(resolveImage(src))
+      .then((url) => {
+        if (!cancelled && typeof url === "string") setResolved(url);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [resolveImage, src]);
+  const effective = resolved || src;
+  if (!loadExternal && isExternalUrl(effective)) {
     return <span className="text-base-content/70">{alt || ""}</span>;
   }
-  return <img src={src} alt={alt} {...props} />;
+  return <img src={effective} alt={alt} {...props} />;
 };
 
 // Conversation links produced by the Meta chat navigate inside the SPA.
@@ -139,8 +167,11 @@ const MarkdownLink = ({ href, children, plain = false }) => {
 
   const settingsMatch =
     typeof href === "string" &&
-    href.match(/^\/settings\/(profile|chat|memories|data)$/);
+    href.match(
+      /^\/settings\/(profile\/(?:user|institution|consents)|(?:profile|chat|privacy|memories|data)(?:\/(?:manage|backup|sync))?)$/,
+    );
   if (settingsMatch) {
+    const tab = settingsMatch[1];
     return (
       <a
         href={href}
@@ -149,7 +180,7 @@ const MarkdownLink = ({ href, children, plain = false }) => {
           event.preventDefault();
           window.dispatchEvent(
             new CustomEvent("chatai:open-settings", {
-              detail: { tab: settingsMatch[1] },
+              detail: { tab },
             }),
           );
         }}
@@ -200,6 +231,46 @@ const MarkdownLink = ({ href, children, plain = false }) => {
         }}
       >
         {!plain && <PlayCircle size={12} aria-hidden="true" />}
+        {children}
+      </a>
+    );
+  }
+
+  const courseMatch =
+    typeof href === "string" &&
+    href.match(/^\/course\/([a-z0-9][a-z0-9._-]*)$/i);
+  if (courseMatch) {
+    return (
+      <a
+        href={href}
+        data-guide="course-link"
+        className={linkClassName}
+        onClick={(event) => {
+          event.preventDefault();
+          navigate(href);
+        }}
+      >
+        {!plain && <GraduationCap size={12} aria-hidden="true" />}
+        {children}
+      </a>
+    );
+  }
+
+  const arcanaMatch =
+    typeof href === "string" &&
+    href.match(/^\/arcana\/([^/?#]+)(?:[?#].*)?$/);
+  if (arcanaMatch) {
+    return (
+      <a
+        href={href}
+        data-guide="arcana-link"
+        className={linkClassName}
+        onClick={(event) => {
+          event.preventDefault();
+          navigate(href);
+        }}
+      >
+        {!plain && <Library size={12} aria-hidden="true" />}
         {children}
       </a>
     );
@@ -268,6 +339,14 @@ export const rendererComponents = {
 
     const language = match ? match[1].toLowerCase() : null;
 
+    // A brand feature may own a fence language (the GAIA course material). The
+    // component renders from the conversation's own data, never from the model's
+    // text alone, so it is looked up before the built-in renderers.
+    const BrandFence = brandFence(language);
+    if (BrandFence) {
+      return <BrandFence source={content} language={language} />;
+    }
+
     if (language === "mermaid") {
       return <MermaidDiagram content={content} />;
     }
@@ -326,6 +405,9 @@ export const rendererComponents = {
       .exec(children?.props?.className || "")?.[1]
       ?.toLowerCase();
     if (["html", "latex", "tex", "typst", "typ"].includes(language)) {
+      return <>{children}</>;
+    }
+    if (brandFence(language)) {
       return <>{children}</>;
     }
     return <pre {...props}>{children}</pre>;
@@ -459,12 +541,12 @@ export const plainRendererComponents = {
 /* ------------------------------------------------
  * LaTeX preprocessor
  * ------------------------------------------------ */
-const preprocessLaTeX = (content) => {
+export const preprocessLaTeX = (content) => {
   if (!content) return "";
 
   const codeBlocks = [];
   let processedContent = content.replace(
-    /(```[\s\S]*?```|`[^`\n]+`)/g,
+    /(```[\s\S]*?```|~~~[\s\S]*?~~~|`[^`\n]+`)/g,
     (match, code) => {
       codeBlocks.push(code);
       return `<<CODE_BLOCK_${codeBlocks.length - 1}>>`;
@@ -921,7 +1003,11 @@ export const SafeMarkdown = ({
 
 const stripGuideMarkers = (content) => {
   if (typeof content !== "string") return content;
-  return stripMetaActionMarkers(stripPersonaMarkers(content))
+  return stripArcanaDocumentMarkers(
+    stripArcanaActionMarkers(
+      stripMetaActionMarkers(stripPersonaMarkers(content)),
+    ),
+  )
     .replace(/\[\[GUIDE:[a-zA-Z0-9_-]+\]\]/gi, "")
     .replace(/\[\[USE_CASE:[a-zA-Z0-9_-]+\]\]/gi, "")
     .replace(/\[\[(?:GUIDE|USE_CASE|PERSONA):?[a-zA-Z0-9_./-]*\]*$/i, "")
@@ -933,7 +1019,7 @@ const stripGuideMarkers = (content) => {
  * Main MarkdownRenderer
  * -------------------------------------------- */
 const MarkdownRenderer = memo(
-  ({ children, isDarkMode, isLoading, renderMode = "Default" }) => {
+  ({ children, isDarkMode, isLoading, renderMode = "Default", resolveImage }) => {
     const loadExternal = useSelector(selectHtmlLoadExternal);
     // KaTeX styling
     useEffect(() => {
@@ -1067,7 +1153,7 @@ const MarkdownRenderer = memo(
           : {
               ...rendererComponents,
               code(props) {
-                const match = /language-(\w+)/.exec(props.className || "");
+                const match = /language-([\w.-]+)/.exec(props.className || "");
                 if (match && match[1] === "html") {
                   return (
                     <HtmlBlock
@@ -1153,7 +1239,7 @@ const MarkdownRenderer = memo(
 
     if (!children) return null;
 
-    return (
+    const rendered = (
       <>
         <div className={`markdown-body ${isDarkMode ? "dark" : "light"}`}>
           {thinkingBlocks.map((content, index) => (
@@ -1186,6 +1272,15 @@ const MarkdownRenderer = memo(
           />
         )}
       </>
+    );
+
+    // A markdown file preview supplies the resolver; a chat message does not.
+    return resolveImage ? (
+      <MarkdownImageResolverContext.Provider value={resolveImage}>
+        {rendered}
+      </MarkdownImageResolverContext.Provider>
+    ) : (
+      rendered
     );
   }
 );

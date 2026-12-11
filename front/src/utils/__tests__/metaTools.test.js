@@ -1,15 +1,22 @@
 import { describe, expect, it, vi, beforeEach } from "vitest";
 import {
   createMetaToolRunner,
+  getMetaToolDefinitions,
   META_TOOL_DEFINITIONS,
 } from "../metaTools";
 import {
+  getConversationMeta,
   getRecentMessageExcerpts,
   listConversationMetas,
   listFolders,
   searchMessages,
 } from "../../db";
-import { listWorkspaceSummaries } from "../../db/workspaceDb";
+import {
+  getConversationWorkspaceIds,
+  listWorkspaceMounts,
+  listWorkspaceSources,
+  listWorkspaceSummaries,
+} from "../../db/workspaceDb";
 import { featureGuides } from "../../config/featureGuides";
 import { useCases } from "../../config/useCases";
 
@@ -34,7 +41,16 @@ const agentMocks = vi.hoisted(() => ({
 }));
 
 vi.mock("../../db/workspaceDb", () => ({
+  getConversationWorkspaceIds: vi.fn(async () => []),
   listWorkspaceSummaries: vi.fn(async () => []),
+  listWorkspaceSources: vi.fn(async () => []),
+  listWorkspaceMounts: vi.fn(async () => []),
+}));
+vi.mock("../../config/getModelDefaults", () => ({
+  default: (id) =>
+    id === "test-model"
+      ? { reasoning_options: ["none", "low", "high"], reasoning_effort: 1 }
+      : undefined,
 }));
 vi.mock("../../agents/agentStore", () => ({
   getAgents: () => agentMocks.agents,
@@ -54,6 +70,14 @@ vi.mock("../personaCatalog", () => ({
       title: "Editor",
       category: "writing",
       description: "Improves text",
+    },
+    {
+      id: "courses/c.json",
+      path: "courses/c.json",
+      title: "C-Programmierung",
+      category: "courses",
+      description: "C course",
+      course: { id: "c", title: "C-Programmierung" },
     },
   ]),
 }));
@@ -80,7 +104,13 @@ const context = {
   },
   metaSettings: { model: { id: "test-model", name: "Test Model" } },
   modelsData: [
-    { id: "test-model", name: "Test Model" },
+    {
+      id: "test-model",
+      name: "Test Model",
+      company: "GWDG",
+      input: ["text", "image"],
+      contextLength: "128k",
+    },
     { id: "other-model", name: "Other Model" },
   ],
   memories: [
@@ -159,6 +189,8 @@ describe("Meta chat local tools", () => {
       "fetch_agent_file",
       "list_models",
       "list_personas",
+      "list_courses",
+      "start_course",
       "list_tutorials",
       "start_tutorial",
       "start_use_case",
@@ -178,6 +210,18 @@ describe("Meta chat local tools", () => {
         sourceCount: 2,
       },
     ]);
+    vi.mocked(listWorkspaceSources).mockResolvedValue([
+      {
+        id: "src-1",
+        workspaceId: "ws-1",
+        kind: "browser",
+        label: "Browser storage",
+        status: "ready",
+      },
+    ]);
+    vi.mocked(listWorkspaceMounts).mockResolvedValue([
+      { id: "mount-1", workspaceId: "ws-1", path: "/docs", readOnly: true },
+    ]);
     agentMocks.agents = [
       {
         id: "agent-1",
@@ -195,6 +239,9 @@ describe("Meta chat local tools", () => {
     expect(workspaces).toContain("pinned: yes");
     expect(workspaces).toContain("created: 2025-01-02T00:00:00.000Z");
     expect(workspaces).toContain("modified: 2025-01-03T00:00:00.000Z");
+    expect(workspaces).toContain('browser "Browser storage" (ready)');
+    expect(workspaces).toContain("/docs (read-only)");
+    expect(workspaces).toContain("/workspace/ws-1/files");
 
     const agents = await run("list_agents");
     expect(agents).toContain("pinned: no");
@@ -313,8 +360,67 @@ describe("Meta chat local tools", () => {
     await expect(run("get_user_settings")).resolves.toContain(
       "Default memory group: Work",
     );
+    await expect(run("get_user_settings")).resolves.toContain(
+      "Advanced mode (Agents and MCP Servers sections in the sidebar): off",
+    );
     await expect(run("list_models")).resolves.toContain("Other Model");
+    await expect(run("list_models")).resolves.toContain(
+      "input: text, image",
+    );
+    await expect(run("list_models")).resolves.toContain("default: yes");
+    await expect(run("list_models")).resolves.toContain("reasoning: yes");
+    await expect(run("list_models")).resolves.toContain(
+      "0=none, 1=low, 2=high (default index 1)",
+    );
     await expect(run("list_personas")).resolves.toContain("writing/editor.json");
+  });
+
+  it("reports whether chat transcripts are sent for feedback", async () => {
+    const sent = createMetaToolRunner({
+      ...context,
+      userSettings: { ...context.userSettings, feedback_enabled: true },
+    });
+    await expect(sent("get_user_settings")).resolves.toContain(
+      "only the new turns, which the service appends to the stored chat",
+    );
+
+    const stopped = createMetaToolRunner({
+      ...context,
+      userSettings: {
+        ...context.userSettings,
+        feedback_enabled: true,
+        feedback_send_transcripts: false,
+      },
+    });
+    await expect(stopped("get_user_settings")).resolves.toContain(
+      "nothing, because chat transcripts are switched off",
+    );
+  });
+
+  it("lists courses and opens one by id", async () => {
+    const run = createMetaToolRunner(context);
+    const events = [];
+    const onCourse = (event) => events.push(event.detail);
+    window.addEventListener("chatai:start-course", onCourse);
+
+    try {
+      const list = await run("list_courses");
+      expect(list).toContain("id: c");
+      expect(list).toContain("link: /course/c");
+      // Only course personas are listed, not plain ones.
+      expect(list).not.toContain("writing/editor.json");
+
+      await expect(run("start_course", { id: "c" })).resolves.toContain(
+        "C-Programmierung",
+      );
+      expect(events).toEqual([{ courseId: "c" }]);
+
+      await expect(run("start_course", { id: "missing" })).resolves.toContain(
+        "not found",
+      );
+    } finally {
+      window.removeEventListener("chatai:start-course", onCourse);
+    }
   });
 
   it("returns live conversation, topic, and message data", async () => {
@@ -325,6 +431,34 @@ describe("Meta chat local tools", () => {
     await expect(run("search_messages", { query: "png" })).resolves.toContain(
       "create a random png",
     );
+  });
+
+  it("links chats to the workspaces that hold them", async () => {
+    vi.mocked(listWorkspaceSummaries).mockResolvedValue([
+      {
+        id: "ws-1",
+        name: "Research",
+        pinned: false,
+        agentIds: [],
+        conversationIds: ["chat-1"],
+        sourceCount: 0,
+      },
+    ]);
+    vi.mocked(getConversationWorkspaceIds).mockResolvedValue(["ws-1"]);
+    vi.mocked(getConversationMeta).mockResolvedValue({
+      id: "chat-1",
+      title: "Random PNG",
+      folderId: null,
+      pinned: false,
+      summary: "A generated image",
+      settings: { tools: { image_generation: true } },
+    });
+    const run = createMetaToolRunner(context);
+
+    await expect(run("list_chats")).resolves.toContain("workspaces: ws-1");
+    const chat = await run("get_chat", { id: "chat-1" });
+    expect(chat).toContain("workspaces: ws-1");
+    expect(chat).toContain("image_generation on");
   });
 
   it("starts tutorials and use cases from their ids", async () => {
@@ -340,7 +474,7 @@ describe("Meta chat local tools", () => {
     await expect(run("start_tutorial", { id: tutorialId })).resolves.toContain("Started");
     await expect(run("start_use_case", { id: useCaseId })).resolves.toContain("Started");
     await expect(run("start_tutorial", { id: "does-not-exist" })).resolves.toBe(
-      "Feature guide not found.",
+      "Feature guide not found or unavailable in this deployment.",
     );
 
     window.removeEventListener("chatai:start-feature-guide", onTutorial);
@@ -356,5 +490,30 @@ describe("Meta chat local tools", () => {
     const result = await run("list_tutorials");
     expect(result).toContain(Object.keys(featureGuides)[0]);
     expect(result).toContain(Object.keys(useCases)[0]);
+  });
+
+  it("only offers tour tools when the deployment renders tours", () => {
+    const names = (tutorials, memories, workspaces) =>
+      getMetaToolDefinitions(tutorials, memories, workspaces).map(
+        (tool) => tool.function.name,
+      );
+
+    expect(names(true)).toEqual(META_TOOL_DEFINITIONS.map((tool) => tool.function.name));
+    expect(names(false)).toContain("list_chats");
+    expect(names(false)).toContain("get_user_settings");
+    expect(names(false)).not.toContain("list_tutorials");
+    expect(names(false)).not.toContain("start_tutorial");
+    expect(names(false)).not.toContain("start_use_case");
+  });
+
+  it("omits the workspace tool when the feature is absent", () => {
+    const names = getMetaToolDefinitions(true, true, false).map(
+      (tool) => tool.function.name,
+    );
+    expect(names).not.toContain("list_workspaces");
+    expect(names).toContain("list_agents");
+    expect(getMetaToolDefinitions(true, true, true).map(
+      (tool) => tool.function.name,
+    )).toContain("list_workspaces");
   });
 });

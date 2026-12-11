@@ -13,8 +13,7 @@ Each user scenario is its own readable file in `tests/`, so it can be run alone:
 
 | file | user action |
 | --- | --- |
-| `chat-send.spec.ts` | type a prompt, send it, see the streamed answer |
-| `chat-persistence.spec.ts` | reload and find the exchange still there |
+| `chat-persistence.spec.ts` | send a prompt, then reload and find the exchange still there |
 | `mcp-persistence.spec.ts` | a configured MCP server survives a reload, also with a second tab open |
 | `model-selector.spec.ts` | switch the conversation model |
 | `theme-toggle.spec.ts` | toggle dark mode and keep it after a reload |
@@ -22,7 +21,12 @@ Each user scenario is its own readable file in `tests/`, so it can be run alone:
 | `tutorial-select-model.spec.ts` | complete the one-step "Select a model" tutorial |
 | `tutorial-search-chats.spec.ts` | complete the gated two-step "Search chats" tutorial |
 | `tutorial-meta-chat-catalogs.spec.ts` | four-step catalog tutorial with two messages |
+| `tutorial-catalog-availability.spec.ts` | the catalogs list only the guides this build can run |
+| `tutorial-catalog-gated.spec.ts` | the same check on the lean build (project `tutorial-gated`) |
+| `tutorial-backup-restore.spec.ts` | walk the restore guide into Data → Encrypted backup |
 | `workspace-create.spec.ts` | create a workspace and open its file browser |
+| `arcana-tags.spec.ts` | filter an Arcana's files and a chat's retrieval by tag, against a mock saia-rag |
+| `sidebar-scroll.spec.ts` | keep the sidebar list position when a topic or workspace page opens |
 | `chat-file-upload.spec.ts` | attach a text file and send it with a prompt |
 | `chat-html-rendering.spec.ts` | render a fenced HTML block in a sandboxed iframe |
 | `chat-latex-rendering.spec.ts` | inline KaTeX math and a fenced LaTeX block |
@@ -30,6 +34,18 @@ Each user scenario is its own readable file in `tests/`, so it can be run alone:
 | `agent-opencode.spec.ts` | connect a local OpenCode agent and run a shell turn (opt-in) |
 | `agent-agentic-tasks.spec.ts` | a local OpenCode agent writes, runs and edits a script (opt-in) |
 | `chat-real-model.spec.ts` | ask a real model behind your own back service (opt-in) |
+| `saia-fs.spec.ts` | browse and mount the SAIA filesystem from a real service (opt-in) |
+
+Every run writes the screenshots and step narratives to
+`results/documentation/<scenario>/<project>/` (gitignored). A curated set is checked in under
+[`docs/e2e-screenshots/`](../docs/e2e-screenshots), so the tutorial behaviour is visible without
+running anything:
+
+![The tutorial catalog on /meta](../docs/e2e-screenshots/tutorial-catalog.png)
+
+![The lean build no longer offers guides for the modules it switched off](../docs/e2e-screenshots/tutorial-catalog-gated.png)
+
+![The restore guide leads into Data → Encrypted backup](../docs/e2e-screenshots/tutorial-backup-restore.png)
 
 ### Setup
 
@@ -43,12 +59,36 @@ npm run analyze:check                    # verify only, install nothing
 ```
 
 `scripts/install-browsers.sh` is idempotent and ends with the same launch/matrix check as
-`npm run analyze:check`. The Chrome projects use `channel: "chrome"`, so a system Google Chrome must
+`npm run analyze:check`. It also installs Playwright's bundled ffmpeg, which the documentation
+fixture uses to record one video per test; when the binary is missing the run still passes and only
+the videos are skipped. The Chrome projects use `channel: "chrome"`, so a system Google Chrome must
 be installed; the script reports it and can install it with `--install-chrome`.
 
 `npm test:e2e` starts its own Vite dev server, so the normal front/back stack is **not** needed.
 It uses `fixtures/front.e2e.json` (port 8090) via `CONFIG_LOCATION`, which overrides the usual
-`secrets/front.json`.
+`secrets/front.json`. A second instance runs `fixtures/front.e2e-gated.json` on port 8094 with the
+optional modules (tools, feedback, choices, the browser agent, agents, Arcanas, sync) switched off;
+it is the `tutorial-gated` project, and it is skipped in the opt-in modes (real model, SAIA
+filesystem, OpenCode) and when `E2E_APP_URL` points at an app without `E2E_GATED_APP_URL` beside it.
+Both instances need their own Vite server because every `VITE_MODULE_*` value is compiled in at
+startup.
+
+`npm run serve:e2e` starts the same two instances plus a small mock upstream
+(`scripts/mock-upstream.mjs`, port 8091) outside Playwright, so the app can be opened and clicked
+through by hand; `--default` or `--gated` starts only one of them.
+
+`tests/arcana-tags.spec.ts` needs an Arcana service the browser can reach, and the app derives it
+from `backendPath` alone (`<backendPath>/mcp/saia-rag`, `AGENTS.md` §4.31) — a value that is
+compiled in at Vite startup. So the suite starts a third instance from
+`fixtures/front.e2e-rag.json` on port 8095, pointed at `scripts/mock-saia-rag.mjs` on 8096: a
+deterministic stand-in that answers the availability probe, MCP over plain JSON, and one
+`demo/papers` collection whose files carry the tags `finance` and `hr`. It belongs to the mocked
+matrix, so `npm run test:e2e` runs it; `E2E_RAG=0` drops it (and its two servers) for a shorter run,
+`E2E_RAG_APP_URL` points the project at an app you started yourself, and `E2E_RAG_MOCK_URL` tells
+the spec where the mock's call log (`GET /__calls`) is. The ports are fixed in the fixture and the
+config (app 8095, mock 8096) because the app's `backendPath` is compiled in. The project is
+desktop-only: it drives the Arcana page and a chat turn, not device-specific layout. Run it alone
+with `npm run test:arcana`.
 
 ### Run
 
@@ -60,11 +100,24 @@ npm run test:e2e:ui                     # interactive Playwright UI
 npm run analyze                         # check env, run all projects, summarise results
 
 npx playwright test --project=chrome-desktop
-npx playwright test tests/chat-send.spec.ts
-npx playwright test tests/chat-send.spec.ts --project=chrome-phone
+npx playwright test tests/chat-persistence.spec.ts
+npx playwright test tests/chat-persistence.spec.ts --project=chrome-phone
 npm run test:e2e:report                 # last HTML report
 npm run test:opencode                   # opt-in local agent scenario, see below
 npm run test:real                       # opt-in real-model scenario, see below
+```
+
+`scripts/run-tests.sh` (npm alias `test:e2e:spec`) builds those project flags for you, so one spec
+can be checked on every device class in one command:
+
+```bash
+cd e2e
+npm run test:e2e:spec                                  # every spec, chrome-desktop
+npm run test:e2e:spec -- --all                         # all four device projects
+npm run test:e2e:spec -- --phone --tablet              # two projects
+npm run test:e2e:spec -- tests/tutorial-backup-restore.spec.ts --all
+npm run test:e2e:spec -- --gated                       # the lean build, project tutorial-gated
+npm run test:e2e:spec -- --headed -- --grep tutorial   # anything after -- goes to Playwright
 ```
 
 Results go to `e2e/results/` (gitignored): the HTML report under `results/html`, traces,
@@ -274,8 +327,9 @@ cd back && npm run start                 # :8081
 cd e2e  && npm run test:real             # E2E_REAL_MODEL=1, project=real-model
 ```
 
-The two are separate modes, not layers. `npm run test:e2e` starts the mocked app on port 8090 and
-runs the 13 deterministic scenarios; `npm run test:real` starts a second app instance on port 8092
+The two are separate modes, not layers. `npm run test:e2e` starts the mocked app on port 8090 (and
+the lean one on 8094) and runs the deterministic scenarios; `npm run test:real` starts a second app
+instance on port 8092
 whose config points at `E2E_BACKEND_URL`, runs only `chat-real-model.spec.ts`, and does not start
 the mocked instance. Combining them (or either with `E2E_OPENCODE=1`) in one run is refused with a
 clear config error, because each mode needs its own app instance.
@@ -311,6 +365,46 @@ in the same folder; re-run the mode whose output you want to keep.
 
 `npm run analyze:check` probes the backend in this mode and fails with the reason when `/models`
 returns no models. The status is always 200 — even for a rejected key — so the check reads the body.
+
+### Real SAIA filesystem (opt-in)
+
+`tests/saia-fs.spec.ts` exercises the workspace's **SAIA Files** drive against a real saia-fs
+service. Chat AI probes `<backendPath>/mcp/saia-fs` (`AGENTS.md` §4.31), which the engine's generic
+MCP hop forwards to the SAIA registry and stamps with the caller's identity. A local stack has no
+such hop, so the run starts `scripts/saia-fs-edge.mjs`, a stand-in that forwards
+`/mcp/saia-fs/<path>` to the registry's `/services/saia-fs/<path>` and maps `oidc_claim_uid` onto
+`x-auth-claim-uid`; the scenario then runs the whole browser → edge → registry → saia-fs path. The
+scenario creates a workspace, waits for the drive, opens the caller's account folder, asserts the
+listing, mounts the folder into the workspace in the create dialog, and then reopens the same mount
+through the workspace row's **Edit storage** entry. `/models`, `/user` and `/chat/completions` stay
+mocked, so no model is needed.
+
+```bash
+cd e2e
+E2E_SAIA_FS=1 npm run test:saia-fs                          # edge -> registry -> saia-fs
+E2E_SAIA_FS=1 E2E_SAIA_FS_URL=http://127.0.0.1:8003 npm run test:saia-fs # edge -> bare instance
+E2E_SAIA_FS=1 E2E_SAIA_FS_BACKEND_URL=https://host/base npm run test:saia-fs # a real deployment
+```
+
+The app is always generated with `backendPath` pointing at the edge (or the deployment named by
+`E2E_SAIA_FS_BACKEND_URL`) and `fakeAuthHeaders` carrying both the claim and `x-auth-claim-uid`,
+because the engine forwards that header verbatim. A failure names the probe URL, its status and
+body, a repeat request from Node (so a browser CORS refusal is distinguishable from a 404) and the
+full traffic list.
+
+| env | default | meaning |
+| --- | --- | --- |
+| `E2E_SAIA_FS` | unset | `1` switches the run to the saia-fs mode |
+| `E2E_SAIA_FS_URL` | unset (the edge forwards to the registry) | bare saia-fs instance the edge talks to, e.g. `http://127.0.0.1:8003` |
+| `E2E_SAIA_FS_BACKEND_URL` | unset (the app uses the edge's URL) | `backendPath`; naming it skips the edge and uses a real MCP hop |
+| `E2E_SAIA_FS_REGISTRY` | `http://127.0.0.1:5000` | registry the edge forwards to |
+| `E2E_SAIA_FS_USER` | `tester` | identity the request carries (`oidc_claim_uid` for the edge, `x-auth-claim-uid` for a real hop) |
+| `E2E_SAIA_FS_ENTRY` | `local-testing` | folder in the account root the scenario expects and mounts; empty skips that step |
+| `E2E_SAIA_FS_APP_URL` | `http://127.0.0.1:8093` | app instance to test, when you serve it yourself |
+
+The app instance is generated from `fixtures/front.e2e.json` into
+`results/front.e2e-saia-fs.json` (gitignored), like the real-model mode. It is a separate mode: do
+not combine it with `E2E_REAL_MODEL` or `E2E_OPENCODE`.
 
 ### Mocked upstream APIs and settings
 

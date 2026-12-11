@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   createServiceAgent,
   deleteServiceAgent,
+  listServiceAgents,
   serviceOpencodeUrl,
 } from "../agentService";
 
@@ -50,6 +51,8 @@ describe("agentService", () => {
       serverUrl: "/agents/agent-1/opencode/v1",
       serviceStatus: "running",
       apiVersion: "v1",
+      projectId: "",
+      workspaceRoot: "",
     });
   });
 
@@ -90,6 +93,21 @@ describe("agentService", () => {
     );
     await expect(deleteServiceAgent("agent-1")).rejects.toThrow(
       /502.*backend unavailable/,
+    );
+  });
+
+  it("lists the agents the service owns", async () => {
+    const fetch = vi.fn(async () =>
+      jsonResponse([{ id: "svc-1", name: "Agent", status: "running" }]),
+    );
+    vi.stubGlobal("fetch", fetch);
+
+    await expect(listServiceAgents()).resolves.toEqual([
+      { id: "svc-1", name: "Agent", status: "running" },
+    ]);
+    expect(fetch).toHaveBeenCalledWith(
+      "/engine/agents?include_stopped=true",
+      expect.anything(),
     );
   });
 });

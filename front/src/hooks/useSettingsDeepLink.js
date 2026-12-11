@@ -2,7 +2,22 @@ import { useEffect } from "react";
 
 import { useModal } from "../modals/ModalContext";
 
-const SETTINGS_TABS = new Set(["profile", "chat", "memories", "encryption", "data"]);
+const SETTINGS_TABS = new Set([
+  "profile",
+  "profile/user",
+  "profile/institution",
+  "profile/consents",
+  "usage",
+  "chat",
+  "privacy",
+  "advanced",
+  "memories",
+  "encryption",
+  "data",
+  "data/manage",
+  "data/backup",
+  "data/sync",
+]);
 
 export function useSettingsDeepLink({ localState, userData, modelsData }) {
   const { openModal } = useModal();

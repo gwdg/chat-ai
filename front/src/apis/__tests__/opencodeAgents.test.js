@@ -11,11 +11,23 @@ import {
   subscribeOpencodeEvents,
 } from "../opencodeAgents";
 
-const access = vi.hoisted(() => ({ direct: true }));
+const access = vi.hoisted(() => {
+  const local = (agent) => {
+    try {
+      return ["localhost", "127.0.0.1", "::1"].includes(
+        new URL(String(agent?.serverUrl ?? "")).hostname,
+      );
+    } catch {
+      return false;
+    }
+  };
+  return { direct: true, local };
+});
 
 vi.mock("../agentAccess", async (importOriginal) => ({
   ...(await importOriginal()),
   directAgentAccessAllowed: () => access.direct,
+  directAgentAccessAllowedFor: (agent) => access.direct || access.local(agent),
 }));
 
 const serviceAgent = {
@@ -174,15 +186,32 @@ describe("opencodeAgents session children", () => {
 });
 
 describe("opencodeAgents direct access guard", () => {
-  it("blocks a direct agent outside local access without calling it", async () => {
+  it("blocks a remote direct agent outside local access without calling it", async () => {
     access.direct = false;
     const fetch = vi.fn();
     vi.stubGlobal("fetch", fetch);
 
     await expect(
-      getOpencodeInfo({ id: "direct", serverUrl: "http://127.0.0.1:9000" }),
+      getOpencodeInfo({
+        id: "direct",
+        serverUrl: "https://agent.example.com:9000",
+      }),
     ).rejects.toThrow(DIRECT_AGENT_BLOCKED);
     expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it("always allows a local OpenCode server outside local access", async () => {
+    access.direct = false;
+    const fetch = vi.fn(async () => jsonResponse({ version: "1" }));
+    vi.stubGlobal("fetch", fetch);
+
+    await expect(
+      getOpencodeInfo({ id: "direct", serverUrl: "http://127.0.0.1:9000" }),
+    ).resolves.toEqual({ version: "1" });
+    expect(fetch).toHaveBeenCalledWith(
+      "http://127.0.0.1:9000/api/info",
+      expect.anything(),
+    );
   });
 
   it("still reaches a service-managed agent outside local access", async () => {
@@ -195,7 +224,7 @@ describe("opencodeAgents direct access guard", () => {
     // The service path is fixed on the app origin; a stored URL from an older
     // local config cannot point the browser at another host.
     expect(fetch).toHaveBeenCalledWith(
-      "/agents/service-1/opencode/api/info",
+      "/agents/service-1/opencode/v1/api/info",
       expect.anything(),
     );
   });
@@ -213,7 +242,7 @@ describe("opencodeAgents direct access guard", () => {
       }),
     ).resolves.toBeDefined();
     expect(fetch).toHaveBeenCalledWith(
-      "/agents/service-1/opencode/api/info",
+      "/agents/service-1/opencode/v1/api/info",
       expect.anything(),
     );
   });
@@ -301,5 +330,72 @@ describe("opencodeAgents unavailable server", () => {
       { path: "hello.py" },
     ]);
     expect(isAgentServerUnavailable(new Error("other"))).toBe(false);
+  });
+});
+
+describe("opencodeAgents tunnel mode", () => {
+  // A deployment whose gateway forwards only the agent model has no `/agents`
+  // path, so the client carries the call in a chat completion instead.
+  const completion = (boxed) =>
+    jsonResponse({ choices: [], chat_ai_http: boxed });
+
+  afterEach(() => vi.unstubAllEnvs());
+
+  it("carries a service-managed call through the model endpoint", async () => {
+    vi.stubEnv("VITE_AGENT_SERVICE_MODE", "tunnel");
+    vi.stubEnv("VITE_BACKEND_ENDPOINT", "http://backend.test/v1");
+    const fetch = vi.fn(async () =>
+      completion({ status: 200, headers: {}, body: { version: "1.2" } }),
+    );
+    vi.stubGlobal("fetch", fetch);
+
+    await expect(getOpencodeInfo(serviceAgent)).resolves.toEqual({
+      version: "1.2",
+    });
+
+    const [url, init] = fetch.mock.calls[0];
+    expect(url).toBe("http://backend.test/v1/chat/completions");
+    expect(JSON.parse(init.body).chat_ai_http).toMatchObject({
+      method: "GET",
+      path: "/agents/service-1/opencode/v1/api/info",
+    });
+  });
+
+  it("leaves a direct agent on its own server", async () => {
+    vi.stubEnv("VITE_AGENT_SERVICE_MODE", "tunnel");
+    const fetch = vi.fn(async () => jsonResponse({ version: "1.2" }));
+    vi.stubGlobal("fetch", fetch);
+
+    await getOpencodeInfo({ id: "direct", serverUrl: "http://127.0.0.1:9000" });
+
+    expect(fetch.mock.calls[0][0]).toBe("http://127.0.0.1:9000/api/info");
+  });
+
+  it("decodes the tunneled event stream for the existing parser", async () => {
+    vi.stubEnv("VITE_AGENT_SERVICE_MODE", "tunnel");
+    vi.stubEnv("VITE_BACKEND_ENDPOINT", "http://backend.test/v1");
+    const encoder = new TextEncoder();
+    const frame = (text) =>
+      `data: ${JSON.stringify({ choices: [{ delta: { content: btoa(text) } }] })}\n\n`;
+    const body = new ReadableStream({
+      start(controller) {
+        controller.enqueue(encoder.encode(frame('data: {"type":"idle"}\n\n')));
+        controller.enqueue(encoder.encode("data: [DONE]\n\n"));
+        controller.close();
+      },
+    });
+    const fetch = vi.fn(
+      async () => new Response(body, { headers: { "content-type": "text/event-stream" } }),
+    );
+    vi.stubGlobal("fetch", fetch);
+
+    const events = [];
+    await subscribeOpencodeEvents(serviceAgent, (event) => events.push(event));
+
+    expect(events).toEqual([{ type: "idle" }]);
+    expect(JSON.parse(fetch.mock.calls[0][1].body).chat_ai_http).toMatchObject({
+      path: "/agents/service-1/opencode/v1/api/event",
+      stream: true,
+    });
   });
 });

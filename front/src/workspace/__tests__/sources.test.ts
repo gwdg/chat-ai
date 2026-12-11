@@ -10,13 +10,13 @@ describe("visibleStorageSources", () => {
     const sources = [
       source("browser", "browser"),
       source("chat-1", "chat"),
-      source("arcana", "arcana-filesystem"),
+      source("rag", "saia-rag"),
       source("agent", "agent"),
     ];
 
     expect(visibleStorageSources(sources).map((entry) => entry.id)).toEqual([
       "browser",
-      "arcana",
+      "rag",
       "agent",
     ]);
   });
@@ -27,7 +27,7 @@ describe("sourceRowActions", () => {
     sourceRowActions({ kind, readOnly } as any);
 
   it("offers every action on storage the user added", () => {
-    for (const kind of ["local", "mcp", "arcana", "arcana-filesystem"]) {
+    for (const kind of ["local", "mcp", "saia-rag"]) {
       expect(actions(kind)).toEqual({
         addFolder: true,
         toggleReadOnly: true,

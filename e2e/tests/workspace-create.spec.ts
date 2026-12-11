@@ -1,5 +1,16 @@
 import { expect, openApp, openSidebar, test } from "./fixtures";
 
+const WORKSPACE_NAME = "Deterministic workspace";
+
+/**
+ * Create-workspace flow.
+ *
+ * The dialog itself owns the storage browser (the Sources rail and the
+ * Workspace Root browser); the page it opens is the workspace's chat home, with
+ * the file tree, the agent choices and the what's-new report in the right-hand
+ * panel. The scenario therefore checks both halves: the dialog before creating,
+ * and the panel afterwards.
+ */
 test.describe("workspace", () => {
   test("creates a workspace and opens its file browser", async ({
     page,
@@ -25,42 +36,95 @@ test.describe("workspace", () => {
       {
         user: "The user clicks New workspace.",
         system:
-          "A small form asks for a workspace name, pre-filled with a placeholder example.",
-        shows: "a create workspace form with an input for the workspace name",
+          "The create-workspace dialog opens: a name field, and below it the storage browser with a Sources rail on the left and the workspace root on the right.",
+        shows:
+          "a create workspace dialog with a workspace name field and its storage browser",
       },
       async () => {
         await page.getByRole("button", { name: "New workspace" }).click();
-        await expect(page.getByPlaceholder("e.g. Research")).toBeVisible();
+
+        const create = page.getByRole("dialog");
+        await expect(create.getByLabel("Workspace name")).toBeVisible();
+        await expect(
+          create.locator('[data-guide="workspace-sources"]'),
+        ).toBeVisible();
+        await expect(
+          create.locator('[data-guide="workspace-files"]'),
+        ).toBeVisible();
       },
     );
+
+    // The right-hand panel is `hidden` below the md breakpoint, so a phone
+    // shows the chat home without it. From md up it starts collapsed to a rail
+    // below the 1280 px desktop breakpoint, so a tablet has to expand it.
+    const wideLayout = (page.viewportSize()?.width ?? 1280) >= 768;
 
     await doc.step(
       "Create the workspace",
       {
         user: "The user names it “Deterministic workspace” and confirms.",
-        system:
-          "The workspace page opens with its storage list, root folder and file browser.",
-        shows:
-          "the workspace page for Deterministic workspace with a storage list and a file browser",
+        system: wideLayout
+          ? "The workspace page opens as that workspace's chat home. Its right-hand panel offers the what's-new report and the Files tree; the agent choices live on the workspace page itself."
+          : "The workspace page opens as that workspace's chat home. On a phone the right-hand panel is hidden by the responsive layout, so only the chat and the prompt box are shown.",
+        shows: wideLayout
+          ? "the workspace page for Deterministic workspace with an empty chat list, a prompt box, and a right-hand panel with What's New and Files tabs"
+          : "the workspace page for Deterministic workspace on a phone, with an empty chat list and a prompt box",
       },
       async () => {
         await page
-          .getByPlaceholder("e.g. Research")
-          .fill("Deterministic workspace");
-        await page
-          .getByRole("button", { name: "Create workspace", exact: true })
-          .click();
+          .getByRole("dialog")
+          .getByLabel("Workspace name")
+          .fill(WORKSPACE_NAME);
+        await page.getByTestId("create-workspace-create").click();
 
         await expect(page).toHaveURL(/\/workspace\/[^/]+$/);
         await expect(
-          page.getByText("Deterministic workspace", { exact: true }).first(),
+          page.getByRole("heading", { name: WORKSPACE_NAME }),
         ).toBeVisible();
         await expect(
-          page.getByRole("button", { name: "Workspace Root" }),
+          page.getByText("No chats in this workspace yet"),
         ).toBeVisible();
-        await expect(page.getByText("Available storage")).toBeVisible();
+
+        // The storage no longer has a card of its own on the page: it is the
+        // Files tab of the shared right-hand panel.
+        if (!wideLayout) {
+          await expect(
+            page.locator('[data-guide="meta-tab-strip"]'),
+          ).toHaveCount(0);
+          return;
+        }
+
+        const expand = page.getByRole("button", {
+          name: "Expand What's New",
+        });
+        if (await expand.isVisible().catch(() => false)) await expand.click();
+        await expect(
+          page.locator('[data-guide="meta-tab-strip"]'),
+        ).toBeVisible();
+
+        const filesTab = page.getByRole("tab", { name: "Files" });
+        await expect(filesTab).toBeVisible();
+        // The Agents tab was removed from the right sidebar; the agent choices
+        // live on the workspace page itself.
+        await expect(page.getByRole("tab", { name: "Agents" })).toHaveCount(0);
+        // The Preview tab only exists while it holds a file.
+        await expect(page.locator('[data-guide="meta-tab-preview"]')).toHaveCount(
+          0,
+        );
+        // The agent choices are not part of the page header either.
+        await expect(
+          page.locator('header [data-guide="workspace-agent"]'),
+        ).toHaveCount(0);
+
+        await filesTab.click();
+        await expect(
+          page.locator('[data-guide="workspace-storage-tree"]'),
+        ).toBeVisible();
         await expect(
           page.locator('[data-guide="workspace-files"]'),
+        ).toBeVisible();
+        await expect(
+          page.locator('[data-guide="workspace-upload"]'),
         ).toBeVisible();
       },
     );
@@ -71,13 +135,12 @@ test.describe("workspace", () => {
         user: "The user reopens the sidebar.",
         system:
           "The new workspace is listed alongside the chats, so it can be opened again later.",
-        shows:
-          "the sidebar listing the workspace Deterministic workspace",
+        shows: "the sidebar listing the workspace Deterministic workspace",
       },
       async () => {
         await openSidebar(page);
         await expect(
-          page.getByText("Deterministic workspace", { exact: true }).first(),
+          page.getByText(WORKSPACE_NAME, { exact: true }).first(),
         ).toBeVisible();
       },
     );

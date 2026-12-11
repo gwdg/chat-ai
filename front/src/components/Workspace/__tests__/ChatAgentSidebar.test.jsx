@@ -8,6 +8,7 @@ const mocks = vi.hoisted(() => ({
   sessionLinks: [],
   chatLinks: [],
   workspaceChatLinks: [],
+  workspaceList: [],
   fetchSessions: vi.fn(),
 }));
 
@@ -23,6 +24,7 @@ vi.mock("react-router", () => ({
 }));
 vi.mock("../../../db/workspaceDb", () => ({
   useChatWorkspaces: () => mocks.chatLinks,
+  useWorkspaceList: () => mocks.workspaceList,
   useWorkspaceAgentLinks: () => mocks.agentLinks,
   useWorkspaceAgentSessionLinks: () => mocks.sessionLinks,
   useWorkspaceChatLinks: () => mocks.workspaceChatLinks,
@@ -58,7 +60,6 @@ vi.mock("../../Meta/MetaChangesPanel", () => ({
     return null;
   },
 }));
-
 import ChatAgentSidebar from "../ChatAgentSidebar";
 
 const lastPanel = () => mocks.panels[mocks.panels.length - 1];
@@ -76,6 +77,7 @@ beforeEach(() => {
     { workspaceId: "ws-9", agentId: "agent-1", sessionId: "session-9" },
   ];
   mocks.chatLinks = [{ conversationId: "chat-1", workspaceId: "ws-1" }];
+  mocks.workspaceList = [{ id: "ws-1", name: "Research" }];
   mocks.workspaceChatLinks = [
     { workspaceId: "ws-1", conversationId: "chat-1" },
     { workspaceId: "ws-1", conversationId: "chat-2" },
@@ -89,6 +91,15 @@ beforeEach(() => {
 });
 
 describe("ChatAgentSidebar what's new scope", () => {
+  it("offers no Agents tab next to the Files tab", () => {
+    render(<ChatAgentSidebar conversationId="chat-1" />);
+
+    const tabs = lastPanel().tabs;
+    expect(tabs.map((tab) => tab.id)).toEqual(["files"]);
+    expect(tabs.map((tab) => tab.label)).not.toContain("Agents");
+    expect(lastPanel().showChanges).toBe(true);
+  });
+
   it("reports only the chat's workspaces, agents and attached sessions", () => {
     render(<ChatAgentSidebar conversationId="chat-1" />);
 
@@ -98,6 +109,15 @@ describe("ChatAgentSidebar what's new scope", () => {
       sessionIds: { "agent-1": ["session-1", "session-2"] },
       conversationIds: ["chat-1", "chat-2"],
     });
+  });
+
+  it("offers the same Files tab as the workspace page", () => {
+    render(<ChatAgentSidebar conversationId="chat-1" />);
+
+    const tabs = lastPanel().tabs ?? [];
+    expect(tabs.map((tab) => tab.id)).toEqual(["files"]);
+    expect(tabs.map((tab) => tab.label)).toEqual(["Files"]);
+    expect(tabs.every((tab) => tab.content)).toBe(true);
   });
 
   it("does not repeat the connected agents below the report", () => {
@@ -119,12 +139,24 @@ describe("ChatAgentSidebar what's new scope", () => {
     });
   });
 
-  it("renders nothing when the chat is not attached to a workspace", () => {
+  it("shows the chat's own Files rail when it is not attached to a workspace", () => {
     mocks.chatLinks = [];
 
     render(<ChatAgentSidebar conversationId="chat-1" />);
 
-    expect(mocks.panels).toHaveLength(0);
+    expect(mocks.panels).toHaveLength(1);
+    expect(lastPanel().tabs.map((tab) => tab.id)).toEqual(["files"]);
+    expect(lastPanel().scope).toEqual({
+      agentIds: [],
+      sessionIds: {},
+      conversationIds: [],
+    });
+    expect(lastPanel().scopeKey).toBe("chat:chat-1");
+    expect(lastPanel().defaultCollapsed).toBe(true);
+    expect(lastPanel().showChanges).toBe(false);
+    expect(lastPanel().collapsedStorageKey).toBe(
+      "chatai.chat.files-collapsed:chat-1",
+    );
   });
 
   it("keeps the full session list of an agent bridged to the workspace", () => {
