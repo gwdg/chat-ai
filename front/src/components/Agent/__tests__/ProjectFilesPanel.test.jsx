@@ -110,7 +110,7 @@ describe("ProjectFilesPanel", () => {
       <ProjectFilesPanel agent={{ id: "a1", projectId: "project-1", workspaceRoot: "" }} />,
     );
 
-    fireEvent.click(await screen.findByTitle("Preview"));
+    fireEvent.click(await screen.findByRole("button", { name: "Preview file" }));
 
     expect(await screen.findByText(/rsync-file/)).toBeInTheDocument();
     expect(screen.getByText(/scp-file/)).toBeInTheDocument();
