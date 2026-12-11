@@ -68,6 +68,9 @@ describe("CollapsibleFooter", () => {
     expect(
       install.compareDocumentPosition(theme) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
+    // Same square hitbox: the theme button used to carry an extra px-6.
+    expect(theme).toHaveClass("btn-square");
+    expect(theme).not.toHaveClass("px-6");
   });
 
   it("uses a brand's own link and drops the GWDG ISO claim", () => {

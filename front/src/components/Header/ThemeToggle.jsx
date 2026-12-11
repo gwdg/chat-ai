@@ -37,7 +37,7 @@ export default function ThemeToggle() {
   if (themes.length === 0) {
     return (
       <button
-        className="btn btn-ghost btn-sm btn-square touch-manipulation px-6"
+        className="btn btn-ghost btn-sm btn-square touch-manipulation"
         data-guide="theme-toggle"
         onClick={() => dispatch(toggleTheme())}
         title={t("theme.label")}
@@ -70,7 +70,7 @@ export default function ThemeToggle() {
       <div
         tabIndex={0}
         role="button"
-        className="btn btn-ghost btn-sm btn-square touch-manipulation px-6"
+        className="btn btn-ghost btn-sm btn-square touch-manipulation"
         aria-label={t("theme.label")}
         title={t("theme.label")}
         style={{ WebkitTapHighlightColor: "transparent" }}
