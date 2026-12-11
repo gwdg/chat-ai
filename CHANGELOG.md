@@ -1,5 +1,26 @@
 # Changelog 
 
+## Version: v2.0.1 (11.12.2026)
+Highlights:
+- Added per-chat data classification: a chat can be marked Confidential, which keeps external models, web search and MCP off, and a Privacy tab controls whether the switch is shown; a confidential chat always keeps it visible
+- Added a public MCP server catalog with sign-in-type filters, OAuth sign-in and provider names, and OAuth servers are added only after a successful sign-in
+- Restored the Agentic mode switch in GWDG Tools: off by default, stored per conversation, and choosing between the plain chat path and the browser agent over the same tool switches
+- The Agents sidebar section no longer depends on MCP, service agents are listed and kept in sync, and loopback OpenCode agents always connect directly
+- Added an Arcana page with a chat and an editor side by side, a docked file preview, in-place Markdown editing with reindexing, upload progress and index-state dots, tag filtering, owner/description fields, and sharing an Arcana as a read-only chat
+- Arcana answers now cite the pages they quote, propose writes as approval cards, and download indexed Markdown; unavailable services offer a reload instead of a dead panel
+- Added a GAIA courses sidebar section, nested course chats, a course skill tree, per-skill learning progress, randomized quiz options, course Arcana material and RAG tools, and a traced question path
+- Courses load from a local persona directory, and `personaDirectory` in front.json serves the persona catalog from a folder instead of GitHub, in development and in the bundle
+- Added a Files rail to chats without a workspace, over the chat's own storage tree
+- Added a trash drop target and per-row trash action to the file navigator, and file sizes plus drag-and-drop uploads to the workspace file manager
+- Mobile pass: the right panel replaces the chat instead of a 64 px strip, the footer wraps, the drawer starts below the header, the left sidebar header stays usable, and model capability icons are hidden in the header
+- Module and feature gates no longer depend on unrelated switches, so the Agents sidebar can be shown while MCP stays hidden
+- SAIA connectors dial the service only when a request arrives, the SAIA RAG drive uploads in 1 MiB chunks, and an oversized preview falls back to a download
+- Removed the legacy Arcana REST proxy while the legacy gateway Arcana keeps working, and stopped registering read tools it cannot open
+- Fixed the Chat AI footer links (Data Privacy, Terms of Use, Docs), dropped the "(ChatAI)" suffix, kept labels on one line, restored the footer's 12 px left inset, and put the Install app button before the theme switch with the same button padding
+- Added `agentic_mode`, `data_classification` and `show_data_classification` to `secrets/front.json.sample`; `show_data_classification` now follows the deployment until a user flips the Privacy switch
+- Fixed UGOE's external options, renamed the MPG brand id to `mpg-test`, and made brand model pins resolve aliases without falling back to an external model
+- Added architecture briefing pages for GAIA courses, the public MCP catalog and Arcana Tools, plus documentation screenshots and new English/German guides
+
 ## Version: v2.0.0 (03.12.2026)
 Highlights:
 - The data-safety notice now opens on hover or click instead of covering the chat when a conversation loads and again on every model change; an external-model warning still opens by itself

@@ -67,13 +67,13 @@ function FooterLinkItem({ url, label }: { url: string; label: string }) {
   if (isInternalUrl(url)) {
     return (
       <Link to={url}>
-        <p className="text-center text-info hover:underline">{label}</p>
+        <p className="whitespace-nowrap text-center text-info hover:underline">{label}</p>
       </Link>
     );
   }
   return (
     <a href={url} target="_blank" rel="noopener noreferrer">
-      <p className="text-center text-info hover:underline">{label}</p>
+      <p className="whitespace-nowrap text-center text-info hover:underline">{label}</p>
     </a>
   );
 }
@@ -102,11 +102,14 @@ export default function CollapsibleFooter({ className }: { className?: string })
     <footer
       className={`rounded-lg bg-base-100 px-1 pb-1 text-[10px] md:rounded-xl md:px-0 md:pb-0 md:text-sm ${className}`}
     >
-      <div className="flex flex-col gap-0.5 md:flex-row md:items-center md:justify-between md:gap-0">
-        {/* Links wrap on a phone instead of being clipped by the old 3vh row. */}
-        <div className="flex min-w-0 flex-wrap items-center justify-center gap-x-3 gap-y-0.5 px-1 py-1 md:h-[3vh] md:flex-nowrap md:gap-3 md:overflow-hidden md:py-0">
+      <div className="flex flex-col gap-0.5 md:flex-row md:flex-wrap md:items-center md:justify-between md:gap-0">
+        {/* A label never breaks across lines; the row grows or wraps between links,
+            because the old fixed 3vh height clipped a wrapped label. */}
+        {/* Desktop keeps the 12 px inset the old footer got from its leading
+            spacer; a phone row keeps its small 4 px margin. */}
+        <div className="flex min-w-0 flex-wrap items-center justify-center gap-x-3 gap-y-0.5 px-1 py-1 md:min-h-[3vh] md:gap-3 md:px-3 md:py-0">
           {/* Version Display - Desktop and Tablet */}
-          <div className="hidden w-full flex-col items-center justify-center gap-4 text-base-content md:flex md:flex-row md:p-0">
+          <div className="hidden w-full flex-col items-center justify-center gap-4 text-base-content md:flex md:w-auto md:flex-row md:p-0">
             <VersionDisplay />
           </div>
           {helpUrl && (
@@ -124,8 +127,8 @@ export default function CollapsibleFooter({ className }: { className?: string })
               {t("footer.iso_certified")}
             </p>
           ) : null}
-          <ThemeToggle />
           <InstallAppButton />
+          <ThemeToggle />
           {isFeedbackReportEnabled() && (
             <button
               type="button"

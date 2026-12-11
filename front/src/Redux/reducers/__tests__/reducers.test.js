@@ -31,6 +31,7 @@ import userSettingsReducer, {
   selectShowTimestamps,
   setCollapseReasoningWhileStreaming,
   setShowTimestamps,
+  selectShowDataClassification,
   selectAdvancedMode,
   setAdvancedMode,
   selectMcpToolPolicy,
@@ -772,5 +773,20 @@ describe("deployment user settings defaults", () => {
     stubSettings({ memory_mode: 2, advanced_mode: true });
     expect(state.memory_mode).toBe(0);
     expect(state.advanced_mode).toBe(false);
+  });
+
+  it("shows the data classification switch unless the deployment hides it", () => {
+    stubSettings({ show_data_classification: false });
+    const root = (value) => ({
+      user_settings: { show_data_classification: value },
+    });
+    // Never set by the user: the deployment decides.
+    expect(selectShowDataClassification(root(null))).toBe(false);
+    expect(selectShowDataClassification(root(undefined))).toBe(false);
+    // The user switched it on in the Privacy tab: that wins over the deployment.
+    expect(selectShowDataClassification(root(true))).toBe(true);
+
+    stubSettings({});
+    expect(selectShowDataClassification(root(null))).toBe(true);
   });
 });
