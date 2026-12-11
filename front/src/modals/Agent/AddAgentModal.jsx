@@ -15,7 +15,7 @@ import {
   createServiceAgent,
   deleteServiceAgent,
 } from "../../apis/agentService";
-import { directAgentAccessAllowed } from "../../apis/agentAccess";
+import { directAgentAccessAllowedFor, isLocalAgentServer } from "../../apis/agentAccess";
 import {
   AGENT_SERVICE_CHECKING,
   AGENT_SERVICE_DENIED,
@@ -56,11 +56,13 @@ export default function AddAgentModal({
   const [projectId, setProjectId] = useState(
     agent?.projectId ?? projects[0]?.id ?? "",
   );
-  // Direct `opencode serve` connections are a local-only affordance. Outside a
-  // locally opened Chat AI every agent must run through the service behind SAIA,
-  // so the external server is not offered and an existing direct agent is
-  // migrated when it is saved.
-  const directAllowed = directAgentAccessAllowed();
+  // Direct `opencode serve` connections are a local affordance. Outside a
+  // locally opened Chat AI the service behind SAIA is the default, but a local
+  // OpenCode server (loopback, the configured default) is always offered: it is
+  // the browser user's own process and must keep working directly.
+  const directAllowed =
+    directAgentAccessAllowedFor(agent) ||
+    (!agent && isLocalAgentServer({ serverUrl: defaults.serverUrl }));
   // New agents run on the GWDG HPC agentic service by default, but a workspace
   // card can ask for the OpenCode server tab. An existing agent keeps the mode
   // it was created with so editing never migrates it silently.
@@ -146,7 +148,20 @@ export default function AddAgentModal({
           projectId: _project,
           ...direct
         } = next;
-        next = direct;
+        // `updateAgent` merges shallowly, so omitting these would leave the
+        // service identity of the row this agent used to be on it. Every later
+        // request would then go to `/agents/<id>` (and through the tunnel)
+        // instead of the direct server URL. Clear them explicitly.
+        next = {
+          ...direct,
+          ...(editing
+            ? {
+                serviceAgentId: null,
+                serviceManaged: false,
+                projectId: null,
+              }
+            : {}),
+        };
         if (agent?.serviceAgentId) replacedServiceId = agent.serviceAgentId;
       }
       const connectionChanged =

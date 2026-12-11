@@ -1872,17 +1872,29 @@ HTTP-basic credentials default from `opencodeServerUrl` / `opencodeServerUsernam
 agent. The browser talks to the server directly (opencode allows the app origin via CORS), so the
 back service is not involved.
 
-**A direct OpenCode server is a local-only affordance.** Everything else must go through the agent
-service, which in a deployment sits behind SAIA. `apis/agentAccess.js` is the policy:
-`directAgentAccessAllowed()` is true only for a loopback hostname (`localhost`, `127.0.0.1`, `::1`,
-bracketed or not), and `isServiceManagedAgent()` is "the agent carries a `serviceAgentId`".
-`apis/opencodeAgents.js#rawRequest` enforces it for every request, so a direct agent outside local
-access throws `DIRECT_AGENT_BLOCKED` without touching the network. `AddAgentModal` mirrors the policy
-outside local access: it replaces the connection choice with `agents.service_forced_hint`, forces the
-service mode and hides the server URL/password fields, so an existing direct agent is migrated when
-it is saved (creates the service agent, stores its proxy prefix, drops the basic-auth password).
-There is no config flag that bypasses this; a LAN/IP deployment counts as
-deployment.
+**A local OpenCode server is always reached directly; everything else follows the deployment.**
+`apis/agentAccess.js` is the policy. `directAgentAccessAllowed()` is true for a loopback app
+hostname (`localhost`, `127.0.0.1`, `::1`, bracketed or not), and
+`directAgentAccessAllowedFor(agent)` additionally allows any agent whose own `serverUrl` is loopback:
+a local `opencode serve` is the browser user's own process, so it works from a deployed page too and
+is never sent through the tunnel. `isServiceManagedAgent()` is "the agent carries a
+`serviceAgentId`". `apis/opencodeAgents.js#rawRequest` enforces the rule for every request: a remote
+direct agent outside local access throws `DIRECT_AGENT_BLOCKED` without touching the network, while
+a loopback one always proceeds. `AddAgentModal` offers the direct option when the app is local, the
+configured default server is loopback, or an existing agent points at a loopback server; a remote
+server outside local access still needs `allowDirectAgents: true` in `front.json`
+(`VITE_ALLOW_DIRECT_AGENTS`, mapped in `vite.config.js`), which is off by default and is not a
+deployment option — the OpenCode API runs commands in its project directory, so on a public origin it
+hands that shell to every visitor. Converting a service agent to a direct server clears
+`serviceAgentId`/`serviceManaged`/`projectId` explicitly, because the agent store merges shallowly
+and a surviving id would keep routing requests to the service (and the tunnel).
+
+The tunnel itself is only for a service-managed agent: `agentServiceMode: "tunnel"` is a deployment
+transport, so a direct agent keeps its plain fetch. When `agentServiceDevProxy` (or
+`AGENT_SERVICE_DEV_PROXY`) names a local service, `vite.config.js` forces the direct `/agents` path
+instead, because the dev server already forwards it — the tunnel would bypass that proxy and send a
+locally running OpenCode through the engine. `front-local-conf.json` without a dev proxy keeps the
+tunnel, because that stack has no `/agents` route at all.
 
 The SAIA agent service, which lives in its own repository, has **no config key**: the browser always calls it
 at `/agents` on the app's own origin, which the SAIA gateway routes to the service. `AddAgentModal`

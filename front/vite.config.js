@@ -75,6 +75,7 @@ const tikzAssetsPlugin = {
   },
 };
 
+
 const ASSET_URL = process.env.ASSET_URL || "";
 const CONFIG_LOCATION = process.env.CONFIG_LOCATION || "../secrets/front.json";
 
@@ -178,6 +179,13 @@ try {
     } else if (key == "opencodeBridgeSidecarCommand") {
       process.env["VITE_OPENCODE_BRIDGE_SIDECAR_COMMAND"] = JSON.stringify(value);
       console.log("opencode bridge sidecar:", JSON.stringify(value));
+    } else if (key == "allowDirectAgents") {
+      // Off by default. A direct `opencode serve` connection runs commands in
+      // its project directory, so only a trusted test stack should skip the
+      // loopback rule; a deployment keeps using the SAIA agent service.
+      const allowed = value === true || value === "true";
+      process.env["VITE_ALLOW_DIRECT_AGENTS"] = allowed ? "true" : "false";
+      console.log("Allow direct agents:", allowed);
     } else if (key == "bridgeKey") {
       // Shared with `bridgeSharedSecret` in back.json. It ships inside the bundle,
       // so it only stops a client that reaches the backend directly; the OIDC
@@ -196,6 +204,11 @@ try {
       // route. Empty/unset keeps the plain `/agents` path.
       process.env["VITE_AGENT_SERVICE_MODE"] = value || "";
       console.log("Agent service mode:", value || "direct");
+    } else if (key == "agentServiceDevProxy") {
+      // The dev server forwards `/agents` to this local service, so the browser
+      // talks to a locally run OpenCode directly instead of through the tunnel.
+      process.env["AGENT_SERVICE_DEV_PROXY"] = String(value ?? "").trim();
+      console.log("Agent service dev proxy:", value || "none");
     } else if (key == "agentServiceModel") {
       // The model that carries a tunneled request; the service's own id.
       process.env["VITE_AGENT_SERVICE_MODEL"] = value;
@@ -320,6 +333,22 @@ const piCodingAgent = path.resolve(__dirname, "node_modules/@earendil-works/pi-c
 
 // Export the Vite config
 export default defineConfig(({ mode }) => {
+  // A local agent service (dev proxy) is reached directly at `/agents`, which the
+  // dev server forwards. The model-endpoint tunnel would bypass that proxy and
+  // route a locally run OpenCode through the engine, so it is switched off in
+  // development when a proxy is configured. Preview and build keep the tunnel,
+  // because neither uses this proxy.
+  if (
+    mode === "development" &&
+    AGENT_SERVICE_DEV_TARGET &&
+    process.env.VITE_AGENT_SERVICE_MODE === "tunnel"
+  ) {
+    process.env.VITE_AGENT_SERVICE_MODE = "";
+    console.log(
+      "Agent service mode: direct (AGENT_SERVICE_DEV_PROXY is set, so the dev proxy is used)"
+    );
+  }
+
   // The local agent service stands in for the gateway only in the dev server, and only
   // when it was named explicitly (see AGENT_SERVICE_DEV_TARGET).
   const proxy = {
@@ -378,3 +407,4 @@ export default defineConfig(({ mode }) => {
     },
   };
 });
+

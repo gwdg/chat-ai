@@ -30,9 +30,13 @@ import {
   interruptOpencodeSession,
   isAgentServerUnavailable,
 } from "../../apis/opencodeAgents";
-import { deleteServiceAgent } from "../../apis/agentService";
+import {
+  deleteServiceAgent,
+  listServiceAgents,
+} from "../../apis/agentService";
 import {
   addAgent,
+  mergeServiceAgents,
   removeAgent,
   setAgentPinned,
   useAgents,
@@ -253,6 +257,34 @@ export default function AgentList({
       }
     }
   }, [agents, workspaceLinks, variant]);
+
+  // The service is the only source for agents created from another browser or
+  // device. Reconcile on mount, on the way back to the tab and every 30 s; an
+  // unreachable service leaves the local rows exactly as they are.
+  useEffect(() => {
+    if (variant === "pinned") return;
+    let cancelled = false;
+    const load = async () => {
+      if (document.visibilityState === "hidden") return;
+      try {
+        const rows = await listServiceAgents();
+        if (!cancelled) mergeServiceAgents(rows);
+      } catch {
+        // No agent service in this deployment, or it is offline.
+      }
+    };
+    void load();
+    const timer = window.setInterval(load, 30000);
+    const onVisible = () => {
+      if (document.visibilityState === "visible") void load();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, [variant]);
 
   useEffect(() => {
     let cancelled = false;

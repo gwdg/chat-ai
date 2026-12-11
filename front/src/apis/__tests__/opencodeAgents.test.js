@@ -11,11 +11,23 @@ import {
   subscribeOpencodeEvents,
 } from "../opencodeAgents";
 
-const access = vi.hoisted(() => ({ direct: true }));
+const access = vi.hoisted(() => {
+  const local = (agent) => {
+    try {
+      return ["localhost", "127.0.0.1", "::1"].includes(
+        new URL(String(agent?.serverUrl ?? "")).hostname,
+      );
+    } catch {
+      return false;
+    }
+  };
+  return { direct: true, local };
+});
 
 vi.mock("../agentAccess", async (importOriginal) => ({
   ...(await importOriginal()),
   directAgentAccessAllowed: () => access.direct,
+  directAgentAccessAllowedFor: (agent) => access.direct || access.local(agent),
 }));
 
 const serviceAgent = {
@@ -174,15 +186,32 @@ describe("opencodeAgents session children", () => {
 });
 
 describe("opencodeAgents direct access guard", () => {
-  it("blocks a direct agent outside local access without calling it", async () => {
+  it("blocks a remote direct agent outside local access without calling it", async () => {
     access.direct = false;
     const fetch = vi.fn();
     vi.stubGlobal("fetch", fetch);
 
     await expect(
-      getOpencodeInfo({ id: "direct", serverUrl: "http://127.0.0.1:9000" }),
+      getOpencodeInfo({
+        id: "direct",
+        serverUrl: "https://agent.example.com:9000",
+      }),
     ).rejects.toThrow(DIRECT_AGENT_BLOCKED);
     expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it("always allows a local OpenCode server outside local access", async () => {
+    access.direct = false;
+    const fetch = vi.fn(async () => jsonResponse({ version: "1" }));
+    vi.stubGlobal("fetch", fetch);
+
+    await expect(
+      getOpencodeInfo({ id: "direct", serverUrl: "http://127.0.0.1:9000" }),
+    ).resolves.toEqual({ version: "1" });
+    expect(fetch).toHaveBeenCalledWith(
+      "http://127.0.0.1:9000/api/info",
+      expect.anything(),
+    );
   });
 
   it("still reaches a service-managed agent outside local access", async () => {

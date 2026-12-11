@@ -8,7 +8,7 @@ import {
   serviceOpencodeUrl,
 } from "./agentService";
 import {
-  directAgentAccessAllowed,
+  directAgentAccessAllowedFor,
   isServiceManagedAgent,
 } from "./agentAccess";
 import {
@@ -80,12 +80,15 @@ async function rawRequest(agent, path, init = {}) {
   const { tunnelStream: wantsStream = false, ...options } = init;
   // Outside a locally opened Chat AI only the agent service may be used, and it
   // is always the app's own origin: a direct OpenCode server is never contacted.
-  if (!directAgentAccessAllowed() && !isServiceManagedAgent(agent)) {
+  // A loopback server is the exception — it is the browser user's own process,
+  // so a local OpenCode always works directly, even from a deployed page.
+  if (!directAgentAccessAllowedFor(agent) && !isServiceManagedAgent(agent)) {
     throw new Error(DIRECT_AGENT_BLOCKED);
   }
   // A deployment where SAIA forwards only the agent model has no `/agents` path:
   // the service is then reached by carrying this request in a chat completion
-  // (agentTunnel.js). Direct servers keep the plain fetch below.
+  // (agentTunnel.js). A direct server always keeps the plain fetch below — a
+  // local OpenCode never goes through the tunnel.
   const viaTunnel = agentTunnelEnabled() && isServiceManagedAgent(agent);
   let response;
   try {

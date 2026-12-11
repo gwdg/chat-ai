@@ -2736,11 +2736,13 @@
           from then on the entry is the only place the page looks for its current session.
         </li>
         <li>
-          <b>Direct access is loopback-only, and enforced per request.</b>
+          <b>Direct access is loopback-only by default, and enforced per request.</b>
           <code>apis/agentAccess.js</code> asks whether the page's hostname is <code>localhost</code>,
           <code>127.0.0.1</code> or <code>::1</code>; <code>rawRequest</code> refuses every call from any
           other origin with <code>DIRECT_AGENT_BLOCKED</code> before touching the network, and the add
-          dialog hides the external mode. The reason is the flow above: this API runs commands and reads
+          dialog hides the external mode. A trusted test stack can opt out with
+          <code>allowDirectAgents: true</code> in <code>front.json</code>, which offers direct mode from
+          any hostname. The reason for the default is the flow above: this API runs commands and reads
           the project directory, so exposing it to a browser page on the internet is not a feature.
         </li>
         <li>
@@ -2885,8 +2887,9 @@ POST /api/session/&lt;id&gt;/permission/&lt;request&gt;/reply
 
       <h2>Invariants worth keeping</h2>
       <ul class="checks">
-        <li><b>Direct means loopback.</b> The check is in the request path, not only in the dialog, so no
-            component can bypass it.</li>
+        <li><b>Direct means loopback unless the deployment opts in.</b> The check is in the request path,
+            not only in the dialog, so no component can bypass it; <code>allowDirectAgents: true</code>
+            is the one explicit exception, for a trusted test stack.</li>
         <li><b>The server is authoritative.</b> The cache accelerates a session; it never keeps a message
             the server deleted.</li>
         <li><b>A rewrite is re-read, not merged.</b> Clear, revert, revert-commit and compaction change the
@@ -6594,7 +6597,7 @@ x-saia-bridge-depth: 2
       <p>
         Sources: the repository at <span class="mono">gwdg/chat-ai</span>, its developer notes and the
         feature documents under <span class="mono">docs/</span>. Facts are checked against the code on
-        6 December 2026; this page is a reading aid, not a specification.
+        7 December 2026; this page is a reading aid, not a specification.
       </p>
       <p>
         Not covered here on purpose: visual polish and sidebar work, tutorial copy, and internal
