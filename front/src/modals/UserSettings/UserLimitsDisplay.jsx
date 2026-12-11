@@ -1,5 +1,6 @@
 import { useTranslation } from "react-i18next";
 import UsageProgressBar from "./UsageProgressBar";
+import TotalUsageBar from "./TotalUsageBar";
 
 export default function UserLimitsDisplay({ limits, variant = "profile" }) {
   const { t } = useTranslation();
@@ -19,7 +20,9 @@ export default function UserLimitsDisplay({ limits, variant = "profile" }) {
     monthlyLimitValue > 0;
 
   const usageFormatted = monthlyUsage.toFixed(2);
-  const limitFormatted = hasLimit ? monthlyLimitValue.toFixed(variant == "sidebar" ? 0 : 2) : null;
+  const limitFormatted = hasLimit
+    ? monthlyLimitValue.toFixed(variant == "sidebar" ? 0 : 2)
+    : null;
 
   const progressPercent = hasLimit
     ? (monthlyUsage / monthlyLimitValue) * 100
@@ -30,12 +33,19 @@ export default function UserLimitsDisplay({ limits, variant = "profile" }) {
     : `€${usageFormatted}`;
 
   return (
-    <UsageProgressBar
-      label={label}
-      value={value}
-      percent={progressPercent}
-      variant={variant}
-      ariaLabel={label}
-    />
+    <>
+      <UsageProgressBar
+        label={label}
+        value={value}
+        percent={progressPercent}
+        variant={variant}
+        ariaLabel={label}
+      />
+      <TotalUsageBar
+        entry={userLimits}
+        label={t("user_settings.total_usage")}
+        variant={variant}
+      />
+    </>
   );
 }

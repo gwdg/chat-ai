@@ -1,5 +1,4 @@
 /* eslint-disable no-unused-vars */
-import OpenAI from "openai";
 import { useSelector } from "react-redux";
 import { editMemory, addMemory, selectAllMemories } from "../Redux/reducers/userSettingsReducer";
 import { chatCompletions } from "../apis/chatCompletions";
@@ -8,6 +7,29 @@ import generateChoiceProposal from "../apis/generateChoiceProposal";
 import generateTitle from "../apis/generateTitle";
 import { loadFile, loadFileMeta, saveFile, updateConversation, updateConversationMeta } from "../db";
 import { getFileType, readFileAsBase64, readFileAsText } from "./attachments";
+import { isAgentEnabled, modelSupportsTools } from "../apis/agentEndpoints";
+import { resolveMcpServers } from "../agent/mcp";
+import { isArcanasEnabled, isChoicesEnabled, isToolsEnabled } from "./modules";
+import { appendArcanaDocumentMarkers } from "./arcanaDocuments";
+import {
+  arcanaSharesFromSettings,
+  parseArcanaShareRef,
+} from "./arcanaShareLink";
+import { isBrandExternalAllowed } from "../config/brandPolicy";
+import { brandChatToolsFor } from "./brandChatTools";
+import { confirmMcpNameChange } from "./mcpNameChange";
+import { BINARY_DOCUMENT_TYPES, modelSupportsFileType } from "./modelCapabilities";
+import { isExternalModel } from "./modelExternality";
+
+/**
+ * The plain chat path is the default workflow. A chat can turn the Browser agent on per
+ * conversation (`settings.agentic_mode === true`), and a model without tool support cannot run
+ * it, so both fall back to the plain chat path. The same `settings.tools` switches drive either.
+ */
+export const shouldUseBrowserAgent = (model, settings) =>
+  isAgentEnabled() &&
+  settings?.agentic_mode === true &&
+  modelSupportsTools(model);
 
 // Text to be appended to system prompt for memories
 const memoryExplanation = "The following list of memories was gathered by the system from previous conversations and may be irrelevant now. You may refer to relevant items only if justified to provide a more personalized and contextual response. Do not make any assumptions based on memories, instead focus on the user messages and requests:"
@@ -20,14 +42,25 @@ export async function processContentItems({
   ignoreVideo = false, 
   ignoreDocs = false,
   convertDocs = true,
+  sendRawDocuments = false,
+  model = null,
 }) {
   const output = [];
   for (const item of items) {
     if (item.type === 'text') {
-      if (item.text && items.length === 1) {
-        return item.text
+      const textValue = typeof item.text === "string" ? item.text : "";
+      if (!textValue.trim() && items.length > 1) {
+        continue;
       }
-      output.push(item)
+      if (textValue && items.length === 1) {
+        return textValue
+      }
+      output.push({ ...item, text: textValue })
+      continue;
+    }
+
+    if (item.type === 'form') {
+      // Forms are UI-only; never forward to the model
       continue;
     }
 
@@ -88,7 +121,11 @@ export async function processContentItems({
           }
         });
       }
-      else if (convertDocs) {
+      else if (
+        convertDocs &&
+        !(BINARY_DOCUMENT_TYPES.includes(fileType) &&
+          (sendRawDocuments || modelSupportsFileType(model, fileType)))
+      ) {
         if (fileType === "pdf") {
           // Shouldn't send unprocessed PDF file
           continue;
@@ -153,23 +190,57 @@ function receiveFile(base64Data, mimeType, filename = null, conversationId = nul
 }
 
 // Build OpenAI standard conversation from localState
-export async function buildConversationForAPI(localState) {
+export async function buildConversationForAPI(localState, { forceAudioInput = false } = {}) {
   // Determine supported file types from model
   const model = localState.settings.model;
-  const ignoreAudio = !(localState.settings.enable_tools || (model?.input?.includes("audio") || false));
+  const ignoreAudio = forceAudioInput
+    ? false
+    : !(localState.settings.enable_tools || (model?.input?.includes("audio") || false));
   const ignoreVideo = !(localState.settings.enable_tools || (model?.input?.includes("video") || false));
   const ignoreImages = !(localState.settings.enable_tools || (model?.input?.includes("image") || false));
   // Convert to API standard, ignore unsupported files and system message
+  const lastUserIndex = localState.messages.reduce(
+    (lastIndex, message, index) => (message.role === "user" ? index : lastIndex),
+    -1
+  );
   const processedMessages = await Promise.all(
-    localState.messages.map(async (message) => {
+    localState.messages.map(async (message, index) => {
       if (Array.isArray(message.content)) {
+        const itemsForApi = [...message.content];
+        const hasVisibleText = itemsForApi.some(
+          (item) => item?.type === "text" && typeof item?.text === "string" && item.text.trim()
+        );
+        let addedHiddenText = false;
+        if (!hasVisibleText) {
+          const hiddenText =
+            message.role === "user"
+              ? message.meta?.speechTranscript
+              : message.meta?.speechAssistantText;
+          if (typeof hiddenText === "string" && hiddenText.trim()) {
+            itemsForApi.unshift({ type: "text", text: hiddenText.trim() });
+            addedHiddenText = true;
+          }
+        }
+        if (
+          !hasVisibleText &&
+          !addedHiddenText &&
+          forceAudioInput &&
+          message.role === "user" &&
+          index !== lastUserIndex
+        ) {
+          itemsForApi.unshift({ type: "text", text: "[voice message]" });
+        }
+        const ignoreAudioForMessage =
+          ignoreAudio ||
+          (forceAudioInput && (message.role !== "user" || index !== lastUserIndex));
         return {
           role: message.role,
           content: await processContentItems({
-            items: message.content,
+            items: itemsForApi,
             ignoreImages,
-            ignoreAudio,
+            ignoreAudio: ignoreAudioForMessage,
             ignoreVideo,
+            model,
         })
         };
       }
@@ -184,6 +255,70 @@ export async function buildConversationForAPI(localState) {
   };
 }
 
+// Map a tool event name to a human-readable text fragment (appended to the
+// "thinking" block) or a form object (rendered as an editable form).
+// Returns { text } or { form }.
+function handleToolEvent(name, arg) {
+  const text = (s) => ({ text: s });
+  switch (name) {
+    case "tools.event": {
+      if (arg.event === "error") return text("Could not use tools: " + String(arg?.msg) + "\n\n");
+      return {};
+    }
+    case "mcp.event": {
+      if (arg.event === "call") {
+        return text("Calling MCP server: " + String(arg?.server)
+          + "\n\nfunction: `" + String(arg?.function)
+          + "` with args: `" + String(arg?.arguments) + "`\n\n");
+      }
+      if (arg.event === "result") return text("MCP response received of type `" + String(arg?.type) + "`\n\n");
+      return {};
+    }
+    case "rscript.event": {
+      if (arg.event === "preparing_script") return text("Running R Script:\n```r\n" + String(arg?.script) + "\n```\n\n");
+      if (arg.event === "error") return text("Cannot use Rscript: " + String(arg?.msg) + "\n\n");
+      return {};
+    }
+    case "websearch.event": {
+      if (arg.event === "begin") return text("Searching for \"" + arg.query + "\" on ");
+      if (arg.event === "config") return text(String(arg?.["search-engine"]) + "\n\n");
+      if (arg.event === "websearch_done") return text("Web search completed. Used " + String(arg.selected) + " relevant sources.\n\n");
+      if (arg.event === "websearch_page_cache" || arg.event === "fetch") return text("Reading source: " + String(arg?.url) + "\n\n");
+      if (arg.event === "error") return text("Websearch Error: " + String(arg?.msg) + "\n\n");
+      return {};
+    }
+    case "arcana.event": {
+      if (arg.event === "accessing") return text(`Reading arcana "${arg.arcana}" \n\n`);
+      return {};
+    }
+    case "image.event": {
+      if (arg.event === "image_creation_begin") return text(`Generating image: "${arg.query}" \n\n`);
+      if (arg.event === "image_modify_begin") return text("Modifying image: " + String(arg?.query) + "\n\n");
+      if (arg.event === "error") return text("Image generation failed: " + String(arg?.msg) + "\n\n");
+      return {};
+    }
+    case "audio.event": {
+      if (arg.event === "audio_creation_begin") return text(`Generating audio: "${arg.query}" \n\n`);
+      if (arg.event === "error") return text("Audio generation failed: " + String(arg?.msg) + "\n\n");
+      return {};
+    }
+    case "audio_transcription.event": {
+      if (arg.event === "begin") return text(`Transcribing audio: `);
+      if (arg.event === "done") return text(arg.transcription + "\n\n");
+      if (arg.event === "error") return text("Audio transcription failed: " + String(arg?.msg) + "\n\n");
+      return {};
+    }
+    default: {
+      // Any tool can return an editable form: event name "<tool>.form"
+      if (typeof name === "string" && name.endsWith(".form") && Array.isArray(arg?.fields)) {
+        const { tool_id, title, description, fields } = arg;
+        return { form: { tool_id, title, description, fields } };
+      }
+      return {};
+    }
+  }
+}
+
 const sendMessage = async ({
   localState,
   setLocalState,
@@ -194,23 +329,68 @@ const sendMessage = async ({
   dispatch,
   timeout,
   memoryMode = 0,
+  memoryGroupId = "default",
+  globalMcpServers = [],
+  mcpToolPolicy = "ask",
   suggestUserPrompts = false,
+  formSubmission = null,
+  setTitleOnce = true,
+  speechMode = false,
 }) => {
   const conversationId = localState.id
+  const effectiveMcpServers = resolveMcpServers(
+    localState.settings,
+    globalMcpServers,
+  )
+  // Index of the assistant placeholder this turn will stream into. Using a
+  // fixed index keeps updates correct when a barge-in starts another turn
+  // before this one has fully unwound.
+  const assistantIndex = localState.messages.length
 
   try {
-    const feedbackModule = import.meta.env.VITE_MODULE_FEEDBACK === "true";
-    const toolsModule = import.meta.env.VITE_MODULE_TOOLS === "true";
-    const choicesModule = import.meta.env.VITE_MODULE_CHOICES === "true";
+    const toolsModule = isToolsEnabled();
+    const choicesModule = isChoicesEnabled();
 
-    const isExternalModel =
-      typeof localState.settings.model?.name === "string" &&
-      localState.settings.model.name.toLowerCase().includes("external");
-    const isToolsEnabled = toolsModule && !isExternalModel && localState.settings?.enable_tools;
-    const isArcanaSupported = isToolsEnabled && !!localState.settings.tools.arcana   
+    const arcanasModule = isArcanasEnabled();
+    // The plain (non-agent) path still keeps gateway tools off for an external model: the
+    // tool gateway cannot route every model it points at. This is a routing limit, not a
+    // capability claim; the agent path decides tools from modelSupportsTools alone.
+    const externalModel = isExternalModel(localState.settings.model);
+    const agenticModeOff =
+      isAgentEnabled() && localState.settings?.agentic_mode !== true;
+    // A model without tool support never gets a tool. It uses the plain chat workflow instead of
+    // the Browser agent, which needs tools to act on files.
+    const useBrowserAgent = shouldUseBrowserAgent(
+      localState.settings.model,
+      localState.settings,
+    );
+    const modelSupports = modelSupportsTools(localState.settings.model);
+    // Both workflows offer the same tools. Turning Agentic mode off routes the turn through the
+    // gateway, so the panel's tool switches must still take effect even when the deployment does
+    // not list the tools module separately (the agent module renders the same panel).
+    const toolsAvailable = toolsModule || agenticModeOff;
+    // Named separately from the `isToolsEnabled()` module gate above: a local
+    // binding with that name would shadow the import and throw a TDZ error.
+    const toolsActive =
+      modelSupports &&
+      toolsAvailable &&
+      !externalModel &&
+      (localState.settings?.enable_tools || agenticModeOff);
+    const isArcanaSupported =
+      arcanasModule && toolsActive && !!localState.settings.tools.arcana;
+    // A collection this chat reads through Arcana Tools must not also go to the
+    // server-side gateway, which would look for it in a different service.
+    const legacyArcanaRef = parseArcanaShareRef(localState.settings?.arcana?.id);
+    const legacyArcanaCovered =
+      legacyArcanaRef !== null &&
+      arcanaSharesFromSettings(localState.settings).some(
+        (share) => share.collection === legacyArcanaRef.collection,
+      );
   
     let finalConversationForState; // For local state updates
-    let conversationForAPI = await buildConversationForAPI(localState);
+    let conversationForAPI = await buildConversationForAPI(localState, {
+      forceAudioInput: speechMode,
+    });
     // Prepare system prompt
     let systemPromptAPI = localState.messages[0].role == "system"
       ? localState.messages[0].content[0].text
@@ -220,26 +400,88 @@ const sendMessage = async ({
       const memorySection = `\n\n--- Begin User Memory ---\n${memoryExplanation}\n\n${memoryContext}\n--- End User Memory ---`;
       systemPromptAPI = systemPromptAPI + memorySection;
     }
+    if (speechMode) {
+      systemPromptAPI = `${systemPromptAPI}\n\nYou are in a live voice conversation. Reply naturally and concisely in plain spoken language. Avoid markdown, lists, code blocks, emojis, and long explanations unless the user explicitly asks for them.`;
+    }
     
     // Handle tools
-    if (isToolsEnabled) {
+    if (toolsActive || speechMode) {
       // Inject the current date and time to the system prompt in human-readable format
       const currentDate = new Date().toLocaleString();
       systemPromptAPI = `\n\n--- Begin System Context ---\nCurrent Date: ${currentDate}\n--- End System Context ---` + systemPromptAPI;
       // Convert tools dictionary to OpenAI-compatible tools list
-      conversationForAPI.settings.tools = Object.entries(localState.settings.tools)
-                .filter(([_, enabled]) => enabled)
-                .map(([toolKey]) => ({ type: toolKey }));
-      if (conversationForAPI.settings?.arcana?.id && conversationForAPI.settings.arcana.id !== "") {
-        conversationForAPI.settings.arcana.limit = 3;
+      if (toolsActive) {
+        // A brand may forbid the options that leave the institution (see
+        // config/brandPolicy.js); drop them from the request even when an older
+        // conversation still carries the toggle.
+        const blockedToolTypes = new Set();
+        if (!isBrandExternalAllowed("web_search")) {
+          blockedToolTypes.add("web_search");
+          blockedToolTypes.add("fetch_url");
+        }
+        if (!isBrandExternalAllowed("mcp")) blockedToolTypes.add("mcp");
+        // The gateway only reads `tools` when `enable_tools` is set. Agentic mode off does not
+        // depend on the old master switch (the panel no longer renders it), so set it here.
+        conversationForAPI.settings.enable_tools = true;
+        conversationForAPI.settings.tools = Object.entries(localState.settings.tools)
+                  .filter(
+                    ([toolKey, enabled]) =>
+                      enabled &&
+                      !blockedToolTypes.has(toolKey) &&
+                      (arcanasModule ||
+                        (toolKey !== "arcana" &&
+                          toolKey !== "arcana_tools" &&
+                          toolKey !== "arcana_v2")) &&
+                      !(legacyArcanaCovered && toolKey === "arcana")
+                  )
+                  .map(([toolKey]) => ({ type: toolKey }));
+        if (conversationForAPI.settings?.arcana?.id && conversationForAPI.settings.arcana.id !== "") {
+          conversationForAPI.settings.arcana.limit = 3;
+        }
+        if (
+          !arcanasModule ||
+          !localState.settings.tools.arcana ||
+          legacyArcanaCovered
+        ) {
+          delete conversationForAPI.settings.arcana;
+        }
+      } else {
+        conversationForAPI.settings.tools = [];
+        conversationForAPI.settings.enable_tools = true;
       }
-      if (!localState.settings.tools.mcp) delete conversationForAPI.settings.mcp_servers;
-      if (!localState.settings.tools.arcana) delete conversationForAPI.settings.arcana;
-      // Always inject audio_transcription tool for now
-      conversationForAPI.settings.tools.push({ type: "audio_transcription" });
+      if (!conversationForAPI.settings.tools.some((tool) => tool.type === "audio_transcription")) {
+        conversationForAPI.settings.tools.push({ type: "audio_transcription" });
+      }
     } else {
       delete conversationForAPI.settings.enable_tools;
       delete conversationForAPI.settings.tools;
+      delete conversationForAPI.settings.function_tools;
+      delete conversationForAPI.settings.tool_choice;
+    }
+
+    // A brand feature may contribute app-side function tools (the GAIA course
+    // quiz, for example). They run below on the plain chat path, so a brand that
+    // keeps the Browser agent switched off still gets them, and a model without
+    // tool support gets none.
+    const brandTools =
+      !useBrowserAgent && !speechMode
+        ? brandChatToolsFor({
+            model: localState.settings.model,
+            settings: localState.settings,
+            persona: localState.persona,
+          })
+        : null;
+    if (brandTools) {
+      conversationForAPI.settings.function_tools = brandTools.definitions;
+      conversationForAPI.settings.tool_choice = "auto";
+    }
+
+    // Legacy switch some gateways still read; never send it against a brand's policy.
+    if (
+      conversationForAPI.settings &&
+      !isBrandExternalAllowed("web_search")
+    ) {
+      conversationForAPI.settings.enable_web_search = false;
     }
 
     // Clean conversation for API call
@@ -251,6 +493,29 @@ const sendMessage = async ({
         || message.role === "assistant"
       ),
     };
+
+    // If a form was submitted, append the tool call (MCP/OpenAI function-calling
+    // shape) the gateway executes with the user's chosen values.
+    if (formSubmission?.tool_id) {
+      const toolCallId = `call_${Date.now()}`;
+      conversationForAPI.messages.push(
+        {
+          role: "user",
+          content: "Please run the tool with my chosen settings.",
+          tool_calls: [
+            {
+              id: toolCallId,
+              type: "function",
+              function: {
+                name: formSubmission.tool_id,
+                arguments: JSON.stringify(formSubmission.values || {}),
+              },
+            },
+          ],
+        },
+        { role: "assistant", content: null }
+      );
+    }
 
     // Set system prompt in conversationForAPI
     if (systemPromptAPI) {
@@ -266,24 +531,7 @@ const sendMessage = async ({
 
     // Ensure timeout value is within valid range
     const timeoutAPI = (timeout >= 5000 && timeout <= 900000) ? timeout : 300000;
-    
-    if(feedbackModule){
-      // add Feedback information
-      if (conversationForAPI.settings?.tools == undefined){
-        conversationForAPI.settings.tools = {
-            enabled: true
-          }
-      } else{
-        conversationForAPI.settings.tools.enabled = true;
-      }
-      let message = localState.messages[localState.messages.length - 1];
-      if (Array.isArray(message.content)) {
-        if (message?.feedback){
-            conversationForAPI.settings.feedback = message.feedback;
-        }
-      }
-    }
-    
+
     if(!setLocalState){   
       // send the message WITHOUT changing the UI with any response
       // TODO handle errors and print them to the user
@@ -293,200 +541,211 @@ const sendMessage = async ({
       return;
     }
     // Pushing message into conversation history
-    setLocalState((prev) => ({
-      ...prev,
-      // Add two new placeholder messages
-      messages: [
-        ...prev.messages,
-        { role: "assistant", content: [{ type: "text", text: ""}], loading: true },
-        { role: "user", content: [{ type: "text", text: "" }] },
-      ],
-      hasFirstPrompt: true,
-      flush: true // Save to DB immediately
-    }));
+    setLocalState((prev) => {
+      const now = Date.now();
+      const messages = [...prev.messages];
+      const lastIndex = messages.length - 1;
+      if (messages[lastIndex]?.role === "user" && !messages[lastIndex].createdAt) {
+        messages[lastIndex] = { ...messages[lastIndex], createdAt: now };
+      }
+      return {
+        ...prev,
+        // Add two new placeholder messages
+        messages: [
+          ...messages,
+          {
+            role: "assistant",
+            content: [{ type: "text", text: "" }],
+            loading: true,
+            createdAt: now,
+          },
+          { role: "user", content: [{ type: "text", text: "" }] },
+        ],
+        hasFirstPrompt: true,
+        flush: true // Save to DB immediately
+      };
+    });
 
     // Stream assistant response into localState
     async function getChatChunk(conversationId, messageId = null) {
       let currentContent = [{"type": "text", "text": ""}];
+      let collectedForms = [];
       let usage = null;
       let process_block = "";
       let inThinking = false;
       let message_text = "";
-      for await (const chunk of chatCompletions(conversationForAPI, timeoutAPI)) {
-        const delta = chunk?.choices[0]?.delta;
-        if (chunk?.usage) usage = chunk.usage;
-        // Check if reasoning exists
-        if (delta?.reasoning) {
-          process_block += delta.reasoning;
-        }
-        // Check if tool calls exist
-        if (Array.isArray(delta?.tool_calls) && delta.tool_calls.length > 0) {
-          try {
-            if (delta.tool_calls[0]?.function?.name === "tools.event") {
-              let arg = delta.tool_calls[0].function.arguments;
-              if (typeof arg === "string") arg = JSON.parse(arg);
-              if (arg.event === "error") {
-                process_block += "Could not use tools: " + String(arg?.msg) + "\n\n";
-              } 
-            }
-            if (delta.tool_calls[0]?.function?.name === "mcp.event") {
-              let arg = delta.tool_calls[0].function.arguments;
-              if (typeof arg === "string") arg = JSON.parse(arg);
-              if (arg.event === "call") {
-                process_block += "Calling MCP server: " + String(arg?.server) 
-                + "\n\nfunction: `" 
-                + String(arg?.function) 
-                + "` with args: `"
-                + String(arg?.arguments)
-                + "`\n\n";
-              } else if (arg.event === "result") {
-                process_block += "MCP response received of type `" + String(arg?.type) + "`\n\n";
-              }
-            }
-            if (delta.tool_calls[0]?.function?.name === "rscript.event") {
-              let arg = delta.tool_calls[0].function.arguments;
-              if (typeof arg === "string") arg = JSON.parse(arg);
-              if (arg.event === "preparing_script") {
-                process_block += "Running R Script:\n```r\n" + String(arg?.script) + "\n```\n\n";
-              } 
-              if (arg.event === "error") {
-                process_block += "Cannot use Rscript: " + String(arg?.msg) + "\n\n";
-              } 
-            }
-            // Handle web search events
-            if (delta.tool_calls[0]?.function?.name === "websearch.event") {
-              let arg = delta.tool_calls[0].function.arguments;
-              if (typeof arg === "string") arg = JSON.parse(arg);
-              if (arg.event === "begin") {
-                process_block += "Searching for \"" + arg.query + "\" on ";
-              } else if (arg.event === "config") {
-                process_block += String(arg?.["search-engine"]) + "\n\n";
-              } else if (arg.event === "websearch_done") {
-                process_block += "Web search completed. Used " + String(arg.selected) + " relevant sources.\n\n";
-              } else if (arg.event === "websearch_page_cache" || arg.event === "fetch") {
-                process_block += "Reading source: " + String(arg?.url) + "\n\n";
-              } else if (arg.event === "error") {
-                process_block += "Websearch Error: " + String(arg?.msg) + "\n\n";
-              } else {
-                process_block += "";
-              }
-            }
-            if (delta.tool_calls[0]?.function?.name === "arcana.event") {
-              let arg = delta.tool_calls[0].function.arguments;
-              if (typeof arg === "string") arg = JSON.parse(arg);
-              if (arg.event === "accessing") {
-                process_block += `Reading arcana "${arg.arcana}" \n\n`;
-              } else if (arg.event === "done") {
-                process_block += "";// "Arcana retrieval completed.";
-              } else {
-                process_block += "";
-              }
-            }
-            if (delta.tool_calls[0]?.function?.name === "image.event") {
-              let arg = delta.tool_calls[0].function.arguments;
-              if (typeof arg === "string") arg = JSON.parse(arg);
-              if (arg.event === "image_creation_begin") {
-                process_block += `Generating image: "${arg.query}" \n\n`;
-              } else if (arg.event === "image_modify_begin") {
-                process_block += "Modifying image: " + String(arg?.query) + "\n\n";
-              } else if (arg.event === "done") {
-                process_block += "";// "Image generation completed.";
-              } if (arg.event === "error") {
-                process_block += "Image generation failed: " + String(arg?.msg) + "\n\n";
-              } else {
-                process_block += "";
-              }
-            }
-            if (delta.tool_calls[0]?.function?.name === "video.event") {
-              let arg = delta.tool_calls[0].function.arguments;
-              if (typeof arg === "string") arg = JSON.parse(arg);
-              if (arg.event === "begin") {
-                process_block += `Generating video: "${arg.query}" \n\n`;
-              } if (arg.event === "error") {
-                process_block += "Video generation failed: " + String(arg?.msg) + "\n\n";
-              } else {
-                process_block += "";
-              }
-            }
-            if (delta.tool_calls[0]?.function?.name === "audio.event") {
-              let arg = delta.tool_calls[0].function.arguments;
-              if (typeof arg === "string") arg = JSON.parse(arg);
-              if (arg.event === "audio_creation_begin") {
-                process_block += `Generating audio: "${arg.query}" \n\n`;
-              } else if (arg.event === "done") {
-                process_block += "";// "Audio generation completed.";
-              } if (arg.event === "error") {
-                process_block += "Audio generation failed: " + String(arg?.msg) + "\n\n";
-              } else {
-                process_block += "";
-              }
-            }
-            if (delta.tool_calls[0]?.function?.name === "audio_transcription.event") {
-              let arg = delta.tool_calls[0].function.arguments;
-              if (typeof arg === "string") arg = JSON.parse(arg);
-              if (arg.event === "begin") {
-                process_block += `Transcribing audio: `;
-              } else if (arg.event === "done") {
-                process_block += arg.transcription + "\n\n";// "Audio transcription completed.";
-              } if (arg.event === "error") {
-                process_block += "Audio transcription failed: " + String(arg?.msg) + "\n\n";
-              } else {
-                process_block += "";
-              }
-            }
-          } catch (err) {
-            console.warn("Didn't understand: ", delta)
-          }
-        }
-        
-        // Attempt to receive file
-        let fileId = null;
-        if (delta?.audio) {
-          // Process audio output
-          try {
-            console.log("Receiving audio...");
-            const base64_data = delta.audio?.data;
-            const transcript = delta.audio?.transcript;
+      let capturedSpeechTranscript = "";
 
-            const format = delta.audio?.format || "wav";
-            const filename = delta.audio?.filename || `output.${format}`;
-            const mimeType = format === "mp3" ? "audio/mpeg" : `audio/${format}`;
-            fileId = await receiveFile(base64_data, mimeType, filename, conversationId, format);
-          } catch (err) {
-            console.error("Error receiving audio file:", err);
+      // A brand feature's function tools may need one or two more model calls in
+      // the same turn: the model asks for a tool, the app runs it, and the answer
+      // is appended for the continuation. The final text is one assistant message
+      // and the tool exchange itself is never stored in the conversation.
+      const maxRounds = brandTools ? 3 : 1;
+      let requestMessages = conversationForAPI.messages;
+
+      for (let round = 0; round < maxRounds; round++) {
+        const toolCalls = new Map();
+        let roundText = "";
+        for await (const chunk of chatCompletions(
+          { ...conversationForAPI, messages: requestMessages },
+          timeoutAPI,
+        )) {
+          // A usage-only chunk (common with `stream_options.include_usage`) has
+          // no choices, so index it defensively instead of failing the chunk.
+          const delta = chunk?.choices?.[0]?.delta;
+          if (chunk?.usage) usage = chunk.usage;
+          // Check if reasoning exists
+          if (delta?.reasoning) {
+            process_block += delta.reasoning;
           }
-        } else if (delta?.content && typeof delta.content !== String) {
-          // Attempt to save file
+          // A brand feature's own tools arrive as OpenAI function-call deltas and are
+          // accumulated, then run after the stream. Everything else uses the gateway's
+          // event tool calls below.
+          if (
+            brandTools &&
+            Array.isArray(delta?.tool_calls) &&
+            delta.tool_calls.length > 0
+          ) {
+            for (const call of delta.tool_calls) {
+              const index = call?.index ?? 0;
+              const entry = toolCalls.get(index) || {
+                id: call?.id || "",
+                name: "",
+                args: "",
+              };
+              if (call?.id) entry.id = call.id;
+              if (call?.function?.name) entry.name += call.function.name;
+              if (typeof call?.function?.arguments === "string") {
+                entry.args += call.function.arguments;
+              }
+              toolCalls.set(index, entry);
+            }
+          } else if (Array.isArray(delta?.tool_calls) && delta.tool_calls.length > 0) {
             try {
-              if (delta.content?.type === "image") {
-                // Process image input
-                console.log("Receiving image...");
-                const base64_dataURL = delta.content?.image_url;
-
-                // Extract base64 and mime type
-                const matches = base64_dataURL.match(/^data:(.+);base64,(.*)$/);
-                if (!matches) {
-                  throw new Error("Invalid base64 image data");
-                }
-
-                const mimeType = matches[1];
-                const base64Data = matches[2];
-                fileId = await receiveFile(base64Data, mimeType, "image_output", conversationId);
+              const name = delta.tool_calls[0]?.function?.name;
+              let arg = delta.tool_calls[0]?.function?.arguments;
+              if (typeof arg === "string") arg = JSON.parse(arg);
+              if (
+                speechMode &&
+                name === "audio_transcription.event" &&
+                arg?.event === "done" &&
+                typeof arg?.transcription === "string" &&
+                arg.transcription.trim()
+              ) {
+                const transcript = arg.transcription.trim();
+                capturedSpeechTranscript = transcript;
+                setLocalState((prev) => {
+                  if (prev.id !== conversationId) return prev;
+                  const userIndex = assistantIndex - 1;
+                  const userMessage = prev.messages[userIndex];
+                  if (!userMessage || userMessage.role !== "user") return prev;
+                  const messages = [...prev.messages];
+                  messages[userIndex] = {
+                    ...userMessage,
+                    meta: { ...(userMessage.meta || {}), speechTranscript: transcript },
+                  };
+                  return { ...prev, messages, flush: true };
+                });
+              }
+              const handled =
+                speechMode && name === "audio_transcription.event"
+                  ? {}
+                  : handleToolEvent(name, arg);
+              if (handled?.text) {
+                process_block += handled.text;
+              }
+              if (handled?.form) {
+                collectedForms.push({ type: "form", form: handled.form });
               }
             } catch (err) {
-              console.error("Error processing image chunk:", err);
-              continue;
+              console.warn("Didn't understand: ", delta)
             }
-        }
-        if (fileId) {
-          // Attach new file to model output
-          currentContent.push({"type": "file", "fileId": fileId})
+          }
+          
+          // Attempt to receive file
+          let fileId = null;
+          if (delta?.audio) {
+            // Process audio output
+            try {
+              console.log("Receiving audio...");
+              const base64_data = delta.audio?.data;
+              const transcript = delta.audio?.transcript;
+  
+              const format = delta.audio?.format || "wav";
+              const filename = delta.audio?.filename || `output.${format}`;
+              const mimeType = format === "mp3" ? "audio/mpeg" : `audio/${format}`;
+              fileId = await receiveFile(base64_data, mimeType, filename, conversationId, format);
+            } catch (err) {
+              console.error("Error receiving audio file:", err);
+            }
+          } else if (delta?.content && typeof delta.content !== String) {
+            // Attempt to save file
+              try {
+                if (delta.content?.type === "image") {
+                  // Process image input
+                  console.log("Receiving image...");
+                  const base64_dataURL = delta.content?.image_url;
+  
+                  // Extract base64 and mime type
+                  const matches = base64_dataURL.match(/^data:(.+);base64,(.*)$/);
+                  if (!matches) {
+                    throw new Error("Invalid base64 image data");
+                  }
+  
+                  const mimeType = matches[1];
+                  const base64Data = matches[2];
+                  fileId = await receiveFile(base64Data, mimeType, "image_output", conversationId);
+                }
+              } catch (err) {
+                console.error("Error processing image chunk:", err);
+                continue;
+              }
+          }
+          if (fileId) {
+            // Attach new file to model output
+            currentContent.push({"type": "file", "fileId": fileId})
+            setLocalState(prev => {
+              if (prev.id !== conversationId) {
+                return prev;
+              }
+              const messages = [...prev.messages];
+              if (!messages[assistantIndex]) return prev;
+              messages[assistantIndex] = {
+                ...messages[assistantIndex],
+                role: "assistant",
+                content: currentContent,
+                loading: true,
+              };
+              return { ...prev, messages, ignoreConflict: true };
+            });
+          }
+          if (process_block) {
+            if (!inThinking) {
+              message_text += "<think>";
+              inThinking = true;
+            }
+            message_text += process_block;
+            process_block = "";
+          }
+          if (delta?.content && typeof delta.content === "string") {
+            if (inThinking) {
+              message_text += "</think>";
+              inThinking = false;
+            }
+            // Process string input
+            message_text += delta.content;
+            roundText += delta.content;
+          }
+          // UI update
+          currentContent[0].text = message_text;
           setLocalState(prev => {
             if (prev.id !== conversationId) {
               return prev;
             }
             const messages = [...prev.messages];
-            messages[messages.length - 2] = {
+            if (!messages[assistantIndex]) return prev;
+            messages[assistantIndex] = {
+              ...messages[assistantIndex],
               role: "assistant",
               content: currentContent,
               loading: true,
@@ -494,61 +753,150 @@ const sendMessage = async ({
             return { ...prev, messages, ignoreConflict: true };
           });
         }
-        if (process_block) {
-          if (!inThinking) {
-            message_text += "<think>";
-            inThinking = true;
+
+        // A brand feature's tool round: run the calls, append the exchange for the
+        // continuation, and stop after the last round. A short preamble the model
+        // wrote before the call stays in the visible answer; the tool exchange
+        // itself is never persisted.
+        if (brandTools && toolCalls.size > 0 && round < maxRounds - 1) {
+          const calls = [...toolCalls.entries()]
+            .sort((a, b) => a[0] - b[0])
+            .map(([index, value]) => ({
+              ...value,
+              id: value.id || `call_${round}_${index}`,
+            }))
+            .filter((call) => call.name);
+          if (calls.length > 0) {
+            const assistantMessage = {
+              role: "assistant",
+              content: roundText || null,
+              tool_calls: calls.map((call) => ({
+                id: call.id,
+                type: "function",
+                function: { name: call.name, arguments: call.args || "{}" },
+              })),
+            };
+            const toolMessages = [];
+            for (const call of calls) {
+              let args = {};
+              try {
+                args = call.args ? JSON.parse(call.args) : {};
+              } catch {
+                args = {};
+              }
+              let result;
+              try {
+                result = await brandTools.run(call.name, args);
+              } catch (error) {
+                result = `The tool failed: ${error?.message || error}`;
+              }
+              toolMessages.push({
+                role: "tool",
+                tool_call_id: call.id,
+                content:
+                  typeof result === "string" ? result : JSON.stringify(result),
+              });
+            }
+            requestMessages = [
+              ...requestMessages,
+              assistantMessage,
+              ...toolMessages,
+            ];
+            continue;
           }
-          message_text += process_block;
-          process_block = "";
         }
-        if (delta?.content && typeof delta.content === "string") {
-          if (inThinking) {
-            message_text += "</think>";
-            inThinking = false;
-          }
-          // Process string input
-          message_text += delta.content;
-        }
-        // UI update
-        currentContent[0].text = message_text;
-        setLocalState(prev => {
-          if (prev.id !== conversationId) {
-            return prev;
-          }
-          const messages = [...prev.messages];
-          messages[messages.length - 2] = {
-            role: "assistant",
-            content: currentContent,
-            loading: true,
-          };
-          return { ...prev, messages, ignoreConflict: true };
-        });
+        // A round without a tool call ends the turn. Without this the loop sends
+        // the same request again and appends the answer a second time, which
+        // glued a repeated `gaia-quiz` fence into one broken code block.
+        break;
       }
       if (inThinking) {
         message_text += "</think>";
         inThinking = false;
         currentContent[0].text = message_text
       }
+      if (collectedForms.length > 0) {
+        currentContent.push(...collectedForms);
+      }
       return {
         answer: currentContent,
-        usage
+        usage,
+        speechTranscript: capturedSpeechTranscript,
       }
+    }
+
+    // Run the turn through the agent loop, which calls tools in the browser
+    async function getAgentChunk(conversationId) {
+      const { runAgentTurn } = await import("../agent/runAgent");
+      const showTurn = ({ text, files, agentMessages }) =>
+        setLocalState(prev => {
+          if (prev.id !== conversationId) {
+            return prev;
+          }
+          const messages = [...prev.messages];
+          messages[messages.length - 2] = {
+            ...messages[messages.length - 2],
+            role: "assistant",
+            content: [{ type: "text", text }, ...files],
+            loading: true,
+            meta: { agent: agentMessages },
+          };
+          return { ...prev, messages, ignoreConflict: true };
+        });
+      const handleMcpNameMismatch = (server, actualName) =>
+        confirmMcpNameChange({
+          openModal,
+          setLocalState,
+          conversationId,
+          server,
+          actualName,
+        });
+      const result = await runAgentTurn({
+        conversationId,
+        // Up to and including the new user message
+        uiMessages: localState.messages,
+        systemPrompt: systemPromptAPI,
+        settings: { ...localState.settings, mcp_servers: effectiveMcpServers },
+        persona: localState.persona,
+        mcpToolPolicy,
+        onUpdate: showTurn,
+        onMcpNameMismatch: handleMcpNameMismatch,
+      });
+      if (result.error && !result.text) throw new Error(result.error);
+      if (result.error) notifyError(result.error);
+      return {
+        // The source cards are appended here, by the app, so the model's own text
+        // can never produce one and a stored answer keeps them.
+        answer: [
+          {
+            type: "text",
+            text: appendArcanaDocumentMarkers(result.text, result.documents),
+          },
+          ...result.files,
+        ],
+        usage: result.usage,
+        agent: result.agentMessages,
+      };
     }
 
     let responseContent = "";
     let usage = null;
     let chatChunk = null;
+    let speechTranscriptForTurn = "";
     let meta = undefined;
     let choicesProposed = [];
     try {
       // Get chat completion response
-      chatChunk = await getChatChunk(conversationId);
+      chatChunk = useBrowserAgent
+        ? await getAgentChunk(conversationId)
+        : await getChatChunk(conversationId);
       responseContent = chatChunk?.answer || ""
       usage = chatChunk?.usage;
+      speechTranscriptForTurn = chatChunk?.speechTranscript || "";
       meta = {
         model: localState.settings.model?.name || localState.settings.model?.id || "",
-        usage
+        usage,
+        ...(chatChunk?.agent ? { agent: chatChunk.agent } : {}),
       };
     } catch (error) {
       const errorType = error?.type || "Error";
@@ -586,19 +934,27 @@ const sendMessage = async ({
         if (prev.id !== conversationId) {
           // Handle save when conversation is not active, ideally save directly into DB (TODO)
           const messages = [...localState.messages,
-            { role: "assistant", content: responseContent, loading: false, meta },
+            { role: "assistant", content: responseContent, loading: false, meta, createdAt: Date.now() },
             { role: "user", content: [{ type: "text", text: "" }] },
           ];
-          updateConversation(
+          // The topic is not part of this snapshot's contract: a move may have
+          // happened while the response was streaming, and writing the old
+          // folderId back would undo it.
+          const { folderId: _folderId, ...snapshot } = localState;
+          void updateConversation(
             conversationId,
-            { ...localState, messages, hasFirstPrompt: true },
+            { ...snapshot, messages, hasFirstPrompt: true },
             true
-          );
+          ).catch((error) => {
+            console.error("Failed to save inactive conversation:", error);
+          });
           return prev;
         }
         const choices = choicesProposed;
         const messages = [...prev.messages];
-        messages[messages.length - 2] = {
+        if (!messages[assistantIndex]) return prev;
+        messages[assistantIndex] = {
+          ...messages[assistantIndex],
           role: "assistant",
           content: responseContent,
           loading: false,
@@ -620,7 +976,12 @@ const sendMessage = async ({
     let newUserMessage = undefined;
     try {
       newUserMessage = conversationForAPI.messages.at(-1).content;
-      if (Array.isArray(newUserMessage)) newUserMessage = newUserMessage[0].text;
+      if (Array.isArray(newUserMessage)) {
+        newUserMessage = newUserMessage.find((item) => item?.type === "text")?.text;
+      }
+      if (!newUserMessage && speechMode) {
+        newUserMessage = speechTranscriptForTurn;
+      }
     } catch (error) {
       console.log("Warning: couldn't find new user message. Memory will not be updated");
     }
@@ -633,7 +994,8 @@ const sendMessage = async ({
         { role: "assistant", content: responseContent },
         { role: "user", content: "" }
       ];
-      if (conversationForAPI.messages.length <= 4) {
+      // Only generate the title on the first prompt when setTitleOnce is enabled
+      if (!setTitleOnce || conversationForAPI.messages.length <= 4) {
         const title = await generateTitle(conversationForAPI.messages);
         console.log("Generated title is ", title)
         setLocalState(prev => {
@@ -661,9 +1023,15 @@ const sendMessage = async ({
           const memoryText = jsonResponse.memory_sentence.trim();
           if (jsonResponse.replace) {
             const line_number = jsonResponse.line_number - 1;
-            dispatch(editMemory({ index: line_number, text: memoryText }));
+            dispatch(
+              editMemory({
+                index: line_number,
+                text: memoryText,
+                groupId: memoryGroupId,
+              }),
+            );
           } else {
-            dispatch(addMemory({ text: memoryText }));
+            dispatch(addMemory({ text: memoryText, groupId: memoryGroupId }));
           }
           notifySuccess("Memory updated successfully.");
         }

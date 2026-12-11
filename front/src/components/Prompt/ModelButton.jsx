@@ -3,7 +3,9 @@ import { Popover, PopoverButton, PopoverPanel, Transition } from "@headlessui/re
 import { useTranslation } from "react-i18next";
 import { ChevronDown } from "@carbon/icons-react";
 import DemandIndicator from "../Header/DemandIndicator";
+import E2eeLock from "../Others/E2eeLock";
 import ModelSelectorWrapper from "../Header/ModelSelectorWrapper";
+import { isBrandLocked, isBrandUiVisible } from "../../config/brandPolicy";
 
 /**
  * The model picker, as a compact chip in the prompt box.
@@ -16,6 +18,22 @@ export default function ModelButton({ localState, setLocalState, modelsData }) {
   const { t } = useTranslation();
   const selectedModel = localState?.settings?.model;
 
+  // A brand may leave the model control out entirely (the deployment sets the
+  // model) or pin it: the chip can name a pinned model, but a hidden control has
+  // no chip at all.
+  if (!isBrandUiVisible("model_selector")) return null;
+  if (isBrandLocked("model")) {
+    return (
+      <div className="model-selector relative flex min-w-0">
+        <ModelSelectorWrapper
+          localState={localState}
+          setLocalState={setLocalState}
+          modelsData={modelsData}
+        />
+      </div>
+    );
+  }
+
   return (
     <Popover className="model-selector relative flex min-w-0">
       {/* The chip names the model, so it needs no tooltip of its own — a
@@ -23,7 +41,7 @@ export default function ModelButton({ localState, setLocalState, modelsData }) {
       <PopoverButton
         title={t("model_selector.change_model")}
         aria-label={t("model_selector.change_model")}
-        className="flex justify-between min-w-[12rem] max-w-[12rem] lg:min-w-[17rem] lg:max-w-[17rem] cursor-pointer items-center gap-1.5 rounded-xl border border-gray-200 dark:border-gray-600 bg-white dark:bg-bg_secondary_dark px-2 py-1 text-sm text-black dark:text-white hover:border-tertiary focus:outline-none transition-colors"
+        className="flex justify-between min-w-[12rem] max-w-[12rem] lg:min-w-[17rem] lg:max-w-[17rem] cursor-pointer items-center gap-1.5 rounded-xl border border-base-300 bg-base-100 px-2 py-1 text-sm text-base-content hover:border-accent focus:outline-none transition-colors"
       >
         <span className="flex-shrink-0 flex items-center">
           <DemandIndicator
@@ -32,7 +50,8 @@ export default function ModelButton({ localState, setLocalState, modelsData }) {
           />
         </span>
         <span className="truncate font-medium">{selectedModel?.name}</span>
-        <ChevronDown size={16} className="flex-shrink-0 text-tertiary" />
+        <E2eeLock modelId={selectedModel?.id} size={13} />
+        <ChevronDown size={16} className="flex-shrink-0 text-accent" />
       </PopoverButton>
 
       <Transition
@@ -46,7 +65,7 @@ export default function ModelButton({ localState, setLocalState, modelsData }) {
       >
         <PopoverPanel
           anchor="top"
-          className="z-50 mb-2 flex w-[26rem] max-w-[90vw] flex-col rounded-2xl border border-slate-200 dark:border-gray-600 bg-white dark:bg-bg_secondary_dark shadow-xl dark:shadow-dark"
+          className="z-50 mb-2 flex w-[26rem] max-w-[90vw] flex-col rounded-2xl border border-base-300 bg-base-100 shadow-xl dark:shadow-dark"
         >
           {({ close }) => (
             <ModelSelectorWrapper

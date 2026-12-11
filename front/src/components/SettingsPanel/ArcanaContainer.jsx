@@ -1,16 +1,45 @@
 // components/settings/ArcanaContainer.jsx
+import { useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
-import { CircleHelp } from "lucide-react";
+import { CircleHelp, Trash2 } from "lucide-react";
 import { useModal } from "../../modals/ModalContext";
+import { isAgentEnabled, modelSupportsTools } from "../../apis/agentEndpoints";
+import {
+  arcanaRefId,
+  arcanaSharesFromSettings,
+  parseArcanaShareRef,
+} from "../../utils/arcanaShareLink";
 
-const ArcanaContainer = ({ localState, setLocalState }) => {
+/**
+ * The Arcana settings page, in the two halves the tool list separates.
+ *
+ * `Arcana` is the **legacy** server-side path: one collection id
+ * (`settings.arcana.id`) that `agent/gateway.ts` sends with the request, so the
+ * backend runs the retrieval. `Arcana Tools` is the current one: the chat owns a
+ * list of collections (`settings.arcana_shares`, plus the single
+ * `settings.arcana_share` an access link writes) that the app's own read tools
+ * (`agent/arcanaChatTools.ts`) use. What a collection is for is stored with the
+ * collection itself (edited on its page) and `list_arcanas` reads it from the
+ * service, so the form here records only the reference.
+ *
+ * The list is deduplicated by reference and each row says where it comes from.
+ * It is rendered under Arcana Tools, because that is where the tools that read
+ * it live; the legacy row keeps only its own single field.
+ */
+const ArcanaContainer = ({
+  localState,
+  setLocalState,
+  configurable,
+  legacy = true,
+  collections = true,
+}) => {
   const { t } = useTranslation();
   const { openModal } = useModal();
+  const [draftOwner, setDraftOwner] = useState("");
+  const [draftName, setDraftName] = useState("");
+  const [error, setError] = useState("");
+
   const settings = localState.settings;
-  const modelName = settings?.model?.name;
-  const isExternalModel =
-    typeof modelName === "string" &&
-    modelName.toLowerCase().includes("external");
 
   const handleArcanaChange = () => (e) => {
     setLocalState((prev) => ({
@@ -25,54 +54,289 @@ const ArcanaContainer = ({ localState, setLocalState }) => {
     }));
   };
 
-  const currentModel = settings.model;
+  // The agent has no enable_tools switch; ToolsContainer decides when to show
+  // the editable field there.
+  const agentMode = isAgentEnabled();
+  const toolsOn = agentMode || !!settings?.enable_tools;
+  // The legacy field only needs its own switch. Whether this model is external says
+  // nothing about the gateway accepting the id; ToolsContainer disables the row when the
+  // model cannot run tools at all.
+  const canConfigure = configurable === undefined ? toolsOn : !!configurable;
+  // The collection list is the chat's own setting, served by the browser
+  // agent's read tools (`agent/arcanaChatTools.ts`). Those do not depend on
+  // the gateway "Arcana" switch, which is off by default in agent mode, so the
+  // add form must stay available while that switch is off. It only needs a
+  // model that can run tools; without one there is nothing to read a
+  // collection with. Externality is not a capability (see
+  // `apis/agentEndpoints.ts#modelSupportsTools`).
+  const canEditShares = agentMode && modelSupportsTools(settings?.model);
 
-  return (settings?.enable_tools && !isExternalModel) ||
-    false ? (
+  const toolId =
+    typeof settings?.arcana?.id === "string" ? settings.arcana.id.trim() : "";
+  const toolRef = parseArcanaShareRef(toolId);
+  const shares = arcanaSharesFromSettings(settings);
+
+  const usedArcanas = [];
+  // The legacy gateway binding is only shown on the legacy row; under Arcana
+  // Tools the list is exactly what the read tools receive.
+  if (legacy && toolId) {
+    const match = toolRef
+      ? shares.find((share) => share.collection === toolRef.collection)
+      : null;
+    usedArcanas.push({
+      key: `tool:${toolRef?.collection ?? toolId}`,
+      name: toolRef ? arcanaRefId(toolRef) : toolId,
+      collection: toolRef?.collection ?? "",
+      tool: true,
+      share: match ?? null,
+      readOnly: !!match,
+    });
+  }
+  for (const share of shares) {
+    if (legacy && toolRef && share.collection === toolRef.collection) continue;
+    usedArcanas.push({
+      key: `share:${share.collection}`,
+      name: arcanaRefId(share),
+      collection: share.collection,
+      tool: false,
+      share,
+      readOnly: true,
+    });
+  }
+
+  /**
+   * Write the merged list as the canonical `arcana_shares` and fold in the
+   * single link binding, so an edit leaves one representation behind.
+   */
+  const writeShares = (prev, nextShares) => {
+    const nextSettings = { ...prev.settings };
+    const list = nextShares.map((share) => {
+      const entry = {
+        collection: share.collection,
+        name: share.name,
+        owner: share.owner,
+      };
+      if (share.description) entry.description = share.description;
+      return entry;
+    });
+    if (list.length) nextSettings.arcana_shares = list;
+    else delete nextSettings.arcana_shares;
+    delete nextSettings.arcana_share;
+    return { ...prev, settings: nextSettings };
+  };
+
+  /**
+   * Owner and Arcana name are two fields because that is how people read the
+   * reference. A pasted `alice/papers` fills both instead of being refused.
+   */
+  const changeIdPart = (setter) => (event) => {
+    const value = event.target.value;
+    setError("");
+    if (value.includes("/")) {
+      const at = value.indexOf("/");
+      setDraftOwner(value.slice(0, at));
+      setDraftName(value.slice(at + 1));
+      return;
+    }
+    setter(value);
+  };
+
+  const addShare = () => {
+    const owner = draftOwner.trim();
+    const name = draftName.trim();
+    const ref = parseArcanaShareRef(owner && name ? `${owner}/${name}` : "");
+    if (!ref) {
+      setError(t("settings.arcana_invalid_ref"));
+      return;
+    }
+    if (shares.some((share) => share.collection === ref.collection)) {
+      setError(t("settings.arcana_already_added"));
+      return;
+    }
+    // The description belongs to the collection (edited on its page), so the
+    // form only records the reference.
+    setLocalState((prev) => {
+      const current = arcanaSharesFromSettings(prev.settings);
+      if (current.some((share) => share.collection === ref.collection)) {
+        return prev;
+      }
+      return writeShares(prev, [...current, { ...ref }]);
+    });    setDraftOwner("");
+    setDraftName("");
+    setError("");
+  };
+
+  const removeArcana = (entry) => {
+    setLocalState((prev) => {
+      const nextSettings = { ...prev.settings };
+      if (entry.tool) {
+        nextSettings.arcana = { ...nextSettings.arcana, id: "" };
+      }
+      const current = arcanaSharesFromSettings(prev.settings);
+      const remaining = entry.collection
+        ? current.filter((share) => share.collection !== entry.collection)
+        : current;
+      return writeShares({ ...prev, settings: nextSettings }, remaining);
+    });
+  };
+
+  return (
     <>
-      <div className="flex gap-4 w-full items-center">
-        <div className="flex-shrink-0 flex items-center gap-2 select-none">
-          <p className="text-sm">{t("settings.label_arcana")}</p>
-          <CircleHelp
-            className="h-[16px] w-[16px] cursor-pointer text-[#009EE0]"
-            alt="help"
-            onClick={() => openModal("helpArcana")}
-          />
-        </div>
-        <div className="w-full flex gap-1">
-          <input
-            type="text"
-            value={settings?.arcana?.id}
-            onChange={handleArcanaChange()}
-            placeholder={t("settings.placeholder_arcana_id")}
-            className="dark:text-white text-black bg-white dark:bg-bg_secondary_dark p-4 border dark:border-border_dark outline-none rounded-lg shadow-lg dark:shadow-dark w-full max-h-[40px]"
-          />
-        </div>
-      </div>
-      {settings.arcana?.id &&
-        (settings?.enable_tools ||
-          settings.model?.input?.includes("arcana") ||
-          false) && (
-          <div className="text-yellow-600 text-xs w-full select-none space-y-1">
-            <div>
-              <Trans i18nKey="alert.arcana_usage" />
-            </div>
-            <div>
-              {t("alert.arcana_create_collection_prefix") + " "}
-              <a
-                href="https://chat-ai.academiccloud.de/arcanas/"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="underline font-semibold"
+      {legacy && (
+        <p
+          data-guide="arcana-legacy-notice"
+          className="rounded-lg border border-base-300 bg-base-200 px-3 py-2 text-xs leading-relaxed text-base-content/80"
+        >
+          {t("settings.arcana_legacy_notice")}
+        </p>
+      )}
+      {usedArcanas.length > 0 && (
+        <div className="space-y-1">
+          <p className="text-xs font-medium text-base-content/60">
+            {t("settings.arcana_in_use")}
+          </p>
+          <ul
+            data-guide="tools-arcana-list"
+            className="overflow-hidden rounded-xl border border-base-300 bg-base-100"
+          >
+            {usedArcanas.map((entry) => (
+              <li
+                key={entry.key}
+                className="space-y-2 border-b border-base-300/70 px-3 py-2 last:border-b-0"
               >
-                {t("alert.arcana_create_collection_link")}
-              </a>
-              .
+                <div className="flex items-center gap-2">
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate font-mono text-xs">
+                      {entry.name}
+                    </span>
+                    <span className="mt-1 flex flex-wrap items-center gap-1">
+                      {entry.tool && (
+                        <span className="badge badge-xs">
+                          {t("settings.arcana_in_use_tool")}
+                        </span>
+                      )}
+                      {entry.readOnly && (
+                        <span className="badge badge-ghost badge-xs">
+                          {t("settings.arcana_in_use_readonly")}
+                        </span>
+                      )}
+                    </span>
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => removeArcana(entry)}
+                    aria-label={t("settings.arcana_in_use_remove", {
+                      name: entry.name,
+                    })}
+                    className="btn btn-ghost btn-xs btn-square shrink-0"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                  </button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {collections && canEditShares && (
+        <div className="space-y-2" data-guide="arcana-add">
+          <p className="text-xs font-medium text-base-content/60">
+            {t("settings.arcana_add_title")}
+          </p>
+          <div className="flex flex-col gap-2 sm:flex-row">
+            <div
+              data-guide="arcana-add-id"
+              className="flex min-w-0 flex-1 items-center gap-1"
+            >
+              <input
+                type="text"
+                data-guide="arcana-add-owner"
+                value={draftOwner}
+                onChange={changeIdPart(setDraftOwner)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") addShare();
+                }}
+                placeholder={t("settings.arcana_add_owner_placeholder")}
+                aria-label={t("settings.arcana_add_owner_placeholder")}
+                className="input w-full font-mono text-xs"
+              />
+              <span
+                className="shrink-0 text-xs text-base-content/40"
+                aria-hidden="true"
+              >
+                /
+              </span>
+              <input
+                type="text"
+                data-guide="arcana-add-name"
+                value={draftName}
+                onChange={changeIdPart(setDraftName)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") addShare();
+                }}
+                placeholder={t("settings.arcana_add_name_placeholder")}
+                aria-label={t("settings.arcana_add_name_placeholder")}
+                className="input w-full font-mono text-xs"
+              />
             </div>
+            <button
+              type="button"
+              onClick={addShare}
+              className="btn btn-primary btn-sm shrink-0"
+            >
+              {t("settings.arcana_add_button")}
+            </button>
           </div>
-        )}
+          {error && (
+            <p className="text-xs text-error" role="alert">
+              {error}
+            </p>
+          )}
+        </div>
+      )}
+      {legacy && canConfigure && (
+        <div className="flex gap-4 w-full items-center">
+          <div className="flex-shrink-0 flex items-center gap-2 select-none">
+            <p className="text-sm">{t("settings.label_arcana")}</p>
+            <CircleHelp
+              className="h-[16px] w-[16px] cursor-pointer text-accent"
+              alt="help"
+              onClick={() => openModal("helpArcana")}
+            />
+          </div>
+          <div className="w-full flex gap-1">
+            <input
+              type="text"
+              data-guide="arcana-id"
+              value={settings?.arcana?.id}
+              onChange={handleArcanaChange()}
+              placeholder={t("settings.placeholder_arcana_id")}
+              className="input w-full"
+            />
+          </div>
+        </div>
+      )}
+      {legacy && canConfigure && settings.arcana?.id && (
+        <div className="text-warning text-xs w-full select-none space-y-1">
+          <div>
+            <Trans i18nKey="alert.arcana_usage" />
+          </div>
+          <div>
+            {t("alert.arcana_create_collection_prefix") + " "}
+            <a
+              href="https://chat-ai.academiccloud.de/arcanas/"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="underline font-semibold"
+            >
+              {t("alert.arcana_create_collection_link")}
+            </a>
+            .
+          </div>
+        </div>
+      )}
     </>
-  ) : null;
+  );
 };
 
 export default ArcanaContainer;

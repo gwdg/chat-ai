@@ -1,6 +1,45 @@
 import getModelDefaults from "../config/getModelDefaults";
 import { createBackendClient } from "./openaiClient";
 
+// Request fields that set the reasoning effort for `model`, from its defaults and the conversation settings
+export function reasoningParams(model, settings) {
+  const params = {};
+  const modelDefaults = getModelDefaults(model);
+  try {
+    if (modelDefaults?.reasoning_effort !== undefined && modelDefaults?.reasoning_effort !== null) {
+      let reasoning_effort = modelDefaults.reasoning_effort;
+      if (settings?.reasoning_effort !== undefined && settings?.reasoning_effort !== null) {
+        reasoning_effort = Math.min(settings.reasoning_effort, modelDefaults.reasoning_options.length - 1)
+      }
+      if (model?.toLowerCase().startsWith("claude")) {
+        // External Claude models
+        params.reasoning_effort = modelDefaults.reasoning_options[reasoning_effort];
+      }
+      else if (model?.toLowerCase().startsWith("openai") && !(model?.toLowerCase().startsWith("openai-gpt-oss"))) {
+        // External OpenAI models
+        params.reasoning_effort = modelDefaults.reasoning_options[reasoning_effort];
+      }
+      if (model?.toLowerCase().includes("mistral")) {
+        // Internal models that don't use enable_thinking separately
+        params.reasoning_effort = modelDefaults.reasoning_options[reasoning_effort];
+      }
+      else {
+        if (reasoning_effort == 0) {
+          params.chat_template_kwargs = modelDefaults.reasoning_options[0] == "none" ?
+            {enable_thinking: false} : {reasoning_effort: modelDefaults.reasoning_options[0]};
+        } else if (modelDefaults.reasoning_options[reasoning_effort] == "on") {
+          params.chat_template_kwargs = {enable_thinking: true};
+        } else {
+          params.chat_template_kwargs = {enable_thinking: true, reasoning_effort: modelDefaults.reasoning_options[reasoning_effort]};
+        }
+      }
+    }
+  }  catch {
+    console.warn("Could not find reasoning setting")
+  }
+  return params;
+}
+
 // Controller for handling API request cancellation
 let controller = new AbortController();
 
@@ -14,7 +53,6 @@ async function* chatCompletions (
       ? conversation.settings.model
       : conversation.settings.model?.id; // TODO fall back to defaultModel
 
-    const modelDefaults = getModelDefaults(model);
     // Initialize params
     const params = {
       model: model,
@@ -25,39 +63,7 @@ async function* chatCompletions (
       stream_options: {include_usage: true },
     };
 
-    // Handle reasoning settings
-    try {
-      if (modelDefaults?.reasoning_effort !== undefined && modelDefaults?.reasoning_effort !== null) {
-        let reasoning_effort = modelDefaults.reasoning_effort;
-        if (conversation.settings?.reasoning_effort !== undefined && conversation.settings?.reasoning_effort !== null) {
-          reasoning_effort = Math.min(conversation.settings.reasoning_effort, modelDefaults.reasoning_options.length - 1)
-        }
-        if (model?.toLowerCase().startsWith("claude")) {
-          // External Claude models
-          params.reasoning_effort = modelDefaults.reasoning_options[reasoning_effort];
-        }
-        else if (model?.toLowerCase().startsWith("openai") && !(model?.toLowerCase().startsWith("openai-gpt-oss"))) {
-          // External OpenAI models
-          params.reasoning_effort = modelDefaults.reasoning_options[reasoning_effort];
-        }
-        if (model?.toLowerCase().includes("mistral")) {
-          // Internal models that don't use enable_thinking separately
-          params.reasoning_effort = modelDefaults.reasoning_options[reasoning_effort];
-        }
-        else {
-          if (reasoning_effort == 0) {
-            params.chat_template_kwargs = modelDefaults.reasoning_options[0] == "none" ?
-              {enable_thinking: false} : {reasoning_effort: modelDefaults.reasoning_options[0]};
-          } else if (modelDefaults.reasoning_options[reasoning_effort] == "on") {
-            params.chat_template_kwargs = {enable_thinking: true};
-          } else {
-            params.chat_template_kwargs = {enable_thinking: true, reasoning_effort: modelDefaults.reasoning_options[reasoning_effort]};
-          }
-        }
-      }
-    }  catch {
-      console.warn("Could not find reasoning setting")
-    }
+    Object.assign(params, reasoningParams(model, conversation.settings));
 
     // Handle tools
     if (conversation.settings?.enable_tools) {
@@ -65,16 +71,16 @@ async function* chatCompletions (
       params.tools = conversation?.settings?.tools || [];
     }
 
+    // Function tools run by the caller (e.g. the Meta chat's local tools)
+    if (Array.isArray(conversation.settings?.function_tools) && conversation.settings.function_tools.length > 0) {
+      params.tools = conversation.settings.function_tools;
+      if (conversation.settings.tool_choice) params.tool_choice = conversation.settings.tool_choice;
+    }
+
     if (conversation.settings?.arcana && conversation.settings.arcana.id !== "") {
       params.arcana = conversation.settings.arcana;
-    }
-
-    if (conversation.settings?.feedback) {
-      params.feedback = conversation.settings.feedback;
-    }
-
-    if (conversation.settings?.mcp_servers && conversation.settings.mcp_servers.length > 0) {
-      params["mcp-servers"] = [conversation.settings.mcp_servers];
+      // The gateway only reads `arcana` on a tool request.
+      params.enable_tools = true;
     }
 
     // Define openai object to call backend
@@ -104,8 +110,12 @@ async function* chatCompletions (
           throw err;
       }
       try {
+        // `stream_options.include_usage` makes the backend close the stream with a
+        // usage-only chunk that carries no choices. It must still be yielded, or
+        // the turn loses its token counts and every such chunk logs a warning.
+        const choice = chunk?.choices?.[0];
         if (!completed) {
-          answer += chunk.choices[0].delta?.content || ""
+          answer += choice?.delta?.content || ""
           // yield (chunk.choices[0].delta)
           yield chunk
         } else {
@@ -115,7 +125,7 @@ async function* chatCompletions (
             usage: chunk?.usage || null
           };
         }
-        if (chunk?.choices?.[0]?.finish_reason === 'stop') {
+        if (choice?.finish_reason === 'stop') {
           completed = true
         }
       }
@@ -134,7 +144,15 @@ async function* chatCompletions (
   }
 }
 
+// Other running requests (the agent loop) that the abort button should stop too
+const abortListeners = new Set();
+export function onAbortRequest(listener) {
+  abortListeners.add(listener);
+  return () => abortListeners.delete(listener);
+}
+
 function abortRequest() {
+  abortListeners.forEach((listener) => listener());
   if (controller) {
     controller.abort(); // stops the stream/fetch
   }

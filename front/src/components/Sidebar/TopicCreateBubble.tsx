@@ -1,11 +1,11 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
-import { Checkmark } from "@carbon/icons-react";
 
 import { createFolder } from "../../db";
-import { DEFAULT_TOPIC_ICON, TOPIC_ICONS, topicIconById } from "./topicIcons";
+import { DEFAULT_TOPIC_ICON, topicIconById } from "./topicIcons";
 import { TOPIC_COLORS, topicColorById } from "./topicColors";
+import IconColorPicker from "./IconColorPicker";
 
 /**
  * Create a topic — an anchored bubble, not a full-screen dialog.
@@ -40,13 +40,23 @@ export default function TopicCreateBubble({
 
   const [name, setName] = useState("");
   const [iconId, setIconId] = useState(DEFAULT_TOPIC_ICON.id);
-  const [colorId, setColorId] = useState(TOPIC_COLORS[0].id);
+  const [colorId, setColorId] = useState<string>(TOPIC_COLORS[0].id);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
   const inputRef = useRef<HTMLInputElement | null>(null);
   const bubbleRef = useRef<HTMLDivElement | null>(null);
+  const pickerSnapshotRef = useRef<{ iconId: string; colorId: string }>({
+    iconId: DEFAULT_TOPIC_ICON.id,
+    colorId: TOPIC_COLORS[0].id,
+  });
+
+  const cancelPicker = useCallback(() => {
+    setIconId(pickerSnapshotRef.current.iconId);
+    setColorId(pickerSnapshotRef.current.colorId);
+    setPickerOpen(false);
+  }, []);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -69,7 +79,7 @@ export default function TopicCreateBubble({
     };
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key !== "Escape") return;
-      if (pickerOpen) setPickerOpen(false);
+      if (pickerOpen) cancelPicker();
       else onClose();
     };
     // Deferred, so the click that opened the bubble does not close it.
@@ -83,12 +93,17 @@ export default function TopicCreateBubble({
       document.removeEventListener("mousedown", onPointerDown);
       document.removeEventListener("keydown", onKeyDown);
     };
-  }, [isOpen, pickerOpen, onClose]);
+  }, [isOpen, pickerOpen, onClose, cancelPicker]);
 
   if (!isOpen) return null;
 
   const ActiveIcon = topicIconById(iconId).Icon;
   const activeColor = topicColorById(colorId);
+
+  const openPicker = () => {
+    pickerSnapshotRef.current = { iconId, colorId };
+    setPickerOpen(true);
+  };
 
   const applySuggestion = (suggestion: (typeof SUGGESTIONS)[number]) => {
     setName(t(`folders.suggestion_${suggestion.key}`));
@@ -127,118 +142,48 @@ export default function TopicCreateBubble({
     <div
       ref={bubbleRef}
       className="fixed z-[999999] w-80 rounded-2xl p-4 shadow-2xl dark:shadow-dark
-                 border border-gray-200 dark:border-gray-600
-                 bg-white dark:bg-bg_secondary_dark text-black dark:text-white"
+ border border-base-300
+ bg-base-100 text-base-content"
       style={{ left, top }}
     >
       {/* Tail pointing back at the trigger button */}
       <div
         className="absolute -left-[6px] h-3 w-3 rotate-45
-                   border-l border-b border-gray-200 dark:border-gray-600
-                   bg-white dark:bg-bg_secondary_dark"
+ border-l border-b border-base-300
+ bg-base-100"
         style={{ top: tailOffset }}
       />
 
       {pickerOpen ? (
         /* Icon and colour picker */
         <div className="relative flex flex-col gap-3">
-          <div className="flex justify-center pt-1">
-            <div
-              className="h-14 w-14 rounded-2xl flex items-center justify-center"
-              style={{ backgroundColor: activeColor.hex }}
-            >
-              <ActiveIcon size={28} className="text-white" />
-            </div>
-          </div>
-
-          <div className="flex flex-wrap items-center justify-center gap-1.5">
-            {TOPIC_COLORS.map((color) => {
-              const selected = color.id === colorId;
-              return (
-                <button
-                  key={color.id}
-                  type="button"
-                  onClick={() => setColorId(color.id)}
-                  aria-label={color.label}
-                  aria-pressed={selected}
-                  title={color.label}
-                  className="relative h-7 w-7 shrink-0 rounded-full cursor-pointer transition-transform"
-                  style={{
-                    backgroundColor: color.hex,
-                    transform: selected ? "scale(1.1)" : undefined,
-                  }}
-                >
-                  {selected && (
-                    <Checkmark
-                      size={16}
-                      className="absolute inset-0 m-auto text-white"
-                    />
-                  )}
-                </button>
-              );
-            })}
-          </div>
-
-          <div className="h-px bg-gray-200 dark:bg-gray-600" />
-              
-          <div className="grid grid-cols-7 gap-1 max-h-44 overflow-y-auto">
-            
-            {TOPIC_ICONS.map(({ id, label, Icon }) => {
-              const selected = id === iconId;
-              return (
-                <button
-                  key={id}
-                  type="button"
-                  onClick={() => setIconId(id)}
-                  title={label}
-                  aria-label={label}
-                  aria-pressed={selected}
-                  className={`h-9 w-9 rounded-lg flex items-center justify-center cursor-pointer transition-colors ${
-                    selected
-                      ? ""
-                      : "text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700"
-                  }`}
-                  style={
-                    selected
-                      ? {
-                          backgroundColor: `${activeColor.hex}22`,
-                          color: activeColor.hex,
-                        }
-                      : undefined
-                  }
-                >
-                  <Icon size={20} />
-                </button>
-              );
-            })}
-          </div>
-
-          <button
-            type="button"
-            onClick={() => setPickerOpen(false)}
-            className="self-end rounded-xl px-4 py-1.5 text-sm font-medium cursor-pointer
-                       bg-tertiary text-white hover:bg-tertiary/90 transition-colors"
-          >
-            {t("folders.done")}
-          </button>
+          <IconColorPicker
+            icon={iconId}
+            color={colorId}
+            onIconChange={setIconId}
+            onColorChange={setColorId}
+            onCancel={cancelPicker}
+            onDone={() => setPickerOpen(false)}
+            testIdPrefix="topic-create"
+          />
         </div>
       ) : (
         /* Name and icon */
         <div className="relative flex flex-col gap-4">
-          <p className="text-center text-xs leading-5 text-gray-500 dark:text-gray-400">
+          <p className="text-center text-xs leading-5 text-base-content/70">
             {t("folders.create_blurb")}
           </p>
 
           <div
             className="flex items-center gap-2 rounded-2xl px-3 py-2.5
-                       bg-gray-50 dark:bg-bg_dark
-                       border border-gray-200 dark:border-gray-600
-                       focus-within:border-tertiary transition-colors"
+ bg-base-200
+ border border-base-300
+                       focus-within:border-accent transition-colors"
           >
             
             <button
               type="button"
-              onClick={() => setPickerOpen(true)}
+              onClick={openPicker}
               aria-label={t("folders.choose_icon")}
               title={t("folders.choose_icon")}
               className="shrink-0 h-8 w-8 rounded-lg flex items-center justify-center
@@ -250,6 +195,7 @@ export default function TopicCreateBubble({
 
             <input
               ref={inputRef}
+              data-guide="topic-create-input"
               value={name}
               onChange={(e) => {
                 setName(e.target.value);
@@ -262,11 +208,11 @@ export default function TopicCreateBubble({
               autoComplete="off"
               spellCheck={false}
               placeholder={t("folders.name_placeholder")}
-              className="flex-1 min-w-0 bg-transparent text-sm text-black dark:text-white
-                         placeholder:text-gray-400 focus:outline-none disabled:opacity-50"
+              className="flex-1 min-w-0 bg-transparent text-sm text-base-content
+                         placeholder:text-base-content/50 focus:outline-none disabled:opacity-50"
             />
           </div>
-          <p className="text-xs leading-5 text-gray-500 dark:text-gray-400">
+          <p className="text-xs leading-5 text-base-content/70">
             {t("folders.blurb_examples")}
           </p>
           <div className="flex flex-wrap gap-1.5">
@@ -279,12 +225,12 @@ export default function TopicCreateBubble({
                   onClick={() => applySuggestion(suggestion)}
                   disabled={busy}
                   className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 cursor-pointer
-                             border border-gray-200 dark:border-gray-600
-                             text-xs font-medium text-black dark:text-white
-                             hover:bg-gray-100 dark:hover:bg-gray-700
+ border border-base-300
+ text-xs font-medium text-base-content
+ hover:bg-base-200
                              transition-colors disabled:opacity-50"
                 >
-                  <Icon size={16} className="shrink-0 text-gray-500 dark:text-gray-400" />
+                  <Icon size={16} className="shrink-0 text-base-content/70" />
                   <span className="truncate">
                     {t(`folders.suggestion_${suggestion.key}`)}
                   </span>
@@ -294,7 +240,7 @@ export default function TopicCreateBubble({
           </div>
 
           {error && (
-            <p className="text-center text-xs text-red-500" role="alert">
+            <p className="text-center text-xs text-error" role="alert">
               {error}
             </p>
           )}
@@ -304,10 +250,7 @@ export default function TopicCreateBubble({
               type="button"
               onClick={onClose}
               disabled={busy}
-              className="rounded-xl px-4 py-2 text-sm font-medium cursor-pointer
-                         text-black dark:text-white
-                         hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors
-                         disabled:opacity-50"
+              className="btn btn-ghost btn-sm"
             >
               {t("common.cancel")}
             </button>
@@ -315,9 +258,7 @@ export default function TopicCreateBubble({
               type="button"
               onClick={submit}
               disabled={busy || name.trim().length === 0}
-              className="rounded-xl px-4 py-2 text-sm font-medium cursor-pointer
-                         bg-tertiary text-white hover:bg-tertiary/90 transition-colors
-                         disabled:opacity-40 disabled:cursor-not-allowed"
+              className="btn btn-accent btn-sm"
             >
               {busy ? t("folders.creating") : t("common.create")}
             </button>

@@ -1,0 +1,50 @@
+{
+  "id": "chat-ai",
+  "aliases": ["chat ai", "chatai"],
+  "name": "Chat AI",
+  "shortName": "Chat AI",
+  "homeUrl": "https://chat-ai.academiccloud.de/",
+  "assets": {
+    "full": "logo.svg",
+    "small": "logo-small.ico",
+    "mark": "logo-small.ico",
+    "export": "logo.png",
+    "favicon": "favicon.ico"
+  },
+  "theme": {
+    "light": {},
+    "dark": {}
+  },
+  "services": true,
+  "ui": {
+    "data_classification": true
+  },
+  "links": {
+    "imprint": "https://gwdg.de/imprint/",
+    "privacy": {
+      "de": "https://docs.ai.gwdg.de/user/terms-and-conditions/data-privacy/index.html",
+      "en": "https://docs.ai.gwdg.de/en/user/terms-and-conditions/data-privacy/index.html"
+    },
+    "terms": {
+      "de": "https://docs.ai.gwdg.de/user/terms-and-conditions/terms-of-use/index.html",
+      "en": "https://docs.ai.gwdg.de/en/user/terms-and-conditions/terms-of-use/index.html"
+    },
+    "docs": {
+      "de": "https://docs.ai.gwdg.de/services/chat-ai/index.html",
+      "en": "https://docs.ai.gwdg.de/en/services/chat-ai/index.html"
+    },
+    "models": {
+      "de": "https://docs.ai.gwdg.de/user/ai-services/chat-ai/models/index.html",
+      "en": "https://docs.ai.gwdg.de/en/user/ai-services/chat-ai/models/index.html"
+    }
+  },
+  "footer": {
+    "links": {
+      "imprint": {},
+      "privacy": {},
+      "terms": {},
+      "docs": {}
+    },
+    "isoCertified": true
+  }
+}

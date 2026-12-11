@@ -4,7 +4,6 @@ import {
 } from "react";
 
 import { useTranslation } from "react-i18next";
-import ChatAiLogoMini from "../../assets/logos/chat_ai_small.ico";
 
 import { ChevronRight, HorizontalLineSolid } from "@carbon/icons-react";
 import { useWindowSize } from "../../hooks/useWindowSize";
@@ -17,12 +16,16 @@ import NewChatButton from "./Buttons/NewChatButton";
 import SummarizeChatButton from "./Buttons/SummarizeChatButton";
 import ExportChatButton from "./Buttons/ExportChatButton";
 import RenameChatButton from "./Buttons/RenameChatButton";
+import TutorialStatus from "../Others/TutorialStatus";
+import BrandLogo from "../Others/BrandLogo";
+import { isFeatureEnabled } from "../../config/deployment";
 
 export default function SidebarRail({ 
   localState,
   setLocalState,
   userData,
   modelsData,
+  activeWorkspaceId = null,
   onOpen, 
   handleNewConversation 
 }: { 
@@ -30,6 +33,8 @@ export default function SidebarRail({
   setLocalState: any,
   userData: any,
   modelsData: any,
+  /** The workspace a new chat and its imports are created in, if one is open. */
+  activeWorkspaceId?: string | null,
   onOpen: () => void, 
   handleNewConversation: (folderId?: string | null) => Promise<void> 
 }) {
@@ -46,7 +51,7 @@ export default function SidebarRail({
 
   const { isTouch } = useWindowSize();
   return (
-    <div className="bg-white dark:bg-bg_secondary_dark rounded-xl shadow-md
+    <div className="brand-sidebar bg-base-100 rounded-xl shadow-md
           overflow-hidden h-full flex flex-col items-center justify-between gap-2"
     >
         {/* Top - Logo and new chat */}
@@ -54,20 +59,19 @@ export default function SidebarRail({
           {/* Logo with chevron on hover */}
           <div className="relative h-10 w-10 group">
             {/* Logo */}
-            <img
+            <BrandLogo
+              variant="mark"
               className="absolute inset-0 object-contain transition-opacity duration-200 group-hover:opacity-0"
-              src={ChatAiLogoMini}
-              alt="Chat AI Logo"
             />
 
             {/* Chevron Button */}
             <ShortcutTooltip label={t("sidebar.expand") }>
               <button
                 onClick={() => onOpen?.()}
-                className="absolute h-10 w-10 inset-0 grid place-items-center rounded-xl transition duration-200 opacity-0 group-hover:opacity-100 hover:bg-blue-50 dark:hover:bg-blue-900/30 cursor-pointer"
+                className="absolute h-10 w-10 inset-0 grid place-items-center rounded-xl transition duration-200 opacity-0 group-hover:opacity-100 hover:bg-info/10 cursor-pointer"
                 aria-label={t("sidebar.expand")}
               >
-                <ChevronRight size={40} className="text-tertiary" />
+                <ChevronRight size={40} className="text-accent" />
               </button>
             </ShortcutTooltip>
           </div>
@@ -75,15 +79,27 @@ export default function SidebarRail({
           {/* New chat button */}
           <NewChatButton variant="rail" topicId={localState?.folderId} onNewConversation={handleNewConversation} />
 
+          {isFeatureEnabled("tutorials") && (
+            <TutorialStatus compact onExpand={onOpen} />
+          )}
+
           {/* Import persona from Github button */}
-          <ImportPersonaButton variant="rail" topicId={localState?.folderId} />
+          <ImportPersonaButton
+            variant="rail"
+            topicId={localState?.folderId}
+            workspaceId={activeWorkspaceId}
+          />
 
           {/* Import Chat button */}
-          <ImportConversationButton variant="rail" topicId={localState?.folderId} />
+          <ImportConversationButton
+            variant="rail"
+            topicId={localState?.folderId}
+            workspaceId={activeWorkspaceId}
+          />
         </div>
 
         {/* Center - Expand sidebar button */}
-        <div id="placeholder" className="group flex-1 w-full hover:bg-gray-100/50 dark:hover:bg-dark_hover cursor-pointer grid place-items-center"
+        <div id="placeholder" className="group flex-1 w-full hover:bg-base-200 cursor-pointer grid place-items-center"
           onClick={() => onOpen?.()}
         >
           <ShortcutTooltip label={t("sidebar.expand") }>
@@ -91,11 +107,11 @@ export default function SidebarRail({
               className={`
                 h-10 w-10 inset-0 grid place-items-center rounded-xl
                 transition duration-200 opacity-0 
-                group-hover:opacity-100 hover:bg-gray-200 dark:hover:bg-dark_hover cursor-pointer
+ group-hover:opacity-100 hover:bg-base-300 cursor-pointer
                 ${true || isTouch ? "opacity-100" : "opacity-0"}`}
               aria-label={t("sidebar.expand")}
             >
-              <ChevronRight size={20} className="text-tertiary" />
+              <ChevronRight size={20} className="text-accent" />
             </button>
           </ShortcutTooltip>
         </div>
@@ -123,7 +139,7 @@ export default function SidebarRail({
             setLocalState={setLocalState}
             variant={"rail"}
           />
-          <HorizontalLineSolid size={30} className="text-gray-200 dark:text-gray-600" />
+          <HorizontalLineSolid size={30} className="text-base-content/30" />
           {/* User card */}
           <div
               role="button"
@@ -136,7 +152,8 @@ export default function SidebarRail({
                 }
               }}
               aria-label={t("user_settings.title")}
-              className="flex items-center px-1 pt-1 pb-4 rounded-2xl cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-800/50 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-tertiary/50"
+              data-guide="user-settings"
+              className="flex items-center px-1 pt-1 pb-4 rounded-2xl cursor-pointer hover:bg-base-200 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
               style={{ WebkitTapHighlightColor: "transparent" }}
             >
             <UserContainer

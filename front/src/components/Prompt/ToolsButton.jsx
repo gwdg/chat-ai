@@ -4,17 +4,24 @@ import { useTranslation } from "react-i18next";
 import { Tools } from "@carbon/icons-react";
 import Tooltip from "../Others/Tooltip";
 import ToolsContainer from "../SettingsPanel/ToolsContainer";
+import { isAgentEnabled } from "../../apis/agentEndpoints";
+import { isToolsEnabled } from "../../utils/modules";
+import { isBrandLocked } from "../../config/brandPolicy";
 
 export default function ToolsButton({ localState, setLocalState }) {
     const { t } = useTranslation();
-    const toolsModule = import.meta.env.VITE_MODULE_TOOLS === "true";
-    if (!toolsModule) return null;
+    const toolsModule = isToolsEnabled();
+    // A brand may fix the tools: the panel would only show switches that do
+    // nothing, so the institution decides and the entry point is not rendered.
+    if (isBrandLocked("tools")) return null;
+    // The agent always has tools to choose from
+    if (!toolsModule && !isAgentEnabled()) return null;
 
     return (
         <Popover className="relative flex">
             <Tooltip text={t("settings.tools_title")}>
-                <PopoverButton className="flex cursor-pointer focus:outline-none">
-                    <Tools size={24} className="cursor-pointer text-tertiary" />
+                <PopoverButton className="flex cursor-pointer focus:outline-none" data-guide="tools">
+                    <Tools size={24} className="cursor-pointer text-accent" />
                 </PopoverButton>
             </Tooltip>
 
@@ -29,7 +36,7 @@ export default function ToolsButton({ localState, setLocalState }) {
             >
                 <PopoverPanel
                     anchor="top"
-                    className="z-50 mb-2 w-[26rem] max-w-[90vw] max-h-[70vh] overflow-y-auto rounded-2xl border border-slate-200 dark:border-gray-600 bg-white dark:bg-bg_secondary_dark shadow-xl dark:shadow-dark p-4"
+                    className="z-50 mb-2 w-[26rem] max-w-[90vw] max-h-[70vh] overflow-y-auto rounded-2xl border border-base-300 bg-base-100 shadow-xl dark:shadow-dark p-4"
                 >
                     <ToolsContainer localState={localState} setLocalState={setLocalState} />
                 </PopoverPanel>

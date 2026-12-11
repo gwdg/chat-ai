@@ -14,8 +14,10 @@ export default function ConversationConflict({ isOpen, onClose, localState, setL
   const { notifySuccess, notifyError } = useToast();
 
   const handleOverwrite = async () => {
-    // Force save
-    const lastModified = await updateConversation(localState.id, localState, true);
+    // Force save. The topic is not the chat page's to write: it may have been
+    // moved (sidebar drag and drop) after this snapshot was taken.
+    const { folderId: _folderId, ...snapshot } = localState;
+    const lastModified = await updateConversation(snapshot.id, snapshot, true);
     localState.lastModified = lastModified;
     setUnsavedChanges(false);
     onClose();
@@ -33,7 +35,7 @@ export default function ConversationConflict({ isOpen, onClose, localState, setL
     >
       {/* Message */}
       <div className="pt-0 pb-2">
-        <p className="dark:text-white text-black text-justify text-sm">
+        <p className="text-base-content text-justify text-sm">
           Conversation was changed by another tab or process. Would you like to overwrite, or reload the conversation?
         </p>
       </div>
@@ -42,7 +44,7 @@ export default function ConversationConflict({ isOpen, onClose, localState, setL
       <div className="flex flex-col md:flex-row gap-2 justify-between w-full text-sm mt-2">
         {/* Reload button */}
         <button
-          className="text-white p-3 bg-tertiary dark:border-border_dark rounded-2xl justify-center items-center md:w-fit shadow-lg dark:shadow-dark border w-full min-w-[150px] select-none cursor-pointer"
+          className="btn btn-accent md:w-fit w-full min-w-[150px] select-none"
           onClick={handleReload}
         >
           Reload
@@ -50,7 +52,7 @@ export default function ConversationConflict({ isOpen, onClose, localState, setL
 
         {/* Overwrite button */}
         <button
-          className="text-white p-3 bg-red-600 dark:border-border_dark rounded-2xl justify-center items-center md:w-fit shadow-lg dark:shadow-dark border w-full min-w-[150px] select-none cursor-pointer"
+          className="btn btn-error md:w-fit w-full min-w-[150px] select-none"
           onClick={handleOverwrite}
         >
           Overwrite

@@ -1,7 +1,12 @@
-import { Fragment } from "react";
+import { Fragment, useEffect, useRef } from "react";
 import { Dialog, Transition } from "@headlessui/react";
 import { Trans } from "react-i18next";
 import cross_sm from "../assets/icons/cross_sm.svg";
+
+// The app's double-click window. A dialog opened by a click sees the second
+// click of that double click land on its own overlay, and Headless UI would
+// treat it as "outside" and close the dialog before it is visible.
+const OPEN_GRACE_MS = 300;
 
 /**
  * BaseModal Component
@@ -19,19 +24,34 @@ export default function BaseModal({
   isOpen,
   onClose,
   titleKey,
+  titleNode,
   children,
   maxWidth = "max-w-md",
   isForced = false,
   minimal = false,
+  titleValues,
   contentClassName = "p-5 pt-0 flex flex-col gap-0",
 }) {
+
+  const openedAtRef = useRef(0);
+  useEffect(() => {
+    if (isOpen) openedAtRef.current = Date.now();
+  }, [isOpen]);
+
+  // Only the dialog's own dismissal (overlay, Escape) waits. The close button
+  // and the footers' cancel buttons call `onClose` directly.
+  const dismiss = () => {
+    const openedAt = openedAtRef.current;
+    if (!openedAt || Date.now() - openedAt < OPEN_GRACE_MS) return;
+    onClose?.();
+  };
 
   return (
     <Transition appear show={isOpen} as={Fragment}>
       <Dialog
         as="div"
         className="relative z-[1000]"
-        onClose={isForced ? () => {} : onClose}
+        onClose={isForced ? () => {} : dismiss}
       >
         {/* Overlay */}
         <Transition.Child
@@ -43,7 +63,7 @@ export default function BaseModal({
           leaveFrom="opacity-100"
           leaveTo="opacity-0"
         >
-          <div className="fixed inset-0 backdrop-blur-sm bg-black/5 dark:bg-gray-700/5" />
+          <div className="fixed inset-0 backdrop-blur-sm bg-black/5" />
         </Transition.Child>
 
         {/* Centered Modal */}
@@ -59,19 +79,21 @@ export default function BaseModal({
               leaveTo="opacity-0 scale-95"
             >
               <Dialog.Panel
-                className={`rounded-2xl bg-white dark:bg-bg_dark w-full ${maxWidth} shadow-lg`}
+                className={`rounded-box bg-base-100 text-base-content w-full ${maxWidth} shadow-lg`}
               >
                 {/* Header */}
                 <div className="flex justify-between items-center p-5 pb-3">
-                  <Dialog.Title className="font-semibold text-sm text-tertiary">
-                    <Trans i18nKey={titleKey} />
+                  <Dialog.Title className="font-semibold text-sm text-accent">
+                    {titleNode ?? (
+                      <Trans i18nKey={titleKey} values={titleValues} />
+                    )}
                   </Dialog.Title>
 
                   {/* Close button */}
                   {!minimal && !isForced && (
                   <button
                     onClick={onClose}
-                    className="cursor-pointer p-1 rounded hover:bg-gray-200 dark:hover:bg-gray-800 transition"
+                    className="btn btn-ghost btn-sm btn-square"
                     aria-label="Close dialog"
                   >
                     <img

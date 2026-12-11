@@ -6,9 +6,10 @@ import icon_file_pdf from "../../../assets/icons/file_pdf.svg";
 import icon_file_text from "../../../assets/icons/file_text.svg";
 import { getConversation } from "../../../db";
 import { useToast } from "../../../hooks/useToast";
-import { jsPDF } from "jspdf";
-import Logo from "../../../assets/logos/chat_ai.png"
+import { useBrand } from "../../../config/BrandProvider";
 import { processContentItems } from "../../../utils/sendMessage";
+import { hasMcpServerValue, withoutHeaders } from "../../../agent/mcp";
+import { isArcanasEnabled } from "../../../utils/modules";
 
 export default function ExportChatModal({
   isOpen,
@@ -25,6 +26,7 @@ export default function ExportChatModal({
   const [conversation, setConversation] = useState(null);
 
   const { notifyError, notifySuccess } = useToast();
+  const { brand } = useBrand();
 
   // Async function to load conversation from DB
   const refreshConversation = async () => {
@@ -51,16 +53,14 @@ export default function ExportChatModal({
   }, [conversationId, isOpen, onClose]); // Re-run when conversationId changes
 
   if (!conversation) return null; // Or a loading indicator
-  const isArcanaSupported = conversation.settings?.model?.input?.includes("arcana") || conversation.settings?.enable_tools;
+  const isArcanaSupported =
+    isArcanasEnabled() &&
+    (conversation.settings?.model?.input?.includes("arcana") ||
+      conversation.settings?.enable_tools);
   const messages = conversation?.messages
   const arcana = conversation?.settings?.arcana
   const mcpServers = conversation?.settings?.mcp_servers;
-  const hasMcpServers =
-    typeof mcpServers === "string"
-      ? mcpServers.trim().length > 0
-      : Array.isArray(mcpServers)
-      ? mcpServers.length > 0
-      : false;
+  const hasMcpServers = hasMcpServerValue(mcpServers);
 
   // Function to generate timestamped filename for exports
   const generateFileName = (extension) => {
@@ -131,7 +131,7 @@ export default function ExportChatModal({
     if (conversation?.title) settings.title = conversation.title;
     if (conversation?.settings?.temperature !== undefined && conversation?.settings?.temperature !== null) settings.temperature = conversation.settings.temperature;
     if (conversation?.settings?.enable_tools) settings.enable_tools = conversation.settings.enable_tools;
-    if (exportMcpServers && hasMcpServers) settings.mcp_servers = conversation.settings.mcp_servers;
+    if (exportMcpServers && hasMcpServers) settings.mcp_servers = withoutHeaders(conversation.settings.mcp_servers);
     if (conversation?.settings?.top_p) settings.top_p = conversation.settings.top_p;
     if (conversation?.settings?.tools) settings.tools = Object.keys(conversation.settings.tools)
         .filter(t => conversation.settings.tools[t] === true)
@@ -182,7 +182,7 @@ export default function ExportChatModal({
       if (exportSettings) {
         let settings = processSettings();
         const mcpServersText = Array.isArray(settings?.mcp_servers)
-          ? settings.mcp_servers.join(", ")
+          ? settings.mcp_servers.map((server) => server?.url ?? server?.id ?? server).join(", ")
           : settings?.mcp_servers;
         const additionalText =
         `\n\nConversation settings\ntitle: ${
@@ -251,6 +251,8 @@ export default function ExportChatModal({
   // Export conversation as PDF
   const exportPDF = async () => {
     try {
+      // jsPDF (and the html2canvas it pulls in) only loads when exporting.
+      const { jsPDF } = await import("jspdf");
       // Initialize PDF document
       const doc = new jsPDF();
       doc.setProperties({
@@ -281,9 +283,8 @@ export default function ExportChatModal({
       // Add header to each page
       const addHeader = (isFirstPage) => {
         y = margin;
-        // TODO fix logo
-        if (isFirstPage) {
-          doc.addImage(Logo, "PNG", margin, margin, 20, 8);
+        if (isFirstPage && brand?.assets?.export) {
+          doc.addImage(brand.assets.export, "PNG", margin, margin, 20, 8);
         }
         const date = new Date().toLocaleDateString();
         doc.setFontSize(10);
@@ -437,7 +438,7 @@ export default function ExportChatModal({
           lineHeight *
             (6 +
               (exportArcana && isArcanaSupported && settings?.arcana?.id ? 1 : 0) +
-              (exportMcpServers && hasMcpServers && settings?.mcp_servers ? 1 : 0))
+              (exportMcpServers && hasMcpServers ? 1 : 0))
         );
         y += lineHeight * 2;
 
@@ -461,10 +462,10 @@ export default function ExportChatModal({
           y += lineHeight;
         }
 
-        if (exportMcpServers && hasMcpServers && settings?.mcp_servers) {
-          const mcpServersText = Array.isArray(settings.mcp_servers)
-            ? settings.mcp_servers.join(", ")
-            : settings.mcp_servers;
+        if (exportMcpServers && hasMcpServers) {
+          const mcpServersText = Array.isArray(settings?.mcp_servers)
+            ? settings.mcp_servers.map((server) => server?.url ?? server?.id ?? server).join(", ")
+            : settings?.mcp_servers;
           doc.text(`MCP server: ${mcpServersText}`, margin, y);
           y += lineHeight;
         }
@@ -534,8 +535,8 @@ export default function ExportChatModal({
             className={`flex items-center gap-4 p-4 border rounded-lg cursor-pointer transition-all duration-200
               ${
                 exportFormat === option.id
-                  ? "border-tertiary bg-gray-100 dark:bg-gray-800"
-                  : "border-gray-300 dark:border-gray-600"
+                  ? "border-accent bg-base-200"
+                  : "border-base-300"
               }`}
             onClick={() => handleFormatChange(option.id)}
           >
@@ -543,8 +544,8 @@ export default function ExportChatModal({
             <label
               className={`text-sm ${
                 exportFormat === option.id
-                  ? "text-tertiary"
-                  : "text-black dark:text-white"
+                  ? "text-accent"
+                  : "text-base-content"
               }`}
             >
               <Trans i18nKey={option.label} />
@@ -556,7 +557,7 @@ export default function ExportChatModal({
         {arcana?.id && isArcanaSupported && exportSettings ? (
           <>
             {exportArcana && (
-              <p className="rounded-lg border border-red-200 bg-red-50 p-2 text-xs text-red-700 dark:border-red-800 dark:bg-red-900/30 dark:text-red-200">
+              <p className="rounded-lg border border-error/30 bg-error/10 p-2 text-xs text-error">
                 <Trans i18nKey="alert.arcana_export" />
               </p>
             )}
@@ -566,14 +567,14 @@ export default function ExportChatModal({
                 id="exportArcana"
                 checked={exportArcana}
                 onChange={toggleExportArcana}
-                className={`h-5 w-5 rounded-md border-gray-300 text-tertiary focus:ring-tertiary cursor-pointer transition duration-200 ease-in-out ${
-                  !arcana.id ? "bg-gray-400 cursor-not-allowed" : ""
+                className={`checkbox checkbox-accent checkbox-sm ${
+                  !arcana.id ? "cursor-not-allowed" : ""
                 }`}
                 disabled={!arcana?.id || !isArcanaSupported}
               />
               <label
                 htmlFor="exportArcana"
-                className="text-xs text-gray-700 dark:text-gray-300 cursor-pointer select-none"
+                className="text-xs text-base-content cursor-pointer select-none"
               >
                 <Trans i18nKey="export_conversation.export_arcana" />
               </label>
@@ -585,7 +586,7 @@ export default function ExportChatModal({
         {hasMcpServers && exportSettings ? (
           <>
             {exportMcpServers && (
-              <p className="rounded-lg border border-red-200 bg-red-50 p-2 text-xs text-red-700 dark:border-red-800 dark:bg-red-900/30 dark:text-red-200">
+              <p className="rounded-lg border border-error/30 bg-error/10 p-2 text-xs text-error">
                 <Trans i18nKey="alert.mcp_export" />
               </p>
             )}
@@ -595,11 +596,11 @@ export default function ExportChatModal({
                 id="exportMcpServers"
                 checked={exportMcpServers}
                 onChange={toggleExportMcpServers}
-                className="h-5 w-5 rounded-md border-gray-300 text-tertiary focus:ring-tertiary cursor-pointer transition duration-200 ease-in-out"
+                className="checkbox checkbox-accent checkbox-sm"
               />
               <label
                 htmlFor="exportMcpServers"
-                className="text-xs text-gray-700 dark:text-gray-300 cursor-pointer select-none"
+                className="text-xs text-base-content cursor-pointer select-none"
               >
                 <Trans i18nKey="export_conversation.export_mcp_servers" />
               </label>
@@ -614,11 +615,11 @@ export default function ExportChatModal({
             id="exportSettings"
             checked={exportSettings}
             onChange={toggleExportSettings}
-            className="h-5 w-5 rounded-md border-gray-300 text-tertiary focus:ring-tertiary cursor-pointer transition duration-200 ease-in-out"
+            className="checkbox checkbox-accent checkbox-sm"
           />
           <label
             htmlFor="exportSettings"
-            className="text-xs text-gray-700 dark:text-gray-300 cursor-pointer select-none"
+            className="text-xs text-base-content cursor-pointer select-none"
           >
             <Trans i18nKey="export_conversation.export_settings" />
           </label>
@@ -631,14 +632,14 @@ export default function ExportChatModal({
             id="exportFiles"
             checked={exportFiles}
             onChange={toggleExportFiles}
-            className={`h-5 w-5 rounded-md border-gray-300 text-tertiary focus:ring-tertiary cursor-pointer transition duration-200 ease-in-out ${
-              !containsFiles ? "bg-gray-400 cursor-not-allowed" : ""
+            className={`checkbox checkbox-accent checkbox-sm ${
+              !containsFiles ? "cursor-not-allowed" : ""
             }`}
             disabled={!containsFiles}
           />
           <label
             htmlFor="exportFiles"
-            className="text-xs text-gray-700 dark:text-gray-300 cursor-pointer select-none"
+            className="text-xs text-base-content cursor-pointer select-none"
           >
             <Trans i18nKey="export_conversation.export_files" />
           </label>
@@ -649,7 +650,7 @@ export default function ExportChatModal({
           <button
             onClick={handleExport}
             type="button"
-            className="text-white p-3 bg-tertiary dark:border-border_dark rounded-2xl justify-center items-center md:w-fit shadow-lg dark:shadow-dark border w-full min-w-[150px] select-none text-sm cursor-pointer"
+            className="btn btn-accent md:w-fit w-full min-w-[150px] select-none text-sm"
           >
             <Trans i18nKey="export_conversation.export" />
           </button>

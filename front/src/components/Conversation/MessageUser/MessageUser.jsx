@@ -7,6 +7,7 @@ import EditBox from "./EditBox";
 import MessageTextContainer from "./MessageTextContainer";
 import Attachment from "../../Prompt/Attachment"
 import CopyButton from "../MessageAssistant/CopyButton";
+import MessageTimestamp from "../MessageTimestamp";
 
 export default React.memo(({
     localState,
@@ -42,7 +43,7 @@ export default React.memo(({
             >
             {/* Message content */}
             {!editMode && (
-                <div className="flex flex-row w-fit p-2.5 gap-1.5 text-black dark:text-white overflow-y-auto border border-gray-200 rounded-xl bg-bg_chat dark:bg-bg_chat_dark dark:border-gray-800 items-start">
+                <div className="flex flex-row w-fit p-2.5 gap-1.5 text-base-content overflow-y-auto border border-base-300 rounded-xl bg-chat items-start">
                     {/* Display message text */}
                     <MessageTextContainer message={message} />
                 </div>
@@ -66,10 +67,14 @@ export default React.memo(({
                     attachment={attachment}
                     index={i}
                     inHistory={true}
+                    suppressUnsupportedWarning={message.meta?.speechAudio === true}
                 />
             ))}
             </div>
         )}
+            {!editMode && (
+                <MessageTimestamp message={message} align="end" className="pt-1" />
+            )}
          {/* Buttons area */}
             {!editMode && (
                 <div className="flex flex-row pt-2 w-fit opacity-25 md:opacity-0 group-hover:opacity-100 transition-opacity duration-300 gap-2.5 items-center justify-end ml-auto">
