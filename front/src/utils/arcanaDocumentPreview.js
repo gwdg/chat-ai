@@ -9,11 +9,51 @@ import { arcanasProvider, arcanaDisplayName } from "../workspace/arcanas";
 import { isTextFileName } from "../workspace/providers/saiaRag";
 
 /**
- * Read `document`'s original file and hand it to the preview.
+ * Read one collection file's original bytes and hand it to the docked preview.
  *
  * A text file opens as text, so Markdown and CSV get the same renderer they get
  * everywhere else. Everything else is an object URL: a PDF or an image keeps its
  * bytes, and the preview appends the page to the viewer's `#page=` fragment.
+ *
+ * @param {object} options
+ * @param {object} options.provider the saia-rag provider of the page
+ * @param {string} options.display collection display name
+ * @param {{name: string}} options.file the row from `listFiles`
+ * @param {(request: object) => void} options.openFilePreview
+ * @param {number} [options.page]
+ */
+export async function openArcanaFilePreview({
+  provider,
+  display,
+  file,
+  openFilePreview,
+  page,
+}) {
+  const original = await provider.readOriginalFile(display, file);
+  const entry = {
+    name: original.name,
+    mime: original.mime,
+    size: original.size,
+  };
+
+  if (isTextFileName(file.name)) {
+    const text = await original.blob.text();
+    openFilePreview({ entry, text, page });
+    return;
+  }
+
+  const url = URL.createObjectURL(original.blob);
+  openFilePreview({
+    entry,
+    url,
+    page,
+    release: () => URL.revokeObjectURL(url),
+  });
+}
+
+/**
+ * Open a cited document: find its collection and file first, then read the
+ * original bytes through `openArcanaFilePreview`.
  *
  * @param {object} options
  * @param {import("./arcanaDocuments").ArcanaDocument} options.document
@@ -38,24 +78,11 @@ export async function openArcanaDocumentPreview({
     throw new Error(`File not found: ${document.filename}`);
   }
 
-  const original = await provider.readOriginalFile(display, file);
-  const entry = {
-    name: original.name,
-    mime: original.mime,
-    size: original.size,
-  };
-
-  if (isTextFileName(file.name)) {
-    const text = await original.blob.text();
-    openFilePreview({ entry, text, page: document.page });
-    return;
-  }
-
-  const url = URL.createObjectURL(original.blob);
-  openFilePreview({
-    entry,
-    url,
+  await openArcanaFilePreview({
+    provider,
+    display,
+    file,
+    openFilePreview,
     page: document.page,
-    release: () => URL.revokeObjectURL(url),
   });
 }

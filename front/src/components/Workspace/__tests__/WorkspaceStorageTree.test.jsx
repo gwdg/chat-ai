@@ -532,7 +532,9 @@ describe("WorkspaceStorageTree", () => {
     render(<WorkspaceStorageTree workspaceId="ws-1" />);
 
     await screen.findByText("readme.md");
-    expect(screen.queryByRole("button", { name: "Delete" })).toBeNull();
+    expect(
+      document.querySelector('[data-guide="workspace-delete"]'),
+    ).toBeNull();
 
     const pill = within(rowFor("Phone")).getByText("device");
     expect(pill).toHaveClass("w-14");
@@ -1118,6 +1120,29 @@ describe("WorkspaceStorageTree", () => {
 
     render(<WorkspaceStorageTree workspaceId="ws-1" />);
     fireEvent.click(await screen.findByText("notes.txt"));
+    fireEvent.click(document.querySelector('[data-guide="workspace-delete"]'));
+
+    const request = h.confirmAction.mock.calls.at(-1);
+    expect(request[0]).toEqual(
+      expect.objectContaining({
+        warningKey: "warn_workspace_file_delete",
+        messageKey: "workspace.delete_file_confirm",
+        confirmKey: "common.delete",
+        danger: true,
+      }),
+    );
+    await waitFor(() =>
+      expect(h.rootProvider.remove).toHaveBeenCalledWith("/notes.txt", {
+        recursive: false,
+      }),
+    );
+  });
+
+  it("deletes from the row icon with a warning that cannot be suppressed", async () => {
+    h.listWorkspaceRoot.mockResolvedValue([entry("/notes.txt")]);
+
+    render(<WorkspaceStorageTree workspaceId="ws-1" />);
+    await screen.findByText("notes.txt");
     fireEvent.click(screen.getByRole("button", { name: "Delete" }));
 
     const request = h.openModal.mock.calls.at(-1);
@@ -1130,6 +1155,7 @@ describe("WorkspaceStorageTree", () => {
         showDontShowAgain: false,
       }),
     );
+    expect(request[1].warningKey).toBeUndefined();
     expect(h.rootProvider.remove).not.toHaveBeenCalled();
 
     await request[1].onConfirm();
@@ -1145,14 +1171,16 @@ describe("WorkspaceStorageTree", () => {
 
     render(<WorkspaceStorageTree workspaceId="ws-1" />);
     fireEvent.click(await screen.findByText("Docs"));
-    fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+    fireEvent.click(document.querySelector('[data-guide="workspace-delete"]'));
 
-    const request = h.openModal.mock.calls.at(-1);
-    expect(request[1]).toEqual(
-      expect.objectContaining({ messageKey: "workspace.delete_folder_confirm" }),
+    const request = h.confirmAction.mock.calls.at(-1);
+    expect(request[0]).toEqual(
+      expect.objectContaining({
+        warningKey: "warn_workspace_file_delete",
+        messageKey: "workspace.delete_folder_confirm",
+      }),
     );
 
-    await request[1].onConfirm();
     await waitFor(() =>
       expect(h.rootProvider.remove).toHaveBeenCalledWith("/Docs", {
         recursive: true,
@@ -1518,21 +1546,17 @@ describe("WorkspaceStorageTree", () => {
 
       fireEvent.click(screen.getByText("a.txt"));
       fireEvent.click(screen.getByText("b.txt"), { shiftKey: true });
-      fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+      fireEvent.click(document.querySelector('[data-guide="workspace-delete"]'));
 
-      const request = h.openModal.mock.calls.at(-1);
-      expect(request[0]).toBe("confirmAction");
-      expect(request[1]).toEqual(
+      const request = h.confirmAction.mock.calls.at(-1);
+      expect(request[0]).toEqual(
         expect.objectContaining({
+          warningKey: "warn_workspace_file_delete",
           messageKey: "workspace.delete_selection_confirm",
           messageValues: { count: 2 },
           danger: true,
-          showDontShowAgain: false,
         }),
       );
-      expect(h.rootProvider.remove).not.toHaveBeenCalled();
-
-      await request[1].onConfirm();
       await waitFor(() =>
         expect(h.rootProvider.remove).toHaveBeenCalledTimes(2),
       );
@@ -1700,6 +1724,35 @@ describe("WorkspaceStorageTree", () => {
       }),
       list: vi.fn(async () => ({ entries: [] })),
       ...overrides,
+    });
+
+    it("deletes a row dropped on the trash after the warning", async () => {
+      h.listWorkspaceRoot.mockResolvedValue([entry("/notes.txt")]);
+
+      render(<WorkspaceStorageTree workspaceId="ws-1" />);
+      await screen.findByText("notes.txt");
+
+      const transfer = dragRow("notes.txt");
+      const trash = document.querySelector('[data-guide="workspace-trash"]');
+      fireEvent.dragOver(trash, { dataTransfer: transfer });
+      expect(trash.className).toContain("ring-error");
+
+      fireEvent.drop(trash, { dataTransfer: transfer });
+
+      const request = h.confirmAction.mock.calls.at(-1);
+      expect(request[0]).toEqual(
+        expect.objectContaining({
+          warningKey: "warn_workspace_file_delete",
+          messageKey: "workspace.delete_file_confirm",
+          danger: true,
+        }),
+      );
+      await waitFor(() =>
+        expect(h.rootProvider.remove).toHaveBeenCalledWith("/notes.txt", {
+          recursive: false,
+        }),
+      );
+      expect(h.runTransfer).not.toHaveBeenCalled();
     });
 
     it("moves a root file onto a folder of the same source", async () => {

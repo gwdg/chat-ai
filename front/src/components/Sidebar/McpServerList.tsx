@@ -13,7 +13,14 @@ import {
   ServerDns,
   TrashCan,
 } from "@carbon/icons-react";
-import { ChevronDown, Info, Server, TriangleAlert } from "lucide-react";
+import {
+  ChevronDown,
+  Info,
+  LogIn,
+  LogOut,
+  Server,
+  TriangleAlert,
+} from "lucide-react";
 
 import Tooltip from "../Others/Tooltip";
 import { SECTION_RHYTHM } from "./sectionSpacing";
@@ -30,6 +37,11 @@ import {
   toggleTopic,
 } from "../../Redux/reducers/interfaceSettingsSlice";
 import { normalizeMcpUrl, getMcpServerStatus, testMcpServer } from "../../agent/mcp";
+import {
+  clearMcpOAuth,
+  isMcpOAuthConnected,
+  runMcpOAuth,
+} from "../../agent/mcpOAuth";
 import type { GlobalMcpServer } from "../../agent/mcp";
 
 type McpListStatus = "unchecked" | "checking" | "ready" | "error";
@@ -56,6 +68,15 @@ export default function McpServerList() {
   const [statuses, setStatuses] = useState<Record<string, McpListStatus>>(() =>
     seedStatuses(servers),
   );
+  const [, setOauthTick] = useState(0);
+
+  // isMcpOAuthConnected reads localStorage; the event tells the list when a sign-in
+  // finished or a sign-out removed the tokens.
+  useEffect(() => {
+    const onChange = () => setOauthTick((value) => value + 1);
+    window.addEventListener("chatai:mcp-oauth-changed", onChange);
+    return () => window.removeEventListener("chatai:mcp-oauth-changed", onChange);
+  }, []);
 
   // A server that worked stays green after the list is re-created, not "not tested" again.
   useEffect(() => {
@@ -110,6 +131,7 @@ export default function McpServerList() {
       const result = await testMcpServer({
         url: normalizeMcpUrl(server.url),
         headers: server.headers,
+        authMode: server.authMode,
         enabled: true,
       });
       setStatuses((current) => ({ ...current, [server.id]: "ready" }));
@@ -120,6 +142,11 @@ export default function McpServerList() {
         }),
       );
     } catch (error) {
+      if ((error as { code?: string })?.code === "OAUTH_LOGIN_REQUIRED") {
+        setStatuses((current) => ({ ...current, [server.id]: "unchecked" }));
+        notifyError(t("mcp.oauth_sign_in_first"));
+        return;
+      }
       setStatuses((current) => ({ ...current, [server.id]: "error" }));
       notifyError(
         t("settings.mcp_test_failed", {
@@ -241,6 +268,23 @@ export default function McpServerList() {
                   </span>
                 )}
               </button>
+              {server.authMode === "oauth" && !isMcpOAuthConnected(server.url) && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    void runMcpOAuth(server, {
+                      notifySuccess,
+                      notifyError,
+                    }).catch(() => {})
+                  }
+                  onDoubleClick={(event) => event.stopPropagation()}
+                  className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-warning transition hover:bg-base-300"
+                  title={t("mcp.oauth_sign_in")}
+                  aria-label={`${server.name || server.url}: ${t("mcp.oauth_sign_in")}`}
+                >
+                  <LogIn size={14} />
+                </button>
+              )}
               <Popover className="relative shrink-0">
                 <PopoverButton
                   onDoubleClick={(event) => event.stopPropagation()}
@@ -269,6 +313,34 @@ export default function McpServerList() {
                         <Info size={14} />
                         {t("mcp.details")}
                       </button>
+                      {(server.authMode === "oauth" ||
+                        isMcpOAuthConnected(server.url)) && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            close();
+                            if (isMcpOAuthConnected(server.url)) {
+                              clearMcpOAuth(server.url);
+                              notifySuccess(t("mcp.oauth_signed_out"));
+                            } else {
+                              void runMcpOAuth(server, {
+                                notifySuccess,
+                                notifyError,
+                              }).catch(() => {});
+                            }
+                          }}
+                          className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-xs text-base-content/80 transition hover:bg-base-200"
+                        >
+                          {isMcpOAuthConnected(server.url) ? (
+                            <LogOut size={14} />
+                          ) : (
+                            <LogIn size={14} />
+                          )}
+                          {isMcpOAuthConnected(server.url)
+                            ? t("mcp.oauth_sign_out")
+                            : t("mcp.oauth_sign_in")}
+                        </button>
+                      )}
                       <button
                         type="button"
                         onClick={() => {
@@ -284,6 +356,7 @@ export default function McpServerList() {
                         type="button"
                         onClick={() => {
                           close();
+                          clearMcpOAuth(server.url);
                           dispatch(removeMcpServer(server.id));
                         }}
                         className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-xs text-error transition hover:bg-error/10"

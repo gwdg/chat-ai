@@ -12,11 +12,17 @@ const state = vi.hoisted(() => ({
   receiver: false,
   speech: false,
   sync: false,
+  externalMcp: true,
   features: {},
 }));
 
 vi.mock("../../utils/modules.js", () => ({
   isToolsEnabled: () => state.tools,
+  isToolPanelAvailable: () => state.tools || state.agent,
+  isAdvancedModeUseful: () =>
+    state.agents ||
+    (state.features.mcp_servers !== false && state.externalMcp) ||
+    state.arcanas,
   isAgentEnabled: () => state.agent,
   isAgentsEnabled: () => state.agents,
   isArcanasEnabled: () => state.arcanas,
@@ -60,6 +66,7 @@ const reset = () => {
   state.receiver = false;
   state.speech = false;
   state.sync = false;
+  state.externalMcp = true;
   state.features = {};
 };
 
@@ -125,6 +132,11 @@ describe("feature guide availability", () => {
 
     state.arcanas = true;
     expect(isFeatureGuideAvailable("arcana")).toBe(true);
+    // Arcana Tools are the browser agent's read tools, so the guide needs agent
+    // mode even with the module on.
+    expect(isFeatureGuideAvailable("arcana_tools")).toBe(false);
+    state.agent = true;
+    expect(isFeatureGuideAvailable("arcana_tools")).toBe(true);
     expect(isFeatureGuideAvailable("workspace_saia_rag")).toBe(true);
   });
 
@@ -251,9 +263,12 @@ describe("feature guide availability", () => {
     expect(isFeatureGuideAvailable("advanced_mode")).toBe(true);
 
     state.features = { mcp_servers: false };
+    expect(isFeatureGuideAvailable("advanced_mode")).toBe(true);
+    // ... and the Arcanas section does not depend on MCP servers either.
+    state.arcanas = false;
     expect(isFeatureGuideAvailable("advanced_mode")).toBe(false);
 
-    state.features = {};
+    state.arcanas = true;
     expect(isFeatureGuideAvailable("advanced_mode")).toBe(true);
   });
 

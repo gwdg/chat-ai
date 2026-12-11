@@ -416,6 +416,7 @@ describe("ToolsContainer Arcana Tools", () => {
   });
 
   it("toggles Arcana Tools independently", () => {
+    agentMocks.agent = true;
     const localState = stateWith({ arcana_tools: false });
     const setLocalState = vi.fn((updater) => updater(localState));
     render(<ToolsContainer localState={localState} setLocalState={setLocalState} />);
@@ -447,8 +448,54 @@ describe("ToolsContainer Arcana Tools", () => {
   });
 });
 
+describe("ToolsContainer Agentic mode", () => {
+  it("is off by default and turns the agent on without changing the tool list", () => {
+    agentMocks.agent = true;
+    const localState = stateWith({ image_generation: true });
+    const setLocalState = vi.fn((updater) => updater(localState));
+    render(<ToolsContainer localState={localState} setLocalState={setLocalState} />);
+
+    const toggle = screen.getByRole("switch", { name: /agentic mode/i });
+    expect(toggle).toHaveAttribute("aria-checked", "false");
+    const rowsBefore = document.querySelectorAll(
+      '[data-guide="tools-grid"] > li',
+    ).length;
+
+    fireEvent.click(toggle);
+
+    const next = setLocalState.mock.results[0].value;
+    expect(next.settings.agentic_mode).toBe(true);
+    expect(
+      document.querySelectorAll('[data-guide="tools-grid"] > li').length,
+    ).toBe(rowsBefore);
+  });
+
+  it("turns Agentic mode off and keeps the same tools on the plain chat path", () => {
+    agentMocks.agent = true;
+    const localState = {
+      settings: {
+        enable_tools: false,
+        agentic_mode: true,
+        model: { id: "test-model", name: "Test Model" },
+        tools: { image_generation: true },
+      },
+    };
+    const setLocalState = vi.fn((updater) => updater(localState));
+    render(<ToolsContainer localState={localState} setLocalState={setLocalState} />);
+
+    fireEvent.click(screen.getByRole("switch", { name: /agentic mode/i }));
+
+    const next = setLocalState.mock.results[0].value;
+    expect(next.settings.agentic_mode).toBe(false);
+    // The plain chat path reads the gateway switch, which the panel no longer shows.
+    expect(next.settings.enable_tools).toBe(true);
+    expect(next.settings.tools.image_generation).toBe(true);
+  });
+});
+
 describe("ToolsContainer bulk actions", () => {
   it("enables every tool and the master switch", () => {
+    agentMocks.agent = true;
     const localState = stateWith({ web_search: false });
     const setLocalState = vi.fn((updater) => updater(localState));
     render(<ToolsContainer localState={localState} setLocalState={setLocalState} />);
@@ -472,6 +519,7 @@ describe("ToolsContainer bulk actions", () => {
   });
 
   it("disables every tool while keeping the master switch", () => {
+    agentMocks.agent = true;
     const localState = stateWith({ web_search: true });
     const setLocalState = vi.fn((updater) => updater(localState));
     render(<ToolsContainer localState={localState} setLocalState={setLocalState} />);

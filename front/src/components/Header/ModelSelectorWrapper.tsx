@@ -10,6 +10,8 @@ import { selectUserSettings } from '../../Redux/reducers/userSettingsReducer';
 import { getDefaultChatAIModel, storedModelNeedsRefresh } from '../../utils/conversationUtils';
 import { resolveModelSelection } from '../../utils/modelSelection';
 import { isBrandLocked, isBrandUiVisible } from '../../config/brandPolicy';
+import { isDataClassificationConfidential } from '../../config/dataClassification';
+import { isExternalModel } from '../../utils/modelExternality';
 import { useBrand } from '../../config/BrandProvider';
 import { useToast } from '../../hooks/useToast';
 import E2eeLock from '../Others/E2eeLock';
@@ -37,11 +39,29 @@ function ModelSelectorWrapper({modelsData, localState, setLocalState, inHeader =
   const currentModel = localState?.settings?.model || null;
   const currentModelId = localState?.settings?.model?.id || null;
   const currentConversationId = localState?.id;
+  // Enforcement does not follow the "show the switch" preference: hiding the
+  // control must never make a confidential chat use external models.
+  const confidential = isDataClassificationConfidential(localState, brand);
+
+  // A confidential chat may keep using the picker, but only for models that
+  // stay inside the declared boundary. External models are removed from the
+  // list instead of locking the whole control.
+  const safeModels = confidential
+    ? (Array.isArray(modelsData)
+        ? modelsData.filter((model) => !isExternalModel(model))
+        : modelsData)
+    : modelsData;
+  const visibleModels = confidential ? safeModels : modelsData;
+  const noSafeModel =
+    confidential && Array.isArray(safeModels) && safeModels.length === 0;
+
   const selectedModel = controlled
     ? selectedModelOverride
-    : (modelsData && currentModelId)
-      ? (modelsData.find(model => model.id === currentModelId) || currentModel)
-      : (modelsData ? modelsData[0] : (currentModel || null));
+    : visibleModels && visibleModels.length > 0
+      ? (visibleModels.find(model => model.id === currentModelId) ||
+        (confidential ? visibleModels[0] : currentModel) ||
+        visibleModels[0])
+      : (currentModel || null);
 
   const hasExtendedModels = modelsData?.[0]?.description !== undefined;
 
@@ -68,10 +88,18 @@ function ModelSelectorWrapper({modelsData, localState, setLocalState, inHeader =
   // currentModelId has changed indirectly
   useEffect(() => {
     if(!currentModelId) return;
-    if(!Array.isArray(modelsData) || modelsData.length === 0) return;
+    // A confidential chat resolves against the safe subset, so an external
+    // model that is still stored (for example from before the choice was
+    // switched) is replaced by a non-external one instead of being used.
+    const candidates = confidential
+      ? (Array.isArray(modelsData)
+          ? modelsData.filter((model) => !isExternalModel(model))
+          : modelsData)
+      : modelsData;
+    if(!Array.isArray(candidates) || candidates.length === 0) return;
 
     const { model, missing } = resolveModelSelection({
-      modelsData,
+      modelsData: candidates,
       currentModelId,
       defaultModelId: getDefaultChatAIModel(userSettings),
       brand,
@@ -86,7 +114,14 @@ function ModelSelectorWrapper({modelsData, localState, setLocalState, inHeader =
     // chat to a different (possibly external) model behind the user's back.
     if (missing && warnedModelRef.current !== currentModelId) {
       warnedModelRef.current = currentModelId;
-      notifyError(t("model_selector.unavailable"), { autoClose: 5000 });
+      notifyError(
+        t(
+          confidential
+            ? "conversation.data_classification.no_safe_model"
+            : "model_selector.unavailable",
+        ),
+        { autoClose: 5000 },
+      );
     }
   }, [
     currentModelId,
@@ -94,6 +129,7 @@ function ModelSelectorWrapper({modelsData, localState, setLocalState, inHeader =
     currentConversationId,
     userSettings,
     brand,
+    confidential,
     notifyError,
     t,
   ]);
@@ -102,15 +138,19 @@ function ModelSelectorWrapper({modelsData, localState, setLocalState, inHeader =
   // the deployment defaults (GAIA). Nothing is left to show or choose.
   if (!isBrandUiVisible("model_selector")) return null;
 
-  // A brand may pin the model (config/brandPolicy.js#isBrandLocked). The chip
-  // still names it, so the user knows what answers, but there is no list and no
-  // control: the model is the institution's choice.
-  if (isBrandLocked("model")) {
+  // A brand may pin the model (config/brandPolicy.js#isBrandLocked). A
+  // confidential deployment with no non-external model at all also has nothing
+  // to choose, so it keeps the locked chip and says why.
+  if (isBrandLocked("model") || noSafeModel) {
     return (
       <div
         className="flex min-w-0 select-none items-center gap-1.5 rounded-xl border border-base-300 bg-base-100 px-2 py-1 text-sm text-base-content/80"
-        title={t("model_selector.locked")}
-        data-guide="model-locked"
+        title={
+          noSafeModel
+            ? t("conversation.data_classification.no_safe_model")
+            : t("model_selector.locked")
+        }
+        data-guide={noSafeModel ? "model-locked-confidential" : "model-locked"}
       >
         <Lock
           size={13}
@@ -129,9 +169,9 @@ function ModelSelectorWrapper({modelsData, localState, setLocalState, inHeader =
     <>
       {
         hasExtendedModels ? 
-          <ModelSelectorExtended selectedModel={selectedModel} modelsData={modelsData} inHeader={inHeader} listOnly={listOnly} onSelected={onSelected} onChange={setModel} /> 
+          <ModelSelectorExtended selectedModel={selectedModel} modelsData={visibleModels} inHeader={inHeader} listOnly={listOnly} onSelected={onSelected} onChange={setModel} /> 
         : 
-          <ModelSelectorSimple selectedModel={selectedModel} modelsData={modelsData} inHeader={inHeader} listOnly={listOnly} onSelected={onSelected} onChange={setModel} />
+          <ModelSelectorSimple selectedModel={selectedModel} modelsData={visibleModels} inHeader={inHeader} listOnly={listOnly} onSelected={onSelected} onChange={setModel} />
       }
     </>
   )

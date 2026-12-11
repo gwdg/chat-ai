@@ -10,7 +10,7 @@ import {
   transcriptHash,
   writeFeedbackCursor,
 } from "../../utils/feedbackCursor";
-import { setCurrentBrand } from "../../config/brands";
+import { getBrandProfile, setCurrentBrand } from "../../config/brands";
 import { CHAT_CONTENT_CONSENT_PURPOSE } from "../../config/consent";
 import { useFeedbackConversationSync } from "../useFeedbackConversationSync";
 
@@ -533,5 +533,31 @@ describe("useFeedbackConversationSync", () => {
       "u5",
       "a5",
     ]);
+  });
+
+  it("never sends a confidential chat to saia-feedback", async () => {
+    setCurrentBrand(getBrandProfile("chat-ai"));
+    const opened = conversation({
+      settings: { model: "deepseek", data_classification: "confidential" },
+    });
+    const { rerender } = renderHook(
+      ({ state }) => useFeedbackConversationSync(state),
+      { wrapper: wrapperFor(), initialProps: { state: opened } },
+    );
+
+    rerender({
+      state: conversation({
+        settings: { model: "deepseek", data_classification: "confidential" },
+        messages: [
+          ...opened.messages,
+          { id: "m3", role: "user", content: "Follow-up" },
+          { id: "m4", role: "assistant", content: "Answer" },
+        ],
+      }),
+    });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(5000);
+    });
+    expect(api.submitConversationAnalysis).not.toHaveBeenCalled();
   });
 });

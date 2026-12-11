@@ -254,20 +254,14 @@ describe("arcanaSharesFromSettings", () => {
     ).toEqual([{ collection: "bob/notes", owner: "bob", name: "notes" }]);
   });
 
-  it("reads the legacy single Arcana id of an imported persona", () => {
-    expect(arcanaSharesFromSettings({ arcana: { id: "alice/papers" } })).toEqual([
-      { collection: "alice/papers", owner: "alice", name: "papers" },
-    ]);
-    expect(arcanaSharesFromSettings({ arcana: "alice__papers" })).toEqual([
-      { collection: "alice/papers", owner: "alice", name: "papers" },
-    ]);
+  it("ignores the old gateway Arcana id", () => {
+    // `settings.arcana.id` is the server-side gateway binding, not an app-side
+    // read tool. Treating it as one made `search_arcana` fail.
+    expect(arcanaSharesFromSettings({ arcana: { id: "alice/papers" } })).toEqual(
+      [],
+    );
+    expect(arcanaSharesFromSettings({ arcana: "alice__papers" })).toEqual([]);
     expect(arcanaSharesFromSettings({ arcana: { id: "" } })).toEqual([]);
-    expect(
-      arcanaSharesFromSettings(
-        { arcana: { id: "alice/papers" } },
-        { includeLegacy: false },
-      ),
-    ).toEqual([]);
   });
 
   it("returns an empty list for a chat without bindings", () => {

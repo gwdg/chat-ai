@@ -102,6 +102,19 @@ const MIN_CHUNK_BYTES = 256 * 1024;
 const MCP_CALL_TIMEOUT_MS = 60_000;
 
 /**
+ * How long one upload request may stay unanswered.
+ *
+ * The same request takes about a millisecond against the service directly and
+ * can take tens of seconds through the deployment's registry hop (measured 25
+ * to 42 s for a 1 MiB chunk, in runs of exact multiples of the registry's 5 s
+ * connect timeout). The hop stalls; the bytes still arrive and the service
+ * stores them, so a 60 s abandon leaves the file uploaded while the dialog
+ * reports a failure the user cannot reconcile. An upload is a user-initiated
+ * write, so it gets the longer ceiling the Markdown rewrite already has.
+ */
+const UPLOAD_CALL_TIMEOUT_MS = 180_000;
+
+/**
  * How long a listed collection set answers without asking the service again.
  *
  * `list_collections` is the most expensive call saia-rag has (it opens every
@@ -1118,7 +1131,12 @@ export class SaiaRagProvider implements FileProvider {
     await this.write(
       `/${display}/${file.name}`,
       file.stream() as ReadableStream<Uint8Array>,
-      { size: file.size, overwrite: true, onProgress },
+      {
+        size: file.size,
+        overwrite: true,
+        onProgress,
+        timeoutMs: UPLOAD_CALL_TIMEOUT_MS,
+      },
     );
   }
 
@@ -1132,11 +1150,15 @@ export class SaiaRagProvider implements FileProvider {
     content: string,
   ): Promise<void> {
     const collection = await this.resolveCollection(display);
-    await this.call(UPLOAD_TEXT_TOOL, {
-      collection: collection.collection,
-      filename,
-      content,
-    });
+    await this.call(
+      UPLOAD_TEXT_TOOL,
+      {
+        collection: collection.collection,
+        filename,
+        content,
+      },
+      UPLOAD_CALL_TIMEOUT_MS,
+    );
   }
 
   /**
@@ -1420,6 +1442,8 @@ export class SaiaRagProvider implements FileProvider {
       size?: number;
       overwrite: boolean;
       onProgress?: (sent: number, total: number) => void;
+      /** Tolerate a slow hop for a user-initiated write (see the upload ceiling). */
+      timeoutMs?: number;
     },
   ): Promise<WorkspaceFileEntry> {
     const parts = this.parts(path);
@@ -1452,14 +1476,19 @@ export class SaiaRagProvider implements FileProvider {
         streamParts(data),
         opts.size,
         opts.onProgress,
+        opts.timeoutMs,
       );
     } else {
       const bytes = await readAll(data);
-      await this.call(WRITE_BASE64_TOOL, {
-        collection: collection.collection,
-        filename: name,
-        content_base64: toBase64(bytes),
-      });
+      await this.call(
+        WRITE_BASE64_TOOL,
+        {
+          collection: collection.collection,
+          filename: name,
+          content_base64: toBase64(bytes),
+        },
+        opts.timeoutMs,
+      );
       size = bytes.byteLength;
       opts.onProgress?.(size, opts.size ?? size);
     }
@@ -1530,6 +1559,7 @@ export class SaiaRagProvider implements FileProvider {
     parts: AsyncIterable<Uint8Array>,
     total?: number,
     onProgress?: (sent: number, total: number) => void,
+    timeoutMs?: number,
   ): Promise<number> {
     const queue: Uint8Array[] = [];
     let queued = 0;
@@ -1565,13 +1595,17 @@ export class SaiaRagProvider implements FileProvider {
       return filled === size ? out : out.subarray(0, filled);
     };
     const send = async (chunk: Uint8Array, last: boolean): Promise<void> => {
-      await this.call(WRITE_CHUNK_TOOL, {
-        collection: collection.collection,
-        filename: name,
-        chunk_base64: toBase64(chunk),
-        offset,
-        last,
-      });
+      await this.call(
+        WRITE_CHUNK_TOOL,
+        {
+          collection: collection.collection,
+          filename: name,
+          chunk_base64: toBase64(chunk),
+          offset,
+          last,
+        },
+        timeoutMs,
+      );
       offset += chunk.length;
       // Only after the service accepted the chunk: a progress bar that runs
       // ahead of the stored bytes hides exactly the stall it exists to show.

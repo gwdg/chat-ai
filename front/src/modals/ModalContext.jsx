@@ -21,6 +21,7 @@ import DeleteChatModal from "../components/Sidebar/Modals/DeleteChatModal";
 import RenameChatModal from "../components/Sidebar/Modals/RenameChatModal";
 import ExportChatModal from "../components/Sidebar/Modals/ExportChatModal";
 import ImportPersonaModal from "../components/Sidebar/Modals/ImportPersonaModal";
+import CourseSubscribeModal from "../components/Sidebar/Modals/CourseSubscribeModal";
 import FolderEditorModal from "../components/Sidebar/Modals/FolderEditorModal";
 import DeleteFolderModal from "../components/Sidebar/Modals/DeleteFolderModal";
 import DeleteUnsortedChatsModal from "../components/Sidebar/Modals/DeleteUnsortedChatsModal";
@@ -129,6 +130,9 @@ export function ModalProvider({ children }) {
       )}
       {modalType === "importPersona" && (
         <ImportPersonaModal isOpen onClose={closeModal} {...modalProps} />
+      )}
+      {modalType === "courseSubscribe" && (
+        <CourseSubscribeModal isOpen onClose={closeModal} {...modalProps} />
       )}
       {modalType === "createFolder" && (
         <FolderEditorModal

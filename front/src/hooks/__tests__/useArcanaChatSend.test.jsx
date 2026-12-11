@@ -157,6 +157,34 @@ describe("useArcanaChatSend", () => {
     expect(payload.messages.at(-1).content).not.toContain("ARCANA_ACTION");
   });
 
+  it("sends the model the deployment offers instead of a stale stored id", async () => {
+    // The ephemeral thread kept its model from an earlier day (or another
+    // stack). Sending that id is what the engine answered with 404 "Unknown
+    // model/service", so the hook resolves against the list the page fetched.
+    vi.mocked(chatCompletions).mockImplementationOnce(textRound("Hi."));
+    const state = makeState();
+    const setter = makeSetter(state);
+    const offered = [{ id: "offered-model", name: "Offered" }];
+    const { result } = renderHook(() =>
+      useArcanaChatSend(collection, offered),
+    );
+
+    await act(async () => {
+      await result.current({
+        localState: state,
+        setLocalState: setter.setLocalState,
+      });
+    });
+
+    expect(
+      vi.mocked(chatCompletions).mock.calls[0][0].settings.model.id,
+    ).toBe("offered-model");
+    // Healed in the thread, so a reload does not restore the broken id.
+    expect(setter.getState().settings.model).toMatchObject({
+      id: "offered-model",
+    });
+  });
+
   it("does not add the same proposal twice when the model repeats the call", async () => {
     mocks.runner.takeProposals.mockReturnValue([
       {

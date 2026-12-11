@@ -14,6 +14,8 @@ const mocks = vi.hoisted(() => ({
       url: "http://127.0.0.1:9000",
     },
   ],
+  oauthConnected: false,
+  runOAuth: vi.fn(() => Promise.resolve()),
 }));
 
 vi.mock("react-redux", () => ({
@@ -32,6 +34,11 @@ vi.mock("../../../Redux/reducers/interfaceSettingsSlice", () => ({
   selectCollapsedTopics: () => [],
   toggleTopic: (id) => ({ type: "toggleTopic", id }),
 }));
+vi.mock("../../../agent/mcpOAuth", () => ({
+  isMcpOAuthConnected: () => mocks.oauthConnected,
+  runMcpOAuth: (...args) => mocks.runOAuth(...args),
+  clearMcpOAuth: vi.fn(),
+}));
 vi.mock("../../../agent/mcp", async (importOriginal) => {
   const actual = await importOriginal();
   return {
@@ -45,6 +52,15 @@ beforeEach(() => {
   mocks.dispatch.mockReset();
   mocks.testMcp.mockReset();
   mocks.testMcp.mockResolvedValue({ name: "Test server", toolCount: 2 });
+  mocks.servers = [
+    {
+      id: "server-1",
+      name: "Test server",
+      url: "http://127.0.0.1:9000",
+    },
+  ];
+  mocks.oauthConnected = false;
+  mocks.runOAuth.mockReset();
 });
 
 describe("McpServerList", () => {
@@ -122,6 +138,24 @@ describe("McpServerList", () => {
     expect(mocks.openModal).toHaveBeenCalledWith("mcpServerEdit", {
       server: mocks.servers[0],
     });
+  });
+
+  it("offers a sign-in for an OAuth server without tokens", () => {
+    mocks.servers = [
+      {
+        id: "oauth-1",
+        name: "Notion",
+        url: "https://mcp.notion.com/mcp",
+        authMode: "oauth",
+      },
+    ];
+    render(<McpServerList />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Notion: Sign in" }));
+    expect(mocks.runOAuth).toHaveBeenCalledWith(
+      expect.objectContaining({ id: "oauth-1", authMode: "oauth" }),
+      expect.any(Object),
+    );
   });
 
   it("removes the server from the options menu", () => {

@@ -272,9 +272,10 @@ export default {
     sessions_tab: "Sitzungen",
     agents_tab: "Agenten",
     sessions_empty: "Noch keine Chats in diesem Arbeitsbereich.",
-    collapse_changes: "Was ist neu einklappen",
-    expand_changes: "Was ist neu ausklappen",
-    resize_changes: "Breite von Was ist neu ändern",
+    collapse_changes: "Rechtes Seitenpanel einklappen",
+    expand_changes: "Rechtes Seitenpanel ausklappen",
+    open_right_panel: "Rechtes Seitenpanel öffnen",
+    resize_changes: "Breite des rechten Seitenpanels ändern",
     check_now: "Jetzt prüfen",
     changes_empty: "Noch keine Prüfung. Klicken Sie auf „Jetzt prüfen“, um Chats, Agenten, MCP-Server und neue Agentendateien zu prüfen.",
     banner_description: "Metachat kann Ihnen auf zwei Arten helfen:",
@@ -699,6 +700,13 @@ export default {
       step2:
         "Passen Sie Erinnerungsmodus, Temperatur, top_p, Denkaufwand oder den System-Prompt für diesen Chat an.",
     },
+    data_classification: {
+      title: "Die Daten dieses Chats einordnen",
+      step1:
+        "Nutzen Sie die Steuerung oben im Chat: Vertrauliche Daten halten externes Modell, Websuche und MCP ausgeschaltet, Öffentliche Daten erlauben sie.",
+      step2:
+        "Ist im vertraulichen Chat das gelbe Dreieck aktiv, klicken Sie neben der Steuerung auf Sichere Einstellungen. Senden bleibt gesperrt, bis der Chat wieder sicher ist.",
+    },
     voice_input: {
       title: "Eine Sprachnachricht aufnehmen",
       step1:
@@ -771,7 +779,7 @@ export default {
       step3:
         "Klicken Sie auf eine Sammlung, um ihre Seite zu öffnen: Dateien hochladen, Tags pro Datei bearbeiten, die Indexierung starten, den Inhalt durchsuchen und die Sammlung teilen. Die Tag-Chips über der Dateiliste filtern sie; klicken Sie einen oder mehrere Tags, um nur die Dateien mit allen diesen Tags zu sehen, und derselbe Filter schränkt eine Suche im Reiter Suchen ein. Der Arcana-Chat daneben kann die Sammlung untersuchen, Fragen aus ihren Dateien beantworten und — nach Ihrer Bestätigung — hochladen, schreiben, löschen, indexieren und Tags setzen. Dieser Chat wird nicht in Ihrer Chatliste gespeichert.",
       step4:
-        "Neben der Download-Schaltfläche einer Datei öffnet Markdown bearbeiten den indexierten Text im rechten Panel. Beim Speichern bleibt die hochgeladene Datei erhalten — ein PDF oder Word-Dokument wird nicht ersetzt — und die Indexeinträge werden neu aufgebaut, sodass die Suche den neuen statt des alten Textes liefert.",
+        "Klicken Sie auf eine Datei, um sie im rechten Vorschau-Panel zu öffnen: Ein PDF oder Bild behält seine Originalbytes, eine Textdatei wird als Text angezeigt. Neben der Download-Schaltfläche öffnet Markdown bearbeiten den indexierten Text in diesem Panel. Beim Speichern bleibt die hochgeladene Datei erhalten — ein PDF oder Word-Dokument wird nicht ersetzt — und die Indexeinträge werden neu aufgebaut, sodass die Suche den neuen statt des alten Textes liefert.",
     },
     arcana_share: {
       title: "Eine Arcana teilen",
@@ -792,6 +800,12 @@ export default {
     mcp_server: {
       title: "Einen MCP-Server verbinden",
       step1: "Fügen Sie einen MCP-Server im Bereich MCP-Server der Seitenleiste hinzu (aktivieren Sie zuerst den erweiterten Modus unter Einstellungen → Erweitert, wenn er ausgeblendet ist).",
+      catalog:
+        "Der öffentliche Katalog listet externe Server für Forschung, Lehre und Entwicklung mit einer kurzen Beschreibung und dem nötigen Konto beziehungsweise Key. Server ohne Konto werden mit einem Klick hinzugefügt; bei Servern mit Key den Eintrag wählen, den Key einfügen und speichern. OAuth-Server öffnen ihre Anmeldeseite in einem Pop-up. Diese Server werden von Dritten betrieben – fügen Sie nur solche hinzu, denen Sie vertrauen.",
+      oauth:
+        "Bei einem Server mit OAuth schalten Sie hier die OAuth-Anmeldung ein, statt einen Authorization-Header einzufügen. Speichern legt den Server an und öffnet die Login-Seite des Servers in einem Pop-up; die Tokens bleiben unverschlüsselt in diesem Browser und lassen sich über „Abmelden“ entfernen.",
+      manual_tab:
+        "Der Reiter „Manueller Server“ ist für eine eigene Server-URL und die lokale Suche. Der öffentliche Reiter bleibt die Standardansicht.",
       scan: "Oder lassen Sie die App nach lokalen Servern suchen: „Suchen“ prüft auf diesem Rechner alle Ports über 5000 auf einen /mcp-Endpunkt und fügt die Funde hinzu.",
       step2: "Geben Sie die Server-URL ein und testen Sie die Verbindung.",
       details:
@@ -804,7 +818,7 @@ export default {
       title: "GWDG Tools verwenden",
       step1: "Öffnen Sie GWDG Tools im Eingabefeld.",
       step2:
-        "Jedes Werkzeug ist eine eigene Zeile mit eigenem Schalter. Wählen Sie das passende; Installationen mit einem Hauptschalter zeigen ihn über der Liste.",
+        "Jedes Werkzeug ist eine eigene Zeile mit eigenem Schalter. Wählen Sie das passende; der Browser-Agent zeigt seinen Agentenmodus-Schalter über der Liste, eine Installation ohne ihn zeigt dort einen Hauptschalter.",
     },
     search_chats: {
       title: "Chats durchsuchen",
@@ -893,6 +907,13 @@ export default {
       step3:
         "Klicken Sie auf eine Persona, um einen neuen Chat mit Titel, Modell und Systemprompt zu starten.",
     },
+    courses_sidebar: {
+      title: "Deine Kurse in der Seitenleiste",
+      step1:
+        "Der Bereich „Kurse“ listet deine abonnierten Kurse. Klicke auf einen Kurs, um seine Seite mit den Ansichten „Lernen“ und „Prüfen“ zu öffnen.",
+      step2:
+        "Klicke neben dem Bereichstitel auf +, um einen weiteren Kurs aus der Persona-Bibliothek zu abonnieren. Das Zeilenmenü öffnet den Kurs ebenfalls und beendet das Abo.",
+    },
     course_view: {
       title: "Einen Kurs öffnen",
       step1:
@@ -956,11 +977,11 @@ export default {
         "Wählen Sie den Tab Chat, um Standardmodell, Sendetaste, Zusammenfassungen, Zeitstempel und Dokumentkonvertierung zu ändern; die Darstellung liegt im Tab Erweitert.",
     },
     advanced_mode: {
-      title: "Agenten und MCP-Server in der Seitenleiste zeigen",
+      title: "Agenten, MCP-Server und Arcanas in der Seitenleiste zeigen",
       step1: "Öffnen Sie Ihre Benutzereinstellungen.",
       step2: "Wählen Sie den Tab Erweitert.",
       step3:
-        "Schalten Sie den erweiterten Modus ein, um die Bereiche Agenten und MCP-Server in der Seitenleiste zu zeigen. Ausgeblendet enthält die Seitenleiste nur Chats, Themen und Workspaces.",
+        "Schalten Sie den erweiterten Modus ein, um die Bereiche Agenten, MCP-Server und Arcanas in der Seitenleiste zu zeigen. Ausgeblendet enthält die Seitenleiste nur Chats und Themen.",
     },
     e2ee: {
       title: "Ein Modell Ende-zu-Ende verschlüsseln",
@@ -1060,14 +1081,14 @@ export default {
     brand_consent: {
       title: "Einwilligungen prüfen",
       step1: "Öffnen Sie Ihre Benutzereinstellungen.",
-      step2: "Wählen Sie den Reiter Profil und dort den Bereich Einwilligungen.",
+      step2: "Wählen Sie den Reiter Datenschutz und dort den Bereich Einwilligungen.",
       step3:
         "Ändern Sie hier die freiwilligen Einwilligungen; die Links zu Nutzungsbedingungen und Datenschutz stehen unter den Schaltern.",
     },
     feedback: {
       title: "Feedback senden",
       step1:
-        "Bewerten Sie eine Antwort mit den Feedback-Schaltflächen unter einer Assistenten-Nachricht. Ein geänderter Chat wird bei aktivierten Chatverläufen zusätzlich zur Auswertung an den Feedback-Dienst gesendet; verlangt der Betrieb eine Einwilligung zur Chat-Auswertung, erteilen Sie sie zuerst unter Profil → Einwilligungen.",
+        "Bewerten Sie eine Antwort mit den Feedback-Schaltflächen unter einer Assistenten-Nachricht. Ein geänderter Chat wird bei aktivierten Chatverläufen zusätzlich zur Auswertung an den Feedback-Dienst gesendet; verlangt der Betrieb eine Einwilligung zur Chat-Auswertung, erteilen Sie sie zuerst unter Datenschutz → Einwilligungen.",
       step2:
         "Unter Profil → Feedback können Sie Antwort-Bewertungen und Chatverläufe ein- oder ausschalten. Chatverläufe werden als nur die neuen Nachrichten gesendet, die der Feedback-Dienst an den bereits gespeicherten Chat anhängt; ausgeschaltet übertragen Bewertungen keinen Chattext, nur den Daumenwert und Ihren Kommentar.",
       step3:
@@ -1301,6 +1322,11 @@ export default {
     },
     tools_enabled: "Werkzeuge sind aktiviert",
     tools_disabled: "Werkzeuge sind deaktiviert",
+    label_agentic_mode: "Agentenmodus",
+    agentic_mode_on: "Agentenmodus ist an",
+    agentic_mode_off: "Agentenmodus ist aus",
+    agentic_mode_hint:
+      "Führt den Pi-Agenten aus. Ist er aus, laufen dieselben Werkzeuge über den normalen Chat.",
     web_search_enabled: "Websuche ist erlaubt",
     web_search_disabled: "Websuche ist deaktiviert",
     close_panel: "Einstellungen schließen",
@@ -1431,6 +1457,29 @@ export default {
     codemode_running: "Code wird ausgeführt…",
     codemode_output: "Code-Ausgabe",
     close_chat: "Chat schließen",
+    data_classification: {
+      title: "Datenklassifizierung",
+      confidential: "Vertrauliche Daten",
+      public: "Öffentliche Daten",
+      confidential_hint:
+        "Alle Optionen, die Daten an externe Dienste senden könnten, sind deaktiviert.",
+      public_hint: "Externes Modell und externe Werkzeuge sind erlaubt.",
+      fix: "Sichere Einstellungen",
+      fix_hint:
+        "Externes Modell, Websuche und MCP ausschalten, damit dieser Chat gesendet werden kann.",
+      model_locked:
+        "Vertrauliche Daten: Es werden nur nicht-externe Modelle angeboten.",
+      confidential_switch_warning:
+        "Das lässt sich für diesen Chat nicht rückgängig machen.",
+      public_locked:
+        "Ein vertraulicher Chat bleibt vertraulich, damit frühere Nachrichten nicht erneut außerhalb der Grenze gesendet werden.",
+      locked: "Dieses Deployment legt die Datenklassifizierung fest.",
+      send_blocked:
+        "Vertrauliche Daten: Schalten Sie die externen Optionen aus, bevor Sie senden.",
+      send_blocked_short: "Mit vertraulichen Daten nicht erlaubt",
+      no_safe_model:
+        "In diesem Deployment ist kein nicht-externes Modell verfügbar.",
+    },
     speech_mode_title: "Sprachgespräch",
     speech_mode_button: "Sprachgespräch starten",
     speech_mode_close: "Sprachgespräch beenden",
@@ -1560,6 +1609,12 @@ export default {
         title: "Chat-Einstellungen",
         description:
           "Legen Sie Standards für alle Unterhaltungen auf diesem Gerät fest.",
+      },
+      privacy: {
+        label: "Datenschutz",
+        title: "Datenschutz",
+        description:
+          "Steuern Sie die Datenschutz-Optionen Ihrer Chats und prüfen Sie die freiwilligen Einwilligungen dieses Dienstes.",
       },
       memories: {
         label: "Erinnerungen",
@@ -1756,7 +1811,7 @@ export default {
         advanced: {
           label: "Erweiterter Modus",
           description:
-            "Zeigt Agenten und MCP-Server in der Seitenleiste. Ausgeschaltet zeigt die Seitenleiste nur Chats und Arbeitsbereiche.",
+            "Zeigt Agenten, MCP-Server und Arcanas in der Seitenleiste. Ausgeschaltet zeigt die Seitenleiste nur Chats und Themen.",
         },
       },
       mcp_tools: {
@@ -1789,16 +1844,21 @@ export default {
             "Zeigt Datum und Uhrzeit unter jeder Nachricht an, zu der sie gesendet wurde.",
         },
       },
+      data_classification: {
+        label: "Datenklassifizierungs-Schalter anzeigen",
+        description:
+          "Zeigt den Schalter für vertrauliche/öffentliche Daten oben in jedem Chat. Deployment oder Brand entscheiden, ob der Schalter existiert und ob er umgestellt werden kann. Ein bereits vertraulicher Chat behält den Schalter immer sichtbar.",
+      },
       feedback: {
         label: "Feedback an den Betrieb senden",
         description:
-          "Zeigt unter jeder Antwort Daumen hoch/runter. Wenn Sie dies ausschalten, verschwinden die Bewertungsschaltflächen und es werden auch keine Chatverläufe mehr gesendet.",
+          "Zeigt unter jeder Antwort Daumen hoch/runter. Wenn Sie dies ausschalten, verschwinden die Bewertungsschaltflächen und es werden auch keine Chatverläufe mehr gesendet. Vertrauliche Chats senden niemals Feedback.",
         transcript: {
           label: "Chatverläufe senden",
           description:
             "Sendet den Chat bei jeder Änderung zur Auswertung, und zwar nur die neuen Nachrichten, die der Feedback-Dienst an den gespeicherten Chat anhängt. Ausgeschaltet übertragen Bewertungen keinen Chattext, nur den Daumenwert und Ihren Kommentar.",
           consent_required:
-            "Chatverläufe setzen die Einwilligung „Inhalte von Chats und Dokumenten“ voraus. Erteilen Sie sie zuerst unter Profil → Einwilligungen.",
+            "Chatverläufe setzen die Einwilligung „Inhalte von Chats und Dokumenten“ voraus. Erteilen Sie sie zuerst unter Datenschutz → Einwilligungen.",
         },
       },
       submission: {
@@ -2268,7 +2328,7 @@ export default {
       load_error: "Der Lernfortschritt konnte nicht geladen werden.",
       retry: "Niveaus neu laden",
       consent_required:
-        "Für Skill-Niveaus ist die Einwilligung „Inhalte von Chats und Dokumenten“ nötig. Sie lässt sich unter Profil → Einwilligungen erteilen; der Kurs funktioniert auch ohne.",
+        "Für Skill-Niveaus ist die Einwilligung „Inhalte von Chats und Dokumenten“ nötig. Sie lässt sich unter Datenschutz → Einwilligungen erteilen; der Kurs funktioniert auch ohne.",
     },
     material: {
       title: "Kursmaterial",
@@ -2299,6 +2359,34 @@ export default {
       loading: "Prüfansicht wird geladen…",
       load_error: "Die Prüfansicht konnte nicht geladen werden.",
     },
+  },
+  courses: {
+    section_title: "Kurse",
+    tooltip:
+      "Deine abonnierten Kurse. Öffne einen Kurs, um mit seinen Skills, dem Quiz und den Lernseiten zu lernen. Mit + abonnierst du einen weiteren Kurs.",
+    add: "Kurs abonnieren",
+    add_empty: "Ersten Kurs abonnieren",
+    loading: "Kurse werden geladen…",
+    load_error: "Kurse konnten nicht geladen werden: {{error}}",
+    retry: "Erneut versuchen",
+    options: "Kursoptionen",
+    open: "Kurs öffnen",
+    collapse: "Kurs einklappen",
+    expand: "Kurs ausklappen",
+    unsubscribe: "Abo beenden",
+    unsubscribe_warning:
+      "Beim Beenden des Abos von „{{title}}“ werden alle Kurs-Chats dieses Kurses gelöscht. Das kann nicht rückgängig gemacht werden.",
+    unsubscribe_confirm: "Abo beenden und Chats löschen",
+    subscribe_title: "Kurs abonnieren",
+    subscribe_hint:
+      "Wähle einen Kurs aus der Persona-Bibliothek. Er erscheint in der Seitenleiste und öffnet sich auf seiner eigenen Kursseite.",
+    search_placeholder: "Kurse durchsuchen",
+    subscribe: "Abonnieren",
+    subscribed: "Abonniert",
+    no_results: "Kein Kurs passt zu deiner Suche.",
+    none_available: "Zurzeit sind keine Kurse verfügbar.",
+    subscribed_to: "Kurs „{{title}}“ abonniert.",
+    unsubscribed_from: "Abo für „{{title}}“ beendet.",
   },
   // Memory Modal
   memory: {
@@ -2605,6 +2693,8 @@ export default {
     edit_tags: "Tags bearbeiten",
     download: "Herunterladen",
     download_markdown: "Indexiertes Markdown herunterladen",
+    preview_file: "{{name}} in der Vorschau öffnen",
+    preview_failed: "„{{name}}“ konnte nicht geöffnet werden: {{reason}}",
     edit_markdown: "Markdown bearbeiten",
     markdown_close: "Editor schließen",
     markdown_editor_label: "Markdown von {{name}}",
@@ -2718,6 +2808,10 @@ export default {
   },
   mcp: {
     section_title: "MCP-Server",
+    tab_public: "Öffentliche Server",
+    tab_manual: "Manueller Server",
+    catalog_remove: "Löschen",
+    catalog_removed_toast: "{{name}} wurde aus den MCP-Servern entfernt.",
     add: "MCP-Server hinzufügen",
     add_empty: "MCP-Server hinzufügen",
     edit_title: "MCP-Server bearbeiten",
@@ -2756,6 +2850,89 @@ export default {
     details_retry: "Erneut versuchen",
     details_none: "Nicht angegeben",
     none_configured: "Fügen Sie zuerst einen Server im Bereich MCP-Server hinzu.",
+    catalog_title: "Öffentliche MCP-Server",
+    catalog_warning:
+      "Diese Server werden von Dritten betrieben, nicht von der GWDG. Das Modell entscheidet, wann es sie aufruft; Teile Ihrer Anfrage und die Werkzeug-Argumente verlassen die GWDG. Behandeln Sie die Antworten als nicht vertrauenswürdig. Fügen Sie nur Server hinzu, denen Sie vertrauen, und senden Sie keine vertraulichen Daten. Keys und OAuth-Tokens werden unverschlüsselt in diesem Browser gespeichert.",
+    catalog_loading: "Öffentlicher Katalog wird geladen…",
+    catalog_error: "Der öffentliche Katalog konnte nicht geladen werden.",
+    catalog_retry: "Erneut versuchen",
+    catalog_search: "Server durchsuchen",
+    catalog_reload: "Katalog neu laden",
+    catalog_partial:
+      "Ein Teil des Katalogs konnte nicht geladen werden; die Einträge unten sind vollständig.",
+    catalog_empty: "Kein Server passt zu diesem Filter.",
+    catalog_no_servers:
+      "Der öffentliche Katalog ist nicht verfügbar oder leer. Prüfen Sie die Verbindung und versuchen Sie es erneut.",
+    catalog_source: "gwdg/chat-ai-personas",
+    catalog_source_hint:
+      "Kennen Sie einen guten öffentlichen Server? Tragen Sie ihn in die Liste ein:",
+    catalog_filter_all: "Alle",
+    catalog_filter_research: "Forschung",
+    catalog_filter_teaching: "Lehre",
+    catalog_filter_development: "Entwicklung",
+    catalog_show: "Anzeigen",
+    catalog_auth_filter_all: "Alle Anmeldearten",
+    catalog_auth_filter_none: "Sofort nutzbar",
+    catalog_auth_filter_api_key: "API-Key nötig",
+    catalog_auth_filter_token: "Token nötig",
+    catalog_auth_filter_oauth: "OAuth-Anmeldung",
+    catalog_auth_none: "Ohne Konto",
+    catalog_auth_none_hint: "sofort nutzbar",
+    catalog_auth_api_key: "API-Key",
+    catalog_auth_api_key_hint: "Key erforderlich",
+    catalog_auth_token: "Persönlicher Token",
+    catalog_auth_token_hint: "Token erforderlich",
+    catalog_auth_oauth: "OAuth",
+    catalog_added: "Hinzugefügt",
+    catalog_add: "Hinzufügen",
+    catalog_add_hint: "Diesen Server zur globalen Liste hinzufügen",
+    catalog_use: "Eintragen",
+    catalog_use_hint: "Formular ausfüllen, Key einfügen und speichern",
+    catalog_external: "Externer Server",
+    catalog_external_hint: "Von Dritten betrieben; Daten verlassen die GWDG.",
+    catalog_website: "Website",
+    catalog_get_key: "Key erstellen",
+    catalog_verified: "erreichbar {{date}}",
+    catalog_added_toast: "{{name}} wurde zu den MCP-Servern hinzugefügt.",
+    catalog_auth_oauth_hint: "Anmeldung in einem Pop-up",
+    catalog_oauth_providers: "Anmeldung über: {{providers}}",
+    catalog_signed_in: "Angemeldet",
+    catalog_sign_in: "Anmelden",
+    catalog_add_oauth: "Hinzufügen & anmelden",
+    catalog_oauth_action_hint: "Öffnet die Anmeldeseite des Servers in einem Pop-up",
+    catalog_key_hint: "Key für {{name}} einfügen und speichern.",
+    oauth_toggle: "OAuth-Anmeldung",
+    oauth_toggle_hint:
+      "Anmeldung über die Login-Seite des Servers statt über einen Authorization-Header. Die Tokens werden unverschlüsselt in diesem Browser gespeichert.",
+    oauth_state_connected: "Angemeldet",
+    oauth_state_signed_out: "Nicht angemeldet",
+    oauth_state_hint:
+      "Speichern legt den Server an und öffnet das Anmelde-Pop-up. Eine abgebrochene Anmeldung lässt den Server in der Liste, damit Sie es erneut versuchen können.",
+    oauth_sign_in: "Anmelden",
+    oauth_sign_out: "Abmelden",
+    oauth_signed_out: "Vom MCP-Server abgemeldet.",
+    oauth_sign_in_first: "Melden Sie sich zuerst bei diesem MCP-Server an.",
+    oauth_pending: "Warte auf den Abschluss der Anmeldung…",
+    oauth_check_provider: "Anbieter prüfen",
+    oauth_provider_label: "OAuth-Anbieter: {{provider}}",
+    oauth_provider_scopes: "Scopes: {{scopes}}",
+    oauth_provider_no_registration:
+      "Dieser Anbieter unterstützt keine Selbstregistrierung. Verwenden Sie stattdessen einen API-Key oder Token.",
+    oauth_provider_not_found: "Für diese URL wurde kein OAuth-Anbieter gefunden.",
+    oauth_provider_failed: "Der OAuth-Anbieter konnte nicht gelesen werden: {{error}}",
+    oauth_connected: "Bei {{name}} angemeldet.",
+    oauth_failed: "Die Anmeldung ist fehlgeschlagen.",
+    oauth_failed_reason: "Die Anmeldung ist fehlgeschlagen: {{error}}",
+    oauth_missing_code:
+      "Die Antwort der Anmeldung enthielt keinen Autorisierungscode.",
+    oauth_missing_verifier:
+      "Die Anmeldeanfrage ist in diesem Tab nicht mehr vorhanden. Starten Sie die Anmeldung erneut.",
+    oauth_popup_blocked:
+      "Das Anmelde-Pop-up wurde blockiert. Erlauben Sie Pop-ups für diese Seite und versuchen Sie es erneut.",
+    oauth_popup_title: "MCP-Anmeldung",
+    oauth_popup_loading: "Die Anmeldeseite des Servers wird geöffnet…",
+    oauth_cancelled: "Das Anmeldefenster wurde geschlossen.",
+    oauth_timeout: "Die Anmeldung ist abgelaufen. Versuchen Sie es erneut.",
     scan_title: "Nach lokalen MCP-Servern suchen",
     scan_hint:
       "Prüft auf diesem Gerät alle Ports über 5000 auf einen /mcp-Endpunkt und fügt jeden gefundenen Server hinzu. Funktioniert nur, wenn diese App im Browser auf demselben Rechner geöffnet ist.",
@@ -3064,6 +3241,8 @@ export default {
     uploading_name: "Lädt hoch: {{name}}…",
     uploading_progress: "Lädt hoch: {{name}} · {{percent}} %",
     drop_files_hint: "Dateien hier ablegen, um sie hochzuladen.",
+    trash: "Papierkorb",
+    trash_hint: "Dateien oder Ordner hierher ziehen, um sie zu löschen.",
     create_in: "In {{path}} erstellen",
     folder_name_placeholder: "Ordnername",
     file_name_placeholder: "Dateiname",

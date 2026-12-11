@@ -47,6 +47,7 @@ import {
 import { useFeedbackTranscriptConsent } from "../../../hooks/useFeedbackTranscriptConsent";
 import { useToast } from "../../../hooks/useToast";
 import { stripThinking } from "../../../utils/thinking";
+import { isDataClassificationConfidential } from "../../../config/dataClassification";
 import { useBrand } from "../../../config/BrandProvider";
 import { localizeBrandValue, withBase } from "../../../config/brands";
 import { useTranslation } from "react-i18next";
@@ -164,13 +165,18 @@ export default React.memo(({ localState, setLocalState, message_index, modelsDat
   const { forkConversation } = useForkConversation(localState);
   const { confirmAction } = useModal();
   const feedbackEnabled = useSelector(selectFeedbackEnabled);
-  const feedbackModule = feedbackEnabled && isChatFeedbackEnabled();
+  // saia-feedback receives the answer (and optionally the transcript) outside
+  // the chat, so a confidential chat never offers it.
+  const confidential = isDataClassificationConfidential(localState);
+  const feedbackModule =
+    feedbackEnabled && isChatFeedbackEnabled() && !confidential;
   // A rating always carries the thumbs value (and a comment, when written). The
   // surrounding chat only travels with it while transcripts are switched on and
   // the brand's chat-content consent, if it has one, has been granted.
   const sendTranscripts = useSelector(selectFeedbackSendTranscripts);
   const transcriptConsent = useFeedbackTranscriptConsent();
-  const shareTranscript = sendTranscripts && transcriptConsent;
+  const shareTranscript =
+    sendTranscripts && transcriptConsent && !confidential;
   const { notifyError } = useToast();
   const { i18n, t } = useTranslation();
   const { brand } = useBrand();
@@ -207,6 +213,7 @@ export default React.memo(({ localState, setLocalState, message_index, modelsDat
     expectedStr,
     { submitComment = false } = {},
   ) => {
+    if (confidential) return;
     const target = localState.messages[message_index];
     if (!target) return;
     const rated = ratingInt === 1 || ratingInt === -1;

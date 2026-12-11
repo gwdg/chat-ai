@@ -184,6 +184,11 @@ const applyGlobalMcpAction = (servers, action) => {
   if (action.url) entry.url = action.url;
   if (action.authorization !== undefined) {
     withAuthorization(entry, action.authorization);
+    delete entry.authMode;
+  }
+  if (action.authMode === "oauth") {
+    entry.authMode = "oauth";
+    delete entry.headers;
   }
   if (index >= 0) next[index] = entry;
   else next.push(entry);
@@ -255,6 +260,9 @@ const buildCreateChatPayload = (
       throw new Error("Memory group not found");
     }
     settings.memory_group_override = overrides.memory_group_override;
+  }
+  if (overrides.agentic_mode !== undefined) {
+    settings.agentic_mode = overrides.agentic_mode;
   }
   if (
     overrides.enable_tools !== undefined &&
@@ -420,6 +428,7 @@ export default function MetaActionCard({
     top_p: "meta_chat.setting_top_p",
     reasoning_effort: "settings.reasoning_effort.title",
     memory_mode_override: "settings.memory_mode.label",
+    agentic_mode: "settings.label_agentic_mode",
     enable_tools: "settings.tools_title",
     enable_web_search: "settings.label_web_search",
     web_search: "settings.label_web_search",
@@ -435,6 +444,7 @@ export default function MetaActionCard({
     arcana_tools: "settings.label_arcana_tools",
     arcana_share: "arcanas.share_link_title",
     arcana_shares: "settings.arcana_in_use",
+    data_classification: "conversation.data_classification.title",
   };
 
   const formatSettingValue = (key, value) => {
@@ -491,6 +501,13 @@ export default function MetaActionCard({
   };
 
   const formatConversationSettingValue = (key, value) => {
+    if (key === "data_classification") {
+      return t(
+        value === "public"
+          ? "conversation.data_classification.public"
+          : "conversation.data_classification.confidential",
+      );
+    }
     if (key === "model") {
       const modelId = typeof value === "string" ? value : value?.id;
       const model = modelsData.find((item) => item.id === modelId);
@@ -1374,6 +1391,15 @@ export default function MetaActionCard({
     const next = { ...(settings || {}) };
     let tools;
     for (const [key, value] of Object.entries(values)) {
+      // Confidential is permanent: never write "public" over a stored
+      // "confidential", not even through a revert of an older change.
+      if (
+        key === "data_classification" &&
+        value === "public" &&
+        next.data_classification === "confidential"
+      ) {
+        continue;
+      }
       if (CONVERSATION_TOOL_SETTING_KEYS.has(key)) {
         tools ??= { ...(next.tools || {}) };
         if (value === undefined) delete tools[key];

@@ -16,6 +16,9 @@
     "dark": {}
   },
   "services": true,
+  "ui": {
+    "data_classification": true
+  },
   "links": {
     "imprint": "https://gwdg.de/imprint/",
     "privacy": {

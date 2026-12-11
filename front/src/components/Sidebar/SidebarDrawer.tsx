@@ -10,16 +10,16 @@ export default function SidebarDrawer({ children }: { children: ReactNode }) {
       {/* Backdrop */}
       {showSidebar && (
         <div
-          className="fixed inset-0 z-30 backdrop-blur-sm bg-black/5 dark:bg-gray/30 transition-opacity"
+          className="fixed inset-x-0 bottom-0 top-14 z-30 backdrop-blur-sm bg-black/5 dark:bg-gray/30 transition-opacity"
           onClick={() => dispatch(toggleSidebar())} // clicking backdrop closes drawer
         />
       )}
 
-      {/* Drawer */}
-      {/* height is: screenheight-header_size which is h-14 */}
+      {/* Drawer: the 56 px header row stays visible, so its hamburger keeps
+          toggling the drawer and the rest of the bar remains usable. */}
       <div
         id="sidebardrawer"
-        className={`brand-sidebar fixed top-0 left-0 pt-1 z-40 h-dvh md:h-dvh transition-transform duration-200
+        className={`brand-sidebar fixed left-0 top-14 z-40 h-[calc(100dvh-3.5rem)] pt-1 transition-transform duration-200
           ${showSidebar ? "translate-x-0" : "-translate-x-full"} 
  bg-base-100 shadow-lg`}
       >

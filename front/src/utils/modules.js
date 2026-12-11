@@ -1,4 +1,8 @@
-import { moduleValue } from "../config/deployment.js";
+import { isFeatureEnabled, moduleValue } from "../config/deployment.js";
+import {
+  isBrandExternalAllowed,
+  isBrandLocked,
+} from "../config/brandPolicy.js";
 
 // Deployment profiles may override the modules from secrets/front.json; when
 // they do not, the documented defaults apply:
@@ -65,3 +69,25 @@ export const isSpeechEnabled = () =>
 // enable the module, and the user has to switch the server synchronization on.
 export const isSyncEnabled = () =>
   Boolean(moduleValue("sync", env.VITE_MODULE_SYNC === "true"));
+
+/**
+ * Whether the per-user Advanced switch has anything to reveal.
+ *
+ * The switch itself lives in Profile → Advanced and is off by default. It must
+ * be offered whenever at least one of the advanced sidebar sections can
+ * actually appear: Agents (module), MCP servers (feature and brand permission)
+ * or Arcanas (module). Without the Arcanas term a deployment that switched
+ * agents and MCP off but kept Arcanas on would hide the section with no way to
+ * reach the switch — the section would depend on an unrelated module.
+ */
+export const isAdvancedModeUseful = () =>
+  isAgentsEnabled() ||
+  (isFeatureEnabled("mcp_servers") && isBrandExternalAllowed("mcp")) ||
+  isArcanasEnabled();
+
+/**
+ * Whether the GWDG Tools panel exists at all: the tools module and/or agent
+ * mode render it, and a brand can lock the panel away entirely.
+ */
+export const isToolPanelAvailable = () =>
+  !isBrandLocked("tools") && (isToolsEnabled() || isAgentEnabled());

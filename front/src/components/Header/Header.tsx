@@ -1,10 +1,28 @@
+import { useEffect, useState } from "react";
+import { PanelRightClose, PanelRightOpen } from "lucide-react";
+import { useTranslation } from "react-i18next";
+
 import HamburgerMenu from "./HamburgerMenu";
 import BrandHeader from "./BrandHeader";
 import LogoContainer from "./LogoContainer";
 import ModelSelectorWrapper from "./ModelSelectorWrapper";
 import WarningExternalModel from "./WarningExternalModel";
+import { isFeatureEnabled } from "../../config/deployment";
+import {
+  RIGHT_PANEL_STATE_EVENT,
+  toggleRightSidePanel,
+} from "../../utils/rightSidePanel";
 
 function Header({ className, localState, setLocalState, modelsData, userData }) {
+  const { t } = useTranslation();
+  const [rightPanelOpen, setRightPanelOpen] = useState(false);
+
+  useEffect(() => {
+    const onChange = (event) => setRightPanelOpen(Boolean(event.detail?.open));
+    window.addEventListener(RIGHT_PANEL_STATE_EVENT, onChange);
+    return () => window.removeEventListener(RIGHT_PANEL_STATE_EVENT, onChange);
+  }, []);
+
   return (
     <>
       <BrandHeader />
@@ -37,6 +55,30 @@ function Header({ className, localState, setLocalState, modelsData, userData }) 
           <div className="flex items-center gap-3">
             {/* External Model Warning */}
             <WarningExternalModel localState={localState} userData={userData} />
+            {isFeatureEnabled("workspaces") && (
+              <button
+                type="button"
+                onClick={toggleRightSidePanel}
+                title={t(
+                  rightPanelOpen
+                    ? "meta_chat.collapse_changes"
+                    : "meta_chat.open_right_panel",
+                )}
+                aria-label={t(
+                  rightPanelOpen
+                    ? "meta_chat.collapse_changes"
+                    : "meta_chat.open_right_panel",
+                )}
+                data-guide="open-right-side-panel"
+                className="flex h-10 w-10 items-center justify-center rounded-xl border border-base-300 bg-base-100 text-base-content/70 transition-colors hover:border-accent hover:text-accent"
+              >
+                {rightPanelOpen ? (
+                  <PanelRightOpen size={20} />
+                ) : (
+                  <PanelRightClose size={20} />
+                )}
+              </button>
+            )}
           </div>
         </div>
       </nav>

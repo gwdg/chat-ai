@@ -48,5 +48,12 @@
     "isoCertified": false,
     "links": {}
   },
+  "ui": {
+    "data_classification": true
+  },
+  "dataClassification": {
+    "alwaysShow": true,
+    "default": "confidential"
+  },
   "services": false
 }

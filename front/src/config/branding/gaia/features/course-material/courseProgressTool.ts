@@ -4,19 +4,25 @@ import { ensureCourse } from "../../../../../utils/courseCatalog";
 export const COURSE_PROGRESS_TOOL = "get_course_skill_levels";
 
 const DESCRIPTION = [
-  "Show the learner's mastery of this course's skills as a number from 0 to 10, where 10/10 means full mastery.",
+  "Show the learner's mastery of a course's skills as a number from 0 to 10, where 10/10 means full mastery.",
   "Call it when the learner asks how well they know a skill, what to practise next, or which level they have reached.",
-  "Pass skill with a skill key or name to narrow the answer; omit it for the weakest skills and the overall level.",
+  "Pass course with a course id to read another course; omit it for this chat's course.",
+  "Pass skill with a skill key or name to narrow the answer; omit it for the complete list of the course's skills, weakest first.",
   "The service returns the current values; never invent a level when it cannot be read.",
 ].join(" ");
 
 const PARAMETERS = {
   type: "object",
   properties: {
+    course: {
+      type: "string",
+      description:
+        "A course id. Omit to read this chat's own course.",
+    },
     skill: {
       type: "string",
       description:
-        "A skill key or name of this course. Omit for the weakest skills and the overall level.",
+        "A skill key or name of the course. Omit for every skill of the course plus the overall level.",
     },
   },
   additionalProperties: false,
@@ -45,11 +51,13 @@ export function courseProgressTool({ courseId } = {}) {
     ],
     run: async (name, args = {}) => {
       if (name !== COURSE_PROGRESS_TOOL) throw new Error(`Unknown tool: ${name}`);
+      const requestedCourse = String(args?.course || "").trim();
+      const targetCourseId = requestedCourse || id;
       let course;
       try {
-        course = await ensureCourse(id);
+        course = await ensureCourse(targetCourseId);
       } catch {
-        return "The course could not be loaded, so the skill levels are unavailable right now.";
+        return `The course "${targetCourseId}" could not be loaded, so the skill levels are unavailable right now.`;
       }
       const skills = course.skillsDoc?.skills || [];
       const wanted = String(args?.skill || "").trim().toLowerCase();
@@ -80,7 +88,6 @@ export function courseProgressTool({ courseId } = {}) {
         rows = rows.filter((row) => keys.has(row.skill));
       } else {
         rows.sort((a, b) => a.level - b.level || a.attempts - b.attempts);
-        rows = rows.slice(0, 12);
       }
       if (rows.length === 0) {
         return "No skill levels are stored for this course yet. Every skill starts at 0/10.";
@@ -94,10 +101,11 @@ export function courseProgressTool({ courseId } = {}) {
           }`,
       );
       return [
+        `Course: ${course.title || course.id} (${course.id})`,
         `Overall level: ${Number(profile.overall || 0).toFixed(1)}/10`,
         selected.length
           ? "Requested skills:"
-          : "Weakest skills (0/10 is no mastery, 10/10 is full mastery):",
+          : `All ${rows.length} skills, weakest first (0/10 is no mastery, 10/10 is full mastery):`,
         ...lines,
       ].join("\n");
     },
