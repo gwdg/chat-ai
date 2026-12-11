@@ -54,6 +54,8 @@ const OPENCODE_ENABLED = process.env.E2E_OPENCODE === "1";
 const OPENCODE_URL = (process.env.E2E_OPENCODE_URL ?? "http://127.0.0.1:4096").replace(/\/$/, "");
 const START_OPENCODE = OPENCODE_ENABLED && !process.env.E2E_OPENCODE_URL;
 const OPENCODE_SPEC = /agent-(opencode|agentic-tasks)\.spec\.ts/;
+/** Responsiveness budgets; one dedicated desktop project, no device matrix. */
+const PERF_SPEC = /performance\.spec\.ts/;
 
 /**
  * The agentic scenario needs a model whose tool calls are deterministic, so the
@@ -311,7 +313,14 @@ const chrome = { browserName: "chromium", channel: "chrome" } as const;
 const deviceProjects: Project[] = [
   {
     name: "chrome-desktop",
-    testIgnore: [OPENCODE_SPEC, REAL_SPEC, SAIA_FS_SPEC, GATED_SPEC, RAG_SPEC],
+    testIgnore: [
+        OPENCODE_SPEC,
+        REAL_SPEC,
+        SAIA_FS_SPEC,
+        GATED_SPEC,
+        RAG_SPEC,
+        PERF_SPEC,
+      ],
     use: {
       ...devices["Desktop Chrome"],
       ...chrome,
@@ -320,19 +329,40 @@ const deviceProjects: Project[] = [
   },
   {
     name: "chrome-tablet",
-    testIgnore: [OPENCODE_SPEC, REAL_SPEC, SAIA_FS_SPEC, GATED_SPEC, RAG_SPEC],
+    testIgnore: [
+        OPENCODE_SPEC,
+        REAL_SPEC,
+        SAIA_FS_SPEC,
+        GATED_SPEC,
+        RAG_SPEC,
+        PERF_SPEC,
+      ],
     // 1194 x 834: below the app's 1280 px desktop breakpoint, so it keeps the
     // tablet layout (rail sidebar, drawer-free content) while still being wide.
     use: { ...devices["iPad Pro 11 landscape"], ...chrome },
   },
   {
     name: "chrome-phone",
-    testIgnore: [OPENCODE_SPEC, REAL_SPEC, SAIA_FS_SPEC, GATED_SPEC, RAG_SPEC],
+    testIgnore: [
+        OPENCODE_SPEC,
+        REAL_SPEC,
+        SAIA_FS_SPEC,
+        GATED_SPEC,
+        RAG_SPEC,
+        PERF_SPEC,
+      ],
     use: { ...devices["Pixel 7"], ...chrome },
   },
   {
     name: "firefox-desktop",
-    testIgnore: [OPENCODE_SPEC, REAL_SPEC, SAIA_FS_SPEC, GATED_SPEC, RAG_SPEC],
+    testIgnore: [
+        OPENCODE_SPEC,
+        REAL_SPEC,
+        SAIA_FS_SPEC,
+        GATED_SPEC,
+        RAG_SPEC,
+        PERF_SPEC,
+      ],
     // Same desktop class as chrome-desktop: 1280 x 720 squeezes the Meta chat
     // prompt row far enough that the model chip covers the send button.
     use: {
@@ -352,7 +382,7 @@ const realApp = { baseURL: REAL_APP_URL, mockUpstream: false } as const;
 const realDeviceProjects: Project[] = [
   {
     name: "chrome-desktop",
-    testIgnore: [GATED_SPEC, RAG_SPEC],
+    testIgnore: [GATED_SPEC, RAG_SPEC, PERF_SPEC],
     use: {
       ...devices["Desktop Chrome"],
       ...chrome,
@@ -362,17 +392,17 @@ const realDeviceProjects: Project[] = [
   },
   {
     name: "chrome-tablet",
-    testIgnore: [GATED_SPEC, RAG_SPEC],
+    testIgnore: [GATED_SPEC, RAG_SPEC, PERF_SPEC],
     use: { ...devices["iPad Pro 11 landscape"], ...chrome, ...realApp },
   },
   {
     name: "chrome-phone",
-    testIgnore: [GATED_SPEC, RAG_SPEC],
+    testIgnore: [GATED_SPEC, RAG_SPEC, PERF_SPEC],
     use: { ...devices["Pixel 7"], ...chrome, ...realApp },
   },
   {
     name: "firefox-desktop",
-    testIgnore: [GATED_SPEC, RAG_SPEC],
+    testIgnore: [GATED_SPEC, RAG_SPEC, PERF_SPEC],
     use: {
       ...devices["Desktop Firefox"],
       ...realApp,
@@ -446,13 +476,35 @@ if (OPENCODE_ENABLED) {
   });
 }
 
+// One desktop-only performance run. It uses bundled Chromium so the budgets
+// describe the app rather than a locally installed Chrome channel, and runs
+// against the same mocked app as the deterministic matrix.
+if (!REAL_MODEL_ENABLED && !SAIA_FS_ENABLED && !OPENCODE_ENABLED) {
+  projects.push({
+    name: "performance",
+    testMatch: PERF_SPEC,
+    use: {
+      ...devices["Desktop Chrome"],
+      browserName: "chromium",
+      viewport: { width: 1440, height: 900 },
+    },
+  });
+}
+
 // WebKit needs host libraries that a plain `npm i` does not install. Enable it
 // explicitly after `npx playwright install-deps webkit`. It runs the mocked
 // matrix, so the opt-in modes do not add it.
 if (!REAL_MODEL_ENABLED && !OPENCODE_ENABLED && process.env.E2E_WEBKIT === "1") {
   projects.push({
     name: "webkit-desktop",
-    testIgnore: [OPENCODE_SPEC, REAL_SPEC, SAIA_FS_SPEC, GATED_SPEC, RAG_SPEC],
+    testIgnore: [
+        OPENCODE_SPEC,
+        REAL_SPEC,
+        SAIA_FS_SPEC,
+        GATED_SPEC,
+        RAG_SPEC,
+        PERF_SPEC,
+      ],
     use: { ...devices["Desktop Safari"] },
   });
 }
