@@ -188,5 +188,16 @@ export const migrations = {
     console.log("Migrating redux to v11");
     return state;
   },
-  // Future migrations here (e.g., 12: (state) => {...})
+  12: (state) => {
+    // "Show the data classification switch" shipped with `true` as its stored value,
+    // so an existing profile would ignore a deployment that hides it. `null` now
+    // means "follow the deployment"; an explicit switch flip stores a boolean again.
+    state.user_settings = state.user_settings ?? {};
+    if (state.user_settings.show_data_classification === true) {
+      state.user_settings.show_data_classification = null;
+    }
+    console.log("Migrating redux to v12");
+    return state;
+  },
+  // Future migrations here (e.g., 13: (state) => {...})
 };
