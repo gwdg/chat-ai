@@ -16,7 +16,7 @@ declare global {
  * they catch a page that blocks the main thread or a click that takes seconds.
  * Override any budget with the matching PERF_* environment variable.
  */
-const LOAD_BUDGET_MS = Number(process.env.PERF_LOAD_BUDGET_MS ?? 5_000);
+const LOAD_BUDGET_MS = Number(process.env.PERF_LOAD_BUDGET_MS ?? 2_000);
 const INTERACTION_BUDGET_MS = Number(
   process.env.PERF_INTERACTION_BUDGET_MS ?? 1_500,
 );
