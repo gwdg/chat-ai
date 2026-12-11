@@ -1,5 +1,5 @@
 import {
-  arcanaIdEntered,
+  arcanaAddIdEntered,
   attachmentProcessed,
   ensureTool,
   ensureToolsEnabled,
@@ -102,8 +102,8 @@ export const useCases = {
   rag_documents: {
     category: "research",
     prompt:
-      "Use Arcana for RAG: connect an Arcana collection and ask questions that should be answered from the user's own documents.",
-    keywords: ["rag", "arcana", "own documents", "knowledge base"],
+      "Use Arcana for RAG: connect an Arcana collection, ask questions that should be answered from the user's own documents, and narrow a search to the files carrying a tag.",
+    keywords: ["rag", "arcana", "own documents", "knowledge base", "tags", "tag filter"],
     steps: [
       {
         textKey: "use_cases.common.start_new_chat",
@@ -118,15 +118,15 @@ export const useCases = {
       },
       {
         textKey: "use_cases.rag_documents.step2",
-        check: () => isToolActive("arcana"),
-        target: '[data-guide="tool-arcana"]',
-        prepare: () => ensureTool("arcana"),
+        check: () => isToolActive("arcana_tools"),
+        target: '[data-guide="tool-arcana_tools"]',
+        prepare: ensureToolsEnabled,
       },
       {
         textKey: "use_cases.rag_documents.step3",
-        check: arcanaIdEntered,
-        target: '[data-guide="arcana-id"]',
-        prepare: () => ensureTool("arcana"),
+        check: arcanaAddIdEntered,
+        target: '[data-guide="arcana-add-id"]',
+        prepare: () => ensureTool("arcana_tools"),
       },
       {
         textKey: "use_cases.rag_documents.step4",
@@ -135,6 +135,11 @@ export const useCases = {
       },
       {
         textKey: "use_cases.rag_documents.step5",
+        completeOnEvent: "message-complete",
+        target: ".prompt-area",
+      },
+      {
+        textKey: "use_cases.rag_documents.step6",
         completeOnEvent: "message-complete",
         target: ".prompt-area",
       },

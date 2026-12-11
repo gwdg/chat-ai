@@ -40,6 +40,9 @@ const staticGuideValues = new Set(
   [
     ...sourceText.matchAll(/data-guide="([^"]+)"/g),
     ...sourceText.matchAll(/dataGuide="([^"]+)"/g),
+    // The shared approval card renders the accept button, so the target is a
+    // prop of the card (`acceptGuide`) rather than an attribute of its caller.
+    ...sourceText.matchAll(/acceptGuide="([^"]+)"/g),
   ].map((match) => match[1]),
 );
 const hasDynamicTools = sourceText.includes(
@@ -47,6 +50,9 @@ const hasDynamicTools = sourceText.includes(
 );
 const hasDynamicSettingsTabs = sourceText.includes(
   "data-guide={`settings-tab-${tab.id}`}",
+);
+const hasDynamicArcanaTabs = sourceText.includes(
+  "data-guide={`arcana-tab-${id}`}",
 );
 const hasDynamicDataSubtabs = sourceText.includes(
   "data-guide={`data-subtab-${section.id}`}",
@@ -64,6 +70,12 @@ const hasDynamicMessageCitations = sourceText.includes(
   'data-guide={isMessage ? "message-citation" : undefined}',
 );
 const hasDynamicPersonaCourses = sourceText.includes('? "persona-courses"');
+// The course page's tabs are one mapped button; the material tab names its
+// target explicitly so the tour can point at that tab.
+const hasDynamicCourseMaterialTab = sourceText.includes(
+  '? "course-tab-material"',
+);
+const hasDynamicCourseTreeTab = sourceText.includes('? "course-tab-tree"');
 
 function getKey(object, key) {
   return key.split(".").reduce((value, part) => value?.[part], object);
@@ -87,12 +99,15 @@ function checkTarget(target, featureId, label, errors) {
         !staticGuideValues.has(value) &&
         !(value.startsWith("tool-") && hasDynamicTools) &&
         !(value.startsWith("settings-tab-") && hasDynamicSettingsTabs) &&
+        !(value.startsWith("arcana-tab-") && hasDynamicArcanaTabs) &&
         !(value.startsWith("data-subtab-") && hasDynamicDataSubtabs) &&
         !(value.startsWith("profile-subtab-") && hasDynamicProfileSubtabs) &&
         !(value.startsWith("meta-tab-") && hasDynamicMetaTabs) &&
         !(value === "attachment-card" && hasDynamicAttachmentCards) &&
         !(value === "message-citation" && hasDynamicMessageCitations) &&
-        !(value === "persona-courses" && hasDynamicPersonaCourses)
+        !(value === "persona-courses" && hasDynamicPersonaCourses) &&
+        !(value === "course-tab-material" && hasDynamicCourseMaterialTab) &&
+        !(value === "course-tab-tree" && hasDynamicCourseTreeTab)
       ) {
         errors.push(`${featureId}: ${label} targets missing data-guide="${value}"`);
       }

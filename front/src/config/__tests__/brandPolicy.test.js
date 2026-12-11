@@ -6,6 +6,7 @@ import {
   brandDisablesModule,
   brandFixedModel,
   brandInstituteLinks,
+  brandModelPolicy,
   brandRestrictionLines,
   brandRestrictionSummary,
   hasBrandInstitute,
@@ -111,6 +112,46 @@ describe("brand restrictions", () => {
     expect(brandFixedModel(allowlisted)).toBeNull();
   });
 
+  it("accepts several equivalent fixed model ids, in preference order", () => {
+    const ordered = {
+      restrictions: {
+        models: {
+          fixed: ["not-offered", "llama-4", "qwen3-30b-a3b-instruct-2507"],
+        },
+      },
+    };
+    // The whole list is kept for selection; `fixed` stays the first id so
+    // callers that only need one value are unchanged.
+    expect(brandModelPolicy(ordered).candidates).toEqual([
+      "not-offered",
+      "llama-4",
+      "qwen3-30b-a3b-instruct-2507",
+    ]);
+    expect(brandModelPolicy(ordered).fixed).toBe("not-offered");
+    expect(brandFixedModel(ordered)).toBe("not-offered");
+    // Only the ids the server actually offers survive, in the listed order.
+    expect(
+      applyBrandModelPolicy(MODELS, ordered).map((model) => model.id),
+    ).toEqual(["llama-4", "qwen3-30b-a3b-instruct-2507"]);
+    // A single string keeps working.
+    expect(
+      brandModelPolicy({ restrictions: { models: { fixed: "llama-4" } } }),
+    ).toEqual({ fixed: "llama-4", candidates: ["llama-4"], allowed: null });
+  });
+
+  it("resolves the GAIA pin through its bridge alias", () => {
+    // Regression: the local test gateway exposes the model only as
+    // `bridge/deepseek-v4.1-flash-1017`. The un-prefixed pin alone made the
+    // selector fall back to the first (external) model, which removed the
+    // course-material function tools.
+    const bridgeOnly = [{ id: "bridge/deepseek-v4.1-flash-1017", external: false }];
+    expect(
+      applyBrandModelPolicy(bridgeOnly, getBrandProfile("gaia")).map(
+        (model) => model.id,
+      ),
+    ).toEqual(["bridge/deepseek-v4.1-flash-1017"]);
+  });
+
   it("drops external models and keeps the list usable when a pin is missing", () => {
     const noExternal = { restrictions: { external: { external_models: false } } };
     expect(
@@ -119,6 +160,20 @@ describe("brand restrictions", () => {
 
     const missingPin = { restrictions: { models: { fixed: "not-offered" } } };
     expect(applyBrandModelPolicy(MODELS, missingPin)).toBe(MODELS);
+  });
+
+  it("trusts the data field over a stale (External) name", () => {
+    // A bridge model keeps the marker for the engine's demand updater; a deployment that
+    // reports `external: false` for it has decided it is not external.
+    const noExternal = { restrictions: { external: { external_models: false } } };
+    const models = [
+      { id: "bridge/kept", name: "Kept (External)", external: false },
+      { id: "bridge/dropped", name: "Dropped (External)" },
+      { id: "bridge/flagged", name: "Flagged", external: true },
+    ];
+    expect(
+      applyBrandModelPolicy(models, noExternal).map((model) => model.id),
+    ).toEqual(["bridge/kept"]);
   });
 
   it("only narrows modules and features, never enables them", () => {
@@ -209,13 +264,11 @@ describe("brand restrictions", () => {
     expect(brandInstituteLinks(getBrandProfile("chat-ai"))).toEqual([]);
   });
 
-  it("describes the UGOE restrictions in a line", () => {
+  it("leaves UGOE's external options available", () => {
     const brand = getBrandProfile("ugoe");
-    expect(isBrandExternalAllowed("web_search", brand)).toBe(false);
-    expect(isBrandExternalAllowed("external_models", brand)).toBe(false);
+    expect(isBrandExternalAllowed("web_search", brand)).toBe(true);
+    expect(isBrandExternalAllowed("external_models", brand)).toBe(true);
     expect(isBrandExternalAllowed("mcp", brand)).toBe(true);
-    expect(brandRestrictionLines(brand)).toEqual([
-      "external communication off: web_search, external_models",
-    ]);
+    expect(brandRestrictionLines(brand)).toEqual([]);
   });
 });

@@ -1,0 +1,158 @@
+// saia-gaia, the per-user learning-progress service, reached through the
+// engine's `<backend>/mcp/saia-gaia` hop.
+//
+// The service owns the course quiz bank and the caller's 0-10 skill levels.
+// The browser only knows the deployment's backend path; identity and storage
+// stay server-side. Every call fails open: a course must keep working when the
+// service is absent.
+import { agentEndpoint } from "./agentEndpoints";
+import { authHeaders } from "./authHeaders";
+import { readToolResult } from "./saiaRag";
+
+const trimSlashes = (url) => url.replace(/\/+$/, "");
+
+export const saiaGaiaBaseUrl = () =>
+  `${trimSlashes(agentEndpoint())}/mcp/saia-gaia`;
+export const saiaGaiaMcpUrl = () => `${saiaGaiaBaseUrl()}/mcp`;
+export const saiaGaiaHealthUrl = () => `${saiaGaiaBaseUrl()}/health`;
+
+export const SAIA_GAIA_HEALTH_TIMEOUT_MS = 20000;
+
+/** Liveness probe; every failure means "unavailable", never an exception. */
+export async function isSaiaGaiaAvailable({
+  signal,
+  timeoutMs = SAIA_GAIA_HEALTH_TIMEOUT_MS,
+} = {}) {
+  const controller = new AbortController();
+  const abort = () => controller.abort();
+  const timer = setTimeout(abort, timeoutMs);
+  if (signal) {
+    if (signal.aborted) abort();
+    else signal.addEventListener("abort", abort, { once: true });
+  }
+  try {
+    const response = await fetch(saiaGaiaHealthUrl(), {
+      method: "GET",
+      headers: authHeaders(),
+      signal: controller.signal,
+      cache: "no-store",
+    });
+    if (!response.ok) return false;
+    const body = await response.json().catch(() => null);
+    return body?.status === "alive";
+  } catch {
+    return false;
+  } finally {
+    clearTimeout(timer);
+    signal?.removeEventListener?.("abort", abort);
+  }
+}
+
+export async function openSaiaGaiaClient(url = saiaGaiaMcpUrl()) {
+  const [{ Client }, transportModule] = await Promise.all([
+    import("@modelcontextprotocol/sdk/client/index.js"),
+    import("@modelcontextprotocol/sdk/client/streamableHttp.js"),
+  ]);
+  const client = new Client({ name: "chat-ai-gaia", version: "1.0.0" });
+  const transport = new transportModule.StreamableHTTPClientTransport(
+    new URL(url),
+    { requestInit: { headers: authHeaders() } },
+  );
+  await client.connect(transport);
+  return client;
+}
+
+let clientPromise = null;
+
+async function connect() {
+  if (!clientPromise) {
+    clientPromise = openSaiaGaiaClient().catch((error) => {
+      clientPromise = null;
+      throw error;
+    });
+  }
+  return clientPromise;
+}
+
+const parseJson = (value) => {
+  try {
+    return JSON.parse(value);
+  } catch {
+    return null;
+  }
+};
+
+async function callTool(name, args) {
+  const client = await connect();
+  const result = await client.callTool({ name, arguments: args });
+  const { text, isError } = readToolResult(result);
+  if (isError) throw new Error(text || `saia-gaia ${name} failed`);
+  const payload = parseJson(text);
+  if (!payload) throw new Error(`saia-gaia ${name} answered unreadable content`);
+  if (payload.error) throw new Error(String(payload.error));
+  return payload;
+}
+
+const syncedCourses = new Set();
+
+/** Upsert the course's question bank once per page session. */
+export async function syncCourseQuiz(course) {
+  const id = String(course?.id || "").trim();
+  if (!id) return null;
+  if (syncedCourses.has(id)) return { course: id, cached: true };
+  const questions = (course.questions || []).map((question) => ({
+    id: question.id,
+    skills: question.skills || [],
+    type: question.type,
+    tags: question.tags || [],
+    status: question.status || "",
+  }));
+  const skills = (course.skillsDoc?.skills || []).map((skill) => ({
+    key: skill.key,
+    name: skill.name,
+    prerequisites: skill.prerequisites || [],
+  }));
+  const result = await callTool("sync_course_quiz", {
+    course: id,
+    title: course.title || id,
+    questions,
+    ...(skills.length ? { skills } : {}),
+  });
+  syncedCourses.add(id);
+  return result;
+}
+
+export async function getCourseProfile(courseId, skills = []) {
+  return callTool("get_course_profile", {
+    course: String(courseId || "").trim(),
+    ...(skills.length ? { skills } : {}),
+  });
+}
+
+export async function selectQuizQuestion(
+  courseId,
+  { candidates = [], skill = "", exclude = [] } = {},
+) {
+  return callTool("select_quiz_question", {
+    course: String(courseId || "").trim(),
+    ...(skill ? { skill } : {}),
+    ...(candidates.length ? { candidates } : {}),
+    ...(exclude.length ? { exclude } : {}),
+  });
+}
+
+export async function recordQuizFeedback({
+  courseId,
+  questionId,
+  correct,
+  selected = [],
+  clientAttemptId,
+}) {
+  return callTool("record_quiz_feedback", {
+    course: String(courseId || "").trim(),
+    question_id: String(questionId || "").trim(),
+    correct: Boolean(correct),
+    selected: Array.isArray(selected) ? selected : [],
+    client_attempt_id: String(clientAttemptId || "").trim(),
+  });
+}

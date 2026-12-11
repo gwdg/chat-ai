@@ -91,7 +91,7 @@ describe("feature guide availability", () => {
     expect(isFeatureGuideAvailable("image_analysis")).toBe(true);
   });
 
-  it("starts every tool guide in a chat, without the old enable step", () => {
+  it("starts every tool guide in a chat", () => {
     state.tools = true;
     for (const id of [
       "web_search",
@@ -104,7 +104,11 @@ describe("feature guide availability", () => {
     ]) {
       const targets = featureGuides[id].steps.map((step) => step.target);
       expect(targets[0], id).toBe('[data-guide="new-chat"]');
-      expect(targets, id).not.toContain('[data-guide="tools-enable"]');
+      // The Arcana guide opens the master switch before the row; the other
+      // guides rely on the per-tool switch and must not ask for it.
+      if (id !== "arcana") {
+        expect(targets, id).not.toContain('[data-guide="tools-enable"]');
+      }
       expect(targets, id).toContain('[data-guide="tools"]');
     }
   });
@@ -115,13 +119,13 @@ describe("feature guide availability", () => {
     expect(isFeatureGuideAvailable("arcana")).toBe(false);
     expect(isFeatureGuideAvailable("arcana_tools")).toBe(false);
     expect(isFeatureGuideAvailable("web_search")).toBe(true);
-    expect(
-      isFeatureGuideAvailable("arcana_filesystem"),
-    ).toBe(false);
+    // The workspace's document drive is saia-rag now, not the Arcana source, so
+    // the Arcanas module no longer gates it.
+    expect(isFeatureGuideAvailable("workspace_saia_rag")).toBe(true);
 
     state.arcanas = true;
     expect(isFeatureGuideAvailable("arcana")).toBe(true);
-    expect(isFeatureGuideAvailable("arcana_filesystem")).toBe(true);
+    expect(isFeatureGuideAvailable("workspace_saia_rag")).toBe(true);
   });
 
   it("follows the workspace feature and the agents module", () => {

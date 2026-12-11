@@ -35,7 +35,7 @@ describe("brand surfaces", () => {
   });
 
   it("renders the MPG header and nothing for Chat AI", () => {
-    currentBrand.current = getBrandProfile("mpg");
+    currentBrand.current = getBrandProfile("mpg-test");
     const { container } = render(<BrandHeader />);
 
     expect(
@@ -44,7 +44,7 @@ describe("brand surfaces", () => {
     expect(screen.getByText("Instructions and Working Aids")).toBeInTheDocument();
     expect(screen.getByAltText("Max-Planck-Gesellschaft")).toHaveAttribute(
       "src",
-      expect.stringContaining("branding/mpg/logo.svg"),
+      expect.stringContaining("branding/mpg-test/logo.svg"),
     );
     expect(container.firstChild).toHaveStyle({
       color: "#006c66",
@@ -59,7 +59,7 @@ describe("brand surfaces", () => {
 
   it("strips scripts and handlers from the disclaimer", () => {
     currentBrand.current = {
-      ...getBrandProfile("mpg"),
+      ...getBrandProfile("mpg-test"),
       disclaimer:
         '<h2>Heading</h2><script>window.__bad = 1</script><p onclick="bad()">Body <a href="https://example.org" target="_blank">Link</a></p>',
     };
@@ -78,7 +78,7 @@ describe("brand surfaces", () => {
   });
 
   it("shows the brand's help link next to Imprint", () => {
-    currentBrand.current = getBrandProfile("mpg");
+    currentBrand.current = getBrandProfile("mpg-test");
     render(
       <Provider store={store}>
         <MemoryRouter>

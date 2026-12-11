@@ -18,6 +18,7 @@ import { faCalendar, faRectangleList } from '@fortawesome/free-regular-svg-icons
 
 import DemandIndicator from "./DemandIndicator";
 import E2eeLock from "../Others/E2eeLock";
+import { isExternalModel } from "../../utils/modelExternality";
 import { modelSupportsReasoning } from "../../utils/modelCapabilities";
 
 import type { ExtendedModelInfo } from "../../types/models";
@@ -201,7 +202,7 @@ export default function ModelSelectorSimple({ selectedModel, modelsData, onChang
             </div>
             <span className="font-medium truncate min-w-0">{model.name}</span>
             <E2eeLock modelId={model.id} size={12} />
-            <SecureIndicator external={model.external} />
+            <SecureIndicator external={isExternalModel(model)} />
             <Chip text={model.company} />
 
           </div>
@@ -245,7 +246,7 @@ export default function ModelSelectorSimple({ selectedModel, modelsData, onChang
           </div>
           <span className="font-medium">{model.name}</span>
           <E2eeLock modelId={model.id} size={12} />
-          <SecureIndicator external={model.external} />
+          <SecureIndicator external={isExternalModel(model)} />
           <span className="text-xs text-base-content/70">
             <FontAwesomeIcon icon={faCalendar} className="mr-1" />
             {model.releaseDate && model.releaseDate !== "" ? model.releaseDate : "-"}
@@ -290,7 +291,7 @@ export default function ModelSelectorSimple({ selectedModel, modelsData, onChang
 
             <div className="font-semibold tracking-tight">
               <span className="pr-1">
-                <SecureIndicator external={model.external} />
+                <SecureIndicator external={isExternalModel(model)} />
               </span>
               {model.name}
               <E2eeLock modelId={model.id} size={12} className="ml-1" />
@@ -368,7 +369,7 @@ export default function ModelSelectorSimple({ selectedModel, modelsData, onChang
             </div>
             <span className="font-medium truncate min-w-0">{selectedModel?.name}</span>
             <E2eeLock modelId={selectedModel?.id} size={13} />
-            {selectedModel?.external == true && (<Chip text={"External"} colorPreset={"orange"} />)}
+            {isExternalModel(selectedModel) && (<Chip text={"External"} colorPreset={"orange"} />)}
             <Chip text={selectedModel?.company} />
             <span className="text-xs text-base-content/70 hidden sm:inline-block shrink-0">
               <FontAwesomeIcon icon={faCalendar} />

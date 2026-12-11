@@ -45,10 +45,10 @@ describe("WelcomeModal", () => {
   });
 
   it("localizes a brand name that is an object", () => {
-    brandState.brand = getBrandProfile("mpg");
+    brandState.brand = getBrandProfile("mpg-test");
     renderModal();
     const name = localizeBrandValue(
-      getBrandProfile("mpg").name,
+      getBrandProfile("mpg-test").name,
       i18n.language,
     );
     const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");

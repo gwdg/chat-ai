@@ -53,6 +53,25 @@ describe("FilePreviewPanel", () => {
     expect(document.querySelector("pre")).toBeNull();
   });
 
+  it("names the file's type in the header", () => {
+    const { container, unmount } = renderPanel({
+      entry: { name: "notes.md", mime: "text/markdown" },
+      text: "# Notes",
+    });
+
+    expect(container.querySelector('[data-file-type="markdown"]')).toBeTruthy();
+    unmount();
+
+    // A provider that reports no MIME type still gets the type from the name.
+    const second = renderPanel({
+      entry: { name: "report.pdf" },
+      url: "blob:pdf",
+    });
+    expect(
+      second.container.querySelector('[data-file-type="pdf"]'),
+    ).toBeTruthy();
+  });
+
   it("renders an image from the entry's url", () => {
     renderPanel({
       entry: { name: "chart.png", mime: "image/png", size: 12 },
@@ -105,6 +124,64 @@ describe("FilePreviewPanel", () => {
     });
 
     expect(screen.getByText("Unsupported file type")).toBeInTheDocument();
+  });
+
+  it("explains a file that is too large and waits for a download click", () => {
+    const onDownload = vi.fn();
+    const clicked = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+    renderPanel(
+      {
+        entry: { name: "big.pdf", mime: "application/pdf", size: 30 * 1024 * 1024 },
+        tooLarge: true,
+        limitBytes: 25 * 1024 * 1024,
+      },
+      { onDownload },
+    );
+
+    expect(
+      screen.getByText("This file is too large to preview."),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText("Preview is limited to 25 MB. Download the file to open it."),
+    ).toBeInTheDocument();
+    // Opening the preview never downloads anything by itself.
+    expect(clicked).not.toHaveBeenCalled();
+    expect(onDownload).not.toHaveBeenCalled();
+
+    const notice = document.querySelector('[data-guide="preview-download"]');
+    fireEvent.click(notice);
+
+    expect(onDownload).toHaveBeenCalledWith(
+      expect.objectContaining({ name: "big.pdf" }),
+    );
+    clicked.mockRestore();
+  });
+
+  it("opens a cited PDF at the cited page", () => {
+    renderPanel({
+      entry: { name: "paper.pdf", mime: "application/pdf" },
+      url: "blob:paper",
+      page: 7,
+    });
+
+    expect(screen.getByTitle("paper.pdf")).toHaveAttribute(
+      "src",
+      "blob:paper#page=7",
+    );
+    expect(screen.getByText("Opened at page 7")).toBeInTheDocument();
+  });
+
+  it("keeps a fragment the caller set and appends the page", () => {
+    renderPanel({
+      entry: { name: "paper.pdf", mime: "application/pdf" },
+      url: "blob:paper#zoom=page-fit",
+      page: 3,
+    });
+
+    expect(screen.getByTitle("paper.pdf")).toHaveAttribute(
+      "src",
+      "blob:paper#zoom=page-fit&page=3",
+    );
   });
 
   it("zooms a PDF preview and resets it", () => {

@@ -58,7 +58,12 @@ describe("GAIA brand", () => {
 
   it("fixes the model, GWDG Tools and the chat settings, and hides the controls", () => {
     const brand = gaia();
-    expect(brand.restrictions.models.fixed).toBe("deepseek-v4.1-flash-1017");
+    // The same model can be exposed with a bridge prefix by a local test
+    // gateway; the brand accepts both names, in preference order.
+    expect(brand.restrictions.models.fixed).toEqual([
+      "deepseek-v4.1-flash-1017",
+      "bridge/deepseek-v4.1-flash-1017",
+    ]);
     expect(brand.restrictions.locks.tools).toBe(true);
     expect(brand.restrictions.locks.chat_settings).toBe(true);
     // The model name and the data-safety indicator are not needed when GAIA
@@ -67,7 +72,10 @@ describe("GAIA brand", () => {
     expect(brand.restrictions.ui.external_warning).toBe(false);
     // The teaching-staff sub-brand inherits the locks unless it unlocks one.
     const tutor = getBrandProfile("gaia-tutor");
-    expect(tutor.restrictions.models.fixed).toBe("deepseek-v4.1-flash-1017");
+    expect(tutor.restrictions.models.fixed).toEqual([
+      "deepseek-v4.1-flash-1017",
+      "bridge/deepseek-v4.1-flash-1017",
+    ]);
     expect(tutor.restrictions.locks.tools).toBe(true);
     expect(tutor.restrictions.locks.chat_settings).toBe(true);
     expect(tutor.restrictions.ui.model_selector).toBe(false);

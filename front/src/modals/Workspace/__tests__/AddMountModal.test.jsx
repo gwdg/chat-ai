@@ -218,15 +218,15 @@ describe("AddMountModal folder pickers", () => {
   });
 
   it("starts on the workspace browser source when adding from the root", async () => {
-    // Source order is not guaranteed, and an Arcana source can be unreachable; the root "Add
+    // Source order is not guaranteed, and a remote source can be unreachable; the root "Add
     // folder" action belongs to the workspace's own browser tree.
     renderModal({
       sources: [
         {
           ...source,
-          id: "arcana",
-          kind: "arcana-filesystem",
-          label: "Arcana filesystem",
+          id: "rag",
+          kind: "saia-rag",
+          label: "SAIA RAG",
         },
         { ...source, id: "browser", kind: "browser", label: "Browser storage" },
       ],

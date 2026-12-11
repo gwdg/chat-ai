@@ -4,21 +4,31 @@ import { useParams } from "react-router";
 import { Bot, GraduationCap, RotateCcw } from "lucide-react";
 
 import InfoLayout from "../components/Others/InfoLayout";
+import ChatFilePreviewPanel from "../components/Conversation/ChatFilePreviewPanel";
 import CourseLernseiten from "../components/Course/CourseLernseiten";
+import CourseMaterial from "../components/Course/CourseMaterial";
+import CourseProgressSidebar from "../components/Course/CourseProgressSidebar";
 import CourseQuiz from "../components/Course/CourseQuiz";
 import CourseReview from "../components/Course/CourseReview";
 import CourseSkills from "../components/Course/CourseSkills";
+import CourseSkillTree from "../components/Course/CourseSkillTree";
 import { useImportConversation } from "../hooks/useImportConversation";
 import { useToast } from "../hooks/useToast";
 import { loadCourse } from "../utils/courseCatalog";
 
 const LEARN_TABS = [
   { id: "skills", labelKey: "course.tab_skills", guide: "course-tab-skills" },
+  { id: "tree", labelKey: "course.tab_tree", guide: "course-tab-tree" },
   { id: "quiz", labelKey: "course.tab_quiz", guide: "course-tab-quiz" },
   {
     id: "lernseiten",
     labelKey: "course.tab_lernseiten",
     guide: "course-tab-lernseiten",
+  },
+  {
+    id: "material",
+    labelKey: "course.tab_material",
+    guide: "course-tab-material",
   },
 ];
 
@@ -181,14 +191,16 @@ export default function CoursePage() {
   }
 
   return (
-    <InfoLayout
-      title={title}
-      subtitle={subtitle}
-      maxWidthClass="max-w-6xl"
-    >
-      <div className="flex flex-col gap-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <Stats stats={course.stats} />
+    <div className="flex h-full min-h-0 w-full">
+      <div className="min-h-0 min-w-0 flex-1">
+        <InfoLayout
+          title={title}
+          subtitle={subtitle}
+          maxWidthClass="max-w-6xl"
+        >
+          <div className="flex flex-col gap-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <Stats stats={course.stats} />
           <button
             type="button"
             className="btn btn-accent btn-sm gap-1.5"
@@ -248,7 +260,13 @@ export default function CoursePage() {
                   className={`btn btn-xs ${
                     active ? "btn-active" : "btn-ghost"
                   }`}
-                  data-guide={tab.guide}
+                  data-guide={
+                    tab.id === "material"
+                      ? "course-tab-material"
+                      : tab.id === "tree"
+                        ? "course-tab-tree"
+                        : tab.guide
+                  }
                   onClick={() =>
                     mode === "review"
                       ? setReviewTab(tab.id)
@@ -284,12 +302,34 @@ export default function CoursePage() {
               )
             }
           />
+        ) : activeTab === "tree" ? (
+          <CourseSkillTree
+            course={course}
+            onOpenLernseite={(entry) => {
+              setLernseiteUrl(entry.url);
+              setLearnTab("lernseiten");
+            }}
+            onQuizSkill={(skill) => {
+              setQuizSkill(skill.key);
+              setLearnTab("quiz");
+            }}
+            onChatSkill={(skill) =>
+              startChat(
+                t("course.skills.chat_prompt", {
+                  name: skill.name,
+                  description: skill.description || "",
+                }),
+              )
+            }
+          />
         ) : activeTab === "quiz" ? (
           <CourseQuiz
             key={quizSkill || "all"}
             course={course}
             initialSkill={quizSkill}
           />
+        ) : activeTab === "material" ? (
+          <CourseMaterial course={course} />
         ) : (
           <CourseLernseiten
             course={course}
@@ -297,7 +337,11 @@ export default function CoursePage() {
             onSelect={setLernseiteUrl}
           />
         )}
+          </div>
+        </InfoLayout>
       </div>
-    </InfoLayout>
+      <CourseProgressSidebar course={course} />
+      <ChatFilePreviewPanel />
+    </div>
   );
 }

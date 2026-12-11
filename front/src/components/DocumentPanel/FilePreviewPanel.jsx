@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import DescribeImageButton from "./DescribeImageButton";
 import FilePreviewContent from "./FilePreviewContent";
 import PanelShell from "./PanelShell";
+import { fileTypeIcon } from "./fileTypeIcon";
 import { getFileType } from "../../utils/attachments";
 import { formatBytes } from "../../utils/formatBytes";
 
@@ -36,12 +37,28 @@ export default function FilePreviewPanel({
   // even while its bytes are still pending.
   const canDownload =
     Boolean(onDownload) ||
+    Boolean(preview.download) ||
     Boolean(preview.url) ||
     preview.text !== undefined;
 
   const handleDownload = () => {
     if (onDownload) {
       onDownload(entry);
+      return;
+    }
+    // A provider that refused the preview hands over its own saver, so nothing was
+    // read until this click.
+    if (preview.download) {
+      void preview.download();
+      return;
+    }
+    // A provider preview may carry its own object URL (the workspace and agent
+    // panels pass their own `onDownload`, a chat attachment does not).
+    if (preview.url) {
+      const link = document.createElement("a");
+      link.href = preview.url;
+      link.download = entry.name;
+      link.click();
       return;
     }
     if (preview.text === undefined) return;
@@ -57,14 +74,31 @@ export default function FilePreviewPanel({
   };
 
   const label = downloadLabel ?? t("workspace.download");
+  // The data layer names the size limit; the notice and its action are shown here,
+  // never a download the user did not ask for.
+  const errorText = preview.tooLarge
+    ? t("workspace.preview_too_large")
+    : preview.error;
+  const limitLabel =
+    preview.tooLarge && typeof preview.limitBytes === "number"
+      ? formatBytes(preview.limitBytes)
+      : undefined;
   // Only an image can be described, and the button sits left of Download in the
   // same header actions, so both previews (workspace tab and docked panel) show it.
   const isImage = getFileType({ type: entry.mime, name: entry.name }) === "image";
+  // The header names the type (Markdown, PDF, …) instead of a generic sheet, so a
+  // cited Markdown source is recognisable before its body is read.
+  const { type: fileType, Icon: TypeIcon } = fileTypeIcon(
+    entry.name,
+    entry.mime,
+  );
 
   return (
     <PanelShell
       title={entry.name}
       subtitle={subtitle}
+      icon={TypeIcon}
+      iconType={fileType}
       onClose={onClose}
       actions={
         isImage || canDownload ? (
@@ -93,11 +127,17 @@ export default function FilePreviewPanel({
           url={preview.url}
           text={preview.text}
           data={preview.data}
+          page={preview.page}
           loading={preview.loading}
-          error={preview.error}
+          error={errorText}
           onOpenPath={preview.onOpenPath}
+          resolveImage={preview.resolveImage}
           showPdfHint={showPdfHint}
           resetKey={resetKey ?? preview.url ?? entry.name}
+          onDownload={downloadDisabled ? undefined : handleDownload}
+          downloadLabel={label}
+          tooLarge={preview.tooLarge === true}
+          limitLabel={limitLabel}
         />
       </div>
     </PanelShell>
