@@ -105,7 +105,9 @@ export default function CollapsibleFooter({ className }: { className?: string })
       <div className="flex flex-col gap-0.5 md:flex-row md:flex-wrap md:items-center md:justify-between md:gap-0">
         {/* A label never breaks across lines; the row grows or wraps between links,
             because the old fixed 3vh height clipped a wrapped label. */}
-        <div className="flex min-w-0 flex-wrap items-center justify-center gap-x-3 gap-y-0.5 px-1 py-1 md:min-h-[3vh] md:gap-3 md:py-0">
+        {/* Desktop keeps the 12 px inset the old footer got from its leading
+            spacer; a phone row keeps its small 4 px margin. */}
+        <div className="flex min-w-0 flex-wrap items-center justify-center gap-x-3 gap-y-0.5 px-1 py-1 md:min-h-[3vh] md:gap-3 md:px-3 md:py-0">
           {/* Version Display - Desktop and Tablet */}
           <div className="hidden w-full flex-col items-center justify-center gap-4 text-base-content md:flex md:w-auto md:flex-row md:p-0">
             <VersionDisplay />
@@ -125,8 +127,8 @@ export default function CollapsibleFooter({ className }: { className?: string })
               {t("footer.iso_certified")}
             </p>
           ) : null}
-          <ThemeToggle />
           <InstallAppButton />
+          <ThemeToggle />
           {isFeedbackReportEnabled() && (
             <button
               type="button"
