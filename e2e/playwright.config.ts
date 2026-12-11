@@ -13,7 +13,10 @@ import { SAIA_FS_TARGET } from "./src/saiaFsTarget";
  * judgement. Every run starts a dedicated Vite dev server on port 8090 unless
  * `E2E_APP_URL` points at an already running instance.
  */
-const APP_URL = process.env.E2E_APP_URL ?? "http://127.0.0.1:8090";
+const PERF_MODE = process.env.E2E_PERF === "1";
+const PERF_APP_URL = process.env.E2E_PERF_APP_URL ?? "http://127.0.0.1:8097";
+const APP_URL =
+  process.env.E2E_APP_URL ?? (PERF_MODE ? PERF_APP_URL : "http://127.0.0.1:8090");
 const USE_EXTERNAL_APP = Boolean(process.env.E2E_APP_URL);
 
 /**
@@ -179,6 +182,7 @@ if (SAIA_FS_ENABLED && !USE_EXTERNAL_APP) writeSaiaFsConfig();
  * given explicitly or the suite starts the server itself.
  */
 const GATED_ENABLED =
+  !PERF_MODE &&
   !REAL_MODEL_ENABLED &&
   !SAIA_FS_ENABLED &&
   !OPENCODE_ENABLED &&
@@ -190,6 +194,7 @@ const GATED_ENABLED =
  * scenario is dropped there unless its own URL is given explicitly.
  */
 const RAG_ENABLED =
+  !PERF_MODE &&
   !RAG_DISABLED &&
   !REAL_MODEL_ENABLED &&
   !SAIA_FS_ENABLED &&
@@ -198,7 +203,7 @@ const RAG_ENABLED =
 const START_RAG_APP = RAG_ENABLED && !process.env.E2E_RAG_APP_URL;
 
 const webServer: any[] = [];
-if (!USE_EXTERNAL_APP && !REAL_MODEL_ENABLED && !SAIA_FS_ENABLED) {
+if (!USE_EXTERNAL_APP && !PERF_MODE && !REAL_MODEL_ENABLED && !SAIA_FS_ENABLED) {
   webServer.push({
     command:
       "CONFIG_LOCATION=../e2e/fixtures/front.e2e.json npm run dev -- --port 8090 --strictPort",
@@ -206,6 +211,18 @@ if (!USE_EXTERNAL_APP && !REAL_MODEL_ENABLED && !SAIA_FS_ENABLED) {
     url: APP_URL,
     reuseExistingServer: !process.env.CI,
     timeout: 180_000,
+  });
+}
+if (PERF_MODE && !USE_EXTERNAL_APP) {
+  // Build once and serve the production bundle. A dev server's transform cost
+  // is not a property of the shipped app and would make a 2s budget meaningless.
+  webServer.push({
+    command:
+      "CONFIG_LOCATION=../e2e/fixtures/front.e2e.json npm run build && CONFIG_LOCATION=../e2e/fixtures/front.e2e.json npm run preview -- --port 8097 --strictPort",
+    cwd: "../front",
+    url: PERF_APP_URL,
+    reuseExistingServer: false,
+    timeout: 240_000,
   });
 }
 if (GATED_ENABLED && !process.env.E2E_GATED_APP_URL) {
