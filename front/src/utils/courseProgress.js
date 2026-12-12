@@ -5,6 +5,9 @@
 // topic with one strong and one weak skill is visible as a range instead of a
 // single average that hides the gap.
 
+/** A practised skill at or above this level counts as mastered. */
+export const MASTERED_LEVEL = 8;
+
 /** The prerequisite level at which a skill counts as ready to learn. */
 export const READY_LEVEL = 4;
 /** A practised skill below this level is worth strengthening. */
@@ -22,6 +25,87 @@ export function levelMap(profile) {
 const levelOf = (row) => (row?.attempts ? Number(row.level || 0) : 0);
 const isDue = (row) =>
   Boolean(row?.next_review) && Number(row.next_review) * 1000 <= Date.now();
+
+/**
+ * The learner's own progress for one course, ready for the Course Meta chat.
+ *
+ * It keeps the skill names and topic grouping even without a profile, so the
+ * answer can still say what the course covers while explaining that levels need
+ * consent or the progress service.
+ */
+export function courseProgressReport(course, profile, { consent = true } = {}) {
+  const skills = course?.skillsDoc?.skills || [];
+  const byKey = levelMap(profile);
+  const topicNames = new Map();
+  for (const group of course?.groups || []) {
+    if (group?.topic?.key) topicNames.set(group.topic.key, group.topic.name);
+  }
+  const now = Date.now();
+  const rows = skills.map((skill) => {
+    const row = byKey.get(skill.key);
+    const attempts = Number(row?.attempts || 0);
+    const level = attempts ? Number(row.level || 0) : 0;
+    const nextReview = Number(row?.next_review || 0);
+    return {
+      key: skill.key,
+      name: skill.name,
+      topic: topicNames.get(skill.topicKey) || skill.topicKey || "",
+      topicKey: skill.topicKey || "",
+      level: Number(level.toFixed(1)),
+      attempts,
+      correct: Number(row?.correct || 0),
+      practised: attempts > 0,
+      mastered: attempts > 0 && level >= MASTERED_LEVEL,
+      due: Boolean(nextReview) && nextReview * 1000 <= now,
+      nextReview: nextReview
+        ? new Date(nextReview * 1000).toISOString()
+        : null,
+    };
+  });
+  rows.sort(
+    (a, b) =>
+      b.level - a.level || a.name.localeCompare(b.name),
+  );
+  const practised = rows.filter((row) => row.practised);
+  const topics = [...topicNames.entries()].map(([key, name]) => {
+    const items = rows.filter((row) => row.topicKey === key);
+    const practisedItems = items.filter((row) => row.practised);
+    return {
+      key,
+      name,
+      skills: items.length,
+      practised: practisedItems.length,
+      averageLevel: practisedItems.length
+        ? Number(
+            (
+              practisedItems.reduce((sum, row) => sum + row.level, 0) /
+              practisedItems.length
+            ).toFixed(1),
+          )
+        : 0,
+    };
+  });
+  return {
+    course: { id: course?.id || "", title: course?.title || course?.id || "" },
+    consent,
+    summary: {
+      skills: rows.length,
+      practised: practised.length,
+      mastered: rows.filter((row) => row.mastered).length,
+      due: rows.filter((row) => row.due).length,
+      averageLevel: practised.length
+        ? Number(
+            (
+              practised.reduce((sum, row) => sum + row.level, 0) /
+              practised.length
+            ).toFixed(1),
+          )
+        : 0,
+    },
+    topics,
+    skills: rows,
+  };
+}
 
 /** Min, max, average and coverage of one topic's skills. */
 export function topicProgress(skills, byKey) {

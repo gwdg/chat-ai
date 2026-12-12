@@ -5,13 +5,14 @@ import { brandChatToolsFor } from "../../../../../utils/brandChatTools";
 import { sendPrompt } from "../../../../../utils/promptSend";
 import { COURSE_PAGE_TOOL } from "./coursePagePrompt";
 import { COURSE_QUIZ_TOOL } from "./courseQuizPrompt";
+import { COURSE_PROGRESS_TOOL } from "./courseProgressTool";
 
 /**
- * The course chat's ask row: one line naming what the tutor can show, plus one
- * button per tool that asks for an example of it. Each button appears only when
- * the tool it asks for is actually part of this chat's tool set, and the row is
- * rendered only in a course chat whose model can call tools, so no dead control
- * appears in a chat that could never show the card.
+ * The course chat's ask row: short example questions above the conversation,
+ * plus one button per tool that asks for an example of it. Each button appears
+ * only when the tool it asks for is actually part of this chat's tool set, and
+ * the row is rendered only in a course chat whose model can call tools, so no
+ * dead control appears in a chat that could never show the card.
  */
 export default function CourseMaterialAsk({
   persona,
@@ -35,7 +36,26 @@ export default function CourseMaterialAsk({
   );
   const showQuiz = names.has(COURSE_QUIZ_TOOL);
   const showPage = names.has(COURSE_PAGE_TOOL);
-  if (!showQuiz && !showPage) return null;
+  const showProgress = names.has(COURSE_PROGRESS_TOOL);
+  if (!showQuiz && !showPage && !showProgress) return null;
+
+  const suggestions = [
+    showProgress && {
+      id: "progress",
+      label: t("course.material_chat.suggestion_progress"),
+      prompt: t("course.material_chat.suggestion_progress_prompt"),
+    },
+    showProgress && {
+      id: "next",
+      label: t("course.material_chat.suggestion_next"),
+      prompt: t("course.material_chat.suggestion_next_prompt"),
+    },
+    showProgress && {
+      id: "explain",
+      label: t("course.material_chat.suggestion_explain"),
+      prompt: t("course.material_chat.suggestion_explain_prompt"),
+    },
+  ].filter(Boolean);
 
   const loading = Boolean(
     localState?.messages?.some((message) => message?.loading),
@@ -46,10 +66,24 @@ export default function CourseMaterialAsk({
   };
 
   return (
-    <div className="mt-1 flex flex-wrap items-center gap-2">
-      <p className="text-[11px] leading-relaxed text-base-content/60">
-        {t("course.material_chat.hint")}
-      </p>
+    <div
+      className="mt-1 flex flex-wrap items-center gap-1.5"
+      data-guide="course-chat-suggestions"
+    >
+      {suggestions.map((suggestion) => (
+        <button
+          key={suggestion.id}
+          type="button"
+          data-guide={`course-suggestion-${suggestion.id}`}
+          className="btn btn-ghost btn-xs gap-1"
+          disabled={disabled}
+          title={suggestion.prompt}
+          onClick={() => ask(suggestion.prompt)}
+        >
+          <CircleHelp size={12} aria-hidden="true" />
+          {suggestion.label}
+        </button>
+      ))}
       {showQuiz && (
         <button
           type="button"

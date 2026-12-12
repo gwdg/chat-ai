@@ -22,6 +22,7 @@ import { useBrand } from "../config/BrandProvider";
 import { courseRoleFromUser } from "../config/courseRoles";
 import { getDefaultConversation } from "../utils/conversationUtils";
 import { listCourses } from "../utils/courseCatalog";
+import { sendPrompt } from "../utils/promptSend";
 
 const CONVERSATION_ID = "course-meta-chat";
 
@@ -54,6 +55,39 @@ export default function CourseMetaChatPage() {
   const [loaded, setLoaded] = useState(false);
   const [showPlanner, setShowPlanner] = useState(false);
   const send = useCourseMetaChatSend(modelsData, courses);
+  const loading = Boolean(
+    localState?.messages?.some((message) => message?.loading),
+  );
+  const courseLabel =
+    courses[0]?.title || t("course.meta.suggestion_course_fallback");
+  const suggestions = [
+    {
+      id: "progress",
+      label: t("course.meta.suggestion_progress", { course: courseLabel }),
+      prompt: t("course.meta.suggestion_progress_prompt", {
+        course: courseLabel,
+      }),
+    },
+    {
+      id: "week",
+      label: t("course.meta.suggestion_week"),
+      prompt: t("course.meta.suggestion_week_prompt"),
+    },
+    {
+      id: "attention",
+      label: t("course.meta.suggestion_attention"),
+      prompt: t("course.meta.suggestion_attention_prompt"),
+    },
+  ];
+  const ask = (prompt) => {
+    if (loading || !send) return;
+    void sendPrompt({
+      localState,
+      setLocalState,
+      sendMessage: send,
+      prompt,
+    });
+  };
 
   const latestStateRef = useRef(localState);
   const loadedRef = useRef(false);
@@ -237,6 +271,25 @@ export default function CourseMetaChatPage() {
                     <p className="mt-0.5 text-[11px] leading-relaxed text-base-content/70">
                       {t("course.meta.banner_description")}
                     </p>
+                    <div
+                      className="mt-1.5 flex flex-wrap gap-1.5"
+                      data-guide="course-meta-suggestions"
+                    >
+                      {suggestions.map((suggestion) => (
+                        <button
+                          key={suggestion.id}
+                          type="button"
+                          data-guide={`course-meta-suggestion-${suggestion.id}`}
+                          className="btn btn-ghost btn-xs gap-1"
+                          title={suggestion.prompt}
+                          disabled={loading}
+                          onClick={() => ask(suggestion.prompt)}
+                        >
+                          <CalendarDays size={12} aria-hidden="true" />
+                          {suggestion.label}
+                        </button>
+                      ))}
+                    </div>
                   </div>
                 </div>
                 <div className="min-h-0 flex-1">

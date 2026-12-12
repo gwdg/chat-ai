@@ -2330,6 +2330,16 @@ export default {
       no_model: "No model is configured for the course Meta chat.",
       error: "The course Meta chat could not answer.",
       saved: "Course planner updated.",
+      suggestion_course_fallback: "my courses",
+      suggestion_progress: "What can I already do in {{course}}?",
+      suggestion_progress_prompt:
+        "What can I already do in {{course}}? Name the skills with my level.",
+      suggestion_week: "What is due this week?",
+      suggestion_week_prompt:
+        "What is due this week across my courses? Use the planner and the deadlines.",
+      suggestion_attention: "Which course needs attention?",
+      suggestion_attention_prompt:
+        "Which of my courses needs attention right now, and what should I do first?",
     },
     plan: {
       goal: "Exam / goal date",
@@ -2444,7 +2454,15 @@ export default {
       type_open: "Open question",
     },
     material_chat: {
-      hint: "The tutor can show a quiz question, a learning page or a passage from the course material here in the chat.",
+      suggestion_progress: "What can I already do?",
+      suggestion_progress_prompt:
+        "What can I already do in this course? Name the skills with my level.",
+      suggestion_next: "What's next?",
+      suggestion_next_prompt:
+        "What should I learn next in this course, and why?",
+      suggestion_explain: "Explain an open topic",
+      suggestion_explain_prompt:
+        "Explain a topic from this course that I have not mastered yet, in three sentences.",
     },
     quiz_chat: {
       button: "Ask for a quiz question",

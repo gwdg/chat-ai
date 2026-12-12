@@ -2349,6 +2349,16 @@ export default {
       no_model: "Für den Kurs-Meta-Chat ist kein Modell konfiguriert.",
       error: "Der Kurs-Meta-Chat konnte nicht antworten.",
       saved: "Kursplaner aktualisiert.",
+      suggestion_course_fallback: "meinen Kursen",
+      suggestion_progress: "Was kann ich schon bei {{course}}?",
+      suggestion_progress_prompt:
+        "Was kann ich bei {{course}} schon? Nenne mir die Skills mit meinem Niveau.",
+      suggestion_week: "Was ist diese Woche dran?",
+      suggestion_week_prompt:
+        "Was ist diese Woche über meine Kurse hinweg fällig? Nutze den Planer und die Fristen.",
+      suggestion_attention: "Welcher Kurs braucht Aufmerksamkeit?",
+      suggestion_attention_prompt:
+        "Welcher meiner Kurse braucht gerade Aufmerksamkeit, und was sollte ich zuerst tun?",
     },
     plan: {
       goal: "Prüfungs-/Zieldatum",
@@ -2464,7 +2474,15 @@ export default {
       type_open: "Offene Frage",
     },
     material_chat: {
-      hint: "Der Tutor kann dir hier im Chat eine Quizfrage, eine Lernseite oder eine Stelle aus dem Kursmaterial zeigen.",
+      suggestion_progress: "Was kann ich schon?",
+      suggestion_progress_prompt:
+        "Was kann ich in diesem Kurs schon? Nenne mir die Skills mit meinem Niveau.",
+      suggestion_next: "Was als Nächstes?",
+      suggestion_next_prompt:
+        "Was sollte ich in diesem Kurs als Nächstes lernen, und warum?",
+      suggestion_explain: "Offenes Thema erklären",
+      suggestion_explain_prompt:
+        "Erklär mir ein Thema aus diesem Kurs, das ich noch nicht sicher beherrsche, in drei Sätzen.",
     },
     quiz_chat: {
       button: "Nach einer Quizfrage fragen",

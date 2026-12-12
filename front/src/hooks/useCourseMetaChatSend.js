@@ -3,11 +3,14 @@ import { useTranslation } from "react-i18next";
 import { useSelector } from "react-redux";
 
 import { chatCompletions } from "../apis/chatCompletions";
+import { getCourseProfile } from "../apis/saiaGaia";
 import { modelSupportsTools } from "../apis/agentEndpoints";
 import { useToast } from "./useToast";
 import { extractMessageText } from "../utils/conversationSummary";
 import { getDefaultChatAIModel } from "../utils/conversationUtils";
 import { loadCourse } from "../utils/courseCatalog";
+import { courseProgressReport } from "../utils/courseProgress";
+import { useCourseProgressConsent } from "./useCourseProgressConsent";
 import {
   addExam as addExamToPlanner,
   addNextAction as addNextActionToPlanner,
@@ -49,6 +52,24 @@ const COURSE_META_TOOLS = [
       description:
         "Load the followed courses and report their skill, question, learning-page and topic counts next to the learning plan.",
       parameters: { type: "object", properties: {} },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "get_course_progress",
+      description:
+        "Read the learner's own skill levels for one course: which skills are mastered, practised, not started or due for repetition, with the topic grouping. Use this for questions like what the learner can already do in a course. The course can be an id or a title.",
+      parameters: {
+        type: "object",
+        properties: {
+          course: {
+            type: "string",
+            description: "Course id or title, for example c-programmierung.",
+          },
+        },
+        required: ["course"],
+      },
     },
   },
   {
@@ -180,6 +201,8 @@ Planner note: ${JSON.stringify(planner?.notes || "")}.
 
 The planner is stored in this browser. Use the tools for the live state instead of repeating this snapshot when the user changed something. When the user asks to enter a plan, exam, deadline, focus or "what's next", call update_course_plan, add_exam or add_next_action with the values they gave; ask for a missing course or date instead of inventing one. Confirm what was stored in one short sentence. You may suggest a plan, but do not claim an exam date, deadline or course exists unless a tool returned it.
 
+When the user asks what they can already do in a course, which skills are strong or weak, or where they stand, call get_course_progress with that course. It returns the learner's own levels and the topic grouping. Never invent a level, a mastered skill or a progress value. Without the chat-content consent (or with the progress service down) the answer must say that levels are unavailable and may still name the course's skills from the tool result; do not guess them.
+
 Link a course as [<course title>](/course/<course id>). Student help: /gaia/studierende.html, teacher help: /gaia/lehrende.html.
 
 Answer in the user's language. Be concrete: name the course, the next step and the date. Do not invent progress, grades or course content. If the user asks about skill levels or course analytics, explain that those live on the course page, and link the course. Do not ask for passwords or personal data.
@@ -187,8 +210,39 @@ Answer in the user's language. Be concrete: name the course, the next step and t
 The current model is ${modelId}.`;
 }
 
-function createCourseToolRunner({ courses }) {
+export function createCourseToolRunner({ courses, consent }) {
   const courseIds = new Set((courses || []).map((course) => course.id));
+  const normalize = (value) =>
+    String(value || "")
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "");
+  const resolveCourse = (value) => {
+    const needle = String(value || "").trim().toLowerCase();
+    const needleKey = normalize(needle);
+    if (!needle) return null;
+    const list = courses || [];
+    const exactId = list.find(
+      (course) => String(course.id || "").toLowerCase() === needle,
+    );
+    if (exactId) return exactId;
+    const exactTitle = list.find(
+      (course) => String(course.title || "").toLowerCase() === needle,
+    );
+    if (exactTitle) return exactTitle;
+    const contains = list.find((course) =>
+      String(course.title || "").toLowerCase().includes(needle),
+    );
+    if (contains) return contains;
+    // A learner often writes a slightly different spelling ("C-programmieren"
+    // for "C-Programmierung"). Match the first letters of the normalised title
+    // before giving up, so the tool still finds the course.
+    const prefix = needleKey.slice(0, Math.min(8, needleKey.length));
+    if (prefix.length < 4) return null;
+    return (
+      list.find((course) => normalize(course.title).startsWith(prefix)) ||
+      null
+    );
+  };
   const validCourse = (courseId) => {
     const id = String(courseId || "").trim();
     return id && courseIds.has(id) ? id : "";
@@ -232,6 +286,40 @@ function createCourseToolRunner({ courses }) {
           }
         }
         return JSON.stringify(rows);
+      }
+      case "get_course_progress": {
+        const course = resolveCourse(args.course);
+        if (!course) {
+          return `Unknown course "${args.course}"; call list_courses first.`;
+        }
+        let loaded;
+        try {
+          loaded = await loadCourse(course.id);
+        } catch (error) {
+          return `Could not load ${course.title || course.id}: ${
+            error?.message || error
+          }`;
+        }
+        if (!consent) {
+          return JSON.stringify(
+            courseProgressReport(loaded, null, { consent: false }),
+          );
+        }
+        try {
+          const profile = await getCourseProfile(
+            loaded.id,
+            (loaded.skillsDoc?.skills || []).map((skill) => skill.key),
+          );
+          return JSON.stringify(courseProgressReport(loaded, profile));
+        } catch (error) {
+          const report = courseProgressReport(loaded, null, { consent: true });
+          return JSON.stringify({
+            ...report,
+            error:
+              error?.message ||
+              "The learning progress could not be loaded.",
+          });
+        }
       }
       case "update_course_plan": {
         const id = validCourse(args.courseId);
@@ -309,6 +397,7 @@ function createCourseToolRunner({ courses }) {
 export function useCourseMetaChatSend(modelsData = [], courses = []) {
   const timeout = useSelector(selectTimeout);
   const userSettings = useSelector(selectUserSettings);
+  const consent = useCourseProgressConsent();
   const { t } = useTranslation();
   const { notifySuccess } = useToast();
 
@@ -349,7 +438,7 @@ export function useCourseMetaChatSend(modelsData = [], courses = []) {
         }))
         .filter((message) => message.content.length > 0);
 
-      const runTool = createCourseToolRunner({ courses });
+      const runTool = createCourseToolRunner({ courses, consent });
       const payload = {
         settings: {
           model: { id: modelId, name: modelId },
@@ -514,6 +603,6 @@ export function useCourseMetaChatSend(modelsData = [], courses = []) {
         if (wrotePlan) notifySuccess(t("course.meta.saved"));
       }
     },
-    [courses, modelsData, notifySuccess, t, timeout, userSettings],
+    [consent, courses, modelsData, notifySuccess, t, timeout, userSettings],
   );
 }

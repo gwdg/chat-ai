@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   buildLearningPlan,
+  courseProgressReport,
   skillReady,
   topicProgress,
 } from "../courseProgress";
@@ -144,5 +145,46 @@ describe("course progress", () => {
       reason: "prerequisite",
     });
     expect(plan[1]).toMatchObject({ skill: { key: "b" }, reason: "chosen" });
+  });
+});
+
+describe("courseProgressReport", () => {
+  it("names mastered skills and keeps unpractised ones", () => {
+    const report = courseProgressReport(course, {
+      skills: [
+        { skill: "a", level: 9, attempts: 4, correct: 4 },
+        { skill: "b", level: 2.5, attempts: 2, correct: 1 },
+      ],
+    });
+
+    expect(report.summary).toMatchObject({
+      skills: 3,
+      practised: 2,
+      mastered: 1,
+      averageLevel: 5.8,
+    });
+    expect(report.skills.map((row) => row.key)).toEqual(["a", "b", "c"]);
+    expect(report.skills[0]).toMatchObject({
+      name: "A",
+      topic: "One",
+      level: 9,
+      mastered: true,
+    });
+    expect(report.skills[2]).toMatchObject({
+      key: "c",
+      practised: false,
+      level: 0,
+    });
+    expect(report.topics).toEqual([
+      { key: "one", name: "One", skills: 2, practised: 2, averageLevel: 5.8 },
+      { key: "two", name: "Two", skills: 1, practised: 0, averageLevel: 0 },
+    ]);
+  });
+
+  it("keeps the skill names without consent", () => {
+    const report = courseProgressReport(course, null, { consent: false });
+    expect(report.consent).toBe(false);
+    expect(report.summary).toMatchObject({ skills: 3, practised: 0 });
+    expect(report.skills.map((row) => row.name)).toEqual(["A", "B", "C"]);
   });
 });

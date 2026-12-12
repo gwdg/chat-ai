@@ -108,3 +108,9 @@ statistics tool to appear.
 - The course learning path gained a plan card (goal date, sessions per week,
   Continue learning) and the adaptive session a length selector and a
   sure/unsure marker.
+
+- The course chat now opens with example questions ("What can I already do?",
+  "What's next?", "Explain an open topic") instead of the explanatory hint; the
+  quiz and learning-page actions stay. The Course Meta chat has its own example
+  questions and a `get_course_progress` tool, so asking what you can already do
+  in C programming reads your skill levels (consent-gated) from the course.
