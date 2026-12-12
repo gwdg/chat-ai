@@ -135,6 +135,32 @@ describe("Meta chat action markers", () => {
     }
   });
 
+  it("drops HTML rendering settings that the brand fixes", () => {
+    setCurrentBrand(getBrandProfile("gaia"));
+    try {
+      const locked = [
+        ["html_render_mode", "code"],
+        ["html_load_external", false],
+        ["html_sanitization", "strict"],
+      ];
+      for (const [key, value] of locked) {
+        expect(
+          getMetaActionProposals(
+            `[[SET_SETTING:${JSON.stringify({ key, value })}]]`,
+          ),
+        ).toEqual([]);
+      }
+      // Unrelated rendering preferences stay editable.
+      expect(
+        getMetaActionProposals(
+          '[[SET_SETTING:{"key":"render_typst","value":true}]]',
+        ),
+      ).toEqual([{ type: "setting", key: "render_typst", value: true }]);
+    } finally {
+      setCurrentBrand(null);
+    }
+  });
+
   it("drops feedback and sync preferences that the deployment cannot offer", () => {
     // The default test deployment has neither a feedback receiver nor the sync
     // module, so both settings would be invisible in the UI.

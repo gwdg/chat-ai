@@ -1698,6 +1698,7 @@ export default {
           model: "Model choice",
           tools: "GWDG Tools",
           chat_settings: "Chat settings",
+          html_rendering: "HTML rendering",
         },
         ui: {
           model_selector: "Model name",

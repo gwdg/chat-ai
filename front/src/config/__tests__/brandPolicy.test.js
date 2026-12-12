@@ -213,8 +213,9 @@ describe("brand restrictions", () => {
     expect(isBrandLocked("model", getBrandProfile("gaia"))).toBe(true);
     expect(isBrandLocked("tools", getBrandProfile("gaia"))).toBe(true);
     expect(isBrandLocked("chat_settings", getBrandProfile("gaia"))).toBe(true);
+    expect(isBrandLocked("html_rendering", getBrandProfile("gaia"))).toBe(true);
     expect(brandRestrictionLines(getBrandProfile("gaia"))).toContain(
-      "settings locked: model, tools, chat_settings",
+      "settings locked: model, tools, chat_settings, html_rendering",
     );
   });
 

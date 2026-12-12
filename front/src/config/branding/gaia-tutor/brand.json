@@ -28,7 +28,7 @@
       "web_search": false,
       "external_models": true,
       "mcp": true,
-      "external_references": false
+      "external_references": true
     }
   }
 }

@@ -1713,6 +1713,7 @@ export default {
           model: "Modellauswahl",
           tools: "GWDG-Werkzeuge",
           chat_settings: "Chat-Einstellungen",
+          html_rendering: "HTML-Darstellung",
         },
         ui: {
           model_selector: "Modellname",

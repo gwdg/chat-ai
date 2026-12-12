@@ -40,7 +40,10 @@ import {
   setMcpToolPolicy,
 } from "../../Redux/reducers/userSettingsReducer";
 import { isToolsEnabled } from "../../utils/modules";
-import { isBrandExternalAllowed } from "../../config/brandPolicy";
+import {
+  isBrandExternalAllowed,
+  isBrandLocked,
+} from "../../config/brandPolicy";
 import { isFeatureEnabled } from "../../config/deployment";
 import { useModal } from "../ModalContext";
 import { useSendWithEnter } from "../../hooks/useSendWithEnter";
@@ -287,6 +290,11 @@ export function HtmlRenderPreference() {
   const htmlRenderMode = useSelector(selectHtmlRenderMode);
   const htmlLoadExternal = useSelector(selectHtmlLoadExternal);
   const htmlSanitization = useSelector(selectHtmlSanitization);
+
+  // A brand may fix all three HTML rendering preferences (GAIA does). Their
+  // effective values then come from the deployment defaults, and the controls
+  // are removed like a locked tool panel; Profile → Institution names the lock.
+  if (isBrandLocked("html_rendering")) return null;
   const selectedOption =
     HTML_RENDER_OPTIONS.find((option) => option.value === htmlRenderMode) ??
     HTML_RENDER_OPTIONS[0];

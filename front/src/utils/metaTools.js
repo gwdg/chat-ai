@@ -21,7 +21,9 @@ import {
 import {
   brandRestrictionLines,
   brandRestrictionSummary,
+  isBrandLocked,
 } from "../config/brandPolicy";
+import { getDefaultUserSettings } from "../Redux/reducers/userSettingsReducer";
 import { brandThemes, currentBrand } from "../config/brands";
 import {
   brandConsentGate,
@@ -113,6 +115,19 @@ function buildSettingsLines(userSettings = {}, interfaceSettings = {}) {
   const activeBrand = currentBrand();
   const restrictions = brandRestrictionSummary(activeBrand);
   const restrictionLines = brandRestrictionLines(activeBrand);
+  // A locked HTML rendering block is fixed to the deployment defaults; report
+  // those, not a stored preference that never reaches the renderer.
+  const renderingLocked = isBrandLocked("html_rendering", activeBrand);
+  const renderingDefaults = renderingLocked ? getDefaultUserSettings() : null;
+  const htmlRenderMode = renderingLocked
+    ? renderingDefaults.html_render_mode
+    : (userSettings.html_render_mode ?? "off");
+  const htmlLoadExternal = renderingLocked
+    ? (renderingDefaults.html_load_external ?? false)
+    : userSettings.html_load_external;
+  const htmlSanitization = renderingLocked
+    ? renderingDefaults.html_sanitization
+    : (userSettings.html_sanitization ?? "strict");
   // Without the memories feature the stored memory mode and groups are inert;
   // reporting them would invite the model to propose a change that cannot apply.
   const memoriesFeature = isFeatureEnabled("memories");
@@ -220,9 +235,9 @@ function buildSettingsLines(userSettings = {}, interfaceSettings = {}) {
       : []),
     `- Send message with: ${sendWithEnter}`,
     `- Answer feedback and conversation analysis: ${feedbackEnabled ? "enabled" : "disabled"} (${feedbackSource}); ratings appear under answers while enabled, and a changed conversation is sent for analysis as ${feedbackEnabled && userSettings.feedback_send_transcripts !== false ? "only the new turns, which the service appends to the stored chat" : "nothing, because chat transcripts are switched off"}`,
-    `- HTML rendering: ${userSettings.html_render_mode ?? "off"}`,
-    `- Load external references: ${yesNo(userSettings.html_load_external)}`,
-    `- HTML sanitization: ${userSettings.html_sanitization ?? "strict"}`,
+    `- HTML rendering: ${htmlRenderMode}${renderingLocked ? " (fixed by the institution)" : ""}`,
+    `- Load external references: ${yesNo(htmlLoadExternal)}${renderingLocked ? " (fixed by the institution)" : ""}`,
+    `- HTML sanitization: ${htmlSanitization}${renderingLocked ? " (fixed by the institution)" : ""}`,
     `- Render Typst: ${yesNo(userSettings.render_typst)}`,
     `- Render LaTeX: ${yesNo(userSettings.render_latex)}`,
     `- Render Graphviz: ${yesNo(userSettings.render_graphviz ?? false)}`,

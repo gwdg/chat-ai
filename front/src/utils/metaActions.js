@@ -68,6 +68,11 @@ const SUPPORTED_CONVERSATION_SETTING_KEYS = new Set([
   "data_classification",
 ]);
 
+const LOCKED_RENDERING_SETTING_KEYS = new Set([
+  "html_render_mode",
+  "html_load_external",
+  "html_sanitization",
+]);
 const LOCKED_CHAT_SETTING_KEYS = new Set([
   "temperature",
   "top_p",
@@ -349,6 +354,14 @@ export function getMetaActionProposals(text) {
     if (type === "SET_SETTING") {
       const key = String(payload.key || "").trim();
       if (!SUPPORTED_SETTING_KEYS.has(key)) continue;
+      // A brand may fix the HTML rendering preferences (GAIA does); the Meta
+      // chat must not become the way around a removed control.
+      if (
+        LOCKED_RENDERING_SETTING_KEYS.has(key) &&
+        isBrandLocked("html_rendering")
+      ) {
+        continue;
+      }
       if (key === "show_data_classification" && !isDataClassificationEnabled()) {
         continue;
       }
