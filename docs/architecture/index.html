@@ -6693,6 +6693,201 @@ x-saia-bridge-depth: 2
         configuration.
       </div>
     </section>
+    <section class="feature-page" id="android-twa"
+             data-title="Android app (TWA)"
+             data-category="Platform"
+             data-summary="The PWA packaged with Bubblewrap, no new runtime code"
+             data-added="2026-12">
+      <div class="eyebrow">
+        <span>Platform</span>
+        <span class="chip">twa/ · twa-manifest.json · build.sh</span>
+      </div>
+      <h1>Android app (Trusted Web Activity)</h1>
+      <p class="lead">
+        Chat AI is already an installable PWA. <span class="mono">twa/</span> packages the deployed app at
+        <code>https://chat-ai.academiccloud.de/</code> as a Play-Store app with Bubblewrap. The Android APK
+        is a shell around Chrome: it loads the same web app, shares Chrome's cookies and session, and shows
+        no address bar once Android has verified the domain. No chat, storage or sync code is duplicated
+        for mobile.
+      </p>
+
+      <h2>The 100-foot view</h2>
+      <p class="section-note">Google Play distributes a shell; the browser and the deployment stay the application.</p>
+
+      <div class="flow-wrap">
+        <div class="flow" role="img"
+             aria-label="Android TWA path: a signed AAB from Google Play installs a Chrome-backed Trusted Web Activity. The shell loads chat-ai.academiccloud.de, which redirects through Keycloak for login. Android verifies the package through a public assetlinks.json; Bubblewrap reads the public web manifest and icons at build time.">
+          <div class="node kind-edge">
+            <div class="node-kicker">1 · Distribution</div>
+            <div class="node-title">Play Store</div>
+            <div class="node-sub">Signed AAB, package de.gwdg.chatai</div>
+            <span class="sees can">the app identity</span>
+          </div>
+          <div class="flow-arrow" aria-hidden="true"><span>installs</span></div>
+          <div class="node kind-opaque">
+            <div class="node-kicker">2 · Android</div>
+            <div class="node-title">TWA shell</div>
+            <div class="node-sub">Chrome Custom Tab, no address bar</div>
+            <span class="sees cannot">no chat data of its own</span>
+          </div>
+          <div class="flow-arrow" aria-hidden="true"><span>loads https</span></div>
+          <div class="node kind-secret">
+            <div class="node-kicker">3 · Deployment</div>
+            <div class="node-title">chat-ai.academiccloud.de</div>
+            <div class="node-sub">Keycloak session, the normal web app</div>
+            <span class="sees can">the user's cookies</span>
+          </div>
+          <div class="flow-arrow" aria-hidden="true"><span>verifies</span></div>
+          <div class="node kind-opaque">
+            <div class="node-kicker">4 · Public files</div>
+            <div class="node-title">assetlinks.json</div>
+            <div class="node-sub">Plus the manifest and icons at build time</div>
+            <span class="sees cannot">no secrets, no session</span>
+          </div>
+        </div>
+
+        <div class="flow-legend">
+          <span><i class="swatch green"></i> holds data or establishes the identity</span>
+          <span><i class="swatch grey"></i> validates or renders</span>
+          <span>The four files must be login-free: Bubblewrap and Android fetch them without a session.</span>
+        </div>
+      </div>
+
+      <h2>How it works</h2>
+      <ol class="steps">
+        <li>
+          <b>The APK is Chrome, not a second app.</b> A Trusted Web Activity launches the verified origin in
+          a Chrome-backed activity. Cookies, IndexedDB, OPFS and the service worker are the browser's, so
+          the session that logs in through Keycloak also survives app restarts. The address bar is hidden
+          only while Android confirms that <code>de.gwdg.chatai</code> and the domain belong together.
+        </li>
+        <li>
+          <b><span class="mono">twa/android/twa-manifest.json</span> is the checked-in source.</b> It names
+          the package id, host and scope, the standalone display mode, the Chat AI name, the
+          <code>#B4388D</code> theme, the launch and maskable icons and <code>minSdkVersion 24</code>.
+          Bubblewrap generates the Gradle project from it; <code>build.sh</code> regenerates that project
+          on every run, so nothing under <span class="mono">android/app/</span> is edited by hand.
+        </li>
+        <li>
+          <b>The build is validate → preflight → update → build.</b>
+          <code>scripts/validate.mjs</code> checks the manifest fields and the icon URLs.
+          <code>scripts/preflight.mjs</code> fetches the web manifest and both icons without a session,
+          because Bubblewrap cannot generate the project otherwise. <code>bubblewrap update</code> then
+          writes the Android project and <code>bubblewrap build</code> produces a signed
+          <code>.aab</code> (or an unsigned APK with <code>./build.sh apk</code>).
+        </li>
+        <li>
+          <b>Signing has two identities.</b> The upload keystore
+          (<span class="mono">android/android.keystore</span>) signs the bundle, but Play re-signs delivered
+          installs with the App Signing key. <code>/.well-known/assetlinks.json</code> therefore lists both
+          SHA-256 fingerprints; a missing Play fingerprint works in local installs and fails in the store.
+        </li>
+        <li>
+          <b>The static PWA files must be public.</b> The deployment is behind
+          <code>mod_auth_openidc</code>, which answers <code>/site.webmanifest</code>, the icons and
+          <code>/.well-known/assetlinks.json</code> with a redirect or 401 when no session cookie is sent.
+          Bubblewrap has no cookie jar, and neither does Android's verifier. The README carries the Apache
+          <code>&lt;Location&gt;</code> exceptions; the preflight fails with that list instead of letting
+          Bubblewrap parse the Keycloak HTML as JSON.
+        </li>
+        <li>
+          <b>One APK carries one brand.</b> The static manifest is the Chat AI fallback; a brand's PWA
+          manifest is applied at runtime as a Blob (<span class="mono">config/pwaManifest.js</span>), which
+          Bubblewrap cannot read. A GAIA-branded store app would need its own static manifest, icons and
+          package id.
+        </li>
+      </ol>
+
+      <h2>Components</h2>
+      <table class="table">
+        <thead>
+          <tr><th>Component</th><th>Responsibility</th><th>Where</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Bubblewrap manifest</td>
+            <td>Package id, host, scope, display mode, colours, icons, notification and version settings.</td>
+            <td><span class="mono">twa/android/twa-manifest.json</span></td>
+          </tr>
+          <tr>
+            <td>Build script</td>
+            <td>Validates, checks the public files, regenerates the project and builds an APK or AAB.</td>
+            <td><span class="mono">twa/build.sh</span></td>
+          </tr>
+          <tr>
+            <td>Manifest checks</td>
+            <td>Reverse-DNS package id, https host match, version fields, colour and icon shape.</td>
+            <td><span class="mono">twa/scripts/validate.mjs</span></td>
+          </tr>
+          <tr>
+            <td>Public-file preflight</td>
+            <td>Fetches the web manifest and icons unauthenticated; explains the OIDC exemption on failure.</td>
+            <td><span class="mono">twa/scripts/preflight.mjs</span></td>
+          </tr>
+          <tr>
+            <td>Digital Asset Links</td>
+            <td>Template for the package name and the upload + Play App Signing fingerprints.</td>
+            <td><span class="mono">twa/assetlinks.json.template</span></td>
+          </tr>
+          <tr>
+            <td>Web manifest and icons</td>
+            <td>The PWA surface Bubblewrap reads at build time and Chrome uses when installing the PWA.</td>
+            <td><span class="mono">front/public/site.webmanifest</span></td>
+          </tr>
+          <tr>
+            <td>Service worker</td>
+            <td>Caches hashed assets on first use. It does not cache the HTML shell (see Limits).</td>
+            <td><span class="mono">front/vite-plugins/staticAssets.js</span></td>
+          </tr>
+        </tbody>
+      </table>
+
+      <h2>Invariants worth keeping</h2>
+      <ul class="checks">
+        <li>The package id is permanent after the first Play upload. Change it before publishing, never
+            after.</li>
+        <li><code>appVersionCode</code> must increase with every uploaded bundle;
+            <code>appVersion</code> is the visible name.</li>
+        <li><code>assetlinks.json</code> must be reachable without login, must not redirect and must carry
+            the exact package id plus both signing fingerprints.</li>
+        <li>The web manifest and the launch icons must be public at build time; the preflight is the guard,
+            not an optional step.</li>
+        <li>The keystore is the update identity. Back it up; losing it splits the app from later releases.</li>
+        <li>The deployed web app is the runtime. A front-end config change needs a redeploy, not a new APK,
+            unless the manifest, icons, package id, version or asset links change.</li>
+      </ul>
+
+      <h3>Limits</h3>
+      <ul class="checks limits">
+        <li>No offline app shell: the service worker caches hashed assets, not <code>index.html</code> or
+            navigation, so a start without network shows Chrome's error page.</li>
+        <li>Local folder sources do not exist on Android: <code>showDirectoryPicker</code> is desktop-only,
+            so "Your Device" workspace sources and the key-folder import are unavailable.</li>
+        <li>Login leaves the app for the Keycloak page in a Custom Tab and returns through the app origin.
+            Keycloak is not a trusted origin, and making it one would require asset links on that host too.</li>
+        <li>No push notifications; <code>enableNotifications</code> is off because the app has no push
+            service behind it.</li>
+        <li>The whole app is behind login, so a Play review needs app-access instructions or a test
+            account; otherwise reviewers cannot open it.</li>
+      </ul>
+
+      <h2>Where to look</h2>
+      <ul class="paths">
+        <li><span class="mono">twa/android/twa-manifest.json</span> - the Bubblewrap configuration</li>
+        <li><span class="mono">twa/build.sh</span> - validate, preflight, update, build</li>
+        <li><span class="mono">twa/README.md</span> - signing, asset links, Apache exemptions, Play checklist</li>
+        <li><span class="mono">front/public/site.webmanifest</span> - the manifest Bubblewrap downloads</li>
+        <li><span class="mono">front/index.html</span> - the manifest link and <code>crossorigin</code> attribute</li>
+        <li><span class="mono">front/vite-plugins/staticAssets.js</span> - the asset cache, and the missing navigation fallback</li>
+      </ul>
+
+      <div class="callout info">
+        <strong>Why a TWA rather than a WebView wrapper.</strong> A TWA reuses Chrome's cookies, storage and
+        rendering, so the OIDC login, IndexedDB chats, OPFS workspaces and the service worker behave as they
+        do in the browser. The cost is a deployment requirement: a few static files and Digital Asset Links
+        must be reachable without login. That is a configuration change, not a second application.
+      </div>
+    </section>
     <footer class="page-footer">
       <p>
         Sources: the repository at <span class="mono">gwdg/chat-ai</span>, its developer notes and the
