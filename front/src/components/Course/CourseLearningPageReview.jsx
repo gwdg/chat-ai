@@ -56,6 +56,7 @@ export default function CourseLearningPageReview({ course }) {
         return {
           ...entry,
           views: Number(row?.views || 0),
+          completed: Number(row?.completed || 0),
           learners: Number(row?.learners || 0),
           last_viewed: row?.last_viewed ?? null,
         };
@@ -133,6 +134,9 @@ export default function CourseLearningPageReview({ course }) {
                   <th>{t("course.analytics.skill")}</th>
                   <th className="text-right">{t("course.analytics.views")}</th>
                   <th className="text-right">
+                    {t("course.analytics.completed")}
+                  </th>
+                  <th className="text-right">
                     {t("course.analytics.learners")}
                   </th>
                   <th>{t("course.analytics.last_viewed")}</th>
@@ -165,6 +169,7 @@ export default function CourseLearningPageReview({ course }) {
                       {skillByKey.get(page.skill)?.name || page.skill || "—"}
                     </td>
                     <td className="text-right">{page.views}</td>
+                    <td className="text-right">{page.completed}</td>
                     <td className="text-right">{page.learners}</td>
                     <td className="text-[11px] text-base-content/70">
                       {dateText(page.last_viewed)}
@@ -174,7 +179,7 @@ export default function CourseLearningPageReview({ course }) {
                 {pages.length === 0 && (
                   <tr>
                     <td
-                      colSpan={5}
+                      colSpan={6}
                       className="py-6 text-center text-xs text-base-content/60"
                     >
                       {t("course.lernseiten.empty")}

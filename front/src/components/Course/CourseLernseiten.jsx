@@ -15,6 +15,7 @@ export default function CourseLernseiten({
   course,
   selectedUrl = "",
   onSelect,
+  onCompletePage,
 }) {
   const { t } = useTranslation();
   const [doc, setDoc] = useState({ status: "idle", html: "", error: null });
@@ -113,13 +114,24 @@ export default function CourseLernseiten({
                   : t("course.lernseiten.unknown_skill")}
               </p>
             </div>
-            <button
-              type="button"
-              className="btn btn-ghost btn-xs"
-              onClick={() => onSelect?.("")}
-            >
-              {t("course.lernseiten.close")}
-            </button>
+            <div className="flex flex-wrap items-center gap-1.5">
+              {onCompletePage && (
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-xs"
+                  onClick={() => onCompletePage(selected)}
+                >
+                  {t("course.lernseiten.complete")}
+                </button>
+              )}
+              <button
+                type="button"
+                className="btn btn-ghost btn-xs"
+                onClick={() => onSelect?.("")}
+              >
+                {t("course.lernseiten.close")}
+              </button>
+            </div>
           </div>
 
           {doc.status === "loading" && (

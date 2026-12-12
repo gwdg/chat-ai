@@ -9,6 +9,7 @@ import {
 } from "../../utils/gaiaContent";
 import { newQuizAttemptId, useQuizFeedback } from "../../hooks/useQuizFeedback";
 import { shuffleQuizOptions } from "../../utils/quizOptions";
+import { useCourseMistakes } from "../../hooks/useCourseMistakes";
 import { useCourseProgress } from "./CourseProgressContext";
 import CourseQuizQuestion from "./CourseQuizQuestion";
 import {
@@ -30,6 +31,7 @@ export default function CourseQuiz({ course, initialSkill = "" }) {
   const optionOrders = useRef(new Map());
   const { submit: submitFeedback } = useQuizFeedback(course);
   const { refresh: refreshProgress } = useCourseProgress();
+  const mistakes = useCourseMistakes(course);
 
   useEffect(() => {
     setSkillFilter(initialSkill);
@@ -69,6 +71,9 @@ export default function CourseQuiz({ course, initialSkill = "" }) {
       isChoiceQuestion(question) &&
       next.selection.length > 0
     ) {
+      const gradedNow = evaluateQuestion(question, next.selection);
+      if (gradedNow.correct) mistakes.resolve(question.id);
+      else mistakes.record(question.id);
       void Promise.resolve(
         submitFeedback({
           question,

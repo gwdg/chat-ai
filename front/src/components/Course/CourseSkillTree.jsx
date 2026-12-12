@@ -34,6 +34,7 @@ export default function CourseSkillTree({
   const [topicKey, setTopicKey] = useState("");
   const [selectedKey, setSelectedKey] = useState("");
   const [showAll, setShowAll] = useState(showAllDefault);
+  const [view, setView] = useState("tree");
 
   const skills = course.skillsDoc?.skills || [];
   const skillByKey = useMemo(
@@ -188,6 +189,22 @@ export default function CourseSkillTree({
               {t("course.tree.show_all")}
             </label>
           </div>
+          <div className="flex flex-wrap items-center justify-end gap-1.5">
+            <button
+              type="button"
+              className={`btn btn-xs ${view === "tree" ? "btn-active" : "btn-ghost"}`}
+              onClick={() => setView("tree")}
+            >
+              {t("course.tree.view_tree")}
+            </button>
+            <button
+              type="button"
+              className={`btn btn-xs ${view === "list" ? "btn-active" : "btn-ghost"}`}
+              onClick={() => setView("list")}
+            >
+              {t("course.tree.view_list")}
+            </button>
+          </div>
           <p className="text-[11px] text-base-content/60">
             {t("course.tree.unlocked", {
               n: visibleSkills.length,
@@ -216,6 +233,7 @@ export default function CourseSkillTree({
         <p className="text-xs text-base-content/60">{t("course.tree.hint")}</p>
       )}
 
+      {view === "tree" ? (
       <div className="max-h-[70vh] overflow-auto rounded-xl border border-base-300 bg-base-100">
         <div
           className="relative"
@@ -308,6 +326,61 @@ export default function CourseSkillTree({
           })}
         </div>
       </div>
+      ) : (
+        <ul
+          data-guide="course-skill-list"
+          className="flex max-h-[70vh] flex-col gap-1 overflow-auto rounded-xl border border-base-300 bg-base-100 p-2"
+        >
+          {[...layout.nodes]
+            .sort((a, b) => a.depth - b.depth || a.y - b.y)
+            .map((node) => {
+              const row = byKey.get(node.skill.key);
+              const level = Number(row?.level || 0);
+              const practised = Number(row?.attempts || 0) > 0;
+              const active = node.skill.key === selectedKey;
+              return (
+                <li key={node.skill.key}>
+                  <button
+                    type="button"
+                    className={`flex w-full items-center justify-between gap-2 rounded-lg border px-2.5 py-1.5 text-left text-xs ${
+                      active
+                        ? "border-primary bg-primary/10"
+                        : "border-base-300 bg-base-100 hover:border-primary/60"
+                    }`}
+                    onClick={() =>
+                      setSelectedKey(active ? "" : node.skill.key)
+                    }
+                  >
+                    <span className="min-w-0">
+                      <span className="block truncate font-medium">
+                        {node.skill.name}
+                      </span>
+                      <span className="text-[10px] text-base-content/50">
+                        {node.skill.topicKey}
+                      </span>
+                    </span>
+                    <span className="flex shrink-0 items-center gap-2">
+                      <span
+                        className={`h-2 w-2 rounded-full ${
+                          !practised
+                            ? "bg-base-300"
+                            : level >= 8
+                              ? "bg-success"
+                              : level >= 4
+                                ? "bg-warning"
+                                : "bg-error"
+                        }`}
+                      />
+                      <span className="tabular-nums text-[10px] text-base-content/60">
+                        {practised ? level.toFixed(1) : "—"}
+                      </span>
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
+        </ul>
+      )}
     </div>
   );
 }

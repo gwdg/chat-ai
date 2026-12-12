@@ -1,0 +1,306 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GAIA für Lehrende – Aus Nutzung wird Rückmeldung</title>
+<meta name="description" content="Wie GAIA Lehrende unterstützt: Abdeckung, Teilnahme, Fragenqualität, Antwortverteilung, Materialwirkung, Lernseiten-Nutzung und Inhaltslücken.">
+<style>
+  :root {
+    --base-100: #f9f5ec;
+    --base-200: #ede7dc;
+    --base-300: #dad4c7;
+    --content: #081123;
+    --muted: #4b5568;
+    --primary: #132d6c;
+    --secondary: #006e8d;
+    --accent: #df9200;
+    --success: #005820;
+    --warning: #b56300;
+    --error: #b3001c;
+    --radius: 1rem;
+    --shadow: 0 10px 30px rgba(8, 17, 35, .08);
+    --max: 72rem;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --base-100: #202333;
+      --base-200: #181926;
+      --base-300: #0d0f18;
+      --content: #eeebe4;
+      --muted: #b9b6ae;
+      --primary: #ed9f00;
+      --secondary: #43a2c3;
+      --accent: #c578ff;
+      --success: #53be70;
+      --warning: #f9ad26;
+      --error: #fb5663;
+      --shadow: 0 10px 30px rgba(0, 0, 0, .3);
+    }
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    background: var(--base-100);
+    color: var(--content);
+    font-family: "Atkinson Hyperlegible Next", system-ui, -apple-system, "Segoe UI", sans-serif;
+    line-height: 1.6;
+  }
+  a { color: var(--primary); text-underline-offset: .18em; }
+  a:hover { color: var(--secondary); }
+  .wrap { max-width: var(--max); margin: 0 auto; padding: 0 1.25rem; }
+  header.site {
+    border-bottom: 1px solid var(--base-300);
+    background: color-mix(in srgb, var(--base-100) 92%, var(--base-200));
+    position: sticky; top: 0; z-index: 10;
+    backdrop-filter: blur(10px);
+  }
+  .site-inner { display: flex; flex-wrap: wrap; gap: .75rem 1rem; align-items: center; justify-content: space-between; padding: .7rem 0; }
+  .brand { display: flex; align-items: center; gap: .6rem; font-weight: 700; letter-spacing: .01em; }
+  .brand-mark { width: 2rem; height: 2rem; border-radius: .6rem; background: var(--primary); color: var(--base-100); display: grid; place-items: center; font-size: .85rem; font-weight: 800; }
+  nav.links { display: flex; flex-wrap: wrap; gap: .35rem; }
+  nav.links a { text-decoration: none; padding: .35rem .6rem; border-radius: .5rem; font-size: .85rem; }
+  nav.links a:hover { background: var(--base-200); }
+  .hero { padding: 3.5rem 0 2.5rem; }
+  .eyebrow { display: inline-flex; align-items: center; gap: .5rem; padding: .25rem .6rem; border-radius: 999px; background: var(--base-200); color: var(--muted); font-size: .78rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+  h1 { font-size: clamp(2rem, 5vw, 3.4rem); line-height: 1.08; margin: .8rem 0; letter-spacing: -.02em; }
+  .lead { max-width: 48rem; color: var(--muted); font-size: 1.08rem; }
+  .cta { display: flex; flex-wrap: wrap; gap: .6rem; margin-top: 1.25rem; }
+  .btn { display: inline-flex; align-items: center; gap: .45rem; padding: .65rem .9rem; border-radius: .7rem; text-decoration: none; font-weight: 700; font-size: .92rem; border: 1px solid var(--primary); background: var(--primary); color: var(--base-100); }
+  .btn.secondary { background: transparent; color: var(--primary); }
+  .grid { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); }
+  .card { background: var(--base-100); border: 1px solid var(--base-300); border-radius: var(--radius); padding: 1.1rem; box-shadow: var(--shadow); }
+  .card h3 { margin: .2rem 0 .4rem; font-size: 1.02rem; }
+  .card p { margin: 0; color: var(--muted); font-size: .92rem; }
+  .icon { width: 2.2rem; height: 2.2rem; border-radius: .7rem; display: grid; place-items: center; background: color-mix(in srgb, var(--primary) 12%, var(--base-100)); color: var(--primary); font-weight: 800; }
+  section { padding: 2.2rem 0; }
+  section.alt { background: var(--base-200); border-block: 1px solid var(--base-300); }
+  h2 { font-size: clamp(1.35rem, 2.4vw, 1.8rem); margin: 0 0 .4rem; letter-spacing: -.01em; }
+  .section-note { color: var(--muted); max-width: 52rem; margin: 0 0 1rem; }
+  .steps { counter-reset: step; list-style: none; padding: 0; margin: 0; display: grid; gap: .8rem; }
+  .steps li { counter-increment: step; display: grid; grid-template-columns: 2rem 1fr; gap: .75rem; align-items: start; }
+  .steps li::before { content: counter(step); width: 2rem; height: 2rem; border-radius: 999px; display: grid; place-items: center; background: var(--primary); color: var(--base-100); font-weight: 800; font-size: .85rem; }
+  .steps strong { display: block; }
+  .steps span { color: var(--muted); font-size: .92rem; }
+  .callout { border-left: .3rem solid var(--accent); background: color-mix(in srgb, var(--accent) 10%, var(--base-100)); padding: 1rem 1.1rem; border-radius: .8rem; }
+  .callout p { margin: .35rem 0 0; color: var(--muted); }
+  .callout.warn { border-left-color: var(--warning); background: color-mix(in srgb, var(--warning) 10%, var(--base-100)); }
+  .pill { display: inline-block; padding: .15rem .5rem; border-radius: 999px; background: var(--base-200); color: var(--muted); font-size: .75rem; font-weight: 700; }
+  details { border: 1px solid var(--base-300); border-radius: .8rem; padding: .75rem 1rem; background: var(--base-100); }
+  details + details { margin-top: .5rem; }
+  summary { cursor: pointer; font-weight: 700; }
+  summary::marker { color: var(--primary); }
+  table { width: 100%; border-collapse: collapse; font-size: .88rem; }
+  th, td { text-align: left; padding: .45rem .5rem; border-bottom: 1px solid var(--base-300); vertical-align: top; }
+  th { color: var(--muted); font-size: .75rem; text-transform: uppercase; letter-spacing: .05em; }
+  .bar { height: .45rem; border-radius: 999px; background: var(--base-300); overflow: hidden; min-width: 4rem; }
+  .bar > span { display: block; height: 100%; background: var(--primary); }
+  .bar.warn > span { background: var(--warning); }
+  .bar.bad > span { background: var(--error); }
+  .small { color: var(--muted); font-size: .8rem; }
+  footer.site { border-top: 1px solid var(--base-300); padding: 1.5rem 0 2.5rem; color: var(--muted); font-size: .85rem; }
+  .footer-inner { display: flex; flex-wrap: wrap; gap: .8rem 1.5rem; justify-content: space-between; }
+  @media (max-width: 640px) {
+    .hero { padding-top: 2.2rem; }
+    .site-inner { align-items: flex-start; }
+  }
+  @media print {
+    header.site, .cta, footer.site nav { display: none; }
+    body { background: #fff; color: #000; }
+    .card, details { box-shadow: none; border-color: #ccc; break-inside: avoid; }
+    section.alt { background: #fff; }
+    a { color: #000; }
+    table { font-size: .75rem; }
+  }
+</style>
+</head>
+<body>
+<header class="site">
+  <div class="wrap site-inner">
+    <a class="brand" href="/" style="text-decoration:none;color:inherit">
+      <span class="brand-mark" aria-hidden="true">G</span>
+      <span>GAIA <span style="font-weight:400;color:var(--muted)">· Lehrende</span></span>
+    </a>
+    <nav class="links" aria-label="Seiten">
+      <a href="#sicht">Was du siehst</a>
+      <a href="#fragen">Fragen</a>
+      <a href="#material">Material</a>
+      <a href="#grenzen">Grenzen</a>
+      <a href="/gaia/studierende.html">Für Studierende</a>
+    </nav>
+  </div>
+</header>
+
+<main>
+  <div class="wrap hero">
+    <span class="eyebrow">Teaching analytics</span>
+    <h1>Aus Nutzung wird Rückmeldung.<br>Aus Rückmeldung bessere Lehre.</h1>
+    <p class="lead">
+      GAIA zeigt dir, wie dein Kurs tatsächlich genutzt wird: welche Kompetenzen
+      erreicht werden, welche Fragen funktionieren, welches Material Wirkung zeigt
+      und wo Inhalte fehlen. Aggregiert, ohne einzelne Studierende zu entblößen.
+    </p>
+    <div class="cta">
+      <a class="btn" href="/chat">Kurs öffnen</a>
+      <a class="btn secondary" href="#sicht">Die Ansichten</a>
+    </div>
+    <p style="margin-top:1rem;color:var(--muted);font-size:.85rem">
+      Die Lehrendenansicht zeigt automatisch die erweiterten Bereiche
+      (Arcanas, Agents, MCP). In der Studierendenansicht sind sie aus.
+    </p>
+  </div>
+
+  <section class="alt" id="sicht">
+    <div class="wrap">
+      <h2>Was du in der Lehrendenansicht siehst</h2>
+      <p class="section-note">
+        Der Rollenwechsel ändert das gesamte Menü: Lehrende sehen Analytics,
+        Skills, Skill-Tree, Quiz und Lernseiten; Studierende sehen den Lernpfad
+        und die Lernansicht. Die Abdeckung bleibt in beiden pädagogischen
+        Ansichten sichtbar.
+      </p>
+      <div class="grid">
+        <article class="card">
+          <div class="icon" aria-hidden="true">▦</div>
+          <h3>Abdeckung</h3>
+          <p>Wie viele Skills eine Lernseite haben, welche Fragetypen vorkommen und ob Erklärungen fehlen.</p>
+        </article>
+        <article class="card">
+          <div class="icon" aria-hidden="true">◉</div>
+          <h3>Teilnahme und Niveau</h3>
+          <p>Anzahl Teilnehmende, Versuche, Richtigquote, Niveauverteilung und Niveaus je Skill – als Aggregate.</p>
+        </article>
+        <article class="card">
+          <div class="icon" aria-hidden="true">?</div>
+          <h3>Fragenqualität</h3>
+          <p>Richtigquote, Nutzung, Qualitätsurteil (gut, zu leicht, zu schwer, zu wenige Antworten) und Antwortverteilung.</p>
+        </article>
+        <article class="card">
+          <div class="icon" aria-hidden="true">↔</div>
+          <h3>Materialwirkung</h3>
+          <p>Öffnungen und Abschlüsse je Lernseite oder Datei; Richtigquote von Lernenden mit und ohne Material.</p>
+        </article>
+        <article class="card">
+          <div class="icon" aria-hidden="true">⌁</div>
+          <h3>Lernpfad</h3>
+          <p>Die Reihenfolge der Skills im Lernpfad, kombiniert mit Materialnutzung und Quizergebnissen.</p>
+        </article>
+        <article class="card">
+          <div class="icon" aria-hidden="true">…</div>
+          <h3>Inhaltslücken</h3>
+          <p>Skills ohne Lernseite oder ohne Frage – als Arbeitsliste, exportierbar als CSV.</p>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <section id="fragen">
+    <div class="wrap">
+      <h2>Fragen prüfen und verbessern</h2>
+      <ol class="steps">
+        <li><span><strong>Analytics öffnen</strong><span>Qualitätsfilter „Auffällige zuerst“ zeigt zu leichte, zu schwere und noch nicht beurteilbare Fragen.</span></span></li>
+        <li><span><strong>Eine Frage öffnen</strong><span>Du siehst nur die ausgewählte Frage mit Antworten, Richtigquote und Antwortverteilung – nicht den ganzen Fragenkatalog.</span></span></li>
+        <li><span><strong>Distraktor prüfen</strong><span>GAIA markiert die meistgewählte falsche Antwort. Ist sie zu attraktiv, ist die Frage oder der Distraktor unklar.</span></span></li>
+        <li><span><strong>Status und Notiz</strong><span>„Offen“, „In Ordnung“, „Überarbeiten“ oder „Ausmustern“ setzen und eine Notiz für das Kursteam speichern.</span></span></li>
+      </ol>
+      <div class="callout" style="margin-top:1.2rem">
+        <strong>Qualität ist ein Hinweis, kein Urteil.</strong>
+        <p>Eine hohe Richtigquote kann auch bedeuten, dass die Frage zu leicht ist; eine niedrige, dass die Erklärung fehlt. Die Antwortverteilung zeigt, wo das Problem liegt.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="alt" id="material">
+    <div class="wrap">
+      <h2>Material und Lernseiten</h2>
+      <div class="grid">
+        <article class="card">
+          <h3>Wer hat was geöffnet?</h3>
+          <p>Lernseiten und Materialdateien zählen Öffnungen, Abschlüsse und verschiedene Lernende – nicht einzelne Namen.</p>
+        </article>
+        <article class="card">
+          <h3>Vorschau direkt in der Ansicht</h3>
+          <p>Ein Klick auf eine Lernseite öffnet die Seite unterhalb der Liste, nicht in einem neuen Fenster.</p>
+        </article>
+        <article class="card">
+          <h3>Wirkt das Material?</h3>
+          <p>Die Analytics vergleichen die Richtigquote von Lernenden mit und ohne Material und zeigen die Korrelation zwischen Nutzung und Ergebnis.</p>
+        </article>
+        <article class="card">
+          <h3>Was fehlt?</h3>
+          <p>Die Inhaltslücken-Liste nennt Skills ohne Lernseite oder Frage. Der CSV-Export macht daraus eine Aufgabe für das Kursteam.</p>
+        </article>
+      </div>
+      <div class="callout warn" style="margin-top:1.2rem">
+        <strong>Kleine Gruppen schützen.</strong>
+        <p>Bei weniger als fünf Teilnehmenden zeigt GAIA keine Quoten und Korrelationen – nur Zählwerte. Das verhindert Rückschlüsse auf Einzelpersonen.</p>
+      </div>
+    </div>
+  </section>
+
+  <section id="grenzen">
+    <div class="wrap">
+      <h2>Grenzen und Verantwortung</h2>
+      <div class="grid">
+        <article class="card">
+          <h3>Keine Einzelpersonen</h3>
+          <p>Die Lehrendenansicht liefert Aggregate. Einzelne Antworten, Namen oder Verläufe werden nicht angezeigt.</p>
+        </article>
+        <article class="card">
+          <h3>Korrelation ist kein Beweis</h3>
+          <p>Mehr Materialkonsum und bessere Ergebnisse hängen zusammen – ob das Material die Ursache ist, zeigt die Statistik nicht.</p>
+        </article>
+        <article class="card">
+          <h3>Keine Benotung</h3>
+          <p>GAIA ist ein Lernwerkzeug. Die Übungen und Niveaus sind keine Prüfungsleistung und nicht für Benotung gedacht.</p>
+        </article>
+        <article class="card">
+          <h3>Kurs bleibt nutzbar</h3>
+          <p>Ohne Fortschrittsdienst funktionieren Lernseiten, Material und das lokale Quiz weiter; nur adaptive Empfehlungen und Analytics entfallen.</p>
+        </article>
+      </div>
+      <p class="small" style="margin-top:1rem">
+        Die Rolle „Lehrende“ wird im Produktivbetrieb über die Anmeldung/Gruppe
+        vergeben, nicht nur über die Marke. Der Test-Rollenwechsel ist ein
+        Entwicklungsmerkmal.
+      </p>
+    </div>
+  </section>
+
+  <section class="alt">
+    <div class="wrap">
+      <h2>Häufige Fragen</h2>
+      <details>
+        <summary>Kann ich einzelne Studierende sehen?</summary>
+        <p>Nein. Die Analytics sind aggregiert. Das schützt die Studierenden und entspricht dem Datenschutzkonzept von GAIA.</p>
+      </details>
+      <details>
+        <summary>Warum sind manche Fragen „zu wenige Antworten“?</summary>
+        <p>Erst ab fünf Antworten lässt sich eine Richtigquote sinnvoll beurteilen. Vorher ist die Stichprobe zu klein für eine Aussage.</p>
+      </details>
+      <details>
+        <summary>Was bedeutet die Materialkorrelation?</summary>
+        <p>Sie beschreibt den Zusammenhang zwischen Materialnutzung und Richtigquote über Skills. Sie ist ein Hinweis zum Nachfragen, kein kausaler Beweis.</p>
+      </details>
+      <details>
+        <summary>Kann ich den Kurs direkt bearbeiten?</summary>
+        <p>Die Kursinhalte werden im GAIA-Kursformat gepflegt; die Übersicht zeigt Lücken und Fragenqualität. Der eigentliche Authoring-Workspace ist der nächste Ausbauschritt.</p>
+      </details>
+    </div>
+  </section>
+</main>
+
+<footer class="site">
+  <div class="wrap footer-inner">
+    <p>GAIA · Lernassistent der Universität Göttingen · Stand Dezember 2026</p>
+    <nav class="links" aria-label="Rechtliches">
+      <a href="/gaia/studierende.html">Für Studierende</a>
+      <a href="/about">Über GAIA</a>
+      <a href="/accessibility">Barrierefreiheit</a>
+      <a href="https://gaia.uni-goettingen.de/legal/data-protection">Datenschutz</a>
+    </nav>
+  </div>
+</footer>
+</body>
+</html>

@@ -24,11 +24,18 @@ The learner view gained:
   or the course tutor.
 - **topic range bars** in the competence sidebar and the Skills tab: the band
   between the weakest and strongest subskill, with the average marker.
-- a **progressive skill tree**: it starts with the root skills, adds a follow-up
-  only when all its prerequisites reach 4/10 (already practised skills always
-  stay visible), colours nodes by level (strong/in progress/needs practice/not
-  started) and shows the level and a mini bar. “Show all skills” reveals the
-  rest; without consent or the service the full tree stays available.
+- a **progressive skill tree** with a list view for small screens: it starts
+  with the root skills, adds a follow-up only when all its prerequisites reach
+  4/10 (already practised skills always stay visible), colours nodes by level
+  (strong/in progress/needs practice/not started) and shows the level and a mini
+  bar. “Show all skills” reveals the rest; without consent or the service the
+  full tree stays available.
+- an **adaptive Practice tab**: five questions from `select_quiz_question`
+  (weak/due first, local fallback), a session summary and a mistakes hand-off.
+- a local **mistake notebook**: wrong answers from the quiz and the session,
+  with retry and resolve; it never leaves the browser.
+- **learning-page completion**: “Mark as read” reports a completion event next
+  to the opening; the teaching views show both.
 - a shared **skill detail** with every learning page for the skill, its quiz,
   the course-material files matched by topic/tag (explicit `materials` wins),
   and “Work on this skill”.
@@ -43,16 +50,19 @@ view uses them in three places:
   details: usage, quality, answers with how often learners picked each option,
   the correct answer and the explanation. The static all-questions review page
   is gone; Abdeckung stays.
-- **Learning pages** lists each page with views, distinct learners and the last
-  opening, plus the material files that were opened. Clicking a page previews
-  it in the pane beside the list.
+- **Learning pages** lists each page with views, completions, distinct learners
+  and the last opening, plus the material files that were opened. Clicking a
+  page previews it below the list.
 - **Analytics** adds a learning-path/material/outcome table: path position,
   material views and learners, quiz attempts and correct rate, and the correct
   rate of learners **with** versus **without** that material (`viewer_lift`),
   plus the aggregate material↔correct-rate correlation from `saia-gaia`.
 
 The teaching view also shows participation, score bands, per-skill levels and
-per-question quality from `get_course_statistics`. Questions can be filtered by
+per-question quality from `get_course_statistics`. Questions carry a teacher
+review status and note (`set_question_review`), and the detail marks the most
+chosen wrong answer. Analytics adds a content-gap list with CSV export and
+withholds rates/correlations below five participants. Questions can be filtered by
 quality/competency, opened with answers and explanation, and sent to practice.
 The tool returns aggregates only, never learner ids. Quality is `good`,
 `too_easy` (`>= 90 %`), `too_hard` (`<= 20 %`) or `insufficient` below five

@@ -13,6 +13,8 @@ import ChatFilePreviewPanel from "../components/Conversation/ChatFilePreviewPane
 import CourseAnalytics from "../components/Course/CourseAnalytics";
 import { CourseProgressProvider } from "../components/Course/CourseProgressContext";
 import CourseLearningPath from "../components/Course/CourseLearningPath";
+import CourseMistakes from "../components/Course/CourseMistakes";
+import CoursePracticeSession from "../components/Course/CoursePracticeSession";
 import CourseLernseiten from "../components/Course/CourseLernseiten";
 import CourseMaterial from "../components/Course/CourseMaterial";
 import CourseProgressSidebar from "../components/Course/CourseProgressSidebar";
@@ -39,7 +41,9 @@ const LEARN_TABS = [
   { id: "skills", labelKey: "course.tab_skills", guide: "course-tab-skills" },
   { id: "tree", labelKey: "course.tab_tree", guide: "course-tab-tree" },
   { id: "path", labelKey: "course.tab_path", guide: "course-tab-path" },
+  { id: "session", labelKey: "course.tab_session", guide: "course-tab-session" },
   { id: "quiz", labelKey: "course.tab_quiz", guide: "course-tab-quiz" },
+  { id: "mistakes", labelKey: "course.tab_mistakes", guide: "course-tab-mistakes" },
   {
     id: "lernseiten",
     labelKey: "course.tab_lernseiten",
@@ -140,6 +144,8 @@ export default function CoursePage() {
   const [lernseiteUrl, setLernseiteUrl] = useState("");
   const [selectedSkill, setSelectedSkill] = useState("");
   const [focusSkill, setFocusSkill] = useState("");
+  const [sessionSkill, setSessionSkill] = useState("");
+  const [sessionCandidates, setSessionCandidates] = useState([]);
   const [starting, setStarting] = useState(false);
 
   useEffect(() => {
@@ -237,6 +243,12 @@ export default function CoursePage() {
       item: file.item || `${file.collection || ""}/${file.name || ""}`,
       skill,
     });
+  };
+
+  const startSession = (skill, candidates = []) => {
+    setSessionSkill(skill?.key || "");
+    setSessionCandidates(candidates);
+    setLearnTab("session");
   };
 
   const title = status === "ready" ? course.title : t("course.title");
@@ -411,9 +423,13 @@ export default function CoursePage() {
                           ? "course-tab-path"
                           : tab.id === "analytics"
                             ? "course-tab-analytics"
-                            : tab.id === "lernseiten"
-                              ? "course-tab-lernseiten-review"
-                              : tab.guide
+                            : tab.id === "session"
+                              ? "course-tab-session"
+                              : tab.id === "mistakes"
+                                ? "course-tab-mistakes"
+                                : tab.id === "lernseiten"
+                                  ? "course-tab-lernseiten-review"
+                                  : tab.guide
                   }
                   onClick={() =>
                     trainer ? setReviewTab(tab.id) : setLearnTab(tab.id)
@@ -448,8 +464,9 @@ export default function CoursePage() {
               canSwitchRole
                 ? (skillKey) => {
                     switchRole("student");
-                    setQuizSkill(skillKey);
-                    setLearnTab("quiz");
+                    setSessionSkill(skillKey);
+                    setSessionCandidates([]);
+                    setLearnTab("session");
                   }
                 : undefined
             }
@@ -460,10 +477,7 @@ export default function CoursePage() {
             course={course}
             focusSkill={focusSkill}
             onOpenLernseite={openLearningPage}
-            onQuizSkill={(skill) => {
-              setQuizSkill(skill.key);
-              setLearnTab("quiz");
-            }}
+            onQuizSkill={(skill) => startSession(skill)}
             onChatSkill={(skill) =>
               startChat(
                 t("course.skills.chat_prompt", {
@@ -490,10 +504,7 @@ export default function CoursePage() {
             onOpenMaterial={() => setLearnTab("material")}
             onViewMaterial={trackMaterialFile}
             onOpenLernseite={openLearningPage}
-            onQuizSkill={(skill) => {
-              setQuizSkill(skill.key);
-              setLearnTab("quiz");
-            }}
+            onQuizSkill={(skill) => startSession(skill)}
             onChatSkill={(skill) =>
               startChat(
                 t("course.skills.chat_prompt", {
@@ -513,10 +524,7 @@ export default function CoursePage() {
               setLearnTab("path");
             }}
             onOpenLernseite={openLearningPage}
-            onQuizSkill={(skill) => {
-              setQuizSkill(skill.key);
-              setLearnTab("quiz");
-            }}
+            onQuizSkill={(skill) => startSession(skill)}
             onChatSkill={(skill) =>
               startChat(
                 t("course.skills.chat_prompt", {
@@ -525,6 +533,25 @@ export default function CoursePage() {
                 }),
               )
             }
+          />
+        ) : activeTab === "session" ? (
+          <CoursePracticeSession
+            course={course}
+            focusSkill={sessionSkill}
+            candidates={sessionCandidates}
+            onClose={() => {
+              setSessionCandidates([]);
+              setLearnTab("path");
+            }}
+          />
+        ) : activeTab === "mistakes" ? (
+          <CourseMistakes
+            course={course}
+            onRetry={(ids) => {
+              setSessionSkill("");
+              setSessionCandidates(ids);
+              setLearnTab("session");
+            }}
           />
         ) : activeTab === "quiz" ? (
           <CourseQuiz
@@ -541,6 +568,14 @@ export default function CoursePage() {
           <CourseLernseiten
             course={course}
             selectedUrl={lernseiteUrl}
+            onCompletePage={(entry) =>
+              trackMaterial({
+                kind: "lernseite",
+                item: entry.url,
+                skill: entry.skill || "",
+                completed: true,
+              })
+            }
             onSelect={(url) => {
               if (!url) {
                 setLernseiteUrl("");

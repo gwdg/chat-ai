@@ -20,6 +20,7 @@ export default function CourseQuizQuestion({
   onChange,
   progress = null,
   footer = null,
+  allowReset = true,
 }) {
   const { t } = useTranslation();
   if (!question) return null;
@@ -148,7 +149,7 @@ export default function CourseQuizQuestion({
               {t("course.quiz.show_solution")}
             </button>
           </>
-        ) : (
+        ) : allowReset ? (
           <button
             type="button"
             className="btn btn-ghost btn-sm gap-1"
@@ -157,7 +158,7 @@ export default function CourseQuizQuestion({
             <RotateCcw size={14} aria-hidden="true" />
             {t("course.quiz.reset")}
           </button>
-        )}
+        ) : null}
 
         {footer}
       </div>

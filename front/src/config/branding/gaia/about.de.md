@@ -39,3 +39,8 @@ Deine Einwilligungen kannst du im Profil unter *Chat-Einstellungen → Deine Ein
 ## Kontakt
 
 Fragen zum Dienst: siehe die [GAIA-Dokumentation](https://gaia.pages.gwdg.de/gaia/). Probleme mit der App selbst kannst du über die Fehlermeldung in der Fußzeile melden.
+
+## Für Studierende und Lehrende
+
+- [GAIA für Studierende](/gaia/studierende.html) – Lernpfad, adaptive Übungen, Fehlernotizbuch und Lernmaterial.
+- [GAIA für Lehrende](/gaia/lehrende.html) – Abdeckung, Teilnahme, Fragenqualität, Materialwirkung und Inhaltslücken.

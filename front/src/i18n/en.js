@@ -919,6 +919,10 @@ export default {
         "Open the Learning path tab. It recommends what to learn next: a ready new skill after its prerequisites, a due or weak skill to strengthen, or a skill you choose yourself.",
       step2:
         "Use a card to start the learning page, practise the skill, open its details and materials, or ask the course tutor.",
+      step3:
+        "Open Practice for a short adaptive session: five questions chosen from your profile, with a summary at the end.",
+      step4:
+        "Open Mistakes to retry wrong answers from this browser; a correct retry removes the question from the notebook.",
     },
     course_analytics: {
       title: "Read the course analytics",
@@ -2235,6 +2239,8 @@ export default {
     tab_skills: "Skills",
     tab_tree: "Skill tree",
     tab_path: "Learning path",
+    tab_session: "Practice",
+    tab_mistakes: "Mistakes",
     tab_quiz: "Quiz",
     tab_lernseiten: "Learning pages",
     tab_material: "Course material",
@@ -2269,6 +2275,43 @@ export default {
       material_usage: "Course material usage",
       views_learners: "{{views}} views · {{learners}} learners",
       preview_hint: "Select a learning page to preview it here.",
+    },
+    gaps: {
+      title: "Content gaps",
+      description:
+        "{{pages}} skills still need a learning page and {{questions}} need a quiz question. Export the list for the course team.",
+      export: "Export CSV",
+      none: "Every skill has a learning page and at least one question.",
+      page: "No learning page",
+      questions: "No question",
+    },
+    session: {
+      title: "Adaptive practice",
+      description:
+        "Five questions chosen from your profile: weak and due skills first, then new material.",
+      description_skill: "Five questions for {{skill}}, chosen from your profile.",
+      close: "Back",
+      start: "Start {{n}} questions",
+      loading: "Choosing the next question…",
+      progress: "Question {{current}} of {{total}}",
+      next: "Next question",
+      finish: "Finish",
+      summary: "{{correct}} of {{total}} correct",
+      wrong_hint:
+        "Wrong answers are in your mistake notebook; retry them from there.",
+      again: "Practise again",
+      empty: "No question is available for this selection.",
+    },
+    mistakes: {
+      title: "Mistake notebook",
+      description:
+        "Wrong answers from this browser. Retry them here; resolving a question removes it from the notebook.",
+      retry_all: "Retry all ({{n}})",
+      retry_one: "Retry",
+      resolve: "Done",
+      clear: "Clear notebook",
+      empty: "No wrong answers stored. Nice.",
+      no_skill: "No skill assigned",
     },
     skill_detail: {
       material_title: "Course material for this skill",
@@ -2310,6 +2353,8 @@ export default {
       legend_weak: "Needs practice",
       legend_not_started: "Not started",
       show_all: "Show all skills",
+      view_tree: "Tree",
+      view_list: "List",
       unlocked: "{{n}} of {{total}} skills unlocked",
       locked_hint: "{{n}} more unlock at 4/10 in their prerequisites.",
       clear: "Clear selection",
@@ -2363,6 +2408,7 @@ export default {
       belongs_to: "Belongs to: {{name}}",
       unknown_skill: "No skill assigned",
       close: "Close",
+      complete: "Mark as read",
       pick: "Pick a learning page above.",
     },
     progress: {
@@ -2439,6 +2485,18 @@ export default {
       selected_share: "{{count}}× chosen ({{percent}} %)",
       close: "Close",
       practice_skill: "Practise competency",
+      small_cohort:
+        "Fewer than five learners have participated. Counts are shown, but rates and correlations are withheld to protect individuals.",
+      distractor_hint:
+        "Answer {{letter}} is the most-chosen wrong option ({{percent}} % of attempts).",
+      review_label: "Review",
+      review_open: "Open",
+      review_ok: "Okay",
+      review_rewrite: "Rewrite",
+      review_retire: "Retire",
+      review_note: "Note for the course team",
+      review_save: "Save review",
+      review_saved: "Saved",
       material_usage_title: "Learning pages and material usage",
       material_usage_description:
         "How often learners opened a learning page or a course-material file. Only openings are counted, never the content.",
@@ -2447,6 +2505,7 @@ export default {
       material_kind_lernseite: "Learning page",
       material_kind_material: "Course material",
       views: "Views",
+      completed: "Completed",
       learners: "Learners",
       last_viewed: "Last viewed",
       no_usage: "No usage recorded yet.",

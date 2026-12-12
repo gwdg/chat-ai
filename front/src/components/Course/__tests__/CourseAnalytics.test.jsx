@@ -49,7 +49,7 @@ const course = {
 
 const statistics = {
   course: "c",
-  participants: 2,
+  participants: 6,
   attempts: 4,
   correct: 3,
   correct_rate: 0.75,

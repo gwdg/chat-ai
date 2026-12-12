@@ -80,6 +80,8 @@ const hasDynamicCoursePathTab = sourceText.includes('? "course-tab-path"');
 const hasDynamicCourseAnalyticsTab = sourceText.includes(
   '? "course-tab-analytics"',
 );
+const hasDynamicCourseSessionTab = sourceText.includes('? "course-tab-session"');
+const hasDynamicCourseMistakesTab = sourceText.includes('? "course-tab-mistakes"');
 
 function getKey(object, key) {
   return key.split(".").reduce((value, part) => value?.[part], object);
@@ -113,7 +115,9 @@ function checkTarget(target, featureId, label, errors) {
         !(value === "course-tab-material" && hasDynamicCourseMaterialTab) &&
         !(value === "course-tab-tree" && hasDynamicCourseTreeTab) &&
         !(value === "course-tab-path" && hasDynamicCoursePathTab) &&
-        !(value === "course-tab-analytics" && hasDynamicCourseAnalyticsTab)
+        !(value === "course-tab-analytics" && hasDynamicCourseAnalyticsTab) &&
+        !(value === "course-tab-session" && hasDynamicCourseSessionTab) &&
+        !(value === "course-tab-mistakes" && hasDynamicCourseMistakesTab)
       ) {
         errors.push(`${featureId}: ${label} targets missing data-guide="${value}"`);
       }

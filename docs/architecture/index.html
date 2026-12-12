@@ -6165,7 +6165,9 @@ x-saia-bridge-depth: 2
           the competence sidebar, the topic min-max bars, the skill detail and the learning path; without
           the consent purpose it explains why it is empty instead of fetching. The skill tree is
           progressive for learners: roots first, then a follow-up once its prerequisites reach 4/10,
-          coloured and labelled by level, with “Show all skills” as the escape hatch.
+          coloured and labelled by level, with “Show all skills” and a list view as escape hatches. The
+          Practice tab runs a five-question adaptive session; wrong answers from the quiz and the session
+          collect in a local mistake notebook, and learning pages can be marked as read.
         </li>
         <li>
           <b>Competencies are ranges, not one average.</b> The competence sidebar and the Skills tab show a
@@ -6183,7 +6185,9 @@ x-saia-bridge-depth: 2
           (<code>good</code>, <code>too_easy</code>, <code>too_hard</code> or
           <code>insufficient</code> below the minimum attempts). The Quiz tab keeps only the chosen
           question's details and answer-selection distribution; the Learning pages tab previews a clicked
-          page. No learner identity is returned.
+          page below the list; questions carry a teacher review status/note and the most-chosen wrong
+          answer is flagged; the content-gap list exports to CSV and rates/correlations stay hidden below
+          five participants. No learner identity is returned.
         </li>
         <li>
           <b>Openings are tracked only with consent; the correlation is aggregate.</b> A learner opening a
@@ -6410,6 +6414,12 @@ x-saia-bridge-depth: 2
         <li><span class="mono">front/src/components/Course/CourseLearningPageReview.jsx</span> and
             <span class="mono">CourseCoverage.jsx</span> - the teaching preview of a learning page and the
             shared coverage card</li>
+        <li><span class="mono">front/src/components/Course/CoursePracticeSession.jsx</span>,
+            <span class="mono">CourseMistakes.jsx</span> and
+            <span class="mono">hooks/useCourseMistakes.js</span> - adaptive practice and the local
+            mistake notebook</li>
+        <li><span class="mono">front/public/gaia/studierende.html</span> and
+            <span class="mono">lehrende.html</span> - the two shareable role help pages</li>
         <li><span class="mono">front/src/utils/courseCatalog.js</span> and
             <span class="mono">front/src/utils/gaiaContent.js</span> - the persona and course formats</li>
         <li><span class="mono">front/src/config/branding/gaia/features/course-material/</span> - fences,

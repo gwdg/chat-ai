@@ -932,6 +932,10 @@ export default {
         "Öffnen Sie den Reiter „Lernpfad“. Er empfiehlt, was als Nächstes zu lernen ist: ein neuer Skill, dessen Voraussetzungen bereit sind, ein fälliger oder schwacher Skill zum Festigen oder ein Skill, den Sie selbst wählen.",
       step2:
         "Nutzen Sie eine Karte, um die Lernseite zu starten, den Skill zu üben, Details und Material zu öffnen oder den Kurs-Tutor zu fragen.",
+      step3:
+        "Öffnen Sie „Üben“ für eine kurze adaptive Session: fünf Fragen aus Ihrem Profil, am Ende mit einer Zusammenfassung.",
+      step4:
+        "Öffnen Sie das Fehlernotizbuch, um falsche Antworten aus diesem Browser zu wiederholen; eine richtige Wiederholung entfernt die Frage.",
     },
     course_analytics: {
       title: "Die Kursauswertung lesen",
@@ -2254,6 +2258,8 @@ export default {
     tab_skills: "Skills",
     tab_tree: "Skillbaum",
     tab_path: "Lernpfad",
+    tab_session: "Üben",
+    tab_mistakes: "Fehlernotizbuch",
     tab_quiz: "Quiz",
     tab_lernseiten: "Lernseiten",
     tab_material: "Kursmaterial",
@@ -2288,6 +2294,43 @@ export default {
       material_usage: "Nutzung des Kursmaterials",
       views_learners: "{{views}} Aufrufe · {{learners}} Lernende",
       preview_hint: "Wählen Sie eine Lernseite, um sie hier anzuzeigen.",
+    },
+    gaps: {
+      title: "Inhaltslücken",
+      description:
+        "{{pages}} Skills brauchen noch eine Lernseite, {{questions}} eine Quizfrage. Die Liste lässt sich für das Kursteam exportieren.",
+      export: "CSV exportieren",
+      none: "Jeder Skill hat eine Lernseite und mindestens eine Frage.",
+      page: "Keine Lernseite",
+      questions: "Keine Frage",
+    },
+    session: {
+      title: "Adaptive Übung",
+      description:
+        "Fünf Fragen aus Ihrem Profil: schwache und fällige Skills zuerst, dann neues Material.",
+      description_skill: "Fünf Fragen zu {{skill}}, aus Ihrem Profil gewählt.",
+      close: "Zurück",
+      start: "{{n}} Fragen starten",
+      loading: "Nächste Frage wird gewählt…",
+      progress: "Frage {{current}} von {{total}}",
+      next: "Nächste Frage",
+      finish: "Beenden",
+      summary: "{{correct}} von {{total}} richtig",
+      wrong_hint:
+        "Falsche Antworten liegen im Fehlernotizbuch; dort können Sie sie wiederholen.",
+      again: "Noch einmal üben",
+      empty: "Für diese Auswahl ist keine Frage verfügbar.",
+    },
+    mistakes: {
+      title: "Fehlernotizbuch",
+      description:
+        "Falsch beantwortete Fragen aus diesem Browser. Wiederholen Sie sie hier; „Erledigt“ entfernt eine Frage.",
+      retry_all: "Alle wiederholen ({{n}})",
+      retry_one: "Wiederholen",
+      resolve: "Erledigt",
+      clear: "Notizbuch leeren",
+      empty: "Keine falschen Antworten gespeichert. Gut so.",
+      no_skill: "Kein Skill zugeordnet",
     },
     skill_detail: {
       material_title: "Kursmaterial zu diesem Skill",
@@ -2330,6 +2373,8 @@ export default {
       legend_weak: "Übungsbedarf",
       legend_not_started: "Nicht begonnen",
       show_all: "Alle Skills zeigen",
+      view_tree: "Baum",
+      view_list: "Liste",
       unlocked: "{{n}} von {{total}} Skills freigeschaltet",
       locked_hint: "{{n}} weitere werden bei 4/10 in ihren Voraussetzungen freigeschaltet.",
       clear: "Auswahl aufheben",
@@ -2383,6 +2428,7 @@ export default {
       belongs_to: "Gehört zu: {{name}}",
       unknown_skill: "Kein Skill zugeordnet",
       close: "Schließen",
+      complete: "Als gelesen markieren",
       pick: "Wählen Sie oben eine Lernseite aus.",
     },
     progress: {
@@ -2459,6 +2505,18 @@ export default {
       selected_share: "{{count}}× gewählt ({{percent}} %)",
       close: "Schließen",
       practice_skill: "Kompetenz üben",
+      small_cohort:
+        "Es haben weniger als fünf Lernende teilgenommen. Zählwerte werden gezeigt, Quoten und Korrelationen zum Schutz Einzelner zurückgehalten.",
+      distractor_hint:
+        "Antwort {{letter}} ist die meistgewählte falsche Option ({{percent}} % der Versuche).",
+      review_label: "Prüfung",
+      review_open: "Offen",
+      review_ok: "In Ordnung",
+      review_rewrite: "Überarbeiten",
+      review_retire: "Ausmustern",
+      review_note: "Notiz für das Kursteam",
+      review_save: "Prüfung speichern",
+      review_saved: "Gespeichert",
       material_usage_title: "Lernseiten- und Materialnutzung",
       material_usage_description:
         "Wie oft Lernende eine Lernseite oder eine Kursmaterialdatei geöffnet haben. Gezählt werden nur Aufrufe, nie der Inhalt.",
@@ -2467,6 +2525,7 @@ export default {
       material_kind_lernseite: "Lernseite",
       material_kind_material: "Kursmaterial",
       views: "Aufrufe",
+      completed: "Abgeschlossen",
       learners: "Lernende",
       last_viewed: "Zuletzt geöffnet",
       no_usage: "Noch keine Nutzung erfasst.",

@@ -2,7 +2,8 @@ import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Award, RefreshCw, Search, Users } from "lucide-react";
 
-import { getCourseStatistics } from "../../apis/saiaGaia";
+import { getCourseStatistics, setQuestionReview } from "../../apis/saiaGaia";
+import CourseContentGaps from "./CourseContentGaps";
 import CourseCoverage from "./CourseCoverage";
 import { QUIZ_TYPE_LABEL_KEY } from "./quizAnswer";
 
@@ -40,6 +41,9 @@ export default function CourseAnalytics({
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState("quality");
   const [selectedId, setSelectedId] = useState("");
+  const [review, setReview] = useState({ status: "open", note: "" });
+  const [reviewSaving, setReviewSaving] = useState(false);
+  const [reviewSaved, setReviewSaved] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -136,6 +140,33 @@ export default function CourseAnalytics({
     [questions, selectedId],
   );
 
+  const distractor = useMemo(() => {
+    if (!selected) return null;
+    const correct = new Set(selected.data?.correct || []);
+    let top = null;
+    for (const row of selected.selections || []) {
+      const index = Number(row.index);
+      if (correct.has(index)) continue;
+      if (!top || Number(row.count) > Number(top.count)) {
+        top = { index, count: Number(row.count) };
+      }
+    }
+    if (!top || top.count <= 0 || !selected.attempts) return null;
+    return {
+      ...top,
+      letter: String.fromCharCode(65 + top.index),
+      percent: top.count / selected.attempts,
+    };
+  }, [selected]);
+
+  useEffect(() => {
+    setReview({
+      status: selected?.review?.status || "open",
+      note: selected?.review?.note || "",
+    });
+    setReviewSaved(false);
+  }, [selectedId, selected?.review?.status, selected?.review?.note]);
+
   const learningUsage = useMemo(() => {
     const recorded = state.stats?.materials || [];
     const rows = (course.lernseiten || []).map((entry) => {
@@ -148,6 +179,8 @@ export default function CourseAnalytics({
         title: entry.title || entry.url,
         skill: entry.skill || "",
         views: Number(row?.views || 0),
+        completed: Number(row?.completed || 0),
+        completers: Number(row?.completers || 0),
         learners: Number(row?.learners || 0),
         last_viewed: row?.last_viewed ?? null,
       };
@@ -160,6 +193,8 @@ export default function CourseAnalytics({
         title: row.item,
         skill: row.skill || "",
         views: Number(row.views || 0),
+        completed: Number(row.completed || 0),
+        completers: Number(row.completers || 0),
         learners: Number(row.learners || 0),
         last_viewed: row.last_viewed ?? null,
       });
@@ -181,8 +216,39 @@ export default function CourseAnalytics({
     [skills],
   );
 
+  const saveReview = async () => {
+    if (!selected || reviewSaving) return;
+    setReviewSaving(true);
+    try {
+      const saved = await setQuestionReview(course.id, {
+        question: selected.question,
+        status: review.status,
+        note: review.note,
+      });
+      setState((current) => ({
+        ...current,
+        stats: current.stats
+          ? {
+              ...current.stats,
+              questions: (current.stats.questions || []).map((row) =>
+                row.question === selected.question
+                  ? { ...row, review: saved }
+                  : row,
+              ),
+            }
+          : current.stats,
+      }));
+      setReviewSaved(true);
+    } catch {
+      // Keep the draft; the service is optional.
+    } finally {
+      setReviewSaving(false);
+    }
+  };
+
   const stats = state.stats;
   const all = section === "all";
+  const smallCohort = Number(stats?.participants || 0) < 5;
   const showQuestions = all || section === "questions";
   const showLearning = all || section === "learning";
   const maxBand = Math.max(1, ...(stats?.score_bands || []).map((band) => band.students));
@@ -220,6 +286,11 @@ export default function CourseAnalytics({
       <p className="text-xs leading-relaxed text-base-content/70">
         {t("course.analytics.description")}
       </p>
+      {Number(stats?.participants || 0) < 5 && (
+        <p className="rounded-lg border border-warning/40 bg-warning/5 px-3 py-2 text-xs leading-relaxed text-base-content/80">
+          {t("course.analytics.small_cohort")}
+        </p>
+      )}
 
       <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
         <article className="rounded-xl border border-base-300 bg-base-100 p-3">
@@ -284,6 +355,7 @@ export default function CourseAnalytics({
       </div>
 
       <CourseCoverage course={course} />
+      <CourseContentGaps course={course} />
 
       <section className="rounded-xl border border-base-300 bg-base-100">
         <header className="flex flex-wrap items-center justify-between gap-2 border-b border-base-300 px-3 py-2">
@@ -379,6 +451,7 @@ export default function CourseAnalytics({
                   <th>{t("course.analytics.material_kind")}</th>
                   <th>{t("course.analytics.skill")}</th>
                   <th className="text-right">{t("course.analytics.views")}</th>
+                  <th className="text-right">{t("course.analytics.completed")}</th>
                   <th className="text-right">{t("course.analytics.learners")}</th>
                   <th>{t("course.analytics.last_viewed")}</th>
                 </tr>
@@ -396,6 +469,7 @@ export default function CourseAnalytics({
                       {skillByKey.get(row.skill)?.name || row.skill || "—"}
                     </td>
                     <td className="text-right">{number(row.views)}</td>
+                    <td className="text-right">{number(row.completed)}</td>
                     <td className="text-right">{number(row.learners)}</td>
                     <td className="text-[11px] text-base-content/70">
                       {dateText(row.last_viewed)}
@@ -405,7 +479,7 @@ export default function CourseAnalytics({
                 {learningUsage.length === 0 && (
                   <tr>
                     <td
-                      colSpan={6}
+                      colSpan={7}
                       className="py-6 text-center text-xs text-base-content/60"
                     >
                       {t("course.analytics.no_usage")}
@@ -644,11 +718,66 @@ export default function CourseAnalytics({
                 </ul>
               </>
             )}
+            {distractor && (
+              <p className="rounded-lg bg-warning/10 px-2.5 py-1.5 text-xs leading-relaxed text-warning">
+                {t("course.analytics.distractor_hint", {
+                  letter: distractor.letter,
+                  percent: Math.round(distractor.percent * 100),
+                })}
+              </p>
+            )}
             {selected.data?.explanation && (
               <p className="rounded-lg border border-base-300 bg-base-100 px-2.5 py-1.5 text-xs leading-relaxed text-base-content/80">
                 {selected.data.explanation}
               </p>
             )}
+            <div className="rounded-lg border border-base-300 bg-base-100 p-2.5">
+              <div className="flex flex-wrap items-center gap-2">
+                <label className="text-[10px] font-semibold uppercase tracking-wide text-base-content/50">
+                  {t("course.analytics.review_label")}
+                  <select
+                    className="select select-xs ml-1"
+                    value={review.status}
+                    onChange={(event) =>
+                      setReview((current) => ({
+                        ...current,
+                        status: event.target.value,
+                      }))
+                    }
+                  >
+                    {["open", "ok", "rewrite", "retire"].map((status) => (
+                      <option key={status} value={status}>
+                        {t(`course.analytics.review_${status}`)}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <button
+                  type="button"
+                  className="btn btn-primary btn-xs ml-auto"
+                  onClick={() => void saveReview()}
+                  disabled={reviewSaving}
+                >
+                  {t("course.analytics.review_save")}
+                </button>
+                {reviewSaved && (
+                  <span className="text-[10px] text-success">
+                    {t("course.analytics.review_saved")}
+                  </span>
+                )}
+              </div>
+              <textarea
+                className="textarea textarea-bordered mt-2 min-h-16 w-full text-xs"
+                value={review.note}
+                onChange={(event) =>
+                  setReview((current) => ({
+                    ...current,
+                    note: event.target.value,
+                  }))
+                }
+                placeholder={t("course.analytics.review_note")}
+              />
+            </div>
             <div className="flex flex-wrap gap-1.5">
               {(selected.skills || []).map((key) => (
                 <button
@@ -675,7 +804,7 @@ export default function CourseAnalytics({
       </section>
       )}
 
-      {all && (
+      {all && !smallCohort && (
         <section
           data-guide="course-outcome-correlation"
           className="flex flex-col gap-2 rounded-xl border border-base-300 bg-base-100"

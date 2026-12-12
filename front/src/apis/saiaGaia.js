@@ -136,13 +136,26 @@ export async function getCourseProfile(courseId, skills = []) {
  */
 export async function recordMaterialView(
   courseId,
-  { kind, item, skill = "" } = {},
+  { kind, item, skill = "", completed = false } = {},
 ) {
   return callTool("record_material_view", {
     course: String(courseId || "").trim(),
     kind: String(kind || "").trim(),
     item: String(item || "").trim(),
     ...(skill ? { skill: String(skill).trim() } : {}),
+    ...(completed ? { completed: true } : {}),
+  });
+}
+
+export async function setQuestionReview(
+  courseId,
+  { question, status, note = "" } = {},
+) {
+  return callTool("set_question_review", {
+    course: String(courseId || "").trim(),
+    question: String(question || "").trim(),
+    status: String(status || "").trim(),
+    note: String(note || ""),
   });
 }
 

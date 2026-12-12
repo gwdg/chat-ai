@@ -1469,6 +1469,16 @@ export const featureGuides = {
         target: '[data-guide="course-learning-path"]',
         textKey: "feature_guide.course_learning_path.step2",
       },
+      {
+        target: '[data-guide="course-tab-session"]',
+        textKey: "feature_guide.course_learning_path.step3",
+        completeOnTargetClick: true,
+      },
+      {
+        target: '[data-guide="course-tab-mistakes"]',
+        textKey: "feature_guide.course_learning_path.step4",
+        completeOnTargetClick: true,
+      },
     ],
   },
   course_analytics: {

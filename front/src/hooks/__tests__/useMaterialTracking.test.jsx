@@ -28,12 +28,14 @@ describe("useMaterialTracking", () => {
       kind: "lernseite",
       item: "https://example.org/page.html",
       skill: "hello",
+      completed: false,
     });
 
     expect(mocks.record).toHaveBeenCalledWith("c", {
       kind: "lernseite",
       item: "https://example.org/page.html",
       skill: "hello",
+      completed: false,
     });
   });
 
@@ -44,12 +46,14 @@ describe("useMaterialTracking", () => {
       kind: "material",
       item: "owner/course/slides.pdf",
       skill: "zeiger",
+      completed: false,
     });
 
     expect(mocks.record).toHaveBeenCalledWith("c", {
       kind: "material",
       item: "owner/course/slides.pdf",
       skill: "zeiger",
+      completed: false,
     });
   });
 
