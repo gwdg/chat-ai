@@ -23,6 +23,7 @@ export function useCourseMistakes(course) {
     typeof course === "string" ? course : String(course?.id || "").trim();
   const key = `${KEY_PREFIX}${courseId}`;
   const [entries, setEntries] = useState(() => (courseId ? read(key) : {}));
+  const [now, setNow] = useState(() => Date.now());
 
   useEffect(() => {
     setEntries(courseId ? read(key) : {});
@@ -33,8 +34,12 @@ export function useCourseMistakes(course) {
     const onStorage = (event) => {
       if (event.key === key) setEntries(read(key));
     };
+    const timer = window.setInterval(() => setNow(Date.now()), 60000);
     window.addEventListener("storage", onStorage);
-    return () => window.removeEventListener("storage", onStorage);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener("storage", onStorage);
+    };
   }, [courseId, key]);
 
   const persist = useCallback(
@@ -58,11 +63,34 @@ export function useCourseMistakes(course) {
     (questionId) => {
       if (!courseId || !questionId) return;
       const current = entries[questionId] || { wrong: 0 };
+      const stamp = Date.now();
       persist({
         ...entries,
         [questionId]: {
+          ...current,
           wrong: Number(current.wrong || 0) + 1,
-          lastWrong: Date.now(),
+          lastWrong: stamp,
+          intervalDays: 0,
+          due: stamp + 10 * 60 * 1000,
+          lapses: Number(current.lapses || 0) + 1,
+        },
+      });
+    },
+    [courseId, entries, persist],
+  );
+
+  const markCorrect = useCallback(
+    (questionId) => {
+      const current = entries[questionId];
+      if (!courseId || !current) return;
+      const previous = Number(current.intervalDays || 0);
+      const intervalDays = previous ? Math.min(previous * 2, 60) : 1;
+      persist({
+        ...entries,
+        [questionId]: {
+          ...current,
+          intervalDays,
+          due: Date.now() + intervalDays * 86400000,
         },
       });
     },
@@ -81,10 +109,18 @@ export function useCourseMistakes(course) {
 
   const clear = useCallback(() => persist({}), [persist]);
 
+  const ids = Object.keys(entries);
+  const dueIds = ids.filter(
+    (id) => Number(entries[id]?.due || 0) <= now,
+  );
   return {
-    ids: Object.keys(entries),
-    count: Object.keys(entries).length,
+    ids,
+    dueIds,
+    dueCount: dueIds.length,
+    count: ids.length,
+    entries,
     record,
+    markCorrect,
     resolve,
     clear,
   };

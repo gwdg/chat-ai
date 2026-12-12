@@ -15,9 +15,15 @@ export default function CourseMistakes({ course, onRetry }) {
     () => new Map((course.questions || []).map((question) => [question.id, question])),
     [course.questions],
   );
+  const due = new Set(mistakes.dueIds);
   const questions = mistakes.ids
     .map((id) => byId.get(id))
-    .filter(Boolean);
+    .filter(Boolean)
+    .sort((a, b) => {
+      const aDue = due.has(a.id) ? 0 : 1;
+      const bDue = due.has(b.id) ? 0 : 1;
+      return aDue - bDue;
+    });
 
   return (
     <div data-guide="course-mistakes" className="flex flex-col gap-3">
@@ -32,14 +38,25 @@ export default function CourseMistakes({ course, onRetry }) {
           </p>
         </div>
         {questions.length > 0 && (
-          <button
-            type="button"
-            className="btn btn-accent btn-sm gap-1"
-            onClick={() => onRetry?.(questions.map((question) => question.id))}
-          >
-            <ListChecks size={14} aria-hidden="true" />
-            {t("course.mistakes.retry_all", { n: questions.length })}
-          </button>
+          <div className="flex flex-wrap gap-1">
+            {mistakes.dueCount > 0 && (
+              <button
+                type="button"
+                className="btn btn-accent btn-sm gap-1"
+                onClick={() => onRetry?.(mistakes.dueIds)}
+              >
+                <ListChecks size={14} aria-hidden="true" />
+                {t("course.mistakes.retry_due", { n: mistakes.dueCount })}
+              </button>
+            )}
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm gap-1"
+              onClick={() => onRetry?.(questions.map((question) => question.id))}
+            >
+              {t("course.mistakes.retry_all", { n: questions.length })}
+            </button>
+          </div>
         )}
       </div>
 
@@ -69,6 +86,14 @@ export default function CourseMistakes({ course, onRetry }) {
                   </p>
                   <p className="mt-0.5 text-[11px] text-base-content/60">
                     {skills || t("course.mistakes.no_skill")}
+                    {" · "}
+                    {due.has(question.id)
+                      ? t("course.mistakes.due_now")
+                      : t("course.mistakes.scheduled", {
+                          date: new Date(
+                            mistakes.entries[question.id]?.due || Date.now(),
+                          ).toLocaleDateString(),
+                        })}
                   </p>
                 </div>
                 <div className="flex flex-wrap gap-1">

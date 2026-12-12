@@ -2335,6 +2335,9 @@ export default {
       description:
         "Falsch beantwortete Fragen aus diesem Browser. Wiederholen Sie sie hier; „Erledigt“ entfernt eine Frage.",
       retry_all: "Alle wiederholen ({{n}})",
+      retry_due: "Jetzt fällig ({{n}})",
+      due_now: "jetzt fällig",
+      scheduled: "nächste Wiederholung {{date}}",
       retry_one: "Wiederholen",
       resolve: "Erledigt",
       clear: "Notizbuch leeren",

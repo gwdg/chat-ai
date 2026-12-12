@@ -72,7 +72,7 @@ export default function CourseQuiz({ course, initialSkill = "" }) {
       next.selection.length > 0
     ) {
       const gradedNow = evaluateQuestion(question, next.selection);
-      if (gradedNow.correct) mistakes.resolve(question.id);
+      if (gradedNow.correct) mistakes.markCorrect(question.id);
       else mistakes.record(question.id);
       void Promise.resolve(
         submitFeedback({

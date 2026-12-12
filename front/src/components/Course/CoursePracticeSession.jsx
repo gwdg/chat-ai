@@ -96,7 +96,7 @@ export default function CoursePracticeSession({
       const result = evaluateQuestion(question, answer.selection);
       setGraded(result);
       if (question.type !== "open_end") {
-        if (result.correct) mistakes.resolve(question.id);
+        if (result.correct) mistakes.markCorrect(question.id);
         else mistakes.record(question.id);
       }
       setResults((previous) => [

@@ -21,6 +21,11 @@ describe("useCourseMistakes", () => {
       JSON.parse(localStorage.getItem("chatai.course.mistakes.v1:c")).q1.wrong,
     ).toBe(2);
 
+    act(() => result.current.markCorrect("q1"));
+    expect(result.current.ids).toContain("q1");
+    expect(result.current.entries.q1.intervalDays).toBe(1);
+    expect(result.current.dueIds).not.toContain("q1");
+
     act(() => result.current.resolve("q1"));
     expect(result.current.ids).toEqual(["q2"]);
 

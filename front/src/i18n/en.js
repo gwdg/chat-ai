@@ -2316,6 +2316,9 @@ export default {
       description:
         "Wrong answers from this browser. Retry them here; resolving a question removes it from the notebook.",
       retry_all: "Retry all ({{n}})",
+      retry_due: "Due now ({{n}})",
+      due_now: "due now",
+      scheduled: "next {{date}}",
       retry_one: "Retry",
       resolve: "Done",
       clear: "Clear notebook",
