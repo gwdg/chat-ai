@@ -94,3 +94,17 @@ statistics tool to appear.
   local quiz keep working, while adaptive recommendations and teaching
   analytics need the progress service. The skill tree has a list view for small
   screens.
+
+## Course Meta chat and planner
+
+- The Courses section has a **Course Meta** chat (`/course/meta`) that answers
+  across every followed course: what is next, how an exam date fits, which
+  course needs attention. It is a hidden conversation (`isMetaChat`), so it
+  stays out of the chat list, exports, backups and sync.
+- A browser-local planner stores **exams**, **next steps** and a free note
+  across courses. The Chat's toolbar opens the planner beside the chat; the
+  chat's tools (`update_course_plan`, `add_exam`, `add_next_action`, …) write
+  the same entries after an explicit request.
+- The course learning path gained a plan card (goal date, sessions per week,
+  Continue learning) and the adaptive session a length selector and a
+  sure/unsure marker.

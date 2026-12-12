@@ -6166,8 +6166,11 @@ x-saia-bridge-depth: 2
           the consent purpose it explains why it is empty instead of fetching. The skill tree is
           progressive for learners: roots first, then a follow-up once its prerequisites reach 4/10,
           coloured and labelled by level, with “Show all skills” and a list view as escape hatches. The
-          Practice tab runs a five-question adaptive session; wrong answers from the quiz and the session
-          collect in a local mistake notebook, and learning pages can be marked as read.
+          Practice tab runs an adaptive session (3/5/10 questions) with an optional confidence marker; wrong
+          answers from the quiz and the session collect in a local mistake notebook with a spaced retry
+          schedule, and learning pages can be marked as read. Course Meta (<span class="mono">/course/meta</span>)
+          is a hidden planning chat across every followed course: it reads the course catalog and the local
+          planner, and its tools write exams and "what's next" entries into the same planner the side panel edits.
         </li>
         <li>
           <b>Competencies are ranges, not one average.</b> The competence sidebar and the Skills tab show a
@@ -6420,6 +6423,11 @@ x-saia-bridge-depth: 2
             mistake notebook</li>
         <li><span class="mono">front/public/gaia/studierende.html</span> and
             <span class="mono">lehrende.html</span> - the two shareable role help pages</li>
+        <li><span class="mono">front/src/Pages/CourseMetaChatPage.jsx</span>,
+            <span class="mono">hooks/useCourseMetaChatSend.js</span>,
+            <span class="mono">components/Course/CoursePlannerPanel.jsx</span> and
+            <span class="mono">utils/coursePlanner.js</span> - the cross-course planning chat and its
+            browser-local exams/next steps</li>
         <li><span class="mono">front/src/utils/courseCatalog.js</span> and
             <span class="mono">front/src/utils/gaiaContent.js</span> - the persona and course formats</li>
         <li><span class="mono">front/src/config/branding/gaia/features/course-material/</span> - fences,

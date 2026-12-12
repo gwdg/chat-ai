@@ -926,6 +926,15 @@ export default {
       step5:
         "Öffnen Sie den Reiter „Skillbaum“, um zu sehen, welche Skills aufeinander aufbauen. Wählen Sie einen Skill, um seine Voraussetzungen und abhängigen Skills hervorzuheben.",
     },
+    course_meta_chat: {
+      title: "Über alle Kurse planen",
+      step1:
+        "Öffnen Sie „Kurs-Meta“ im Seitenleisten-Bereich „Kurse“. Der Chat beantwortet Fragen über alle abonnierten Kurse.",
+      step2:
+        "Nutzen Sie den Planer für Prüfungen, Fristen und nächste Schritte; dieselbe Liste erscheint im Chat.",
+      step3:
+        "Bitten Sie den Chat, eine Prüfung oder einen nächsten Schritt einzutragen. Er speichert den Eintrag in diesem Browser und bestätigt Kurs und Datum.",
+    },
     course_learning_path: {
       title: "Dem Lernpfad folgen",
       step1:
@@ -2307,6 +2316,40 @@ export default {
       page: "Keine Lernseite",
       questions: "Keine Frage",
     },
+    planner: {
+      title: "Kursplaner",
+      description:
+        "Prüfungen und nächste Schritte über alle Kurse. Liegt in diesem Browser; der Kurs-Meta-Chat liest und schreibt dieselben Einträge.",
+      notes: "Notiz",
+      notes_placeholder: "Fokus, Prüfungsform, offene Fragen…",
+      add_exam: "Prüfung eintragen",
+      exam_title: "Prüfung oder Frist",
+      date: "Datum",
+      add_action: "What's next",
+      action_text: "Nächster Schritt",
+      due: "Fällig",
+      course: "Kurs",
+      all_courses: "Alle Kurse",
+      add: "Hinzufügen",
+      upcoming: "Demnächst",
+      empty: "Noch nichts geplant.",
+      mark_done: "Als erledigt markieren",
+      remove: "Entfernen",
+      no_date: "ohne Datum",
+      days_left: "{{n}} Tage",
+      overdue: "{{n}} Tage überfällig",
+      exam_row: "Prüfung: {{title}}",
+    },
+    meta: {
+      title: "Kurs-Meta",
+      subtitle: "Plan über alle Kurse",
+      banner_description:
+        "Frag über alle Kurse gemeinsam: was jetzt dran ist, wie ein Prüfungstermin passt, welcher Kurs Aufmerksamkeit braucht. Prüfungen und nächste Schritte trägst du hier oder im Planer ein; alles bleibt in diesem Browser.",
+      open_planner: "Planer",
+      no_model: "Für den Kurs-Meta-Chat ist kein Modell konfiguriert.",
+      error: "Der Kurs-Meta-Chat konnte nicht antworten.",
+      saved: "Kursplaner aktualisiert.",
+    },
     plan: {
       goal: "Prüfungs-/Zieldatum",
       weekly: "Sessions / Woche",
@@ -2605,6 +2648,8 @@ export default {
     none_available: "Zurzeit sind keine Kurse verfügbar.",
     subscribed_to: "Kurs „{{title}}“ abonniert.",
     unsubscribed_from: "Abo für „{{title}}“ beendet.",
+    meta: "Kurs-Meta",
+    meta_hint: "Plan über alle Kurse",
   },
   // Memory Modal
   memory: {

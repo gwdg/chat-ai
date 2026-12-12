@@ -60,6 +60,30 @@ export function useCoursePlan(course) {
   return { plan, update, markSession };
 }
 
+/** Read one course plan outside React (the course Meta chat and planner use it). */
+export function readCoursePlan(courseId) {
+  const id = String(courseId || "").trim();
+  return id ? read(`${KEY_PREFIX}${id}`) : basePlan();
+}
+
+/** Write a patch for one course plan outside React. */
+export function writeCoursePlan(courseId, patch) {
+  const id = String(courseId || "").trim();
+  if (!id) return basePlan();
+  const next = { ...read(`${KEY_PREFIX}${id}`), ...(patch || {}) };
+  try {
+    localStorage.setItem(`${KEY_PREFIX}${id}`, JSON.stringify(next));
+    window.dispatchEvent(
+      new CustomEvent("chatai:course-plan-changed", {
+        detail: { courseId: id },
+      }),
+    );
+  } catch {
+    // Private mode: the plan lasts for this page only.
+  }
+  return next;
+}
+
 /** All plans, for the course planner (no hooks in a loop). */
 export function readAllCoursePlans(courseIds) {
   return (courseIds || []).map((id) => ({

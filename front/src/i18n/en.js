@@ -913,6 +913,15 @@ export default {
       step5:
         "Open the Skill tree tab to see which skills build on each other. Select a skill to highlight its prerequisites and dependents.",
     },
+    course_meta_chat: {
+      title: "Plan across all courses",
+      step1:
+        "Open Course Meta in the sidebar's Courses section. It answers questions that span every course you follow.",
+      step2:
+        "Use Planner to enter exams, deadlines and the next steps; the same list is visible in the chat.",
+      step3:
+        "In the chat, ask it to add an exam or a next step. It stores the entry in this browser and confirms the course and date.",
+    },
     course_learning_path: {
       title: "Follow the learning path",
       step1:
@@ -2288,6 +2297,40 @@ export default {
       page: "No learning page",
       questions: "No question",
     },
+    planner: {
+      title: "Course planner",
+      description:
+        "Exams and the next steps across all your courses. Stored in this browser; the Course Meta chat reads and writes the same entries.",
+      notes: "Note",
+      notes_placeholder: "Focus, exam form, open questions…",
+      add_exam: "Add an exam",
+      exam_title: "Exam or deadline",
+      date: "Date",
+      add_action: "What's next",
+      action_text: "Next step",
+      due: "Due",
+      course: "Course",
+      all_courses: "All courses",
+      add: "Add",
+      upcoming: "Upcoming",
+      empty: "Nothing planned yet.",
+      mark_done: "Mark as done",
+      remove: "Remove",
+      no_date: "no date",
+      days_left: "{{n}} days",
+      overdue: "{{n}} days overdue",
+      exam_row: "Exam: {{title}}",
+    },
+    meta: {
+      title: "Course Meta",
+      subtitle: "Plan across all courses",
+      banner_description:
+        "Ask about all your courses together: what is next, how to fit an exam date, which course needs attention. Enter exams and next steps here or in the planner; everything stays in this browser.",
+      open_planner: "Planner",
+      no_model: "No model is configured for the course Meta chat.",
+      error: "The course Meta chat could not answer.",
+      saved: "Course planner updated.",
+    },
     plan: {
       goal: "Exam / goal date",
       weekly: "Sessions / week",
@@ -2585,6 +2628,8 @@ export default {
     none_available: "No courses are available right now.",
     subscribed_to: "Subscribed to “{{title}}”.",
     unsubscribed_from: "Unsubscribed from “{{title}}”.",
+    meta: "Course Meta",
+    meta_hint: "Plan across all courses",
   },
   // Memory Modal
   memory: {

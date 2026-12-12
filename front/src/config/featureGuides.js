@@ -1445,6 +1445,39 @@ export const featureGuides = {
       },
     ],
   },
+  course_meta_chat: {
+    titleKey: "feature_guide.course_meta_chat.title",
+    prompt:
+      "Open Course Meta in the sidebar's Courses section. It plans across all your courses: ask what is next, how an exam date fits or which course needs attention. Enter exams and next steps in the planner beside the chat; the same entries are stored in this browser and the chat can add them when you ask.",
+    keywords: [
+      "course meta",
+      "kurs meta",
+      "all courses",
+      "alle kurse",
+      "exam",
+      "prüfung",
+      "klausur",
+      "plan",
+      "what next",
+      "was als nächstes",
+    ],
+    steps: [
+      {
+        target: '[data-guide="course-meta"]',
+        textKey: "feature_guide.course_meta_chat.step1",
+        completeOnTargetClick: true,
+      },
+      {
+        target: '[data-guide="course-meta-planner"]',
+        textKey: "feature_guide.course_meta_chat.step2",
+        completeOnTargetClick: true,
+      },
+      {
+        target: '[data-guide="course-planner"]',
+        textKey: "feature_guide.course_meta_chat.step3",
+      },
+    ],
+  },
   course_learning_path: {
     titleKey: "feature_guide.course_learning_path.title",
     prompt:
@@ -2536,6 +2569,7 @@ export const FEATURE_GUIDE_AVAILABILITY = {
     brandFeatureFlag("courses") && currentBrand()?.id !== "gaia-tutor",
   course_learning_path: () =>
     brandFeatureFlag("courses") && currentBrand()?.id !== "gaia-tutor",
+  course_meta_chat: () => brandFeatureFlag("courses"),
   course_analytics: () =>
     brandFeatureFlag("courses") && currentBrand()?.id === "gaia-tutor",
   // The quiz card ships with the brand feature that contributes its tool.
@@ -2622,6 +2656,7 @@ export const FEATURE_CATEGORIES = {
     "chat_with_persona",
     "courses_sidebar",
     "course_view",
+    "course_meta_chat",
     "course_learning_path",
     "course_analytics",
     "course_quiz_chat",

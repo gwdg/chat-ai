@@ -13,9 +13,10 @@ import { useCourseProgress } from "./CourseProgressContext";
 const SESSION_SIZES = [3, 5, 10];
 
 /**
- * A short adaptive practice session: five questions chosen by saia-gaia from
- * the learner's profile (weak/due skills first), with a local fallback. Wrong
- * answers go into the mistake notebook; a later correct answer resolves them.
+ * A short adaptive practice session: 3, 5 or 10 questions chosen by saia-gaia
+ * from the learner's profile (weak/due skills first), with a local fallback.
+ * Wrong answers go into the mistake notebook; a correct retry schedules the
+ * next repetition instead of deleting the entry immediately.
  */
 export default function CoursePracticeSession({
   course,
