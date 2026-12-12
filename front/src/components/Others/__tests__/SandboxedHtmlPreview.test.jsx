@@ -129,6 +129,21 @@ describe("SandboxedHtmlPreview", () => {
     ).toBeNull();
   });
 
+  it("puts the relaxed warning after the mode buttons", () => {
+    settings = { html_load_external: true, html_sanitization: "relaxed" };
+    const { container } = render(
+      <SandboxedHtmlPreview content={DOCUMENT} title="preview" />
+    );
+
+    const relaxed = within(container).getByRole("button", { name: "Relaxed" });
+    const warning = container.querySelector(
+      '[title="This page can run scripts and load external resources."]'
+    );
+
+    expect(warning).toBeTruthy();
+    expect(relaxed.closest(".join").nextElementSibling).toBe(warning);
+  });
+
   it("takes the wrapper height from heightClass", () => {
     settings = { html_load_external: false, html_sanitization: "relaxed" };
     const { container } = render(

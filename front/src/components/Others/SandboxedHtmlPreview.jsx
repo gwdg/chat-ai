@@ -196,17 +196,6 @@ export default function SandboxedHtmlPreview({
       }
     >
       <div className="flex flex-wrap items-center justify-end gap-2">
-        {relaxed && loadExternal && (
-          <span
-            className="flex items-center"
-            title={t("file_preview.html_relaxed_warning")}
-          >
-            <TriangleAlert
-              className="h-3.5 w-3.5 shrink-0 text-warning"
-              aria-label={t("file_preview.html_relaxed_warning")}
-            />
-          </span>
-        )}
         {toolbarStart}
         {showModeToggle && (
           <>
@@ -237,6 +226,17 @@ export default function SandboxedHtmlPreview({
               </button>
             </div>
           </>
+        )}
+        {relaxed && loadExternal && (
+          <span
+            className="flex items-center"
+            title={t("file_preview.html_relaxed_warning")}
+          >
+            <TriangleAlert
+              className="h-3.5 w-3.5 shrink-0 text-warning"
+              aria-label={t("file_preview.html_relaxed_warning")}
+            />
+          </span>
         )}
       </div>
 
