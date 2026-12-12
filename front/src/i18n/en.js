@@ -2216,6 +2216,7 @@ export default {
   },
   course: {
     title: "Course",
+    help: "Help",
     badge: "Course",
     open_course: "Open course",
     open_named: "Open the course {{title}}",

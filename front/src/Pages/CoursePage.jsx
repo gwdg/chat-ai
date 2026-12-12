@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useSelector } from "react-redux";
 import { useParams } from "react-router";
-import { Bot, RotateCcw } from "lucide-react";
+import { Bot, CircleHelp, RotateCcw } from "lucide-react";
 
 import AnnouncementBar from "../components/Header/AnnouncementBar";
 import Header from "../components/Header/Header";
@@ -353,6 +353,23 @@ export default function CoursePage() {
             <div className="flex flex-wrap items-center justify-between gap-3">
               <Stats stats={course.stats} />
               <div className="flex flex-wrap items-center gap-2">
+                {brandRole && (
+                  <a
+                    href={
+                      trainer
+                        ? "/gaia/lehrende.html"
+                        : "/gaia/studierende.html"
+                    }
+                    target="_blank"
+                    rel="noreferrer"
+                    className="btn btn-ghost btn-sm gap-1.5"
+                    data-guide="course-help"
+                    title={t("course.help")}
+                  >
+                    <CircleHelp size={15} aria-hidden="true" />
+                    {t("course.help")}
+                  </a>
+                )}
                 {canSwitchRole && (
                   <div
                     className="join"

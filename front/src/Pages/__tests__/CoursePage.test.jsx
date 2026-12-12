@@ -226,6 +226,9 @@ describe("CoursePage", () => {
     const skillsPanel = document.querySelector('[data-guide="course-skills"]');
     expect(within(skillsPanel).getByText("Hello world")).toBeInTheDocument();
     expect(screen.getByText("1 topics")).toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: "Help" }),
+    ).toHaveAttribute("href", "/gaia/studierende.html");
 
     fireEvent.click(screen.getByRole("tab", { name: "Quiz" }));
 
@@ -260,6 +263,9 @@ describe("CoursePage", () => {
     // A teaching account starts in the review view; the analytics tab is first.
     expect(await screen.findByText("Participants")).toBeInTheDocument();
     expect(screen.getByText("Question quality")).toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: "Help" }),
+    ).toHaveAttribute("href", "/gaia/lehrende.html");
 
     fireEvent.click(screen.getByRole("tab", { name: "Skills" }));
 
