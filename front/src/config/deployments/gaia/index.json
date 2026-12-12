@@ -8,7 +8,7 @@
     "agents": true,
     "arcanas": true,
     "speech": "browser",
-    "sync": false
+    "sync": true
   },
   "features": {
     "meta_chat": true,
