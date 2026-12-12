@@ -132,7 +132,11 @@ export function isIgnoredPersonaPath(path) {
     .some(isUnderscoreSegment);
 }
 
-function toPersonaEntry(path, data) {
+export function personaEntryFromData(
+  path,
+  data,
+  url = getPersonaDownloadUrl(path),
+) {
   const course =
     data?.course && typeof data.course === "object"
       ? {
@@ -148,7 +152,7 @@ function toPersonaEntry(path, data) {
     title: String(data?.title || "").trim() || titleFromPath(path),
     description: String(data?.subtitle || data?.description || "").trim(),
     category: path.includes("/") ? path.split("/").slice(0, -1).join("/") : "",
-    url: getPersonaDownloadUrl(path),
+    url,
     course: course?.id ? course : null,
   };
 }
@@ -160,7 +164,7 @@ export async function fetchPersona(path) {
     throw new Error(`Failed to load persona: ${response.status}`);
   }
   const data = parsePersonaText(await response.text());
-  const entry = toPersonaEntry(path, data);
+  const entry = personaEntryFromData(path, data, url);
   personaCache.set(path, entry);
   return { entry, data };
 }
@@ -227,7 +231,7 @@ export async function loadPersonaCatalog({ force = false } = {}) {
         try {
           return await loadPersona(path);
         } catch {
-          return toPersonaEntry(path, null);
+          return personaEntryFromData(path, null);
         }
       }),
     );

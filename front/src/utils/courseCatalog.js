@@ -1,4 +1,9 @@
-import { fetchPersona, loadPersonaCatalog } from "./personaCatalog";
+import {
+  fetchPersona,
+  loadPersonaCatalog,
+  parsePersonaText,
+  personaEntryFromData,
+} from "./personaCatalog";
 import {
   buildCourseStats,
   parseQuizDocument,
@@ -6,9 +11,10 @@ import {
 } from "./gaiaContent";
 
 /**
- * Courses are personas with an extra `course` block. The persona stays a
- * normal persona (title, model, system prompt); the block adds the learning
- * material next to it:
+ * Courses are personas with an extra `course` block, kept either in a course
+ * repository (`courseDirectory`) or in the persona library. The definition
+ * stays a normal persona (title, model, system prompt); the block adds the
+ * learning material next to it:
  *
  * ```json
  * "course": {
@@ -29,11 +35,39 @@ import {
 const COURSE_PERSONA_DIR = "courses";
 const COURSE_ID_PATTERN = /^[a-z0-9][a-z0-9._-]*$/i;
 
+/**
+ * A deployment can serve its courses from a directory of their own (for
+ * example the `gaia-teaching-courses` repository) instead of keeping them in
+ * the persona library. `vite.config.js` copies it into the bundle (and serves
+ * it in development) and supplies the file list, so nothing leaves the
+ * deployment. A course repository keeps one definition per course at its root:
+ * `<course-id>.json` plus a `<course-id>/` folder with the datasets.
+ */
+const localCourseBase = () =>
+  String(import.meta.env.VITE_COURSE_BASE_PATH || "").trim();
+
+const localCoursePaths = () => {
+  const raw = import.meta.env.VITE_COURSE_PATHS;
+  if (!raw) return [];
+  try {
+    const parsed = typeof raw === "string" ? JSON.parse(raw) : raw;
+    return Array.isArray(parsed)
+      ? parsed.filter((entry) => typeof entry === "string" && entry)
+      : [];
+  } catch {
+    return [];
+  }
+};
+
+/** True when the deployment config names a local course directory. */
+export const isLocalCourseSource = () => Boolean(localCourseBase());
+
 const courseCache = new Map();
 const courseRequests = new Map();
 const documentCache = new Map();
+let localCatalogCache = null;
 
-/** The persona path a course id points at (`courses/<id>.json`). */
+/** The path a course id points at (`<id>.json` for a course repository). */
 export function coursePersonaPath(courseId) {
   const raw = String(courseId || "").trim();
   if (!raw) throw new Error("Missing course id.");
@@ -46,7 +80,50 @@ export function coursePersonaPath(courseId) {
   if (!COURSE_ID_PATTERN.test(raw)) {
     throw new Error("Invalid course id.");
   }
-  return `${COURSE_PERSONA_DIR}/${raw}.json`;
+  return isLocalCourseSource()
+    ? `${raw}.json`
+    : `${COURSE_PERSONA_DIR}/${raw}.json`;
+}
+
+function getCourseDownloadUrl(path) {
+  const segments = String(path || "").split("/");
+  if (
+    segments.length === 0 ||
+    segments.some((segment) => !segment || segment === "." || segment === "..")
+  ) {
+    throw new Error("Invalid course path");
+  }
+  const base = localCourseBase();
+  if (!base) return null;
+  return `${base.replace(/\/+$/, "")}/${segments
+    .map((segment) => encodeURIComponent(segment))
+    .join("/")}`;
+}
+
+/**
+ * Reads a course's persona definition. Courses in a configured course
+ * directory come from there; everything else (a persona upload, an older chat
+ * that still names `courses/<id>.json`) falls back to the persona library.
+ */
+export async function fetchCoursePersona(path) {
+  const url = getCourseDownloadUrl(path);
+  if (!url) return fetchPersona(path);
+  const response = await fetch(url, { cache: "force-cache" });
+  if (!response.ok) {
+    // Older courses live in the persona library (`courses/<id>.json`). A chat
+    // that stored such a path keeps working through the persona source; a
+    // missing course id in the course directory itself is a real error.
+    if (String(path).startsWith(`${COURSE_PERSONA_DIR}/`)) {
+      try {
+        return await fetchPersona(path);
+      } catch {
+        // Report the course directory's answer, not the persona fallback's.
+      }
+    }
+    throw new Error(`Failed to load course: ${response.status}`);
+  }
+  const data = parsePersonaText(await response.text());
+  return { entry: personaEntryFromData(path, data, url), data };
 }
 
 export function courseIdFromPath(path) {
@@ -55,14 +132,17 @@ export function courseIdFromPath(path) {
 }
 
 /**
- * Every course in the persona library, deduplicated by the course id the
- * persona's `course` block names. This is what the sidebar's subscribe dialog
- * lists; a course is opened through `/course/<id>` like a persona-link course.
+ * Every course of the configured course directory, or of the persona library
+ * when no directory is set, deduplicated by the course id its `course` block
+ * names. This is what the sidebar's subscribe dialog lists; a course is opened
+ * through `/course/<id>` like a persona-link course.
  *
  * @param {{force?: boolean}} [options]
  */
 export async function listCourses({ force = false } = {}) {
-  const personas = await loadPersonaCatalog({ force });
+  const personas = isLocalCourseSource()
+    ? await localCourseEntries({ force })
+    : await loadPersonaCatalog({ force });
   const byId = new Map();
   for (const persona of personas) {
     const id = text(persona?.course?.id);
@@ -77,6 +157,24 @@ export async function listCourses({ force = false } = {}) {
   return [...byId.values()].sort((a, b) => a.title.localeCompare(b.title));
 }
 
+/** The definitions of a local course repository, read like a persona catalog. */
+async function localCourseEntries({ force = false } = {}) {
+  if (!force && localCatalogCache) return localCatalogCache;
+  const paths = localCoursePaths();
+  const entries = await Promise.all(
+    paths.map(async (path) => {
+      try {
+        const { entry } = await fetchCoursePersona(path);
+        return entry;
+      } catch {
+        return null;
+      }
+    }),
+  );
+  localCatalogCache = entries.filter(Boolean);
+  return localCatalogCache;
+}
+
 function text(value) {
   return String(value ?? "").trim();
 }
@@ -86,9 +184,9 @@ function withTrailingSlash(url) {
 }
 
 function resolveBaseUrl(personaUrl, baseUrl) {
-  // A deployment that serves its persona library from a directory (see
-  // `personaCatalog.js#isLocalPersonaSource`) addresses personas through a
-  // root-relative path such as `/persona-source/courses/x.json`. That path is
+  // A deployment that serves its persona library or course repository from a
+  // directory addresses those files through a root-relative path such as
+  // `/persona-source/courses/x.json` or `/course-source/x.json`. That path is
   // not a valid URL base on its own, so the page resolves it first.
   const personaBase = new URL(text(personaUrl), document.baseURI);
   const raw = text(baseUrl);
@@ -156,7 +254,7 @@ export async function loadCourse(courseId, { force = false } = {}) {
     return courseCache.get(personaPath);
   }
 
-  const { entry, data } = await fetchPersona(personaPath);
+  const { entry, data } = await fetchCoursePersona(personaPath);
   const block = data?.course;
   if (!block || typeof block !== "object") {
     throw new Error("NOT_A_COURSE");
@@ -240,4 +338,5 @@ export function clearCourseCache() {
   courseCache.clear();
   courseRequests.clear();
   documentCache.clear();
+  localCatalogCache = null;
 }

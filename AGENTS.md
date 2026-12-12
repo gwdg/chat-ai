@@ -706,7 +706,14 @@ directory (it skips the `sessionStorage` copy, so a web catalog cannot mask it).
 root-relative (`/persona-source/courses/x.json`), so code that resolves a course's files against one
 must resolve it through `document.baseURI` first (`courseCatalog.js#resolveBaseUrl`); a relative path
 is not a valid `new URL` base and throws `Invalid base URL`. The same catalog
-feeds the "Import persona" browser. The model links to one inline with `[label](/persona/<path>)`;
+feeds the "Import persona" browser. A deployment can also keep its courses in a directory of their
+own (`courseDirectory` in `front.json`, for example `../gaia-teaching-courses`): Vite serves it under
+`/course-source/` and copies it into the bundle, and `utils/courseCatalog.js` reads `<id>.json` at
+that directory's root (the course definition) plus the `<id>/` folder with the skills, quiz and
+learning pages. With a course directory configured, `listCourses` does not read the persona catalogue
+at all; without one, courses stay persona entries under `courses/`. A stored `courses/<id>.json`
+path still falls back to the persona source, so older course chats keep loading. The model links to
+a persona inline with `[label](/persona/<path>)`;
 `MarkdownRenderer` routes that link to `PersonaStartLink`, which fetches the persona JSON and starts
 a new chat through `useImportConversation`. The legacy `[[PERSONA:<path>]]` marker still renders a
 `PersonaCard` below the message. The catalog is metadata only: the full persona JSON is fetched when
