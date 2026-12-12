@@ -10,6 +10,9 @@ import CollapsibleFooter from "../components/Footer/CollapsibleFooter";
 import SidebarWrapper from "../components/Sidebar/SidebarWrapper";
 import InfoLayout from "../components/Others/InfoLayout";
 import ChatFilePreviewPanel from "../components/Conversation/ChatFilePreviewPanel";
+import CourseAnalytics from "../components/Course/CourseAnalytics";
+import { CourseProgressProvider } from "../components/Course/CourseProgressContext";
+import CourseLearningPath from "../components/Course/CourseLearningPath";
 import CourseLernseiten from "../components/Course/CourseLernseiten";
 import CourseMaterial from "../components/Course/CourseMaterial";
 import CourseProgressSidebar from "../components/Course/CourseProgressSidebar";
@@ -17,6 +20,12 @@ import CourseQuiz from "../components/Course/CourseQuiz";
 import CourseReview from "../components/Course/CourseReview";
 import CourseSkills from "../components/Course/CourseSkills";
 import CourseSkillTree from "../components/Course/CourseSkillTree";
+import { useBrand } from "../config/BrandProvider";
+import {
+  brandForCourseRole,
+  COURSE_ROLE_SWITCH_ENABLED,
+  courseRoleForBrand,
+} from "../config/courseRoles";
 import { useImportConversation } from "../hooks/useImportConversation";
 import { useToast } from "../hooks/useToast";
 import { useUpdateModelsData } from "../hooks/useUpdateModelsData";
@@ -28,6 +37,7 @@ import { loadCourse } from "../utils/courseCatalog";
 const LEARN_TABS = [
   { id: "skills", labelKey: "course.tab_skills", guide: "course-tab-skills" },
   { id: "tree", labelKey: "course.tab_tree", guide: "course-tab-tree" },
+  { id: "path", labelKey: "course.tab_path", guide: "course-tab-path" },
   { id: "quiz", labelKey: "course.tab_quiz", guide: "course-tab-quiz" },
   {
     id: "lernseiten",
@@ -42,6 +52,11 @@ const LEARN_TABS = [
 ];
 
 const REVIEW_TABS = [
+  {
+    id: "analytics",
+    labelKey: "course.tab_analytics",
+    guide: "course-tab-analytics",
+  },
   {
     id: "skills",
     labelKey: "course.tab_skills_review",
@@ -74,9 +89,10 @@ function Stats({ stats }) {
  * `/course/:courseId` — the course view behind a course persona.
  *
  * Learn mode holds the skills browser, the practice quiz and the
- * self-learning pages. Review mode embeds the course's own lecturer pages and
- * repeats the coverage numbers, so missing explanations and draft questions
- * stay visible instead of being hidden by the practice view.
+ * self-learning pages. Review mode is the teaching view: it embeds the course's
+ * own lecturer pages, repeats the coverage numbers and reads the aggregate
+ * participation, scoring and question quality from saia-gaia. Students only get
+ * the learning view; the role follows the GAIA brand (`gaia` / `gaia-tutor`).
  *
  * The page loads the persona and its JSON datasets once; the much larger
  * review/self-learning HTML is fetched when its tab (or a page) opens.
@@ -89,6 +105,17 @@ export default function CoursePage() {
   const userData = useUpdateUserData();
   const importConversation = useImportConversation();
   const { notifyError } = useToast();
+  const { brandId, canChangeBrand, setOverride } = useBrand();
+
+  // GAIA serves two course roles: `gaia` for students, `gaia-tutor` for teaching
+  // staff. The role follows the brand; the switch exists for the test phase
+  // (`config/courseRoles.js`), so both views can be checked from one account.
+  const brandRole = courseRoleForBrand(brandId);
+  const [role, setRole] = useState(brandRole ?? "student");
+  const canSwitchRole = COURSE_ROLE_SWITCH_ENABLED && Boolean(brandRole);
+  // A brand without a course role keeps the previous course page: both Learn
+  // and Review are available, without the GAIA role switch.
+  const trainer = brandRole ? role === "trainer" : true;
 
   // The page keeps the normal app shell, so the sidebar and the mobile header
   // need a draft conversation and the deployment's user/model data.
@@ -100,12 +127,30 @@ export default function CoursePage() {
   const [course, setCourse] = useState(null);
   const [error, setError] = useState(null);
   const [reloadKey, setReloadKey] = useState(0);
-  const [mode, setMode] = useState("learn");
+  const [mode, setMode] = useState(role === "trainer" ? "review" : "learn");
   const [learnTab, setLearnTab] = useState("skills");
-  const [reviewTab, setReviewTab] = useState("skills");
+  const [reviewTab, setReviewTab] = useState("analytics");
   const [quizSkill, setQuizSkill] = useState("");
   const [lernseiteUrl, setLernseiteUrl] = useState("");
+  const [selectedSkill, setSelectedSkill] = useState("");
+  const [focusSkill, setFocusSkill] = useState("");
   const [starting, setStarting] = useState(false);
+
+  useEffect(() => {
+    // The brand owns the role (a teaching account starts in the trainer view);
+    // the switch in the test phase changes both together.
+    if (brandRole) setRole(brandRole);
+  }, [brandRole]);
+
+  useEffect(() => {
+    setMode(role === "trainer" ? "review" : "learn");
+  }, [role]);
+
+  const switchRole = (next) => {
+    if (!canSwitchRole || next === role) return;
+    setRole(next);
+    if (canChangeBrand) setOverride(brandForCourseRole(next));
+  };
 
   useEffect(() => {
     let cancelled = false;
@@ -128,8 +173,20 @@ export default function CoursePage() {
     };
   }, [courseId, reloadKey]);
 
-  const tabs = mode === "review" ? REVIEW_TABS : LEARN_TABS;
-  const activeTab = mode === "review" ? reviewTab : learnTab;
+  // A GAIA student always gets the learning view; the review tabs (solutions,
+  // coverage, analytics) exist only for the trainer role. A brand without a
+  // course role keeps both views and hides the GAIA-only analytics tab.
+  const effectiveMode = brandRole && role === "student" ? "learn" : mode;
+  const reviewTabs = brandRole
+    ? REVIEW_TABS
+    : REVIEW_TABS.filter((tab) => tab.id !== "analytics");
+  const tabs = effectiveMode === "review" ? reviewTabs : LEARN_TABS;
+  const activeTab =
+    effectiveMode === "review"
+      ? reviewTabs.some((tab) => tab.id === reviewTab)
+        ? reviewTab
+        : reviewTabs[0]?.id
+      : learnTab;
 
   const startChat = async (prompt) => {
     if (!course || starting) return;
@@ -248,8 +305,9 @@ export default function CoursePage() {
   }
 
   return renderShell(
-    <div className="flex min-h-0 flex-1">
-      <div className="min-h-0 min-w-0 flex-1">
+    <CourseProgressProvider course={course}>
+      <div className="flex min-h-0 flex-1">
+        <div className="min-h-0 min-w-0 flex-1">
         <InfoLayout
           title={title}
           subtitle={subtitle}
@@ -260,48 +318,87 @@ export default function CoursePage() {
           <div className="flex flex-col gap-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <Stats stats={course.stats} />
-          <button
-            type="button"
-            className="btn btn-accent btn-sm gap-1.5"
-            onClick={() => startChat()}
-            disabled={starting}
-            data-guide="course-start-chat"
-          >
-            <Bot size={15} aria-hidden="true" />
-            {starting ? t("course.starting_chat") : t("course.start_chat")}
-          </button>
-        </div>
+              <div className="flex flex-wrap items-center gap-2">
+                {canSwitchRole && (
+                  <div
+                    className="join"
+                    role="group"
+                    aria-label={t("course.role_label")}
+                    data-guide="course-role-switch"
+                  >
+                    <button
+                      type="button"
+                      className={`btn btn-sm join-item ${
+                        !trainer ? "btn-active" : "btn-ghost"
+                      }`}
+                      aria-pressed={!trainer}
+                      onClick={() => switchRole("student")}
+                      data-guide="course-role-student"
+                    >
+                      {t("course.role_student")}
+                    </button>
+                    <button
+                      type="button"
+                      className={`btn btn-sm join-item ${
+                        trainer ? "btn-active" : "btn-ghost"
+                      }`}
+                      aria-pressed={trainer}
+                      onClick={() => switchRole("trainer")}
+                      data-guide="course-role-trainer"
+                    >
+                      {t("course.role_trainer")}
+                    </button>
+                  </div>
+                )}
+                <button
+                  type="button"
+                  className="btn btn-accent btn-sm gap-1.5"
+                  onClick={() => startChat()}
+                  disabled={starting}
+                  data-guide="course-start-chat"
+                >
+                  <Bot size={15} aria-hidden="true" />
+                  {starting ? t("course.starting_chat") : t("course.start_chat")}
+                </button>
+              </div>
+            </div>
 
         <div className="flex flex-wrap items-center justify-between gap-3 border-y border-base-300 py-2">
-          <div
-            className="join"
-            role="group"
-            aria-label={t("course.mode_label")}
-          >
-            <button
-              type="button"
-              className={`btn btn-sm join-item ${
-                mode === "learn" ? "btn-active" : "btn-ghost"
-              }`}
-              aria-pressed={mode === "learn"}
-              onClick={() => setMode("learn")}
-              data-guide="course-mode-learn"
+          {trainer ? (
+            <div
+              className="join"
+              role="group"
+              aria-label={t("course.mode_label")}
             >
-              <GraduationCap size={14} aria-hidden="true" />
-              {t("course.mode_learn")}
-            </button>
-            <button
-              type="button"
-              className={`btn btn-sm join-item ${
-                mode === "review" ? "btn-active" : "btn-ghost"
-              }`}
-              aria-pressed={mode === "review"}
-              onClick={() => setMode("review")}
-              data-guide="course-mode-review"
-            >
-              {t("course.mode_review")}
-            </button>
-          </div>
+              <button
+                type="button"
+                className={`btn btn-sm join-item ${
+                  mode === "learn" ? "btn-active" : "btn-ghost"
+                }`}
+                aria-pressed={mode === "learn"}
+                onClick={() => setMode("learn")}
+                data-guide="course-mode-learn"
+              >
+                <GraduationCap size={14} aria-hidden="true" />
+                {t("course.mode_learn")}
+              </button>
+              <button
+                type="button"
+                className={`btn btn-sm join-item ${
+                  mode === "review" ? "btn-active" : "btn-ghost"
+                }`}
+                aria-pressed={mode === "review"}
+                onClick={() => setMode("review")}
+                data-guide="course-mode-review"
+              >
+                {t("course.mode_review")}
+              </button>
+            </div>
+          ) : (
+            <span className="text-xs text-base-content/60">
+              {t("course.role_student_hint")}
+            </span>
+          )}
 
           <div
             className="flex flex-wrap gap-1"
@@ -312,7 +409,7 @@ export default function CoursePage() {
               const active = activeTab === tab.id;
               return (
                 <button
-                  key={`${mode}-${tab.id}`}
+                  key={`${effectiveMode}-${tab.id}`}
                   type="button"
                   role="tab"
                   aria-selected={active}
@@ -324,10 +421,14 @@ export default function CoursePage() {
                       ? "course-tab-material"
                       : tab.id === "tree"
                         ? "course-tab-tree"
-                        : tab.guide
+                        : tab.id === "path"
+                          ? "course-tab-path"
+                          : tab.id === "analytics"
+                            ? "course-tab-analytics"
+                            : tab.guide
                   }
                   onClick={() =>
-                    mode === "review"
+                    effectiveMode === "review"
                       ? setReviewTab(tab.id)
                       : setLearnTab(tab.id)
                   }
@@ -339,11 +440,52 @@ export default function CoursePage() {
           </div>
         </div>
 
-        {mode === "review" ? (
-          <CourseReview course={course} tab={activeTab} />
+        {effectiveMode === "review" ? (
+          <CourseReview
+            course={course}
+            tab={activeTab}
+            onPracticeSkill={(skillKey) => {
+              setQuizSkill(skillKey);
+              setLearnTab("quiz");
+              setMode("learn");
+            }}
+          />
+        ) : activeTab === "path" ? (
+          <CourseLearningPath
+            course={course}
+            focusSkill={focusSkill}
+            onOpenLernseite={(entry) => {
+              setLernseiteUrl(entry.url);
+              setLearnTab("lernseiten");
+            }}
+            onQuizSkill={(skill) => {
+              setQuizSkill(skill.key);
+              setLearnTab("quiz");
+            }}
+            onChatSkill={(skill) =>
+              startChat(
+                t("course.skills.chat_prompt", {
+                  name: skill.name,
+                  description: skill.description || "",
+                }),
+              )
+            }
+            onSelectSkill={(skillKey) => {
+              setSelectedSkill(skillKey);
+              setLearnTab("skills");
+            }}
+            onOpenMaterial={() => setLearnTab("material")}
+          />
         ) : activeTab === "skills" ? (
           <CourseSkills
             course={course}
+            selectedSkill={selectedSkill}
+            onSelectSkill={setSelectedSkill}
+            onFocusSkill={(skill) => {
+              setFocusSkill(skill.key);
+              setLearnTab("path");
+            }}
+            onOpenMaterial={() => setLearnTab("material")}
             onOpenLernseite={(entry) => {
               setLernseiteUrl(entry.url);
               setLearnTab("lernseiten");
@@ -364,6 +506,11 @@ export default function CoursePage() {
         ) : activeTab === "tree" ? (
           <CourseSkillTree
             course={course}
+            onOpenMaterial={() => setLearnTab("material")}
+            onFocusSkill={(skill) => {
+              setFocusSkill(skill.key);
+              setLearnTab("path");
+            }}
             onOpenLernseite={(entry) => {
               setLernseiteUrl(entry.url);
               setLearnTab("lernseiten");
@@ -399,8 +546,18 @@ export default function CoursePage() {
           </div>
         </InfoLayout>
       </div>
-      <CourseProgressSidebar course={course} />
-      <ChatFilePreviewPanel />
-    </div>,
+        {role === "student" && (
+          <CourseProgressSidebar
+            course={course}
+            onSelectSkill={(skillKey) => {
+              setSelectedSkill(skillKey);
+              setLearnTab("skills");
+              setMode("learn");
+            }}
+          />
+        )}
+        <ChatFilePreviewPanel />
+      </div>
+    </CourseProgressProvider>,
   );
 }

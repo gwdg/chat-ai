@@ -6,6 +6,10 @@ import {
   countQuestionsBySkill,
   skillKeysWithLernseite,
 } from "../../utils/gaiaContent";
+import { topicProgress } from "../../utils/courseProgress";
+import { useCourseProgress } from "./CourseProgressContext";
+import CourseSkillDetail from "./CourseSkillDetail";
+import TopicProgressBar from "./TopicProgressBar";
 
 /**
  * The learning view's skills browser: topics in course order, each skill with
@@ -14,12 +18,24 @@ import {
  */
 export default function CourseSkills({
   course,
+  selectedSkill = "",
+  onSelectSkill,
   onOpenLernseite,
   onQuizSkill,
   onChatSkill,
+  onOpenMaterial,
+  onFocusSkill,
 }) {
   const { t } = useTranslation();
   const [query, setQuery] = useState("");
+  const { byKey } = useCourseProgress();
+  const selected = useMemo(
+    () =>
+      (course.skillsDoc?.skills || []).find(
+        (skill) => skill.key === selectedSkill,
+      ) || null,
+    [course.skillsDoc, selectedSkill],
+  );
 
   const questionCounts = useMemo(
     () => countQuestionsBySkill(course.questions),
@@ -72,6 +88,19 @@ export default function CourseSkills({
         />
       </label>
 
+      {selected && (
+        <CourseSkillDetail
+          course={course}
+          skillKey={selected.key}
+          onClose={() => onSelectSkill?.("")}
+          onOpenLernseite={onOpenLernseite}
+          onQuizSkill={onQuizSkill}
+          onChatSkill={onChatSkill}
+          onOpenMaterial={onOpenMaterial}
+          onFocusSkill={onFocusSkill}
+        />
+      )}
+
       {groups.length === 0 && (
         <p className="text-sm text-base-content/70">{t("course.skills.empty")}</p>
       )}
@@ -82,9 +111,12 @@ export default function CourseSkills({
           className="overflow-hidden rounded-xl border border-base-300 bg-base-100"
         >
           <header className="border-b border-base-300 bg-base-200/60 px-4 py-3">
-            <h3 className="text-sm font-semibold text-base-content">
-              {topic.name}
-            </h3>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="text-sm font-semibold text-base-content">
+                {topic.name}
+              </h3>
+              <TopicProgressBar progress={topicProgress(skills, byKey)} />
+            </div>
             {topic.description && (
               <p className="mt-1 text-xs leading-relaxed text-base-content/70">
                 {topic.description}
@@ -95,19 +127,37 @@ export default function CourseSkills({
             {skills.map((skill) => {
               const count = questionCounts.get(skill.key) || 0;
               const lernseite = lernseiteBySkill.get(skill.key);
+              const row = byKey.get(skill.key);
+              const active = selectedSkill === skill.key;
               return (
                 <li key={skill.key} className="px-4 py-3">
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div className="min-w-0 flex-1">
-                      <p className="text-sm font-medium text-base-content">
+                      <button
+                        type="button"
+                        className={`text-left text-sm font-medium hover:text-primary ${
+                          active ? "text-primary" : "text-base-content"
+                        }`}
+                        aria-pressed={active}
+                        onClick={() =>
+                          onSelectSkill?.(
+                            active ? "" : skill.key,
+                          )
+                        }
+                      >
                         {skill.name}
-                      </p>
+                      </button>
                       {skill.description && (
                         <p className="mt-1 text-xs leading-relaxed text-base-content/70">
                           {skill.description}
                         </p>
                       )}
                       <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                        <span className="badge badge-ghost badge-sm">
+                          {row?.attempts
+                            ? `${Number(row.level).toFixed(1)}/10`
+                            : t("course.progress.not_started")}
+                        </span>
                         {count > 0 && (
                           <span className="badge badge-ghost badge-sm">
                             {t("course.skills.questions", { n: count })}

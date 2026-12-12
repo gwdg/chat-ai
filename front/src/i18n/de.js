@@ -926,6 +926,20 @@ export default {
       step5:
         "Öffnen Sie den Reiter „Skillbaum“, um zu sehen, welche Skills aufeinander aufbauen. Wählen Sie einen Skill, um seine Voraussetzungen und abhängigen Skills hervorzuheben.",
     },
+    course_learning_path: {
+      title: "Dem Lernpfad folgen",
+      step1:
+        "Öffnen Sie den Reiter „Lernpfad“. Er empfiehlt, was als Nächstes zu lernen ist: ein neuer Skill, dessen Voraussetzungen bereit sind, ein fälliger oder schwacher Skill zum Festigen oder ein Skill, den Sie selbst wählen.",
+      step2:
+        "Nutzen Sie eine Karte, um die Lernseite zu starten, den Skill zu üben, Details und Material zu öffnen oder den Kurs-Tutor zu fragen.",
+    },
+    course_analytics: {
+      title: "Die Kursauswertung lesen",
+      step1:
+        "Öffnen Sie in der Lehrendenansicht „Prüfen“ und dann den Reiter „Auswertung“. Er zeigt Teilnahme, Niveauverteilung, Niveaus je Skill und Fragenqualität.",
+      step2:
+        "Filtern Sie die Fragen nach Qualität oder Kompetenz, öffnen Sie eine Frage mit Antworten und Erklärung und springen Sie in die Übung für diesen Skill.",
+    },
     course_quiz_chat: {
       title: "Im Kurs-Chat üben",
       step1:
@@ -2232,12 +2246,18 @@ export default {
     mode_label: "Ansicht",
     mode_learn: "Lernen",
     mode_review: "Prüfen",
+    role_label: "Ansicht als",
+    role_student: "Studierendensicht",
+    role_trainer: "Lehrendensicht",
+    role_student_hint: "Lernansicht: Skills, Quiz und Lernseiten.",
     tabs_label: "Kursbereiche",
     tab_skills: "Skills",
     tab_tree: "Skillbaum",
+    tab_path: "Lernpfad",
     tab_quiz: "Quiz",
     tab_lernseiten: "Lernseiten",
     tab_material: "Kursmaterial",
+    tab_analytics: "Auswertung",
     tab_skills_review: "Skills (Prüfansicht)",
     tab_quiz_review: "Quiz (Prüfansicht)",
     stat_topics: "{{n}} Themen",
@@ -2256,6 +2276,37 @@ export default {
       chat_about: "Den Kurs-Tutor zu diesem Skill fragen",
       chat_prompt:
         "Erkläre mir den Skill „{{name}}“ aus diesem Kurs.\n\n{{description}}",
+      level_unavailable: "Kein Niveau verfügbar",
+    },
+    skill_detail: {
+      material_title: "Kursmaterial zu diesem Skill",
+      all_material: "Alles Kursmaterial",
+      material_loading: "Material wird geladen…",
+      material_error: "Das Material konnte nicht geladen werden.",
+      material_empty: "Zu diesem Skill ist noch kein Material verschlagwortet.",
+      focus: "An diesem Skill arbeiten",
+    },
+    path: {
+      title: "Lernpfad",
+      description:
+        "Aus Ihren Niveaus und dem Voraussetzungsgraphen: neues Material erst nach seinen Voraussetzungen, fällige Wiederholungen zuerst und ein Skill, den Sie selbst wählen.",
+      intent_label: "Was möchten Sie tun?",
+      intent_auto: "Empfehlen",
+      intent_new: "Neues lernen",
+      intent_strengthen: "Festigen",
+      intent_focus: "Skill wählen",
+      choose_skill: "Skill, an dem Sie arbeiten möchten",
+      choose_skill_empty: "Skill wählen",
+      empty:
+        "Gerade ist nichts bereit. Üben Sie einen Skill oder lassen Sie sich einen vom Tutor erklären.",
+      start: "Starten",
+      details: "Details",
+      reason_new: "Neuer Skill in {{topic}}; die Voraussetzungen sind bereit.",
+      reason_review_due: "Zur Wiederholung fällig in {{topic}}.",
+      reason_weak: "Diesen {{topic}}-Skill festigen.",
+      reason_practice: "Diesen {{topic}}-Skill üben.",
+      reason_prerequisite: "Voraussetzung für den gewählten Skill.",
+      reason_chosen: "Ihr gewählter Skill.",
     },
     tree: {
       topic_filter: "Thema",
@@ -2269,7 +2320,6 @@ export default {
       empty: "Für diesen Filter sind keine Fragen vorhanden.",
       filter_label: "Skill:",
       all_skills: "Alle Skills",
-      draft: "Entwurf",
       progress: "Frage {{current}} von {{total}}",
       question_label: "Antwort",
       sample_answer: "Musterantwort",
@@ -2322,6 +2372,12 @@ export default {
       loading: "Niveaus werden geladen…",
       load_error: "Der Lernfortschritt konnte nicht geladen werden.",
       retry: "Niveaus neu laden",
+      range: "{{min}}–{{max}}",
+      not_started: "noch nicht begonnen",
+      range_label:
+        "Kompetenzspanne {{range}}; {{practiced}} von {{total}} Skills geübt",
+      range_hint:
+        "Spanne der Unterkompetenzen: {{range}}. {{practiced}} von {{total}} geübt.",
       consent_required:
         "Für Skill-Niveaus ist die Einwilligung „Inhalte von Chats und Dokumenten“ nötig. Sie lässt sich unter Datenschutz → Einwilligungen erteilen; der Kurs funktioniert auch ohne.",
     },
@@ -2340,6 +2396,49 @@ export default {
       preview: "Datei ansehen",
       preview_error: "Die Datei konnte nicht geöffnet werden: {{reason}}",
     },
+    analytics: {
+      description:
+        "Aggregierte Teilnahme, Bewertung und Fragenqualität aus saia-gaia. Es werden keine Identitäten von Lernenden angezeigt.",
+      loading: "Kursauswertung wird geladen…",
+      load_error: "Die Auswertung konnte nicht geladen werden.",
+      retry: "Erneut laden",
+      participants: "Teilnehmende",
+      attempts: "Versuche",
+      correct_rate: "Richtig",
+      average_level: "Ø Niveau",
+      score_bands: "Niveauverteilung",
+      band: "{{min}}–{{max}}",
+      no_participants: "Noch keine Teilnahme.",
+      skills_title: "Kompetenzen",
+      skills_description:
+        "Nach schwächstem Durchschnitt sortiert; eine Kompetenz anklicken, um ihre Fragen zu filtern.",
+      skill: "Kompetenz",
+      students: "Lernende",
+      clear_filter: "Filter löschen",
+      filter_skill: "Fragen zu {{name}} filtern",
+      questions_title: "Fragenqualität",
+      questions_description:
+        "Richtigquote und Nutzung je Frage. „Zu leicht“, „zu schwer“ und „gut“ beruhen auf der Richtigquote; bei wenigen Antworten ist noch keine Aussage möglich.",
+      question: "Frage",
+      served: "Ausgegeben",
+      quality: "Qualität",
+      quality_filter: "Qualität",
+      quality_all: "Alle",
+      quality_good: "Gut",
+      quality_too_easy: "Zu leicht",
+      quality_too_hard: "Zu schwer",
+      quality_insufficient: "Zu wenige Antworten",
+      sort: "Sortierung",
+      sort_quality: "Auffällige zuerst",
+      sort_attempts: "Meistgenutzt",
+      sort_correct: "Niedrigste Richtigquote",
+      search_questions: "Fragen durchsuchen",
+      no_questions: "Keine Fragen für diesen Filter.",
+      served_attempts: "{{served}} ausgegeben · {{attempts}} beantwortet",
+      correct_answer: "richtig",
+      close: "Schließen",
+      practice_skill: "Kompetenz üben",
+    },
     review: {
       description:
         "Die Prüfansicht zeigt die Lösungen und die Abdeckung des Kurses. Sie ist für Lehrende gedacht, nicht zum Üben.",
@@ -2347,7 +2446,6 @@ export default {
       skills_with_lernseite: "{{with}} von {{total}} Skills haben eine Lernseite.",
       questions_by_type:
         "{{single}} Einzelwahl, {{multiple}} Mehrfachwahl, {{open}} offene Fragen.",
-      drafts: "{{n}} Fragen sind noch als Entwurf markiert.",
       no_explanations:
         "Keine Frage hat eine Erklärung; nach dem Prüfen erscheint nur richtig/falsch.",
       missing: "Für diesen Kurs ist keine Prüfansicht hinterlegt.",

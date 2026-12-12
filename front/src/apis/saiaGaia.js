@@ -129,6 +129,29 @@ export async function getCourseProfile(courseId, skills = []) {
   });
 }
 
+/** Weakest and most overdue skills from the learner's own profile. */
+export async function getLearningRecommendations(courseId, limit = 5) {
+  return callTool("get_learning_recommendations", {
+    course: String(courseId || "").trim(),
+    limit: Math.max(1, Math.min(50, Number(limit) || 5)),
+  });
+}
+
+/**
+ * Aggregate course analytics for teaching staff: participation, scoring and
+ * per-question quality. The service returns no learner ids; the trainer view
+ * only ever shows aggregates.
+ */
+export async function getCourseStatistics(
+  courseId,
+  { minAttempts = 5 } = {},
+) {
+  return callTool("get_course_statistics", {
+    course: String(courseId || "").trim(),
+    min_attempts: Math.max(1, Math.min(1000, Number(minAttempts) || 5)),
+  });
+}
+
 export async function selectQuizQuestion(
   courseId,
   { candidates = [], skill = "", exclude = [] } = {},

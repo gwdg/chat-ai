@@ -1,6 +1,13 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+vi.mock("../../../hooks/useToast", () => ({
+  useToast: () => ({ notifyError: vi.fn(), notifySuccess: vi.fn() }),
+}));
+vi.mock("../../../context/FilePreviewContext", () => ({
+  useFilePreview: () => ({ openFilePreview: vi.fn() }),
+}));
+
 import i18n from "../../../i18n";
 import CourseSkillTree from "../CourseSkillTree";
 

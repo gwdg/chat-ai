@@ -2,17 +2,27 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import SandboxedHtmlPreview from "../Others/SandboxedHtmlPreview";
+import CourseAnalytics from "./CourseAnalytics";
 import { loadCourseDocument } from "../../utils/courseCatalog";
 
 /**
  * The lecturer view. It embeds the course's own review pages — self-contained
  * HTML files that render through inline JavaScript and show the solutions —
- * and repeats the coverage gaps the course data carries (draft questions,
- * missing explanations, skills without a self-learning page).
+ * and repeats the coverage gaps the course data carries (missing explanations,
+ * skills without a self-learning page).
  */
-export default function CourseReview({ course, tab = "skills" }) {
+export default function CourseReview({
+  course,
+  tab = "skills",
+  onPracticeSkill,
+}) {
   const { t } = useTranslation();
-  const url = tab === "quiz" ? course.overviews.quiz : course.overviews.skills;
+  const url =
+    tab === "analytics"
+      ? ""
+      : tab === "quiz"
+        ? course.overviews.quiz
+        : course.overviews.skills;
   const [doc, setDoc] = useState({ status: "idle", html: "", error: null });
   const [reloadKey, setReloadKey] = useState(0);
 
@@ -41,6 +51,12 @@ export default function CourseReview({ course, tab = "skills" }) {
     };
   }, [url, reloadKey]);
 
+  // The analytics tab is the question-bank/teaching tool; it reads saia-gaia
+  // instead of a static review page.
+  if (tab === "analytics") {
+    return <CourseAnalytics course={course} onPracticeSkill={onPracticeSkill} />;
+  }
+
   const stats = course.stats;
 
   return (
@@ -67,9 +83,6 @@ export default function CourseReview({ course, tab = "skills" }) {
               open: stats.byType.open_end,
             })}
           </li>
-          {stats.drafts > 0 && (
-            <li>{t("course.review.drafts", { n: stats.drafts })}</li>
-          )}
           {stats.withExplanation === 0 && stats.questions > 0 && (
             <li>{t("course.review.no_explanations")}</li>
           )}

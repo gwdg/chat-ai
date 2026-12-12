@@ -1,0 +1,551 @@
+import { useEffect, useMemo, useState } from "react";
+import { useTranslation } from "react-i18next";
+import { Award, RefreshCw, Search, Users } from "lucide-react";
+
+import { getCourseStatistics } from "../../apis/saiaGaia";
+import { QUIZ_TYPE_LABEL_KEY } from "./quizAnswer";
+
+const QUALITY_ORDER = ["too_hard", "too_easy", "insufficient", "good"];
+
+const percent = (value) => `${Math.round(Number(value || 0) * 100)} %`;
+const number = (value) => Number(value || 0).toLocaleString();
+const level = (value) => Number(value || 0).toFixed(1);
+
+/**
+ * The teaching view's analytics: aggregate participation, scoring and question
+ * quality from saia-gaia. No learner identity is stored or returned by the
+ * service; everything here is a course-level aggregate.
+ *
+ * The question table is the navigation tool: a trainer filters by quality,
+ * skill or text, opens a question with its answers and explanation, and can
+ * jump into the practice view for that question's skill.
+ */
+export default function CourseAnalytics({ course, onPracticeSkill }) {
+  const { t } = useTranslation();
+  const [state, setState] = useState({
+    status: "loading",
+    stats: null,
+    error: null,
+  });
+  const [reloadKey, setReloadKey] = useState(0);
+  const [quality, setQuality] = useState("all");
+  const [skillFilter, setSkillFilter] = useState("");
+  const [query, setQuery] = useState("");
+  const [sort, setSort] = useState("quality");
+  const [selectedId, setSelectedId] = useState("");
+
+  useEffect(() => {
+    let cancelled = false;
+    setState({ status: "loading", stats: null, error: null });
+    getCourseStatistics(course.id)
+      .then((stats) => {
+        if (!cancelled) setState({ status: "ready", stats, error: null });
+      })
+      .catch((error) => {
+        if (!cancelled) {
+          setState({
+            status: "error",
+            stats: null,
+            error: error instanceof Error ? error.message : String(error),
+          });
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [course.id, reloadKey]);
+
+  const skillByKey = useMemo(
+    () =>
+      new Map(
+        (course.skillsDoc?.skills || []).map((skill) => [skill.key, skill]),
+      ),
+    [course.skillsDoc],
+  );
+  const questionById = useMemo(
+    () => new Map((course.questions || []).map((question) => [question.id, question])),
+    [course.questions],
+  );
+
+  const skills = useMemo(
+    () =>
+      [...(state.stats?.skills || [])]
+        .map((row) => ({
+          ...row,
+          name: skillByKey.get(row.skill)?.name || row.skill,
+        }))
+        .sort(
+          (a, b) =>
+            Number(a.average_level || 0) - Number(b.average_level || 0) ||
+            a.name.localeCompare(b.name),
+        ),
+    [state.stats, skillByKey],
+  );
+
+  const questions = useMemo(() => {
+    const needle = query.trim().toLowerCase();
+    const rows = (state.stats?.questions || [])
+      .map((row) => ({
+        ...row,
+        data: questionById.get(row.question) || null,
+        skillNames: (row.skills || []).map(
+          (key) => skillByKey.get(key)?.name || key,
+        ),
+      }))
+      .filter((row) => {
+        if (quality !== "all" && row.quality !== quality) return false;
+        if (skillFilter && !(row.skills || []).includes(skillFilter)) return false;
+        if (!needle) return true;
+        return [row.question, ...(row.skillNames || []), row.data?.question]
+          .join(" ")
+          .toLowerCase()
+          .includes(needle);
+      });
+    const byQuality = (row) => QUALITY_ORDER.indexOf(row.quality);
+    rows.sort((a, b) => {
+      if (sort === "correct") {
+        return (
+          Number(a.correct_rate || 0) - Number(b.correct_rate || 0) ||
+          Number(b.attempts || 0) - Number(a.attempts || 0)
+        );
+      }
+      if (sort === "attempts") {
+        return (
+          Number(b.attempts || 0) - Number(a.attempts || 0) ||
+          Number(b.served || 0) - Number(a.served || 0)
+        );
+      }
+      return (
+        byQuality(a) - byQuality(b) ||
+        Number(a.correct_rate || 0) - Number(b.correct_rate || 0) ||
+        Number(b.attempts || 0) - Number(a.attempts || 0)
+      );
+    });
+    return rows;
+  }, [state.stats, questionById, skillByKey, quality, skillFilter, query, sort]);
+
+  const selected = useMemo(
+    () => questions.find((row) => row.question === selectedId) || null,
+    [questions, selectedId],
+  );
+
+  const stats = state.stats;
+  const maxBand = Math.max(1, ...(stats?.score_bands || []).map((band) => band.students));
+
+  if (state.status === "loading") {
+    return (
+      <div className="flex items-center justify-center rounded-xl border border-base-300 py-12">
+        <span className="loading loading-spinner loading-md" />
+        <span className="sr-only">{t("course.analytics.loading")}</span>
+      </div>
+    );
+  }
+
+  if (state.status === "error") {
+    return (
+      <div className="flex flex-col items-start gap-2 rounded-xl border border-error/40 bg-error/5 px-4 py-3">
+        <p className="text-sm text-error">{t("course.analytics.load_error")}</p>
+        <p className="break-all text-xs text-base-content/60">{state.error}</p>
+        <button
+          type="button"
+          className="btn btn-ghost btn-xs gap-1"
+          onClick={() => setReloadKey((value) => value + 1)}
+        >
+          <RefreshCw size={12} aria-hidden="true" />
+          {t("course.analytics.retry")}
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <div data-guide="course-analytics" className="flex flex-col gap-4">
+      <p className="text-xs leading-relaxed text-base-content/70">
+        {t("course.analytics.description")}
+      </p>
+
+      <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
+        <article className="rounded-xl border border-base-300 bg-base-100 p-3">
+          <p className="flex items-center gap-1.5 text-[11px] text-base-content/60">
+            <Users size={12} aria-hidden="true" />
+            {t("course.analytics.participants")}
+          </p>
+          <p className="mt-1 text-xl font-semibold text-base-content">
+            {number(stats.participants)}
+          </p>
+        </article>
+        <article className="rounded-xl border border-base-300 bg-base-100 p-3">
+          <p className="text-[11px] text-base-content/60">
+            {t("course.analytics.attempts")}
+          </p>
+          <p className="mt-1 text-xl font-semibold text-base-content">
+            {number(stats.attempts)}
+          </p>
+          <p className="text-[11px] text-base-content/60">
+            {t("course.analytics.correct_rate")}: {percent(stats.correct_rate)}
+          </p>
+        </article>
+        <article className="rounded-xl border border-base-300 bg-base-100 p-3">
+          <p className="flex items-center gap-1.5 text-[11px] text-base-content/60">
+            <Award size={12} aria-hidden="true" />
+            {t("course.analytics.average_level")}
+          </p>
+          <p className="mt-1 text-xl font-semibold text-base-content">
+            {level(stats.average_level)}
+            <span className="text-xs font-normal text-base-content/60">/10</span>
+          </p>
+        </article>
+        <article className="rounded-xl border border-base-300 bg-base-100 p-3">
+          <p className="text-[11px] text-base-content/60">
+            {t("course.analytics.score_bands")}
+          </p>
+          <div className="mt-1 flex flex-col gap-1">
+            {(stats.score_bands || []).map((band) => (
+              <div
+                key={`${band.min}-${band.max}`}
+                className="flex items-center gap-2 text-[11px] text-base-content/70"
+              >
+                <span className="w-14 shrink-0">
+                  {t("course.analytics.band", { min: band.min, max: band.max })}
+                </span>
+                <span className="h-1.5 min-w-0 flex-1 rounded-full bg-base-300">
+                  <span
+                    className="block h-1.5 rounded-full bg-primary/60"
+                    style={{ width: `${(band.students / maxBand) * 100}%` }}
+                  />
+                </span>
+                <span className="w-6 shrink-0 text-right">{band.students}</span>
+              </div>
+            ))}
+            {!stats.score_bands?.length && (
+              <span className="text-[11px] text-base-content/60">
+                {t("course.analytics.no_participants")}
+              </span>
+            )}
+          </div>
+        </article>
+      </div>
+
+      <section className="rounded-xl border border-base-300 bg-base-100 p-3">
+        <h3 className="text-sm font-semibold text-base-content">
+          {t("course.review.coverage")}
+        </h3>
+        <ul className="mt-2 flex flex-col gap-1 text-xs leading-relaxed text-base-content/70">
+          <li>
+            {t("course.review.skills_with_lernseite", {
+              with: course.stats?.skillsWithLernseite || 0,
+              total: course.stats?.skills || 0,
+            })}
+          </li>
+          <li>
+            {t("course.review.questions_by_type", {
+              single: course.stats?.byType?.single_choice || 0,
+              multiple: course.stats?.byType?.multiple_choice || 0,
+              open: course.stats?.byType?.open_end || 0,
+            })}
+          </li>
+          {(course.stats?.withExplanation || 0) === 0 &&
+            (course.stats?.questions || 0) > 0 && (
+              <li>{t("course.review.no_explanations")}</li>
+            )}
+        </ul>
+      </section>
+
+      <section className="rounded-xl border border-base-300 bg-base-100">
+        <header className="flex flex-wrap items-center justify-between gap-2 border-b border-base-300 px-3 py-2">
+          <div>
+            <h3 className="text-sm font-semibold text-base-content">
+              {t("course.analytics.skills_title")}
+            </h3>
+            <p className="text-[11px] text-base-content/60">
+              {t("course.analytics.skills_description")}
+            </p>
+          </div>
+          {skillFilter && (
+            <button
+              type="button"
+              className="btn btn-ghost btn-xs"
+              onClick={() => setSkillFilter("")}
+            >
+              {t("course.analytics.clear_filter")}
+            </button>
+          )}
+        </header>
+        <div className="max-h-64 overflow-auto">
+          <table className="table table-xs">
+            <thead className="sticky top-0 bg-base-200">
+              <tr>
+                <th>{t("course.analytics.skill")}</th>
+                <th className="text-right">{t("course.analytics.students")}</th>
+                <th className="text-right">{t("course.analytics.attempts")}</th>
+                <th className="text-right">{t("course.analytics.correct_rate")}</th>
+                <th className="text-right">
+                  {t("course.analytics.average_level")}
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {skills.map((row) => {
+                const active = skillFilter === row.skill;
+                return (
+                  <tr
+                    key={row.skill}
+                    className={active ? "bg-primary/5" : "hover:bg-base-200/60"}
+                  >
+                    <td>
+                      <button
+                        type="button"
+                        className="text-left text-xs font-medium text-base-content hover:text-primary"
+                        onClick={() =>
+                          setSkillFilter(active ? "" : row.skill)
+                        }
+                        title={t("course.analytics.filter_skill", {
+                          name: row.name,
+                        })}
+                      >
+                        {row.name}
+                      </button>
+                    </td>
+                    <td className="text-right">{number(row.students)}</td>
+                    <td className="text-right">{number(row.attempts)}</td>
+                    <td className="text-right">
+                      {row.attempts ? percent(row.correct_rate) : "—"}
+                    </td>
+                    <td className="text-right">
+                      {row.attempts ? level(row.average_level) : "—"}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section className="flex flex-col gap-2 rounded-xl border border-base-300 bg-base-100">
+        <header className="flex flex-wrap items-end justify-between gap-2 border-b border-base-300 px-3 py-2">
+          <div>
+            <h3 className="text-sm font-semibold text-base-content">
+              {t("course.analytics.questions_title")}
+            </h3>
+            <p className="text-[11px] text-base-content/60">
+              {t("course.analytics.questions_description")}
+            </p>
+          </div>
+          <div className="flex flex-wrap items-end gap-2">
+            <label className="form-control">
+              <span className="mb-1 text-[10px] text-base-content/60">
+                {t("course.analytics.quality_filter")}
+              </span>
+              <select
+                className="select select-xs"
+                value={quality}
+                onChange={(event) => setQuality(event.target.value)}
+              >
+                <option value="all">{t("course.analytics.quality_all")}</option>
+                {QUALITY_ORDER.map((key) => (
+                  <option key={key} value={key}>
+                    {t(`course.analytics.quality_${key}`)}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="form-control">
+              <span className="mb-1 text-[10px] text-base-content/60">
+                {t("course.analytics.sort")}
+              </span>
+              <select
+                className="select select-xs"
+                value={sort}
+                onChange={(event) => setSort(event.target.value)}
+              >
+                <option value="quality">
+                  {t("course.analytics.sort_quality")}
+                </option>
+                <option value="attempts">
+                  {t("course.analytics.sort_attempts")}
+                </option>
+                <option value="correct">
+                  {t("course.analytics.sort_correct")}
+                </option>
+              </select>
+            </label>
+          </div>
+        </header>
+
+        <div className="px-3">
+          <label className="input input-xs flex w-full items-center gap-2">
+            <Search size={12} aria-hidden="true" />
+            <input
+              type="search"
+              className="grow"
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              placeholder={t("course.analytics.search_questions")}
+              aria-label={t("course.analytics.search_questions")}
+            />
+          </label>
+        </div>
+
+        <div className="max-h-80 overflow-auto px-3">
+          <table className="table table-xs">
+            <thead className="sticky top-0 bg-base-200">
+              <tr>
+                <th>{t("course.analytics.question")}</th>
+                <th>{t("course.analytics.skill")}</th>
+                <th className="text-right">{t("course.analytics.served")}</th>
+                <th className="text-right">{t("course.analytics.attempts")}</th>
+                <th className="text-right">{t("course.analytics.correct_rate")}</th>
+                <th>{t("course.analytics.quality")}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {questions.map((row) => (
+                <tr
+                  key={row.question}
+                  className={
+                    row.question === selectedId
+                      ? "bg-primary/5"
+                      : "hover:bg-base-200/60"
+                  }
+                >
+                  <td className="max-w-[28rem]">
+                    <button
+                      type="button"
+                      className="line-clamp-2 text-left text-xs text-base-content hover:text-primary"
+                      onClick={() =>
+                        setSelectedId(
+                          row.question === selectedId ? "" : row.question,
+                        )
+                      }
+                      title={row.data?.question || row.question}
+                    >
+                      {row.data?.question || row.question}
+                    </button>
+                  </td>
+                  <td className="text-[11px] text-base-content/70">
+                    {row.skillNames.slice(0, 2).join(", ")}
+                    {row.skillNames.length > 2 ? " …" : ""}
+                  </td>
+                  <td className="text-right">{number(row.served)}</td>
+                  <td className="text-right">{number(row.attempts)}</td>
+                  <td className="text-right">
+                    {row.attempts ? percent(row.correct_rate) : "—"}
+                  </td>
+                  <td>
+                    <span
+                      className={`badge badge-xs ${
+                        row.quality === "good"
+                          ? "badge-success badge-outline"
+                          : row.quality === "too_easy"
+                            ? "badge-warning badge-outline"
+                            : row.quality === "too_hard"
+                              ? "badge-error badge-outline"
+                              : "badge-ghost"
+                      }`}
+                    >
+                      {t(`course.analytics.quality_${row.quality}`)}
+                    </span>
+                  </td>
+                </tr>
+              ))}
+              {questions.length === 0 && (
+                <tr>
+                  <td colSpan={6} className="py-6 text-center text-xs text-base-content/60">
+                    {t("course.analytics.no_questions")}
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+
+        {selected && (
+          <article className="mx-3 mb-3 flex flex-col gap-2 rounded-lg border border-primary/30 bg-primary/5 p-3">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="badge badge-ghost badge-sm">
+                {t(
+                  QUIZ_TYPE_LABEL_KEY[selected.data?.type] ||
+                    "course.quiz.type_single",
+                )}
+              </span>
+              <span className="badge badge-ghost badge-sm">
+                {t("course.analytics.served_attempts", {
+                  served: number(selected.served),
+                  attempts: number(selected.attempts),
+                })}
+              </span>
+              <span className="badge badge-ghost badge-sm">
+                {t("course.analytics.correct_rate")}:{" "}
+                {selected.attempts ? percent(selected.correct_rate) : "—"}
+              </span>
+              <button
+                type="button"
+                className="btn btn-ghost btn-xs ml-auto"
+                onClick={() => setSelectedId("")}
+              >
+                {t("course.analytics.close")}
+              </button>
+            </div>
+            <p className="text-sm font-medium leading-relaxed text-base-content">
+              {selected.data?.question || selected.question}
+            </p>
+            {(selected.data?.answers || []).length > 0 && (
+              <ul className="flex flex-col gap-1">
+                {selected.data.answers.map((answer, index) => {
+                  const correct = (selected.data.correct || []).includes(index);
+                  return (
+                    <li
+                      key={index}
+                      className={`rounded-lg border px-2.5 py-1.5 text-xs leading-relaxed ${
+                        correct
+                          ? "border-success/50 bg-success/10 text-base-content"
+                          : "border-base-300 bg-base-100 text-base-content/80"
+                      }`}
+                    >
+                      <span className="mr-1.5 text-base-content/50">
+                        {String.fromCharCode(65 + index)}
+                      </span>
+                      {answer}
+                      {correct && (
+                        <span className="ml-1.5 text-[10px] font-semibold text-success">
+                          {t("course.analytics.correct_answer")}
+                        </span>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+            {selected.data?.explanation && (
+              <p className="rounded-lg border border-base-300 bg-base-100 px-2.5 py-1.5 text-xs leading-relaxed text-base-content/80">
+                {selected.data.explanation}
+              </p>
+            )}
+            <div className="flex flex-wrap gap-1.5">
+              {(selected.skills || []).map((key) => (
+                <button
+                  key={key}
+                  type="button"
+                  className="btn btn-ghost btn-xs"
+                  onClick={() => setSkillFilter(key)}
+                >
+                  {skillByKey.get(key)?.name || key}
+                </button>
+              ))}
+              {onPracticeSkill && (selected.skills || []).length > 0 && (
+                <button
+                  type="button"
+                  className="btn btn-primary btn-xs ml-auto"
+                  onClick={() => onPracticeSkill(selected.skills[0])}
+                >
+                  {t("course.analytics.practice_skill")}
+                </button>
+              )}
+            </div>
+          </article>
+        )}
+      </section>
+    </div>
+  );
+}

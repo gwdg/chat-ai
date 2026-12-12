@@ -913,6 +913,20 @@ export default {
       step5:
         "Open the Skill tree tab to see which skills build on each other. Select a skill to highlight its prerequisites and dependents.",
     },
+    course_learning_path: {
+      title: "Follow the learning path",
+      step1:
+        "Open the Learning path tab. It recommends what to learn next: a ready new skill after its prerequisites, a due or weak skill to strengthen, or a skill you choose yourself.",
+      step2:
+        "Use a card to start the learning page, practise the skill, open its details and materials, or ask the course tutor.",
+    },
+    course_analytics: {
+      title: "Read the course analytics",
+      step1:
+        "In the teaching view open Review, then the Analytics tab. It shows participation, the score distribution, per-skill levels and question quality.",
+      step2:
+        "Filter the questions by quality or competency, open one with its answers and explanation, and jump into practice for that skill.",
+    },
     course_quiz_chat: {
       title: "Practise inside the course chat",
       step1:
@@ -2213,12 +2227,18 @@ export default {
     mode_label: "View",
     mode_learn: "Learn",
     mode_review: "Review",
+    role_label: "View as",
+    role_student: "Student view",
+    role_trainer: "Trainer view",
+    role_student_hint: "Learning view: skills, quiz and learning pages.",
     tabs_label: "Course sections",
     tab_skills: "Skills",
     tab_tree: "Skill tree",
+    tab_path: "Learning path",
     tab_quiz: "Quiz",
     tab_lernseiten: "Learning pages",
     tab_material: "Course material",
+    tab_analytics: "Analytics",
     tab_skills_review: "Skills (review)",
     tab_quiz_review: "Quiz (review)",
     stat_topics: "{{n}} topics",
@@ -2237,6 +2257,36 @@ export default {
       chat_about: "Ask the course tutor about this skill",
       chat_prompt:
         "Explain the skill “{{name}}” from this course to me.\n\n{{description}}",
+      level_unavailable: "No level available",
+    },
+    skill_detail: {
+      material_title: "Course material for this skill",
+      all_material: "All course material",
+      material_loading: "Loading material…",
+      material_error: "The material could not be loaded.",
+      material_empty: "No material is tagged for this skill yet.",
+      focus: "Work on this skill",
+    },
+    path: {
+      title: "Learning path",
+      description:
+        "Built from your levels and the prerequisite graph: new material after its prerequisites, due reviews first, and a skill you choose yourself.",
+      intent_label: "What do you want to do?",
+      intent_auto: "Recommend",
+      intent_new: "Learn new",
+      intent_strengthen: "Strengthen",
+      intent_focus: "Choose a skill",
+      choose_skill: "Skill to work on",
+      choose_skill_empty: "Choose a skill",
+      empty: "Nothing is ready right now. Practise a skill or ask the tutor to explain one.",
+      start: "Start",
+      details: "Details",
+      reason_new: "New skill in {{topic}}; its prerequisites are ready.",
+      reason_review_due: "Due for review in {{topic}}.",
+      reason_weak: "Strengthen this {{topic}} skill.",
+      reason_practice: "Practise this {{topic}} skill.",
+      reason_prerequisite: "Prerequisite for your chosen skill.",
+      reason_chosen: "Your chosen skill.",
     },
     tree: {
       topic_filter: "Topic",
@@ -2250,7 +2300,6 @@ export default {
       empty: "There are no questions for this filter.",
       filter_label: "Skill:",
       all_skills: "All skills",
-      draft: "Draft",
       progress: "Question {{current}} of {{total}}",
       question_label: "Answer",
       sample_answer: "Sample answer",
@@ -2303,6 +2352,12 @@ export default {
       loading: "Loading levels…",
       load_error: "The learning progress could not be loaded.",
       retry: "Reload levels",
+      range: "{{min}}–{{max}}",
+      not_started: "not started",
+      range_label:
+        "Competency range {{range}}; {{practiced}} of {{total}} skills practised",
+      range_hint:
+        "Range of the subskills: {{range}}. {{practiced}} of {{total}} practised.",
       consent_required:
         "Skill levels need your consent to “Contents of chats and documents”. You can grant it in Privacy → Consents; the course works without it.",
     },
@@ -2321,6 +2376,49 @@ export default {
       preview: "Preview file",
       preview_error: "The file could not be opened: {{reason}}",
     },
+    analytics: {
+      description:
+        "Aggregate participation, scoring and question quality from saia-gaia. No learner identities are shown.",
+      loading: "Loading course analytics…",
+      load_error: "The analytics could not be loaded.",
+      retry: "Retry",
+      participants: "Participants",
+      attempts: "Attempts",
+      correct_rate: "Correct",
+      average_level: "Average level",
+      score_bands: "Level distribution",
+      band: "{{min}}–{{max}}",
+      no_participants: "No participation yet.",
+      skills_title: "Competencies",
+      skills_description:
+        "Sorted by weakest average; click a competency to filter its questions.",
+      skill: "Competency",
+      students: "Learners",
+      clear_filter: "Clear filter",
+      filter_skill: "Filter questions for {{name}}",
+      questions_title: "Question quality",
+      questions_description:
+        "Correct rate and usage per question. “Too easy”, “too hard” and “good” follow the correct rate; too few answers means no judgement yet.",
+      question: "Question",
+      served: "Served",
+      quality: "Quality",
+      quality_filter: "Quality",
+      quality_all: "All",
+      quality_good: "Good",
+      quality_too_easy: "Too easy",
+      quality_too_hard: "Too hard",
+      quality_insufficient: "Too few answers",
+      sort: "Sort",
+      sort_quality: "Notable first",
+      sort_attempts: "Most used",
+      sort_correct: "Lowest correct rate",
+      search_questions: "Search questions",
+      no_questions: "No questions for this filter.",
+      served_attempts: "{{served}} served · {{attempts}} answered",
+      correct_answer: "correct",
+      close: "Close",
+      practice_skill: "Practise competency",
+    },
     review: {
       description:
         "The review view shows the solutions and the course coverage. It is meant for lecturers, not for practising.",
@@ -2328,7 +2426,6 @@ export default {
       skills_with_lernseite: "{{with}} of {{total}} skills have a learning page.",
       questions_by_type:
         "{{single}} single choice, {{multiple}} multiple choice, {{open}} open questions.",
-      drafts: "{{n}} questions are still marked as draft.",
       no_explanations:
         "No question has an explanation, so checking only shows correct/incorrect.",
       missing: "This course has no review view yet.",

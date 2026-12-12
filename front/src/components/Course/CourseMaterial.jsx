@@ -9,30 +9,12 @@ import {
 } from "../../workspace/arcanas";
 import { useFilePreview } from "../../context/FilePreviewContext";
 import { useToast } from "../../hooks/useToast";
-import {
-  arcanaPageHref,
-  arcanaShareRefsFromPersona,
-} from "../../utils/arcanaShareLink";
+import { arcanaPageHref } from "../../utils/arcanaShareLink";
+import { courseArcanaRefs } from "../../utils/courseMaterials";
 import { formatBytes } from "../../utils/formatBytes";
 
 const messageOf = (error) =>
   error instanceof Error ? error.message : String(error);
-
-/** Every Arcana a course persona links, deduplicated by collection. */
-function courseArcanaRefs(course) {
-  const persona = course?.persona;
-  const refs = [
-    ...arcanaShareRefsFromPersona(persona?.arcana),
-    ...arcanaShareRefsFromPersona(persona?.arcana_shares),
-    ...arcanaShareRefsFromPersona(persona?.arcana_share),
-  ];
-  const seen = new Set();
-  return refs.filter((ref) => {
-    if (seen.has(ref.collection)) return false;
-    seen.add(ref.collection);
-    return true;
-  });
-}
 
 /**
  * The course's material collections: one section per linked Arcana, each file

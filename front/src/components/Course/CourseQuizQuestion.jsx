@@ -33,11 +33,6 @@ export default function CourseQuizQuestion({
         <span className="badge badge-ghost badge-sm">
           {t(QUIZ_TYPE_LABEL_KEY[question.type] || "course.quiz.type_single")}
         </span>
-        {question.status === "draft" && (
-          <span className="badge badge-warning badge-sm badge-outline">
-            {t("course.quiz.draft")}
-          </span>
-        )}
         {progress && (
           <span className="ml-auto text-xs text-base-content/60">{progress}</span>
         )}

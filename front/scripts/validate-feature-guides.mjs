@@ -76,6 +76,10 @@ const hasDynamicCourseMaterialTab = sourceText.includes(
   '? "course-tab-material"',
 );
 const hasDynamicCourseTreeTab = sourceText.includes('? "course-tab-tree"');
+const hasDynamicCoursePathTab = sourceText.includes('? "course-tab-path"');
+const hasDynamicCourseAnalyticsTab = sourceText.includes(
+  '? "course-tab-analytics"',
+);
 
 function getKey(object, key) {
   return key.split(".").reduce((value, part) => value?.[part], object);
@@ -107,7 +111,9 @@ function checkTarget(target, featureId, label, errors) {
         !(value === "message-citation" && hasDynamicMessageCitations) &&
         !(value === "persona-courses" && hasDynamicPersonaCourses) &&
         !(value === "course-tab-material" && hasDynamicCourseMaterialTab) &&
-        !(value === "course-tab-tree" && hasDynamicCourseTreeTab)
+        !(value === "course-tab-tree" && hasDynamicCourseTreeTab) &&
+        !(value === "course-tab-path" && hasDynamicCoursePathTab) &&
+        !(value === "course-tab-analytics" && hasDynamicCourseAnalyticsTab)
       ) {
         errors.push(`${featureId}: ${label} targets missing data-guide="${value}"`);
       }

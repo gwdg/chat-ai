@@ -6050,7 +6050,9 @@ x-saia-bridge-depth: 2
         <code>/course/&lt;id&gt;</code> renders its skills, quiz, self-learning pages, course material and
         a tutor chat. The student brand narrows the app to a fixed model, no sidebar agents, no workspaces
         and no MCP, and puts a versioned consent gate in front of the first visit; the tutor brand takes
-        the teaching capabilities back.
+        the teaching capabilities back. A course-level role switch (a test-phase flag) swaps the two
+        brandings from inside the course: the learner view has the learning path, competency ranges and
+        skill materials, the teaching view adds coverage, participation and question-quality analytics.
       </p>
 
       <h2>The 100-foot view</h2>
@@ -6155,11 +6157,28 @@ x-saia-bridge-depth: 2
         <li>
           <b>The course page is the normal app shell.</b> <code>/course/:courseId</code> loads the persona
           and its JSON through <code>utils/courseCatalog.js</code>, resolves document URLs against the
-          persona's own URL, and renders <b>Learn</b> (skills browser, prerequisite tree, practice quiz,
-          learning pages, course material) and <b>Review</b> (the course's own lecturer pages and coverage
-          numbers). The larger HTML pages are fetched only when their tab opens. The competence sidebar is
-          a thin read of <code>saia-gaia</code>'s knowledge tracing (BKT mastery and FSRS review dates);
-          without the consent purpose it explains why it is empty instead of fetching.
+          persona's own URL, and renders <b>Learn</b> (learning path, skills browser, prerequisite tree,
+          practice quiz, learning pages, course material) and, for teaching staff, <b>Review</b> (the
+          course's own lecturer pages, coverage and analytics). The larger HTML pages are fetched only when
+          their tab opens. One <code>CourseProgressProvider</code> reads the learner profile once and feeds
+          the competence sidebar, the topic min-max bars, the skill detail and the learning path; without
+          the consent purpose it explains why it is empty instead of fetching.
+        </li>
+        <li>
+          <b>Competencies are ranges, not one average.</b> The competence sidebar and the Skills tab show a
+          0-10 track per topic with the band between its weakest and strongest skill and a marker for the
+          average. Selecting a skill opens the shared detail: every learning page that names it, the
+          filtered practice quiz, and the course-material files whose tags match its topic (an explicit
+          <code>materials</code> list on the skill wins over the tag fallback).
+        </li>
+        <li>
+          <b>The learning path is derived, the analytics are aggregate.</b> The Learning path tab combines
+          the prerequisite graph with the profile: new skills only after their prerequisites, due or weak
+          skills first, a small mixed session, or a skill the learner chooses (a weak prerequisite becomes
+          the warm-up). The teaching view reads the new <code>get_course_statistics</code> tool: distinct
+          participants, attempts, score bands, per-skill levels and per-question quality
+          (<code>good</code>, <code>too_easy</code>, <code>too_hard</code> or
+          <code>insufficient</code> below the minimum attempts). No learner identity is returned.
         </li>
         <li>
           <b>The practice quiz is local; the chat card is data, not model output.</b> The practice quiz
@@ -6257,8 +6276,28 @@ x-saia-bridge-depth: 2
             <td><span class="mono">config/branding/gaia/features/course-material/</span></td>
           </tr>
           <tr>
+            <td>Role switch</td>
+            <td>Course-scoped learner/trainer role; test-phase flag, brand override, review gating.</td>
+            <td><span class="mono">config/courseRoles.js · Pages/CoursePage.jsx</span></td>
+          </tr>
+          <tr>
+            <td>Learning path</td>
+            <td>New/strengthen/focus plans from prerequisites and levels; start, practice, details.</td>
+            <td><span class="mono">components/Course/CourseLearningPath.jsx · utils/courseProgress.js</span></td>
+          </tr>
+          <tr>
+            <td>Competence UI</td>
+            <td>One profile request, topic min-max bars, shared skill detail and material matching.</td>
+            <td><span class="mono">components/Course/CourseProgressContext.jsx · TopicProgressBar.jsx · CourseSkillDetail.jsx</span></td>
+          </tr>
+          <tr>
+            <td>Teaching analytics</td>
+            <td>Participation, score bands, per-skill levels and question quality with filters.</td>
+            <td><span class="mono">components/Course/CourseAnalytics.jsx</span></td>
+          </tr>
+          <tr>
             <td>Progress client</td>
-            <td>Health probe, MCP session and the five learning-progress calls.</td>
+            <td>Health probe, MCP session, learning-progress calls and aggregate course statistics.</td>
             <td><span class="mono">apis/saiaGaia.js · hooks/useQuizFeedback.js</span></td>
           </tr>
           <tr>
@@ -6292,6 +6331,11 @@ x-saia-bridge-depth: 2
             change asks again; the record stays on the device.</li>
         <li><b>The progress service is optional.</b> Without consent or without the service, the course
             still loads, still grades locally and never invents a skill level.</li>
+        <li><b>Aggregate analytics carry no learner identity.</b> The teaching view shows counts, bands and
+            levels; the service never returns a user id, and the question quality follows the correct rate
+            only above the minimum attempt count.</li>
+        <li><b>Authoring state stays authoring state.</b> A question's draft flag is not rendered to
+            learners; the teaching view judges questions by measured quality, not by their draft label.</li>
         <li><b>Course chats stay with their course.</b> The course id lives on the persona, so the sidebar
             can nest and clean them up even after an unsubscribe.</li>
         <li><b>Brand code stays in the brand folder.</b> The fences, banner row and tools are a brand
@@ -6313,6 +6357,12 @@ x-saia-bridge-depth: 2
             visit leaves the course page and the subscribe dialog with their error paths.</li>
         <li>Course progress is per browser-facing identity and per course. It is not an assessment: GAIA
             states that it is never used for examinations or grading.</li>
+        <li>The learner/trainer switch inside the course is a test-phase flag
+            (<code>COURSE_ROLE_SWITCH_ENABLED</code>). Set it to <code>false</code> after testing; the role
+            then follows the account's brand, and a learner cannot open the teaching view.</li>
+        <li>The learning path's readiness threshold and the analytics question-quality bands are coarse
+            defaults (4/10 to start a dependent skill, 5 answers before a quality verdict). They are product
+            policy, not data from the service.</li>
         <li>Only choice questions are sent to the progress service. An open-ended answer has no automatic
             correctness, so it stays local.</li>
         <li>The student model is fixed and the tool/chat settings are locked; a GAIA student cannot switch
@@ -6332,8 +6382,15 @@ x-saia-bridge-depth: 2
         <li><span class="mono">front/src/components/Others/BrandConsentGate.jsx</span> and
             <span class="mono">front/src/config/consent.js</span> - the gate and the shared purpose reader</li>
         <li><span class="mono">front/src/Pages/CoursePage.jsx</span> - the course page and the chat start</li>
-        <li><span class="mono">front/src/components/Course/</span> - skills, tree, quiz, learning pages,
-            progress sidebar and course material</li>
+        <li><span class="mono">front/src/components/Course/</span> - learning path, skills, tree, quiz,
+            learning pages, competence bars, skill detail, progress sidebar, teaching analytics and course
+            material</li>
+        <li><span class="mono">front/src/config/courseRoles.js</span> - the GAIA course roles and the
+            test-phase switch flag</li>
+        <li><span class="mono">front/src/utils/courseProgress.js</span> - topic ranges, readiness and the
+            learning-path selection</li>
+        <li><span class="mono">front/src/utils/courseMaterials.js</span> - course Arcanas, tag matching and
+            the flat material list</li>
         <li><span class="mono">front/src/utils/courseCatalog.js</span> and
             <span class="mono">front/src/utils/gaiaContent.js</span> - the persona and course formats</li>
         <li><span class="mono">front/src/config/branding/gaia/features/course-material/</span> - fences,
@@ -6597,7 +6654,7 @@ x-saia-bridge-depth: 2
       <p>
         Sources: the repository at <span class="mono">gwdg/chat-ai</span>, its developer notes and the
         feature documents under <span class="mono">docs/</span>. Facts are checked against the code on
-        7 December 2026; this page is a reading aid, not a specification.
+        12 December 2026; this page is a reading aid, not a specification.
       </p>
       <p>
         Not covered here on purpose: visual polish and sidebar work, tutorial copy, and internal
