@@ -10,7 +10,7 @@ import CourseQuizQuestion from "./CourseQuizQuestion";
 import { emptyAnswer, toggleQuizOption, updateQuizAnswer } from "./quizAnswer";
 import { useCourseProgress } from "./CourseProgressContext";
 
-const SESSION_SIZE = 5;
+const SESSION_SIZES = [3, 5, 10];
 
 /**
  * A short adaptive practice session: five questions chosen by saia-gaia from
@@ -32,7 +32,9 @@ export default function CoursePracticeSession({
       new Map((course.questions || []).map((question) => [question.id, question])),
     [course.questions],
   );
+  const [size, setSize] = useState(5);
   const [started, setStarted] = useState(false);
+  const [confidence, setConfidence] = useState(null);
   const [question, setQuestion] = useState(null);
   const [answer, setAnswer] = useState(emptyAnswer());
   const [graded, setGraded] = useState(null);
@@ -51,6 +53,7 @@ export default function CoursePracticeSession({
     setError("");
     setAnswer(emptyAnswer());
     setGraded(null);
+    setConfidence(null);
     let picked = null;
     try {
       const payload = await selectQuizQuestion(course.id, {
@@ -101,7 +104,7 @@ export default function CoursePracticeSession({
       }
       setResults((previous) => [
         ...previous,
-        { question, correct: result.correct === true },
+        { question, correct: result.correct === true, confidence },
       ]);
       setAnswer((previous) => updateQuizAnswer(previous, patch));
       void Promise.resolve(
@@ -120,7 +123,7 @@ export default function CoursePracticeSession({
   };
 
   const advance = async () => {
-    if (index + 1 >= SESSION_SIZE) {
+    if (index + 1 >= size) {
       setQuestion(null);
       return;
     }
@@ -158,14 +161,32 @@ export default function CoursePracticeSession({
       </div>
 
       {!started && (
-        <button
-          type="button"
-          className="btn btn-accent btn-sm gap-1 self-start"
-          onClick={() => void start()}
-        >
-          <ListChecks size={14} aria-hidden="true" />
-          {t("course.session.start", { n: SESSION_SIZE })}
-        </button>
+        <div className="flex flex-wrap items-end gap-3">
+          <label className="form-control">
+            <span className="mb-1 text-[10px] font-semibold uppercase tracking-wide text-base-content/50">
+              {t("course.session.size")}
+            </span>
+            <select
+              className="select select-xs"
+              value={size}
+              onChange={(event) => setSize(Number(event.target.value))}
+            >
+              {SESSION_SIZES.map((value) => (
+                <option key={value} value={value}>
+                  {value}
+                </option>
+              ))}
+            </select>
+          </label>
+          <button
+            type="button"
+            className="btn btn-accent btn-sm gap-1"
+            onClick={() => void start()}
+          >
+            <ListChecks size={14} aria-hidden="true" />
+            {t("course.session.start", { n: size })}
+          </button>
+        </div>
       )}
 
       {started && loading && (
@@ -180,9 +201,28 @@ export default function CoursePracticeSession({
           <p className="text-[11px] text-base-content/60">
             {t("course.session.progress", {
               current: index + 1,
-              total: SESSION_SIZE,
+              total: size,
             })}
           </p>
+          {!graded && (
+            <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-base-content/60">
+              <span>{t("course.session.confidence")}</span>
+              <button
+                type="button"
+                className={`btn btn-xs ${confidence === "sure" ? "btn-active" : "btn-ghost"}`}
+                onClick={() => setConfidence("sure")}
+              >
+                {t("course.session.confidence_sure")}
+              </button>
+              <button
+                type="button"
+                className={`btn btn-xs ${confidence === "unsure" ? "btn-active" : "btn-ghost"}`}
+                onClick={() => setConfidence("unsure")}
+              >
+                {t("course.session.confidence_unsure")}
+              </button>
+            </div>
+          )}
           <CourseQuizQuestion
             question={question}
             answer={answer}
@@ -202,7 +242,7 @@ export default function CoursePracticeSession({
                   className="btn btn-primary btn-sm ml-auto"
                   onClick={() => void advance()}
                 >
-                  {index + 1 >= SESSION_SIZE
+                  {index + 1 >= size
                     ? t("course.session.finish")
                     : t("course.session.next")}
                 </button>
