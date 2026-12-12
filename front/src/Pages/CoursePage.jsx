@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useSelector } from "react-redux";
 import { useParams } from "react-router";
-import { Bot, CircleHelp, RotateCcw } from "lucide-react";
+import { Bot, CircleHelp, RotateCcw, WifiOff } from "lucide-react";
 
 import AnnouncementBar from "../components/Header/AnnouncementBar";
 import Header from "../components/Header/Header";
@@ -30,6 +30,7 @@ import {
 } from "../config/courseRoles";
 import { useImportConversation } from "../hooks/useImportConversation";
 import { useMaterialTracking } from "../hooks/useMaterialTracking";
+import { useOnlineStatus } from "../hooks/useOnlineStatus";
 import { useToast } from "../hooks/useToast";
 import { useUpdateModelsData } from "../hooks/useUpdateModelsData";
 import { useUpdateUserData } from "../hooks/useUpdateUserData";
@@ -224,6 +225,7 @@ export default function CoursePage() {
   };
 
   const trackMaterial = useMaterialTracking(course);
+  const online = useOnlineStatus();
 
   const openLearningPage = (entry) => {
     if (!entry) return;
@@ -414,6 +416,17 @@ export default function CoursePage() {
                 </button>
               </div>
             </div>
+
+        {!online && (
+          <div
+            role="status"
+            data-guide="course-offline"
+            className="flex items-start gap-2 rounded-xl border border-warning/40 bg-warning/10 px-3 py-2 text-xs leading-relaxed text-base-content/80"
+          >
+            <WifiOff size={15} className="mt-0.5 shrink-0" aria-hidden="true" />
+            <span>{t("course.offline_notice")}</span>
+          </div>
+        )}
 
         <div className="flex flex-wrap items-center justify-end gap-3 border-y border-base-300 py-2">
           <div

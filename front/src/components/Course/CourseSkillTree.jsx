@@ -192,6 +192,7 @@ export default function CourseSkillTree({
           <div className="flex flex-wrap items-center justify-end gap-1.5">
             <button
               type="button"
+              aria-pressed={view === "tree"}
               className={`btn btn-xs ${view === "tree" ? "btn-active" : "btn-ghost"}`}
               onClick={() => setView("tree")}
             >
@@ -199,6 +200,7 @@ export default function CourseSkillTree({
             </button>
             <button
               type="button"
+              aria-pressed={view === "list"}
               className={`btn btn-xs ${view === "list" ? "btn-active" : "btn-ghost"}`}
               onClick={() => setView("list")}
             >
@@ -216,6 +218,21 @@ export default function CourseSkillTree({
           </p>
         </>
       )}
+
+      <div aria-live="polite" className="sr-only">
+        {selectedKey
+          ? t("course.tree.aria_node", {
+              name: skillByKey.get(selectedKey)?.name || selectedKey,
+              level: (() => {
+                const row = byKey.get(selectedKey);
+                const level = Number(row?.level || 0);
+                return Number(row?.attempts || 0) > 0
+                  ? `${level.toFixed(1)}/10`
+                  : t("course.progress.not_started");
+              })(),
+            })
+          : ""}
+      </div>
 
       {selectedKey ? (
         <CourseSkillDetail
@@ -282,6 +299,12 @@ export default function CourseSkillTree({
                 key={node.skill.key}
                 type="button"
                 aria-pressed={current}
+                aria-label={t("course.tree.aria_node", {
+                  name: node.skill.name,
+                  level: practised
+                    ? `${level.toFixed(1)}/10`
+                    : t("course.progress.not_started"),
+                })}
                 title={`${node.skill.name} — ${
                   practised ? `${level.toFixed(1)}/10` : t("course.progress.not_started")
                 }`}
@@ -294,7 +317,7 @@ export default function CourseSkillTree({
                   width: SKILL_NODE_WIDTH,
                   height: SKILL_NODE_HEIGHT,
                 }}
-                className={`absolute flex flex-col justify-center gap-0.5 overflow-hidden rounded-lg border px-2.5 py-1.5 text-left transition-colors ${tone}`}
+                className={`absolute flex flex-col justify-center gap-0.5 overflow-hidden rounded-lg border px-2.5 py-1.5 text-left transition-colors motion-reduce:transition-none ${tone}`}
               >
                 <span className="line-clamp-2 text-[11px] font-medium leading-snug">
                   {node.skill.name}
@@ -342,7 +365,14 @@ export default function CourseSkillTree({
                 <li key={node.skill.key}>
                   <button
                     type="button"
-                    className={`flex w-full items-center justify-between gap-2 rounded-lg border px-2.5 py-1.5 text-left text-xs ${
+                    aria-pressed={active}
+                    aria-label={t("course.tree.aria_node", {
+                      name: node.skill.name,
+                      level: practised
+                        ? `${level.toFixed(1)}/10`
+                        : t("course.progress.not_started"),
+                    })}
+                    className={`flex w-full items-center justify-between gap-2 rounded-lg border px-2.5 py-1.5 text-left text-xs motion-reduce:transition-none ${
                       active
                         ? "border-primary bg-primary/10"
                         : "border-base-300 bg-base-100 hover:border-primary/60"

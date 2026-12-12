@@ -1573,6 +1573,8 @@ export default {
   footer: {
     sitemap: "Sitemap",
     help: "Help",
+    offline_notice:
+      "You are offline. Learning pages, course material and the local quiz keep working; adaptive recommendations and teaching analytics need the progress service.",
     imprint: "Imprint",
     terms: "Terms of Use",
     docs: "Docs",
@@ -2371,6 +2373,7 @@ export default {
       show_all: "Show all skills",
       view_tree: "Tree",
       view_list: "List",
+      aria_node: "{{name}}, {{level}}",
       unlocked: "{{n}} of {{total}} skills unlocked",
       locked_hint: "{{n}} more unlock at 4/10 in their prerequisites.",
       clear: "Clear selection",

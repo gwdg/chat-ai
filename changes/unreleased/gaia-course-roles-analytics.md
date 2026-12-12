@@ -84,3 +84,13 @@ statistics tool to appear.
 - `courseRoleSwitch` (mapped to `VITE_COURSE_ROLE_SWITCH`) controls the
   test-phase switch between the two views; set it to `false` once the role is
   authoritative. GAIA's sample keeps it on.
+
+## Accessibility, mobile and offline
+
+- Skill-tree nodes and the tree/list switch carry explicit labels and
+  `aria-pressed`; the selected skill is announced through a polite live region,
+  and the graph respects reduced motion.
+- The course page reports an offline state: learning pages, material and the
+  local quiz keep working, while adaptive recommendations and teaching
+  analytics need the progress service. The skill tree has a list view for small
+  screens.

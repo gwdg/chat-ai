@@ -1587,6 +1587,8 @@ export default {
   footer: {
     sitemap: "Sitemap",
     help: "Hilfe",
+    offline_notice:
+      "Du bist offline. Lernseiten, Kursmaterial und das lokale Quiz funktionieren weiter; adaptive Empfehlungen und Lehrenden-Analytics brauchen den Fortschrittsdienst.",
     imprint: "Impressum",
     terms: "Nutzungsbedingungen",
     docs: "Doku",
@@ -2391,6 +2393,7 @@ export default {
       show_all: "Alle Skills zeigen",
       view_tree: "Baum",
       view_list: "Liste",
+      aria_node: "{{name}}, {{level}}",
       unlocked: "{{n}} von {{total}} Skills freigeschaltet",
       locked_hint: "{{n}} weitere werden bei 4/10 in ihren Voraussetzungen freigeschaltet.",
       clear: "Auswahl aufheben",
