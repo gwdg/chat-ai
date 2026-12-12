@@ -1,4 +1,10 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { MemoryRouter } from "react-router";
 
@@ -13,6 +19,58 @@ const mocks = vi.hoisted(() => ({
   importConversation: vi.fn().mockResolvedValue(undefined),
   loadCourse: vi.fn(),
   loadCourseDocument: vi.fn(),
+  setOverride: vi.fn(),
+  brand: { brandId: "gaia" },
+  profile: {
+    overall: 5,
+    skills: [
+      {
+        skill: "hello_world",
+        level: 5,
+        attempts: 1,
+        correct: 1,
+        next_review: null,
+      },
+    ],
+  },
+  statistics: {
+    course: "c",
+    participants: 2,
+    attempts: 4,
+    correct: 3,
+    correct_rate: 0.75,
+    average_level: 5.0,
+    score_bands: [
+      { min: 0, max: 2, students: 0 },
+      { min: 2, max: 4, students: 1 },
+      { min: 4, max: 6, students: 1 },
+      { min: 6, max: 8, students: 0 },
+      { min: 8, max: 10, students: 0 },
+    ],
+    skills: [
+      {
+        skill: "hello_world",
+        students: 2,
+        attempts: 4,
+        correct: 3,
+        correct_rate: 0.75,
+        average_level: 5.0,
+      },
+    ],
+    questions: [
+      {
+        question: "question-1",
+        skills: ["hello_world"],
+        served: 4,
+        students: 2,
+        attempts: 4,
+        correct: 3,
+        correct_rate: 0.75,
+        quality: "good",
+        last_attempt: 100,
+      },
+    ],
+  },
 }));
 
 vi.mock("react-router", async (importOriginal) => {
@@ -26,7 +84,18 @@ vi.mock("react-redux", () => ({
 }));
 
 vi.mock("../../config/BrandProvider", () => ({
-  useBrand: () => ({ brand: { name: "Chat AI" } }),
+  useBrand: () => ({
+    brand: { name: "GAIA" },
+    brandId: mocks.brand.brandId,
+    canChangeBrand: true,
+    setOverride: mocks.setOverride,
+  }),
+}));
+
+vi.mock("../../apis/saiaGaia", () => ({
+  getCourseProfile: vi.fn().mockResolvedValue(mocks.profile),
+  getCourseStatistics: vi.fn().mockResolvedValue(mocks.statistics),
+  getLearningRecommendations: vi.fn().mockResolvedValue({ skills: [] }),
 }));
 
 vi.mock("../../hooks/useImportConversation", () => ({
@@ -35,6 +104,10 @@ vi.mock("../../hooks/useImportConversation", () => ({
 
 vi.mock("../../hooks/useToast", () => ({
   useToast: () => ({ notifyError: vi.fn(), notifySuccess: vi.fn() }),
+}));
+
+vi.mock("../../hooks/useCourseProgressConsent", () => ({
+  useCourseProgressConsent: () => true,
 }));
 
 vi.mock("../../hooks/useUpdateModelsData", () => ({
@@ -124,6 +197,8 @@ const course = {
 beforeEach(async () => {
   await i18n.changeLanguage("en");
   mocks.importConversation.mockClear();
+  mocks.setOverride.mockClear();
+  mocks.brand.brandId = "gaia";
   mocks.loadCourse.mockReset();
   mocks.loadCourse.mockResolvedValue(course);
   mocks.loadCourseDocument.mockReset();
@@ -148,8 +223,12 @@ describe("CoursePage", () => {
     expect(
       screen.queryByRole("button", { name: "Back to chat" }),
     ).not.toBeInTheDocument();
-    expect(screen.getByText("Hello world")).toBeInTheDocument();
+    const skillsPanel = document.querySelector('[data-guide="course-skills"]');
+    expect(within(skillsPanel).getByText("Hello world")).toBeInTheDocument();
     expect(screen.getByText("1 topics")).toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: "Help" }),
+    ).toHaveAttribute("href", "/gaia/studierende.html");
 
     fireEvent.click(screen.getByRole("tab", { name: "Quiz" }));
 
@@ -176,16 +255,43 @@ describe("CoursePage", () => {
     });
   });
 
-  it("shows the review coverage and loads the generated overview", async () => {
+  it("gives a trainer the analytics and the review pages", async () => {
+    mocks.brand.brandId = "gaia-tutor";
     renderPage();
 
     await screen.findByRole("heading", { level: 1, name: "C-Programmierung" });
-    fireEvent.click(screen.getByRole("button", { name: "Review" }));
+    // A teaching account starts in the review view; the analytics tab is first.
+    expect(await screen.findByText("Participants")).toBeInTheDocument();
+    expect(screen.getByText("Question quality")).toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: "Help" }),
+    ).toHaveAttribute("href", "/gaia/lehrende.html");
+
+    fireEvent.click(screen.getByRole("tab", { name: "Skills" }));
 
     expect(await screen.findByText("Coverage")).toBeInTheDocument();
     expect(mocks.loadCourseDocument).toHaveBeenCalledWith(
       "https://raw.example/courses/c/skills.html",
     );
+  });
+
+  it("offers the role switch for the test phase and hides review from students", async () => {
+    renderPage();
+
+    await screen.findByRole("heading", { level: 1, name: "C-Programmierung" });
+    expect(
+      screen.queryByRole("tab", { name: "Analytics" }),
+    ).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Trainer view" }));
+
+    expect(mocks.setOverride).toHaveBeenCalledWith("gaia-tutor");
+    expect(
+      await screen.findByRole("tab", { name: "Analytics" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Review" }),
+    ).not.toBeInTheDocument();
   });
 
   it("offers a retry when the course cannot be loaded", async () => {

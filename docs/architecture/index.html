@@ -6035,7 +6035,7 @@ x-saia-bridge-depth: 2
     <section class="feature-page" id="gaia"
              data-title="GAIA branded courses"
              data-category="Platform"
-             data-summary="Course personas, pages, quizzes, progress"
+             data-summary="Course definitions, pages, quizzes, progress"
              data-added="2026-12">
       <div class="eyebrow">
         <span>Platform</span>
@@ -6050,7 +6050,9 @@ x-saia-bridge-depth: 2
         <code>/course/&lt;id&gt;</code> renders its skills, quiz, self-learning pages, course material and
         a tutor chat. The student brand narrows the app to a fixed model, no sidebar agents, no workspaces
         and no MCP, and puts a versioned consent gate in front of the first visit; the tutor brand takes
-        the teaching capabilities back.
+        the teaching capabilities back. A course-level role switch (a test-phase flag) swaps the two
+        brandings from inside the course: the learner view has the learning path, competency ranges and
+        skill materials, the teaching view adds coverage, participation and question-quality analytics.
       </p>
 
       <h2>The 100-foot view</h2>
@@ -6058,7 +6060,7 @@ x-saia-bridge-depth: 2
 
       <div class="flow-wrap">
         <div class="flow" role="img"
-             aria-label="GAIA path: the browser loads the GAIA deployment and brand, fetches persona and course JSON from the chat-ai-personas repository, renders the course page and course chat, and asks saia-gaia over MCP for the learner's skill levels, which the service stores in SQLite.">
+             aria-label="GAIA path: the browser loads the GAIA deployment and brand, fetches the course definition and its skills, quiz and page files from the gaia-teaching-courses directory, renders the course page and course chat, and asks saia-gaia over MCP for the learner's skill levels, which the service stores in SQLite.">
           <div class="node kind-edge">
             <div class="node-kicker">1 · Browser</div>
             <div class="node-title">GAIA</div>
@@ -6068,8 +6070,8 @@ x-saia-bridge-depth: 2
           <div class="flow-arrow" aria-hidden="true"><span>fetch</span></div>
           <div class="node kind-secret">
             <div class="node-kicker">2 · Content</div>
-            <div class="node-title">chat-ai-personas</div>
-            <div class="node-sub">Persona, skills, quiz, pages</div>
+            <div class="node-title">gaia-teaching-courses</div>
+            <div class="node-sub">Course definition, skills, quiz, pages</div>
             <span class="sees cannot">no user data</span>
           </div>
           <div class="flow-arrow" aria-hidden="true"><span>render</span></div>
@@ -6131,8 +6133,9 @@ x-saia-bridge-depth: 2
           the data-safety indicator, and switches <code>agents</code>, <code>workspaces</code> and
           <code>mcp_servers</code> off. It keeps the in-browser agent and Arcana Tools, because the course
           material needs them. <code>gaia-tutor</code> uses <code>extends: "gaia"</code> and enables agents,
-          workspaces and MCP for teaching staff. A brand can only take capability away from its deployment;
-          the parent/child relationship never widens the build.
+          workspaces and MCP for teaching staff. Advanced mode is fixed by role: off for <code>gaia</code>,
+          on for <code>gaia-tutor</code>; the Profile switch is hidden for both. A brand can only take
+          capability away from its deployment; the parent/child relationship never widens the build.
         </li>
         <li>
           <b>The consent gate is mandatory, versioned and device-local.</b>
@@ -6145,21 +6148,62 @@ x-saia-bridge-depth: 2
           feedback transcript nor a quiz attempt leaves the browser.
         </li>
         <li>
-          <b>A course is a persona with a <code>course</code> block.</b>
-          <code>chat-ai-personas/courses/&lt;id&gt;.json</code> stays a normal persona (title, model,
-          system prompt) and adds <code>course.id</code>, a <code>baseUrl</code>, and the names of the
-          skills and quiz JSON documents, the review overviews and the self-learning pages. The C course is
-          the worked example: a persona, a skills document, a quiz bank and a learning page. The course's
+          <b>A course is a persona with a <code>course</code> block, carried by a course repository.</b>
+          <code>courseDirectory</code> in <code>front.json</code> names that repository (for example
+          <code>../gaia-teaching-courses</code>); Vite serves it under <code>/course-source/</code> and
+          copies it into the bundle. <code>&lt;id&gt;.json</code> at its root stays a normal persona
+          (title, model, system prompt) and adds <code>course.id</code>, a <code>baseUrl</code>, and the
+          names of the skills and quiz JSON documents, the review overviews and the self-learning pages;
+          the <code>&lt;id&gt;/</code> folder next to it holds those datasets. Without a configured
+          directory the loader falls back to course personas in the persona catalogue. The C course is the
+          worked example: a persona, a skills document, a quiz bank and a learning page. The course's
           optional <code>arcana</code> block names the material collection.
         </li>
         <li>
-          <b>The course page is the normal app shell.</b> <code>/course/:courseId</code> loads the persona
-          and its JSON through <code>utils/courseCatalog.js</code>, resolves document URLs against the
-          persona's own URL, and renders <b>Learn</b> (skills browser, prerequisite tree, practice quiz,
-          learning pages, course material) and <b>Review</b> (the course's own lecturer pages and coverage
-          numbers). The larger HTML pages are fetched only when their tab opens. The competence sidebar is
-          a thin read of <code>saia-gaia</code>'s knowledge tracing (BKT mastery and FSRS review dates);
-          without the consent purpose it explains why it is empty instead of fetching.
+          <b>The course page is the normal app shell.</b> <code>/course/:courseId</code> loads the course
+          definition and its JSON through <code>utils/courseCatalog.js</code>, resolves document URLs
+          against the definition's own URL, and renders <b>Learn</b> (learning path, skills browser, prerequisite tree,
+          practice quiz, learning pages, course material) and, for teaching staff, <b>Review</b> (the
+          course's own lecturer pages, coverage and analytics). The larger HTML pages are fetched only when
+          their tab opens. One <code>CourseProgressProvider</code> reads the learner profile once and feeds
+          the competence sidebar, the topic min-max bars, the skill detail and the learning path; without
+          the consent purpose it explains why it is empty instead of fetching. The skill tree is
+          progressive for learners: roots first, then a follow-up once its prerequisites reach 4/10,
+          coloured and labelled by level, with “Show all skills” and a list view as escape hatches. The
+          Practice tab runs an adaptive session (3/5/10 questions) with an optional confidence marker; wrong
+          answers from the quiz and the session collect in a local mistake notebook with a spaced retry
+          schedule, and learning pages can be marked as read. Course Meta (<span class="mono">/course/meta</span>)
+          is a hidden planning chat across every followed course: it reads the course catalog and the local
+          planner, and its tools write exams and "what's next" entries into the same planner the side panel edits.
+        </li>
+        <li>
+          <b>Competencies are ranges, not one average.</b> The competence sidebar and the Skills tab show a
+          0-10 track per topic with the band between its weakest and strongest skill and a marker for the
+          average. Selecting a skill opens the shared detail: every learning page that names it, the
+          filtered practice quiz, and the course-material files whose tags match its topic (an explicit
+          <code>materials</code> list on the skill wins over the tag fallback).
+        </li>
+        <li>
+          <b>The learning path is derived, the analytics are aggregate.</b> The Learning path tab combines
+          the prerequisite graph with the profile: new skills only after their prerequisites, due or weak
+          skills first, a small mixed session, or a skill the learner chooses (a weak prerequisite becomes
+          the warm-up). The teaching view reads the new <code>get_course_statistics</code> tool: distinct
+          participants, attempts, score bands, per-skill levels and per-question quality
+          (<code>good</code>, <code>too_easy</code>, <code>too_hard</code> or
+          <code>insufficient</code> below the minimum attempts). The Quiz tab keeps only the chosen
+          question's details and answer-selection distribution; the Learning pages tab previews a clicked
+          page below the list; questions carry a teacher review status/note and the most-chosen wrong
+          answer is flagged; the content-gap list exports to CSV and rates/correlations stay hidden below
+          five participants. No learner identity is returned.
+        </li>
+        <li>
+          <b>Openings are tracked only with consent; the correlation is aggregate.</b> A learner opening a
+          learning page or a material file sends <code>record_material_view</code> (learning page URL or
+          <code>collection/file</code>, plus the skill when known) through the same consent gate. The
+          teaching view shows each page's views/learners/last opening and joins the views with attempts per
+          skill: correct rate with vs without material, the difference, and the material↔correct-rate
+          correlation. The service keeps only counts and returns no identity; a failed tracking request never
+          interrupts the course.
         </li>
         <li>
           <b>The practice quiz is local; the chat card is data, not model output.</b> The practice quiz
@@ -6257,8 +6301,28 @@ x-saia-bridge-depth: 2
             <td><span class="mono">config/branding/gaia/features/course-material/</span></td>
           </tr>
           <tr>
+            <td>Role switch</td>
+            <td>Course-scoped learner/trainer role; test-phase flag, brand override, review gating.</td>
+            <td><span class="mono">config/courseRoles.js · Pages/CoursePage.jsx</span></td>
+          </tr>
+          <tr>
+            <td>Learning path</td>
+            <td>New/strengthen/focus plans from prerequisites and levels; start, practice, details.</td>
+            <td><span class="mono">components/Course/CourseLearningPath.jsx · utils/courseProgress.js</span></td>
+          </tr>
+          <tr>
+            <td>Competence UI</td>
+            <td>One profile request, topic min-max bars, shared skill detail and material matching.</td>
+            <td><span class="mono">components/Course/CourseProgressContext.jsx · TopicProgressBar.jsx · CourseSkillDetail.jsx</span></td>
+          </tr>
+          <tr>
+            <td>Teaching analytics</td>
+            <td>Participation, score bands, per-skill levels and question quality with filters.</td>
+            <td><span class="mono">components/Course/CourseAnalytics.jsx</span></td>
+          </tr>
+          <tr>
             <td>Progress client</td>
-            <td>Health probe, MCP session and the five learning-progress calls.</td>
+            <td>Health probe, MCP session, learning-progress calls and aggregate course statistics.</td>
             <td><span class="mono">apis/saiaGaia.js · hooks/useQuizFeedback.js</span></td>
           </tr>
           <tr>
@@ -6292,6 +6356,11 @@ x-saia-bridge-depth: 2
             change asks again; the record stays on the device.</li>
         <li><b>The progress service is optional.</b> Without consent or without the service, the course
             still loads, still grades locally and never invents a skill level.</li>
+        <li><b>Aggregate analytics carry no learner identity.</b> The teaching view shows counts, bands and
+            levels; the service never returns a user id, and the question quality follows the correct rate
+            only above the minimum attempt count.</li>
+        <li><b>Authoring state stays authoring state.</b> A question's draft flag is not rendered to
+            learners; the teaching view judges questions by measured quality, not by their draft label.</li>
         <li><b>Course chats stay with their course.</b> The course id lives on the persona, so the sidebar
             can nest and clean them up even after an unsubscribe.</li>
         <li><b>Brand code stays in the brand folder.</b> The fences, banner row and tools are a brand
@@ -6306,13 +6375,20 @@ x-saia-bridge-depth: 2
             the engine labels every bridge model <code>(External)</code>. The student restriction must go
             back to <code>false</code> before a real deployment; the notice still promises GWDG-operated
             models.</li>
-        <li>The course route is always registered. A deployment without course personas shows the page's
-            error and retry path rather than hiding the route.</li>
-        <li>The persona catalogue and every course document come from
-            <code>raw.githubusercontent.com</code> and are cached in the browser; a rate limit or offline
+        <li>The course route is always registered. A deployment without a course definition shows the
+            page's error and retry path rather than hiding the route.</li>
+        <li>A configured <code>courseDirectory</code> keeps every course document in the deployment
+            bundle; without one the course loader falls back to the persona catalogue, which comes from
+            <code>raw.githubusercontent.com</code> and is cached in the browser. A rate limit or offline
             visit leaves the course page and the subscribe dialog with their error paths.</li>
         <li>Course progress is per browser-facing identity and per course. It is not an assessment: GAIA
             states that it is never used for examinations or grading.</li>
+        <li>The learner/trainer switch inside the course is a test-phase flag
+            (<code>COURSE_ROLE_SWITCH_ENABLED</code>). Set it to <code>false</code> after testing; the role
+            then follows the account's brand, and a learner cannot open the teaching view.</li>
+        <li>The learning path's readiness threshold and the analytics question-quality bands are coarse
+            defaults (4/10 to start a dependent skill, 5 answers before a quality verdict). They are product
+            policy, not data from the service.</li>
         <li>Only choice questions are sent to the progress service. An open-ended answer has no automatic
             correctness, so it stays local.</li>
         <li>The student model is fixed and the tool/chat settings are locked; a GAIA student cannot switch
@@ -6332,17 +6408,41 @@ x-saia-bridge-depth: 2
         <li><span class="mono">front/src/components/Others/BrandConsentGate.jsx</span> and
             <span class="mono">front/src/config/consent.js</span> - the gate and the shared purpose reader</li>
         <li><span class="mono">front/src/Pages/CoursePage.jsx</span> - the course page and the chat start</li>
-        <li><span class="mono">front/src/components/Course/</span> - skills, tree, quiz, learning pages,
-            progress sidebar and course material</li>
+        <li><span class="mono">front/src/components/Course/</span> - learning path, skills, tree, quiz,
+            learning pages, competence bars, skill detail, progress sidebar, teaching analytics and course
+            material</li>
+        <li><span class="mono">front/src/config/courseRoles.js</span> - the GAIA course roles and the
+            test-phase switch flag</li>
+        <li><span class="mono">front/src/utils/courseProgress.js</span> - topic ranges, readiness and the
+            learning-path selection</li>
+        <li><span class="mono">front/src/utils/courseMaterials.js</span> - course Arcanas, tag matching and
+            the flat material list</li>
+        <li><span class="mono">front/src/hooks/useMaterialTracking.js</span> - consent-gated learning-page
+            and material opening events</li>
+        <li><span class="mono">front/src/components/Course/CourseLearningPageReview.jsx</span> and
+            <span class="mono">CourseCoverage.jsx</span> - the teaching preview of a learning page and the
+            shared coverage card</li>
+        <li><span class="mono">front/src/components/Course/CoursePracticeSession.jsx</span>,
+            <span class="mono">CourseMistakes.jsx</span> and
+            <span class="mono">hooks/useCourseMistakes.js</span> - adaptive practice and the local
+            mistake notebook</li>
+        <li><span class="mono">front/public/gaia/studierende.html</span> and
+            <span class="mono">lehrende.html</span> - the two shareable role help pages</li>
+        <li><span class="mono">front/src/Pages/CourseMetaChatPage.jsx</span>,
+            <span class="mono">hooks/useCourseMetaChatSend.js</span>,
+            <span class="mono">components/Course/CoursePlannerPanel.jsx</span> and
+            <span class="mono">utils/coursePlanner.js</span> - the cross-course planning chat and its
+            browser-local exams/next steps</li>
         <li><span class="mono">front/src/utils/courseCatalog.js</span> and
-            <span class="mono">front/src/utils/gaiaContent.js</span> - the persona and course formats</li>
+            <span class="mono">front/src/utils/gaiaContent.js</span> - the course source, definition
+            (persona) format and the skills/quiz parsers</li>
         <li><span class="mono">front/src/config/branding/gaia/features/course-material/</span> - fences,
             banner row, tools and feedback enrichment</li>
         <li><span class="mono">front/src/components/Sidebar/CourseList.tsx</span> and
             <span class="mono">front/src/utils/courseSubscriptions.js</span> - the sidebar bookmark list</li>
         <li><span class="mono">front/src/apis/saiaGaia.js</span> - the learning-progress client</li>
-        <li><span class="mono">chat-ai-personas/courses/c-programmierung.json</span> - the worked example of
-            a course persona</li>
+        <li><span class="mono">gaia-teaching-courses/c-programmierung.json</span> - the worked example of a
+            course definition, next to its <span class="mono">c-programmierung/</span> datasets</li>
       </ul>
 
       <div class="callout info">
@@ -6593,11 +6693,206 @@ x-saia-bridge-depth: 2
         configuration.
       </div>
     </section>
+    <section class="feature-page" id="android-twa"
+             data-title="Android app (TWA)"
+             data-category="Platform"
+             data-summary="The PWA packaged with Bubblewrap, no new runtime code"
+             data-added="2026-12">
+      <div class="eyebrow">
+        <span>Platform</span>
+        <span class="chip">twa/ · twa-manifest.json · build.sh</span>
+      </div>
+      <h1>Android app (Trusted Web Activity)</h1>
+      <p class="lead">
+        Chat AI is already an installable PWA. <span class="mono">twa/</span> packages the deployed app at
+        <code>https://chat-ai.academiccloud.de/</code> as a Play-Store app with Bubblewrap. The Android APK
+        is a shell around Chrome: it loads the same web app, shares Chrome's cookies and session, and shows
+        no address bar once Android has verified the domain. No chat, storage or sync code is duplicated
+        for mobile.
+      </p>
+
+      <h2>The 100-foot view</h2>
+      <p class="section-note">Google Play distributes a shell; the browser and the deployment stay the application.</p>
+
+      <div class="flow-wrap">
+        <div class="flow" role="img"
+             aria-label="Android TWA path: a signed AAB from Google Play installs a Chrome-backed Trusted Web Activity. The shell loads chat-ai.academiccloud.de, which redirects through Keycloak for login. Android verifies the package through a public assetlinks.json; Bubblewrap reads the public web manifest and icons at build time.">
+          <div class="node kind-edge">
+            <div class="node-kicker">1 · Distribution</div>
+            <div class="node-title">Play Store</div>
+            <div class="node-sub">Signed AAB, package de.gwdg.chatai</div>
+            <span class="sees can">the app identity</span>
+          </div>
+          <div class="flow-arrow" aria-hidden="true"><span>installs</span></div>
+          <div class="node kind-opaque">
+            <div class="node-kicker">2 · Android</div>
+            <div class="node-title">TWA shell</div>
+            <div class="node-sub">Chrome Custom Tab, no address bar</div>
+            <span class="sees cannot">no chat data of its own</span>
+          </div>
+          <div class="flow-arrow" aria-hidden="true"><span>loads https</span></div>
+          <div class="node kind-secret">
+            <div class="node-kicker">3 · Deployment</div>
+            <div class="node-title">chat-ai.academiccloud.de</div>
+            <div class="node-sub">Keycloak session, the normal web app</div>
+            <span class="sees can">the user's cookies</span>
+          </div>
+          <div class="flow-arrow" aria-hidden="true"><span>verifies</span></div>
+          <div class="node kind-opaque">
+            <div class="node-kicker">4 · Public files</div>
+            <div class="node-title">assetlinks.json</div>
+            <div class="node-sub">Plus the manifest and icons at build time</div>
+            <span class="sees cannot">no secrets, no session</span>
+          </div>
+        </div>
+
+        <div class="flow-legend">
+          <span><i class="swatch green"></i> holds data or establishes the identity</span>
+          <span><i class="swatch grey"></i> validates or renders</span>
+          <span>The four files must be login-free: Bubblewrap and Android fetch them without a session.</span>
+        </div>
+      </div>
+
+      <h2>How it works</h2>
+      <ol class="steps">
+        <li>
+          <b>The APK is Chrome, not a second app.</b> A Trusted Web Activity launches the verified origin in
+          a Chrome-backed activity. Cookies, IndexedDB, OPFS and the service worker are the browser's, so
+          the session that logs in through Keycloak also survives app restarts. The address bar is hidden
+          only while Android confirms that <code>de.gwdg.chatai</code> and the domain belong together.
+        </li>
+        <li>
+          <b><span class="mono">twa/android/twa-manifest.json</span> is the checked-in source.</b> It names
+          the package id, host and scope, the standalone display mode, the Chat AI name, the
+          <code>#B4388D</code> theme, the launch and maskable icons and <code>minSdkVersion 24</code>.
+          Bubblewrap generates the Gradle project from it; <code>build.sh</code> regenerates that project
+          on every run, so nothing under <span class="mono">android/app/</span> is edited by hand.
+        </li>
+        <li>
+          <b>The build is validate → preflight → update → build.</b>
+          <code>scripts/validate.mjs</code> checks the manifest fields and the icon URLs.
+          <code>scripts/preflight.mjs</code> fetches the web manifest and both icons without a session,
+          because Bubblewrap cannot generate the project otherwise. <code>bubblewrap update</code> then
+          writes the Android project and <code>bubblewrap build</code> produces a signed
+          <code>.aab</code> (or an unsigned APK with <code>./build.sh apk</code>).
+        </li>
+        <li>
+          <b>Signing has two identities.</b> The upload keystore
+          (<span class="mono">android/android.keystore</span>) signs the bundle, but Play re-signs delivered
+          installs with the App Signing key. <code>/.well-known/assetlinks.json</code> therefore lists both
+          SHA-256 fingerprints; a missing Play fingerprint works in local installs and fails in the store.
+        </li>
+        <li>
+          <b>The static PWA files must be public.</b> The deployment is behind
+          <code>mod_auth_openidc</code>, which answers <code>/site.webmanifest</code>, the icons and
+          <code>/.well-known/assetlinks.json</code> with a redirect or 401 when no session cookie is sent.
+          Bubblewrap has no cookie jar, and neither does Android's verifier. The README carries the Apache
+          <code>&lt;Location&gt;</code> exceptions; the preflight fails with that list instead of letting
+          Bubblewrap parse the Keycloak HTML as JSON.
+        </li>
+        <li>
+          <b>One APK carries one brand.</b> The static manifest is the Chat AI fallback; a brand's PWA
+          manifest is applied at runtime as a Blob (<span class="mono">config/pwaManifest.js</span>), which
+          Bubblewrap cannot read. A GAIA-branded store app would need its own static manifest, icons and
+          package id.
+        </li>
+      </ol>
+
+      <h2>Components</h2>
+      <table class="table">
+        <thead>
+          <tr><th>Component</th><th>Responsibility</th><th>Where</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Bubblewrap manifest</td>
+            <td>Package id, host, scope, display mode, colours, icons, notification and version settings.</td>
+            <td><span class="mono">twa/android/twa-manifest.json</span></td>
+          </tr>
+          <tr>
+            <td>Build script</td>
+            <td>Validates, checks the public files, regenerates the project and builds an APK or AAB.</td>
+            <td><span class="mono">twa/build.sh</span></td>
+          </tr>
+          <tr>
+            <td>Manifest checks</td>
+            <td>Reverse-DNS package id, https host match, version fields, colour and icon shape.</td>
+            <td><span class="mono">twa/scripts/validate.mjs</span></td>
+          </tr>
+          <tr>
+            <td>Public-file preflight</td>
+            <td>Fetches the web manifest and icons unauthenticated; explains the OIDC exemption on failure.</td>
+            <td><span class="mono">twa/scripts/preflight.mjs</span></td>
+          </tr>
+          <tr>
+            <td>Digital Asset Links</td>
+            <td>Template for the package name and the upload + Play App Signing fingerprints.</td>
+            <td><span class="mono">twa/assetlinks.json.template</span></td>
+          </tr>
+          <tr>
+            <td>Web manifest and icons</td>
+            <td>The PWA surface Bubblewrap reads at build time and Chrome uses when installing the PWA.</td>
+            <td><span class="mono">front/public/site.webmanifest</span></td>
+          </tr>
+          <tr>
+            <td>Service worker</td>
+            <td>Caches hashed assets on first use. It does not cache the HTML shell (see Limits).</td>
+            <td><span class="mono">front/vite-plugins/staticAssets.js</span></td>
+          </tr>
+        </tbody>
+      </table>
+
+      <h2>Invariants worth keeping</h2>
+      <ul class="checks">
+        <li>The package id is permanent after the first Play upload. Change it before publishing, never
+            after.</li>
+        <li><code>appVersionCode</code> must increase with every uploaded bundle;
+            <code>appVersion</code> is the visible name.</li>
+        <li><code>assetlinks.json</code> must be reachable without login, must not redirect and must carry
+            the exact package id plus both signing fingerprints.</li>
+        <li>The web manifest and the launch icons must be public at build time; the preflight is the guard,
+            not an optional step.</li>
+        <li>The keystore is the update identity. Back it up; losing it splits the app from later releases.</li>
+        <li>The deployed web app is the runtime. A front-end config change needs a redeploy, not a new APK,
+            unless the manifest, icons, package id, version or asset links change.</li>
+      </ul>
+
+      <h3>Limits</h3>
+      <ul class="checks limits">
+        <li>No offline app shell: the service worker caches hashed assets, not <code>index.html</code> or
+            navigation, so a start without network shows Chrome's error page.</li>
+        <li>Local folder sources do not exist on Android: <code>showDirectoryPicker</code> is desktop-only,
+            so "Your Device" workspace sources and the key-folder import are unavailable.</li>
+        <li>Login leaves the app for the Keycloak page in a Custom Tab and returns through the app origin.
+            Keycloak is not a trusted origin, and making it one would require asset links on that host too.</li>
+        <li>No push notifications; <code>enableNotifications</code> is off because the app has no push
+            service behind it.</li>
+        <li>The whole app is behind login, so a Play review needs app-access instructions or a test
+            account; otherwise reviewers cannot open it.</li>
+      </ul>
+
+      <h2>Where to look</h2>
+      <ul class="paths">
+        <li><span class="mono">twa/android/twa-manifest.json</span> - the Bubblewrap configuration</li>
+        <li><span class="mono">twa/build.sh</span> - validate, preflight, update, build</li>
+        <li><span class="mono">twa/README.md</span> - signing, asset links, Apache exemptions, Play checklist</li>
+        <li><span class="mono">front/public/site.webmanifest</span> - the manifest Bubblewrap downloads</li>
+        <li><span class="mono">front/index.html</span> - the manifest link and <code>crossorigin</code> attribute</li>
+        <li><span class="mono">front/vite-plugins/staticAssets.js</span> - the asset cache, and the missing navigation fallback</li>
+      </ul>
+
+      <div class="callout info">
+        <strong>Why a TWA rather than a WebView wrapper.</strong> A TWA reuses Chrome's cookies, storage and
+        rendering, so the OIDC login, IndexedDB chats, OPFS workspaces and the service worker behave as they
+        do in the browser. The cost is a deployment requirement: a few static files and Digital Asset Links
+        must be reachable without login. That is a configuration change, not a second application.
+      </div>
+    </section>
     <footer class="page-footer">
       <p>
         Sources: the repository at <span class="mono">gwdg/chat-ai</span>, its developer notes and the
         feature documents under <span class="mono">docs/</span>. Facts are checked against the code on
-        7 December 2026; this page is a reading aid, not a specification.
+        12 December 2026; this page is a reading aid, not a specification.
       </p>
       <p>
         Not covered here on purpose: visual polish and sidebar work, tutorial copy, and internal

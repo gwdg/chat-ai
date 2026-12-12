@@ -25,8 +25,10 @@ import {
   arcanaSharesFromSettings,
   parseArcanaShareRef,
 } from "../utils/arcanaShareLink";
-import { coursePersonaPath } from "../utils/courseCatalog";
-import { fetchPersona } from "../utils/personaCatalog";
+import {
+  coursePersonaPath,
+  fetchCoursePersona,
+} from "../utils/courseCatalog";
 import { isBrandLocked } from "../config/brandPolicy";
 function validateConversationId(conversationId: string): boolean {
   return validateUUID(conversationId) && versionUUID(conversationId) === 4;
@@ -228,7 +230,7 @@ async function repairPersonaArcana(conversation: any): Promise<boolean> {
   }
   if (!path) return false;
   try {
-    const { data } = await fetchPersona(path);
+    const { data } = await fetchCoursePersona(path);
     const refs = arcanaShareRefsFromPersona(data?.arcana);
     if (!refs.length) return false;
     const nextSettings = {

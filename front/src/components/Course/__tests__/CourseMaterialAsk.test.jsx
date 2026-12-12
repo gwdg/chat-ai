@@ -41,29 +41,39 @@ beforeEach(async () => {
   brandChatToolsFor.mockReset();
   sendPrompt.mockReset();
   brandChatToolsFor.mockReturnValue(
-    tools("show_course_quiz", "show_course_page"),
+    tools("show_course_quiz", "show_course_page", "get_course_skill_levels"),
   );
 });
 
 describe("CourseMaterialAsk", () => {
-  it("names both tools and asks for an example of each", () => {
+  it("asks a suggested question and each tool for an example", () => {
     renderAsk();
 
     expect(
-      screen.getByText(/quiz question, a learning page or a passage from the course material/i),
-    ).toBeInTheDocument();
+      screen.queryByText(/learning page or a passage from the course material/i),
+    ).not.toBeInTheDocument();
 
+    fireEvent.click(
+      screen.getByRole("button", { name: "What can I already do?" }),
+    );
     fireEvent.click(screen.getByRole("button", { name: /ask for a quiz question/i }));
     fireEvent.click(screen.getByRole("button", { name: /show a learning page/i }));
 
-    expect(sendPrompt).toHaveBeenCalledTimes(2);
+    expect(sendPrompt).toHaveBeenCalledTimes(3);
     expect(sendPrompt.mock.calls[0][0]).toEqual(
+      expect.objectContaining({
+        localState,
+        prompt:
+          "What can I already do in this course? Name the skills with my level.",
+      }),
+    );
+    expect(sendPrompt.mock.calls[1][0]).toEqual(
       expect.objectContaining({
         localState,
         prompt: "Please give me an example quiz question from this course to practise.",
       }),
     );
-    expect(sendPrompt.mock.calls[1][0]).toEqual(
+    expect(sendPrompt.mock.calls[2][0]).toEqual(
       expect.objectContaining({
         localState,
         prompt: "Please show me an example learning page from this course.",
@@ -81,6 +91,9 @@ describe("CourseMaterialAsk", () => {
     expect(
       screen.getByRole("button", { name: /show a learning page/i }),
     ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "What can I already do?" }),
+    ).toBeNull();
   });
 
   it("stays hidden when the model cannot use the tools", () => {
@@ -108,6 +121,9 @@ describe("CourseMaterialAsk", () => {
     ).toBeDisabled();
     expect(
       screen.getByRole("button", { name: /show a learning page/i }),
+    ).toBeDisabled();
+    expect(
+      screen.getByRole("button", { name: "What can I already do?" }),
     ).toBeDisabled();
   });
 });

@@ -107,7 +107,7 @@ export function formatQuizToolResult({ course, question }) {
   const type = TYPE_LABEL[question.type] || question.type;
 
   const lines = [
-    `Quiz question from the course "${course.title}": ${question.id} (${type}${names.length ? `, skill: ${names.join(", ")}` : ""}${question.status === "draft" ? ", state: draft" : ""}).`,
+    `Quiz question from the course "${course.title}": ${question.id} (${type}${names.length ? `, skill: ${names.join(", ")}` : ""}).`,
     `Question: ${question.question}`,
   ];
 

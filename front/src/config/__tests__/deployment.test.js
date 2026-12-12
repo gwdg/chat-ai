@@ -81,6 +81,12 @@ describe("gaia deployment", () => {
     expect(resolveModuleValue({}, "feedback", false)).toBe(false);
   });
 
+  it("enables server synchronization and the agent sections for testing", () => {
+    expect(resolveModuleValue(gaia, "sync", false)).toBe(true);
+    expect(resolveModuleValue(gaia, "agents", false)).toBe(true);
+    expect(resolveModuleValue(gaia, "arcanas", false)).toBe(true);
+  });
+
   it("switches memories off", () => {
     // GAIA does not collect memories, so the Memories tab, the per-chat memory
     // mode and the Meta chat's memory tools must not appear there.

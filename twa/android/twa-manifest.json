@@ -1,0 +1,42 @@
+{
+  "packageId": "de.gwdg.chatai",
+  "host": "chat-ai.academiccloud.de",
+  "name": "Chat AI",
+  "launcherName": "Chat AI",
+  "display": "standalone",
+  "themeColor": "#B4388D",
+  "themeColorDark": "#000000",
+  "navigationColor": "#B4388D",
+  "navigationColorDark": "#000000",
+  "navigationDividerColor": "#00000000",
+  "navigationDividerColorDark": "#00000000",
+  "backgroundColor": "#FFFFFF",
+  "enableNotifications": false,
+  "startUrl": "/",
+  "iconUrl": "https://chat-ai.academiccloud.de/chat-ai-512.png",
+  "maskableIconUrl": "https://chat-ai.academiccloud.de/chat-ai-512-maskable.png",
+  "splashScreenFadeOutDuration": 300,
+  "signingKey": {
+    "path": "./android.keystore",
+    "alias": "android"
+  },
+  "appVersion": "1.0.0",
+  "appVersionCode": 1,
+  "shortcuts": [],
+  "generatorApp": "bubblewrap-cli",
+  "webManifestUrl": "https://chat-ai.academiccloud.de/site.webmanifest",
+  "fallbackType": "customtabs",
+  "features": {},
+  "alphaDependencies": {
+    "enabled": false
+  },
+  "enableSiteSettingsShortcut": true,
+  "isChromeOSOnly": false,
+  "isMetaQuest": false,
+  "fullScopeUrl": "https://chat-ai.academiccloud.de/",
+  "minSdkVersion": 24,
+  "orientation": "any",
+  "fingerprints": [],
+  "additionalTrustedOrigins": [],
+  "retainedBundles": []
+}

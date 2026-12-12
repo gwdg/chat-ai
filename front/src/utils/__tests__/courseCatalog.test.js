@@ -1,19 +1,24 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   fetchPersona: vi.fn(),
   loadPersonaCatalog: vi.fn(),
 }));
 
-vi.mock("../personaCatalog", () => ({
-  fetchPersona: mocks.fetchPersona,
-  loadPersonaCatalog: mocks.loadPersonaCatalog,
-}));
+vi.mock("../personaCatalog", async (importOriginal) => {
+  const actual = await importOriginal();
+  return {
+    ...actual,
+    fetchPersona: mocks.fetchPersona,
+    loadPersonaCatalog: mocks.loadPersonaCatalog,
+  };
+});
 
 import {
   clearCourseCache,
   coursePersonaPath,
   ensureCourse,
+  isLocalCourseSource,
   listCourses,
   loadCourse,
   loadCourseDocument,
@@ -71,6 +76,10 @@ beforeEach(() => {
   vi.restoreAllMocks();
 });
 
+afterEach(() => {
+  vi.unstubAllEnvs();
+});
+
 describe("courseCatalog paths", () => {
   it("maps a course id to its persona path and rejects traversal", () => {
     expect(coursePersonaPath("c-programmierung")).toBe(
@@ -79,6 +88,16 @@ describe("courseCatalog paths", () => {
     expect(coursePersonaPath("courses/x.json")).toBe("courses/x.json");
     expect(() => coursePersonaPath("../x")).toThrow();
     expect(() => coursePersonaPath("courses//x.json")).toThrow();
+  });
+
+  it("maps a course id to the course directory when one is configured", () => {
+    vi.stubEnv("VITE_COURSE_BASE_PATH", "/course-source/");
+
+    expect(isLocalCourseSource()).toBe(true);
+    expect(coursePersonaPath("c-programmierung")).toBe(
+      "c-programmierung.json",
+    );
+    expect(coursePersonaPath("courses/x.json")).toBe("courses/x.json");
   });
 });
 describe("listCourses", () => {
@@ -117,6 +136,54 @@ describe("listCourses", () => {
         description: "Grundlagen",
       },
     ]);
+  });
+
+  it("reads the configured course directory instead of the persona catalog", async () => {
+    vi.stubEnv("VITE_COURSE_BASE_PATH", "/course-source/");
+    vi.stubEnv(
+      "VITE_COURSE_PATHS",
+      JSON.stringify(["c-programmierung.json", "c-algebra.json"]),
+    );
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+      const url = String(input);
+      const file = url.split("/").pop();
+      if (file === "c-programmierung.json") {
+        return new Response(
+          JSON.stringify({
+            title: "C-Programmierung",
+            subtitle: "Grundlagen",
+            course: { id: "c-programmierung", title: "Programmierung" },
+          }),
+          { status: 200 },
+        );
+      }
+      if (file === "c-algebra.json") {
+        return new Response(
+          JSON.stringify({
+            title: "Algebra",
+            course: { id: "c-algebra", title: "" },
+          }),
+          { status: 200 },
+        );
+      }
+      return new Response("missing", { status: 404 });
+    });
+
+    await expect(listCourses()).resolves.toEqual([
+      {
+        id: "c-algebra",
+        path: "c-algebra.json",
+        title: "Algebra",
+        description: "",
+      },
+      {
+        id: "c-programmierung",
+        path: "c-programmierung.json",
+        title: "Programmierung",
+        description: "Grundlagen",
+      },
+    ]);
+    expect(mocks.loadPersonaCatalog).not.toHaveBeenCalled();
   });
 });
 
@@ -179,6 +246,60 @@ describe("loadCourse", () => {
       `${window.location.origin}/persona-source/courses/c-programmierung/skills.json`,
       expect.anything(),
     );
+  });
+
+  it("loads a course from the configured course directory", async () => {
+    vi.stubEnv("VITE_COURSE_BASE_PATH", "/course-source/");
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.endsWith("/course-source/c-programmierung.json")) {
+        return new Response(JSON.stringify(personaData), { status: 200 });
+      }
+      if (url.endsWith("/skills.json")) {
+        return new Response(SKILLS, { status: 200 });
+      }
+      if (url.endsWith("/quiz.json")) {
+        return new Response(QUIZ, { status: 200 });
+      }
+      return new Response("missing", { status: 404 });
+    });
+
+    const course = await loadCourse("c-programmierung");
+
+    expect(mocks.fetchPersona).not.toHaveBeenCalled();
+    expect(course.personaPath).toBe("c-programmierung.json");
+    expect(course.baseUrl).toBe(
+      `${window.location.origin}/course-source/c-programmierung/`,
+    );
+    expect(globalThis.fetch).toHaveBeenCalledWith(
+      `${window.location.origin}/course-source/c-programmierung/skills.json`,
+      expect.anything(),
+    );
+  });
+
+  it("falls back to a legacy persona course path", async () => {
+    vi.stubEnv("VITE_COURSE_BASE_PATH", "/course-source/");
+    mocks.fetchPersona.mockResolvedValue({
+      entry: { url: "/persona-source/courses/c.json" },
+      data: personaData,
+    });
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.includes("/course-source/")) {
+        return new Response("missing", { status: 404 });
+      }
+      if (url.endsWith("/skills.json")) {
+        return new Response(SKILLS, { status: 200 });
+      }
+      if (url.endsWith("/quiz.json")) {
+        return new Response(QUIZ, { status: 200 });
+      }
+      return new Response("missing", { status: 404 });
+    });
+
+    await loadCourse("courses/c.json");
+
+    expect(mocks.fetchPersona).toHaveBeenCalledWith("courses/c.json");
   });
 
   it("caches a loaded course until cleared", async () => {

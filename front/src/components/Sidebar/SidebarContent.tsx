@@ -53,7 +53,6 @@ import {
   toggleTopic,
 } from "../../Redux/reducers/interfaceSettingsSlice";
 import {
-  selectAdvancedMode,
   selectConversationSummaries,
 } from "../../Redux/reducers/userSettingsReducer";
 
@@ -108,6 +107,7 @@ import ArcanaList from "./ArcanaList";
 import CourseList from "./CourseList";
 import McpServerList from "./McpServerList";
 import { useBrand } from "../../config/BrandProvider";
+import { courseRoleFromUser } from "../../config/courseRoles";
 import { brandFeatureFlag } from "../../config/brandFeatures";
 import { isFeatureEnabled } from "../../config/deployment";
 import { isBrandExternalAllowed } from "../../config/brandPolicy";
@@ -147,7 +147,19 @@ export default function SidebarContent({
   const summariesEnabled = useSelector(selectConversationSummaries);
   // Advanced mode is off by default: an ordinary account sees chats, topics and
   // workspaces only; the Agents and MCP server lists stay hidden until it is on.
-  const advancedMode = useSelector(selectAdvancedMode);
+  // The brand owns this for GAIA: a trainer always sees the advanced sections,
+  // a student never does, even when a stored preference says otherwise. The
+  // brand comes from context, so a role switch repaints the sidebar at once.
+  const storedAdvancedMode = useSelector(
+    (state) => state.user_settings.advanced_mode ?? false,
+  );
+  const courseRole = courseRoleFromUser(userData, brand?.id);
+  const advancedMode =
+    courseRole === "trainer"
+      ? true
+      : courseRole === "student"
+        ? false
+        : storedAdvancedMode;
   const { agents: showAgents, mcpServers: showMcpServers, arcanas: showArcanas } =
     showAdvancedSidebarSections(
       advancedMode,

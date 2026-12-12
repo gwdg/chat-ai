@@ -40,7 +40,12 @@ import {
   setMcpToolPolicy,
 } from "../../Redux/reducers/userSettingsReducer";
 import { isToolsEnabled } from "../../utils/modules";
-import { isBrandExternalAllowed } from "../../config/brandPolicy";
+import {
+  isBrandExternalAllowed,
+  isBrandLocked,
+} from "../../config/brandPolicy";
+import { useBrand } from "../../config/BrandProvider";
+import { courseRoleForBrand } from "../../config/courseRoles";
 import { isFeatureEnabled } from "../../config/deployment";
 import { useModal } from "../ModalContext";
 import { useSendWithEnter } from "../../hooks/useSendWithEnter";
@@ -79,6 +84,11 @@ export function AdvancedModePreference() {
   const dispatch = useDispatch();
   const { t } = useTranslation();
   const advancedMode = useSelector(selectAdvancedMode);
+  const { brand } = useBrand();
+
+  // GAIA decides this by role (trainer on, student off), so there is nothing to
+  // switch for its two brands. The role notice in Profile explains it.
+  if (courseRoleForBrand(brand?.id)) return null;
 
   return (
     <section className="flex flex-col gap-2">
@@ -287,6 +297,11 @@ export function HtmlRenderPreference() {
   const htmlRenderMode = useSelector(selectHtmlRenderMode);
   const htmlLoadExternal = useSelector(selectHtmlLoadExternal);
   const htmlSanitization = useSelector(selectHtmlSanitization);
+
+  // A brand may fix all three HTML rendering preferences (GAIA does). Their
+  // effective values then come from the deployment defaults, and the controls
+  // are removed like a locked tool panel; Profile → Institution names the lock.
+  if (isBrandLocked("html_rendering")) return null;
   const selectedOption =
     HTML_RENDER_OPTIONS.find((option) => option.value === htmlRenderMode) ??
     HTML_RENDER_OPTIONS[0];

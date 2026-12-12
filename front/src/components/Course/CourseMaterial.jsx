@@ -9,37 +9,19 @@ import {
 } from "../../workspace/arcanas";
 import { useFilePreview } from "../../context/FilePreviewContext";
 import { useToast } from "../../hooks/useToast";
-import {
-  arcanaPageHref,
-  arcanaShareRefsFromPersona,
-} from "../../utils/arcanaShareLink";
+import { arcanaPageHref } from "../../utils/arcanaShareLink";
+import { courseArcanaRefs } from "../../utils/courseMaterials";
 import { formatBytes } from "../../utils/formatBytes";
 
 const messageOf = (error) =>
   error instanceof Error ? error.message : String(error);
-
-/** Every Arcana a course persona links, deduplicated by collection. */
-function courseArcanaRefs(course) {
-  const persona = course?.persona;
-  const refs = [
-    ...arcanaShareRefsFromPersona(persona?.arcana),
-    ...arcanaShareRefsFromPersona(persona?.arcana_shares),
-    ...arcanaShareRefsFromPersona(persona?.arcana_share),
-  ];
-  const seen = new Set();
-  return refs.filter((ref) => {
-    if (seen.has(ref.collection)) return false;
-    seen.add(ref.collection);
-    return true;
-  });
-}
 
 /**
  * The course's material collections: one section per linked Arcana, each file
  * with its tags. The collections are read only when the tab is opened, so a
  * course page does not contact saia-rag before somebody asks for material.
  */
-export default function CourseMaterial({ course }) {
+export default function CourseMaterial({ course, onViewMaterial }) {
   const { t } = useTranslation();
   const { openFilePreview } = useFilePreview();
   const { notifyError } = useToast();
@@ -52,6 +34,7 @@ export default function CourseMaterial({ course }) {
     const key = `${group.ref.collection}\u0000${file.name}`;
     if (opening) return;
     setOpening(key);
+    onViewMaterial?.({ ...file, collection: group.ref.collection });
     try {
       const { openArcanaDocumentPreview } = await import(
         "../../utils/arcanaDocumentPreview"

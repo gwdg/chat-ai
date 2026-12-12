@@ -1,0 +1,334 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GAIA für Studierende – Lernen mit dem Lernpfad</title>
+<meta name="description" content="Wie GAIA Studierende beim Lernen unterstützt: Lernpfad, adaptive Übungen, Fehlernotizbuch, Skill-Tree, Lernseiten und Kursmaterial.">
+<style>
+  :root {
+    --base-100: #f9f5ec;
+    --base-200: #ede7dc;
+    --base-300: #dad4c7;
+    --content: #081123;
+    --muted: #4b5568;
+    --primary: #132d6c;
+    --secondary: #006e8d;
+    --accent: #df9200;
+    --success: #005820;
+    --warning: #b56300;
+    --error: #b3001c;
+    --radius: 1rem;
+    --shadow: 0 10px 30px rgba(8, 17, 35, .08);
+    --max: 72rem;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --base-100: #202333;
+      --base-200: #181926;
+      --base-300: #0d0f18;
+      --content: #eeebe4;
+      --muted: #b9b6ae;
+      --primary: #ed9f00;
+      --secondary: #43a2c3;
+      --accent: #c578ff;
+      --success: #53be70;
+      --warning: #f9ad26;
+      --error: #fb5663;
+      --shadow: 0 10px 30px rgba(0, 0, 0, .3);
+    }
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    background: var(--base-100);
+    color: var(--content);
+    font-family: "Atkinson Hyperlegible Next", system-ui, -apple-system, "Segoe UI", sans-serif;
+    line-height: 1.6;
+  }
+  a { color: var(--primary); text-underline-offset: .18em; }
+  a:hover { color: var(--secondary); }
+  .wrap { max-width: var(--max); margin: 0 auto; padding: 0 1.25rem; }
+  header.site {
+    border-bottom: 1px solid var(--base-300);
+    background: color-mix(in srgb, var(--base-100) 92%, var(--base-200));
+    position: sticky; top: 0; z-index: 10;
+    backdrop-filter: blur(10px);
+  }
+  .site-inner { display: flex; flex-wrap: wrap; gap: .75rem 1rem; align-items: center; justify-content: space-between; padding: .7rem 0; }
+  .brand { display: flex; align-items: center; gap: .6rem; font-weight: 700; letter-spacing: .01em; }
+  .brand-mark { width: 2rem; height: 2rem; border-radius: .6rem; background: var(--primary); color: var(--base-100); display: grid; place-items: center; font-size: .85rem; font-weight: 800; }
+  nav.links { display: flex; flex-wrap: wrap; gap: .35rem; }
+  nav.links a { text-decoration: none; padding: .35rem .6rem; border-radius: .5rem; font-size: .85rem; }
+  nav.links a:hover { background: var(--base-200); }
+  .hero { padding: 3.5rem 0 2.5rem; }
+  .eyebrow { display: inline-flex; align-items: center; gap: .5rem; padding: .25rem .6rem; border-radius: 999px; background: var(--base-200); color: var(--muted); font-size: .78rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+  h1 { font-size: clamp(2rem, 5vw, 3.4rem); line-height: 1.08; margin: .8rem 0; letter-spacing: -.02em; }
+  .lead { max-width: 48rem; color: var(--muted); font-size: 1.08rem; }
+  .cta { display: flex; flex-wrap: wrap; gap: .6rem; margin-top: 1.25rem; }
+  .btn { display: inline-flex; align-items: center; gap: .45rem; padding: .65rem .9rem; border-radius: .7rem; text-decoration: none; font-weight: 700; font-size: .92rem; border: 1px solid var(--primary); background: var(--primary); color: var(--base-100); }
+  .btn.secondary { background: transparent; color: var(--primary); }
+  .grid { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); }
+  .card { background: var(--base-100); border: 1px solid var(--base-300); border-radius: var(--radius); padding: 1.1rem; box-shadow: var(--shadow); }
+  .card h3 { margin: .2rem 0 .4rem; font-size: 1.02rem; }
+  .card p { margin: 0; color: var(--muted); font-size: .92rem; }
+  .icon { width: 2.2rem; height: 2.2rem; border-radius: .7rem; display: grid; place-items: center; background: color-mix(in srgb, var(--primary) 12%, var(--base-100)); color: var(--primary); font-weight: 800; }
+  section { padding: 2.2rem 0; }
+  section.alt { background: var(--base-200); border-block: 1px solid var(--base-300); }
+  h2 { font-size: clamp(1.35rem, 2.4vw, 1.8rem); margin: 0 0 .4rem; letter-spacing: -.01em; }
+  .section-note { color: var(--muted); max-width: 50rem; margin: 0 0 1rem; }
+  .steps { counter-reset: step; list-style: none; padding: 0; margin: 0; display: grid; gap: .8rem; }
+  .steps li { counter-increment: step; display: grid; grid-template-columns: 2rem 1fr; gap: .75rem; align-items: start; }
+  .steps li::before { content: counter(step); width: 2rem; height: 2rem; border-radius: 999px; display: grid; place-items: center; background: var(--primary); color: var(--base-100); font-weight: 800; font-size: .85rem; }
+  .steps strong { display: block; }
+  .steps span { color: var(--muted); font-size: .92rem; }
+  .callout { border-left: .3rem solid var(--accent); background: color-mix(in srgb, var(--accent) 10%, var(--base-100)); padding: 1rem 1.1rem; border-radius: .8rem; }
+  .callout p { margin: .35rem 0 0; color: var(--muted); }
+  .pill { display: inline-block; padding: .15rem .5rem; border-radius: 999px; background: var(--base-200); color: var(--muted); font-size: .75rem; font-weight: 700; }
+  .legend { display: flex; flex-wrap: wrap; gap: .8rem; color: var(--muted); font-size: .82rem; margin-top: .6rem; }
+  .dot { display: inline-block; width: .65rem; height: .65rem; border-radius: 999px; margin-right: .3rem; }
+  details { border: 1px solid var(--base-300); border-radius: .8rem; padding: .75rem 1rem; background: var(--base-100); }
+  details + details { margin-top: .5rem; }
+  summary { cursor: pointer; font-weight: 700; }
+  summary::marker { color: var(--primary); }
+  footer.site { border-top: 1px solid var(--base-300); padding: 1.5rem 0 2.5rem; color: var(--muted); font-size: .85rem; }
+  .footer-inner { display: flex; flex-wrap: wrap; gap: .8rem 1.5rem; justify-content: space-between; }
+  @media (max-width: 640px) {
+    .hero { padding-top: 2.2rem; }
+    .site-inner { align-items: flex-start; }
+  }
+  @media print {
+    header.site, .cta, footer.site nav { display: none; }
+    body { background: #fff; color: #000; }
+    .card, details { box-shadow: none; border-color: #ccc; break-inside: avoid; }
+    section.alt { background: #fff; }
+    a { color: #000; }
+  }
+</style>
+</head>
+<body>
+<header class="site">
+  <div class="wrap site-inner">
+    <a class="brand" href="/" style="text-decoration:none;color:inherit">
+      <span class="brand-mark" aria-hidden="true">G</span>
+      <span>GAIA <span style="font-weight:400;color:var(--muted)">· Studierende</span></span>
+    </a>
+    <nav class="links" aria-label="Seiten">
+      <a href="#lernpfad">Lernpfad</a>
+      <a href="#funktionen">Funktionen</a>
+      <a href="#ablauf">Ablauf</a>
+      <a href="#daten">Daten</a>
+      <a href="#meta">Kurs-Meta</a>
+      <a href="/gaia/lehrende.html">Für Lehrende</a>
+    </nav>
+  </div>
+</header>
+
+<main>
+  <div class="wrap hero">
+    <span class="eyebrow">Dein Lernassistent</span>
+    <h1>Nicht irgendein Chat.<br>Dein nächster Lernschritt.</h1>
+    <p class="lead">
+      GAIA begleitet dich durch den Kurs: Es zeigt dir, was als Nächstes sinnvoll ist,
+      übt mit dir in kurzen Einheiten, merkt sich deine Fehler und macht sichtbar,
+      welche Kompetenzen du schon sicher beherrschst.
+    </p>
+    <div class="cta">
+      <a class="btn" href="/chat">Kurs öffnen</a>
+      <a class="btn secondary" href="/course/meta">Kurs-Meta öffnen</a>
+      <a class="btn secondary" href="#funktionen">Was GAIA kann</a>
+    </div>
+    <p style="margin-top:1rem;color:var(--muted);font-size:.85rem">
+      Tipp: Öffne einen Kurs in der Seitenleiste. Dort findest du Lernpfad, Übung,
+      Fehlernotizbuch, Skill-Tree, Lernseiten, Quiz und Kursmaterial.
+    </p>
+  </div>
+
+  <section class="alt" id="lernpfad">
+    <div class="wrap">
+      <h2>Der Lernpfad sagt dir, was jetzt dran ist</h2>
+      <p class="section-note">
+        Statt alle 137 Skills auf einmal zu sehen, bekommst du eine kleine, machbare
+        Empfehlung. Grundlage sind deine bisherigen Antworten, die Voraussetzungen
+        der Skills und fällige Wiederholungen.
+      </p>
+      <div class="grid">
+        <article class="card">
+          <div class="icon" aria-hidden="true">1</div>
+          <h3>Empfehlung</h3>
+          <p>Ein neuer Skill, dessen Voraussetzungen sitzen, plus fällige Wiederholungen. Du kannst auch „Neues lernen“, „Festigen“ oder „An Schwächen arbeiten“ wählen.</p>
+        </article>
+        <article class="card">
+          <div class="icon" aria-hidden="true">2</div>
+          <h3>Selbst wählen</h3>
+          <p>Du willst gezielt an einem Skill arbeiten? Wähle ihn aus; schwache Voraussetzungen werden als Warm-up vorgeschlagen.</p>
+        </article>
+        <article class="card">
+          <div class="icon" aria-hidden="true">3</div>
+          <h3>Warum diese Empfehlung?</h3>
+          <p>Jede Karte nennt den Grund: neu, fällig zur Wiederholung, schwach oder Voraussetzung für einen anderen Skill.</p>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <section id="funktionen">
+    <div class="wrap">
+      <h2>Was GAIA für dich tut</h2>
+      <p class="section-note">Alles bleibt im Kurszusammenhang – keine allgemeinen Antworten, sondern Arbeit mit deinen Skills, Fragen und Materialien.</p>
+      <div class="grid">
+        <article class="card">
+          <div class="icon" aria-hidden="true">↻</div>
+          <h3>Adaptive Übung</h3>
+          <p>Fünf Fragen, ausgewählt nach deinem Profil: schwache und fällige Skills zuerst. Am Ende siehst du, was saß und was nicht.</p>
+        </article>
+        <article class="card">
+          <div class="icon" aria-hidden="true">✎</div>
+          <h3>Fehlernotizbuch</h3>
+          <p>Falsche Antworten landen in deinem persönlichen Notizbuch. Du kannst sie einzeln oder gesammelt wiederholen; richtig beantwortete Fragen verschwinden.</p>
+        </article>
+        <article class="card">
+          <div class="icon" aria-hidden="true">◉</div>
+          <h3>Kompetenzen im Blick</h3>
+          <p>Der Skill-Tree zeigt zuerst die Grundlagen, dann Skills, deren Voraussetzungen du beherrschst. Farbe und Balken zeigen dein Niveau; „Alle Skills“ bleibt als Überblick.</p>
+        </article>
+        <article class="card">
+          <div class="icon" aria-hidden="true">▤</div>
+          <h3>Skill-Details</h3>
+          <p>Zu jedem Skill findest du Lernseiten, Quizfragen, zugehöriges Kursmaterial und den Weg, den Tutor zu fragen.</p>
+        </article>
+        <article class="card">
+          <div class="icon" aria-hidden="true">✓</div>
+          <h3>Lernseiten abschließen</h3>
+          <p>Neben dem Öffnen kannst du eine Lernseite als gelesen markieren. So bleibt sichtbar, was du wirklich durchgearbeitet hast.</p>
+        </article>
+        <article class="card">
+          <div class="icon" aria-hidden="true">◷</div>
+          <h3>Lernplan</h3>
+          <p>Prüfungstermin, Sessions pro Woche und Fokus-Skill pro Kurs eintragen; „Weiterlernen“ startet die nächste Übung.</p>
+        </article>
+        <article class="card">
+          <div class="icon" aria-hidden="true">↺</div>
+          <h3>Wiederholen nach Plan</h3>
+          <p>Falsche Antworten sind nach zehn Minuten fällig. Eine richtige Wiederholung verdoppelt den Abstand bis auf 60 Tage.</p>
+        </article>
+        <article class="card">
+          <div class="icon" aria-hidden="true">…</div>
+          <h3>Kursmaterial</h3>
+          <p>Folien und Skripte aus dem Kursmaterial werden nach Thema gefiltert und lassen sich direkt in der Vorschau öffnen.</p>
+        </article>
+      </div>
+
+      <div class="legend" aria-label="Bedeutung der Farben im Skill-Tree">
+        <span><i class="dot" style="background:var(--success)"></i>stark (ab 8/10)</span>
+        <span><i class="dot" style="background:var(--warning)"></i>in Arbeit (4–7/10)</span>
+        <span><i class="dot" style="background:var(--error)"></i>Übungsbedarf (unter 4/10)</span>
+        <span><i class="dot" style="background:var(--base-300);border:1px solid var(--muted)"></i>noch nicht begonnen</span>
+      </div>
+    </div>
+  </section>
+
+  <section class="alt" id="ablauf">
+    <div class="wrap">
+      <h2>So sieht eine Lerneinheit aus</h2>
+      <ol class="steps">
+        <li><span><strong>Lernpfad öffnen</strong><span>GAIA schlägt einen Skill vor, der zu deinem Stand passt.</span></span></li>
+        <li><span><strong>Kurz üben</strong><span>Eine adaptive Session mit fünf Fragen; die nächste Frage reagiert auf deine Antworten.</span></span></li>
+        <li><span><strong>Fehler sichern</strong><span>Was nicht saß, liegt im Fehlernotizbuch und kommt später wieder.</span></span></li>
+        <li><span><strong>Weiterlernen</strong><span>Der Lernpfad und der Skill-Tree zeigen den nächsten sinnvollen Schritt.</span></span></li>
+      </ol>
+      <div class="callout" style="margin-top:1.2rem">
+        <strong>Kein Notendruck.</strong>
+        <p>GAIA ist zum Lernen da, nicht zur Leistungsbewertung. Deine Übungen fließen nicht in Prüfungen ein.</p>
+      </div>
+    </div>
+  </section>
+
+  <section id="daten">
+    <div class="wrap">
+      <h2>Deine Daten, deine Entscheidung</h2>
+      <div class="grid">
+        <article class="card">
+          <h3>Fehlernotizbuch bleibt lokal</h3>
+          <p>Das Notizbuch liegt in diesem Browser. Es wird nicht an den Fortschrittsdienst gesendet.</p>
+        </article>
+        <article class="card">
+          <h3>Fortschritt nur mit Einwilligung</h3>
+          <p>Skill-Niveaus und Übungsdaten werden nur übertragen, wenn du der Verarbeitung von Chat- und Dokumentinhalten zugestimmt hast. Ohne Einwilligung bleibt der Kurs nutzbar.</p>
+        </article>
+        <article class="card">
+          <h3>Lehrende sehen Aggregate</h3>
+          <p>Deine Lehrenden sehen Kursstatistiken, keine einzelnen Personen. Bei kleinen Gruppen werden Quoten und Korrelationen zurückgehalten.</p>
+        </article>
+      </div>
+      <p style="margin-top:1rem;color:var(--muted);font-size:.9rem">
+        Mehr unter <a href="/about">Über GAIA</a> und in der
+        <a href="https://gaia.uni-goettingen.de/legal/data-protection">Datenschutzerklärung</a>.
+      </p>
+    </div>
+  </section>
+
+  <section class="alt" id="meta">
+    <div class="wrap">
+      <h2>Kurs-Meta: der Plan über alle Kurse</h2>
+      <p class="section-note">
+        Der Kurs-Meta-Chat denkt nicht in einem Kurs, sondern in deinem ganzen Semester.
+        Er kennt die Kurse, die du abonniert hast, und den lokalen Planer.
+      </p>
+      <div class="grid">
+        <article class="card">
+          <h3>Fragen über alle Kurse</h3>
+          <p>„Was ist diese Woche dran?“, „Passt der Prüfungstermin noch?“ oder „Welcher Kurs braucht Aufmerksamkeit?“ – der Chat vergleicht und antwortet konkret.</p>
+        </article>
+        <article class="card">
+          <h3>Prüfungen und nächste Schritte</h3>
+          <p>Im Planer neben dem Chat trägst du Prüfungen, Fristen und To-dos ein. Du kannst den Chat auch bitten, sie einzutragen; er bestätigt Kurs und Datum.</p>
+        </article>
+        <article class="card">
+          <h3>Bleibt in diesem Browser</h3>
+          <p>Der Planer liegt lokal. Er wird nicht an den Fortschrittsdienst gesendet und erscheint nicht im Chatverlauf der Seitenleiste.</p>
+        </article>
+      </div>
+      <div class="cta">
+        <a class="btn" href="/course/meta">Kurs-Meta öffnen</a>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="wrap">
+      <h2>Häufige Fragen</h2>
+      <details>
+        <summary>Muss ich den Lernpfad befolgen?</summary>
+        <p>Nein. Du kannst jederzeit einen Skill selbst wählen, ein Quiz öffnen oder eine Lernseite lesen. Der Lernpfad ist eine Empfehlung, kein Zwang.</p>
+      </details>
+      <details>
+        <summary>Was passiert, wenn der Fortschrittsdienst nicht erreichbar ist?</summary>
+        <p>Der Kurs bleibt nutzbar: Quizfragen werden lokal geprüft, Lernseiten und Material funktionieren weiter. Nur adaptive Empfehlungen und Niveau-Anzeigen fallen dann aus.</p>
+      </details>
+      <details>
+        <summary>Werden meine falschen Antworten meinen Lehrenden gezeigt?</summary>
+        <p>Nein. Lehrende sehen aggregierte Fragenstatistiken, keine einzelnen Antworten oder Personen. Dein Fehlernotizbuch bleibt in deinem Browser.</p>
+      </details>
+      <details>
+        <summary>Was bedeutet ein Niveau von 5/10?</summary>
+        <p>Es ist eine modellierte Wahrscheinlichkeit, dass du den Skill beherrschst – keine Note. Der Wert bewegt sich mit deinen Antworten und Wiederholungen.</p>
+      </details>
+    </div>
+  </section>
+</main>
+
+<footer class="site">
+  <div class="wrap footer-inner">
+    <p>GAIA · Lernassistent der Universität Göttingen · Stand Dezember 2026</p>
+    <nav class="links" aria-label="Rechtliches">
+      <a href="/gaia/lehrende.html">Für Lehrende</a>
+      <a href="/about">Über GAIA</a>
+      <a href="/accessibility">Barrierefreiheit</a>
+      <a href="https://gaia.uni-goettingen.de/legal/data-protection">Datenschutz</a>
+    </nav>
+  </div>
+</footer>
+</body>
+</html>

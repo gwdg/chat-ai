@@ -119,6 +119,8 @@ describe("arcana chat tools", () => {
     expect(prompt).toContain("upload_attachment");
     expect(prompt).toContain("approval card");
     expect(prompt).toContain("do not write anything");
+    expect(prompt).toContain("erklär mir X");
+    expect(prompt).toContain("cite at least one passage");
     expect(buildArcanaChatSystemPrompt({ ...collection, can_write: false })).toContain(
       "read-only",
     );

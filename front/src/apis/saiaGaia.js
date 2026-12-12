@@ -129,6 +129,59 @@ export async function getCourseProfile(courseId, skills = []) {
   });
 }
 
+/**
+ * Record that a learner opened a learning page or a course-material file. The
+ * caller only sends this after the course-progress consent; the service keeps
+ * counts and the caller's identity, never the content.
+ */
+export async function recordMaterialView(
+  courseId,
+  { kind, item, skill = "", completed = false } = {},
+) {
+  return callTool("record_material_view", {
+    course: String(courseId || "").trim(),
+    kind: String(kind || "").trim(),
+    item: String(item || "").trim(),
+    ...(skill ? { skill: String(skill).trim() } : {}),
+    ...(completed ? { completed: true } : {}),
+  });
+}
+
+export async function setQuestionReview(
+  courseId,
+  { question, status, note = "" } = {},
+) {
+  return callTool("set_question_review", {
+    course: String(courseId || "").trim(),
+    question: String(question || "").trim(),
+    status: String(status || "").trim(),
+    note: String(note || ""),
+  });
+}
+
+/** Weakest and most overdue skills from the learner's own profile. */
+export async function getLearningRecommendations(courseId, limit = 5) {
+  return callTool("get_learning_recommendations", {
+    course: String(courseId || "").trim(),
+    limit: Math.max(1, Math.min(50, Number(limit) || 5)),
+  });
+}
+
+/**
+ * Aggregate course analytics for teaching staff: participation, scoring and
+ * per-question quality. The service returns no learner ids; the trainer view
+ * only ever shows aggregates.
+ */
+export async function getCourseStatistics(
+  courseId,
+  { minAttempts = 5 } = {},
+) {
+  return callTool("get_course_statistics", {
+    course: String(courseId || "").trim(),
+    min_attempts: Math.max(1, Math.min(1000, Number(minAttempts) || 5)),
+  });
+}
+
 export async function selectQuizQuestion(
   courseId,
   { candidates = [], skill = "", exclude = [] } = {},

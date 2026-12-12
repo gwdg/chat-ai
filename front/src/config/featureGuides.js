@@ -1388,7 +1388,7 @@ export const featureGuides = {
   courses_sidebar: {
     titleKey: "feature_guide.courses_sidebar.title",
     prompt:
-      "Open the Courses section in the sidebar. It lists the courses you subscribed to, and clicking one opens its course page with the Learn and Review views. Use the + button next to the section title to subscribe to another course from the persona library, and the row menu to unsubscribe.",
+      "Open the Courses section in the sidebar. It lists the courses you subscribed to, and clicking one opens its course page in the learning or teaching view that fits the account role. Use the + button next to the section title to subscribe to another course from the persona library, and the row menu to unsubscribe.",
     keywords: ["courses", "course", "subscribe", "kurse", "kurs", "abo"],
     steps: [
       {
@@ -1405,7 +1405,7 @@ export const featureGuides = {
   course_view: {
     titleKey: "feature_guide.course_view.title",
     prompt:
-      "Open the persona library with the Chat with Persona button in the sidebar, choose the Courses folder, and pick a course. A course page opens with two modes: Learn (skills browser, skill tree, practice quiz, self-learning pages and course material) and Review (the course's own lecturer pages plus coverage numbers). The course tutor chat starts from the same page.",
+      "Open the persona library with the Chat with Persona button in the sidebar, choose the Courses folder, and pick a course. A course page opens in the view that fits the account role: the learning view (learning path, skills browser, skill tree, practice quiz, self-learning pages and course material) or the teaching view (analytics, coverage, review pages, question usage and learning-page previews). The course tutor chat starts from the same page.",
     keywords: [
       "course",
       "courses",
@@ -1442,6 +1442,100 @@ export const featureGuides = {
         target: '[data-guide="course-tab-tree"]',
         textKey: "feature_guide.course_view.step5",
         completeOnTargetClick: true,
+      },
+    ],
+  },
+  course_meta_chat: {
+    titleKey: "feature_guide.course_meta_chat.title",
+    prompt:
+      "Open Course Meta in the sidebar's Courses section. It plans across all your courses: ask what is next, how an exam date fits or which course needs attention. Enter exams and next steps in the planner beside the chat; the same entries are stored in this browser and the chat can add them when you ask.",
+    keywords: [
+      "course meta",
+      "kurs meta",
+      "all courses",
+      "alle kurse",
+      "exam",
+      "prüfung",
+      "klausur",
+      "plan",
+      "what next",
+      "was als nächstes",
+    ],
+    steps: [
+      {
+        target: '[data-guide="course-meta"]',
+        textKey: "feature_guide.course_meta_chat.step1",
+        completeOnTargetClick: true,
+      },
+      {
+        target: '[data-guide="course-meta-planner"]',
+        textKey: "feature_guide.course_meta_chat.step2",
+        completeOnTargetClick: true,
+      },
+      {
+        target: '[data-guide="course-planner"]',
+        textKey: "feature_guide.course_meta_chat.step3",
+      },
+    ],
+  },
+  course_learning_path: {
+    titleKey: "feature_guide.course_learning_path.title",
+    prompt:
+      "Open a course and choose the Learning path tab. It recommends what to learn next: a ready new skill after its prerequisites, a due or weak skill to strengthen, or a skill you pick yourself. Each card links to the skill's learning page, practice quiz, details and the course tutor.",
+    keywords: [
+      "learning path",
+      "lernpfad",
+      "what next",
+      "was als nächstes",
+      "recommend",
+      "empfehlung",
+      "strengthen",
+      "festigen",
+    ],
+    steps: [
+      {
+        target: '[data-guide="course-tab-path"]',
+        textKey: "feature_guide.course_learning_path.step1",
+        completeOnTargetClick: true,
+      },
+      {
+        target: '[data-guide="course-learning-path"]',
+        textKey: "feature_guide.course_learning_path.step2",
+      },
+      {
+        target: '[data-guide="course-tab-session"]',
+        textKey: "feature_guide.course_learning_path.step3",
+        completeOnTargetClick: true,
+      },
+      {
+        target: '[data-guide="course-tab-mistakes"]',
+        textKey: "feature_guide.course_learning_path.step4",
+        completeOnTargetClick: true,
+      },
+    ],
+  },
+  course_analytics: {
+    titleKey: "feature_guide.course_analytics.title",
+    prompt:
+      "Open a course in the teaching view and choose the Analytics tab. The page shows aggregate participation, the score distribution, per-skill levels and the question quality from saia-gaia. Filter the questions by quality or competency, open one with its answers and explanation, and jump into practice for that skill.",
+    keywords: [
+      "course analytics",
+      "kursauswertung",
+      "participation",
+      "teilnahme",
+      "question quality",
+      "fragenqualität",
+      "knowledge tracing",
+    ],
+    steps: [
+      {
+        target: '[data-guide="course-tab-analytics"]',
+        textKey: "feature_guide.course_analytics.step1",
+        completeOnTargetClick: true,
+      },
+      {
+        target: '[data-guide="course-analytics"]',
+        textKey: "feature_guide.course_analytics.step2",
       },
     ],
   },
@@ -2471,6 +2565,13 @@ export const FEATURE_GUIDE_AVAILABILITY = {
   // The sidebar's Courses section is brand data (`ui.courses`), like the brand
   // feature flags, so the tour exists only where the section is rendered.
   courses_sidebar: () => brandFeatureFlag("courses"),
+  course_view: () =>
+    brandFeatureFlag("courses") && currentBrand()?.id !== "gaia-tutor",
+  course_learning_path: () =>
+    brandFeatureFlag("courses") && currentBrand()?.id !== "gaia-tutor",
+  course_meta_chat: () => brandFeatureFlag("courses"),
+  course_analytics: () =>
+    brandFeatureFlag("courses") && currentBrand()?.id === "gaia-tutor",
   // The quiz card ships with the brand feature that contributes its tool.
   course_quiz_chat: () => brandFeatureFlag("course_material"),
   // The consent section exists only for a brand that declares a consent gate.
@@ -2551,7 +2652,15 @@ export const FEATURE_CATEGORIES = {
     "close_chat",
   ],
   workspace: ["workspace_overview", "manage_chat_data", "pin_workspace", "pin_agent", "workspace_edit_storage", "workspace_clone", "workspace_git", "workspace_upload", "workspace_edit_file", "workspace_typst_preview", "workspace_multiselect", "arcana_filesystem", "workspace_saia_fs", "attach_from_workspace", "remote_agents", "agent_recovery", "close_group_sessions", "session_workspaces", "agent_workspace_access", "workspace_saia_rag"],
-  personas: ["chat_with_persona", "courses_sidebar", "course_view", "course_quiz_chat"],
+  personas: [
+    "chat_with_persona",
+    "courses_sidebar",
+    "course_view",
+    "course_meta_chat",
+    "course_learning_path",
+    "course_analytics",
+    "course_quiz_chat",
+  ],
   settings: [
     "settings_overview",
     "institution",

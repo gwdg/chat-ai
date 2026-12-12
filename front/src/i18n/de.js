@@ -921,11 +921,38 @@ export default {
       step2:
         "Wählen Sie links den Ordner „Courses“ (Kurse).",
       step3:
-        "Klicken Sie auf eine Kurs-Persona. Die Kursseite öffnet sich mit den Ansichten Lernen und Prüfen.",
+        "Klicken Sie auf eine Kurs-Persona. Die Kursseite öffnet sich in der Ansicht, die zur Rolle des Kontos passt.",
       step4:
         "Öffnen Sie den Reiter „Kursmaterial“, um die Dateien der mit dem Kurs verlinkten Arcanas mit ihren Tags zu sehen. Öffnen Sie eine Sammlung, um eine Datei zu lesen oder herunterzuladen.",
       step5:
         "Öffnen Sie den Reiter „Skillbaum“, um zu sehen, welche Skills aufeinander aufbauen. Wählen Sie einen Skill, um seine Voraussetzungen und abhängigen Skills hervorzuheben.",
+    },
+    course_meta_chat: {
+      title: "Über alle Kurse planen",
+      step1:
+        "Öffnen Sie „Kurs-Meta“ im Seitenleisten-Bereich „Kurse“. Der Chat beantwortet Fragen über alle abonnierten Kurse.",
+      step2:
+        "Nutzen Sie den Planer für Prüfungen, Fristen und nächste Schritte; dieselbe Liste erscheint im Chat.",
+      step3:
+        "Bitten Sie den Chat, eine Prüfung oder einen nächsten Schritt einzutragen. Er speichert den Eintrag in diesem Browser und bestätigt Kurs und Datum.",
+    },
+    course_learning_path: {
+      title: "Dem Lernpfad folgen",
+      step1:
+        "Öffnen Sie den Reiter „Lernpfad“. Er empfiehlt, was als Nächstes zu lernen ist: ein neuer Skill, dessen Voraussetzungen bereit sind, ein fälliger oder schwacher Skill zum Festigen oder ein Skill, den Sie selbst wählen.",
+      step2:
+        "Nutzen Sie eine Karte, um die Lernseite zu starten, den Skill zu üben, Details und Material zu öffnen oder den Kurs-Tutor zu fragen.",
+      step3:
+        "Öffnen Sie „Üben“ für eine kurze adaptive Session: fünf Fragen aus Ihrem Profil, am Ende mit einer Zusammenfassung.",
+      step4:
+        "Öffnen Sie das Fehlernotizbuch, um falsche Antworten aus diesem Browser zu wiederholen; eine richtige Wiederholung entfernt die Frage.",
+    },
+    course_analytics: {
+      title: "Die Kursauswertung lesen",
+      step1:
+        "Öffnen Sie in der Lehrendenansicht den Reiter „Auswertung“. Er zeigt Teilnahme, Niveauverteilung, Niveaus je Skill und Fragenqualität.",
+      step2:
+        "Filtern Sie die Fragen nach Qualität oder Kompetenz, öffnen Sie eine Frage mit Antworten und Erklärung und springen Sie in die Übung für diesen Skill.",
     },
     course_quiz_chat: {
       title: "Im Kurs-Chat üben",
@@ -1575,6 +1602,8 @@ export default {
   footer: {
     sitemap: "Sitemap",
     help: "Hilfe",
+    offline_notice:
+      "Du bist offline. Lernseiten, Kursmaterial und das lokale Quiz funktionieren weiter; adaptive Empfehlungen und Lehrenden-Analytics brauchen den Fortschrittsdienst.",
     imprint: "Impressum",
     terms: "Nutzungsbedingungen",
     docs: "Doku",
@@ -1719,6 +1748,7 @@ export default {
           model: "Modellauswahl",
           tools: "GWDG-Werkzeuge",
           chat_settings: "Chat-Einstellungen",
+          html_rendering: "HTML-Darstellung",
         },
         ui: {
           model_selector: "Modellname",
@@ -2222,6 +2252,7 @@ export default {
   },
   course: {
     title: "Kurs",
+    help: "Hilfe",
     badge: "Kurs",
     open_course: "Kurs öffnen",
     open_named: "Kurs {{title}} öffnen",
@@ -2237,14 +2268,23 @@ export default {
     mode_label: "Ansicht",
     mode_learn: "Lernen",
     mode_review: "Prüfen",
+    role_label: "Ansicht als",
+    role_student: "Studierendensicht",
+    role_trainer: "Lehrendensicht",
+    role_student_hint: "Lernansicht: Skills, Quiz und Lernseiten.",
     tabs_label: "Kursbereiche",
     tab_skills: "Skills",
     tab_tree: "Skillbaum",
+    tab_path: "Lernpfad",
+    tab_session: "Üben",
+    tab_mistakes: "Fehlernotizbuch",
     tab_quiz: "Quiz",
     tab_lernseiten: "Lernseiten",
     tab_material: "Kursmaterial",
+    tab_analytics: "Auswertung",
     tab_skills_review: "Skills (Prüfansicht)",
     tab_quiz_review: "Quiz (Prüfansicht)",
+    tab_lernseiten_review: "Lernseiten (Prüfansicht)",
     stat_topics: "{{n}} Themen",
     stat_skills: "{{n}} Skills",
     stat_questions: "{{n}} Fragen",
@@ -2261,12 +2301,160 @@ export default {
       chat_about: "Den Kurs-Tutor zu diesem Skill fragen",
       chat_prompt:
         "Erkläre mir den Skill „{{name}}“ aus diesem Kurs.\n\n{{description}}",
+      level_unavailable: "Kein Niveau verfügbar",
+    },
+    learning_review: {
+      title: "Lernseiten",
+      description:
+        "Klicken Sie auf eine Lernseite, um sie in der Vorschau zu öffnen. Die Spalten zeigen, wie oft und von wie vielen Lernenden sie geöffnet wurde.",
+      stats_unavailable: "Die Nutzungsstatistik ist derzeit nicht verfügbar.",
+      page: "Seite",
+      material_usage: "Nutzung des Kursmaterials",
+      views_learners: "{{views}} Aufrufe · {{learners}} Lernende",
+      preview_hint: "Wählen Sie eine Lernseite, um sie hier anzuzeigen.",
+    },
+    gaps: {
+      title: "Inhaltslücken",
+      description:
+        "{{pages}} Skills brauchen noch eine Lernseite, {{questions}} eine Quizfrage. Die Liste lässt sich für das Kursteam exportieren.",
+      export: "CSV exportieren",
+      none: "Jeder Skill hat eine Lernseite und mindestens eine Frage.",
+      page: "Keine Lernseite",
+      questions: "Keine Frage",
+    },
+    planner: {
+      title: "Kursplaner",
+      description:
+        "Prüfungen und nächste Schritte über alle Kurse. Liegt in diesem Browser; der Kurs-Meta-Chat liest und schreibt dieselben Einträge.",
+      notes: "Notiz",
+      notes_placeholder: "Fokus, Prüfungsform, offene Fragen…",
+      add_exam: "Prüfung eintragen",
+      exam_title: "Prüfung oder Frist",
+      date: "Datum",
+      add_action: "What's next",
+      action_text: "Nächster Schritt",
+      due: "Fällig",
+      course: "Kurs",
+      all_courses: "Alle Kurse",
+      add: "Hinzufügen",
+      upcoming: "Demnächst",
+      empty: "Noch nichts geplant.",
+      mark_done: "Als erledigt markieren",
+      remove: "Entfernen",
+      no_date: "ohne Datum",
+      days_left: "{{n}} Tage",
+      overdue: "{{n}} Tage überfällig",
+      exam_row: "Prüfung: {{title}}",
+    },
+    meta: {
+      title: "Kurs-Meta",
+      subtitle: "Plan über alle Kurse",
+      banner_description:
+        "Frag über alle Kurse gemeinsam: was jetzt dran ist, wie ein Prüfungstermin passt, welcher Kurs Aufmerksamkeit braucht. Prüfungen und nächste Schritte trägst du hier oder im Planer ein; alles bleibt in diesem Browser.",
+      open_planner: "Planer",
+      no_model: "Für den Kurs-Meta-Chat ist kein Modell konfiguriert.",
+      error: "Der Kurs-Meta-Chat konnte nicht antworten.",
+      saved: "Kursplaner aktualisiert.",
+      suggestion_course_fallback: "meinen Kursen",
+      suggestion_progress: "Was kann ich schon bei {{course}}?",
+      suggestion_progress_prompt:
+        "Was kann ich bei {{course}} schon? Nenne mir die Skills mit meinem Niveau.",
+      suggestion_week: "Was ist diese Woche dran?",
+      suggestion_week_prompt:
+        "Was ist diese Woche über meine Kurse hinweg fällig? Nutze den Planer und die Fristen.",
+      suggestion_attention: "Welcher Kurs braucht Aufmerksamkeit?",
+      suggestion_attention_prompt:
+        "Welcher meiner Kurse braucht gerade Aufmerksamkeit, und was sollte ich zuerst tun?",
+    },
+    plan: {
+      goal: "Prüfungs-/Zieldatum",
+      weekly: "Sessions / Woche",
+      days_left: "Noch {{n}} Tage",
+      goal_passed: "Zieldatum vorbei",
+      continue: "Weiterlernen",
+      last_session: "Letzte Session: {{date}}",
+    },
+    session: {
+      title: "Adaptive Übung",
+      description:
+        "Fünf Fragen aus Ihrem Profil: schwache und fällige Skills zuerst, dann neues Material.",
+      description_skill: "Fünf Fragen zu {{skill}}, aus Ihrem Profil gewählt.",
+      close: "Zurück",
+      start: "{{n}} Fragen starten",
+      size: "Fragen",
+      confidence: "Wie sicher bist du?",
+      confidence_sure: "Sicher",
+      confidence_unsure: "Unsicher",
+      loading: "Nächste Frage wird gewählt…",
+      progress: "Frage {{current}} von {{total}}",
+      next: "Nächste Frage",
+      finish: "Beenden",
+      summary: "{{correct}} von {{total}} richtig",
+      wrong_hint:
+        "Falsche Antworten liegen im Fehlernotizbuch; dort können Sie sie wiederholen.",
+      again: "Noch einmal üben",
+      empty: "Für diese Auswahl ist keine Frage verfügbar.",
+    },
+    mistakes: {
+      title: "Fehlernotizbuch",
+      description:
+        "Falsch beantwortete Fragen aus diesem Browser. Wiederholen Sie sie hier; „Erledigt“ entfernt eine Frage.",
+      retry_all: "Alle wiederholen ({{n}})",
+      retry_due: "Jetzt fällig ({{n}})",
+      due_now: "jetzt fällig",
+      scheduled: "nächste Wiederholung {{date}}",
+      retry_one: "Wiederholen",
+      resolve: "Erledigt",
+      clear: "Notizbuch leeren",
+      empty: "Keine falschen Antworten gespeichert. Gut so.",
+      no_skill: "Kein Skill zugeordnet",
+    },
+    skill_detail: {
+      material_title: "Kursmaterial zu diesem Skill",
+      all_material: "Alles Kursmaterial",
+      material_loading: "Material wird geladen…",
+      material_error: "Das Material konnte nicht geladen werden.",
+      material_empty: "Zu diesem Skill ist noch kein Material verschlagwortet.",
+      focus: "An diesem Skill arbeiten",
+    },
+    path: {
+      title: "Lernpfad",
+      description:
+        "Aus Ihren Niveaus und dem Voraussetzungsgraphen: neues Material erst nach seinen Voraussetzungen, fällige Wiederholungen zuerst und ein Skill, den Sie selbst wählen.",
+      intent_label: "Was möchten Sie tun?",
+      intent_auto: "Empfehlung",
+      intent_weak: "An Schwächen arbeiten",
+      intent_new: "Neues lernen",
+      intent_strengthen: "Festigen",
+      intent_focus: "Skill wählen",
+      choose_skill: "Skill, an dem Sie arbeiten möchten",
+      choose_skill_empty: "Skill wählen",
+      empty:
+        "Gerade ist nichts bereit. Üben Sie einen Skill oder lassen Sie sich einen vom Tutor erklären.",
+      start: "Starten",
+      details: "Details",
+      reason_new: "Neuer Skill in {{topic}}; die Voraussetzungen sind bereit.",
+      reason_review_due: "Zur Wiederholung fällig in {{topic}}.",
+      reason_weak: "Diesen {{topic}}-Skill festigen.",
+      reason_practice: "Diesen {{topic}}-Skill üben.",
+      reason_prerequisite: "Voraussetzung für den gewählten Skill.",
+      reason_chosen: "Ihr gewählter Skill.",
     },
     tree: {
       topic_filter: "Thema",
       all_topics: "Alle Themen",
       legend: "{{nodes}} Skills · {{edges}} Voraussetzungen",
       hint: "Wählen Sie einen Skill, um seine Voraussetzungen und die verfügbaren Aktionen zu sehen.",
+      legend_strong: "Stark",
+      legend_progress: "In Arbeit",
+      legend_weak: "Übungsbedarf",
+      legend_not_started: "Nicht begonnen",
+      show_all: "Alle Skills zeigen",
+      view_tree: "Baum",
+      view_list: "Liste",
+      aria_node: "{{name}}, {{level}}",
+      unlocked: "{{n}} von {{total}} Skills freigeschaltet",
+      locked_hint: "{{n}} weitere werden bei 4/10 in ihren Voraussetzungen freigeschaltet.",
       clear: "Auswahl aufheben",
       empty: "Für diesen Kurs sind noch keine Skills zum Darstellen hinterlegt.",
     },
@@ -2274,7 +2462,6 @@ export default {
       empty: "Für diesen Filter sind keine Fragen vorhanden.",
       filter_label: "Skill:",
       all_skills: "Alle Skills",
-      draft: "Entwurf",
       progress: "Frage {{current}} von {{total}}",
       question_label: "Antwort",
       sample_answer: "Musterantwort",
@@ -2293,7 +2480,15 @@ export default {
       type_open: "Offene Frage",
     },
     material_chat: {
-      hint: "Der Tutor kann dir hier im Chat eine Quizfrage, eine Lernseite oder eine Stelle aus dem Kursmaterial zeigen.",
+      suggestion_progress: "Was kann ich schon?",
+      suggestion_progress_prompt:
+        "Was kann ich in diesem Kurs schon? Nenne mir die Skills mit meinem Niveau.",
+      suggestion_next: "Was als Nächstes?",
+      suggestion_next_prompt:
+        "Was sollte ich in diesem Kurs als Nächstes lernen, und warum?",
+      suggestion_explain: "Offenes Thema erklären",
+      suggestion_explain_prompt:
+        "Erklär mir ein Thema aus diesem Kurs, das ich noch nicht sicher beherrsche, in drei Sätzen.",
     },
     quiz_chat: {
       button: "Nach einer Quizfrage fragen",
@@ -2319,6 +2514,7 @@ export default {
       belongs_to: "Gehört zu: {{name}}",
       unknown_skill: "Kein Skill zugeordnet",
       close: "Schließen",
+      complete: "Als gelesen markieren",
       pick: "Wählen Sie oben eine Lernseite aus.",
     },
     progress: {
@@ -2327,6 +2523,12 @@ export default {
       loading: "Niveaus werden geladen…",
       load_error: "Der Lernfortschritt konnte nicht geladen werden.",
       retry: "Niveaus neu laden",
+      range: "{{min}}–{{max}}",
+      not_started: "noch nicht begonnen",
+      range_label:
+        "Kompetenzspanne {{range}}; {{practiced}} von {{total}} Skills geübt",
+      range_hint:
+        "Spanne der Unterkompetenzen: {{range}}. {{practiced}} von {{total}} geübt.",
       consent_required:
         "Für Skill-Niveaus ist die Einwilligung „Inhalte von Chats und Dokumenten“ nötig. Sie lässt sich unter Datenschutz → Einwilligungen erteilen; der Kurs funktioniert auch ohne.",
     },
@@ -2345,6 +2547,90 @@ export default {
       preview: "Datei ansehen",
       preview_error: "Die Datei konnte nicht geöffnet werden: {{reason}}",
     },
+    analytics: {
+      description:
+        "Aggregierte Teilnahme, Bewertung und Fragenqualität aus saia-gaia. Es werden keine Identitäten von Lernenden angezeigt.",
+      loading: "Kursauswertung wird geladen…",
+      load_error: "Die Auswertung konnte nicht geladen werden.",
+      retry: "Erneut laden",
+      participants: "Teilnehmende",
+      attempts: "Versuche",
+      correct_rate: "Richtig",
+      average_level: "Ø Niveau",
+      skills: "Skills",
+      heatmap_title: "Themen-Heatmap",
+      heatmap_description:
+        "Ø-Niveau, Richtigquote und Materialnutzung je Thema; schwächste Themen zuerst.",
+      export_csv: "CSV exportieren",
+      score_bands: "Niveauverteilung",
+      band: "{{min}}–{{max}}",
+      no_participants: "Noch keine Teilnahme.",
+      skills_title: "Kompetenzen",
+      skills_description:
+        "Nach schwächstem Durchschnitt sortiert; eine Kompetenz anklicken, um ihre Fragen zu filtern.",
+      skill: "Kompetenz",
+      students: "Lernende",
+      clear_filter: "Filter löschen",
+      filter_skill: "Fragen zu {{name}} filtern",
+      questions_title: "Fragenqualität",
+      questions_description:
+        "Richtigquote und Nutzung je Frage. „Zu leicht“, „zu schwer“ und „gut“ beruhen auf der Richtigquote; bei wenigen Antworten ist noch keine Aussage möglich.",
+      question: "Frage",
+      served: "Ausgegeben",
+      quality: "Qualität",
+      quality_filter: "Qualität",
+      quality_all: "Alle",
+      quality_good: "Gut",
+      quality_too_easy: "Zu leicht",
+      quality_too_hard: "Zu schwer",
+      quality_insufficient: "Zu wenige Antworten",
+      sort: "Sortierung",
+      sort_quality: "Auffällige zuerst",
+      sort_attempts: "Meistgenutzt",
+      sort_correct: "Niedrigste Richtigquote",
+      search_questions: "Fragen durchsuchen",
+      no_questions: "Keine Fragen für diesen Filter.",
+      served_attempts: "{{served}} ausgegeben · {{attempts}} beantwortet",
+      correct_answer: "richtig",
+      answer_distribution: "Wo Lernende klicken",
+      selected_share: "{{count}}× gewählt ({{percent}} %)",
+      close: "Schließen",
+      practice_skill: "Kompetenz üben",
+      small_cohort:
+        "Es haben weniger als fünf Lernende teilgenommen. Zählwerte werden gezeigt, Quoten und Korrelationen zum Schutz Einzelner zurückgehalten.",
+      distractor_hint:
+        "Antwort {{letter}} ist die meistgewählte falsche Option ({{percent}} % der Versuche).",
+      review_label: "Prüfung",
+      review_open: "Offen",
+      review_ok: "In Ordnung",
+      review_rewrite: "Überarbeiten",
+      review_retire: "Ausmustern",
+      review_note: "Notiz für das Kursteam",
+      review_save: "Prüfung speichern",
+      review_saved: "Gespeichert",
+      material_usage_title: "Lernseiten- und Materialnutzung",
+      material_usage_description:
+        "Wie oft Lernende eine Lernseite oder eine Kursmaterialdatei geöffnet haben. Gezählt werden nur Aufrufe, nie der Inhalt.",
+      material_item: "Eintrag",
+      material_kind: "Art",
+      material_kind_lernseite: "Lernseite",
+      material_kind_material: "Kursmaterial",
+      views: "Aufrufe",
+      completed: "Abgeschlossen",
+      learners: "Lernende",
+      last_viewed: "Zuletzt geöffnet",
+      no_usage: "Noch keine Nutzung erfasst.",
+      correlation_title: "Lernpfad, Material und Ergebnisse",
+      correlation_description:
+        "Je Skill in der Reihenfolge des Lernpfads: Materialnutzung, Quizergebnisse und die Richtigquote von Lernenden mit Material gegenüber denen ohne. Die Korrelation ist ein Hinweis, kein Beweis.",
+      correlation_value: "Material ↔ Richtigquote: r = {{value}}",
+      correlation_not_enough: "Noch zu wenige Daten für eine Korrelation",
+      path_position: "Pfad",
+      material_views_short: "Aufrufe / Lernende",
+      viewer_rate: "Mit Material",
+      non_viewer_rate: "Ohne Material",
+      lift: "Unterschied",
+    },
     review: {
       description:
         "Die Prüfansicht zeigt die Lösungen und die Abdeckung des Kurses. Sie ist für Lehrende gedacht, nicht zum Üben.",
@@ -2352,7 +2638,6 @@ export default {
       skills_with_lernseite: "{{with}} von {{total}} Skills haben eine Lernseite.",
       questions_by_type:
         "{{single}} Einzelwahl, {{multiple}} Mehrfachwahl, {{open}} offene Fragen.",
-      drafts: "{{n}} Fragen sind noch als Entwurf markiert.",
       no_explanations:
         "Keine Frage hat eine Erklärung; nach dem Prüfen erscheint nur richtig/falsch.",
       missing: "Für diesen Kurs ist keine Prüfansicht hinterlegt.",
@@ -2387,6 +2672,8 @@ export default {
     none_available: "Zurzeit sind keine Kurse verfügbar.",
     subscribed_to: "Kurs „{{title}}“ abonniert.",
     unsubscribed_from: "Abo für „{{title}}“ beendet.",
+    meta: "Kurs-Meta",
+    meta_hint: "Plan über alle Kurse",
   },
   // Memory Modal
   memory: {
@@ -3815,6 +4102,8 @@ export default {
     image_failed: "Bild konnte nicht geladen werden",
     video_failed: "Video konnte nicht geladen werden",
     video_unsupported: "Ihr Browser unterstützt das Video-Element nicht.",
+    show_source: "Quelltext anzeigen",
+    show_preview: "Vorschau anzeigen",
     html_mode: "HTML-Darstellung",
     html_strict: "Streng",
     html_relaxed: "Gelockert",

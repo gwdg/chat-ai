@@ -5,7 +5,7 @@ import { useDispatch, useSelector } from "react-redux";
 import { useLocation, useNavigate } from "react-router";
 import { Popover, PopoverButton, PopoverPanel } from "@headlessui/react";
 import { Add, Course, OverflowMenuVertical } from "@carbon/icons-react";
-import { ChevronDown, Trash2 } from "lucide-react";
+import { Bot, ChevronDown, Trash2 } from "lucide-react";
 
 import Tooltip from "../Others/Tooltip";
 import { SECTION_RHYTHM } from "./sectionSpacing";
@@ -175,6 +175,31 @@ export default function CourseList({
           <Add size={15} />
         </button>
       </div>
+
+      {!collapsed && (
+        <button
+          type="button"
+          onClick={() => navigate("/course/meta")}
+          data-guide="course-meta"
+          aria-current={location.pathname === "/course/meta" ? "page" : undefined}
+          className={`mb-0.5 flex w-full items-center gap-2 rounded-xl px-2 py-1 text-left transition hover:bg-base-200 ${
+            location.pathname === "/course/meta" ? "bg-base-200 shadow-sm" : ""
+          }`}
+          title={t("courses.meta_hint")}
+        >
+          <span className="flex h-7 w-7 shrink-0 items-center justify-center">
+            <Bot size={16} className="text-primary" aria-hidden="true" />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block truncate text-xs font-medium">
+              {t("courses.meta")}
+            </span>
+            <span className="block truncate text-[10px] text-base-content/45">
+              {t("courses.meta_hint")}
+            </span>
+          </span>
+        </button>
+      )}
 
       {collapsed ? null : courses.length === 0 ? (
         <button

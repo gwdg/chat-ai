@@ -119,17 +119,44 @@ describe("Meta chat action markers", () => {
     expect(invalid).toEqual([]);
   });
 
-  it("offers advanced mode when only Arcanas are available", () => {
-    // The GAIA student brand disables agents and MCP servers but keeps Arcanas
-    // on. The sidebar section therefore needs the switch, and it must not
-    // depend on either of the other two modules.
+  it("drops advanced mode for both GAIA roles", () => {
+    // GAIA fixes advanced mode by role (trainer on, student off), so the Meta
+    // chat cannot propose a change for either brand.
+    for (const brand of ["gaia", "gaia-tutor"]) {
+      setCurrentBrand(getBrandProfile(brand));
+      try {
+        expect(
+          getMetaActionProposals(
+            '[[SET_SETTING:{"key":"advanced_mode","value":true}]]',
+          ),
+        ).toEqual([]);
+      } finally {
+        setCurrentBrand(null);
+      }
+    }
+  });
+
+  it("drops HTML rendering settings that the brand fixes", () => {
     setCurrentBrand(getBrandProfile("gaia"));
     try {
+      const locked = [
+        ["html_render_mode", "code"],
+        ["html_load_external", false],
+        ["html_sanitization", "strict"],
+      ];
+      for (const [key, value] of locked) {
+        expect(
+          getMetaActionProposals(
+            `[[SET_SETTING:${JSON.stringify({ key, value })}]]`,
+          ),
+        ).toEqual([]);
+      }
+      // Unrelated rendering preferences stay editable.
       expect(
         getMetaActionProposals(
-          '[[SET_SETTING:{"key":"advanced_mode","value":true}]]',
+          '[[SET_SETTING:{"key":"render_typst","value":true}]]',
         ),
-      ).toEqual([{ type: "setting", key: "advanced_mode", value: true }]);
+      ).toEqual([{ type: "setting", key: "render_typst", value: true }]);
     } finally {
       setCurrentBrand(null);
     }

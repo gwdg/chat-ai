@@ -156,6 +156,28 @@ describe("fenced HTML block CSP", () => {
     expect(html).toMatch(/static-img/);
   });
 
+  it("keeps a head library ahead of the body script that uses it", () => {
+    const page = `<head>
+<script src="https://cdn.example.com/lib.js"></script>
+</head>
+<body>
+<canvas></canvas>
+<script>Lib.start()</script>
+</body>`;
+    const html = renderHtml({
+      content: fenced(page),
+      loadExternal: true,
+      sanitization: "relaxed",
+    });
+
+    // Chart.js, D3, ... are loaded in <head> and used from an inline script in
+    // the body. The library must therefore run first, not after that script.
+    expect(html).toContain("cdn.example.com/lib.js");
+    expect(html.indexOf("cdn.example.com/lib.js")).toBeLessThan(
+      html.indexOf("Lib.start")
+    );
+  });
+
   it("strips meta refresh even in relaxed mode", () => {
     const content = `<meta http-equiv="refresh" content="0;url=http://127.0.0.1:8000/refresh">\n${EGRESS_SNIPPET}`;
     const html = renderHtml({
