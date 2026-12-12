@@ -6133,8 +6133,9 @@ x-saia-bridge-depth: 2
           the data-safety indicator, and switches <code>agents</code>, <code>workspaces</code> and
           <code>mcp_servers</code> off. It keeps the in-browser agent and Arcana Tools, because the course
           material needs them. <code>gaia-tutor</code> uses <code>extends: "gaia"</code> and enables agents,
-          workspaces and MCP for teaching staff. A brand can only take capability away from its deployment;
-          the parent/child relationship never widens the build.
+          workspaces and MCP for teaching staff. Advanced mode is fixed by role: off for <code>gaia</code>,
+          on for <code>gaia-tutor</code>; the Profile switch is hidden for both. A brand can only take
+          capability away from its deployment; the parent/child relationship never widens the build.
         </li>
         <li>
           <b>The consent gate is mandatory, versioned and device-local.</b>
@@ -6162,7 +6163,9 @@ x-saia-bridge-depth: 2
           course's own lecturer pages, coverage and analytics). The larger HTML pages are fetched only when
           their tab opens. One <code>CourseProgressProvider</code> reads the learner profile once and feeds
           the competence sidebar, the topic min-max bars, the skill detail and the learning path; without
-          the consent purpose it explains why it is empty instead of fetching.
+          the consent purpose it explains why it is empty instead of fetching. The skill tree is
+          progressive for learners: roots first, then a follow-up once its prerequisites reach 4/10,
+          coloured and labelled by level, with “Show all skills” as the escape hatch.
         </li>
         <li>
           <b>Competencies are ranges, not one average.</b> The competence sidebar and the Skills tab show a
@@ -6178,7 +6181,18 @@ x-saia-bridge-depth: 2
           the warm-up). The teaching view reads the new <code>get_course_statistics</code> tool: distinct
           participants, attempts, score bands, per-skill levels and per-question quality
           (<code>good</code>, <code>too_easy</code>, <code>too_hard</code> or
-          <code>insufficient</code> below the minimum attempts). No learner identity is returned.
+          <code>insufficient</code> below the minimum attempts). The Quiz tab keeps only the chosen
+          question's details and answer-selection distribution; the Learning pages tab previews a clicked
+          page. No learner identity is returned.
+        </li>
+        <li>
+          <b>Openings are tracked only with consent; the correlation is aggregate.</b> A learner opening a
+          learning page or a material file sends <code>record_material_view</code> (learning page URL or
+          <code>collection/file</code>, plus the skill when known) through the same consent gate. The
+          teaching view shows each page's views/learners/last opening and joins the views with attempts per
+          skill: correct rate with vs without material, the difference, and the material↔correct-rate
+          correlation. The service keeps only counts and returns no identity; a failed tracking request never
+          interrupts the course.
         </li>
         <li>
           <b>The practice quiz is local; the chat card is data, not model output.</b> The practice quiz
@@ -6391,6 +6405,11 @@ x-saia-bridge-depth: 2
             learning-path selection</li>
         <li><span class="mono">front/src/utils/courseMaterials.js</span> - course Arcanas, tag matching and
             the flat material list</li>
+        <li><span class="mono">front/src/hooks/useMaterialTracking.js</span> - consent-gated learning-page
+            and material opening events</li>
+        <li><span class="mono">front/src/components/Course/CourseLearningPageReview.jsx</span> and
+            <span class="mono">CourseCoverage.jsx</span> - the teaching preview of a learning page and the
+            shared coverage card</li>
         <li><span class="mono">front/src/utils/courseCatalog.js</span> and
             <span class="mono">front/src/utils/gaiaContent.js</span> - the persona and course formats</li>
         <li><span class="mono">front/src/config/branding/gaia/features/course-material/</span> - fences,

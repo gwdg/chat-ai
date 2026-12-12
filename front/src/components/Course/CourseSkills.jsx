@@ -25,6 +25,7 @@ export default function CourseSkills({
   onChatSkill,
   onOpenMaterial,
   onFocusSkill,
+  onViewMaterial,
 }) {
   const { t } = useTranslation();
   const [query, setQuery] = useState("");
@@ -98,6 +99,7 @@ export default function CourseSkills({
           onChatSkill={onChatSkill}
           onOpenMaterial={onOpenMaterial}
           onFocusSkill={onFocusSkill}
+          onViewMaterial={onViewMaterial}
         />
       )}
 

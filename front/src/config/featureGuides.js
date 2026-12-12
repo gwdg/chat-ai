@@ -1388,7 +1388,7 @@ export const featureGuides = {
   courses_sidebar: {
     titleKey: "feature_guide.courses_sidebar.title",
     prompt:
-      "Open the Courses section in the sidebar. It lists the courses you subscribed to, and clicking one opens its course page with the Learn and Review views. Use the + button next to the section title to subscribe to another course from the persona library, and the row menu to unsubscribe.",
+      "Open the Courses section in the sidebar. It lists the courses you subscribed to, and clicking one opens its course page in the learning or teaching view that fits the account role. Use the + button next to the section title to subscribe to another course from the persona library, and the row menu to unsubscribe.",
     keywords: ["courses", "course", "subscribe", "kurse", "kurs", "abo"],
     steps: [
       {
@@ -1405,7 +1405,7 @@ export const featureGuides = {
   course_view: {
     titleKey: "feature_guide.course_view.title",
     prompt:
-      "Open the persona library with the Chat with Persona button in the sidebar, choose the Courses folder, and pick a course. A course page opens with two modes: Learn (skills browser, skill tree, practice quiz, self-learning pages and course material) and Review (the course's own lecturer pages plus coverage numbers). The course tutor chat starts from the same page.",
+      "Open the persona library with the Chat with Persona button in the sidebar, choose the Courses folder, and pick a course. A course page opens in the view that fits the account role: the learning view (learning path, skills browser, skill tree, practice quiz, self-learning pages and course material) or the teaching view (analytics, coverage, review pages, question usage and learning-page previews). The course tutor chat starts from the same page.",
     keywords: [
       "course",
       "courses",
@@ -1474,7 +1474,7 @@ export const featureGuides = {
   course_analytics: {
     titleKey: "feature_guide.course_analytics.title",
     prompt:
-      "Open a course in the teaching view and choose Review → Analytics. The page shows aggregate participation, the score distribution, per-skill levels and the question quality from saia-gaia. Filter the questions by quality or competency, open one with its answers and explanation, and jump into practice for that skill.",
+      "Open a course in the teaching view and choose the Analytics tab. The page shows aggregate participation, the score distribution, per-skill levels and the question quality from saia-gaia. Filter the questions by quality or competency, open one with its answers and explanation, and jump into practice for that skill.",
     keywords: [
       "course analytics",
       "kursauswertung",
@@ -2522,8 +2522,12 @@ export const FEATURE_GUIDE_AVAILABILITY = {
   // The sidebar's Courses section is brand data (`ui.courses`), like the brand
   // feature flags, so the tour exists only where the section is rendered.
   courses_sidebar: () => brandFeatureFlag("courses"),
-  course_learning_path: () => brandFeatureFlag("courses"),
-  course_analytics: () => brandFeatureFlag("courses"),
+  course_view: () =>
+    brandFeatureFlag("courses") && currentBrand()?.id !== "gaia-tutor",
+  course_learning_path: () =>
+    brandFeatureFlag("courses") && currentBrand()?.id !== "gaia-tutor",
+  course_analytics: () =>
+    brandFeatureFlag("courses") && currentBrand()?.id === "gaia-tutor",
   // The quiz card ships with the brand feature that contributes its tool.
   course_quiz_chat: () => brandFeatureFlag("course_material"),
   // The consent section exists only for a brand that declares a consent gate.

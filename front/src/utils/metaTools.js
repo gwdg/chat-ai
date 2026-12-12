@@ -23,7 +23,10 @@ import {
   brandRestrictionSummary,
   isBrandLocked,
 } from "../config/brandPolicy";
-import { getDefaultUserSettings } from "../Redux/reducers/userSettingsReducer";
+import {
+  getDefaultUserSettings,
+  selectAdvancedMode,
+} from "../Redux/reducers/userSettingsReducer";
 import { brandThemes, currentBrand } from "../config/brands";
 import {
   brandConsentGate,
@@ -128,6 +131,9 @@ function buildSettingsLines(userSettings = {}, interfaceSettings = {}) {
   const htmlSanitization = renderingLocked
     ? renderingDefaults.html_sanitization
     : (userSettings.html_sanitization ?? "strict");
+  // GAIA fixes advanced mode by role, so report the effective value rather than
+  // a stored preference that never reaches the sidebar.
+  const advancedMode = selectAdvancedMode({ user_settings: userSettings });
   // Without the memories feature the stored memory mode and groups are inert;
   // reporting them would invite the model to propose a change that cannot apply.
   const memoriesFeature = isFeatureEnabled("memories");
@@ -220,7 +226,8 @@ function buildSettingsLines(userSettings = {}, interfaceSettings = {}) {
     `- Suggest follow-up prompts: ${yesNo(userSettings.suggest_user_prompts)}`,
     ...(isAgentsEnabled() || isFeatureEnabled("mcp_servers")
       ? [
-          `- Advanced mode (Agents and MCP Servers sections in the sidebar): ${userSettings.advanced_mode === true ? "on" : "off"}${userSettings.advanced_mode === true ? "" : " — both sections stay hidden until it is switched on; chats, topics and workspaces remain visible"}`,
+          `- Advanced mode (Agents and MCP Servers sections in the sidebar): ${advancedMode ? "on" : "off"}${advancedMode ? "" : " — both sections stay hidden until it is switched on; chats, topics and workspaces remain visible"}`,
+
         ]
       : []),
     `- Set title only on first prompt: ${yesNo(userSettings.set_title_once)}`,

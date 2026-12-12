@@ -129,6 +129,23 @@ export async function getCourseProfile(courseId, skills = []) {
   });
 }
 
+/**
+ * Record that a learner opened a learning page or a course-material file. The
+ * caller only sends this after the course-progress consent; the service keeps
+ * counts and the caller's identity, never the content.
+ */
+export async function recordMaterialView(
+  courseId,
+  { kind, item, skill = "" } = {},
+) {
+  return callTool("record_material_view", {
+    course: String(courseId || "").trim(),
+    kind: String(kind || "").trim(),
+    item: String(item || "").trim(),
+    ...(skill ? { skill: String(skill).trim() } : {}),
+  });
+}
+
 /** Weakest and most overdue skills from the learner's own profile. */
 export async function getLearningRecommendations(courseId, limit = 5) {
   return callTool("get_learning_recommendations", {

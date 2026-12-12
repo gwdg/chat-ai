@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { Award, RefreshCw, Search, Users } from "lucide-react";
 
 import { getCourseStatistics } from "../../apis/saiaGaia";
+import CourseCoverage from "./CourseCoverage";
 import { QUIZ_TYPE_LABEL_KEY } from "./quizAnswer";
 
 const QUALITY_ORDER = ["too_hard", "too_easy", "insufficient", "good"];
@@ -10,6 +11,8 @@ const QUALITY_ORDER = ["too_hard", "too_easy", "insufficient", "good"];
 const percent = (value) => `${Math.round(Number(value || 0) * 100)} %`;
 const number = (value) => Number(value || 0).toLocaleString();
 const level = (value) => Number(value || 0).toFixed(1);
+const dateText = (seconds) =>
+  seconds ? new Date(Number(seconds) * 1000).toLocaleDateString() : "—";
 
 /**
  * The teaching view's analytics: aggregate participation, scoring and question
@@ -20,7 +23,11 @@ const level = (value) => Number(value || 0).toFixed(1);
  * skill or text, opens a question with its answers and explanation, and can
  * jump into the practice view for that question's skill.
  */
-export default function CourseAnalytics({ course, onPracticeSkill }) {
+export default function CourseAnalytics({
+  course,
+  onPracticeSkill,
+  section = "all",
+}) {
   const { t } = useTranslation();
   const [state, setState] = useState({
     status: "loading",
@@ -129,7 +136,55 @@ export default function CourseAnalytics({ course, onPracticeSkill }) {
     [questions, selectedId],
   );
 
+  const learningUsage = useMemo(() => {
+    const recorded = state.stats?.materials || [];
+    const rows = (course.lernseiten || []).map((entry) => {
+      const row = recorded.find(
+        (item) => item.kind === "lernseite" && item.item === entry.url,
+      );
+      return {
+        kind: "lernseite",
+        item: entry.url,
+        title: entry.title || entry.url,
+        skill: entry.skill || "",
+        views: Number(row?.views || 0),
+        learners: Number(row?.learners || 0),
+        last_viewed: row?.last_viewed ?? null,
+      };
+    });
+    for (const row of recorded) {
+      if (row.kind !== "material") continue;
+      rows.push({
+        kind: "material",
+        item: row.item,
+        title: row.item,
+        skill: row.skill || "",
+        views: Number(row.views || 0),
+        learners: Number(row.learners || 0),
+        last_viewed: row.last_viewed ?? null,
+      });
+    }
+    return rows;
+  }, [course.lernseiten, state.stats]);
+
+  const correlationRows = useMemo(
+    () =>
+      [...skills]
+        .filter(
+          (row) => Number(row.attempts || 0) > 0 || Number(row.material_views || 0) > 0,
+        )
+        .sort(
+          (a, b) =>
+            Number(a.path_position || 999) - Number(b.path_position || 999) ||
+            String(a.name).localeCompare(String(b.name)),
+        ),
+    [skills],
+  );
+
   const stats = state.stats;
+  const all = section === "all";
+  const showQuestions = all || section === "questions";
+  const showLearning = all || section === "learning";
   const maxBand = Math.max(1, ...(stats?.score_bands || []).map((band) => band.students));
 
   if (state.status === "loading") {
@@ -160,6 +215,8 @@ export default function CourseAnalytics({ course, onPracticeSkill }) {
 
   return (
     <div data-guide="course-analytics" className="flex flex-col gap-4">
+      {all && (
+        <>
       <p className="text-xs leading-relaxed text-base-content/70">
         {t("course.analytics.description")}
       </p>
@@ -226,30 +283,7 @@ export default function CourseAnalytics({ course, onPracticeSkill }) {
         </article>
       </div>
 
-      <section className="rounded-xl border border-base-300 bg-base-100 p-3">
-        <h3 className="text-sm font-semibold text-base-content">
-          {t("course.review.coverage")}
-        </h3>
-        <ul className="mt-2 flex flex-col gap-1 text-xs leading-relaxed text-base-content/70">
-          <li>
-            {t("course.review.skills_with_lernseite", {
-              with: course.stats?.skillsWithLernseite || 0,
-              total: course.stats?.skills || 0,
-            })}
-          </li>
-          <li>
-            {t("course.review.questions_by_type", {
-              single: course.stats?.byType?.single_choice || 0,
-              multiple: course.stats?.byType?.multiple_choice || 0,
-              open: course.stats?.byType?.open_end || 0,
-            })}
-          </li>
-          {(course.stats?.withExplanation || 0) === 0 &&
-            (course.stats?.questions || 0) > 0 && (
-              <li>{t("course.review.no_explanations")}</li>
-            )}
-        </ul>
-      </section>
+      <CourseCoverage course={course} />
 
       <section className="rounded-xl border border-base-300 bg-base-100">
         <header className="flex flex-wrap items-center justify-between gap-2 border-b border-base-300 px-3 py-2">
@@ -321,7 +355,70 @@ export default function CourseAnalytics({ course, onPracticeSkill }) {
           </table>
         </div>
       </section>
+        </>
+      )}
 
+      {showLearning && (
+        <section
+          data-guide="course-material-usage"
+          className="flex flex-col gap-2 rounded-xl border border-base-300 bg-base-100"
+        >
+          <header className="border-b border-base-300 px-3 py-2">
+            <h3 className="text-sm font-semibold text-base-content">
+              {t("course.analytics.material_usage_title")}
+            </h3>
+            <p className="text-[11px] text-base-content/60">
+              {t("course.analytics.material_usage_description")}
+            </p>
+          </header>
+          <div className="max-h-80 overflow-auto px-3">
+            <table className="table table-xs">
+              <thead className="sticky top-0 bg-base-200">
+                <tr>
+                  <th>{t("course.analytics.material_item")}</th>
+                  <th>{t("course.analytics.material_kind")}</th>
+                  <th>{t("course.analytics.skill")}</th>
+                  <th className="text-right">{t("course.analytics.views")}</th>
+                  <th className="text-right">{t("course.analytics.learners")}</th>
+                  <th>{t("course.analytics.last_viewed")}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {learningUsage.map((row) => (
+                  <tr key={`${row.kind}:${row.item}:${row.skill}`}>
+                    <td className="max-w-[24rem] break-words text-xs">
+                      {row.title}
+                    </td>
+                    <td className="text-[11px] text-base-content/70">
+                      {t(`course.analytics.material_kind_${row.kind}`)}
+                    </td>
+                    <td className="text-[11px] text-base-content/70">
+                      {skillByKey.get(row.skill)?.name || row.skill || "—"}
+                    </td>
+                    <td className="text-right">{number(row.views)}</td>
+                    <td className="text-right">{number(row.learners)}</td>
+                    <td className="text-[11px] text-base-content/70">
+                      {dateText(row.last_viewed)}
+                    </td>
+                  </tr>
+                ))}
+                {learningUsage.length === 0 && (
+                  <tr>
+                    <td
+                      colSpan={6}
+                      className="py-6 text-center text-xs text-base-content/60"
+                    >
+                      {t("course.analytics.no_usage")}
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
+
+      {showQuestions && (
       <section className="flex flex-col gap-2 rounded-xl border border-base-300 bg-base-100">
         <header className="flex flex-wrap items-end justify-between gap-2 border-b border-base-300 px-3 py-2">
           <div>
@@ -491,31 +588,61 @@ export default function CourseAnalytics({ course, onPracticeSkill }) {
               {selected.data?.question || selected.question}
             </p>
             {(selected.data?.answers || []).length > 0 && (
-              <ul className="flex flex-col gap-1">
-                {selected.data.answers.map((answer, index) => {
-                  const correct = (selected.data.correct || []).includes(index);
-                  return (
-                    <li
-                      key={index}
-                      className={`rounded-lg border px-2.5 py-1.5 text-xs leading-relaxed ${
-                        correct
-                          ? "border-success/50 bg-success/10 text-base-content"
-                          : "border-base-300 bg-base-100 text-base-content/80"
-                      }`}
-                    >
-                      <span className="mr-1.5 text-base-content/50">
-                        {String.fromCharCode(65 + index)}
-                      </span>
-                      {answer}
-                      {correct && (
-                        <span className="ml-1.5 text-[10px] font-semibold text-success">
-                          {t("course.analytics.correct_answer")}
+              <>
+                {selected.attempts > 0 && (
+                  <p className="text-[10px] font-semibold uppercase tracking-wide text-base-content/50">
+                    {t("course.analytics.answer_distribution")}
+                  </p>
+                )}
+                <ul className="flex flex-col gap-1">
+                  {selected.data.answers.map((answer, index) => {
+                    const correct = (selected.data.correct || []).includes(index);
+                    const chosen = (selected.selections || []).find(
+                      (row) => Number(row.index) === index,
+                    );
+                    const count = Number(chosen?.count || 0);
+                    const share = selected.attempts
+                      ? count / selected.attempts
+                      : 0;
+                    return (
+                      <li
+                        key={index}
+                        className={`rounded-lg border px-2.5 py-1.5 text-xs leading-relaxed ${
+                          correct
+                            ? "border-success/50 bg-success/10 text-base-content"
+                            : "border-base-300 bg-base-100 text-base-content/80"
+                        }`}
+                      >
+                        <span className="mr-1.5 text-base-content/50">
+                          {String.fromCharCode(65 + index)}
                         </span>
-                      )}
-                    </li>
-                  );
-                })}
-              </ul>
+                        {answer}
+                        {correct && (
+                          <span className="ml-1.5 text-[10px] font-semibold text-success">
+                            {t("course.analytics.correct_answer")}
+                          </span>
+                        )}
+                        {selected.attempts > 0 && (
+                          <span className="mt-1 flex items-center gap-2 text-[10px] text-base-content/60">
+                            <span className="h-1 w-16 overflow-hidden rounded-full bg-base-300">
+                              <span
+                                className="block h-1 rounded-full bg-primary/60"
+                                style={{
+                                  width: `${Math.min(100, share * 100)}%`,
+                                }}
+                              />
+                            </span>
+                            {t("course.analytics.selected_share", {
+                              count,
+                              percent: Math.round(share * 100),
+                            })}
+                          </span>
+                        )}
+                      </li>
+                    );
+                  })}
+                </ul>
+              </>
             )}
             {selected.data?.explanation && (
               <p className="rounded-lg border border-base-300 bg-base-100 px-2.5 py-1.5 text-xs leading-relaxed text-base-content/80">
@@ -546,6 +673,106 @@ export default function CourseAnalytics({ course, onPracticeSkill }) {
           </article>
         )}
       </section>
+      )}
+
+      {all && (
+        <section
+          data-guide="course-outcome-correlation"
+          className="flex flex-col gap-2 rounded-xl border border-base-300 bg-base-100"
+        >
+          <header className="flex flex-wrap items-end justify-between gap-2 border-b border-base-300 px-3 py-2">
+            <div>
+              <h3 className="text-sm font-semibold text-base-content">
+                {t("course.analytics.correlation_title")}
+              </h3>
+              <p className="text-[11px] text-base-content/60">
+                {t("course.analytics.correlation_description")}
+              </p>
+            </div>
+            <span className="badge badge-ghost badge-sm">
+              {stats.material_outcome_correlation != null
+                ? t("course.analytics.correlation_value", {
+                    value: Number(
+                      stats.material_outcome_correlation,
+                    ).toFixed(2),
+                  })
+                : t("course.analytics.correlation_not_enough")}
+            </span>
+          </header>
+          <div className="max-h-80 overflow-auto px-3">
+            <table className="table table-xs">
+              <thead className="sticky top-0 bg-base-200">
+                <tr>
+                  <th>{t("course.analytics.skill")}</th>
+                  <th className="text-right">
+                    {t("course.analytics.path_position")}
+                  </th>
+                  <th className="text-right">
+                    {t("course.analytics.material_views_short")}
+                  </th>
+                  <th className="text-right">
+                    {t("course.analytics.attempts")}
+                  </th>
+                  <th className="text-right">
+                    {t("course.analytics.correct_rate")}
+                  </th>
+                  <th className="text-right">
+                    {t("course.analytics.viewer_rate")}
+                  </th>
+                  <th className="text-right">
+                    {t("course.analytics.non_viewer_rate")}
+                  </th>
+                  <th className="text-right">{t("course.analytics.lift")}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {correlationRows.map((row) => (
+                  <tr key={row.skill}>
+                    <td className="text-xs">{row.name}</td>
+                    <td className="text-right">
+                      {row.path_position ?? "—"}
+                    </td>
+                    <td className="text-right">
+                      {number(row.material_views)} / {number(row.material_learners)}
+                    </td>
+                    <td className="text-right">{number(row.attempts)}</td>
+                    <td className="text-right">
+                      {row.attempts ? percent(row.correct_rate) : "—"}
+                    </td>
+                    <td className="text-right">
+                      {row.viewer_attempts
+                        ? percent(row.viewer_correct_rate)
+                        : "—"}
+                    </td>
+                    <td className="text-right">
+                      {row.non_viewer_attempts
+                        ? percent(row.non_viewer_correct_rate)
+                        : "—"}
+                    </td>
+                    <td className="text-right">
+                      {row.viewer_lift != null
+                        ? `${row.viewer_lift >= 0 ? "+" : ""}${Math.round(
+                            row.viewer_lift * 100,
+                          )} pp`
+                        : "—"}
+                    </td>
+                  </tr>
+                ))}
+                {correlationRows.length === 0 && (
+                  <tr>
+                    <td
+                      colSpan={8}
+                      className="py-6 text-center text-xs text-base-content/60"
+                    >
+                      {t("course.analytics.no_usage")}
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
     </div>
   );
 }

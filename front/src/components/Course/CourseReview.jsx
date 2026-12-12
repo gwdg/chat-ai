@@ -3,26 +3,23 @@ import { useTranslation } from "react-i18next";
 
 import SandboxedHtmlPreview from "../Others/SandboxedHtmlPreview";
 import CourseAnalytics from "./CourseAnalytics";
+import CourseCoverage from "./CourseCoverage";
+import CourseLearningPageReview from "./CourseLearningPageReview";
 import { loadCourseDocument } from "../../utils/courseCatalog";
 
 /**
- * The lecturer view. It embeds the course's own review pages — self-contained
- * HTML files that render through inline JavaScript and show the solutions —
- * and repeats the coverage gaps the course data carries (missing explanations,
- * skills without a self-learning page).
+ * The lecturer view. Skills embeds the course's own review page with the
+ * solutions; Quiz shows the aggregate question usage and only the selected
+ * question's details; Learning pages shows usage and previews the clicked page;
+ * Analytics is the overview.
  */
 export default function CourseReview({
   course,
-  tab = "skills",
+  tab = "analytics",
   onPracticeSkill,
 }) {
   const { t } = useTranslation();
-  const url =
-    tab === "analytics"
-      ? ""
-      : tab === "quiz"
-        ? course.overviews.quiz
-        : course.overviews.skills;
+  const url = tab === "skills" ? course.overviews.skills : "";
   const [doc, setDoc] = useState({ status: "idle", html: "", error: null });
   const [reloadKey, setReloadKey] = useState(0);
 
@@ -51,13 +48,29 @@ export default function CourseReview({
     };
   }, [url, reloadKey]);
 
-  // The analytics tab is the question-bank/teaching tool; it reads saia-gaia
-  // instead of a static review page.
   if (tab === "analytics") {
     return <CourseAnalytics course={course} onPracticeSkill={onPracticeSkill} />;
   }
 
-  const stats = course.stats;
+  if (tab === "lernseiten") {
+    return <CourseLearningPageReview course={course} />;
+  }
+
+  if (tab === "quiz") {
+    return (
+      <div data-guide="course-review" className="flex flex-col gap-4">
+        <p className="rounded-xl border border-warning/40 bg-warning/5 px-3 py-2 text-xs leading-relaxed text-base-content/80">
+          {t("course.review.description")}
+        </p>
+        <CourseCoverage course={course} />
+        <CourseAnalytics
+          course={course}
+          section="questions"
+          onPracticeSkill={onPracticeSkill}
+        />
+      </div>
+    );
+  }
 
   return (
     <div data-guide="course-review" className="flex flex-col gap-4">
@@ -65,29 +78,7 @@ export default function CourseReview({
         {t("course.review.description")}
       </p>
 
-      <section className="rounded-xl border border-base-300 bg-base-100 p-4">
-        <h3 className="text-sm font-semibold text-base-content">
-          {t("course.review.coverage")}
-        </h3>
-        <ul className="mt-2 flex flex-col gap-1 text-xs leading-relaxed text-base-content/70">
-          <li>
-            {t("course.review.skills_with_lernseite", {
-              with: stats.skillsWithLernseite,
-              total: stats.skills,
-            })}
-          </li>
-          <li>
-            {t("course.review.questions_by_type", {
-              single: stats.byType.single_choice,
-              multiple: stats.byType.multiple_choice,
-              open: stats.byType.open_end,
-            })}
-          </li>
-          {stats.withExplanation === 0 && stats.questions > 0 && (
-            <li>{t("course.review.no_explanations")}</li>
-          )}
-        </ul>
-      </section>
+      <CourseCoverage course={course} />
 
       {doc.status === "missing" && (
         <p className="text-sm text-base-content/70">{t("course.review.missing")}</p>
@@ -118,11 +109,7 @@ export default function CourseReview({
         <SandboxedHtmlPreview
           key={url}
           content={doc.html}
-          title={t(
-            tab === "quiz"
-              ? "course.tab_quiz_review"
-              : "course.tab_skills_review",
-          )}
+          title={t("course.tab_skills")}
           relaxedByDefault
           showModeToggle={false}
         />

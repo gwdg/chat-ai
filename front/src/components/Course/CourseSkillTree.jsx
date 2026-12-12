@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import {
@@ -7,6 +7,8 @@ import {
   SKILL_NODE_HEIGHT,
   SKILL_NODE_WIDTH,
 } from "../../utils/courseSkillTree";
+import { skillReady } from "../../utils/courseProgress";
+import { useCourseProgress } from "./CourseProgressContext";
 import CourseSkillDetail from "./CourseSkillDetail";
 
 /**
@@ -24,16 +26,74 @@ export default function CourseSkillTree({
   onChatSkill,
   onOpenMaterial,
   onFocusSkill,
+  onViewMaterial,
+  showAllDefault = false,
 }) {
   const { t } = useTranslation();
+  const { status, byKey } = useCourseProgress();
   const [topicKey, setTopicKey] = useState("");
   const [selectedKey, setSelectedKey] = useState("");
+  const [showAll, setShowAll] = useState(showAllDefault);
 
   const skills = course.skillsDoc?.skills || [];
-  const layout = useMemo(
-    () => buildSkillTree(skills, { topicKey }),
-    [skills, topicKey],
+  const skillByKey = useMemo(
+    () => new Map(skills.map((skill) => [skill.key, skill])),
+    [skills],
   );
+
+  // A learner starts with the root skills. A follow-up appears only once every
+  // known prerequisite has reached READY_LEVEL; anything already practised stays
+  // visible so a skill is never lost after an answer. Without levels (no
+  // consent/service) the full tree stays available instead of hiding content.
+  const unlocked = useMemo(() => {
+    if (status !== "ready" || showAll) {
+      return new Set(skills.map((skill) => skill.key));
+    }
+    const visible = new Set();
+    const knownPrerequisites = (skill) =>
+      (skill.prerequisites || []).filter((key) => skillByKey.has(key));
+    for (const skill of skills) {
+      if (knownPrerequisites(skill).length === 0) visible.add(skill.key);
+      if (Number(byKey.get(skill.key)?.attempts || 0) > 0) {
+        visible.add(skill.key);
+      }
+    }
+    let changed = true;
+    while (changed) {
+      changed = false;
+      for (const skill of skills) {
+        if (visible.has(skill.key)) continue;
+        const prerequisites = knownPrerequisites(skill);
+        if (
+          prerequisites.length > 0 &&
+          prerequisites.every((key) => visible.has(key)) &&
+          skillReady(skill, byKey, skillByKey)
+        ) {
+          visible.add(skill.key);
+          changed = true;
+        }
+      }
+    }
+    return visible;
+  }, [skills, skillByKey, byKey, status, showAll]);
+
+  const visibleSkills = useMemo(
+    () => skills.filter((skill) => unlocked.has(skill.key)),
+    [skills, unlocked],
+  );
+  const hiddenCount = skills.length - visibleSkills.length;
+  const layout = useMemo(
+    () => buildSkillTree(visibleSkills, { topicKey }),
+    [visibleSkills, topicKey],
+  );
+
+  // A level change can lock the selected skill again; do not keep a detail for
+  // a node that is no longer in the graph.
+  useEffect(() => {
+    if (selectedKey && !layout.nodes.some((node) => node.skill.key === selectedKey)) {
+      setSelectedKey("");
+    }
+  }, [layout.nodes, selectedKey]);
 
   const selected = useMemo(
     () => layout.nodes.find((node) => node.skill.key === selectedKey) || null,
@@ -97,6 +157,49 @@ export default function CourseSkillTree({
         </p>
       </div>
 
+      {status === "ready" && (
+        <>
+          <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-base-content/60">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="flex items-center gap-1">
+                <span className="h-2 w-2 rounded-full bg-success" />
+                {t("course.tree.legend_strong")}
+              </span>
+              <span className="flex items-center gap-1">
+                <span className="h-2 w-2 rounded-full bg-warning" />
+                {t("course.tree.legend_progress")}
+              </span>
+              <span className="flex items-center gap-1">
+                <span className="h-2 w-2 rounded-full bg-error" />
+                {t("course.tree.legend_weak")}
+              </span>
+              <span className="flex items-center gap-1">
+                <span className="h-2 w-2 rounded-full bg-base-300" />
+                {t("course.tree.legend_not_started")}
+              </span>
+            </div>
+            <label className="flex items-center gap-1.5">
+              <input
+                type="checkbox"
+                className="toggle toggle-xs"
+                checked={showAll}
+                onChange={(event) => setShowAll(event.target.checked)}
+              />
+              {t("course.tree.show_all")}
+            </label>
+          </div>
+          <p className="text-[11px] text-base-content/60">
+            {t("course.tree.unlocked", {
+              n: visibleSkills.length,
+              total: skills.length,
+            })}
+            {!showAll && hiddenCount > 0
+              ? ` · ${t("course.tree.locked_hint", { n: hiddenCount })}`
+              : ""}
+          </p>
+        </>
+      )}
+
       {selectedKey ? (
         <CourseSkillDetail
           course={course}
@@ -107,6 +210,7 @@ export default function CourseSkillTree({
           onChatSkill={onChatSkill}
           onOpenMaterial={onOpenMaterial}
           onFocusSkill={onFocusSkill}
+          onViewMaterial={onViewMaterial}
         />
       ) : (
         <p className="text-xs text-base-content/60">{t("course.tree.hint")}</p>
@@ -141,12 +245,28 @@ export default function CourseSkillTree({
             const current = node.skill.key === selectedKey;
             const related =
               !selected || current || connected.nodes.has(node.skill.key);
+            const row = byKey.get(node.skill.key);
+            const level = Number(row?.level || 0);
+            const practised = Number(row?.attempts || 0) > 0;
+            const tone = current
+              ? "border-primary bg-primary/10 text-base-content"
+              : !related
+                ? "border-base-300/60 bg-base-100/60 text-base-content/40"
+                : practised
+                  ? level >= 8
+                    ? "border-success/60 bg-success/5 text-base-content"
+                    : level >= 4
+                      ? "border-warning/60 bg-warning/5 text-base-content"
+                      : "border-error/50 bg-error/5 text-base-content"
+                  : "border-base-300 bg-base-100 text-base-content hover:border-primary/60";
             return (
               <button
                 key={node.skill.key}
                 type="button"
                 aria-pressed={current}
-                title={node.skill.name}
+                title={`${node.skill.name} — ${
+                  practised ? `${level.toFixed(1)}/10` : t("course.progress.not_started")
+                }`}
                 onClick={() =>
                   setSelectedKey(current ? "" : node.skill.key)
                 }
@@ -156,19 +276,32 @@ export default function CourseSkillTree({
                   width: SKILL_NODE_WIDTH,
                   height: SKILL_NODE_HEIGHT,
                 }}
-                className={`absolute flex flex-col justify-center gap-0.5 overflow-hidden rounded-lg border px-2.5 py-1.5 text-left transition-colors ${
-                  current
-                    ? "border-primary bg-primary/10 text-base-content"
-                    : related
-                      ? "border-base-300 bg-base-100 text-base-content hover:border-primary/60"
-                      : "border-base-300/60 bg-base-100/60 text-base-content/40"
-                }`}
+                className={`absolute flex flex-col justify-center gap-0.5 overflow-hidden rounded-lg border px-2.5 py-1.5 text-left transition-colors ${tone}`}
               >
                 <span className="line-clamp-2 text-[11px] font-medium leading-snug">
                   {node.skill.name}
                 </span>
-                <span className="truncate text-[10px] text-base-content/50">
-                  {node.skill.concept || node.skill.topicKey}
+                <span className="flex items-center justify-between gap-1 text-[10px] text-base-content/50">
+                  <span className="truncate">
+                    {node.skill.concept || node.skill.topicKey}
+                  </span>
+                  <span className="shrink-0 tabular-nums">
+                    {practised ? level.toFixed(1) : "—"}
+                  </span>
+                </span>
+                <span className="mt-0.5 h-1 w-full rounded-full bg-base-300">
+                  {practised && (
+                    <span
+                      className={`block h-1 rounded-full ${
+                        level >= 8
+                          ? "bg-success"
+                          : level >= 4
+                            ? "bg-warning"
+                            : "bg-error"
+                      }`}
+                      style={{ width: `${Math.min(100, level * 10)}%` }}
+                    />
+                  )}
                 </span>
               </button>
             );

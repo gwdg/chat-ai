@@ -261,7 +261,7 @@ describe("CoursePage", () => {
     expect(await screen.findByText("Participants")).toBeInTheDocument();
     expect(screen.getByText("Question quality")).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("tab", { name: "Skills (review)" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Skills" }));
 
     expect(await screen.findByText("Coverage")).toBeInTheDocument();
     expect(mocks.loadCourseDocument).toHaveBeenCalledWith(
@@ -274,15 +274,18 @@ describe("CoursePage", () => {
 
     await screen.findByRole("heading", { level: 1, name: "C-Programmierung" });
     expect(
-      screen.queryByRole("button", { name: "Review" }),
+      screen.queryByRole("tab", { name: "Analytics" }),
     ).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Trainer view" }));
 
     expect(mocks.setOverride).toHaveBeenCalledWith("gaia-tutor");
     expect(
-      await screen.findByRole("button", { name: "Review" }),
+      await screen.findByRole("tab", { name: "Analytics" }),
     ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Review" }),
+    ).not.toBeInTheDocument();
   });
 
   it("offers a retry when the course cannot be loaded", async () => {

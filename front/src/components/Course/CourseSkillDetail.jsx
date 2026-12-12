@@ -36,6 +36,7 @@ export default function CourseSkillDetail({
   onChatSkill,
   onOpenMaterial,
   onFocusSkill,
+  onViewMaterial,
 }) {
   const { t } = useTranslation();
   const { status, byKey } = useCourseProgress();
@@ -110,6 +111,7 @@ export default function CourseSkillDetail({
     const key = `${file.collection}\u0000${file.name}`;
     if (opening) return;
     setOpening(key);
+    onViewMaterial?.(file, skill.key);
     try {
       const { openArcanaDocumentPreview } = await import(
         "../../utils/arcanaDocumentPreview"
@@ -194,7 +196,8 @@ export default function CourseSkillDetail({
       </div>
 
       <div className="flex flex-wrap items-center gap-1.5">
-        {learningPages.map((entry) => (
+        {onOpenLernseite &&
+          learningPages.map((entry) => (
           <button
             key={entry.url}
             type="button"
@@ -205,24 +208,26 @@ export default function CourseSkillDetail({
             {entry.title}
           </button>
         ))}
-        {questionCount > 0 && (
+        {onQuizSkill && questionCount > 0 && (
           <button
             type="button"
             className="btn btn-ghost btn-xs gap-1"
-            onClick={() => onQuizSkill?.(skill)}
+            onClick={() => onQuizSkill(skill)}
           >
             <ListChecks size={13} aria-hidden="true" />
             {t("course.skills.quiz")}
           </button>
         )}
-        <button
-          type="button"
-          className="btn btn-ghost btn-xs gap-1"
-          onClick={() => onChatSkill?.(skill)}
-        >
-          <MessageSquare size={13} aria-hidden="true" />
-          {t("course.skills.chat")}
-        </button>
+        {onChatSkill && (
+          <button
+            type="button"
+            className="btn btn-ghost btn-xs gap-1"
+            onClick={() => onChatSkill(skill)}
+          >
+            <MessageSquare size={13} aria-hidden="true" />
+            {t("course.skills.chat")}
+          </button>
+        )}
         {onFocusSkill && (
           <button
             type="button"

@@ -49,8 +49,8 @@ describe("CourseSkillTree", () => {
   it("draws one node per skill and shows the prerequisite detail", () => {
     render(<CourseSkillTree course={course} />);
 
-    expect(screen.getByTitle("a")).toBeInTheDocument();
-    fireEvent.click(screen.getByTitle("b"));
+    expect(screen.getByTitle(/^a —/)).toBeInTheDocument();
+    fireEvent.click(screen.getByTitle(/^b —/));
 
     expect(screen.getByText("b description")).toBeInTheDocument();
     expect(screen.getByText(/needs: a/i)).toBeInTheDocument();
@@ -60,7 +60,7 @@ describe("CourseSkillTree", () => {
     const onChatSkill = vi.fn();
     render(<CourseSkillTree course={course} onChatSkill={onChatSkill} />);
 
-    fireEvent.click(screen.getByTitle("a"));
+    fireEvent.click(screen.getByTitle(/^a —/));
     fireEvent.click(screen.getByRole("button", { name: /^ask$/i }));
 
     expect(onChatSkill).toHaveBeenCalledWith(
@@ -75,7 +75,7 @@ describe("CourseSkillTree", () => {
       target: { value: "two" },
     });
 
-    expect(screen.getByTitle("c")).toBeInTheDocument();
-    expect(screen.queryByTitle("a")).toBeNull();
+    expect(screen.getByTitle(/^c —/)).toBeInTheDocument();
+    expect(screen.queryByTitle(/^a —/)).toBeNull();
   });
 });

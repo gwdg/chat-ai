@@ -920,7 +920,7 @@ export default {
       step2:
         "Wählen Sie links den Ordner „Courses“ (Kurse).",
       step3:
-        "Klicken Sie auf eine Kurs-Persona. Die Kursseite öffnet sich mit den Ansichten Lernen und Prüfen.",
+        "Klicken Sie auf eine Kurs-Persona. Die Kursseite öffnet sich in der Ansicht, die zur Rolle des Kontos passt.",
       step4:
         "Öffnen Sie den Reiter „Kursmaterial“, um die Dateien der mit dem Kurs verlinkten Arcanas mit ihren Tags zu sehen. Öffnen Sie eine Sammlung, um eine Datei zu lesen oder herunterzuladen.",
       step5:
@@ -936,7 +936,7 @@ export default {
     course_analytics: {
       title: "Die Kursauswertung lesen",
       step1:
-        "Öffnen Sie in der Lehrendenansicht „Prüfen“ und dann den Reiter „Auswertung“. Er zeigt Teilnahme, Niveauverteilung, Niveaus je Skill und Fragenqualität.",
+        "Öffnen Sie in der Lehrendenansicht den Reiter „Auswertung“. Er zeigt Teilnahme, Niveauverteilung, Niveaus je Skill und Fragenqualität.",
       step2:
         "Filtern Sie die Fragen nach Qualität oder Kompetenz, öffnen Sie eine Frage mit Antworten und Erklärung und springen Sie in die Übung für diesen Skill.",
     },
@@ -2260,6 +2260,7 @@ export default {
     tab_analytics: "Auswertung",
     tab_skills_review: "Skills (Prüfansicht)",
     tab_quiz_review: "Quiz (Prüfansicht)",
+    tab_lernseiten_review: "Lernseiten (Prüfansicht)",
     stat_topics: "{{n}} Themen",
     stat_skills: "{{n}} Skills",
     stat_questions: "{{n}} Fragen",
@@ -2278,6 +2279,16 @@ export default {
         "Erkläre mir den Skill „{{name}}“ aus diesem Kurs.\n\n{{description}}",
       level_unavailable: "Kein Niveau verfügbar",
     },
+    learning_review: {
+      title: "Lernseiten",
+      description:
+        "Klicken Sie auf eine Lernseite, um sie in der Vorschau zu öffnen. Die Spalten zeigen, wie oft und von wie vielen Lernenden sie geöffnet wurde.",
+      stats_unavailable: "Die Nutzungsstatistik ist derzeit nicht verfügbar.",
+      page: "Seite",
+      material_usage: "Nutzung des Kursmaterials",
+      views_learners: "{{views}} Aufrufe · {{learners}} Lernende",
+      preview_hint: "Wählen Sie eine Lernseite, um sie hier anzuzeigen.",
+    },
     skill_detail: {
       material_title: "Kursmaterial zu diesem Skill",
       all_material: "Alles Kursmaterial",
@@ -2291,7 +2302,8 @@ export default {
       description:
         "Aus Ihren Niveaus und dem Voraussetzungsgraphen: neues Material erst nach seinen Voraussetzungen, fällige Wiederholungen zuerst und ein Skill, den Sie selbst wählen.",
       intent_label: "Was möchten Sie tun?",
-      intent_auto: "Empfehlen",
+      intent_auto: "Empfehlung",
+      intent_weak: "An Schwächen arbeiten",
       intent_new: "Neues lernen",
       intent_strengthen: "Festigen",
       intent_focus: "Skill wählen",
@@ -2313,6 +2325,13 @@ export default {
       all_topics: "Alle Themen",
       legend: "{{nodes}} Skills · {{edges}} Voraussetzungen",
       hint: "Wählen Sie einen Skill, um seine Voraussetzungen und die verfügbaren Aktionen zu sehen.",
+      legend_strong: "Stark",
+      legend_progress: "In Arbeit",
+      legend_weak: "Übungsbedarf",
+      legend_not_started: "Nicht begonnen",
+      show_all: "Alle Skills zeigen",
+      unlocked: "{{n}} von {{total}} Skills freigeschaltet",
+      locked_hint: "{{n}} weitere werden bei 4/10 in ihren Voraussetzungen freigeschaltet.",
       clear: "Auswahl aufheben",
       empty: "Für diesen Kurs sind noch keine Skills zum Darstellen hinterlegt.",
     },
@@ -2436,8 +2455,31 @@ export default {
       no_questions: "Keine Fragen für diesen Filter.",
       served_attempts: "{{served}} ausgegeben · {{attempts}} beantwortet",
       correct_answer: "richtig",
+      answer_distribution: "Wo Lernende klicken",
+      selected_share: "{{count}}× gewählt ({{percent}} %)",
       close: "Schließen",
       practice_skill: "Kompetenz üben",
+      material_usage_title: "Lernseiten- und Materialnutzung",
+      material_usage_description:
+        "Wie oft Lernende eine Lernseite oder eine Kursmaterialdatei geöffnet haben. Gezählt werden nur Aufrufe, nie der Inhalt.",
+      material_item: "Eintrag",
+      material_kind: "Art",
+      material_kind_lernseite: "Lernseite",
+      material_kind_material: "Kursmaterial",
+      views: "Aufrufe",
+      learners: "Lernende",
+      last_viewed: "Zuletzt geöffnet",
+      no_usage: "Noch keine Nutzung erfasst.",
+      correlation_title: "Lernpfad, Material und Ergebnisse",
+      correlation_description:
+        "Je Skill in der Reihenfolge des Lernpfads: Materialnutzung, Quizergebnisse und die Richtigquote von Lernenden mit Material gegenüber denen ohne. Die Korrelation ist ein Hinweis, kein Beweis.",
+      correlation_value: "Material ↔ Richtigquote: r = {{value}}",
+      correlation_not_enough: "Noch zu wenige Daten für eine Korrelation",
+      path_position: "Pfad",
+      material_views_short: "Aufrufe / Lernende",
+      viewer_rate: "Mit Material",
+      non_viewer_rate: "Ohne Material",
+      lift: "Unterschied",
     },
     review: {
       description:

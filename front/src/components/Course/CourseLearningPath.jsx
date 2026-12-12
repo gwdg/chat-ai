@@ -6,7 +6,7 @@ import { questionsForSkill } from "../../utils/gaiaContent";
 import { buildLearningPlan } from "../../utils/courseProgress";
 import { useCourseProgress } from "./CourseProgressContext";
 
-const INTENTS = ["auto", "new", "strengthen", "focus"];
+const INTENTS = ["auto", "new", "strengthen", "weak", "focus"];
 
 const REASON_KEY = {
   new: "reason_new",

@@ -2,11 +2,19 @@
 
 The course page now knows the two GAIA roles. The active brand decides whether
 the page is the learner view (`gaia`) or the teaching view (`gaia-tutor`);
-`components/Course/CoursePage` hides Review from learners and keeps the
-competence sidebar for them. For the test phase
+`components/Course/CoursePage` hides the teaching tabs from learners and keeps
+the competence sidebar for them. For the test phase
 `config/courseRoles.js#COURSE_ROLE_SWITCH_ENABLED` adds a **Student view /
 Trainer view** switch that changes the role and the brand override together.
 Set the flag to `false` after testing: the role then follows the account only.
+The teaching menu no longer has a Learn/Review mode switch or “Prüfansicht”
+suffix: the role switch changes the whole menu, and the teaching tabs are
+Analytics, Skills, Quiz and Learning pages.
+
+The two GAIA roles also fix **advanced mode**: `gaia-tutor` always shows the
+Agents, Arcanas and MCP sections, `gaia` never does, and the Profile switch is
+hidden for both. The Meta chat reports the effective value and cannot propose a
+change for these brands.
 
 The learner view gained:
 
@@ -16,19 +24,40 @@ The learner view gained:
   or the course tutor.
 - **topic range bars** in the competence sidebar and the Skills tab: the band
   between the weakest and strongest subskill, with the average marker.
+- a **progressive skill tree**: it starts with the root skills, adds a follow-up
+  only when all its prerequisites reach 4/10 (already practised skills always
+  stay visible), colours nodes by level (strong/in progress/needs practice/not
+  started) and shows the level and a mini bar. “Show all skills” reveals the
+  rest; without consent or the service the full tree stays available.
 - a shared **skill detail** with every learning page for the skill, its quiz,
   the course-material files matched by topic/tag (explicit `materials` wins),
   and “Work on this skill”.
 - one `CourseProgressProvider` profile request for the whole page; a quiz
   answer refreshes it instead of leaving stale levels.
 
-The teaching view gained an **Analytics** tab:
-participation, score bands, per-skill levels and per-question quality from the
-new `saia-gaia` tool `get_course_statistics`. Questions can be filtered by
+Learners now report **learning-page and material openings** to `saia-gaia`
+(`record_material_view`, only with the course-progress consent). The teaching
+view uses them in three places:
+
+- **Quiz** shows a compact question index and only the selected question's
+  details: usage, quality, answers with how often learners picked each option,
+  the correct answer and the explanation. The static all-questions review page
+  is gone; Abdeckung stays.
+- **Learning pages** lists each page with views, distinct learners and the last
+  opening, plus the material files that were opened. Clicking a page previews
+  it in the pane beside the list.
+- **Analytics** adds a learning-path/material/outcome table: path position,
+  material views and learners, quiz attempts and correct rate, and the correct
+  rate of learners **with** versus **without** that material (`viewer_lift`),
+  plus the aggregate material↔correct-rate correlation from `saia-gaia`.
+
+The teaching view also shows participation, score bands, per-skill levels and
+per-question quality from `get_course_statistics`. Questions can be filtered by
 quality/competency, opened with answers and explanation, and sent to practice.
 The tool returns aggregates only, never learner ids. Quality is `good`,
 `too_easy` (`>= 90 %`), `too_hard` (`<= 20 %`) or `insufficient` below five
-answers.
+answers. Usage tracking is optional: without consent no view is recorded and a
+failed request never interrupts the course.
 
 Question **draft** state is no longer shown to users (practice card, review
 coverage and the quiz tool prompt); it remains authoring metadata in the data.

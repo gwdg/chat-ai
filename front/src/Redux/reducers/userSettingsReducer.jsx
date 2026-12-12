@@ -5,6 +5,8 @@ import {
   isBrandExternalAllowed,
   isBrandLocked,
 } from "../../config/brandPolicy";
+import { advancedModeForBrand } from "../../config/courseRoles";
+import { currentBrand } from "../../config/brands";
 import { isFeedbackEnabled } from "../../utils/modules";
 
 // Every key the store understands, with the built-in defaults. `getDefaultUserSettings()`
@@ -751,8 +753,13 @@ export const selectShowDataClassification = (state) =>
   state.user_settings.show_data_classification ?? true;
 // Advanced mode reveals the Agents and MCP server lists in the sidebar; off by default so
 // an ordinary account sees only chats, topics and workspaces.
-export const selectAdvancedMode = (state) =>
-  state.user_settings.advanced_mode ?? false;
+export const selectAdvancedMode = (state) => {
+  // GAIA fixes this by role: trainer on, student off. Other brands keep the
+  // user's stored setting.
+  const fixed = advancedModeForBrand(currentBrand()?.id);
+  if (fixed !== null) return fixed;
+  return state.user_settings.advanced_mode ?? false;
+};
 // null means "use the device default", resolved in the prompt component.
 export const selectSendWithEnter = (state) =>
   state.user_settings.send_with_enter ?? null;

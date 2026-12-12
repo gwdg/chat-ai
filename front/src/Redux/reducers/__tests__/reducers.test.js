@@ -839,4 +839,21 @@ describe("locked HTML rendering", () => {
 
     expect(selectHtmlLoadExternal(state)).toBe(false);
   });
+
+  it("fixes advanced mode by GAIA course role", () => {
+    setCurrentBrand({ id: "gaia" });
+    expect(
+      selectAdvancedMode({ user_settings: { advanced_mode: true } }),
+    ).toBe(false);
+
+    setCurrentBrand({ id: "gaia-tutor" });
+    expect(
+      selectAdvancedMode({ user_settings: { advanced_mode: false } }),
+    ).toBe(true);
+
+    setCurrentBrand({ id: "chat-ai" });
+    expect(
+      selectAdvancedMode({ user_settings: { advanced_mode: true } }),
+    ).toBe(true);
+  });
 });

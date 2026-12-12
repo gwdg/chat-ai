@@ -119,19 +119,20 @@ describe("Meta chat action markers", () => {
     expect(invalid).toEqual([]);
   });
 
-  it("offers advanced mode when only Arcanas are available", () => {
-    // The GAIA student brand disables agents and MCP servers but keeps Arcanas
-    // on. The sidebar section therefore needs the switch, and it must not
-    // depend on either of the other two modules.
-    setCurrentBrand(getBrandProfile("gaia"));
-    try {
-      expect(
-        getMetaActionProposals(
-          '[[SET_SETTING:{"key":"advanced_mode","value":true}]]',
-        ),
-      ).toEqual([{ type: "setting", key: "advanced_mode", value: true }]);
-    } finally {
-      setCurrentBrand(null);
+  it("drops advanced mode for both GAIA roles", () => {
+    // GAIA fixes advanced mode by role (trainer on, student off), so the Meta
+    // chat cannot propose a change for either brand.
+    for (const brand of ["gaia", "gaia-tutor"]) {
+      setCurrentBrand(getBrandProfile(brand));
+      try {
+        expect(
+          getMetaActionProposals(
+            '[[SET_SETTING:{"key":"advanced_mode","value":true}]]',
+          ),
+        ).toEqual([]);
+      } finally {
+        setCurrentBrand(null);
+      }
     }
   });
 

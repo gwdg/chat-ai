@@ -56,7 +56,15 @@ beforeEach(async () => {
 
 describe("CourseSkillDetail", () => {
   it("collects the skill's learning page, quiz and material in one place", async () => {
-    render(<CourseSkillDetail course={course} skillKey="hello_world" />);
+    render(
+      <CourseSkillDetail
+        course={course}
+        skillKey="hello_world"
+        onOpenLernseite={vi.fn()}
+        onQuizSkill={vi.fn()}
+        onChatSkill={vi.fn()}
+      />,
+    );
 
     expect(screen.getByText("Hello world")).toBeInTheDocument();
     expect(

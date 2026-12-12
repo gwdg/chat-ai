@@ -44,6 +44,8 @@ import {
   isBrandExternalAllowed,
   isBrandLocked,
 } from "../../config/brandPolicy";
+import { useBrand } from "../../config/BrandProvider";
+import { courseRoleForBrand } from "../../config/courseRoles";
 import { isFeatureEnabled } from "../../config/deployment";
 import { useModal } from "../ModalContext";
 import { useSendWithEnter } from "../../hooks/useSendWithEnter";
@@ -82,6 +84,11 @@ export function AdvancedModePreference() {
   const dispatch = useDispatch();
   const { t } = useTranslation();
   const advancedMode = useSelector(selectAdvancedMode);
+  const { brand } = useBrand();
+
+  // GAIA decides this by role (trainer on, student off), so there is nothing to
+  // switch for its two brands. The role notice in Profile explains it.
+  if (courseRoleForBrand(brand?.id)) return null;
 
   return (
     <section className="flex flex-col gap-2">

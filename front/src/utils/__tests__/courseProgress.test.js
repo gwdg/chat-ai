@@ -118,6 +118,19 @@ describe("course progress", () => {
     ).toEqual(["b"]);
   });
 
+  it("offers a weaknesses plan, lowest practised skill first", () => {
+    const plan = buildLearningPlan({
+      course,
+      byKey: byKey([
+        { skill: "a", level: 5, attempts: 2, next_review: null },
+        { skill: "b", level: 2, attempts: 1, next_review: null },
+      ]),
+      intent: "weak",
+    });
+
+    expect(plan.map((entry) => entry.skill.key)).toEqual(["b", "a"]);
+  });
+
   it("warm-starts a chosen skill with its weak prerequisite", () => {
     const plan = buildLearningPlan({
       course,

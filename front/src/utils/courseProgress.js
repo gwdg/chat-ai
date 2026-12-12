@@ -137,6 +137,15 @@ export function buildLearningPlan({
     return plan.slice(0, limit);
   }
 
+  if (intent === "weak") {
+    for (const entry of [...strengthen]
+      .filter((row) => Number(row.row?.level || 0) < STRENGTHEN_LEVEL)
+      .sort((a, b) => levelOf(a.row) - levelOf(b.row))) {
+      add(plan, seen, entry);
+    }
+    return plan.slice(0, limit);
+  }
+
   // automatic: one new item, then practice, and one weak skill from a
   // different topic when the list stays short. It is deliberately small: a
   // session should be finishable.

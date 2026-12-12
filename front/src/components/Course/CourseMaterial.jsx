@@ -21,7 +21,7 @@ const messageOf = (error) =>
  * with its tags. The collections are read only when the tab is opened, so a
  * course page does not contact saia-rag before somebody asks for material.
  */
-export default function CourseMaterial({ course }) {
+export default function CourseMaterial({ course, onViewMaterial }) {
   const { t } = useTranslation();
   const { openFilePreview } = useFilePreview();
   const { notifyError } = useToast();
@@ -34,6 +34,7 @@ export default function CourseMaterial({ course }) {
     const key = `${group.ref.collection}\u0000${file.name}`;
     if (opening) return;
     setOpening(key);
+    onViewMaterial?.({ ...file, collection: group.ref.collection });
     try {
       const { openArcanaDocumentPreview } = await import(
         "../../utils/arcanaDocumentPreview"

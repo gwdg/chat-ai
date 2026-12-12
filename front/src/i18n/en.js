@@ -907,7 +907,7 @@ export default {
         "Click Chat with Persona in the sidebar to open the persona library.",
       step2: "Choose the Courses folder on the left.",
       step3:
-        "Click a course persona. The course page opens with the Learn and Review views.",
+        "Click a course persona. The course page opens in the view that fits the account role.",
       step4:
         "Open the Course material tab to see the files of the Arcanas linked to the course, with their tags. Open a collection to read or download a file.",
       step5:
@@ -923,7 +923,7 @@ export default {
     course_analytics: {
       title: "Read the course analytics",
       step1:
-        "In the teaching view open Review, then the Analytics tab. It shows participation, the score distribution, per-skill levels and question quality.",
+        "In the teaching view open the Analytics tab. It shows participation, the score distribution, per-skill levels and question quality.",
       step2:
         "Filter the questions by quality or competency, open one with its answers and explanation, and jump into practice for that skill.",
     },
@@ -2241,6 +2241,7 @@ export default {
     tab_analytics: "Analytics",
     tab_skills_review: "Skills (review)",
     tab_quiz_review: "Quiz (review)",
+    tab_lernseiten_review: "Learning pages (review)",
     stat_topics: "{{n}} topics",
     stat_skills: "{{n}} skills",
     stat_questions: "{{n}} questions",
@@ -2259,6 +2260,16 @@ export default {
         "Explain the skill “{{name}}” from this course to me.\n\n{{description}}",
       level_unavailable: "No level available",
     },
+    learning_review: {
+      title: "Learning pages",
+      description:
+        "Click a learning page to preview it; the columns show how often it was opened and by how many learners.",
+      stats_unavailable: "Usage statistics are not available right now.",
+      page: "Page",
+      material_usage: "Course material usage",
+      views_learners: "{{views}} views · {{learners}} learners",
+      preview_hint: "Select a learning page to preview it here.",
+    },
     skill_detail: {
       material_title: "Course material for this skill",
       all_material: "All course material",
@@ -2272,7 +2283,8 @@ export default {
       description:
         "Built from your levels and the prerequisite graph: new material after its prerequisites, due reviews first, and a skill you choose yourself.",
       intent_label: "What do you want to do?",
-      intent_auto: "Recommend",
+      intent_auto: "Recommendation",
+      intent_weak: "Work on weaknesses",
       intent_new: "Learn new",
       intent_strengthen: "Strengthen",
       intent_focus: "Choose a skill",
@@ -2293,6 +2305,13 @@ export default {
       all_topics: "All topics",
       legend: "{{nodes}} skills · {{edges}} prerequisites",
       hint: "Select a skill to see its prerequisites and the actions available for it.",
+      legend_strong: "Strong",
+      legend_progress: "In progress",
+      legend_weak: "Needs practice",
+      legend_not_started: "Not started",
+      show_all: "Show all skills",
+      unlocked: "{{n}} of {{total}} skills unlocked",
+      locked_hint: "{{n}} more unlock at 4/10 in their prerequisites.",
       clear: "Clear selection",
       empty: "This course has no skills to draw yet.",
     },
@@ -2416,8 +2435,31 @@ export default {
       no_questions: "No questions for this filter.",
       served_attempts: "{{served}} served · {{attempts}} answered",
       correct_answer: "correct",
+      answer_distribution: "Where learners click",
+      selected_share: "{{count}}× chosen ({{percent}} %)",
       close: "Close",
       practice_skill: "Practise competency",
+      material_usage_title: "Learning pages and material usage",
+      material_usage_description:
+        "How often learners opened a learning page or a course-material file. Only openings are counted, never the content.",
+      material_item: "Item",
+      material_kind: "Kind",
+      material_kind_lernseite: "Learning page",
+      material_kind_material: "Course material",
+      views: "Views",
+      learners: "Learners",
+      last_viewed: "Last viewed",
+      no_usage: "No usage recorded yet.",
+      correlation_title: "Learning path, material and outcomes",
+      correlation_description:
+        "Per skill in the traced path order: material usage, quiz results, and the correct rate of learners who viewed its material versus those who did not. The correlation is indicative, not causal.",
+      correlation_value: "Material ↔ correct rate: r = {{value}}",
+      correlation_not_enough: "Not enough data for a correlation yet",
+      path_position: "Path",
+      material_views_short: "Views / learners",
+      viewer_rate: "With material",
+      non_viewer_rate: "Without material",
+      lift: "Difference",
     },
     review: {
       description:
