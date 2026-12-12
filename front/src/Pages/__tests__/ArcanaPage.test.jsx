@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   searchParams: new URLSearchParams(),
+  params: { collection: "tester__papers" },
   key: "initial",
   collections: [
     {
@@ -26,10 +27,12 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("react-router", () => ({
   useNavigate: () => mocks.navigate,
-  // The route still resolves a link from before the form changed.
-  useParams: () => ({ collection: "tester__papers" }),
+  useParams: () => mocks.params,
   useSearchParams: () => [mocks.searchParams],
-  useLocation: () => ({ pathname: "/arcana/tester__papers", key: mocks.key }),
+  useLocation: () => ({
+    pathname: `/arcana/${mocks.params.collection}`,
+    key: mocks.key,
+  }),
 }));
 vi.mock("react-redux", () => ({
   useSelector: (selector) =>
@@ -54,6 +57,20 @@ vi.mock("../../utils/conversationUtils", () => ({
   getDefaultConversation: () => ({ id: "draft", settings: {}, messages: [] }),
 }));
 vi.mock("../../workspace/arcanas", () => ({
+  // The page segment is `owner__name`; a tab opened from an older link still
+  // carries `owner%2Fname`, so both spellings resolve.
+  findArcanaCollection: (collections, segment) => {
+    let decoded = segment;
+    try {
+      decoded = decodeURIComponent(segment);
+    } catch {
+      // Keep the raw segment.
+    }
+    const at = decoded.includes("/") ? -1 : decoded.indexOf("__");
+    const reference =
+      at < 0 ? decoded : `${decoded.slice(0, at)}/${decoded.slice(at + 2)}`;
+    return collections.find((item) => item.collection === reference);
+  },
   useArcanas: (enabled = true) => {
     mocks.arcanasEnabled.push(enabled);
     return {
@@ -108,6 +125,7 @@ const toggle = () => {
 beforeEach(() => {
   window.localStorage.clear();
   mocks.searchParams = new URLSearchParams();
+  mocks.params = { collection: "tester__papers" };
   mocks.key = String(Math.random());
   mocks.collections = [
     {
@@ -155,6 +173,15 @@ describe("ArcanaPage", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Back to chat" }));
     expect(mocks.navigate).toHaveBeenCalledWith("/chat");
+  });
+
+  it("resolves the collection from the older encoded-slash link", () => {
+    // Bookmarks from before the segment changed carry `tester%2Fpapers`; the
+    // app still has to open them where a web server lets the request through.
+    mocks.params = { collection: "tester%2Fpapers" };
+    render(<ArcanaPage />);
+
+    expect(screen.getByTestId("arcana-chat")).toHaveTextContent("Paper pile");
   });
 
   it("puts the chat in the middle and the editor beside it", () => {

@@ -3209,9 +3209,12 @@ case follows the same path.
 ### 4.37 A collection has its own page with a chat, edited from a right-hand panel
 
 `/arcana/:collection` (`Pages/ArcanaPage.tsx`, gated on `isArcanasEnabled()`) is the collection's
-surface; the sidebar row only links to it. The route param is the URL-encoded **storage** name
-(`owner__name` for a shared collection), because a plain name is ambiguous between two owners;
-`workspace/arcanas.ts#arcanaPagePath` builds the URL and `arcanaDisplayName` is the readable name.
+surface; the sidebar row only links to it. The route param is the **storage** name
+(`owner__name`, the reference's `/` written as the separator, not percent-encoded), because a plain
+name is ambiguous between two owners and a `%2F` segment is refused by a web server that keeps
+`AllowEncodedSlashes off` (Apache's default): such a reload answered a bare 404 before the app was
+reached. `workspace/arcanas.ts#arcanaPagePath` builds the URL, `findArcanaCollection` resolves the
+segment (it still reads the old encoded-slash spelling), and `arcanaDisplayName` is the readable name.
 
 **Layout follows the Meta chat, not a split screen.** The middle column is the ordinary chat shell:
 `ArcanaChatPanel` renders the page's **only** head panel — modelled on `MetaChatPage`'s banner, one

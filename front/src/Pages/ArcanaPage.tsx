@@ -22,7 +22,7 @@ import {
 import { selectUserSettings } from "../Redux/reducers/userSettingsReducer";
 import { getDefaultConversation } from "../utils/conversationUtils";
 import { parseArcanaShareRef } from "../utils/arcanaShareLink";
-import { useArcanas } from "../workspace/arcanas";
+import { useArcanas, findArcanaCollection } from "../workspace/arcanas";
 import type { RagFile } from "../workspace/providers/saiaRag";
 
 const EDITOR_OPEN_KEY = "chatai.arcana.editor-open";
@@ -80,13 +80,16 @@ export default function ArcanaPage() {
     } catch {
       // A malformed escape stays as-is and simply matches nothing.
     }
-    // Links from before the form changed carry the storage spelling
-    // (`alice__papers`); the reference the list holds is `alice/papers`.
+    // The link writes `owner__name`; older links carried `owner%2Fname`. Both
+    // normalise to the `owner/name` reference the list holds.
     return parseArcanaShareRef(decoded)?.collection ?? decoded;
   }, [encoded]);
 
-  const collection = collections.find(
-    (item) => item.collection === collectionKey,
+  // `owner%2Fname` is a link from before the segment changed; a server with
+  // `AllowEncodedSlashes off` (Apache's default) never delivers such a reload.
+  const collection = useMemo(
+    () => findArcanaCollection(collections, encoded),
+    [collections, encoded],
   );
 
   const initialTab = (() => {

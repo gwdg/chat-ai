@@ -85,6 +85,27 @@ vi.mock("../../../workspace/arcanas", () => ({
       query ? `?${query}` : ""
     }`;
   },
+  // Mirrors the real resolver: the page segment is `owner__name`, and a link
+  // from before the change still carries `owner%2Fname`.
+  findArcanaCollection: (collections, segment) => {
+    let decoded = segment;
+    try {
+      decoded = decodeURIComponent(segment);
+    } catch {
+      // Keep the raw segment.
+    }
+    const direct =
+      collections.find((item) => item.collection === decoded) ??
+      collections.find(
+        (item) =>
+          (item.shared ? `${item.owner}__${item.name}` : item.name) === decoded,
+      );
+    if (direct) return direct;
+    const at = decoded.indexOf("__");
+    if (at < 0) return undefined;
+    const reference = `${decoded.slice(0, at)}/${decoded.slice(at + 2)}`;
+    return collections.find((item) => item.collection === reference);
+  },
   retryArcanas: mocks.retry,
   useArcanas: (enabled = true) => {
     mocks.arcanasEnabled = enabled;

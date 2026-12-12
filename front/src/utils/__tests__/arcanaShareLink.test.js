@@ -4,6 +4,7 @@ import {
   ARCANA_LEGACY_LINK_PARAM,
   ARCANA_LINK_PARAM,
   arcanaPageHref,
+  arcanaPageSegment,
   arcanaRefId,
   arcanaShareFromSettings,
   arcanaShareRefsFromPersona,
@@ -181,8 +182,13 @@ describe("arcanaShareRefsFromPersona", () => {
 
 describe("arcanaPageHref", () => {
   it("links the readable reference on the in-app page", () => {
-    expect(arcanaPageHref("alice/papers")).toBe("/arcana/alice%2Fpapers");
-    expect(arcanaPageHref("alice__papers")).toBe("/arcana/alice%2Fpapers");
+    // `__`, not `%2F`: Apache's default `AllowEncodedSlashes off` answers a
+    // reload of an encoded slash with a bare 404, so the segment cannot carry
+    // one. The route still reads the old form.
+    expect(arcanaPageHref("alice/papers")).toBe("/arcana/alice__papers");
+    expect(arcanaPageHref("alice__papers")).toBe("/arcana/alice__papers");
+    expect(arcanaPageSegment("alice/my__notes")).toBe("alice__my__notes");
+    expect(arcanaPageSegment("papers")).toBe("");
   });
 
   it("refuses an unusable reference", () => {
