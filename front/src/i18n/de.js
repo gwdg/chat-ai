@@ -2487,6 +2487,11 @@ export default {
       attempts: "Versuche",
       correct_rate: "Richtig",
       average_level: "Ø Niveau",
+      skills: "Skills",
+      heatmap_title: "Themen-Heatmap",
+      heatmap_description:
+        "Ø-Niveau, Richtigquote und Materialnutzung je Thema; schwächste Themen zuerst.",
+      export_csv: "CSV exportieren",
       score_bands: "Niveauverteilung",
       band: "{{min}}–{{max}}",
       no_participants: "Noch keine Teilnahme.",

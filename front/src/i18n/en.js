@@ -2467,6 +2467,11 @@ export default {
       attempts: "Attempts",
       correct_rate: "Correct",
       average_level: "Average level",
+      skills: "Skills",
+      heatmap_title: "Topic heatmap",
+      heatmap_description:
+        "Average level, correct rate and material use per topic; the weakest topics come first.",
+      export_csv: "Export CSV",
       score_bands: "Level distribution",
       band: "{{min}}–{{max}}",
       no_participants: "No participation yet.",

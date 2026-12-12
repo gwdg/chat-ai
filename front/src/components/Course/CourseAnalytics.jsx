@@ -4,6 +4,7 @@ import { Award, RefreshCw, Search, Users } from "lucide-react";
 
 import { getCourseStatistics, setQuestionReview } from "../../apis/saiaGaia";
 import CourseContentGaps from "./CourseContentGaps";
+import { downloadText } from "../../utils/download";
 import CourseCoverage from "./CourseCoverage";
 import { QUIZ_TYPE_LABEL_KEY } from "./quizAnswer";
 
@@ -12,6 +13,20 @@ const QUALITY_ORDER = ["too_hard", "too_easy", "insufficient", "good"];
 const percent = (value) => `${Math.round(Number(value || 0) * 100)} %`;
 const number = (value) => Number(value || 0).toLocaleString();
 const level = (value) => Number(value || 0).toFixed(1);
+const wilson = (correct, attempts) => {
+  if (!attempts) return null;
+  const z = 1.96;
+  const p = correct / attempts;
+  const denominator = 1 + (z * z) / attempts;
+  const centre = p + (z * z) / (2 * attempts);
+  const margin =
+    z * Math.sqrt((p * (1 - p)) / attempts + (z * z) / (4 * attempts * attempts));
+  return [
+    Math.max(0, (centre - margin) / denominator),
+    Math.min(1, (centre + margin) / denominator),
+  ];
+};
+
 const dateText = (seconds) =>
   seconds ? new Date(Number(seconds) * 1000).toLocaleDateString() : "—";
 
@@ -246,6 +261,62 @@ export default function CourseAnalytics({
     }
   };
 
+  const topicRows = useMemo(() => {
+    const rows = skills;
+    return (course.groups || [])
+      .map((group) => {
+        const keys = new Set(group.skills.map((skill) => skill.key));
+        const items = rows.filter((row) => keys.has(row.skill));
+        if (!items.length) return null;
+        const attempts = items.reduce((sum, row) => sum + Number(row.attempts || 0), 0);
+        const correct = items.reduce((sum, row) => sum + Number(row.correct || 0), 0);
+        const levels = items
+          .filter((row) => Number(row.attempts || 0) > 0)
+          .map((row) => Number(row.average_level || 0));
+        const materialViews = items.reduce(
+          (sum, row) => sum + Number(row.material_views || 0),
+          0,
+        );
+        return {
+          key: group.topic.key,
+          name: group.topic.name,
+          skills: items.length,
+          attempts,
+          correct,
+          correctRate: attempts ? correct / attempts : 0,
+          averageLevel: levels.length
+            ? levels.reduce((sum, value) => sum + value, 0) / levels.length
+            : 0,
+          materialViews,
+        };
+      })
+      .filter(Boolean)
+      .sort((a, b) => a.averageLevel - b.averageLevel);
+  }, [course.groups, skills]);
+
+  const exportAnalyticsCsv = () => {
+    const header = "skill,topic,attempts,correct,correct_rate,average_level,material_views,material_learners";
+    const lines = skills.map((row) =>
+      [
+        row.name,
+        row.topicKey || "",
+        row.attempts,
+        row.correct,
+        row.correct_rate,
+        row.average_level,
+        row.material_views,
+        row.material_learners,
+      ]
+        .map((value) => `"${String(value ?? "").replace(/"/g, '""')}"`)
+        .join(","),
+    );
+    downloadText(
+      [header, ...lines].join("\n"),
+      "text/csv;charset=utf-8",
+      "course-analytics.csv",
+    );
+  };
+
   const stats = state.stats;
   const all = section === "all";
   const smallCohort = Number(stats?.participants || 0) < 5;
@@ -283,9 +354,18 @@ export default function CourseAnalytics({
     <div data-guide="course-analytics" className="flex flex-col gap-4">
       {all && (
         <>
-      <p className="text-xs leading-relaxed text-base-content/70">
-        {t("course.analytics.description")}
-      </p>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="text-xs leading-relaxed text-base-content/70">
+          {t("course.analytics.description")}
+        </p>
+        <button
+          type="button"
+          className="btn btn-ghost btn-xs"
+          onClick={exportAnalyticsCsv}
+        >
+          {t("course.analytics.export_csv")}
+        </button>
+      </div>
       {Number(stats?.participants || 0) < 5 && (
         <p className="rounded-lg border border-warning/40 bg-warning/5 px-3 py-2 text-xs leading-relaxed text-base-content/80">
           {t("course.analytics.small_cohort")}
@@ -420,6 +500,58 @@ export default function CourseAnalytics({
                     <td className="text-right">
                       {row.attempts ? level(row.average_level) : "—"}
                     </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section
+        data-guide="course-topic-heatmap"
+        className="rounded-xl border border-base-300 bg-base-100"
+      >
+        <header className="border-b border-base-300 px-3 py-2">
+          <h3 className="text-sm font-semibold text-base-content">
+            {t("course.analytics.heatmap_title")}
+          </h3>
+          <p className="text-[11px] text-base-content/60">
+            {t("course.analytics.heatmap_description")}
+          </p>
+        </header>
+        <div className="max-h-64 overflow-auto px-3">
+          <table className="table table-xs">
+            <thead className="sticky top-0 bg-base-200">
+              <tr>
+                <th>{t("course.analytics.skill")}</th>
+                <th className="text-right">{t("course.analytics.skills")}</th>
+                <th className="text-right">{t("course.analytics.average_level")}</th>
+                <th className="text-right">{t("course.analytics.correct_rate")}</th>
+                <th className="text-right">{t("course.analytics.material_views_short")}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {topicRows.map((row) => {
+                const tone =
+                  row.averageLevel >= 8
+                    ? "bg-success/10"
+                    : row.averageLevel >= 4
+                      ? "bg-warning/10"
+                      : row.attempts
+                        ? "bg-error/10"
+                        : "";
+                return (
+                  <tr key={row.key} className={tone}>
+                    <td className="text-xs">{row.name}</td>
+                    <td className="text-right">{row.skills}</td>
+                    <td className="text-right">
+                      {row.attempts ? `${row.averageLevel.toFixed(1)}/10` : "—"}
+                    </td>
+                    <td className="text-right">
+                      {row.attempts ? `${Math.round(row.correctRate * 100)} %` : "—"}
+                    </td>
+                    <td className="text-right">{row.materialViews}</td>
                   </tr>
                 );
               })}
@@ -601,7 +733,20 @@ export default function CourseAnalytics({
                   <td className="text-right">{number(row.served)}</td>
                   <td className="text-right">{number(row.attempts)}</td>
                   <td className="text-right">
-                    {row.attempts ? percent(row.correct_rate) : "—"}
+                    {row.attempts ? (
+                      <span
+                        title={(() => {
+                          const interval = wilson(row.correct, row.attempts);
+                          return interval
+                            ? `95 % CI ${Math.round(interval[0] * 100)}–${Math.round(interval[1] * 100)} %`
+                            : "";
+                        })()}
+                      >
+                        {percent(row.correct_rate)}
+                      </span>
+                    ) : (
+                      "—"
+                    )}
                   </td>
                   <td>
                     <span
