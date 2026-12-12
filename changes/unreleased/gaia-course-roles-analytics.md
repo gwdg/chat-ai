@@ -74,3 +74,13 @@ coverage and the quiz tool prompt); it remains authoring metadata in the data.
 
 The `saia-gaia` service lives in its own checkout: restart/redeploy it for the
 statistics tool to appear.
+
+## Role and responsibility
+
+- The course role now comes from the signed-in profile (`course_role` /
+  `courseRole`, accepting `trainer`, `teacher`, `tutor`, `student`, `learner`)
+  before the brand fallback, so a gateway can authenticate teaching staff
+  server-side. The brand preview still works for a local stack.
+- `courseRoleSwitch` (mapped to `VITE_COURSE_ROLE_SWITCH`) controls the
+  test-phase switch between the two views; set it to `false` once the role is
+  authoritative. GAIA's sample keeps it on.

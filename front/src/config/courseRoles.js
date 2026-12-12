@@ -4,7 +4,8 @@
 // views. Turn the switch off after the test phase: the role then follows the
 // account's brand again (a `gaia` user is a student, a `gaia-tutor` user a
 // trainer) and no student can open the trainer view.
-export const COURSE_ROLE_SWITCH_ENABLED = true;
+export const COURSE_ROLE_SWITCH_ENABLED =
+  import.meta.env?.VITE_COURSE_ROLE_SWITCH !== "false";
 
 const BRAND_ROLES = {
   gaia: "student",
@@ -13,6 +14,20 @@ const BRAND_ROLES = {
 
 /** `"student"`, `"trainer"`, or null for a brand that has no course role. */
 export const courseRoleForBrand = (brandId) => BRAND_ROLES[brandId] ?? null;
+
+/**
+ * A deployment may send an explicit `course_role` in the profile; it outranks
+ * the brand mapping. This is the hook for a gateway that authenticates the
+ * teaching role server-side instead of relying on the brand preview.
+ */
+export const courseRoleFromUser = (userData, brandId) => {
+  const raw = String(
+    userData?.course_role ?? userData?.courseRole ?? "",
+  ).toLowerCase();
+  if (["trainer", "teacher", "tutor"].includes(raw)) return "trainer";
+  if (["student", "learner"].includes(raw)) return "student";
+  return courseRoleForBrand(brandId);
+};
 
 export const COURSE_ROLE_BRANDS = Object.keys(BRAND_ROLES);
 

@@ -26,7 +26,7 @@ import { useBrand } from "../config/BrandProvider";
 import {
   brandForCourseRole,
   COURSE_ROLE_SWITCH_ENABLED,
-  courseRoleForBrand,
+  courseRoleFromUser,
 } from "../config/courseRoles";
 import { useImportConversation } from "../hooks/useImportConversation";
 import { useMaterialTracking } from "../hooks/useMaterialTracking";
@@ -121,7 +121,7 @@ export default function CoursePage() {
   // GAIA serves two course roles: `gaia` for students, `gaia-tutor` for teaching
   // staff. The role follows the brand; the switch exists for the test phase
   // (`config/courseRoles.js`), so both views can be checked from one account.
-  const brandRole = courseRoleForBrand(brandId);
+  const brandRole = courseRoleFromUser(userData, brandId);
   const [role, setRole] = useState(brandRole ?? "student");
   const canSwitchRole = COURSE_ROLE_SWITCH_ENABLED && Boolean(brandRole);
   // A brand without a course role has no teaching view; its course page stays

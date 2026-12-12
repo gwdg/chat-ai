@@ -107,7 +107,7 @@ import ArcanaList from "./ArcanaList";
 import CourseList from "./CourseList";
 import McpServerList from "./McpServerList";
 import { useBrand } from "../../config/BrandProvider";
-import { courseRoleForBrand } from "../../config/courseRoles";
+import { courseRoleFromUser } from "../../config/courseRoles";
 import { brandFeatureFlag } from "../../config/brandFeatures";
 import { isFeatureEnabled } from "../../config/deployment";
 import { isBrandExternalAllowed } from "../../config/brandPolicy";
@@ -153,7 +153,7 @@ export default function SidebarContent({
   const storedAdvancedMode = useSelector(
     (state) => state.user_settings.advanced_mode ?? false,
   );
-  const courseRole = courseRoleForBrand(brand?.id);
+  const courseRole = courseRoleFromUser(userData, brand?.id);
   const advancedMode =
     courseRole === "trainer"
       ? true

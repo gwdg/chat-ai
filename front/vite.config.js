@@ -286,6 +286,12 @@ try {
       const allowed = value === true || value === "true";
       process.env["VITE_ALLOW_DIRECT_AGENTS"] = allowed ? "true" : "false";
       console.log("Allow direct agents:", allowed);
+    } else if (key == "courseRoleSwitch") {
+      // Temporary test switch between the student and teaching views. Set it
+      // to false once the teaching role comes from the account's profile.
+      const enabled = value !== false && value !== "false";
+      process.env["VITE_COURSE_ROLE_SWITCH"] = enabled ? "true" : "false";
+      console.log("Course role switch:", enabled);
     } else if (key == "personaDirectory") {
       // Serve/copy a local persona library instead of fetching the GitHub one.
       // Relative paths are tried against the working directory (front/) and
@@ -538,6 +544,7 @@ export default defineConfig(({ mode }) => {
     worker: { format: "es", plugins: () => [nodeShimsPlugin(), codemodeWithoutIsolation()] },
     base: "/",
     server: {
+      allowedHosts: true,
       port: port,
       open: false,
       ...(Object.keys(proxy).length ? { proxy } : {}),
