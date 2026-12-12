@@ -464,6 +464,12 @@ Apache (enable the modules with `a2enmod headers proxy proxy_http rewrite`):
 </VirtualHost>
 ```
 
+Apache's default `AllowEncodedSlashes off` answers every URL that contains `%2F` with a bare
+`404 Not Found`, before the SPA rewrite runs. The app avoids such a segment (the Arcana page writes
+`owner__name` instead of `owner%2Fname`), but a bookmark or link from before that change needs
+`AllowEncodedSlashes NoDecode` in the `<VirtualHost>` to be reloadable. Nginx decodes the path for
+`try_files` and falls back to `index.html`, so it needs no setting.
+
 Proxying is optional: `backendPath` can also be an absolute URL such as `http://api.example.org:8081`. The `back` service enables CORS, so the browser can call it cross-origin.
 ### Model metadata and the model selector
 

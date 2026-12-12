@@ -115,7 +115,7 @@ describe("Arcana chat tools", () => {
       "- bob/notes: Meeting minutes and decisions",
     );
     expect(result.content[0].text).toContain(
-      "Link: /arcana/alice%2Fpapers",
+      "Link: /arcana/alice__papers",
     );
   });
 
@@ -145,7 +145,7 @@ describe("Arcana chat tools", () => {
     expect(result.content[0].text).toContain(
       "Description: Peer-reviewed papers on retrieval",
     );
-    expect(result.content[0].text).toContain("Link: /arcana/alice%2Fpapers");
+    expect(result.content[0].text).toContain("Link: /arcana/alice__papers");
   });
 
   it("answers details from the binding when the service cannot", async () => {
@@ -319,7 +319,7 @@ describe("Arcana chat tools", () => {
     expect(result.content[0].text).toContain("- a.md (2.0 KB, indexed, 3 chunks)");
     expect(result.content[0].text).toContain("- b.pdf (10 B, stored)");
     expect(result.content[0].text).toContain(
-      "Collection page: /arcana/alice%2Fpapers",
+      "Collection page: /arcana/alice__papers",
     );
   });
 
