@@ -85,6 +85,13 @@ const CONFIG_LOCATION = process.env.CONFIG_LOCATION || "../secrets/front.json";
 // GitHub library without leaving the deployment.
 const PERSONA_URL_PREFIX = "/persona-source/";
 const PERSONA_ASSET_DIR = "persona-source";
+
+// A deployment may also keep its courses in a directory of their own
+// (`courseDirectory` in front.json), e.g. the `gaia-teaching-courses`
+// repository. Courses are served/copied the same way, under their own prefix,
+// so `utils/courseCatalog.js` does not need the persona library for them.
+const COURSE_URL_PREFIX = "/course-source/";
+const COURSE_ASSET_DIR = "course-source";
 const PERSONA_IGNORED_DIRS = new Set([".git", ".github", "node_modules"]);
 const COURSE_ASSET_PATTERN = /^courses\/[^/]+\/.+\.json$/i;
 
@@ -108,6 +115,16 @@ const personaJsonPaths = (directory) =>
     .filter((rel) => /\.json$/i.test(rel) && !COURSE_ASSET_PATTERN.test(rel))
     .sort((a, b) => a.localeCompare(b));
 
+/**
+ * Course JSON files. A course repository keeps one definition per course at
+ * its root (`<course-id>.json`); the JSON files below `<course-id>/` are the
+ * course's datasets and are loaded by the course, not listed as courses.
+ */
+const courseJsonPaths = (directory) =>
+  walkPersonaFiles(directory)
+    .filter((rel) => /^[^/]+\.json$/i.test(rel))
+    .sort((a, b) => a.localeCompare(b));
+
 const PERSONA_CONTENT_TYPES = {
   ".css": "text/css; charset=utf-8",
   ".html": "text/html; charset=utf-8",
@@ -129,7 +146,12 @@ const personaContentType = (file) =>
   PERSONA_CONTENT_TYPES[path.extname(file).toLowerCase()] ||
   "application/octet-stream";
 
-const personaDirectoryPlugin = ({ directory, urlPrefix }) => {
+const assetDirectoryPlugin = ({
+  directory,
+  urlPrefix,
+  assetDir = PERSONA_ASSET_DIR,
+  name = "persona-directory",
+}) => {
   const prefix = urlPrefix.replace(/\/+$/, "");
   const serve = (req, res, next) => {
     if (!req.url) return next();
@@ -147,8 +169,8 @@ const personaDirectoryPlugin = ({ directory, urlPrefix }) => {
       return;
     }
     fs.stat(file, (error, stat) => {
-      // A missing local persona is a real 404; the SPA fallback would answer
-      // with index.html and the catalog would try to parse that as JSON.
+      // A missing local file is a real 404; the SPA fallback would answer with
+      // index.html and the catalog would try to parse that as JSON.
       if (error || !stat.isFile()) {
         res.statusCode = 404;
         res.end("Not found");
@@ -160,7 +182,7 @@ const personaDirectoryPlugin = ({ directory, urlPrefix }) => {
     });
   };
   return {
-    name: "persona-directory",
+    name,
     configureServer(server) {
       server.middlewares.use(serve);
     },
@@ -168,7 +190,7 @@ const personaDirectoryPlugin = ({ directory, urlPrefix }) => {
       for (const rel of walkPersonaFiles(directory)) {
         this.emitFile({
           type: "asset",
-          fileName: `${PERSONA_ASSET_DIR}/${rel}`,
+          fileName: `${assetDir}/${rel}`,
           source: fs.readFileSync(path.join(directory, rel)),
         });
       }
@@ -177,6 +199,7 @@ const personaDirectoryPlugin = ({ directory, urlPrefix }) => {
 };
 
 let personaDirectory = null;
+let courseDirectory = null;
 
 
 // Default port if config file is missing or invalid
@@ -323,6 +346,39 @@ try {
         } else {
           console.warn(
             `Persona directory not found: ${configured} (using the web catalog)`
+          );
+        }
+      }
+    } else if (key == "courseDirectory") {
+      // Serve/copy a course repository instead of reading course personas from
+      // the persona library. Same path resolution as `personaDirectory`, so
+      // `../gaia-teaching-courses` works natively and in a container.
+      const configured = String(value || "").trim();
+      if (configured) {
+        const candidates = path.isAbsolute(configured)
+          ? [configured]
+          : [
+              path.resolve(process.cwd(), configured),
+              path.resolve(path.dirname(CONFIG_LOCATION), configured),
+            ];
+        courseDirectory =
+          candidates.find((candidate) => {
+            try {
+              return fs.statSync(candidate).isDirectory();
+            } catch {
+              return false;
+            }
+          }) || null;
+        if (courseDirectory) {
+          const paths = courseJsonPaths(courseDirectory);
+          process.env["VITE_COURSE_BASE_PATH"] = COURSE_URL_PREFIX;
+          process.env["VITE_COURSE_PATHS"] = JSON.stringify(paths);
+          console.log(
+            `Courses: ${configured} (${paths.length} from ${courseDirectory})`
+          );
+        } else {
+          console.warn(
+            `Course directory not found: ${configured} (using persona courses)`
           );
         }
       }
@@ -513,9 +569,19 @@ export default defineConfig(({ mode }) => {
       codemodeWithoutIsolation(),
       ...(personaDirectory
         ? [
-            personaDirectoryPlugin({
+            assetDirectoryPlugin({
               directory: personaDirectory,
               urlPrefix: PERSONA_URL_PREFIX,
+            }),
+          ]
+        : []),
+      ...(courseDirectory
+        ? [
+            assetDirectoryPlugin({
+              directory: courseDirectory,
+              urlPrefix: COURSE_URL_PREFIX,
+              assetDir: COURSE_ASSET_DIR,
+              name: "course-directory",
             }),
           ]
         : []),

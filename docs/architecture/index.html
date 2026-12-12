@@ -6035,7 +6035,7 @@ x-saia-bridge-depth: 2
     <section class="feature-page" id="gaia"
              data-title="GAIA branded courses"
              data-category="Platform"
-             data-summary="Course personas, pages, quizzes, progress"
+             data-summary="Course definitions, pages, quizzes, progress"
              data-added="2026-12">
       <div class="eyebrow">
         <span>Platform</span>
@@ -6060,7 +6060,7 @@ x-saia-bridge-depth: 2
 
       <div class="flow-wrap">
         <div class="flow" role="img"
-             aria-label="GAIA path: the browser loads the GAIA deployment and brand, fetches persona and course JSON from the chat-ai-personas repository, renders the course page and course chat, and asks saia-gaia over MCP for the learner's skill levels, which the service stores in SQLite.">
+             aria-label="GAIA path: the browser loads the GAIA deployment and brand, fetches the course definition and its skills, quiz and page files from the gaia-teaching-courses directory, renders the course page and course chat, and asks saia-gaia over MCP for the learner's skill levels, which the service stores in SQLite.">
           <div class="node kind-edge">
             <div class="node-kicker">1 · Browser</div>
             <div class="node-title">GAIA</div>
@@ -6070,8 +6070,8 @@ x-saia-bridge-depth: 2
           <div class="flow-arrow" aria-hidden="true"><span>fetch</span></div>
           <div class="node kind-secret">
             <div class="node-kicker">2 · Content</div>
-            <div class="node-title">chat-ai-personas</div>
-            <div class="node-sub">Persona, skills, quiz, pages</div>
+            <div class="node-title">gaia-teaching-courses</div>
+            <div class="node-sub">Course definition, skills, quiz, pages</div>
             <span class="sees cannot">no user data</span>
           </div>
           <div class="flow-arrow" aria-hidden="true"><span>render</span></div>
@@ -6148,17 +6148,21 @@ x-saia-bridge-depth: 2
           feedback transcript nor a quiz attempt leaves the browser.
         </li>
         <li>
-          <b>A course is a persona with a <code>course</code> block.</b>
-          <code>chat-ai-personas/courses/&lt;id&gt;.json</code> stays a normal persona (title, model,
-          system prompt) and adds <code>course.id</code>, a <code>baseUrl</code>, and the names of the
-          skills and quiz JSON documents, the review overviews and the self-learning pages. The C course is
-          the worked example: a persona, a skills document, a quiz bank and a learning page. The course's
+          <b>A course is a persona with a <code>course</code> block, carried by a course repository.</b>
+          <code>courseDirectory</code> in <code>front.json</code> names that repository (for example
+          <code>../gaia-teaching-courses</code>); Vite serves it under <code>/course-source/</code> and
+          copies it into the bundle. <code>&lt;id&gt;.json</code> at its root stays a normal persona
+          (title, model, system prompt) and adds <code>course.id</code>, a <code>baseUrl</code>, and the
+          names of the skills and quiz JSON documents, the review overviews and the self-learning pages;
+          the <code>&lt;id&gt;/</code> folder next to it holds those datasets. Without a configured
+          directory the loader falls back to course personas in the persona catalogue. The C course is the
+          worked example: a persona, a skills document, a quiz bank and a learning page. The course's
           optional <code>arcana</code> block names the material collection.
         </li>
         <li>
-          <b>The course page is the normal app shell.</b> <code>/course/:courseId</code> loads the persona
-          and its JSON through <code>utils/courseCatalog.js</code>, resolves document URLs against the
-          persona's own URL, and renders <b>Learn</b> (learning path, skills browser, prerequisite tree,
+          <b>The course page is the normal app shell.</b> <code>/course/:courseId</code> loads the course
+          definition and its JSON through <code>utils/courseCatalog.js</code>, resolves document URLs
+          against the definition's own URL, and renders <b>Learn</b> (learning path, skills browser, prerequisite tree,
           practice quiz, learning pages, course material) and, for teaching staff, <b>Review</b> (the
           course's own lecturer pages, coverage and analytics). The larger HTML pages are fetched only when
           their tab opens. One <code>CourseProgressProvider</code> reads the learner profile once and feeds
@@ -6371,10 +6375,11 @@ x-saia-bridge-depth: 2
             the engine labels every bridge model <code>(External)</code>. The student restriction must go
             back to <code>false</code> before a real deployment; the notice still promises GWDG-operated
             models.</li>
-        <li>The course route is always registered. A deployment without course personas shows the page's
-            error and retry path rather than hiding the route.</li>
-        <li>The persona catalogue and every course document come from
-            <code>raw.githubusercontent.com</code> and are cached in the browser; a rate limit or offline
+        <li>The course route is always registered. A deployment without a course definition shows the
+            page's error and retry path rather than hiding the route.</li>
+        <li>A configured <code>courseDirectory</code> keeps every course document in the deployment
+            bundle; without one the course loader falls back to the persona catalogue, which comes from
+            <code>raw.githubusercontent.com</code> and is cached in the browser. A rate limit or offline
             visit leaves the course page and the subscribe dialog with their error paths.</li>
         <li>Course progress is per browser-facing identity and per course. It is not an assessment: GAIA
             states that it is never used for examinations or grading.</li>
@@ -6429,14 +6434,15 @@ x-saia-bridge-depth: 2
             <span class="mono">utils/coursePlanner.js</span> - the cross-course planning chat and its
             browser-local exams/next steps</li>
         <li><span class="mono">front/src/utils/courseCatalog.js</span> and
-            <span class="mono">front/src/utils/gaiaContent.js</span> - the persona and course formats</li>
+            <span class="mono">front/src/utils/gaiaContent.js</span> - the course source, definition
+            (persona) format and the skills/quiz parsers</li>
         <li><span class="mono">front/src/config/branding/gaia/features/course-material/</span> - fences,
             banner row, tools and feedback enrichment</li>
         <li><span class="mono">front/src/components/Sidebar/CourseList.tsx</span> and
             <span class="mono">front/src/utils/courseSubscriptions.js</span> - the sidebar bookmark list</li>
         <li><span class="mono">front/src/apis/saiaGaia.js</span> - the learning-progress client</li>
-        <li><span class="mono">chat-ai-personas/courses/c-programmierung.json</span> - the worked example of
-            a course persona</li>
+        <li><span class="mono">gaia-teaching-courses/c-programmierung.json</span> - the worked example of a
+            course definition, next to its <span class="mono">c-programmierung/</span> datasets</li>
       </ul>
 
       <div class="callout info">
