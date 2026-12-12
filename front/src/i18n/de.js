@@ -2305,6 +2305,14 @@ export default {
       page: "Keine Lernseite",
       questions: "Keine Frage",
     },
+    plan: {
+      goal: "Prüfungs-/Zieldatum",
+      weekly: "Sessions / Woche",
+      days_left: "Noch {{n}} Tage",
+      goal_passed: "Zieldatum vorbei",
+      continue: "Weiterlernen",
+      last_session: "Letzte Session: {{date}}",
+    },
     session: {
       title: "Adaptive Übung",
       description:

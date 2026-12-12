@@ -4,6 +4,7 @@ import { BookOpen, ListChecks, MessageSquare, Sparkles } from "lucide-react";
 
 import { questionsForSkill } from "../../utils/gaiaContent";
 import { buildLearningPlan } from "../../utils/courseProgress";
+import { useCoursePlan } from "../../hooks/useCoursePlan";
 import { useCourseProgress } from "./CourseProgressContext";
 
 const INTENTS = ["auto", "new", "strengthen", "weak", "focus"];
@@ -34,8 +35,10 @@ export default function CourseLearningPath({
 }) {
   const { t } = useTranslation();
   const { status, byKey, profile } = useCourseProgress();
+  const { plan: studyPlan, update: updateStudyPlan, markSession } =
+    useCoursePlan(course);
   const [intent, setIntent] = useState(focusSkill ? "focus" : "auto");
-  const [focus, setFocus] = useState(focusSkill);
+  const [focus, setFocus] = useState(focusSkill || studyPlan.focusSkill);
 
   useEffect(() => {
     if (!focusSkill) return;
@@ -53,6 +56,13 @@ export default function CourseLearningPath({
       }),
     [course, byKey, intent, focus],
   );
+
+  const daysToGoal = studyPlan.goalDate
+    ? Math.ceil(
+        (new Date(`${studyPlan.goalDate}T23:59:59`).getTime() - Date.now()) /
+          86400000,
+      )
+    : null;
 
   const learningPageFor = (skillKey) =>
     (course.lernseiten || []).find((entry) => entry.skill === skillKey) || null;
@@ -107,6 +117,71 @@ export default function CourseLearningPath({
         )}
       </div>
 
+      <section
+        data-guide="course-study-plan"
+        className="rounded-xl border border-base-300 bg-base-100 p-3"
+      >
+        <div className="flex flex-wrap items-end gap-3">
+          <label className="form-control">
+            <span className="mb-1 text-[10px] font-semibold uppercase tracking-wide text-base-content/50">
+              {t("course.plan.goal")}
+            </span>
+            <input
+              type="date"
+              className="input input-xs input-bordered"
+              value={studyPlan.goalDate}
+              onChange={(event) =>
+                updateStudyPlan({ goalDate: event.target.value })
+              }
+            />
+          </label>
+          <label className="form-control">
+            <span className="mb-1 text-[10px] font-semibold uppercase tracking-wide text-base-content/50">
+              {t("course.plan.weekly")}
+            </span>
+            <select
+              className="select select-xs"
+              value={studyPlan.weeklySessions}
+              onChange={(event) =>
+                updateStudyPlan({ weeklySessions: Number(event.target.value) })
+              }
+            >
+              {[1, 2, 3, 4, 5, 6, 7].map((value) => (
+                <option key={value} value={value}>
+                  {value}
+                </option>
+              ))}
+            </select>
+          </label>
+          {daysToGoal !== null && (
+            <span className="badge badge-ghost badge-sm">
+              {daysToGoal >= 0
+                ? t("course.plan.days_left", { n: daysToGoal })
+                : t("course.plan.goal_passed")}
+            </span>
+          )}
+          {(studyPlan.lastSessionAt || focus) && (
+            <button
+              type="button"
+              className="btn btn-accent btn-sm gap-1"
+              onClick={() => {
+                markSession();
+                onQuizSkill?.(studyPlan.focusSkill || focus || "");
+              }}
+            >
+              {t("course.plan.continue")}
+            </button>
+          )}
+        </div>
+        {studyPlan.lastSessionAt && (
+          <p className="mt-2 text-[11px] text-base-content/60">
+            {t("course.plan.last_session", {
+              date: new Date(studyPlan.lastSessionAt).toLocaleDateString(),
+            })}
+          </p>
+        )}
+      </section>
+
       <div
         className="join flex-wrap"
         role="group"
@@ -135,7 +210,11 @@ export default function CourseLearningPath({
           <select
             className="select select-sm select-bordered w-full"
             value={focus}
-            onChange={(event) => setFocus(event.target.value)}
+            onChange={(event) => {
+              const value = event.target.value;
+              setFocus(value);
+              updateStudyPlan({ focusSkill: value });
+            }}
           >
             <option value="">{t("course.path.choose_skill_empty")}</option>
             {(course.groups || []).map((group) => (

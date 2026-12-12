@@ -2286,6 +2286,14 @@ export default {
       page: "No learning page",
       questions: "No question",
     },
+    plan: {
+      goal: "Exam / goal date",
+      weekly: "Sessions / week",
+      days_left: "{{n}} days to go",
+      goal_passed: "Goal date passed",
+      continue: "Continue learning",
+      last_session: "Last session: {{date}}",
+    },
     session: {
       title: "Adaptive practice",
       description:

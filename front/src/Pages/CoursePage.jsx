@@ -246,7 +246,8 @@ export default function CoursePage() {
   };
 
   const startSession = (skill, candidates = []) => {
-    setSessionSkill(skill?.key || "");
+    const key = typeof skill === "string" ? skill : skill?.key || "";
+    setSessionSkill(key);
     setSessionCandidates(candidates);
     setLearnTab("session");
   };
