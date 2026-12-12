@@ -3808,6 +3808,8 @@ export default {
     image_failed: "Bild konnte nicht geladen werden",
     video_failed: "Video konnte nicht geladen werden",
     video_unsupported: "Ihr Browser unterstützt das Video-Element nicht.",
+    show_source: "Quelltext anzeigen",
+    show_preview: "Vorschau anzeigen",
     html_mode: "HTML-Darstellung",
     html_strict: "Streng",
     html_relaxed: "Gelockert",

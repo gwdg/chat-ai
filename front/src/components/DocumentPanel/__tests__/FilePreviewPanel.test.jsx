@@ -53,6 +53,58 @@ describe("FilePreviewPanel", () => {
     expect(document.querySelector("pre")).toBeNull();
   });
 
+  it("shows a rendered Markdown file's source and returns to the preview", () => {
+    renderPanel({
+      entry: { name: "notes.md", mime: "text/markdown" },
+      text: "# Notes\n\nSome **bold** text.",
+    });
+
+    expect(
+      screen.getByRole("heading", { level: 1, name: "Notes" }),
+    ).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Show source" }));
+
+    expect(
+      screen.queryByRole("heading", { level: 1, name: "Notes" }),
+    ).not.toBeInTheDocument();
+    const source = document.querySelector("pre");
+    expect(source).toBeTruthy();
+    expect(source.textContent).toContain("Some **bold** text.");
+
+    fireEvent.click(screen.getByRole("button", { name: "Show preview" }));
+    expect(
+      screen.getByRole("heading", { level: 1, name: "Notes" }),
+    ).toBeInTheDocument();
+  });
+
+  it("shows an HTML file's source instead of the sandboxed page", () => {
+    renderPanel({
+      entry: { name: "page.html", mime: "text/html" },
+      text: "<h1>Hello</h1><script>alert('x')</script>",
+    });
+
+    expect(document.querySelector("iframe")).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: "Show source" }));
+
+    expect(document.querySelector("iframe")).toBeNull();
+    expect(document.querySelector("pre").textContent).toContain(
+      "<h1>Hello</h1>",
+    );
+  });
+
+  it("offers no source toggle for plain text", () => {
+    renderPanel({
+      entry: { name: "notes.txt", mime: "text/plain" },
+      text: "plain text",
+    });
+
+    expect(
+      screen.queryByRole("button", { name: "Show source" }),
+    ).not.toBeInTheDocument();
+  });
+
   it("names the file's type in the header", () => {
     const { container, unmount } = renderPanel({
       entry: { name: "notes.md", mime: "text/markdown" },

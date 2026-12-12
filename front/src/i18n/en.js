@@ -3773,6 +3773,8 @@ export default {
     image_failed: "Failed to load image",
     video_failed: "Failed to load video",
     video_unsupported: "Your browser does not support the video tag.",
+    show_source: "Show source",
+    show_preview: "Show preview",
     html_mode: "HTML rendering",
     html_strict: "Strict",
     html_relaxed: "Relaxed",

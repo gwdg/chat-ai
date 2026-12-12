@@ -140,6 +140,8 @@ export default function SandboxedHtmlPreview({
   showModeToggle = true,
   heightClass = "h-full min-h-[70vh]",
   autoHeight = false,
+  /** Extra control rendered at the start of the mode row (e.g. “Show source”). */
+  toolbarStart = null,
 }) {
   const { t } = useTranslation();
   const loadExternal = useSelector(selectHtmlLoadExternal);
@@ -205,6 +207,7 @@ export default function SandboxedHtmlPreview({
             />
           </span>
         )}
+        {toolbarStart}
         {showModeToggle && (
           <>
             <span className="text-xs text-base-content/60">
