@@ -916,6 +916,7 @@ export default function AgentConversation({
     if (!agent?.serviceAgentId) return undefined;
     let cancelled = false;
     const load = async () => {
+      if (document.visibilityState === "hidden") return;
       try {
         const row = await getServiceAgent(agent.serviceAgentId);
         if (cancelled || !row?.id) return;
