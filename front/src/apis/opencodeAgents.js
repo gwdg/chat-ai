@@ -175,11 +175,18 @@ async function request(agent, path, init = {}) {
 }
 
 export async function getOpencodeInfo(agent) {
-  try {
-    return await request(agent, "/info");
-  } catch (error) {
-    if (!isAgentServerUnavailable(error)) throw error;
-    return request(agent, "/health");
+  for (let attempt = 0; ; attempt += 1) {
+    try {
+      try {
+        return await request(agent, "/info");
+      } catch (error) {
+        if (!isAgentServerUnavailable(error)) throw error;
+        return await request(agent, "/health");
+      }
+    } catch (error) {
+      if (!isAgentServerUnavailable(error) || attempt >= 2) throw error;
+      await new Promise((resolve) => setTimeout(resolve, 500 * (attempt + 1)));
+    }
   }
 }
 

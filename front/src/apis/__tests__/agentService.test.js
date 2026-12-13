@@ -56,6 +56,28 @@ describe("agentService", () => {
     });
   });
 
+  it("retries a transient registry 502 while creating", async () => {
+    let calls = 0;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => {
+        calls += 1;
+        if (calls === 1) {
+          return jsonResponse(
+            { detail: "All instances of service 'saia-agent' failed to respond" },
+            502,
+          );
+        }
+        return jsonResponse({ id: "agent-1", status: "running", api_version: "v2" });
+      }),
+    );
+
+    const created = await createServiceAgent({ name: "Research" });
+
+    expect(calls).toBe(2);
+    expect(created.serviceAgentId).toBe("agent-1");
+  });
+
   it("reports why the service could not start the agent", async () => {
     vi.stubGlobal(
       "fetch",

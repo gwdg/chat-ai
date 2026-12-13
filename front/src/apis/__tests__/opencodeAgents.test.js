@@ -257,6 +257,24 @@ describe("opencodeAgents direct access guard", () => {
 });
 
 describe("opencodeAgents unavailable server", () => {
+  it("retries a transient 502 before giving up", async () => {
+    let calls = 0;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => {
+        calls += 1;
+        return calls === 1
+          ? new Response("bad gateway", { status: 502 })
+          : jsonResponse({ version: "2" });
+      }),
+    );
+
+    await expect(
+      getOpencodeInfo({ id: "direct", serverUrl: "http://127.0.0.1:9000" }),
+    ).resolves.toEqual({ version: "2" });
+    expect(calls).toBe(2);
+  });
+
   const directAgent = { id: "direct", serverUrl: "http://127.0.0.1:9000" };
 
   it("reports an HTML answer as unavailable instead of a JSON syntax error", async () => {

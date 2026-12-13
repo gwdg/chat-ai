@@ -84,6 +84,9 @@ export function reportAgentConflict({
   );
 }
 
+const transient = (error) => [502, 503, 504].includes(error?.status);
+const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
 async function request(path, init = {}) {
   const controlPath = path.startsWith("/agents")
     ? `${AGENT_CONTROL_PATH}${path.slice("/agents".length)}`
@@ -139,14 +142,23 @@ export async function getServiceAgentAccess() {
 }
 
 export async function createServiceAgent({ name, projectId, workspaceRoot } = {}) {
-  let agent = await request("/agents", {
-    method: "POST",
-    body: JSON.stringify({
-      ...(name ? { name } : {}),
-      ...(projectId ? { project_id: projectId } : {}),
-      ...(workspaceRoot !== undefined ? { workspace_root: workspaceRoot } : {}),
-    }),
-  });
+  let agent;
+  for (let attempt = 0; ; attempt += 1) {
+    try {
+      agent = await request("/agents", {
+        method: "POST",
+        body: JSON.stringify({
+          ...(name ? { name } : {}),
+          ...(projectId ? { project_id: projectId } : {}),
+          ...(workspaceRoot !== undefined ? { workspace_root: workspaceRoot } : {}),
+        }),
+      });
+      break;
+    } catch (error) {
+      if (!transient(error) || attempt >= 2) throw error;
+      await wait(500 * (attempt + 1));
+    }
+  }
   // The Slurm job is asynchronous. Wait until OpenCode answers before the
   // dialog tries to create a session through the agent's OpenCode proxy.
   for (let attempt = 0; attempt < 45 && agent?.status !== "running"; attempt += 1) {
@@ -157,7 +169,12 @@ export async function createServiceAgent({ name, projectId, workspaceRoot } = {}
       );
     }
     await new Promise((resolve) => setTimeout(resolve, 2000));
-    agent = await getServiceAgent(agent.id);
+    try {
+      agent = await getServiceAgent(agent.id);
+    } catch (error) {
+      if (transient(error)) continue;
+      throw error;
+    }
   }
   if (agent?.status !== "running") {
     throw new Error(
