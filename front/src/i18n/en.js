@@ -2973,6 +2973,8 @@ export default {
       "{{count}} sessions could not be closed: {{message}}",
     session_name_placeholder: "Session name",
     tooltip: "Remote agents running on GWDG infrastructure.",
+    slurm_expires_in: "Slurm ends in {{time}}",
+    slurm_expired: "Slurm job expired",
     last_user_message: "Last user message",
     status_ready: "Connected and idle",
     status_working: "Working",

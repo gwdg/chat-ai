@@ -117,6 +117,15 @@ const toModelInfo = (model) => ({
 
 const formHistoryTime = (entry) => entry?.time?.created ?? 0;
 
+const slurmExpiryLabel = (expiresAt, now) => {
+  const minutes = Math.ceil((expiresAt - now) / 60000);
+  if (minutes <= 0) return "";
+  if (minutes < 60) return `${minutes}m`;
+  const hours = Math.floor(minutes / 60);
+  const rest = minutes % 60;
+  return rest ? `${hours}h ${rest}m` : `${hours}h`;
+};
+
 const messageParts = (message) =>
   Array.isArray(message.content)
     ? message.content
@@ -184,6 +193,7 @@ export default function AgentConversation({
   const [messages, setMessages] = useState([]);
   const [commands, setCommands] = useState([]);
   const [models, setModels] = useState([]);
+  const [clock, setClock] = useState(Date.now());
   const [opencodeAgents, setOpencodeAgents] = useState([]);
   const [selectedAgentId, setSelectedAgentId] = useState("");
   const [lastNonPlanAgentId, setLastNonPlanAgentId] = useState("");
@@ -900,6 +910,15 @@ export default function AgentConversation({
     }, 2500);
     return () => window.clearTimeout(timer);
   }, [agent?.id, agent?.sessionId, messages, summariesEnabled]);
+
+  const expiresAt = agent?.serviceExpiresAt
+    ? Date.parse(agent.serviceExpiresAt)
+    : 0;
+  useEffect(() => {
+    if (!expiresAt) return undefined;
+    const timer = window.setInterval(() => setClock(Date.now()), 60000);
+    return () => window.clearInterval(timer);
+  }, [expiresAt]);
 
   useEffect(() => {
     const currentAgent = agentRef.current;
@@ -2149,6 +2168,20 @@ export default function AgentConversation({
                 wrappedMcpFailed={wrappedMcpFailed}
               />
             )}
+            {expiresAt ? (
+              <span
+                className={`shrink-0 text-[10px] tabular-nums ${
+                  expiresAt <= clock ? "text-error" : "text-base-content/55"
+                }`}
+                title={new Date(expiresAt).toLocaleString()}
+              >
+                {expiresAt > clock
+                  ? t("agents.slurm_expires_in", {
+                      time: slurmExpiryLabel(expiresAt, clock),
+                    })
+                  : t("agents.slurm_expired")}
+              </span>
+            ) : null}
             <button
               type="button"
               data-guide="agent-tools-button"
