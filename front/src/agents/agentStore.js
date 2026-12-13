@@ -10,9 +10,14 @@ import { clearAgentShellHistory } from "./agentShellHistory";
 
 const STORAGE_KEY = "chatai.agents";
 
-// Patches that only track which OpenCode session the agent shows are not a
-// modification of the agent itself, so they must not move its timestamp.
-const SESSION_ONLY_FIELDS = new Set(["sessionId", "sessionSummaries"]);
+// Patches that mirror runtime/session state are not modifications of the
+// agent itself, so they must not move its timestamp.
+const SESSION_ONLY_FIELDS = new Set([
+  "sessionId",
+  "sessionSummaries",
+  "serviceStatus",
+  "serviceExpiresAt",
+]);
 
 const canStore = () => typeof localStorage !== "undefined";
 

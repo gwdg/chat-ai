@@ -35,6 +35,7 @@ import {
   saveAgentShellHistory,
 } from "../../agents/agentShellHistory";
 import { getAgent, updateAgent } from "../../agents/agentStore";
+import { getServiceAgent } from "../../apis/agentService";
 import {
   inspectAgentRecovery,
   restoreCachedSessions,
@@ -910,6 +911,35 @@ export default function AgentConversation({
     }, 2500);
     return () => window.clearTimeout(timer);
   }, [agent?.id, agent?.sessionId, messages, summariesEnabled]);
+
+  useEffect(() => {
+    if (!agent?.serviceAgentId) return undefined;
+    let cancelled = false;
+    const load = async () => {
+      try {
+        const row = await getServiceAgent(agent.serviceAgentId);
+        if (cancelled || !row?.id) return;
+        const current = getAgent(agent.id);
+        const serviceExpiresAt = row.slurm_expires_at || null;
+        if (
+          current?.serviceStatus === row.status &&
+          (current?.serviceExpiresAt ?? null) === serviceExpiresAt
+        ) {
+          return;
+        }
+        updateAgent(agent.id, {
+          serviceStatus: row.status,
+          serviceExpiresAt,
+        });
+      } catch {}
+    };
+    void load();
+    const timer = window.setInterval(load, 30000);
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+    };
+  }, [agent?.id, agent?.serviceAgentId]);
 
   const expiresAt = agent?.serviceExpiresAt
     ? Date.parse(agent.serviceExpiresAt)

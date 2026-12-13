@@ -74,6 +74,12 @@ describe("agentStore timestamps", () => {
 
     store.updateAgent("a1", { sessionSummaries: { "s-1": "Summary" } });
     expect(store.getAgent("a1").updatedAt).toBe(Date.UTC(2026, 2, 2));
+
+    store.updateAgent("a1", {
+      serviceStatus: "running",
+      serviceExpiresAt: "2026-03-03T00:00:00Z",
+    });
+    expect(store.getAgent("a1").updatedAt).toBe(Date.UTC(2026, 2, 2));
   });
 
   it("pins and unpins an agent", async () => {
