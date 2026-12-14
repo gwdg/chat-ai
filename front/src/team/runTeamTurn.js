@@ -1,5 +1,9 @@
 import { chatCompletions } from "../apis/chatCompletions";
-import { buildParticipantPayload, isPassAnswer } from "./prompt";
+import {
+  buildParticipantPayload,
+  isPassAnswer,
+  stripSpeakerPrefix,
+} from "./prompt";
 import { readWorkspaceText } from "./workspaceAccess";
 
 const MAX_TOOL_ROUNDS = 4;
@@ -82,7 +86,7 @@ export async function runParticipantTurn({
       if (typeof delta?.content === "string" && delta.content) {
         roundText += delta.content;
         accumulated += delta.content;
-        onText?.(accumulated);
+        onText?.(stripSpeakerPrefix(accumulated, participant.name));
       }
       for (const call of delta?.tool_calls ?? []) {
         const index = call.index ?? 0;
@@ -101,7 +105,13 @@ export async function runParticipantTurn({
       }
     }
 
-    if (cancelled || isCancelled()) return { text: accumulated, passed: false, cancelled: true };
+    if (cancelled || isCancelled()) {
+      return {
+        text: stripSpeakerPrefix(accumulated, participant.name),
+        passed: false,
+        cancelled: true,
+      };
+    }
 
     const calls = toolCalls.filter(Boolean);
     if (!calls.length) break;
@@ -134,7 +144,7 @@ export async function runParticipantTurn({
   }
 
   return {
-    text: accumulated,
+    text: stripSpeakerPrefix(accumulated, participant.name),
     passed: isPassAnswer(accumulated),
     cancelled: isCancelled(),
   };

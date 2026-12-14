@@ -53,6 +53,13 @@ user and answer one after another.
 - **No role files in the workspace.** A member's prompt lives in its row; the add dialog no longer
   offers workspace files, and Dexie v22 adopts the text of pre-v22 files, clears the path and removes
   the role file the app owned. Removing a member deletes only its row, and a member is unique by name.
+- **No doubled names, no stale round.** A member that mirrors the `[Name]` history label has it
+  stripped before streaming and again when an older message is rendered, so a reply never reads
+  "Ada Lovelace: [Ada Lovelace] …". Switching chats resets the shared round state instead of leaving
+  the previous chat's speaker in the panel.
+- **A clearer close on phones.** In the compact right panel the close control moved to the left of the
+  tab strip and uses the left sheet's blue arrow (`sidebar.close_sidebar`), so "What's new", Files and
+  Team start right after it.
 - **No identity drift.** The assistant's roster is explicitly third person ("other participants, not
   you … never adopt their name or voice"), the entry quotes the role line rather than the prompt's
   "You are <name>, …" opening, and past team answers are tagged `[Name]` in both the plain and agent

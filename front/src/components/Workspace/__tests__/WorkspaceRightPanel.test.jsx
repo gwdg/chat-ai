@@ -456,7 +456,7 @@ describe("WorkspaceRightPanel on a compact screen", () => {
     expect(screen.queryByRole("tablist")).toBeNull();
   });
 
-  it("opens full width with a back control when the top bar asks for it", async () => {
+  it("opens full width with the close arrow before the tabs", async () => {
     renderPanel();
 
     act(() => {
@@ -465,7 +465,7 @@ describe("WorkspaceRightPanel on a compact screen", () => {
 
     expect(await screen.findByRole("tablist")).toBeInTheDocument();
     expect(
-      screen.getByRole("button", { name: "Back" }),
+      screen.getByRole("button", { name: "Close Sidebar" }),
     ).toBeInTheDocument();
     // The full-width layer is not resizable.
     expect(
