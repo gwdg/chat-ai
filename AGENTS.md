@@ -1798,8 +1798,9 @@ Visualizer, Writer; Tutor teaches.
 (research, data, teaching, writing), each with a plain first name, a one-line role and a complete
 AGENTS.md in both languages under the same names — Timo reviews research proposals, Lena checks the
 data, Aylin analyses it, Marco charts it, Clara teaches, Emre designs exercises, Yusuf edits, Mira
-builds an artifact. The picker below the bundles (`TeamPersonalitiesModal`, `data-guide`
-`team-personalities`) groups them by need and marks a name the team already has;
+builds an artifact. The list below the bundles (`TeamPersonalitiesModal`, `data-guide`
+`team-personalities`) groups them by need, adds the clicked person at once — the same one-click
+semantics as a bundle, which adds its whole preset — and marks a name the team already has;
 `addPersonalityTeam` writes the chosen ones to `agents/<first name>/AGENTS.md`, skips existing names
 and never aborts the batch on one refused role. The row and the runner are the ordinary ones.
 

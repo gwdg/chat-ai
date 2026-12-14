@@ -22,7 +22,7 @@ describe("TeamPersonalitiesModal", () => {
     notifySuccess.mockClear();
   });
 
-  it("marks the people already in the team and adds the picked ones", async () => {
+  it("marks the people already in the team", () => {
     render(
       <TeamPersonalitiesModal
         isOpen
@@ -32,11 +32,22 @@ describe("TeamPersonalitiesModal", () => {
       />,
     );
 
-    expect(screen.getByText("Timo")).toBeInTheDocument();
     expect(screen.getAllByText("In team")).toHaveLength(1);
+    expect(screen.getByRole("button", { name: /Timo/ })).toBeDisabled();
+    expect(screen.getByRole("button", { name: /Aylin/ })).toBeEnabled();
+  });
 
-    fireEvent.click(screen.getByRole("checkbox", { name: /Aylin/ }));
-    fireEvent.click(screen.getByRole("button", { name: /Add selected \(1\)/ }));
+  it("adds one person per click, like a bundle adds its preset", async () => {
+    render(
+      <TeamPersonalitiesModal
+        isOpen
+        onClose={() => {}}
+        workspaceId="w1"
+        taken={["Timo"]}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: /Aylin/ }));
 
     await waitFor(() =>
       expect(addPersonalityTeam).toHaveBeenCalledWith("w1", [
@@ -44,5 +55,8 @@ describe("TeamPersonalitiesModal", () => {
       ]),
     );
     expect(notifySuccess).toHaveBeenCalled();
+    // The dialog stays open and marks the new teammate.
+    expect(await screen.findByText("Aylin")).toBeInTheDocument();
+    expect(screen.getAllByText("In team")).toHaveLength(2);
   });
 });

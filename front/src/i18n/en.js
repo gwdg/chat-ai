@@ -538,7 +538,7 @@ export default {
       step5:
         "Undo last round removes the whole trailing round in one step, so a round you did not want is gone without deleting members.",
       step6:
-        "Below the bundles, add named teammates: real people with a personality for a need — Timo reviews research proposals, Aylin analyses data, Clara teaches. Each becomes its own agents/<first name>/AGENTS.md and can be edited like any member.",
+        "Below the bundles, add named teammates: real people with a personality for a need — Timo reviews research proposals, Aylin analyses data, Clara teaches. Clicking a name adds that one at once, like a bundle adds its preset; each becomes its own agents/<first name>/AGENTS.md and can be edited like any member.",
       step7:
         "With Answers after each message on, the team already runs after every turn; Run now starts a round on the conversation as it stands — no new message, even when a teammate spoke last — and Stop ends it. A team message with an HTML or diagram block also offers Save to workspace, which writes it under design/.",
     },
@@ -3724,10 +3724,9 @@ export default {
       "Colleagues with a real name and a personality, by need",
     personalities_title: "Named teammates",
     personalities_intro:
-      "Colleagues with a name and a craft. Pick the ones you want; each becomes an agents/<first name>/AGENTS.md file.",
-    personalities_add: "Add selected ({{count}})",
+      "Colleagues with a name and a craft. Click one to add them; each becomes an agents/<first name>/AGENTS.md file.",
     personalities_in_team: "In team",
-    personalities_added: "{{count}} teammates added.",
+    personality_added: "{{name}} added.",
     need_research: "Research",
     need_data: "Data",
     need_teaching: "Teaching",

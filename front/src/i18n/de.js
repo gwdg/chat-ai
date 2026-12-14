@@ -550,7 +550,7 @@ export default {
       step5:
         "„Letzte Runde zurücknehmen“ entfernt die ganze letzte Runde in einem Schritt, ohne Mitglieder zu löschen.",
       step6:
-        "Unter den Paketen fügen Sie benannte Mitglieder hinzu: echte Personen mit einer Persönlichkeit für einen Bedarf — Timo begutachtet Forschungsanträge, Aylin analysiert Daten, Clara lehrt. Jede Person wird eine eigene agents/<Vorname>/AGENTS.md-Datei und lässt sich wie jedes Mitglied bearbeiten.",
+        "Unter den Paketen fügen Sie benannte Mitglieder hinzu: echte Personen mit einer Persönlichkeit für einen Bedarf — Timo begutachtet Forschungsanträge, Aylin analysiert Daten, Clara lehrt. Ein Klick auf einen Namen fügt genau diese Person hinzu, so wie ein Paket seine Auswahl hinzufügt; jede wird eine eigene agents/<Vorname>/AGENTS.md-Datei und lässt sich wie jedes Mitglied bearbeiten.",
       step7:
         "Mit „Antwortet nach jeder Nachricht“ läuft das Team schon nach jedem Beitrag; „Jetzt starten“ beginnt eine Runde zum aktuellen Gesprächsstand — ohne neue Nachricht, auch wenn zuletzt ein Mitglied geantwortet hat — und „Stopp“ beendet sie. Eine Team-Nachricht mit HTML- oder Diagrammblock bietet zusätzlich „Im Arbeitsbereich speichern“ und legt sie unter design/ ab.",
     },
@@ -3755,10 +3755,9 @@ export default {
       "Kolleginnen und Kollegen mit echtem Namen und Persönlichkeit, nach Bedarf",
     personalities_title: "Benannte Mitglieder",
     personalities_intro:
-      "Kolleginnen und Kollegen mit Namen und Handwerk. Wählen Sie die, die Sie wollen; jede Person wird eine agents/<Vorname>/AGENTS.md-Datei.",
-    personalities_add: "Auswahl hinzufügen ({{count}})",
+      "Kolleginnen und Kollegen mit Namen und Handwerk. Klicken Sie auf eine Person, um sie hinzuzufügen; jede wird eine agents/<Vorname>/AGENTS.md-Datei.",
     personalities_in_team: "Im Team",
-    personalities_added: "{{count}} Mitglieder hinzugefügt.",
+    personality_added: "{{name}} hinzugefügt.",
     need_research: "Forschung",
     need_data: "Daten",
     need_teaching: "Lehre",
