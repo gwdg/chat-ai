@@ -14,6 +14,9 @@ one visibility preset, three independent edit switches and an Advanced interface
   temperature/top-p and the "Set title only on first prompt" switch. An edit switch makes its area
   read-only without deleting anything; the interface list can hide a surface the deployment and brand
   still offer.
+- Beginner also disables the automatic server synchronization: the in-memory timer is a no-op even
+  when the stored automatic switch is on, and the sidebar sync shortcut is hidden. Manual synchronization
+  remains available from Intermediate's Data tab.
 - Beginner always uses the standard memory group: the chat settings hide the group chooser, the
   profile shows only the standard row, and both send paths force the effective group to `"default"`.
 - Follow-up suggestions and message timestamps start **on** at Beginner and **off** from Intermediate;

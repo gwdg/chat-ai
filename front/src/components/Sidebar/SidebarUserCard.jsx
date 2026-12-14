@@ -65,16 +65,18 @@ export default function SidebarUserCard({ localState, userData, modelsData }) {
       >
         <LevelIcon size={16} aria-hidden="true" />
       </button>
-      <SyncStatusButton
-        onOpenSettings={() =>
-          openModal("userSettings", {
-            localState,
-            userData,
-            modelsData,
-            initialTab: "data/sync",
-          })
-        }
-      />
+      {experience.level !== "beginner" && (
+        <SyncStatusButton
+          onOpenSettings={() =>
+            openModal("userSettings", {
+              localState,
+              userData,
+              modelsData,
+              initialTab: "data/sync",
+            })
+          }
+        />
+      )}
     </div>
   );
 }

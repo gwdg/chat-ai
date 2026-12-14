@@ -2773,13 +2773,15 @@ visible tab runs a due pass through `runSyncIfDue()` instead of waiting for the 
 run that started while visible finishes even if the tab becomes hidden mid-pass.
 `hooks/useSyncEngine.ts`
 is mounted by `ChatPage`; it reads `user_settings.sync` with `useSelector` and
-feeds it to `setSyncPreferences`, then starts the timer. **`sync/service.ts` and the settings namespace
-must not import `Redux/store/store` statically**: `SyncSettings` is reachable from the modal context,
-so a static store import constructs `redux-state-sync` (and its `BroadcastChannel`) in any test that
-renders a sidebar or a modal, and jsdom does not provide one. The settings namespace imports the store
-lazily inside `read`/`apply`; keep it that way. The section itself is
-`modals/UserSettings/SyncSettings.jsx` (Data tab → Server synchronization,
-`data-guide="sync-settings"` / `"sync-enable"`) and
+feeds it to `setSyncPreferences`, then starts the timer. The level can remove the automatic pass:
+`experienceDefaults(level).autoSync` is false at Beginner, so the timer is a no-op there even when the
+stored `sync.auto` is on, and `SidebarUserCard` hides the sync shortcut at that level.
+**`sync/service.ts` and the settings namespace must not import `Redux/store/store` statically**:
+`SyncSettings` is reachable from the modal context, so a static store import constructs
+`redux-state-sync` (and its `BroadcastChannel`) in any test that renders a sidebar or a modal, and
+jsdom does not provide one. The settings namespace imports the store lazily inside `read`/`apply`;
+keep it that way. The section itself is `modals/UserSettings/SyncSettings.jsx` (Data tab → Server
+synchronization, `data-guide="sync-settings"` / `"sync-enable"`) and
 covers create, unlock, lock, sync now, auto, change passphrase, rotate and cleanup.
 
 **A passkey can hold the vault key on one device.** `sync/passkey.ts` uses WebAuthn's PRF extension:
@@ -3481,7 +3483,8 @@ translated label as its id.
 - `level` — `"beginner"` (default), `"intermediate"` or `"advanced"`: how much of the product is
   visible. Beginner shows chats and topics only — no Workspaces, Arcanas, MCP Servers or Agents
   sections, no tools button, no chat file rail, no rendering block, no encryption or Data tab, no
-  temperature/top-p. The model selector and the default model are available at **every** level.
+  temperature/top-p, and no automatic server synchronization. The model selector and the default
+  model are available at **every** level.
   Follow-up suggestions and message timestamps default **on** at Beginner (the stored value is `null`
   until the user touches the switch; an explicit boolean wins). Intermediate adds workspaces (create
   and browse), rendering, encryption, the Data tab, tools and the chat file rail; the Arcanas and MCP

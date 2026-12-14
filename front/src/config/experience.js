@@ -124,6 +124,7 @@ export function experienceDefaults(level) {
     followUpSuggestions: normalized === "beginner",
     messageTimestamps: normalized === "beginner",
     memoryGroup: normalized === "beginner" ? "default" : null,
+    autoSync: normalized !== "beginner",
     samplingControls: normalized === "advanced",
     titleOnce: normalized === "advanced",
   };
