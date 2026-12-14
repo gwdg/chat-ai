@@ -537,12 +537,17 @@ export default {
       start_chat:
         "Starten Sie in der Seitenleiste einen neuen Chat (oder öffnen Sie einen vorhandenen) und arbeiten Sie dort.",
     },
+    prompt_trace: {
+      title: "Sehen, was der Prompt anhängt",
+      step1:
+        "Dieser Dokument-Knopf öffnet eine nur lesbare Liste der Blöcke, die dieser Chat im letzten Aufruf an seinen System-Prompt angehängt hat — Chat-Anweisungen, Arbeitsbereich, KI-Team, Arcana, verbundene Agenten, Datum —, jeweils mit der Funktion, die sie beigesteuert hat.",
+    },
     workspace_team: {
       title: "Ein KI-Team in einem Arbeitsbereich",
       step1:
         "Öffnen Sie im rechten Bereich des Arbeitsbereichs den Tab Team. Der Bereich gehört zum Arbeitsbereich, daher sieht ihn jeder angehängte Chat.",
       step2:
-        "Wählen Sie ein Paket — Wissenschaft (acht Rollen), Lehre (Tutor plus vier) oder Daten — oder fügen Sie ein eigenes Mitglied hinzu. Ein Mitglied ist eine AGENTS.md-Datei im Arbeitsbereich oder ein reiner Prompt. Die Auswahl bleibt nach dem ersten Paket sichtbar; ein zweites ergänzt nur die Rollen, die noch fehlen.",
+        "Öffnen Sie unter den Mitgliedern den Katalog: zwischen benannten Charakteren und reinen Rollen wechseln, nach Typ filtern — Wissenschaft, Lehre, Daten, Text, Beratung, Charaktere —, nach Namen suchen und Mitglieder auswählen. Die Voreinstellungen Wissenschaft, Lehre und Daten wählen ein ganzes Team; die Charaktere bringen ihre eigene Art mit (Meister Yoda lehrt, Gerald grantelt).",
       step3:
         "„Antworten pro Runde“ begrenzt, wie viele Mitglieder auf eine Nachricht antworten (eins bis sechs); der Vorsitz erhält dieselbe Zahl. Nennen Sie @ und den Namen eines Mitglieds in Ihrem Prompt (zum Beispiel @Analyst), damit es zuerst spricht.",
       step4:
@@ -550,8 +555,6 @@ export default {
       step5:
         "„Letzte Runde zurücknehmen“ entfernt die ganze letzte Runde in einem Schritt, ohne Mitglieder zu löschen.",
       step6:
-        "Unter den Paketen fügen Sie benannte Mitglieder hinzu: echte Personen mit einer Persönlichkeit für einen Bedarf — Timo begutachtet Forschungsanträge, Aylin analysiert Daten, Clara lehrt. Ein Klick auf einen Namen fügt genau diese Person hinzu, so wie ein Paket seine Auswahl hinzufügt; jede wird eine eigene agents/<Vorname>/AGENTS.md-Datei und lässt sich wie jedes Mitglied bearbeiten.",
-      step7:
         "Mit „Antwortet nach jeder Nachricht“ läuft das Team schon nach jedem Beitrag; „Jetzt starten“ beginnt eine Runde zum aktuellen Gesprächsstand — ohne neue Nachricht, auch wenn zuletzt ein Mitglied geantwortet hat — und „Stopp“ beendet sie. Eine Team-Nachricht mit HTML- oder Diagrammblock bietet zusätzlich „Im Arbeitsbereich speichern“ und legt sie unter design/ ab.",
     },
     workspace_overview: {
@@ -3725,6 +3728,29 @@ export default {
     commands: "Befehle",
     compact_command: "Unterhaltung komprimieren",
   },
+  prompt_trace: {
+    button: "Angehängten Prompt anzeigen",
+    title: "Angehängter System-Prompt",
+    intro:
+      "Nur lesbar: die Blöcke, die der letzte Aufruf dieses Chats an den System-Prompt angehängt hat, jeweils mit der Funktion, die sie beigesteuert hat.",
+    readonly: "nur lesbar",
+    empty:
+      "In diesem Chat wurde noch nichts gesendet, es gibt also keinen zusammengesetzten Prompt.",
+    other:
+      "Der letzte Aufruf gehörte zu einem anderen Chat. Senden Sie hier eine Nachricht, um den Prompt dieses Chats zu sehen.",
+    base: "Chat-Anweisungen",
+    agent: "Agent und Werkzeuge",
+    arcana: "Arcana-Werkzeuge",
+    workspace: "Arbeitsbereich",
+    team: "KI-Team im Raum",
+    connected_agents: "Verbundene Agenten",
+    mounts: "Eingebundene Ordner",
+    write_access: "Schreibzugriff",
+    date: "Datum",
+    memory: "Erinnerungen",
+    voice: "Sprachmodus",
+  },
+
   team: {
     tab: "Team",
     title: "KI-Team",
@@ -3749,22 +3775,28 @@ export default {
     bundle_science: "Wissenschaft",
     bundle_teaching: "Lehre",
     bundle_data: "Daten",
-    add_bundle: "{{name}}-Team hinzufügen ({{count}})",
-    personalities: "Benannte Mitglieder hinzufügen",
-    personalities_hint:
-      "Kolleginnen und Kollegen mit echtem Namen und Persönlichkeit, nach Bedarf",
-    personalities_title: "Benannte Mitglieder",
-    personalities_intro:
-      "Kolleginnen und Kollegen mit Namen und Handwerk. Klicken Sie auf eine Person, um sie hinzuzufügen; jede wird eine agents/<Vorname>/AGENTS.md-Datei.",
-    personalities_in_team: "Im Team",
-    personality_added: "{{name}} hinzugefügt.",
-    need_research: "Forschung",
-    need_data: "Daten",
-    need_teaching: "Lehre",
-    need_writing: "Text",
-    bundle_added: "{{count}} Mitglieder hinzugefügt.",
-    bundle_partial: "{{added}} hinzugefügt; {{skipped}} waren schon im Team.",
-    bundle_none: "Alle Mitglieder dieses Pakets sind schon im Team.",
+    catalogue: "Mitglieder hinzufügen",
+    catalogue_hint:
+      "Katalog nach Typ durchsuchen und Mitglieder hinzufügen",
+    catalogue_title: "Mitglieder hinzufügen",
+    catalogue_intro:
+      "Nach Typ filtern, suchen und die Mitglieder auswählen. Die Voreinstellungen wählen ein ganzes Team; jede Person wird eine eigene agents/<Name>/AGENTS.md-Datei.",
+    catalogue_search: "Nach Name, Rolle oder Stichwort suchen",
+    catalogue_kind_all: "Alle",
+    catalogue_kind_named: "Benannt",
+    catalogue_kind_role: "Rollen",
+    catalogue_all: "Alle",
+    catalogue_in_team: "Im Team",
+    catalogue_add: "Auswahl hinzufügen ({{count}})",
+    catalogue_added: "{{count}} Mitglieder hinzugefügt.",
+    catalogue_empty: "Kein Eintrag passt zu diesem Filter.",
+    catalogue_preset: "{{name}} ({{count}})",
+    type_science: "Wissenschaft",
+    type_teaching: "Lehre",
+    type_data: "Daten",
+    type_writing: "Text",
+    type_advisory: "Beratung",
+    type_characters: "Charaktere",
     undo: "Letzte Runde zurücknehmen",
     model_label: "Modell",
     model_same_as_chat: "Wie im Chat",

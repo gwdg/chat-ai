@@ -107,6 +107,28 @@ function teamLine(team) {
 }
 
 /**
+ * The assistant's view of the room: the team that may answer after it. Without this
+ * the chat model does not know the workspace has teammates, and it either speaks for
+ * them or reacts to their answers as if a new person had joined.
+ */
+function rosterEntry(member) {
+  const summary = participantSummary(member)
+    .replace(/^You are [^,]+,?\s*/i, "")
+    .replace(/^Du bist [^,]+,?\s*/i, "");
+  const sentence = summary.split(/(?<=[.!?])\s+/)[0] || summary;
+  const clipped =
+    sentence.length > 90 ? `${sentence.slice(0, 87).trimEnd()}…` : sentence;
+  return `- ${member.name}${clipped ? ` — ${clipped}` : ""}`;
+}
+
+export function teamRosterLine(team = []) {
+  if (!team.length) return "";
+  return `The workspace's AI team:\n${team
+    .map(rosterEntry)
+    .join("\n")}\nThey may answer after you; do not speak for them.`;
+}
+
+/**
  * The instructions shared by every member. They carry the room protocol, so a
  * member's AGENTS.md only states its role.
  */

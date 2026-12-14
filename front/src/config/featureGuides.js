@@ -76,7 +76,7 @@ export const featureGuides = {
   workspace_team: {
     titleKey: "feature_guide.workspace_team.title",
     prompt:
-      "Open the Team tab of the workspace's right-hand panel to run AI team members. A member is an AGENTS.md file or a plain prompt; it reads this chat and the workspace, answers after your message, and an invisible chair decides who speaks next (at most six answers per message, tunable to one to six). @Name in a prompt forces the first speaker, the chair's reason shows under the current speaker, Undo last round removes the trailing round, and Save to workspace on a team message writes its HTML or diagram artifact under design/. The starter picker offers the Science, Teaching and Data bundles and stays available after the first one, adding only the roles the team does not have yet. Suggest proposes members from the chat and the file tree; a named picker below the bundles offers real names and personalities by need (Timo reviews research proposals, Aylin analyses data, Clara teaches), each with its own AGENTS.md. Stop ends the round; Run now answers the conversation as it stands when the auto switch is off.",
+      "Open the Team tab of the workspace's right-hand panel to run AI team members. A member is an AGENTS.md file or a plain prompt; it reads this chat and the workspace, answers after your message, and an invisible chair decides who speaks next (at most six answers per message, tunable to one to six). @Name in a prompt forces the first speaker, the chair's reason shows under the current speaker, Undo last round removes the trailing round, and Save to workspace on a team message writes its HTML or diagram artifact under design/. The catalogue button below the members opens one list with a named/role switch, a type filter (science, teaching, data, writing, advisory, characters), a search, the Science/Teaching/Data presets and named characters with their own behaviour (Timo reviews proposals, Master Yoda teaches). Suggest proposes members from the chat and the file tree; a named picker below the bundles offers real names and personalities by need (Timo reviews research proposals, Aylin analyses data, Clara teaches), each with its own AGENTS.md. Stop ends the round; Run now answers the conversation as it stands when the auto switch is off.",
     keywords: [
       "ai team",
       "ki-team",
@@ -102,7 +102,7 @@ export const featureGuides = {
         prepare: openWorkspaceTeam,
       },
       {
-        target: '[data-guide="team-starter"]',
+        target: '[data-guide="team-catalogue"]',
         textKey: "feature_guide.workspace_team.step2",
         prepare: openWorkspaceTeam,
       },
@@ -122,13 +122,8 @@ export const featureGuides = {
         prepare: openWorkspaceTeam,
       },
       {
-        target: '[data-guide="team-personalities"]',
-        textKey: "feature_guide.workspace_team.step6",
-        prepare: openWorkspaceTeam,
-      },
-      {
         target: '[data-guide="team-run"]',
-        textKey: "feature_guide.workspace_team.step7",
+        textKey: "feature_guide.workspace_team.step6",
         prepare: openWorkspaceTeam,
       },
     ],
@@ -683,6 +678,25 @@ export const featureGuides = {
         target: [".model-selector", ".model-selector-header"],
         textKey: "feature_guide.select_model.step1",
         completeOnTargetClick: true,
+      },
+    ],
+  },
+  prompt_trace: {
+    titleKey: "feature_guide.prompt_trace.title",
+    prompt:
+      "Press the document button in the prompt bar to see what this chat appended to its system prompt in the last request: the chat instructions, the workspace, the AI team in the room, Arcana, connected agents and the date, each labelled with the feature that added it. It is read-only.",
+    keywords: [
+      "system prompt",
+      "appended prompt",
+      "prompt inspector",
+      "what does the model see",
+      "systemanweisung",
+      "prompt anzeigen",
+    ],
+    steps: [
+      {
+        target: '[data-guide="prompt-trace"]',
+        textKey: "feature_guide.prompt_trace.step1",
       },
     ],
   },
@@ -2695,6 +2709,7 @@ export const FEATURE_GUIDE_AVAILABILITY = {
 
 /** Whether this deployment renders everything a guide highlights. */
 const INTERMEDIATE_GUIDE_IDS = [
+  "prompt_trace",
   "tools_overview",
   "arcana",
   "web_search",
@@ -2773,6 +2788,7 @@ export const FEATURE_CATEGORIES = {
     "meta_chat_mcp",
   ],
   prompt: [
+    "prompt_trace",
     "attach_media",
     "upload_file",
     "process_attachment",

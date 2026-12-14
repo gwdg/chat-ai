@@ -8,14 +8,12 @@ const {
   enable,
   removeTeamMember,
   openModal,
-  addStarterTeam,
   updateWorkspace,
 } = vi.hoisted(() => ({
   rows: [],
   enable: vi.fn(),
   removeTeamMember: vi.fn(async () => {}),
   openModal: vi.fn(),
-  addStarterTeam: vi.fn(async () => ({ added: 1, skipped: 0 })),
   updateWorkspace: vi.fn(),
 }));
 
@@ -34,7 +32,6 @@ vi.mock("../../../hooks/useTeamRound", () => ({
 }));
 
 vi.mock("../../../team/actions", () => ({
-  addStarterTeam,
   removeTeamMember,
 }));
 
@@ -78,13 +75,19 @@ const member = (overrides = {}) => ({
 });
 
 describe("WorkspaceTeamPanel", () => {
-  it("offers the starter team when the workspace has none", () => {
+  it("offers the catalogue when the workspace has none", () => {
     rows.length = 0;
+    workspaceRows.rows = [
+      { id: "w1", name: "Workspace", teamLanguage: "auto" },
+    ];
     render(<WorkspaceTeamPanel workspaceIds={["w1"]} conversationId="c1" />);
 
     expect(screen.getByText(/No team yet/)).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: /Science team/i }));
-    expect(addStarterTeam).toHaveBeenCalledWith("w1", "en", "science");
+    fireEvent.click(screen.getByRole("button", { name: /Add teammates/i }));
+    expect(openModal).toHaveBeenCalledWith("teamCatalogue", {
+      workspaceId: "w1",
+      taken: [],
+    });
     expect(screen.getByRole("button", { name: /^Run now$/ })).toBeDisabled();
   });
 
@@ -193,35 +196,16 @@ describe("WorkspaceTeamPanel", () => {
     }
   });
 
-  it("keeps the bundle picker available with a team in place", () => {
+  it("opens the catalogue with the names already taken", () => {
     rows.length = 0;
     rows.push(member());
     render(<WorkspaceTeamPanel workspaceIds={["w1"]} />);
 
-    fireEvent.click(screen.getByRole("button", { name: /Teaching team/i }));
-    expect(addStarterTeam).toHaveBeenCalledWith("w1", "en", "teaching");
-  });
-
-  it("counts only the roles a bundle would still add", () => {
-    rows.length = 0;
-    // The teaching bundle is complete, so its button is gone; science still lacks four.
-    for (const slug of [
-      "tutor",
-      "note-taker",
-      "librarian",
-      "writer",
-      "designer",
-    ]) {
-      rows.push(member({ id: slug, slug, name: slug }));
-    }
-    render(<WorkspaceTeamPanel workspaceIds={["w1"]} />);
-
-    expect(
-      screen.queryByRole("button", { name: /Teaching team/ }),
-    ).not.toBeInTheDocument();
-    expect(
-      screen.getByRole("button", { name: /Science team \(4\)/ }),
-    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /Add teammates/i }));
+    expect(openModal).toHaveBeenCalledWith("teamCatalogue", {
+      workspaceId: "w1",
+      taken: expect.arrayContaining(["note-taker", "Note-taker".toLowerCase()]),
+    });
   });
 
   it("sets the round cap on the workspace", () => {

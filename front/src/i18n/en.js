@@ -525,12 +525,17 @@ export default {
       start_chat:
         "Start a new chat from the sidebar (or open a chat you already have), and work there.",
     },
+    prompt_trace: {
+      title: "See what the prompt appends",
+      step1:
+        "This document button opens a read-only list of the blocks this chat appended to its system prompt in the last request — chat instructions, workspace, AI team, Arcana, connected agents, date — each labelled with the feature that added it.",
+    },
     workspace_team: {
       title: "Run an AI team in a workspace",
       step1:
         "Open the Team tab of the workspace's right-hand panel. The panel belongs to the workspace, so every chat attached to it sees the same team.",
       step2:
-        "Pick a bundle — Science (eight roles), Teaching (Tutor plus four), or Data — or add a member of your own. A member is an AGENTS.md file in the workspace or a plain prompt. The picker stays after the first bundle, so a second one adds only the roles the team does not have yet.",
+        "Open the catalogue below the members: switch between named characters and plain roles, filter by type — science, teaching, data, writing, advisory, characters — search by name, and pick teammates. The Science, Teaching and Data presets tick a whole team at once, and the characters bring their own manner (Master Yoda teaches, Gerald grumbles).",
       step3:
         "Answers per round caps how many members reply to one message (one to six); the chair is told the same number. Put @ and a member's name in your prompt (for example @Analyst) to have that member speak first.",
       step4:
@@ -538,8 +543,6 @@ export default {
       step5:
         "Undo last round removes the whole trailing round in one step, so a round you did not want is gone without deleting members.",
       step6:
-        "Below the bundles, add named teammates: real people with a personality for a need — Timo reviews research proposals, Aylin analyses data, Clara teaches. Clicking a name adds that one at once, like a bundle adds its preset; each becomes its own agents/<first name>/AGENTS.md and can be edited like any member.",
-      step7:
         "With Answers after each message on, the team already runs after every turn; Run now starts a round on the conversation as it stands — no new message, even when a teammate spoke last — and Stop ends it. A team message with an HTML or diagram block also offers Save to workspace, which writes it under design/.",
     },
     workspace_overview: {
@@ -3694,6 +3697,29 @@ export default {
     commands: "Commands",
     compact_command: "Compact the conversation",
   },
+  prompt_trace: {
+    button: "Show the appended prompt",
+    title: "Appended system prompt",
+    intro:
+      "Read-only: the blocks appended to this chat's system prompt in its last request, with the feature that added each.",
+    readonly: "read-only",
+    empty:
+      "Nothing has been sent in this chat yet, so there is no composed prompt to show.",
+    other:
+      "The last request belonged to another chat. Send a message here to see this chat's prompt.",
+    base: "Chat instructions",
+    agent: "Agent and tools",
+    arcana: "Arcana tools",
+    workspace: "Workspace",
+    team: "AI team in the room",
+    connected_agents: "Connected agents",
+    mounts: "Mounted folders",
+    write_access: "Write access",
+    date: "Date",
+    memory: "Memories",
+    voice: "Voice mode",
+  },
+
   team: {
     tab: "Team",
     title: "AI team",
@@ -3718,22 +3744,28 @@ export default {
     bundle_science: "Science",
     bundle_teaching: "Teaching",
     bundle_data: "Data",
-    add_bundle: "Add the {{name}} team ({{count}})",
-    personalities: "Add named teammates",
-    personalities_hint:
-      "Colleagues with a real name and a personality, by need",
-    personalities_title: "Named teammates",
-    personalities_intro:
-      "Colleagues with a name and a craft. Click one to add them; each becomes an agents/<first name>/AGENTS.md file.",
-    personalities_in_team: "In team",
-    personality_added: "{{name}} added.",
-    need_research: "Research",
-    need_data: "Data",
-    need_teaching: "Teaching",
-    need_writing: "Writing",
-    bundle_added: "{{count}} members added.",
-    bundle_partial: "{{added}} added; {{skipped}} already in the team.",
-    bundle_none: "Every member of this bundle is already in the team.",
+    catalogue: "Add teammates",
+    catalogue_hint:
+      "Search the catalogue by type and add teammates",
+    catalogue_title: "Add teammates",
+    catalogue_intro:
+      "Filter by type, search, and pick the teammates you want. The presets tick a whole team at once; each person becomes its own agents/<name>/AGENTS.md.",
+    catalogue_search: "Search by name, role or keyword",
+    catalogue_kind_all: "All",
+    catalogue_kind_named: "Named",
+    catalogue_kind_role: "Roles",
+    catalogue_all: "All",
+    catalogue_in_team: "In team",
+    catalogue_add: "Add selected ({{count}})",
+    catalogue_added: "{{count}} teammates added.",
+    catalogue_empty: "No entry matches this filter.",
+    catalogue_preset: "{{name}} ({{count}})",
+    type_science: "Science",
+    type_teaching: "Teaching",
+    type_data: "Data",
+    type_writing: "Writing",
+    type_advisory: "Advisory",
+    type_characters: "Characters",
     undo: "Undo last round",
     model_label: "Model",
     model_same_as_chat: "Same as the chat",

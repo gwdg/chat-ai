@@ -5,11 +5,9 @@ import {
   saveTeamParticipant,
 } from "../db/workspaceDb";
 import type { TeamParticipantRow } from "../db/dbTypes";
-import type { TeamPersonality } from "./personalities";
+import type { TeamCatalogEntry } from "./catalogue";
 import { createWorkspaceRootProvider } from "../workspace/workspaceRoot";
 import { streamOf } from "../workspace/bytes";
-import { starterPromptPath, starterTeamFor } from "./starterTeam";
-import type { StarterBundle } from "./starterTeam";
 
 const teamFileSlug = (name) =>
   String(name || "")
@@ -67,64 +65,6 @@ export async function addTeamMemberFromPrompt(
     sourcePath: path,
     enabled: true,
   });
-}
-
-/**
- * Adds the members of a starter bundle. The files are written in the interface
- * language they are created in; the runtime still enforces the workspace's answer
- * language. A role the team already has is left alone rather than duplicated, so
- * the picker stays usable for a second bundle that shares roles with the first.
- */
-export async function addStarterTeam(
-  workspaceId: string,
-  language: "en" | "de" = "en",
-  bundle: StarterBundle = "science",
-): Promise<{ added: number; skipped: number }> {
-  const existing = await listTeamParticipants(workspaceId);
-  // A role counts as present by slug or by name: a member added by hand may hold
-  // the name while its slug carries a suffix, and adding its file again would
-  // either overwrite it or fail the row insert.
-  const known = new Set(
-    existing.flatMap((member) => [
-      member.slug,
-      String(member.name || "")
-        .trim()
-        .toLowerCase(),
-    ]),
-  );
-  const seeds = starterTeamFor(language, bundle);
-  const missing = seeds.filter(
-    (seed) =>
-      !known.has(seed.slug) &&
-      !known.has(seed.name.trim().toLowerCase()),
-  );
-  if (!missing.length) return { added: 0, skipped: seeds.length };
-
-  const root = createWorkspaceRootProvider(workspaceId);
-  await root.connect().catch(() => {});
-  let added = 0;
-  try {
-    for (const seed of missing) {
-      const path = `/${starterPromptPath(seed.slug)}`;
-      try {
-        await root.write(path, streamOf(seed.prompt), { overwrite: true });
-        await saveTeamParticipant({
-          workspaceId,
-          name: seed.name,
-          prompt: seed.prompt,
-          sourcePath: path,
-          enabled: true,
-        });
-        added += 1;
-      } catch (reason) {
-        // One colliding role must not abort the rest of the bundle.
-        if (reason?.code !== "DUPLICATE_MEMBER") throw reason;
-      }
-    }
-  } finally {
-    root.close?.();
-  }
-  return { added, skipped: seeds.length - added };
 }
 
 /**
@@ -218,12 +158,12 @@ export async function addSuggestedTeam(
 }
 
 /**
- * Adds the named teammates the user picked. A name the team already has is skipped,
- * and one refused role never aborts the batch, like the starter bundles.
+ * Adds the catalogue entries the user picked. A name the team already has is
+ * skipped, and one refused entry never aborts the batch.
  */
-export async function addPersonalityTeam(
+export async function addCatalogueEntries(
   workspaceId: string,
-  persons: TeamPersonality[],
+  entries: TeamCatalogEntry[],
 ): Promise<{ added: number; skipped: number }> {
   const existing = await listTeamParticipants(workspaceId);
   const keys = new Set(
@@ -234,24 +174,24 @@ export async function addPersonalityTeam(
         .toLowerCase(),
     ]),
   );
-  const missing = persons.filter(
-    (person) =>
-      !keys.has(person.slug) && !keys.has(person.name.trim().toLowerCase()),
+  const missing = entries.filter(
+    (entry) =>
+      !keys.has(entry.id) && !keys.has(entry.name.trim().toLowerCase()),
   );
-  if (!missing.length) return { added: 0, skipped: persons.length };
+  if (!missing.length) return { added: 0, skipped: entries.length };
 
   const root = createWorkspaceRootProvider(workspaceId);
   await root.connect().catch(() => {});
   let added = 0;
   try {
-    for (const person of missing) {
-      const path = `/agents/${person.slug}/AGENTS.md`;
+    for (const entry of missing) {
+      const path = `/agents/${entry.id}/AGENTS.md`;
       try {
-        await root.write(path, streamOf(person.prompt), { overwrite: true });
+        await root.write(path, streamOf(entry.prompt), { overwrite: true });
         await saveTeamParticipant({
           workspaceId,
-          name: person.name,
-          prompt: person.prompt,
+          name: entry.name,
+          prompt: entry.prompt,
           sourcePath: path,
           enabled: true,
         });
@@ -263,7 +203,7 @@ export async function addPersonalityTeam(
   } finally {
     root.close?.();
   }
-  return { added, skipped: persons.length - added };
+  return { added, skipped: entries.length - added };
 }
 
 /**

@@ -2,9 +2,8 @@ import { describe, expect, it } from "vitest";
 
 import {
   STARTER_TEAM,
+  STARTER_TEAM_DE,
   participantRole,
-  starterPromptPath,
-  starterTeamFor,
 } from "../starterTeam";
 import { TEAM_TOOLS } from "../prompt";
 
@@ -21,10 +20,6 @@ describe("starter team", () => {
     }
   });
 
-  it("places every member under agents/<slug>/AGENTS.md", () => {
-    expect(starterPromptPath("analyst")).toBe("agents/analyst/AGENTS.md");
-  });
-
   it("takes the panel's role line from the first prose paragraph", () => {
     const role = participantRole(
       "# Note-taker\n\nYou keep the protocol.\n\n## Rules\n- one",
@@ -34,27 +29,22 @@ describe("starter team", () => {
   });
 
   it("writes the starter files in the interface language", () => {
-    const german = starterTeamFor("de");
-    expect(german).toHaveLength(8);
-    expect(german.map((member) => member.name)).toEqual([
+    expect(STARTER_TEAM_DE.map((member) => member.name)).toEqual([
       "Protokoll",
       "Analyse",
       "Review",
       "Bibliothek",
       "Synthese",
+      "Lernbegleitung",
       "Design",
       "Visualisierung",
       "Redaktion",
     ]);
     // Same slugs, so the two languages describe the same roles.
-    expect(german.map((member) => member.slug)).toEqual(
-      starterTeamFor("en").map((member) => member.slug),
+    expect(STARTER_TEAM_DE.map((member) => member.slug)).toEqual(
+      STARTER_TEAM.map((member) => member.slug),
     );
-    expect(german[0].prompt).toContain("Du führst das Protokoll");
-    // The default bundle is the science team, which is a subset of the catalogue.
-    expect(starterTeamFor("en").map((member) => member.slug)).toEqual(
-      german.map((member) => member.slug),
-    );
+    expect(STARTER_TEAM_DE[0].prompt).toContain("Du führst das Protokoll");
   });
 
   it("teaches the craft roles their artifacts and fences", () => {
@@ -71,33 +61,6 @@ describe("starter team", () => {
     expect(writer.prompt).toContain("[offen:");
     // The artifacts render in the chat; the team still never writes the workspace.
     expect(designer.prompt).toContain("You cannot write files");
-  });
-
-  it("offers three bundles that share the catalogue", () => {
-    const language = (bundle) =>
-      starterTeamFor("en", bundle).map((member) => member.slug);
-
-    expect(language("science")).toHaveLength(8);
-    expect(language("teaching")).toEqual([
-      "tutor",
-      "note-taker",
-      "librarian",
-      "writer",
-      "designer",
-    ]);
-    expect(language("data")).toEqual([
-      "analyst",
-      "visualizer",
-      "reviewer",
-      "librarian",
-      "writer",
-    ]);
-    // Every bundle draws from the same catalogue, so the files are shared.
-    for (const bundle of ["science", "teaching", "data"]) {
-      for (const member of starterTeamFor("de", bundle)) {
-        expect(STARTER_TEAM.map((entry) => entry.slug)).toContain(member.slug);
-      }
-    }
   });
 
   it("offers only read tools", () => {

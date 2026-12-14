@@ -308,8 +308,6 @@ export const STARTER_TEAM: StarterParticipant[] = [
   },
 ];
 
-export const starterPromptPath = (slug: string) => `agents/${slug}/AGENTS.md`;
-
 /** The one-line role of a team file: its first prose paragraph. */
 export function participantRole(prompt: string): string {
   const lines = String(prompt || "")
@@ -625,31 +623,3 @@ export const STARTER_TEAM_DE: StarterParticipant[] = [
 
 /** The starter team in the interface language the workspace was set up in. */
 /** The bundles the picker offers. `science` is the full team. */
-export const STARTER_BUNDLES = ["science", "teaching", "data"] as const;
-export type StarterBundle = (typeof STARTER_BUNDLES)[number];
-
-const BUNDLE_SLUGS: Record<StarterBundle, string[]> = {
-  science: [
-    "note-taker",
-    "analyst",
-    "reviewer",
-    "librarian",
-    "synthesizer",
-    "designer",
-    "visualizer",
-    "writer",
-  ],
-  teaching: ["tutor", "note-taker", "librarian", "writer", "designer"],
-  data: ["analyst", "visualizer", "reviewer", "librarian", "writer"],
-};
-
-export const starterTeamFor = (
-  language: "en" | "de",
-  bundle: StarterBundle = "science",
-): StarterParticipant[] => {
-  const all = language === "de" ? STARTER_TEAM_DE : STARTER_TEAM;
-  const slugs = BUNDLE_SLUGS[bundle] ?? BUNDLE_SLUGS.science;
-  return slugs
-    .map((slug) => all.find((member) => member.slug === slug))
-    .filter(Boolean) as StarterParticipant[];
-};

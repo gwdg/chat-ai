@@ -21,6 +21,8 @@ import i18n from "../i18n";
 import { activeMcpServers, connectMcpServers, McpUnavailableError, type McpServer, type McpToolPolicy, type McpTools } from "./mcp";
 import { beginMcpConfirmationSession } from "./mcpConfirmation";
 import { createTools } from "./tools";
+import { teamRosterLine } from "../team/prompt";
+import { recordPromptTrace } from "../utils/promptTrace";
 import { createArcanaChatTools } from "./arcanaChatTools";
 import { arcanaRefId, arcanaSharesFromSettings } from "../utils/arcanaShareLink";
 import type { ArcanaDocument } from "../utils/arcanaDocuments";
@@ -35,6 +37,11 @@ import { createWorkspaceTools, type WorkspaceFileAccess, type WorkspaceToolConte
 import { storageAccessEnabled, storageToolSettings, writeAccessEnabled } from "./storageAccess";
 import { type Change, observe } from "./vfs";
 import { getWorkspace, listMounts } from "./workspace";
+import {
+  getConversationWorkspaceIds,
+  getWorkspace as getWorkspaceRow,
+  listEnabledTeamParticipants,
+} from "../db/workspaceDb";
 import { WorkspaceAgentVfs } from "../workspace/agentVfs";
 import { getChatWorkspaceBundle } from "../workspace/agentBridge";
 import { isFeatureEnabled } from "../config/deployment";
@@ -313,6 +320,23 @@ export async function runAgentTurn({
   const attachedWorkspace = isFeatureEnabled("workspaces")
     ? await getChatWorkspaceBundle(conversationId).catch(() => null)
     : null;
+  // The team answers after the chat's own turn, so the assistant has to know who is
+  // in the room; otherwise it speaks for them or treats their answers as strangers.
+  const team = attachedWorkspace
+    ? await (async () => {
+        const ids = await getConversationWorkspaceIds(conversationId).catch(
+          () => [],
+        );
+        const activeIds = [];
+        for (const id of ids) {
+          const row = await getWorkspaceRow(id).catch(() => undefined);
+          if (row?.teamEnabled !== false) activeIds.push(id);
+        }
+        return activeIds.length
+          ? await listEnabledTeamParticipants(activeIds).catch(() => [])
+          : [];
+      })()
+    : [];
   let arcanaChatTools: ReturnType<typeof createArcanaChatTools> | null = null;
   try {
     // Writing is always on in the chat's own storage; an attached workspace has its own switch.
@@ -534,36 +558,68 @@ export async function runAgentTurn({
       }
     }
 
-    const agent = new Agent({
-      initialState: {
-        systemPrompt: [
-          systemPrompt,
-          useTools
-            ? browserStorage
-              ? AGENT_PROMPT
-              : NO_BROWSER_STORAGE_PROMPT
-            : NO_TOOLS_PROMPT,
-          arcanaShares.length ? arcanaSharesPrompt(arcanaShares) : "",
-          workspaceContext?.workspaces.length
-            ? `This chat is attached to the workspace(s) ${workspaceContext.workspaces
-                .map((workspace) => `${workspace.name} (${workspace.id})`)
-                .join(
-                  ", ",
-                )}. Use workspace_list for its sources, mounts and agents, workspace_list_agents for the agents attached to each workspace, and workspace_files, workspace_read_file, workspace_write_file and workspace_fetch_file for files in it, including sources that are not mounted. The read, ls and find tools work on the workspace root and its mounted folders, and the media and document tools (explain_image, convert_document, transcribe_audio, generate_speech, generate_image, edit_image, create_docx) take a source argument to address any of those sources by id, label or mount path, so a file that is not mounted is still reachable. This chat's own folder is mounted at /chats/${conversationId}: it belongs to the chat and stays there if the workspace is detached, so keep the chat's private files there and the shared ones in the workspace.`
+    // Every piece is labelled, because the inspector shows what was appended and by
+    // which feature (reports/prompt-trace).
+    const workspacePrompt = workspaceContext?.workspaces.length
+      ? `This chat is attached to the workspace(s) ${workspaceContext.workspaces
+          .map((workspace) => `${workspace.name} (${workspace.id})`)
+          .join(
+            ", ",
+          )}. Use workspace_list for its sources, mounts and agents, workspace_list_agents for the agents attached to each workspace, and workspace_files, workspace_read_file, workspace_write_file and workspace_fetch_file for files in it, including sources that are not mounted. The read, ls and find tools work on the workspace root and its mounted folders, and the media and document tools (explain_image, convert_document, transcribe_audio, generate_speech, generate_image, edit_image, create_docx) take a source argument to address any of those sources by id, label or mount path, so a file that is not mounted is still reachable. This chat's own folder is mounted at /chats/${conversationId}: it belongs to the chat and stays there if the workspace is detached, so keep the chat's private files there and the shared ones in the workspace.`
+      : "";
+    const promptBlocks = [
+      { id: "base", labelKey: "prompt_trace.base", text: systemPrompt },
+      {
+        id: "agent",
+        labelKey: "prompt_trace.agent",
+        text: useTools
+          ? browserStorage
+            ? AGENT_PROMPT
+            : NO_BROWSER_STORAGE_PROMPT
+          : NO_TOOLS_PROMPT,
+      },
+      {
+        id: "arcana",
+        labelKey: "prompt_trace.arcana",
+        text: arcanaShares.length ? arcanaSharesPrompt(arcanaShares) : "",
+      },
+      { id: "workspace", labelKey: "prompt_trace.workspace", text: workspacePrompt },
+      { id: "team", labelKey: "prompt_trace.team", text: teamRosterLine(team) },
+      {
+        id: "connected_agents",
+        labelKey: "prompt_trace.connected_agents",
+        text: connectedAgentContext?.workspaceIds.length
+          ? connectedAgentsPrompt(connectedAgentContext.agents)
+          : "",
+      },
+      {
+        id: "mounts",
+        labelKey: "prompt_trace.mounts",
+        text:
+          useTools && browserStorage && mounts.length
+            ? `The user's folders are mounted at: ${mounts.join(", ")}.`
             : "",
-          // Only a workspace with agents puts a paragraph here: with none attached the
-          // list is empty, and the model used to open with "no other agents here".
-          connectedAgentContext?.workspaceIds.length
-            ? connectedAgentsPrompt(connectedAgentContext.agents)
-            : "",
-          useTools && browserStorage && mounts.length ? `The user's folders are mounted at: ${mounts.join(", ")}.` : "",
-          useTools &&
-          browserStorage &&
-          !writeAccess
+      },
+      {
+        id: "write_access",
+        labelKey: "prompt_trace.write_access",
+        text:
+          useTools && browserStorage && !writeAccess
             ? "The user has turned off writing and editing files: you can read files but not change them."
             : "",
-          `Current date: ${new Date().toLocaleString()}`,
-        ]
+      },
+      {
+        id: "date",
+        labelKey: "prompt_trace.date",
+        text: `Current date: ${new Date().toLocaleString()}`,
+      },
+    ];
+    recordPromptTrace(conversationId, promptBlocks);
+
+    const agent = new Agent({
+      initialState: {
+        systemPrompt: promptBlocks
+          .map((block) => block.text)
           .filter(Boolean)
           .join("\n\n"),
         model,

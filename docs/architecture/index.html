@@ -5117,10 +5117,13 @@ saia-fs  ->  &lt;root&gt;/tester/notes/a.txt</pre>
           starter team is the same mechanism with nine roles in three bundles: science (the
           scientific core plus Designer, Visualizer and Writer), teaching (Tutor, Note-taker,
           Librarian, Writer, Designer) and data (Analyst, Visualizer, Reviewer, Librarian, Writer).
-          A named list below the bundles adds colleagues with a first name and a personality by need
-          (Timo the proposal reviewer, Aylin the data analyst, Clara the tutor, …), one per click like
-          a bundle adds its preset; each becomes the same ordinary member with its own
-          <code>agents/&lt;first name&gt;/AGENTS.md</code>.
+          One catalogue below the members holds everything: filter by type (science, teaching, data,
+          writing, advisory, characters), switch between named characters and plain role drafts,
+          search names, roles and tags, or tick a preset. It carries
+          the role drafts, the named colleagues (Timo the proposal reviewer, Aylin the data analyst,
+          Clara the tutor) and characters with their own manner (Master Yoda, Sherlock, Gerald the
+          grumpy reviewer); a preset is only a selection of its entries. Each pick becomes the same
+          ordinary member with its own <code>agents/&lt;id&gt;/AGENTS.md</code>.
           The craft roles return artifacts **in the chat** — a self-contained ```html document or a
           ```mermaid diagram, a ```chart/```graphviz/```vega chart built from a workspace file, or a
           Markdown section. The app renders those fences, so the team still never writes the
@@ -5163,6 +5166,13 @@ saia-fs  ->  &lt;root&gt;/tester/notes/a.txt</pre>
           the manual Run ignores it.
         </li>
         <li>
+          <b>The room is named in the assistant's prompt.</b> The chat model gets a roster of the
+          chat's active team members ("they may answer after you; do not speak for them"), and every
+          appended block — workspace, team, Arcana, agents, date — is recorded with the feature that
+          added it. The document button in the prompt bar opens that list read-only
+          (<code>utils/promptTrace.js</code>, <code>PromptTraceModal</code>).
+        </li>
+        <li>
           <b>Chatty can manage the team.</b> The Meta chat lists members with
           <code>list_team_members</code> and proposes <code>TEAM_MEMBER</code> add/update/remove/language
           changes through the same confirmable card, so the team is reachable from the assistant that
@@ -5187,12 +5197,13 @@ saia-fs  ->  &lt;root&gt;/tester/notes/a.txt</pre>
             <td>One member's streaming turn with the read-only tool loop</td></tr>
         <tr><td><span class="mono">team/workspaceAccess.ts</span></td>
             <td>The workspace VFS, the bounded path index and the text read</td></tr>
-        <tr><td><span class="mono">team/starterTeam.ts</span></td>
-            <td>The nine-role catalogue, the three bundles (<code>starterTeamFor(language, bundle)</code>)
-                and the path convention</td></tr>
-        <tr><td><span class="mono">team/personalities.ts</span></td>
-            <td>The eight named teammates (two per need) with a role and a complete AGENTS.md in
-                both languages</td></tr>
+        <tr><td><span class="mono">team/catalogue.ts</span></td>
+            <td>One list: the nine starter roles, the eight named colleagues, the six characters,
+                their types, tags and the Science/Teaching/Data presets; <code>filterCatalogue</code>
+                is the search</td></tr>
+        <tr><td><span class="mono">team/starterTeam.ts</span>,
+                <span class="mono">team/personalities.ts</span></td>
+            <td>The role drafts and the named colleagues the catalogue is built from</td></tr>
         <tr><td><span class="mono">team/actions.ts</span></td>
             <td>The starter and suggestion writes, plus the removal that takes the member's
                 <code>AGENTS.md</code> with it; a bundle adds only the roles the team does not have</td></tr>
@@ -5204,13 +5215,16 @@ saia-fs  ->  &lt;root&gt;/tester/notes/a.txt</pre>
         <tr><td><span class="mono">modals/Workspace/TeamMemberModal.jsx</span>,
                 <span class="mono">TeamSuggestModal.jsx</span>,
                 <span class="mono">TeamSaveArtefactModal.jsx</span></td>
-            <td>Add/edit a member and its model; review and accept suggestions; pick named
-                teammates by need; confirm the artifact's name before it is written under
+            <td>Add/edit a member and its model; review and accept suggestions; search the
+                catalogue by type; confirm the artifact's name before it is written under
                 <code>design/</code></td></tr>
         <tr><td><span class="mono">db/workspaceDb.ts</span></td>
             <td>Participant CRUD, unique slugs per workspace, the live list</td></tr>
         <tr><td><span class="mono">team/roundStore.ts</span></td>
             <td>The round state the panel observes while the hook runs elsewhere</td></tr>
+        <tr><td><span class="mono">utils/promptTrace.js</span>,
+                <span class="mono">modals/Chat/PromptTraceModal.jsx</span></td>
+            <td>The labelled blocks of the last request and the read-only dialog that shows them</td></tr>
       </table>
 
       <h2>Invariants worth keeping</h2>

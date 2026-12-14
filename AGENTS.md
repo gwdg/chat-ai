@@ -1794,15 +1794,18 @@ Librarian, Writer, Designer) and **data** (Analyst, Visualizer, Reviewer, Librar
 scientific core is Note-taker, Analyst, Reviewer, Librarian, Synthesizer; the craft roles are Designer,
 Visualizer, Writer; Tutor teaches.
 
-**Named teammates.** `team/personalities.ts` holds eight fictional colleagues, two per need
-(research, data, teaching, writing), each with a plain first name, a one-line role and a complete
-AGENTS.md in both languages under the same names — Timo reviews research proposals, Lena checks the
-data, Aylin analyses it, Marco charts it, Clara teaches, Emre designs exercises, Yusuf edits, Mira
-builds an artifact. The list below the bundles (`TeamPersonalitiesModal`, `data-guide`
-`team-personalities`) groups them by need, adds the clicked person at once — the same one-click
-semantics as a bundle, which adds its whole preset — and marks a name the team already has;
-`addPersonalityTeam` writes the chosen ones to `agents/<first name>/AGENTS.md`, skips existing names
-and never aborts the batch on one refused role. The row and the runner are the ordinary ones.
+**One catalogue.** `team/catalogue.ts` is the single list the panel can add: the nine starter roles,
+the eight named colleagues (`team/personalities.ts`: Timo, Lena, Aylin, Marco, Clara, Emre, Yusuf,
+Mira) and six characters — Master Yoda, Sherlock Holmes, Gerald the grumpy reviewer, Marie Curie, Ada
+Lovelace, Sun Tzu — each with `types` (science, teaching, data, writing, advisory, characters), search
+tags and a complete AGENTS.md in both languages under the same ids. `TeamCatalogueModal`
+(`data-guide` `team-catalogue`) filters by type, switches between **named** characters (a persona
+with a manner) and plain **role** drafts with `CatalogKind`, searches names, roles and tags, marks a
+name the team already has, and adds the selection through `addCatalogueEntries`, which skips existing
+names and never aborts the batch on one refused entry. The modal is `fullScreenOnCompact`, like the
+user settings, because the list is unusable in a 240 px sheet on a phone. The Science/Teaching/Data presets are **selections
+of catalogue entries**, not a second catalogue: a preset chip ticks its roles that the team does not
+have yet and shows how many that is. There is no separate starter picker or named list.
 
 The craft roles produce
 artifacts **in the chat**, not in the workspace: the Designer returns one self-contained `html`
@@ -1810,9 +1813,7 @@ document or a `mermaid` diagram, the Visualizer a `chart`, `graphviz` or `vega` 
 workspace's data, the Writer a Markdown section. The app renders those fences, so the team stays
 read-only while still producing deliverables — and a team message's artifact is written into the
 workspace only when the user clicks **Save to workspace** (`modals/Workspace/TeamSaveArtefactModal`,
-`design/<member>-<stamp>.<ext>`), never by the model. The bundle picker stays after the first bundle,
-counts only the roles the team does not have yet and disappears when a bundle is complete;
-`addStarterTeam` skips them (`{added, skipped}`) as the backstop. A member is unique by name and by
+`design/<member>-<stamp>.<ext>`), never by the model. A member is unique by name and by
 `AGENTS.md` (`DuplicateTeamMemberError`, code `DUPLICATE_MEMBER`), and the add dialog hides a file
 another member already uses. Removing a member needs no confirmation and deletes its `AGENTS.md`
 unless another member still points at the file (`team/actions.ts#removeTeamMember`). Team files travel
@@ -1825,7 +1826,7 @@ workspace keeps both.
 carried in the workspace sync record). `"auto"` follows the interface language; the runtime injects
 the answer language into the room rules (`team/language.ts#teamLanguageInstruction`), so the AGENTS.md
 files may be written in either language without deciding what the user reads. The starter team is
-written in the interface language it is created in (`starterTeamFor(language)`), and the panel's
+written in the interface language it is created in, and the panel's
 per-workspace selector writes `teamLanguage` through `updateWorkspace`.
 
 **The master switch pauses without forgetting.** `workspaces.teamEnabled` (`undefined`/`true` = active)
@@ -1839,6 +1840,19 @@ control in the tab is inert, and it disables the chat switch visually while no a
 active. The workspace's `teamMaxTurns` (1-6, default 6) is the round's cap, read through
 `clampTeamMaxTurns`; with several attached workspaces the strictest cap wins, and the panel prints it
 as the round's cost.
+
+**The room is named in the prompt.** `runAgent` loads the enabled members of every
+active team the chat is attached to and appends `teamRosterLine(team)` — "The workspace's AI team: …
+They may answer after you; do not speak for them" — so the chat model knows who else is present. The
+members themselves already see the roster in `buildRoomRules`.
+
+**The appended prompt is inspectable.** `utils/promptTrace.js` keeps the blocks of the **last**
+request per chat, labelled with the feature that added each (`prompt_trace.base`, `.agent`,
+`.workspace`, `.team`, `.arcana`, `.connected_agents`, `.mounts`, `.write_access`, `.date`, and the
+plain path's `.memory` / `.voice`). `runAgent` and `utils/sendMessage.jsx` record it; the document
+button in the prompt bar (`data-guide="prompt-trace"`, Intermediate and up) opens
+`modals/Chat/PromptTraceModal`, read-only and `fullScreenOnCompact`. **A new appended block must be
+recorded there**, or the inspector silently lies; the guide is `prompt_trace`.
 
 **The Meta chat manages the team.** `list_team_members` (workspace id or name) lists members, the
 answer language and whether the team is active; `TEAM_MEMBER` proposes `add` (name + a complete AGENTS.md, written to

@@ -11,6 +11,7 @@ import { isAgentEnabled, modelSupportsTools } from "../apis/agentEndpoints";
 import { resolveMcpServers } from "../agent/mcp";
 import { isArcanasEnabled, isChoicesEnabled, isToolsEnabled } from "./modules";
 import { appendArcanaDocumentMarkers } from "./arcanaDocuments";
+import { recordPromptTrace } from "./promptTrace";
 import {
   arcanaSharesFromSettings,
   parseArcanaShareRef,
@@ -406,20 +407,48 @@ const sendMessage = async ({
     let systemPromptAPI = localState.messages[0].role == "system"
       ? localState.messages[0].content[0].text
       : "";
+    // Read by the prompt inspector (modals/Chat/PromptTraceModal): the same blocks
+    // the plain chat path assembles, each labelled with what added it.
+    const promptTraceBlocks = [];
+    if (systemPromptAPI) {
+      promptTraceBlocks.push({
+        id: "base",
+        labelKey: "prompt_trace.base",
+        text: systemPromptAPI,
+      });
+    }
     if (memoryMode !== 0 && memories.length > 0) {
       const memoryContext = memories.map((memory) => memory.text).join("\n");
       const memorySection = `\n\n--- Begin User Memory ---\n${memoryExplanation}\n\n${memoryContext}\n--- End User Memory ---`;
       systemPromptAPI = systemPromptAPI + memorySection;
+      promptTraceBlocks.push({
+        id: "memory",
+        labelKey: "prompt_trace.memory",
+        text: memorySection,
+      });
     }
     if (speechMode) {
-      systemPromptAPI = `${systemPromptAPI}\n\nYou are in a live voice conversation. Reply naturally and concisely in plain spoken language. Avoid markdown, lists, code blocks, emojis, and long explanations unless the user explicitly asks for them.`;
+      const voicePrompt = `You are in a live voice conversation. Reply naturally and concisely in plain spoken language. Avoid markdown, lists, code blocks, emojis, and long explanations unless the user explicitly asks for them.`;
+      systemPromptAPI = `${systemPromptAPI}\n\n${voicePrompt}`;
+      promptTraceBlocks.push({
+        id: "voice",
+        labelKey: "prompt_trace.voice",
+        text: voicePrompt,
+      });
     }
+    recordPromptTrace(localState.id, promptTraceBlocks);
     
     // Handle tools
     if (toolsActive || speechMode) {
       // Inject the current date and time to the system prompt in human-readable format
       const currentDate = new Date().toLocaleString();
       systemPromptAPI = `\n\n--- Begin System Context ---\nCurrent Date: ${currentDate}\n--- End System Context ---` + systemPromptAPI;
+      promptTraceBlocks.push({
+        id: "date",
+        labelKey: "prompt_trace.date",
+        text: `Current date: ${currentDate}`,
+      });
+      recordPromptTrace(localState.id, promptTraceBlocks);
       // Convert tools dictionary to OpenAI-compatible tools list
       if (toolsActive) {
         // A brand may forbid the options that leave the institution (see
