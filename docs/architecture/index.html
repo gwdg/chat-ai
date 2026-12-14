@@ -5133,6 +5133,12 @@ saia-fs  ->  &lt;root&gt;/tester/notes/a.txt</pre>
           language; the starter team is written in the interface language it was created in.
         </li>
         <li>
+          <b>React answers the conversation, not a prompt.</b> The button starts a round after a
+          finished answer — including a teammate's — and adds one user-role line ("they ask the team to
+          respond to the conversation as it stands") to the request only. Nothing is written to the
+          transcript, so the chat does not grow a synthetic question.
+        </li>
+        <li>
           <b>Pausing is one switch, not a reset.</b> <code>teamEnabled === false</code> on the workspace
           stops every round and dims the list, while each member keeps its own <code>enabled</code>
           flag, so turning the team back on restores the selection. The per-chat

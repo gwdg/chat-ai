@@ -1750,9 +1750,13 @@ starts a round only when the chat has an attached workspace with enabled members
 slug, `user`, or `stop`; `parseChairDecision` tolerates fences and stray prose, and anything
 unreadable stops the round. Then the member answers through `runTeamTurn`, is streamed into its own
 assistant message, and the chair is asked again. At most `MAX_TEAM_TURNS` (6) member answers per user
-turn; a member that answers `PASS` leaves no bubble and sits the round out. The **Stop** control in the
-panel dispatches `chatai:team-stop`, the chat's own abort button ends the round through
-`onAbortRequest`, and a user message always pre-empts. A team answer is a normal assistant message with
+turn; a member that answers `PASS` leaves no bubble and sits the round out. The round keeps its own
+transcript (`roundMessages`) so the chair sees an answer the moment it was produced, not on a later
+render. The **Stop** control in the panel dispatches `chatai:team-stop`, the chat's own abort button
+ends the round through
+`onAbortRequest`, and a user message always pre-empts. **React** (`chatai:team-stimulus`) starts a
+round on the conversation as it stands — no new user turn, even when a teammate spoke last — and adds
+`STIMULUS_MESSAGE` as a user-role line to the request, never to the stored transcript. A team answer is a normal assistant message with
 `meta.teamParticipant` (id, slug, name) and `meta.teamTurnId`; `MessageAssistant` renders the name
 above it. Insertion keeps the trailing empty user placeholder last, because that is where the next
 prompt lands.

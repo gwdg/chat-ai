@@ -532,7 +532,9 @@ export default {
       step2:
         "Add the starter team (Note-taker, Analyst, Reviewer, Librarian, Synthesizer, Designer, Visualizer, Writer) or a member of your own. A member is an AGENTS.md file in the workspace or a plain prompt.",
       step3:
-        "After each of your messages the team answers in turn; Suggest proposes members from this chat and the file tree. Stop ends a round before the next member speaks.",
+        "After each of your messages the team answers in turn; Suggest proposes members from this chat and the file tree. React lets the team answer the conversation as it stands, without a new message, and Stop ends a round before the next member speaks.",
+      step4:
+        "React asks the team to answer the conversation as it stands — no new message, even when a teammate spoke last. Stop ends the round before the next member speaks.",
     },
     workspace_overview: {
       title: "Workspaces",
@@ -3690,6 +3692,9 @@ export default {
     tab: "Team",
     title: "AI team",
     run: "Run",
+    stimulus: "React",
+    stimulus_hint:
+      "Ask the team to respond to the conversation as it stands, without a new message",
     stop: "Stop",
     add: "Add a team member",
     suggest: "Suggest team members",

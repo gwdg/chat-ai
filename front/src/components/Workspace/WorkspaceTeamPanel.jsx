@@ -8,6 +8,7 @@ import {
   Square,
   Trash2,
   Users,
+  Zap,
 } from "lucide-react";
 
 import {
@@ -27,6 +28,7 @@ import {
 } from "../../team/roundStore";
 import {
   TEAM_RUN_EVENT,
+  TEAM_STIMULUS_EVENT,
   TEAM_STOP_EVENT,
   setTeamAutoEnabled,
   teamAutoEnabled,
@@ -182,6 +184,20 @@ export default function WorkspaceTeamPanel({ workspaceIds = [], conversationId, 
               {t("team.run")}
             </button>
           )}
+          <button
+            type="button"
+            data-guide="team-stimulus"
+            disabled={!total || !anyActive}
+            onClick={() =>
+              window.dispatchEvent(new Event(TEAM_STIMULUS_EVENT))
+            }
+            className="flex items-center gap-0.5 rounded px-1.5 py-0.5 text-[10px] font-medium text-accent hover:bg-accent/10 disabled:opacity-40"
+            title={t("team.stimulus_hint")}
+            aria-label={t("team.stimulus")}
+          >
+            <Zap className="h-3 w-3" aria-hidden="true" />
+            {t("team.stimulus")}
+          </button>
           <button
             type="button"
             data-guide="team-add"

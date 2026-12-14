@@ -544,7 +544,9 @@ export default {
       step2:
         "Fügen Sie das Startteam hinzu (Note-taker, Analyst, Reviewer, Librarian, Synthesizer, Designer, Visualizer, Writer) oder ein eigenes Mitglied. Ein Mitglied ist eine AGENTS.md-Datei im Arbeitsbereich oder ein reiner Prompt.",
       step3:
-        "Nach jeder Ihrer Nachrichten antwortet das Team der Reihe nach; „Vorschlagen“ schlägt Mitglieder aus diesem Chat und dem Dateibaum vor. „Stopp“ beendet eine Runde, bevor das nächste Mitglied spricht.",
+        "Nach jeder Ihrer Nachrichten antwortet das Team der Reihe nach; „Vorschlagen“ schlägt Mitglieder aus diesem Chat und dem Dateibaum vor. „Reagieren“ lässt das Team auf den Stand des Gesprächs antworten, ohne neue Nachricht; „Stopp“ beendet eine Runde, bevor das nächste Mitglied spricht.",
+      step4:
+        "„Reagieren“ bittet das Team, auf den Stand des Gesprächs zu antworten — ohne neue Nachricht, auch wenn zuletzt ein Mitglied geantwortet hat. „Stopp“ beendet die Runde, bevor das nächste Mitglied spricht.",
     },
     workspace_overview: {
       title: "Arbeitsbereiche",
@@ -3721,6 +3723,9 @@ export default {
     tab: "Team",
     title: "KI-Team",
     run: "Starten",
+    stimulus: "Reagieren",
+    stimulus_hint:
+      "Das Team bitten, auf den Stand des Gesprächs zu antworten, ohne neue Nachricht",
     stop: "Stopp",
     add: "Mitglied hinzufügen",
     suggest: "Mitglieder vorschlagen",

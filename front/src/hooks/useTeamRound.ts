@@ -29,6 +29,8 @@ import { updateTeamRound } from "../team/roundStore";
 import { resolveTeamLanguage } from "../team/language";
 
 export const TEAM_RUN_EVENT = "chatai:team-run";
+/** The React button: answer the conversation as it stands, without a new prompt. */
+export const TEAM_STIMULUS_EVENT = "chatai:team-stimulus";
 export const TEAM_STOP_EVENT = "chatai:team-stop";
 
 const autoKey = (conversationId: string) => `chatai.team.auto:${conversationId}`;
@@ -135,7 +137,9 @@ export function useTeamRound({
     [setLocalState],
   );
 
-  const startRound = useCallback(async () => {
+  const startRound = useCallback(async (
+    { force = false, stimulus = false }: { force?: boolean; stimulus?: boolean } = {},
+  ) => {
     if (runningRef.current) return;
     const conversation = conversationRef.current;
     const snapshot = localStateRef.current;
@@ -163,24 +167,33 @@ export function useTeamRound({
     if (!members.length) return;
 
     // Only answer to a finished user turn. An aborted or failed turn leaves an
-    // empty/erroring answer, and a round on top of it would answer nothing.
+    // empty/erroring answer, and a round on top of it would answer nothing. The
+    // stimulus button ("React") deliberately skips this: the user asked the team to
+    // answer the conversation as it stands, even when a teammate spoke last.
     const conversational = (snapshot.messages || []).filter(
       (message: any) => message?.role === "user" || message?.role === "assistant",
     );
-    const lastAnswer = [...conversational]
-      .reverse()
-      .find((message: any) => message?.role === "assistant");
-    if (
-      !lastAnswer ||
-      lastAnswer.loading ||
-      lastAnswer.meta?.error ||
-      !extractMessageText(lastAnswer).trim()
-    ) {
-      return;
+    if (force) {
+      const hasUser = conversational.some(
+        (message: any) =>
+          message?.role === "user" && extractMessageText(message).trim(),
+      );
+      if (!hasUser) return;
+    } else {
+      const lastAnswer = [...conversational]
+        .reverse()
+        .find((message: any) => message?.role === "assistant");
+      if (
+        !lastAnswer ||
+        lastAnswer.loading ||
+        lastAnswer.meta?.error ||
+        !extractMessageText(lastAnswer).trim()
+      ) {
+        return;
+      }
+      // The message that ended the turn is a teammate's: the chair already spoke.
+      if (lastAnswer.meta?.teamParticipant) return;
     }
-
-    // The message that ended the turn is a teammate's: the chair already spoke.
-    if (lastAnswer.meta?.teamParticipant) return;
 
     runningRef.current = true;
     cancelledRef.current = false;
@@ -216,6 +229,11 @@ export function useTeamRound({
 
       const answered: string[] = [];
       const declined = new Set<string>();
+      // The round keeps its own transcript: a committed answer reaches
+      // `localStateRef` only on the next render, and a fast model would otherwise
+      // make the chair decide against a transcript that misses the answer it just
+      // produced. Passive updates are pushed here after every completed turn.
+      const roundMessages = [...(snapshot.messages || [])];
       for (let turn = 0; turn < MAX_TEAM_TURNS; turn += 1) {
         if (cancelledRef.current) break;
         const latest = localStateRef.current;
@@ -230,9 +248,10 @@ export function useTeamRound({
         if (!speaking.length) break;
         const chairPayload = buildChairPayload({
           team: speaking,
-          messages: latest?.messages || [],
+          messages: roundMessages,
           answered,
           model,
+          stimulus,
         });
         let chairText = "";
         for await (const chunk of chatCompletions(chairPayload, timeout, true)) {
@@ -258,13 +277,14 @@ export function useTeamRound({
         const result = await runParticipantTurn({
           participant: member,
           team: members,
-          messages: localStateRef.current?.messages || [],
+          messages: roundMessages,
           answered,
           fileIndex: indexes.get(member.workspaceId) || [],
           model,
           settings,
           timeout,
           language: languages.get(member.workspaceId) ?? "en",
+          stimulus,
           vfs: workspace?.vfs,
           isCancelled: () => cancelledRef.current,
           onText: (text) => patchTurn(turnId, text),
@@ -288,6 +308,11 @@ export function useTeamRound({
         // A file path in the answer is a citation; keep it as written.
         patchTurn(turnId, result.text, true);
         answered.push(member.name);
+        roundMessages.push({
+          role: "assistant",
+          content: [{ type: "text", text: result.text }],
+          meta: { teamParticipant: { name: member.name, slug: member.slug } },
+        });
       }
     } catch (error) {
       console.error("Team round failed", error);
@@ -342,11 +367,18 @@ export function useTeamRound({
     const onRun = () => {
       if (!runningRef.current) void startRound();
     };
+    const onStimulus = () => {
+      if (!runningRef.current) {
+        void startRound({ force: true, stimulus: true });
+      }
+    };
     const onStop = () => stop();
     window.addEventListener(TEAM_RUN_EVENT, onRun);
+    window.addEventListener(TEAM_STIMULUS_EVENT, onStimulus);
     window.addEventListener(TEAM_STOP_EVENT, onStop);
     return () => {
       window.removeEventListener(TEAM_RUN_EVENT, onRun);
+      window.removeEventListener(TEAM_STIMULUS_EVENT, onStimulus);
       window.removeEventListener(TEAM_STOP_EVENT, onStop);
     };
   }, [startRound, stop]);
@@ -381,5 +413,9 @@ export function useTeamRound({
     return () => window.removeEventListener("chatai:message-sending", onSending);
   }, [stop]);
 
-  return { runNow: startRound, stop };
+  return {
+    runNow: startRound,
+    stimulate: () => startRound({ force: true, stimulus: true }),
+    stop,
+  };
 }

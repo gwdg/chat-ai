@@ -50,6 +50,7 @@ export async function runParticipantTurn({
   timeout = 300_000,
   vfs,
   language = "en",
+  stimulus = false,
   isCancelled = () => false,
   onText,
 }) {
@@ -62,6 +63,7 @@ export async function runParticipantTurn({
     model,
     settings,
     language,
+    stimulus,
   });
 
   let accumulated = "";

@@ -106,6 +106,11 @@ export const featureGuides = {
         textKey: "feature_guide.workspace_team.step3",
         prepare: openWorkspaceTeam,
       },
+      {
+        target: '[data-guide="team-stimulus"]',
+        textKey: "feature_guide.workspace_team.step4",
+        prepare: openWorkspaceTeam,
+      },
     ],
   },
   manage_chat_data: {
