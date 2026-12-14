@@ -5039,8 +5039,8 @@ saia-fs  ->  &lt;root&gt;/tester/notes/a.txt</pre>
       <h1>AI team in a workspace</h1>
       <p class="lead">
         A workspace can carry a small team of AI members that answer in its chats. Each member is an
-        <code>agents/&lt;slug&gt;/AGENTS.md</code> file or a plain prompt, reads the shared transcript and
-        the workspace's files, and answers one after another. An invisible chair decides who speaks
+        role prompt in its own row, reads the shared transcript and the workspace's files, and
+        answers one after another. An invisible chair decides who speaks
         next, and a Stop control ends the round. The team belongs to the workspace, not to one chat:
         every chat attached to it sees the same members.
       </p>
@@ -5113,7 +5113,7 @@ saia-fs  ->  &lt;root&gt;/tester/notes/a.txt</pre>
         <li>
           <b>Suggestions and the starter team write files.</b> The suggestion call sees the chat digest
           and a bounded path index — never file contents — and must return complete AGENTS.md drafts.
-          Accepting one writes <code>agents/&lt;slug&gt;/AGENTS.md</code> and records the row. The
+          Accepting one records the row. The
           starter team is the same mechanism with nine roles in three bundles: science (the
           scientific core plus Designer, Visualizer and Writer), teaching (Tutor, Note-taker,
           Librarian, Writer, Designer) and data (Analyst, Visualizer, Reviewer, Librarian, Writer).
@@ -5123,7 +5123,8 @@ saia-fs  ->  &lt;root&gt;/tester/notes/a.txt</pre>
           the role drafts, the named colleagues (Timo the proposal reviewer, Aylin the data analyst,
           Clara the tutor) and characters with their own manner (Master Yoda, Sherlock, Gerald the
           grumpy reviewer); a preset is only a selection of its entries. Each pick becomes the same
-          ordinary member with its own <code>agents/&lt;id&gt;/AGENTS.md</code>.
+          ordinary member whose prompt lives in its row (the team is app data, so no
+          <code>agents/</code> folder appears next to the user's own files).
           The craft roles return artifacts **in the chat** — a self-contained ```html document or a
           ```mermaid diagram, a ```chart/```graphviz/```vega chart built from a workspace file, or a
           Markdown section. The app renders those fences, so the team still never writes the
@@ -5131,8 +5132,7 @@ saia-fs  ->  &lt;root&gt;/tester/notes/a.txt</pre>
         </li>
         <li>
           <b>The team travels with the workspace.</b> The sync/backup record carries the member rows
-          and the workspace tree, so the AGENTS.md files and the rows arrive together on another
-          device. A conflict copy rewrites the row ids with the workspace id.
+          and the workspace tree, so the team arrives on another device with its workspace. A conflict copy rewrites the row ids with the workspace id.
         </li>
         <li>
           <b>The answer language is a workspace setting.</b> <code>teamLanguage</code> is
@@ -5173,6 +5173,11 @@ saia-fs  ->  &lt;root&gt;/tester/notes/a.txt</pre>
           (<code>utils/promptTrace.js</code>, <code>PromptTraceModal</code>).
         </li>
         <li>
+          <b>A mention routes the prompt.</b> A message that names a member with <code>@</code> skips
+          the chat model: that member answers it as their input, with the name printed in front of the
+          reply. The composer autocompletes <code>@</code> against the active team.
+        </li>
+        <li>
           <b>Chatty can manage the team.</b> The Meta chat lists members with
           <code>list_team_members</code> and proposes <code>TEAM_MEMBER</code> add/update/remove/language
           changes through the same confirmable card, so the team is reachable from the assistant that
@@ -5206,7 +5211,7 @@ saia-fs  ->  &lt;root&gt;/tester/notes/a.txt</pre>
             <td>The role drafts and the named colleagues the catalogue is built from</td></tr>
         <tr><td><span class="mono">team/actions.ts</span></td>
             <td>The starter and suggestion writes, plus the removal that takes the member's
-                <code>AGENTS.md</code> with it; a bundle adds only the roles the team does not have</td></tr>
+                member row; a preset adds only the roles the team does not have</td></tr>
         <tr><td><span class="mono">team/artefacts.ts</span></td>
             <td>Picks the artifact a team message carries: the first document or diagram fence,
                 else the text, with its extension</td></tr>
@@ -5229,8 +5234,8 @@ saia-fs  ->  &lt;root&gt;/tester/notes/a.txt</pre>
 
       <h2>Invariants worth keeping</h2>
       <ul class="checks">
-        <li>The member's system prompt starts with its AGENTS.md and appends the room rules; the file
-            owns the role, the runtime owns the protocol.</li>
+        <li>The member's system prompt starts with its role prompt and appends the room rules; the
+            row owns the role, the runtime owns the protocol.</li>
         <li>An answer is a normal assistant message with <code>meta.teamParticipant</code> and
             <code>meta.teamTurnId</code>, and it is inserted before the trailing empty user
             placeholder. Without that, a team answer appears after the slot the next prompt reuses.</li>

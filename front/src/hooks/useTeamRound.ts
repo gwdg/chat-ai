@@ -32,6 +32,8 @@ import { resolveTeamLanguage } from "../team/language";
 /** The panel's Run now button: answer the conversation as it stands, without a new prompt. */
 export const TEAM_STIMULUS_EVENT = "chatai:team-stimulus";
 export const TEAM_STOP_EVENT = "chatai:team-stop";
+/** The prompt named a member: answer through the team, not the chat model. */
+export const TEAM_DIRECT_EVENT = "chatai:team-direct";
 /** The panel's auto-answer switch; handled here so the value lands in the conversation settings. */
 export const TEAM_AUTO_EVENT = "chatai:team-auto";
 export const TEAM_UNDO_EVENT = "chatai:team-undo";
@@ -478,11 +480,20 @@ export function useTeamRound({
         void startRound({ force: true, stimulus: true });
       }
     };
+    const onDirect = () => {
+      if (!runningRef.current) {
+        // No stimulus: the user's own message is the prompt, and its @mention
+        // already picks the first speaker.
+        void startRound({ force: true });
+      }
+    };
     const onStop = () => stop();
     window.addEventListener(TEAM_STIMULUS_EVENT, onRun);
+    window.addEventListener(TEAM_DIRECT_EVENT, onDirect);
     window.addEventListener(TEAM_STOP_EVENT, onStop);
     return () => {
       window.removeEventListener(TEAM_STIMULUS_EVENT, onRun);
+      window.removeEventListener(TEAM_DIRECT_EVENT, onDirect);
       window.removeEventListener(TEAM_STOP_EVENT, onStop);
     };
   }, [startRound, stop]);

@@ -91,16 +91,13 @@ describe("WorkspaceTeamPanel", () => {
     expect(screen.getByRole("button", { name: /^Run now$/ })).toBeDisabled();
   });
 
-  it("lists the members with their role and file", () => {
+  it("lists the members with their role", () => {
     rows.length = 0;
     rows.push(member());
     render(<WorkspaceTeamPanel workspaceIds={["w1"]} />);
 
     expect(screen.getByText("Note-taker")).toBeInTheDocument();
     expect(screen.getByText("Keeps the protocol.")).toBeInTheDocument();
-    expect(
-      screen.getByText("/agents/note-taker/AGENTS.md"),
-    ).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /^Run now$/ })).toBeEnabled();
   });
 
