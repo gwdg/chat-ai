@@ -200,13 +200,20 @@ export async function buildConversationForAPI(localState, { forceAudioInput = fa
     : !(localState.settings.enable_tools || (model?.input?.includes("audio") || false));
   const ignoreVideo = !(localState.settings.enable_tools || (model?.input?.includes("video") || false));
   const ignoreImages = !(localState.settings.enable_tools || (model?.input?.includes("image") || false));
+  // A team answer belongs to the transcript the user reads, not to the chat
+  // model's context: it is marked (`meta.team`) and left out of the request, so the
+  // model never continues in a member's voice and deleting it cannot break the
+  // history. Members, the chair and the round runner still see the transcript.
+  const sourceMessages = localState.messages.filter(
+    (message) => !(message?.meta?.team || message?.meta?.teamParticipant),
+  );
   // Convert to API standard, ignore unsupported files and system message
-  const lastUserIndex = localState.messages.reduce(
+  const lastUserIndex = sourceMessages.reduce(
     (lastIndex, message, index) => (message.role === "user" ? index : lastIndex),
     -1
   );
   const processedMessages = await Promise.all(
-    localState.messages.map(async (message, index) => {
+    sourceMessages.map(async (message, index) => {
       if (Array.isArray(message.content)) {
         const itemsForApi = [...message.content];
         const hasVisibleText = itemsForApi.some(
@@ -235,21 +242,6 @@ export async function buildConversationForAPI(localState, { forceAudioInput = fa
         const ignoreAudioForMessage =
           ignoreAudio ||
           (forceAudioInput && (message.role !== "user" || index !== lastUserIndex));
-        // A team answer is an assistant message, but it was said by a participant,
-        // not by the chat model; the name keeps the model from continuing in their
-        // voice or believing it wrote the line itself.
-        const speaker = message.meta?.teamParticipant?.name;
-        if (speaker) {
-          const textIndex = itemsForApi.findIndex(
-            (item) => item?.type === "text" && typeof item?.text === "string",
-          );
-          if (textIndex >= 0) {
-            itemsForApi[textIndex] = {
-              ...itemsForApi[textIndex],
-              text: `[${speaker}] ${itemsForApi[textIndex].text}`,
-            };
-          }
-        }
         return {
           role: message.role,
           content: await processContentItems({

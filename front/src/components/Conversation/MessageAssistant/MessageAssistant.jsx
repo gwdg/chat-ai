@@ -16,6 +16,7 @@ import { useSendMessage } from "../../../hooks/useSendMessage";
 import { useForkConversation } from "../../../hooks/useForkConversation";
 import { useModal } from "../../../modals/ModalContext";
 import { stripSpeakerPrefix } from "../../../team/prompt";
+import { teamColor } from "../../../team/colors";
 import MetaBox from "./MetaBox";
 import PersonaCard from "../../Others/PersonaCard";
 import MetaActionCard from "./MetaActionCard";
@@ -569,15 +570,33 @@ export default React.memo(({ localState, setLocalState, message_index, modelsDat
                 {isAgentTurn ? (
                   <AgentSteps agentMessages={message.meta.agent} isLoading={loading} renderMode={renderMode} />
                 ) : teamParticipant ? (
-                  // "Timo: answer" as one reply: the bold lead-in is part of the
-                  // markdown, so the name and the first sentence share a paragraph
-                  // instead of reading as two messages.
-                  <div data-guide="team-message-name">
+                  // "Timo: answer" as one reply: the name floats at the start of
+                  // the first line, and its colour is the member's own, so a
+                  // transcript is easy to scan without opening the Team tab.
+                  <div
+                    data-guide="team-message-name"
+                    className="overflow-hidden rounded-md border-l-2 pl-2"
+                    style={{
+                      borderColor: teamColor(
+                        teamParticipant.slug || teamParticipant.name,
+                      ),
+                    }}
+                  >
+                    <span
+                      className="float-left mr-1 font-semibold"
+                      style={{
+                        color: teamColor(
+                          teamParticipant.slug || teamParticipant.name,
+                        ),
+                      }}
+                    >
+                      {teamParticipant.name}:
+                    </span>
                     <MarkdownRenderer isLoading={loading} renderMode={renderMode}>
-                      {`**${teamParticipant.name}:** ${stripSpeakerPrefix(
+                      {stripSpeakerPrefix(
                         message.content[0]?.text,
                         teamParticipant.name,
-                      )}`}
+                      )}
                     </MarkdownRenderer>
                   </div>
                 ) : (

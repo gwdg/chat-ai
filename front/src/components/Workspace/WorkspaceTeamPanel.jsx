@@ -20,6 +20,7 @@ import {
 import { useModal } from "../../modals/ModalContext";
 import { useToast } from "../../hooks/useToast";
 import { participantRole } from "../../team/starterTeam";
+import { teamColor } from "../../team/colors";
 import { normalizeTeamLanguage } from "../../team/language";
 import { removeTeamMember } from "../../team/actions";
 import {
@@ -28,6 +29,7 @@ import {
 } from "../../team/roundStore";
 import {
   TEAM_AUTO_EVENT,
+  TEAM_MEMBER_RUN_EVENT,
   TEAM_STIMULUS_EVENT,
   TEAM_STOP_EVENT,
   TEAM_UNDO_EVENT,
@@ -36,7 +38,7 @@ import {
 const heading =
   "mb-1 px-1 text-[10px] font-semibold uppercase tracking-wider text-base-content/45";
 
-function MemberRow({ member, onEdit, onRemove, modelsData = [] }) {
+function MemberRow({ member, onEdit, onRemove, onRun, modelsData = [] }) {
   const { t } = useTranslation();
   const role = participantRole(member.prompt);
   const modelName = member.model
@@ -64,6 +66,11 @@ function MemberRow({ member, onEdit, onRemove, modelsData = [] }) {
           }`}
         />
       </button>
+      <span
+        className="mt-1.5 h-2 w-2 shrink-0 rounded-full"
+        style={{ backgroundColor: teamColor(member.slug) }}
+        aria-hidden="true"
+      />
       <div className="min-w-0 flex-1">
         <p className="truncate text-xs font-medium text-base-content">
           {member.name}
@@ -79,6 +86,18 @@ function MemberRow({ member, onEdit, onRemove, modelsData = [] }) {
           </p>
         )}
       </div>
+      {/* The play button is the one action a row always shows: it asks this
+          character for a reply. Edit and remove stay on hover. */}
+      <button
+        type="button"
+        onClick={() => onRun(member)}
+        aria-label={t("team.member_run", { name: member.name })}
+        title={t("team.member_run", { name: member.name })}
+        data-guide={`team-member-run-${member.slug}`}
+        className="mt-0.5 shrink-0 rounded p-0.5 text-base-content/60 transition hover:bg-base-200 hover:text-accent"
+      >
+        <Play className="h-3.5 w-3.5 fill-current" aria-hidden="true" />
+      </button>
       <div className="flex shrink-0 flex-col gap-0.5 opacity-0 transition group-hover:opacity-100 group-focus-within:opacity-100">
         <button
           type="button"
@@ -151,6 +170,14 @@ export default function WorkspaceTeamPanel({
       workspaceId: ids[0],
       conversationId,
     });
+
+  const runMember = (member) => {
+    window.dispatchEvent(
+      new CustomEvent(TEAM_MEMBER_RUN_EVENT, {
+        detail: { slug: member.slug },
+      }),
+    );
+  };
 
   const removeMember = async (member) => {
     try {
@@ -370,6 +397,7 @@ export default function WorkspaceTeamPanel({
                       openAdd({ ...entry, workspaceId: member.workspaceId })
                     }
                     onRemove={removeMember}
+                    onRun={runMember}
                   />
                 ))}
               </ul>

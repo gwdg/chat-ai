@@ -34,6 +34,8 @@ export const TEAM_STIMULUS_EVENT = "chatai:team-stimulus";
 export const TEAM_STOP_EVENT = "chatai:team-stop";
 /** The prompt named a member: answer through the team, not the chat model. */
 export const TEAM_DIRECT_EVENT = "chatai:team-direct";
+/** The panel's play button next to a member: that member answers on its own. */
+export const TEAM_MEMBER_RUN_EVENT = "chatai:team-member-run";
 /** The panel's auto-answer switch; handled here so the value lands in the conversation settings. */
 export const TEAM_AUTO_EVENT = "chatai:team-auto";
 export const TEAM_UNDO_EVENT = "chatai:team-undo";
@@ -134,6 +136,9 @@ export function useTeamRound({
           loading: true,
           createdAt: Date.now(),
           meta: {
+            // The marker the API builders filter on: a team answer is transcript,
+            // not something the chat model said or should see.
+            team: true,
             teamParticipant: {
               id: member.id,
               slug: member.slug,
@@ -154,7 +159,11 @@ export function useTeamRound({
   );
 
   const startRound = useCallback(async (
-    { force = false, stimulus = false }: { force?: boolean; stimulus?: boolean } = {},
+    {
+      force = false,
+      stimulus = false,
+      member: onlyMember = null,
+    }: { force?: boolean; stimulus?: boolean; member?: string | null } = {},
   ) => {
     if (runningRef.current || startingRef.current) return;
     startingRef.current = true;
@@ -231,7 +240,8 @@ export function useTeamRound({
       !stimulus && lastUser
         ? parseTeamMention(extractMessageText(lastUser), members)
         : null;
-    const forcedFirst = mentioned?.slug ?? null;
+    // The panel's play button names the only speaker of this round.
+    const forcedFirst = onlyMember || mentioned?.slug || null;
 
     runningRef.current = true;
     cancelledRef.current = false;
@@ -295,7 +305,9 @@ export function useTeamRound({
         let reason = null;
         if (turn === 0 && forcedFirst) {
           next = forcedFirst;
-          reason = i18n.t("team.reason_mentioned");
+          reason = onlyMember
+            ? i18n.t("team.reason_direct")
+            : i18n.t("team.reason_mentioned");
         } else {
           const chairPayload = buildChairPayload({
             team: speaking,
@@ -372,8 +384,13 @@ export function useTeamRound({
         roundMessages.push({
           role: "assistant",
           content: [{ type: "text", text: result.text }],
-          meta: { teamParticipant: { name: member.name, slug: member.slug } },
+          meta: {
+            team: true,
+            teamParticipant: { name: member.name, slug: member.slug },
+          },
         });
+        // The play button asks that one character to answer; the round ends here.
+        if (onlyMember) break;
       }
     } catch (error) {
       console.error("Team round failed", error);
@@ -455,11 +472,26 @@ export function useTeamRound({
       const roundId = messages[end]?.meta?.teamRoundId;
       if (!roundId) return prev;
       const dropped = new Set<number>();
+      let firstDropped = end;
       for (let index = end; index >= 0; index -= 1) {
         if (messages[index]?.meta?.teamRoundId !== roundId) break;
         dropped.add(index);
+        firstDropped = index;
       }
       if (!dropped.size) return prev;
+      // The round answered a direct @mention: drop the empty prompt too, so the
+      // user's message is last again and the composer shows it (like normal undo).
+      const before = messages[firstDropped - 1];
+      const placeholder = emptyUser(messages[messages.length - 1])
+        ? messages.length - 1
+        : -1;
+      if (
+        before?.role === "user" &&
+        extractMessageText(before).trim() &&
+        placeholder > 0
+      ) {
+        dropped.add(placeholder);
+      }
       return {
         ...prev,
         messages: messages.filter((_, index) => !dropped.has(index)),
@@ -501,6 +533,12 @@ export function useTeamRound({
         void startRound({ force: true, stimulus: true });
       }
     };
+    const onMember = (event: Event) => {
+      const slug = (event as CustomEvent)?.detail?.slug;
+      if (!runningRef.current && slug) {
+        void startRound({ force: true, member: slug });
+      }
+    };
     const onDirect = () => {
       if (!runningRef.current) {
         // No stimulus: the user's own message is the prompt, and its @mention
@@ -511,10 +549,12 @@ export function useTeamRound({
     const onStop = () => stop();
     window.addEventListener(TEAM_STIMULUS_EVENT, onRun);
     window.addEventListener(TEAM_DIRECT_EVENT, onDirect);
+    window.addEventListener(TEAM_MEMBER_RUN_EVENT, onMember);
     window.addEventListener(TEAM_STOP_EVENT, onStop);
     return () => {
       window.removeEventListener(TEAM_STIMULUS_EVENT, onRun);
       window.removeEventListener(TEAM_DIRECT_EVENT, onDirect);
+      window.removeEventListener(TEAM_MEMBER_RUN_EVENT, onMember);
       window.removeEventListener(TEAM_STOP_EVENT, onStop);
     };
   }, [startRound, stop]);

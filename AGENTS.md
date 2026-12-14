@@ -1769,8 +1769,15 @@ round.
 chair for turn 0; the mention stays in the transcript. A mention in the outgoing message is also a
 **direct route**: `useSendMessage` then does not call the chat model at all, it flushes the user
 message and dispatches `chatai:team-direct`, and `useTeamRound` starts the round (same first-speaker
-rule). `PromptTextArea` autocompletes `@` against the active team (arrows, Enter/Tab, Escape), and
-`MessageAssistant` renders the speaker's name in front of the answer (`Timo: …`). The round cap is `workspaces.teamMaxTurns`
+rule). Undo removes a trailing team block on its own (`utils/undoPlan.js#planTeamUndo`): after a
+chat-model answer the answer stays and the prompt is empty; when the team answered the user's message
+directly, the empty draft goes too and that user message becomes the last one again, so the composer
+shows it like a normal undo. The panel's Undo last round does the same. Each member row also carries a play button (`data-guide` `team-member-run-<slug>`,
+`chatai:team-member-run`): the hook runs exactly that member's turn (`onlyMember`) and breaks, so the
+chair is not consulted and no second answer appears. `PromptTextArea` autocompletes `@` against the active team (arrows, Enter/Tab, Escape), and
+`MessageAssistant` renders the speaker's name in front of the answer (`Timo: …`) in that member's
+own mild colour (`team/colors.ts#teamColor(slug)`, the same value as the dot in the panel), with a
+matching left rule. The round cap is `workspaces.teamMaxTurns`
 (1-6, default 6) and the chair is told the same number. The store also carries `reason` (why the chair
 picked that member, or "mentioned by the user"), `auto` and `canUndoRound`, so the panel renders all
 three without seeing `localState`. A member that mirrors the `[Name]` history label is stripped
@@ -1855,10 +1862,12 @@ as the round's cost.
 chat is attached to and appends `teamRosterLine(team)`: the roster is explicitly **third person** ("The
 workspace's AI team — other participants, not you … You are the chat assistant. Never answer as them,
 never write their lines, and never adopt their name or voice"), and each entry is the member's role
-line, never the `You are <name>, …` opening of its prompt. Past team answers are tagged `[Name]` in
-both histories (`sendMessage`'s `buildConversationForAPI` and `runAgent`'s `toAgentMessages`), so the
-chat model does not read them as its own turns. Members see only the **other** members in
-`buildRoomRules`.
+line, never the `You are <name>, …` opening of its prompt. A team answer is marked `meta.team` (next
+to `meta.teamParticipant`) and is **excluded** from the chat model's payloads by both
+`buildConversationForAPI` and `runAgent`'s `toAgentMessages`, so the model never continues in a
+member's voice and deleting a team message cannot break the history it receives. Members and the
+chair still see the transcript (with `[Name]` labels in `historyFor`). Members see only the
+**other** members in `buildRoomRules`.
 
 **The appended prompt is inspectable.** `utils/promptTrace.js` keeps the blocks of the **last**
 request per chat, labelled with the feature that added each (`prompt_trace.base`, `.agent`,

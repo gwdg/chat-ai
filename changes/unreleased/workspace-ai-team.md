@@ -56,17 +56,25 @@ user and answer one after another.
 - **One answer per mention.** The direct-mention event and the turn-complete event arrive in the same
   tick; the round now claims a synchronous start lock, so they cannot both start a round and produce
   two answers.
-- **No doubled names, no stale round.** A member that mirrors the `[Name]` history label has it
-  stripped before streaming and again when an older message is rendered, so a reply never reads
+- **No doubled names, no stale round.** A member that mirrors a speaker label is stripped before
+  streaming and again when an older message is rendered, so a reply never reads
   "Ada Lovelace: [Ada Lovelace] …". Switching chats resets the shared round state instead of leaving
   the previous chat's speaker in the panel.
 - **A clearer close on phones.** In the compact right panel the close control moved to the left of the
   tab strip and uses the left sheet's blue arrow (`sidebar.close_sidebar`), so "What's new", Files and
   Team start right after it.
 - **No identity drift.** The assistant's roster is explicitly third person ("other participants, not
-  you … never adopt their name or voice"), the entry quotes the role line rather than the prompt's
-  "You are <name>, …" opening, and past team answers are tagged `[Name]` in both the plain and agent
-  histories. Members see only the other members in their room rules.
+  you … never adopt their name or voice"), and the entry quotes the role line rather than the
+  prompt's "You are <name>, …" opening. Team answers are marked `meta.team` and left out of the chat
+  model's payloads (both paths), so the model never sees or continues them; deleting one cannot break
+  the history it receives. Members and the chair still see the transcript. Members see only the other
+  members in their room rules.
+- **Undo understands team replies.** The chat's undo removes only a trailing team reply: after a
+  chat-model answer that answer stands, and after a direct @mention the user's message becomes the
+  draft again (like undoing a normal exchange). The panel's Undo last round does the same.
+- **Ask one member, and spot who spoke.** Every member row has a play button that makes just that
+  character reply (one turn, no chair). A name has its own mild colour in the panel (a dot) and in the
+  chat (the name and a left rule), so a transcript is easy to scan.
 - **@mentions route the prompt.** A message naming a member with @ skips the chat model and is
   answered by that member, whose name now appears in front of the reply. The composer autocompletes
   @ against the active team with the arrow keys and Enter/Tab.

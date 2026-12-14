@@ -205,7 +205,7 @@ describe("buildConversationForAPI", () => {
     expect(result.messages[0].content).toBe("spoken words");
   });
 
-  it("names a team member's answer so it is not read as the model's own", async () => {
+  it("leaves a team member's answer out of the chat model's history", async () => {
     const localState = {
       settings: { model: { id: "m" }, enable_tools: false },
       messages: [
@@ -213,12 +213,20 @@ describe("buildConversationForAPI", () => {
         {
           role: "assistant",
           content: [{ type: "text", text: "The answer." }],
-          meta: { teamParticipant: { name: "Master Yoda" } },
+          meta: { team: true, teamParticipant: { name: "Master Yoda" } },
         },
+        { role: "user", content: [{ type: "text", text: "again" }] },
       ],
     };
     const result = await buildConversationForAPI(localState);
-    expect(result.messages[1].content).toBe("[Master Yoda] The answer.");
+    expect(result.messages.map((message) => message.role)).toEqual([
+      "user",
+      "user",
+    ]);
+    expect(result.messages.map((message) => message.content)).toEqual([
+      "hi",
+      "again",
+    ]);
   });
 
   it("marks earlier empty voice messages when forcing audio input", async () => {

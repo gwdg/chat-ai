@@ -242,6 +242,8 @@ async function toAgentMessages(
 ) {
   const out: AgentMessage[] = [];
   for (const message of uiMessages) {
+    // Team answers are marked and not sent to the chat model (see meta.team).
+    if (message.meta?.team || message.meta?.teamParticipant) continue;
     const items = Array.isArray(message.content) ? message.content : [{ type: "text", text: String(message.content ?? "") }];
     const text = items.filter((item) => item.type === "text").map((item) => item.text ?? "").join("\n");
     if (message.role === "user") {
@@ -263,11 +265,9 @@ async function toAgentMessages(
       }
       const answer = stripThink(String(stripArcanaDocumentMarkers(text) ?? ""));
       if (!answer) continue;
-      // Name a team member's answer: the model must not read it as its own turn.
-      const speaker = message.meta?.teamParticipant?.name;
       out.push({
         role: "assistant",
-        content: [{ type: "text", text: speaker ? `[${speaker}] ${answer}` : answer }],
+        content: [{ type: "text", text: answer }],
         api: "openai-completions",
         provider: PROVIDER,
         model: spec.id,
