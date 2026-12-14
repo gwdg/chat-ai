@@ -39,6 +39,9 @@ user and answer one after another.
 - **Team bundles.** The starter picker offers Science (8), Teaching (5) and Data (5) and stays
   available after the first one; a second bundle adds only the roles the team does not have yet, its
   button counts just those, and a complete bundle disappears.
+- **Named teammates.** Below the bundles, a picker adds real first names with a personality for a
+  need — Timo reviews research proposals, Aylin analyses data, Clara teaches — each as its own
+  `agents/<first name>/AGENTS.md`. Names already in the team are marked and skipped.
 - **No duplicates, no orphan files.** A member is unique by name and by AGENTS.md; the add dialog
   hides files another member uses. Removing a member asks nothing and deletes its AGENTS.md unless a
   sibling still points at it.

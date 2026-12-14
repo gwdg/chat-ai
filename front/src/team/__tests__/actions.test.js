@@ -31,6 +31,7 @@ vi.mock("../../workspace/bytes", () => ({
 }));
 
 import {
+  addPersonalityTeam,
   addStarterTeam,
   addSuggestedTeam,
   removeTeamMember,
@@ -40,7 +41,8 @@ import { starterTeamFor } from "../starterTeam";
 beforeEach(() => {
   write.mockClear();
   remove.mockClear();
-  saveTeamParticipant.mockClear();
+  saveTeamParticipant.mockReset();
+  saveTeamParticipant.mockResolvedValue("member-id");
   deleteTeamParticipant.mockClear();
   listTeamParticipants.mockReset();
 });
@@ -61,6 +63,34 @@ describe("addStarterTeam", () => {
       "Writer",
       "Designer",
     ]);
+  });
+
+  it("skips a hand-added role by its name, not only its slug", async () => {
+    listTeamParticipants.mockResolvedValue([
+      { slug: "note-taker-2", name: "Note-taker" },
+    ]);
+
+    await expect(addStarterTeam("w1", "en", "science")).resolves.toEqual({
+      added: 7,
+      skipped: 1,
+    });
+  });
+
+  it("keeps adding the rest when the database refuses one role", async () => {
+    listTeamParticipants.mockResolvedValue([{ slug: "x", name: "Someone else" }]);
+    saveTeamParticipant.mockImplementation(async (row) => {
+      if (row.name === "Tutor") {
+        const error = new Error("duplicate");
+        error.code = "DUPLICATE_MEMBER";
+        throw error;
+      }
+      return "member-id";
+    });
+
+    await expect(addStarterTeam("w1", "en", "teaching")).resolves.toEqual({
+      added: 4,
+      skipped: 1,
+    });
   });
 
   it("leaves a complete bundle alone and touches no file", async () => {
@@ -103,6 +133,37 @@ describe("addSuggestedTeam", () => {
       addSuggestedTeam("w1", [{ name: "Reviewer", prompt: "# Reviewer" }]),
     ).resolves.toEqual({ added: 0, skipped: 1 });
     expect(write).not.toHaveBeenCalled();
+  });
+});
+
+describe("addPersonalityTeam", () => {
+  it("adds the named teammates the team does not have", async () => {
+    listTeamParticipants.mockResolvedValue([{ slug: "timo", name: "Timo" }]);
+
+    await expect(
+      addPersonalityTeam("w1", [
+        {
+          slug: "timo",
+          name: "Timo",
+          need: "research",
+          role: "Reviews proposals.",
+          prompt: "# Timo",
+        },
+        {
+          slug: "lena",
+          name: "Lena",
+          need: "research",
+          role: "Checks the data.",
+          prompt: "# Lena",
+        },
+      ]),
+    ).resolves.toEqual({ added: 1, skipped: 1 });
+    expect(saveTeamParticipant.mock.calls[0][0].name).toBe("Lena");
+    expect(write).toHaveBeenCalledWith(
+      "/agents/lena/AGENTS.md",
+      "# Lena",
+      { overwrite: true },
+    );
   });
 });
 
