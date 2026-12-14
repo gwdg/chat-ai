@@ -12,6 +12,7 @@ import {
 } from "../../Redux/reducers/interfaceSettingsSlice";
 import { useBrand } from "../../config/BrandProvider";
 import { brandThemes, localizeBrandValue } from "../../config/brands";
+import { usePanelLayout } from "../../hooks/usePanelLayout";
 
 /**
  * Light/dark switch, plus one entry per extra brand theme (`brand.themes[]`).
@@ -22,6 +23,7 @@ import { brandThemes, localizeBrandValue } from "../../config/brands";
 export default function ThemeToggle() {
   const dispatch = useDispatch();
   const { t, i18n } = useTranslation();
+  const { isCompact } = usePanelLayout();
   const { brand } = useBrand();
 
   const isDarkMode = useSelector(selectDarkMode);
@@ -37,7 +39,7 @@ export default function ThemeToggle() {
   if (themes.length === 0) {
     return (
       <button
-        className="btn btn-ghost btn-sm btn-square touch-manipulation px-6"
+        className={`btn btn-ghost btn-square touch-manipulation ${isCompact ? "btn-xs" : "btn-sm"}`}
         data-guide="theme-toggle"
         onClick={() => dispatch(toggleTheme())}
         title={t("theme.label")}
@@ -45,9 +47,9 @@ export default function ThemeToggle() {
         style={{ WebkitTapHighlightColor: "transparent" }}
       >
         {isDarkMode ? (
-          <Sun size={20} className="flex-shrink-0 text-accent" />
+          <Sun className={`flex-shrink-0 text-accent ${isCompact ? "h-4 w-4" : "h-5 w-5"}`} />
         ) : (
-          <Moon size={20} className="flex-shrink-0 text-accent" />
+          <Moon className={`flex-shrink-0 text-accent ${isCompact ? "h-4 w-4" : "h-5 w-5"}`} />
         )}
       </button>
     );
@@ -70,17 +72,17 @@ export default function ThemeToggle() {
       <div
         tabIndex={0}
         role="button"
-        className="btn btn-ghost btn-sm btn-square touch-manipulation px-6"
+        className={`btn btn-ghost btn-square touch-manipulation ${isCompact ? "btn-xs" : "btn-sm"}`}
         aria-label={t("theme.label")}
         title={t("theme.label")}
         style={{ WebkitTapHighlightColor: "transparent" }}
       >
         {activeTheme ? (
-          <ColorPalette size={20} className="flex-shrink-0 text-accent" />
+          <ColorPalette className={`flex-shrink-0 text-accent ${isCompact ? "h-4 w-4" : "h-5 w-5"}`} />
         ) : activeDark ? (
-          <Sun size={20} className="flex-shrink-0 text-accent" />
+          <Sun className={`flex-shrink-0 text-accent ${isCompact ? "h-4 w-4" : "h-5 w-5"}`} />
         ) : (
-          <Moon size={20} className="flex-shrink-0 text-accent" />
+          <Moon className={`flex-shrink-0 text-accent ${isCompact ? "h-4 w-4" : "h-5 w-5"}`} />
         )}
       </div>
       <ul

@@ -6693,7 +6693,7 @@ x-saia-bridge-depth: 2
         configuration.
       </div>
     </section>
-    <section class="feature-page" id="android-twa"
+<section class="feature-page" id="android-twa"
              data-title="Android app (TWA)"
              data-category="Platform"
              data-summary="The PWA packaged with Bubblewrap, no new runtime code"
@@ -6888,14 +6888,212 @@ x-saia-bridge-depth: 2
         must be reachable without login. That is a configuration change, not a second application.
       </div>
     </section>
+<section class="feature-page" id="panel-layout"
+             data-title="Mobile panel stack"
+             data-category="Platform"
+             data-summary="Three panels, one visible at a time when compact"
+             data-added="2026-12">
+      <div class="eyebrow">
+        <span>Platform</span>
+        <span class="chip">AppFrame · usePanelLayout · rightSidePanel</span>
+      </div>
+      <h1>The mobile panel stack</h1>
+      <p class="lead">
+        The app shell is four layers: the left navigation sheet, the central content, the right side
+        panel and a file preview above it. From 768 px up the panels sit beside the content; a phone -
+        portrait or landscape - shows one panel at a time, and a compact screen always opens on the
+        content, never on Files.
+      </p>
+
+      <h2>The 100-foot view</h2>
+      <p class="section-note">One layout decision drives the header, the left sheet and the right panel.</p>
+
+      <div class="flow-wrap">
+        <div class="flow" role="img"
+             aria-label="A page renders AppFrame, which asks usePanelLayout for the tier and renders Header, SidebarWrapper, the central content and the right panel; MetaChangesPanel announces its open state so AppFrame hides the content on compact screens.">
+          <div class="node kind-edge">
+            <div class="node-kicker">1 · Decision</div>
+            <div class="node-title">usePanelLayout</div>
+            <div class="node-sub">compact &lt; 768 px or height &le; 520 px</div>
+            <span class="sees cannot">no page state</span>
+          </div>
+          <div class="flow-arrow" aria-hidden="true"><span>renders</span></div>
+          <div class="node kind-edge">
+            <div class="node-kicker">2 · Shell</div>
+            <div class="node-title">AppFrame</div>
+            <div class="node-sub">Header · SidebarWrapper · content · footer</div>
+            <span class="sees cannot">no chat data</span>
+          </div>
+          <div class="flow-arrow" aria-hidden="true"><span>slots</span></div>
+          <div class="node kind-secret">
+            <div class="node-kicker">3 · Panels</div>
+            <div class="node-title">Sheet · content · side panel</div>
+            <div class="node-sub">Files, What's New, Preview tab</div>
+            <span class="sees can">can replace content</span>
+          </div>
+          <div class="flow-arrow" aria-hidden="true"><span>file</span></div>
+          <div class="node kind-opaque">
+            <div class="node-kicker">4 · Preview</div>
+            <div class="node-title">FilePreviewPanel</div>
+            <div class="node-sub">Full screen on compact, docked above lg</div>
+          </div>
+        </div>
+        <div class="flow-legend">
+          <span><i class="swatch green"></i> replaces the content column</span>
+          <span><i class="swatch grey"></i> layout only</span>
+          <span>The four layers are never all visible at once on a phone.</span>
+        </div>
+      </div>
+
+      <h2>How it works</h2>
+      <ol class="steps">
+        <li>
+          <b>Three tiers, one source.</b> <code>usePanelLayout</code> derives
+          <code>compact</code> (width below 768 px or height at most 520 px), <code>rail</code>
+          (768–1279 px at a usable height) and <code>docked</code> (1280 px and up). The height rule is
+          the landscape switch: an 844 &times; 390 phone is wider than 768 px but must not receive the
+          tablet chrome.
+        </li>
+        <li>
+          <b>The header belongs to compact.</b> <code>AppFrame</code> renders <code>Header</code> on
+          every page, but the 56 px bar is shown only while compact, so a landscape phone keeps the
+          hamburger and the right-panel toggle. It carries no brand logo; the mark lives in the left
+          sheet, and the tab title and footer still identify the app.
+        </li>
+        <li>
+          <b>The left sheet is a content-area overlay.</b> <code>SidebarDrawer</code> is
+          <code>absolute inset-0</code> inside the page's relative content grid, not
+          <code>fixed top-14</code>. It therefore fits below the announcement bar and the header at every
+          width. It is full width when compact and 22 rem beside the rail otherwise, and its own close
+          control plus the backdrop return to the content.
+        </li>
+        <li>
+          <b>The right panel starts closed on compact.</b> <code>MetaChangesPanel</code> ignores the
+          stored desktop fold state there and never writes a phone choice back, so arriving at a chat or
+          a workspace always shows its content. Opening it gives it the whole content column; its
+          chevron becomes a back control. The router's <code>openWorkspacePanel</code> intent is consumed
+          but ignored, so a chat or workspace click cannot land on Files.
+        </li>
+        <li>
+          <b>Files are a fourth layer.</b> On compact the preview is a fixed full-screen
+          <code>PanelShell</code>; on rail and docked layouts the right panel hosts it in its Preview tab.
+          A compact chat attachment therefore opens one full-screen preview, and the panel underneath
+          stays on the list the user came from.
+        </li>
+        <li>
+          <b>Every page shares the frame.</b> Chat, Meta, topic, workspace, workspace files, agent,
+          Arcana and course pages render <code>AppFrame</code> with a central slot and, where present, a
+          right-panel slot. This is why the three panels behave the same way instead of each page
+          reimplementing the breakpoints.
+        </li>
+      </ol>
+
+      <h2>Components</h2>
+      <table class="table">
+        <thead>
+          <tr><th>Component</th><th>Responsibility</th><th>Where</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Layout hook</td>
+            <td>Compact, rail and docked tiers from width and height.</td>
+            <td><span class="mono">front/src/hooks/usePanelLayout.ts</span></td>
+          </tr>
+          <tr>
+            <td>Page shell</td>
+            <td>Header, content grid, sidebar, content slot, right-panel slot, footer and overlays.</td>
+            <td><span class="mono">front/src/components/Layout/AppFrame.tsx</span></td>
+          </tr>
+          <tr>
+            <td>Left sheet</td>
+            <td>Content-area overlay, full width or 22 rem, with backdrop, close control and the compact
+                user avatar in its header.</td>
+            <td><span class="mono">front/src/components/Sidebar/SidebarDrawer.tsx</span></td>
+          </tr>
+          <tr>
+            <td>Right panel</td>
+            <td>Files, What's New and Preview tabs; full-width replacement and back control on compact.</td>
+            <td><span class="mono">front/src/components/Meta/MetaChangesPanel.jsx</span></td>
+          </tr>
+          <tr>
+            <td>Open-state reader</td>
+            <td>Lets the shell hide the content while the panel is open on compact.</td>
+            <td><span class="mono">front/src/hooks/useRightPanelOpen.ts</span></td>
+          </tr>
+          <tr>
+            <td>Preview layer</td>
+            <td>Full-screen below 1024 px/to the compact tier, docked above it.</td>
+            <td><span class="mono">front/src/components/DocumentPanel/PanelShell.jsx</span></td>
+          </tr>
+        </tbody>
+      </table>
+
+      <h2>Invariants worth keeping</h2>
+      <ul class="checks">
+        <li><b>Content first on compact.</b> A navigation arrival must not unfold the right panel. The
+            stored fold state is a desktop preference, not a phone one.</li>
+        <li><b>The compact sheet header owns the small actions.</b> The brand, the user avatar and the
+            right-panel/close controls sit there; a short landscape sheet also puts Chatty and the
+            centred new-chat/import actions on that row and omits the bottom profile card.</li>
+        <li><b>The sheet is in the content area.</b> Never reintroduce a hard-coded 56 px top offset:
+            the header and announcement can change height, and the drawer must not overlap them.</li>
+        <li><b>One layout source.</b> New responsive panel behavior reads <code>usePanelLayout</code>,
+            not <code>md:</code> or <code>window.innerWidth</code> in a component.</li>
+        <li><b>New pages go through AppFrame.</b> A page that reimplements the grid will drift from the
+            other pages' phone behavior.</li>
+        <li><b>The four layers never stack by accident.</b> On compact, opening a file shows the preview,
+            not the preview plus an open Files panel underneath.</li>
+      </ul>
+
+      <h3>User settings dialog</h3>
+      <ul class="checks">
+        <li><b>One modal, stable ids.</b> The dialog is registered as <code>userSettings</code>; its
+            tabs use the deep-link ids <code>profile</code>, <code>usage</code>, <code>chat</code>,
+            <code>privacy</code>, <code>advanced</code>, <code>memories</code>,
+            <code>encryption</code> and <code>data</code>, with subviews as
+            <code>data/manage|backup|sync</code> and <code>profile/user|institution|feedback</code>.
+            Labels are translated, ids never are.</li>
+        <li><b>Same views in every tier.</b> On a compact viewport the dialog takes the whole screen and
+            closing it returns to the page (or left sheet) underneath; the tabs are a horizontal strip
+            above the content. From <code>md</code> it is a centered card with a 14 rem vertical rail
+            and a body of <code>min(72dvh, 650px)</code>, so a landscape phone can still reach every
+            section.</li>
+        <li><b>Conditional views follow the deployment.</b> Privacy exists with data classification or
+            a brand consent gate; Memories and Encryption follow their modules; the Data tab's Sync
+            section follows <code>isSyncEnabled()</code>; Institution and Feedback follow the brand
+            and the feedback receiver.</li>
+      </ul>
+
+      <h3>Limits</h3>
+      <ul class="checks limits">
+        <li>The compact tier is width/height only; it does not read the device's orientation API.</li>
+        <li>The right panel's width is adjustable only above the compact tier.</li>
+        <li>A left-sheet choice is not persisted; every compact load starts with the sheet closed.</li>
+        <li>The preview is its own layer; it cannot be split beside a phone's chat.</li>
+      </ul>
+
+      <h2>Where to look</h2>
+      <ul class="paths">
+        <li><span class="mono">front/src/hooks/useWindowSize.ts</span> - the width and height subscription
+            the layout hook builds on</li>
+        <li><span class="mono">front/src/components/Sidebar/SidebarWrapper.tsx</span> - rail, docked panel
+            and sheet selection</li>
+        <li><span class="mono">front/src/components/Workspace/WorkspaceRightPanel.jsx</span> - the
+            navigation intent and the preview tab</li>
+        <li><span class="mono">front/src/modals/UserSettings/UserSettingsModal.jsx</span> - the
+            settings tabs, their conditional availability and the deep-link parser</li>
+        <li><span class="mono">e2e/tests/layout-panels.spec.ts</span> - the five-viewport layout and
+            user-settings checks</li>
+      </ul>
+    </section>
     <footer class="page-footer">
       <p>
         Sources: the repository at <span class="mono">gwdg/chat-ai</span>, its developer notes and the
         feature documents under <span class="mono">docs/</span>. Facts are checked against the code on
-        12 December 2026; this page is a reading aid, not a specification.
+        14 December 2026; this page is a reading aid, not a specification.
       </p>
       <p>
-        Not covered here on purpose: visual polish and sidebar work, tutorial copy, and internal
+        Not covered here on purpose: visual polish and cosmetic sidebar work, tutorial copy, and internal
         refactors without an architectural consequence.
       </p>
     </footer>

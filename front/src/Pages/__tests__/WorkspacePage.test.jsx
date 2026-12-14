@@ -52,6 +52,10 @@ vi.mock("../../components/Footer/CollapsibleFooter", () => ({ default: () => nul
 vi.mock("../../components/Workspace/WorkspaceComposer", () => ({ default: () => null }));
 vi.mock("../../components/Workspace/WorkspaceRightPanel", () => ({ default: () => null }));
 
+vi.mock("../../components/Layout/AppFrame", () => ({
+  default: ({ children }) => <div>{children}</div>,
+}));
+
 import WorkspacePage from "../WorkspacePage";
 
 beforeEach(() => {

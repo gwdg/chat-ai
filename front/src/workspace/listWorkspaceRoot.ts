@@ -5,18 +5,21 @@ import { workspaceRootSourceId, type RootEntry } from "./workspaceRoot";
 
 export async function listWorkspaceRoot(args: {
   rootProvider: FileProvider | null;
-  workspaceId: string;
+  /** The workspace whose root this is. Absent for a chat's own OPFS tree. */
+  workspaceId?: string;
   mounts: WorkspaceMountRow[];
   path: string;
 }): Promise<RootEntry[]> {
   const { rootProvider, workspaceId, mounts, path } = args;
-  if (!rootProvider || !workspaceId) return [];
+  if (!rootProvider) return [];
   await rootProvider.connect();
   const page = await rootProvider.list(path);
   const local: RootEntry[] = page.entries.map((entry) => ({
     ...entry,
     local: true,
   }));
+  // A chat's own tree has no mounts and no synthetic `/chats` folder; it is the root.
+  if (!workspaceId) return local;
   const prefix = path === "/" ? "/" : `${path}/`;
   const virtual = new Map<string, RootEntry>();
   for (const mount of mounts) {

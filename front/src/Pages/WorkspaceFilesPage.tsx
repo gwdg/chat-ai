@@ -24,10 +24,8 @@ import { useUpdateUserData } from "../hooks/useUpdateUserData";
 import { getDefaultConversation } from "../utils/conversationUtils";
 import { selectUserSettings } from "../Redux/reducers/userSettingsReducer";
 
-import AnnouncementBar from "../components/Header/AnnouncementBar";
-import CollapsibleFooter from "../components/Footer/CollapsibleFooter";
-import Header from "../components/Header/Header";
-import SidebarWrapper from "../components/Sidebar/SidebarWrapper";
+import AppFrame from "../components/Layout/AppFrame";
+import { usePanelLayout } from "../hooks/usePanelLayout";
 import PageKindHeader from "../components/Others/PageKindHeader";
 import WorkspaceStorageTree from "../components/Workspace/WorkspaceStorageTree";
 import { WorkspacePreviewPane } from "../components/Workspace/WorkspaceRightPanel";
@@ -76,6 +74,7 @@ export default function WorkspaceFilesPage() {
   const { workspaceId = "" } = useParams();
   const navigate = useNavigate();
   const { t } = useTranslation();
+  const { isCompact } = usePanelLayout();
   const userSettings = useSelector(selectUserSettings);
   const modelsData = useUpdateModelsData();
   const userData = useUpdateUserData();
@@ -247,27 +246,13 @@ export default function WorkspaceFilesPage() {
   const workspaceColor = workspace ? topicColor(workspace).hex : undefined;
 
   return (
-    <div className="grid h-dvh grid-rows-[auto_1fr]">
-      <div className="min-w-0 overflow-x-clip">
-        <AnnouncementBar />
-        <Header
-          className="md:hidden"
-          localState={draftState}
-          setLocalState={setDraftState}
-          modelsData={modelsData}
-          userData={userData}
-        />
-      </div>
-
-      <div className="grid grid-cols-1 grid-rows-[1fr_auto] gap-y-1 overflow-hidden bg-base-200 md:grid-cols-[auto_1fr] md:grid-rows-[1fr_auto] md:gap-x-2 md:pt-1">
-        <SidebarWrapper
-          localState={draftState}
-          setLocalState={setDraftState}
-          userData={userData}
-          modelsData={modelsData}
-        />
-
-        <main className="relative flex min-h-0 min-w-0 flex-col overflow-hidden">
+    <AppFrame
+      localState={draftState}
+      setLocalState={setDraftState}
+      userData={userData}
+      modelsData={modelsData}
+    >
+        <main className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
           {workspaceMissing ? (
             <div className="flex flex-1 items-center justify-center p-6">
               <div className="w-full max-w-md rounded-2xl border border-base-300 bg-base-100 p-6 text-center shadow-sm">
@@ -325,7 +310,7 @@ export default function WorkspaceFilesPage() {
               >
                 <div
                   className={`min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-xl border border-base-300 bg-base-100 ${
-                    preview ? "hidden md:flex" : "flex"
+                    preview ? (isCompact ? "hidden" : "flex") : "flex"
                   }`}
                 >
                   <WorkspaceStorageTree
@@ -338,7 +323,9 @@ export default function WorkspaceFilesPage() {
                 {preview && (
                   <aside
                     data-testid="workspace-files-preview"
-                    className="relative flex min-h-0 w-full flex-col overflow-hidden rounded-xl border border-base-300 bg-base-100 md:w-[var(--files-split)] md:shrink-0"
+                    className={`relative flex min-h-0 w-full flex-col overflow-hidden rounded-xl border border-base-300 bg-base-100 ${
+                      isCompact ? "" : "md:w-[var(--files-split)] md:shrink-0"
+                    }`}
                   >
                     <div
                       role="separator"
@@ -352,7 +339,7 @@ export default function WorkspaceFilesPage() {
                       onPointerDown={handleSplitPointerDown}
                       onKeyDown={handleSplitKeyDown}
                       onDoubleClick={() => commitSplit(DEFAULT_SPLIT)}
-                      className="absolute inset-y-0 -left-1.5 z-10 hidden w-3 cursor-col-resize touch-none md:block after:absolute after:inset-y-0 after:left-1/2 after:w-0.5 after:-translate-x-1/2 after:bg-primary after:opacity-0 after:transition-opacity hover:after:opacity-60 focus-visible:outline-none focus-visible:after:opacity-100"
+                      className={`${isCompact ? "hidden" : "absolute inset-y-0 -left-1.5 z-10 block w-3 cursor-col-resize touch-none"} after:absolute after:inset-y-0 after:left-1/2 after:w-0.5 after:-translate-x-1/2 after:bg-primary after:opacity-0 after:transition-opacity hover:after:opacity-60 focus-visible:outline-none focus-visible:after:opacity-100`}
                     />
                     <WorkspacePreviewPane
                       request={preview}
@@ -364,9 +351,6 @@ export default function WorkspaceFilesPage() {
             </>
           ) : null}
         </main>
-
-        <CollapsibleFooter className="row-start-3 col-span-full md:row-start-2 md:col-start-1 md:col-end-3" />
-      </div>
-    </div>
+    </AppFrame>
   );
 }

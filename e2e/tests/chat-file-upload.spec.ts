@@ -73,8 +73,10 @@ test.describe("chat attachments", () => {
             { timeout: 120_000 },
           );
         } else {
+          // A text attachment is inlined into the user turn, so the mocked
+          // reply quotes the prompt followed by the file's text.
           await expect(
-            page.getByText(`Mocked reply to: ${PROMPT}`, { exact: true }),
+            page.getByText(new RegExp(`Mocked reply to: ${PROMPT}`)),
           ).toBeVisible({ timeout: 20_000 });
         }
       },

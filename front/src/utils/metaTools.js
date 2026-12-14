@@ -18,6 +18,7 @@ import {
   isDataClassificationEnabled,
   normalizeDataClassification,
 } from "../config/dataClassification";
+import { resolveShowDataClassification } from "../Redux/reducers/userSettingsReducer";
 import {
   brandRestrictionLines,
   brandRestrictionSummary,
@@ -236,7 +237,7 @@ function buildSettingsLines(userSettings = {}, interfaceSettings = {}) {
     ...(isDataClassificationEnabled()
       ? [
           `- Show the data classification switch: ${yesNo(
-            userSettings.show_data_classification !== false,
+            resolveShowDataClassification(userSettings.show_data_classification),
           )}`,
         ]
       : []),
@@ -357,6 +358,7 @@ export function buildConversationSettingsSummary(
     ...(isFeatureEnabled("memories")
       ? [`memory mode override ${memoryOverride}`]
       : []),
+    `agentic mode ${settings.agentic_mode === true ? "on" : "off"}`,
     `tools ${settings.enable_tools ? "enabled" : "disabled"}${
       settings.enable_tools && enabledTools.length
         ? ` (${enabledTools.join(", ")})`

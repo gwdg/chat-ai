@@ -1,4 +1,3 @@
-import { useState } from "react";
 import { Link } from "react-router";
 import { useTranslation } from "react-i18next";
 import { Debug } from "@carbon/icons-react";
@@ -11,6 +10,7 @@ import { useBrand } from "../../config/BrandProvider";
 import { localizeBrandValue, withBase } from "../../config/brands";
 import { isFeedbackReportEnabled } from "../../apis/feedback";
 import { useModal } from "../../modals/ModalContext";
+import { usePanelLayout } from "../../hooks/usePanelLayout";
 
 /**
  * A footer URL that is a route of this app rather than an external address. A
@@ -68,22 +68,22 @@ function FooterLinkItem({ url, label }: { url: string; label: string }) {
   if (isInternalUrl(url)) {
     return (
       <Link to={url}>
-        <p className="text-center text-info hover:underline">{label}</p>
+        <p className="whitespace-nowrap text-center text-info hover:underline">{label}</p>
       </Link>
     );
   }
   return (
     <a href={url} target="_blank" rel="noopener noreferrer">
-      <p className="text-center text-info hover:underline">{label}</p>
+      <p className="whitespace-nowrap text-center text-info hover:underline">{label}</p>
     </a>
   );
 }
 
 export default function CollapsibleFooter({ className }: { className?: string }) {
-  const [open, setOpen] = useState(false);
   const { t, i18n } = useTranslation();
   const { brand } = useBrand();
   const { openModal } = useModal();
+  const { isCompact } = usePanelLayout();
 
   const configured = brand?.footer?.links ?? DEFAULT_FOOTER_LINKS;
   const helpUrl = brand?.footer?.help
@@ -101,21 +101,37 @@ export default function CollapsibleFooter({ className }: { className?: string })
   const showIso = brand?.footer?.isoCertified !== false;
 
   return (
-    <footer className={`bg-base-100 rounded-xl text-xs md:text-sm ${className}`}>
-      {/* Header / handle: always visible */}
-      <div className="flex justify-between">
-        
-        <div className=" h-[3vh] top-0 flex items-center justify-center gap-3 truncate overflow-hidden">
-          <button
-          type="button"
-          aria-expanded={open}
-          aria-controls="footer-content"
-          onClick={() => {}}
-          className="w-full h-[3vh] flex items-center justify-center gap-2 rounded-t-xl"
+    <footer
+      className={`rounded-lg bg-base-100 px-1 pb-1 text-[10px] ${
+        isCompact ? "" : "md:rounded-xl md:px-0 md:pb-0 md:text-sm"
+      } ${className}`}
+    >
+      <div
+        className={
+          isCompact
+            ? "flex items-center gap-1.5"
+            : "flex flex-col gap-0.5 md:flex-row md:flex-wrap md:items-center md:justify-between md:gap-0"
+        }
+      >
+        {/* A label never breaks across lines; the row grows or wraps between links,
+            because the old fixed 3vh height clipped a wrapped label. */}
+        {/* Desktop keeps the 12 px inset the old footer got from its leading
+            spacer; a phone row keeps its small 4 px margin. */}
+        <div
+          className={
+            isCompact
+              ? "flex min-w-0 flex-1 flex-wrap items-center justify-center gap-x-2 gap-y-0 px-1"
+              : "flex min-w-0 flex-wrap items-center justify-center gap-x-2 gap-y-0 px-1 py-0.5 md:min-h-[3vh] md:gap-3 md:px-3 md:py-0"
+          }
         >
-        </button>
           {/* Version Display - Desktop and Tablet */}
-          <div className="hidden md:block flex flex-col md:flex-row justify-center items-center gap-4 text-base-content w-full md:p-0 py-2">
+          <div
+            className={
+              isCompact
+                ? "hidden"
+                : "hidden w-full flex-col items-center justify-center gap-4 text-base-content md:flex md:w-auto md:flex-row md:p-0"
+            }
+          >
             <VersionDisplay />
           </div>
           {helpUrl && (
@@ -126,31 +142,40 @@ export default function CollapsibleFooter({ className }: { className?: string })
           ))}
         </div>
 
-        {/* Right section */}
-        <div className="interface-toggles h-[3vh] top-0 flex items-center pr-3 gap-2"> 
+        {/* Right section: its own row on a phone, a compact strip on desktop.
+            The controls stay on one line and are small enough that four of them
+            do not cost a second row on a narrow screen. */}
+        <div
+          className={
+            isCompact
+              ? "interface-toggles flex shrink-0 flex-nowrap items-center justify-center gap-0.5 border-l border-base-300/60 px-1"
+              : "interface-toggles flex flex-nowrap items-center justify-center gap-0.5 border-t border-base-300/60 px-1 py-0.5 md:h-[3vh] md:justify-end md:gap-2 md:border-0 md:py-0 md:pr-3"
+          }
+        >
           {showIso ? (
-            <p className="hidden md:block text-center w-full flex flex-grow whitespace-nowrap overflow-visible text-base-content">
+            <p className="hidden whitespace-nowrap text-center text-base-content md:block">
               {t("footer.iso_certified")}
             </p>
           ) : null}
-          <ThemeToggle />
           <InstallAppButton />
+          <ThemeToggle />
           {isFeedbackReportEnabled() && (
             <button
               type="button"
-              className="btn btn-ghost btn-sm btn-square touch-manipulation"
+              className={`btn btn-ghost btn-square touch-manipulation ${isCompact ? "btn-xs" : "btn-sm"}`}
               data-guide="bug-report"
               title={t("bug_report.title")}
               aria-label={t("bug_report.title")}
               onClick={() => openModal("bugReport")}
               style={{ WebkitTapHighlightColor: "transparent" }}
             >
-              <Debug size={20} className="flex-shrink-0 text-accent" />
+              <Debug
+                className={`flex-shrink-0 text-accent ${isCompact ? "h-4 w-4" : "h-5 w-5"}`}
+              />
             </button>
           )}
           <LanguageSelector />
         </div>
-
       </div>
     </footer>
   );

@@ -19,6 +19,10 @@ vi.mock("../../../modals/ModalContext", () => ({
   useModal: () => ({ openModal }),
 }));
 
+vi.mock("../../../hooks/useInstallPrompt", () => ({
+  default: () => ({ canInstall: true, promptInstall: vi.fn() }),
+}));
+
 import CollapsibleFooter from "../CollapsibleFooter";
 
 const store = configureStore({
@@ -45,12 +49,28 @@ describe("CollapsibleFooter", () => {
     currentBrand.current = getBrandProfile("chat-ai");
     renderFooter();
 
-    expect(linkFor("Data Privacy (ChatAI)")).toHaveAttribute(
+    expect(linkFor("Data Privacy")).toHaveAttribute(
       "href",
-      "https://docs.ai.gwdg.de/en/user/ai-services/chat-ai/features/data-and-privacy/index.html",
+      "https://docs.ai.gwdg.de/en/user/terms-and-conditions/data-privacy/index.html",
     );
     expect(linkFor("Imprint")).toHaveAttribute("href", "https://gwdg.de/imprint/");
     expect(screen.getByText("ISO 27001 Certified")).toBeInTheDocument();
+  });
+
+  it("puts the install button before the theme toggle", () => {
+    currentBrand.current = getBrandProfile("chat-ai");
+    renderFooter();
+
+    const install = document.querySelector("[data-guide='pwa-install']");
+    const theme = document.querySelector("[data-guide='theme-toggle']");
+    expect(install).not.toBeNull();
+    expect(theme).not.toBeNull();
+    expect(
+      install.compareDocumentPosition(theme) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    // Same square hitbox: the theme button used to carry an extra px-6.
+    expect(theme).toHaveClass("btn-square");
+    expect(theme).not.toHaveClass("px-6");
   });
 
   it("uses a brand's own link and drops the GWDG ISO claim", () => {
@@ -81,15 +101,15 @@ describe("CollapsibleFooter", () => {
     const { unmount } = renderFooter();
     expect(linkFor("Docs")).toHaveAttribute(
       "href",
-      "https://docs.ai.gwdg.de/en/user/ai-services/chat-ai/index.html",
+      "https://docs.ai.gwdg.de/en/services/chat-ai/index.html",
     );
-    expect(linkFor("Data Privacy (ChatAI)")).toHaveAttribute(
+    expect(linkFor("Data Privacy")).toHaveAttribute(
       "href",
-      "https://docs.ai.gwdg.de/en/user/ai-services/chat-ai/features/data-and-privacy/index.html",
+      "https://docs.ai.gwdg.de/en/user/terms-and-conditions/data-privacy/index.html",
     );
     expect(linkFor("Terms of Use")).toHaveAttribute(
       "href",
-      "https://docs.ai.gwdg.de/en/user/terms-and-conditions/index.html",
+      "https://docs.ai.gwdg.de/en/user/terms-and-conditions/terms-of-use/index.html",
     );
     unmount();
 
@@ -97,15 +117,15 @@ describe("CollapsibleFooter", () => {
     renderFooter();
     expect(linkFor("Doku")).toHaveAttribute(
       "href",
-      "https://docs.ai.gwdg.de/user/ai-services/chat-ai/index.html",
+      "https://docs.ai.gwdg.de/services/chat-ai/index.html",
     );
-    expect(linkFor("Datenschutz (ChatAI)")).toHaveAttribute(
+    expect(linkFor("Datenschutz")).toHaveAttribute(
       "href",
-      "https://docs.ai.gwdg.de/user/ai-services/chat-ai/features/data-and-privacy/index.html",
+      "https://docs.ai.gwdg.de/user/terms-and-conditions/data-privacy/index.html",
     );
     expect(linkFor("Nutzungsbedingungen")).toHaveAttribute(
       "href",
-      "https://docs.ai.gwdg.de/user/terms-and-conditions/index.html",
+      "https://docs.ai.gwdg.de/user/terms-and-conditions/terms-of-use/index.html",
     );
   });
 
@@ -126,7 +146,7 @@ describe("CollapsibleFooter", () => {
     const about = linkFor("About");
     expect(about).toHaveAttribute("href", "/about");
     expect(about).not.toHaveAttribute("target");
-    expect(linkFor("Data Privacy (ChatAI)")).toHaveAttribute("target", "_blank");
+    expect(linkFor("Data Privacy")).toHaveAttribute("target", "_blank");
   });
 
   it("offers the bug report only when a feedback receiver is configured", async () => {
@@ -163,7 +183,7 @@ describe("CollapsibleFooter", () => {
     renderFooter();
 
     expect(screen.queryByText("Imprint")).not.toBeInTheDocument();
-    expect(screen.getByText("Data Privacy (ChatAI)")).toBeInTheDocument();
+    expect(screen.getByText("Data Privacy")).toBeInTheDocument();
     expect(linkFor("Support")).toHaveAttribute(
       "href",
       "mailto:support@example.org",

@@ -97,6 +97,7 @@ describe("ChatAgentSidebar what's new scope", () => {
     const tabs = lastPanel().tabs;
     expect(tabs.map((tab) => tab.id)).toEqual(["files"]);
     expect(tabs.map((tab) => tab.label)).not.toContain("Agents");
+    expect(lastPanel().showChanges).toBe(true);
   });
 
   it("reports only the chat's workspaces, agents and attached sessions", () => {
@@ -138,12 +139,24 @@ describe("ChatAgentSidebar what's new scope", () => {
     });
   });
 
-  it("renders nothing when the chat is not attached to a workspace", () => {
+  it("shows the chat's own Files rail when it is not attached to a workspace", () => {
     mocks.chatLinks = [];
 
     render(<ChatAgentSidebar conversationId="chat-1" />);
 
-    expect(mocks.panels).toHaveLength(0);
+    expect(mocks.panels).toHaveLength(1);
+    expect(lastPanel().tabs.map((tab) => tab.id)).toEqual(["files"]);
+    expect(lastPanel().scope).toEqual({
+      agentIds: [],
+      sessionIds: {},
+      conversationIds: [],
+    });
+    expect(lastPanel().scopeKey).toBe("chat:chat-1");
+    expect(lastPanel().defaultCollapsed).toBe(true);
+    expect(lastPanel().showChanges).toBe(false);
+    expect(lastPanel().collapsedStorageKey).toBe(
+      "chatai.chat.files-collapsed:chat-1",
+    );
   });
 
   it("keeps the full session list of an agent bridged to the workspace", () => {

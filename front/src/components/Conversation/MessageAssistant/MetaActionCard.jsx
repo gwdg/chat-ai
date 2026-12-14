@@ -261,6 +261,9 @@ const buildCreateChatPayload = (
     }
     settings.memory_group_override = overrides.memory_group_override;
   }
+  if (overrides.agentic_mode !== undefined) {
+    settings.agentic_mode = overrides.agentic_mode;
+  }
   if (
     overrides.enable_tools !== undefined &&
     !isConversationSettingLocked("enable_tools")
@@ -425,6 +428,7 @@ export default function MetaActionCard({
     top_p: "meta_chat.setting_top_p",
     reasoning_effort: "settings.reasoning_effort.title",
     memory_mode_override: "settings.memory_mode.label",
+    agentic_mode: "settings.label_agentic_mode",
     enable_tools: "settings.tools_title",
     enable_web_search: "settings.label_web_search",
     web_search: "settings.label_web_search",

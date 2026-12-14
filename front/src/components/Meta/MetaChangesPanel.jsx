@@ -15,6 +15,11 @@ import {
   META_LAST_CHECK_KEY,
   META_LAST_CHECK_RESULT_KEY,
 } from "../../hooks/useMetaChatSend";
+import {
+  announceRightSidePanel,
+  RIGHT_PANEL_TOGGLE_EVENT,
+} from "../../utils/rightSidePanel";
+import { usePanelLayout } from "../../hooks/usePanelLayout";
 
 const COLLAPSED_KEY = "chatai.meta.changes-collapsed";
 const WIDTH_KEY = "chatai.meta.changes-width-v2";
@@ -36,9 +41,9 @@ const readWidth = () => {
   }
 };
 
-const readStoredCollapsed = () => {
+const readStoredCollapsed = (key = COLLAPSED_KEY) => {
   try {
-    const stored = localStorage.getItem(COLLAPSED_KEY);
+    const stored = localStorage.getItem(key);
     if (stored === "true") return true;
     if (stored === "false") return false;
     return null;
@@ -47,9 +52,10 @@ const readStoredCollapsed = () => {
   }
 };
 
-const readCollapsed = () => {
-  const stored = readStoredCollapsed();
+const readCollapsed = (key = COLLAPSED_KEY, defaultCollapsed) => {
+  const stored = readStoredCollapsed(key);
   if (stored !== null) return stored;
+  if (typeof defaultCollapsed === "boolean") return defaultCollapsed;
   return window.innerWidth < 1280;
 };
 
@@ -90,13 +96,29 @@ export default function MetaChangesPanel({
   onActiveTabChange,
   revealSignal = 0,
   expandSignal = 0,
+  collapsedStorageKey = COLLAPSED_KEY,
+  defaultCollapsed,
+  // The global Meta chat and workspace chats show the What's new report. A
+  // normal chat's Files rail has no workspace scope, so the tab is left out.
+  showChanges = true,
+  // A compact screen gives an open panel the whole content column; it never
+  // sits beside the chat.
+  fullWidth: fullWidthProp = false,
 }) {
   const { t, i18n } = useTranslation();
+  const { isCompact } = usePanelLayout();
+  const fullWidth = fullWidthProp || isCompact;
   const [state, setState] = useState(() => readStored(scopeKey));
   // A caller that arrives with an expand signal (a click that opened a workspace or
   // one of its chats) starts unfolded, without waiting a frame in the rail.
+  // On a compact screen the panel always starts closed: arriving at a chat must
+  // land on the chat, never on Files.
   const [collapsed, setCollapsed] = useState(() =>
-    expandSignal > 0 ? false : readCollapsed(),
+    isCompact
+      ? true
+      : expandSignal > 0
+        ? false
+        : readCollapsed(collapsedStorageKey, defaultCollapsed),
   );
   const [width, setWidth] = useState(readWidth);
   const [innerTab, setInnerTab] = useState("changes");
@@ -114,34 +136,86 @@ export default function MetaChangesPanel({
   const activeContentTab = tabs.find((tab) => tab.id === activeTab) ?? null;
   const changesTitle = t("meta_chat.changes_title");
 
+  // A Files-only rail has no changes tab to stay on. Its caller starts on
+  // `files`; this covers a caller that leaves the controlled tab at the default.
+  useEffect(() => {
+    if (showChanges || activeTab !== "changes" || tabs.length === 0) return;
+    const first = tabs[0].id;
+    setInnerTab(first);
+    onActiveTabChange?.(first);
+  }, [showChanges, activeTab, tabs, onActiveTabChange]);
+
   useEffect(() => {
     setState(readStored(scopeKey));
   }, [scopeKey]);
 
-  // Opening a file must show its tab, even when the panel was collapsed for the
-  // narrower window — the file is the reason the panel is being looked at.
+  // A per-chat rail keeps its own fold state; switching conversations must not
+  // inherit the previous one's choice. On a compact screen the panel is closed
+  // on every load and after every conversation switch, so the chat comes first.
   useEffect(() => {
-    if (revealSignal) setCollapsed(false);
-  }, [revealSignal]);
+    if (isCompact) {
+      setCollapsed(true);
+      return;
+    }
+    setCollapsed(readCollapsed(collapsedStorageKey, defaultCollapsed));
+    // `expandSignal` is deliberately not a dependency: a new arrival unfolds
+    // through the effect below, not by re-reading the stored state.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isCompact, collapsedStorageKey, defaultCollapsed]);
+
+  // Opening a file must show its tab, even when the panel was collapsed for the
+  // narrower window — the file is the reason the panel is being looked at. On a
+  // compact screen the file opens in the full-screen preview layer instead, so
+  // the panel stays where it was.
+  useEffect(() => {
+    if (revealSignal && !isCompact) setCollapsed(false);
+  }, [revealSignal, isCompact]);
 
   useEffect(() => {
     if (expandSignal) setCollapsed(false);
   }, [expandSignal]);
 
+  // The phone header toggles the rail; the open state is announced so the chat
+  // page can give the rail the full width.
   useEffect(() => {
-    if (typeof window.matchMedia !== "function") return undefined;
-    const mediaQuery = window.matchMedia("(max-width: 1279px)");
-    const syncCollapsed = () => {
-      if (readStoredCollapsed() !== null) return;
-      setCollapsed(mediaQuery.matches);
-    };
-    mediaQuery.addEventListener?.("change", syncCollapsed);
-    window.addEventListener("resize", syncCollapsed);
+    const toggle = () =>
+      setCollapsed((current) => {
+        const next = !current;
+        // A compact open/closed choice belongs to this visit only. Writing it
+        // would make the next phone load land on Files and would override the
+        // desktop preference.
+        if (!isCompact) {
+          try {
+            localStorage.setItem(collapsedStorageKey, String(next));
+          } catch {}
+        }
+        return next;
+      });
+    window.addEventListener(RIGHT_PANEL_TOGGLE_EVENT, toggle);
     return () => {
-      mediaQuery.removeEventListener?.("change", syncCollapsed);
-      window.removeEventListener("resize", syncCollapsed);
+      window.removeEventListener(RIGHT_PANEL_TOGGLE_EVENT, toggle);
     };
-  }, []);
+  }, [collapsedStorageKey, isCompact]);
+
+  useEffect(() => {
+    announceRightSidePanel(!collapsed);
+  }, [collapsed]);
+
+  useEffect(() => {
+    // Compact is handled above (always closed). Above it, a panel without an
+    // explicit choice follows the viewport: folded below 1280, open at desktop.
+    if (isCompact) return undefined;
+    const syncCollapsed = () => {
+      if (readStoredCollapsed(collapsedStorageKey) !== null) return;
+      setCollapsed(
+        typeof defaultCollapsed === "boolean"
+          ? defaultCollapsed
+          : window.innerWidth < 1280,
+      );
+    };
+    window.addEventListener("resize", syncCollapsed);
+    return () => window.removeEventListener("resize", syncCollapsed);
+  }, [isCompact, collapsedStorageKey, defaultCollapsed]);
 
   useEffect(() => {
     const reload = (event) => {
@@ -224,12 +298,17 @@ export default function MetaChangesPanel({
   const toggleCollapsed = () => {
     const next = !collapsed;
     setCollapsed(next);
+    // Compact choices are per visit, as above.
+    if (isCompact) return;
     try {
-      localStorage.setItem(COLLAPSED_KEY, String(next));
+      localStorage.setItem(collapsedStorageKey, String(next));
     } catch {}
   };
 
   if (collapsed) {
+    // On a compact screen the folded panel takes no room at all; the top bar's
+    // toggle is what opens it.
+    if (isCompact) return null;
     return (
       <aside className="hidden h-full min-h-0 w-16 shrink-0 self-stretch flex-col items-center overflow-hidden rounded-xl border border-base-300 bg-base-100 py-2 shadow-sm md:flex">
         <button
@@ -253,16 +332,24 @@ export default function MetaChangesPanel({
 
   return (
     <aside
-      className="relative hidden h-full min-h-0 shrink-0 self-stretch flex-col overflow-hidden rounded-xl border border-base-300 bg-base-100 shadow-sm md:flex"
-      style={{ width: `${width}px` }}
+      className={`relative flex h-full min-h-0 self-stretch flex-col overflow-hidden rounded-xl border border-base-300 bg-base-100 shadow-sm ${
+        fullWidth ? "min-w-0 flex-1" : "shrink-0"
+      }`}
+      style={
+        fullWidth
+          ? { width: "100%", maxWidth: "100%" }
+          : { width: `${width}px`, maxWidth: "calc(100vw - 4rem)" }
+      }
     >
-      <button
-        type="button"
-        onPointerDown={startResize}
-        className="absolute inset-y-0 -left-1 z-20 w-2 cursor-col-resize touch-none"
-        title={t("meta_chat.resize_changes")}
-        aria-label={t("meta_chat.resize_changes")}
-      />
+      {!fullWidth && (
+        <button
+          type="button"
+          onPointerDown={startResize}
+          className="absolute inset-y-0 -left-1 z-20 w-2 cursor-col-resize touch-none"
+          title={t("meta_chat.resize_changes")}
+          aria-label={t("meta_chat.resize_changes")}
+        />
+      )}
       <div className="flex items-center gap-1.5 border-b border-base-300 px-2 py-2">
         {tabs.length > 0 ? (
           <div
@@ -270,16 +357,18 @@ export default function MetaChangesPanel({
             data-guide="meta-tab-strip"
             className="flex min-w-0 flex-1 flex-wrap items-center gap-0.5"
           >
-            <button
-              type="button"
-              role="tab"
-              data-guide="meta-tab-changes"
-              aria-selected={activeTab === "changes"}
-              onClick={() => selectTab("changes")}
-              className={tabClass(activeTab === "changes")}
-            >
-              {changesTitle}
-            </button>
+            {showChanges && (
+              <button
+                type="button"
+                role="tab"
+                data-guide="meta-tab-changes"
+                aria-selected={activeTab === "changes"}
+                onClick={() => selectTab("changes")}
+                className={tabClass(activeTab === "changes")}
+              >
+                {changesTitle}
+              </button>
+            )}
             {tabs.map((tab) => (
               <button
                 key={tab.id}
@@ -299,7 +388,7 @@ export default function MetaChangesPanel({
             {changesTitle}
           </span>
         )}
-        {(tabs.length === 0 || activeTab === "changes") && (
+        {showChanges && (tabs.length === 0 || activeTab === "changes") && (
           <button
             type="button"
             data-guide="meta-check-now"
@@ -317,10 +406,10 @@ export default function MetaChangesPanel({
           type="button"
           onClick={toggleCollapsed}
           className="flex h-5 w-5 shrink-0 items-center justify-center rounded text-base-content/45 hover:bg-base-200 hover:text-base-content"
-          title={t("meta_chat.collapse_changes")}
-          aria-label={t("meta_chat.collapse_changes")}
+          title={t(isCompact ? "document_panel.back_to_chat" : "meta_chat.collapse_changes")}
+          aria-label={t(isCompact ? "document_panel.back_to_chat" : "meta_chat.collapse_changes")}
         >
-          <ChevronRight size={14} />
+          {isCompact ? <ChevronLeft size={14} /> : <ChevronRight size={14} />}
         </button>
       </div>
       {activeContentTab ? (

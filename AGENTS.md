@@ -608,8 +608,15 @@ band, above the search panel and the list.
 It is in `interfaceSettingsSlice`'s `initialState` and `getDefaultState()`; an old persisted state
 without the key falls back to `"topic"` in the selector, so no migration is needed.
 
-Every page mounts its own sidebar (`ChatPage`, `TopicMasterPage`, `WorkspacePage`, `MetaChatPage`,
-`AgentPage`), so opening a topic or workspace row unmounts this instance. The list offset therefore
+Every page mounts `AppFrame`, which owns the header, the content grid, the sidebar, the right-panel
+slot and the footer, so opening a topic or workspace row swaps the central panel but keeps the same
+shell. `SidebarWrapper` renders the 4 rem rail when the layout is not compact and the
+overlay `SidebarDrawer` below 1280 px. The drawer is `absolute inset-0` inside the page's relative
+content grid, never `fixed top-14`: it therefore fits below `AnnouncementBar` + `Header` at every
+width, whatever their height. It is full width when compact (width < 768 px **or** height ≤ 520 px)
+and a 22 rem sheet beside the rail otherwise, has its own close control, and the hamburger/backdrop
+toggle it. The compact header carries no brand mark; the sheet header renders `BrandLogo` (the
+docked layout keeps `AiServicesMenu`). The list offset therefore
 cannot live in the component: `Sidebar/sidebarScroll.ts` keeps it in module state, the scroll
 handler records it and a `useLayoutEffect` restores it before paint, retrying while Dexie still
 returns an empty list. The restore accepts a 64 px tolerance because the same list renders a few
@@ -765,7 +772,10 @@ in `user_settings.mcp_servers`; the Meta chat reads the entry ids from `get_user
 it globally, while the panel inside a workspace chat (`ChatAgentSidebar`) passes a `scope` of that
 chat's workspace ids, so `getWhatsNew` only reports the workspace's chats, agents and the sessions
 attached to them (subagents of an attached session are kept; an active session outside the scope is
-not named). That panel shows only the report: connected agents and their sessions are listed in the
+not named). A chat without a workspace still gets this right-hand rail: `ChatAgentSidebar` renders
+`WorkspaceRightPanel` with a `conversationId`, whose Files tab is `WorkspaceStorageTree` over that
+chat's own OPFS tree (`ConversationStorageProvider`), and the rail starts collapsed with a
+per-conversation key (`chatai.chat.files-collapsed:<id>`). That panel shows only the report: connected agents and their sessions are listed in the
 sidebar, not repeated below the report. The same panel carries three more tabs besides the report —
 **Workspace** (`files_tab`, a read-only `WorkspaceFilesPanel` tree of the workspace root, chat
 folders labelled by chat title) and **Sessions** (`sessions_tab`, a `WorkspaceSessionsPanel` list of
@@ -779,7 +789,17 @@ conventions: it defaults to 240 px (the sidebar's
 `15rem`, clamp 200–1024 after a drag; a dragged width is saved in `chatai.meta.changes-width-v2`
 and reopened at that width), starts collapsed below 1280 px to the same 64 px rail as the
 sidebar, and an explicit collapse/expand (localStorage `chatai.meta.changes-collapsed`) overrides
-the viewport on every later load. Its tab strip is compact (11 px, `whitespace-nowrap`) and wraps:
+the viewport on every later load **above the compact tier**. Its collapse/expand/resize labels say
+"right side panel", not "What's New". On compact (width < 768 px **or** height ≤ 520 px; see §4.38)
+the panel starts closed on every load and ignores the stored desktop preference; the compact `Header`
+renders a right-panel toggle next to `WarningExternalModel` instead (gated by the `workspaces`
+feature). It dispatches `chatai:toggle-right-side-panel`, `MetaChangesPanel` toggles and announces
+`chatai:right-side-panel-state` with `{open}`; `useRightPanelOpen` reads it, and `AppFrame` hides the
+central column while the panel is open on compact. The open panel takes the whole content column,
+shows a back control instead of the collapse chevron, and does not write the phone choice back to
+localStorage. `WorkspaceRightPanel` ignores the router's `openWorkspacePanel` intent on compact (but
+consumes it), so a chat or workspace click lands on its content, never on Files. Its tab strip is
+compact (11 px, `whitespace-nowrap`) and wraps:
 four tabs no longer fit one 240 px row, and a hidden scroll would have put **Agents** out of reach.
 A scoped report shows a topic only when one of those chats
 is in it and omits memories,
@@ -1204,7 +1224,11 @@ GWDG Tools now contains the document-creation and image-analysis toggles, while 
 moved to the Workspace popover.
 GWDG Tools renders one row per tool in a list (`data-guide="tools-grid"` is the `<ul>`): icon and
 label on the left, an on/off `toggle` on the right, warning triangles kept for web search and MCP.
-The Browser agent is the default and only workflow, so codemode is
+Its header carries the per-chat **Agentic mode** switch (`settings.agentic_mode`, off by default,
+`data-guide="agentic-mode"`): on runs the pi agent, off the plain chat path. Both read the same
+`settings.tools` switches; turning it off sets `enable_tools` so the gateway receives the same
+selection, and the tool list itself does not change with the mode.
+The Browser agent is the default workflow, so codemode is
 always on. When a chat has a workspace link, `runAgent` uses
 `workspace/agentVfs.ts` over that workspace's root and mounts for the file tools.
 `agent/workspaceTools.ts` adds the workspace-scoped tools that the plain file tools cannot cover:
@@ -1533,11 +1557,18 @@ Manage/Create dialogs through `WorkspaceStorageManager` — shows the same set:
   saves every downloadable file one after another and reports the failures together. It stays
   available on a read-only source: taking a copy out is a read.
 - **Delete** (`workspace-delete`, `common.delete`) for a writable entry whose provider reports
-  `capabilities.delete`; it is shown only while **every** selected row is deletable. It always asks
-  through `openModal("confirmAction", …)` with `showDontShowAgain: false` and `danger: true`,
-  recursing for a folder; a set asks once (`workspace.delete_selection_confirm` with `count`) and is
-  deleted sequentially, keeping failed rows selected. It then drops the rows that went, resets the
-  upload target if a removed folder held it, and announces `notifyWorkspaceFilesChanged`.
+  `capabilities.delete`; it is shown only while **every** selected row is deletable. It asks through
+  `confirmAction` with `warningKey: "warn_workspace_file_delete"` and `danger: true`, recursing for a
+  folder; a set asks once (`workspace.delete_selection_confirm` with `count`) and is deleted
+  sequentially, keeping failed rows selected. The "don't show this again" choice suppresses the
+  warning for later deletes. It then drops the rows that went, resets the upload target if a removed
+  folder held it, and announces `notifyWorkspaceFilesChanged`. The tree's **trash** control
+  (`data-guide="workspace-trash"`, next to New file) accepts a dragged row set and calls the same
+  `deleteEntries`, so a drop is confirmed exactly like the Delete button and never moves a row;
+  `Files` dragged in from the computer are refused there and go through the normal upload path
+  instead. A deletable row also has a trash icon right of its size
+  (`data-guide="workspace-row-delete"`); it calls `deleteEntries(..., { alwaysAsk: true })`, so it
+  opens the dialog even after the bulk warning was suppressed.
 
 Dragging any row of a selection carries the whole set (`dragging.items`): one `planTransfer` call,
 one confirmation, then one `runTransfer` per item, so a cross-source batch asks once. Rows a provider
@@ -1589,9 +1620,11 @@ because then no file tool is offered at all.
 The attachment hint is dynamic: unattached it invites attaching, attached it names the workspaces and
 says the chat can use all files there. GWDG Tools no longer renders the call limit.
 
-The Browser agent is the default workflow (`utils/sendMessage.jsx#shouldUseBrowserAgent`). A model
-without tool support (`apis/agentEndpoints.ts#modelSupportsTools`) falls back to the plain chat path
-with no tools, and the prompt shows a warning above the input. `runAgent` also refuses to attach any
+The plain chat path is the default workflow; a chat can switch the Browser agent on per
+conversation with Agentic mode (`settings.agentic_mode === true`, missing means off,
+`utils/sendMessage.jsx#shouldUseBrowserAgent`). A model without tool support
+(`apis/agentEndpoints.ts#modelSupportsTools`) also falls back to the plain chat path with no tools,
+and the prompt shows a warning above the input. `runAgent` also refuses to attach any
 tool to such a model, including workspace and connected-agent tools.
 
 pi-ai's `openai-completions` client requires a stream to end with a chunk that carries
@@ -2482,7 +2515,9 @@ while editing:
   removes the ISO 27001 line, which is GWDG's certificate and must not appear under another
   institution's brand. A link URL that is a route of this app renders as a router `Link`; any
   other URL renders as an `<a target="_blank">` — including a same-origin brand `help` asset
-  under `/assets/…pdf`, so `isInternalUrl` excludes paths with a file extension.
+  under `/assets/…pdf`, so `isInternalUrl` excludes paths with a file extension. On phones the
+  links wrap and the theme/install/feedback/language controls sit in a centered second row under
+  a hairline; the version and ISO line stay desktop-only. Desktop keeps one compact row.
 - **Brands are resolved, not persisted.** Precedence is `?brand=` (test override, kept in
   `sessionStorage` for the visit) → `userData[brands.trustedField]` → the first matching
   claim rule → `brands.default`. Nothing brand-related goes into Redux or `localStorage`.
@@ -3103,8 +3138,11 @@ unindexed, need no Dexie version bump, and travel in the full export.
 **A chat owns a list, not one collection.** `settings.arcana_shares` is an array of
 `{collection, name, owner, description?}` written by the user in GWDG Tools → **Arcana Tools**;
 `settings.arcana_share` (the single object an older link writes) is still accepted.
-`arcanaSharesFromSettings(settings)` is the one reader: it merges both, deduplicates by reference
-(`owner/name`), keeps the first entry's name and fills a missing `description` from the second.
+`arcanaSharesFromSettings(settings)` is the one reader: it merges those two link/list bindings,
+deduplicates by reference (`owner/name`), keeps the first entry's name and fills a missing
+`description` from the second. The old single `settings.arcana.id` is deliberately **not** one of
+them: it belongs to the server-side gateway, and turning it into app-side read tools made
+`search_arcana` fail against collections the gateway owns.
 `arcanaShareFromSettings` is just its first element. What a collection is for belongs to the
 **collection**: the saia-rag service stores it (a singleton `collection_info` row, schema v12, read
 with `Repository.get_description()` and written by `set_description()`, which collapses whitespace
@@ -3306,6 +3344,95 @@ Excel, HTML/XHTML, Markdown, AsciiDoc and images (jpg/jpeg/png/tif/tiff/bmp/gif/
 `mime_from_extension` resolves every one of those names as well, so a file whose magic bytes do not
 identify it is still converted. Anything else is marked `Failed: no converter for .<ext> files;
 docling converts …`, which the Arcanas row and the failure toast show verbatim.
+
+### 4.38 The page shell is one panel stack with three tiers
+
+`components/Layout/AppFrame.tsx` is the shared shell for every page: it renders `TourManager`, the
+brand header, `AnnouncementBar`, `Header`, the content grid, `SidebarWrapper`, the central slot, the
+right-panel slot, `CollapsibleFooter` and an overlay slot. A page supplies its central content and,
+where it has one, a right panel. `ChatPage`, `MetaChatPage`, `TopicMasterPage`, `WorkspacePage`,
+`WorkspaceFilesPage`, `AgentPage`, `ArcanaPage` and `CoursePage` all use it; a new page must too,
+rather than copying the grid. The duplication is what used to let chat, workspace and meta disagree
+about when the right panel replaces the chat.
+
+`hooks/usePanelLayout.ts` is the single layout decision, built on `useWindowSize` (which now also
+exposes `windowHeight`):
+
+- **compact**: `width < 768` **or** `height <= 520`. Covers phone portrait, landscape phones and
+  short windows. The top bar is visible, the left sheet and the right panel overlay the content, and
+  a file preview is a full-screen layer above both. `isShort` is the orientation switch; never key
+  the landscape case on width alone.
+- **rail**: 768–1279 px at a usable height. The 4 rem rail is visible, the left sheet slides over it
+  and the right panel is docked.
+- **docked**: >= 1280 px. Rail plus the expanded 15 rem sidebar; the right panel is docked.
+
+`usePanelLayout` returns `isCompact`, `isShort`, `isDockedSidebar`, `isRightPanelDocked` and
+`sheetFullWidth`. Components read those, not `window.innerWidth` or a bare `md:`/`lg:` for panel
+behavior; the CSS breakpoint and the JS decision must not disagree. `PanelShell`, `useWidePanel`'s
+replacement in `WorkspaceRightPanel` and the workspace-files split use the compact flag too, so a
+landscape phone gets a full-screen preview and a 768 px tablet still docks it.
+
+The right panel's open state travels through `utils/rightSidePanel.js`; `useRightPanelOpen` reads
+the announced `{open}` for `AppFrame`, which hides the central column while a compact panel is open.
+`MetaChangesPanel` must keep announcing, and must not write a compact open/closed choice to
+`localStorage` (it would become the desktop preference and make the next phone load land on Files).
+`WorkspaceRightPanel` consumes the router's `openWorkspacePanel` intent but ignores it while compact,
+so navigation always lands on the content. On compact the panel is full width, has a back arrow and
+no resize handle, and a file opens the preview overlay instead of also switching the hidden panel to
+its Preview tab.
+
+The compact `Header` is the only top bar: it has the hamburger, the model selector, the data-safety
+indicator and the right-panel toggle, and no brand logo. The brand mark is in the left sheet header
+(`SidebarContent`), so a phone still shows it when the menu opens. That header also owns the compact
+user avatar (`data-guide="user-settings"`); the bottom profile card is not rendered on a compact
+screen. A short (landscape) sheet additionally puts Chatty beside the avatar and centres the New
+Chat/import actions in the same row, so the list keeps the height the three stacked blocks used to
+take. The prompt box hides its own model button and data-safety indicator while compact, otherwise a
+landscape phone would show two of each.
+
+The e2e layout check is `e2e/tests/layout-panels.spec.ts`; it runs on phone, landscape phone,
+small laptop, tablet and desktop. `e2e/tests/fixtures.ts#isCompactViewport` must mirror the hook, and
+`openSidebar`/`showTutorialPanel` use the hamburger in compact instead of the rail.
+
+### 4.39 User settings: modal id, tab ids and supported views
+
+The dialog is registered as `userSettings` and opened with
+`openModal("userSettings", { localState, userData, modelsData, initialTab })`. It is a `BaseModal`
+with `fullScreenOnCompact`, not a page: on a compact viewport (§4.38) it covers the whole screen and
+closing it returns to the page or left sheet underneath. There the tab rail becomes a horizontal,
+scrollable strip above the content; from `md` the dialog is a centered `max-w-5xl` card and the tabs
+are a 14 rem vertical rail, with the body in `h-[min(72dvh,650px)]`. The compact body uses the full
+height instead, so a landscape phone scrolls its content rather than clipping it.
+`e2e/tests/layout-panels.spec.ts` opens it on phone, landscape, small laptop, tablet and desktop,
+both in English and with the German "Benutzereinstellungen" title.
+
+`initialTab` is the stable deep-link vocabulary. Use the ids, never a translated label:
+
+| Value | Opens |
+| --- | --- |
+| `profile`, `profile/user` | Profile → User |
+| `profile/institution` | Profile → Institution (only while `hasBrandInstitute()`) |
+| `profile/feedback` | Profile → Feedback (only while a feedback receiver is configured) |
+| `usage` | Usage and limits |
+| `chat` | Chat preferences |
+| `privacy` | Privacy: data classification and brand consents (only while one exists) |
+| `advanced` | Advanced: advanced mode and every rendering preference |
+| `memories` | Memories (only while the `memories` feature is on) |
+| `encryption` | Encryption (only while the `e2ee` feature is on) |
+| `data`, `data/manage`, `data/backup`, `data/sync` | Data → Manage data, Encrypted backup, Server synchronization (`sync` only while `isSyncEnabled()`) |
+
+`data/consents` is a legacy alias that opens `privacy`; the old consent section moved there. An
+unknown section falls back to its tab, and an unknown tab is not opened. `/settings/<value>` and
+`/settings/data/<section>` / `/settings/profile/<section>` render through `MarkdownLink` and are
+opened by `useSettingsDeepLink`; the same strings are passed to `tutorialId` steps and to
+`openUserSettings` / `selectSettingsTab` / `selectDataSection` in the feature-guide runtime.
+
+Visible copy is keyed on the id: `user_settings.tabs.<id>.label`, `.title`, `.description`, with the
+data sections under `data_settings` and the profile sections under `profile_settings`. The DOM hooks
+follow the same ids: `settings-tab-<id>`, `data-subtab-<id>`, `data-section-<id>`. A new tab adds its
+entry to `PROFILE_TABS`, the id to `parseInitialTab`'s section sets when it has subviews, both i18n
+files, the deep-link spelling and the Meta-chat description; a new subview must not reuse a
+translated label as its id.
 
 ## 5. Conventions
 

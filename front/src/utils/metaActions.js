@@ -52,6 +52,7 @@ const SUPPORTED_CONVERSATION_SETTING_KEYS = new Set([
   "top_p",
   "reasoning_effort",
   "memory_mode_override",
+  "agentic_mode",
   "enable_tools",
   "enable_web_search",
   "web_search",
@@ -173,6 +174,7 @@ const CREATE_CHAT_SETTING_KEYS = new Set([
   "reasoning_effort",
   "memory_mode_override",
   "memory_group_override",
+  "agentic_mode",
   "enable_tools",
   "enable_web_search",
   "tools",
@@ -255,7 +257,11 @@ function normalizeCreateChat(payload, memoriesEnabled = true) {
       ) {
         settings[key] = value;
       }
-    } else if (key === "enable_tools" || key === "enable_web_search") {
+    } else if (
+      key === "agentic_mode" ||
+      key === "enable_tools" ||
+      key === "enable_web_search"
+    ) {
       if (typeof value === "boolean") settings[key] = value;
     } else if (key === "tools" && value && typeof value === "object" && !Array.isArray(value)) {
       const tools = {};

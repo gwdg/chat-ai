@@ -96,7 +96,18 @@ export default function ChatAgentSidebar({ conversationId }) {
     };
   }, [connectedAgents, sessionIdsFor, workspaceChatLinks, workspaceIds]);
 
-  if (!workspaceIds.length) return null;
+  // A chat without a workspace still gets the Files rail over its own OPFS tree;
+  // it starts folded and has no workspace-scoped What's new report.
+  if (!workspaceIds.length) {
+    return conversationId ? (
+      <WorkspaceRightPanel
+        conversationId={conversationId}
+        userSettings={userSettings}
+        scope={whatsNewScope}
+        scopeKey={`chat:${conversationId}`}
+      />
+    ) : null;
+  }
 
   return (
     <WorkspaceRightPanel

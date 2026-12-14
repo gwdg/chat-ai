@@ -2,6 +2,7 @@ import { Download } from "@carbon/icons-react";
 import { useTranslation } from "react-i18next";
 
 import useInstallPrompt from "../../hooks/useInstallPrompt";
+import { usePanelLayout } from "../../hooks/usePanelLayout";
 
 /**
  * Footer button that offers the browser's install dialog. It renders nothing
@@ -11,6 +12,7 @@ import useInstallPrompt from "../../hooks/useInstallPrompt";
  */
 export default function InstallAppButton() {
   const { t } = useTranslation();
+  const { isCompact } = usePanelLayout();
   const { canInstall, promptInstall } = useInstallPrompt();
 
   if (!canInstall) return null;
@@ -18,7 +20,7 @@ export default function InstallAppButton() {
   return (
     <button
       type="button"
-      className="btn btn-ghost btn-sm btn-square touch-manipulation"
+      className={`btn btn-ghost btn-square touch-manipulation ${isCompact ? "btn-xs" : "btn-sm"}`}
       data-guide="pwa-install"
       title={t("pwa.install")}
       aria-label={t("pwa.install")}
@@ -27,7 +29,9 @@ export default function InstallAppButton() {
       }}
       style={{ WebkitTapHighlightColor: "transparent" }}
     >
-      <Download size={20} className="flex-shrink-0 text-accent" />
+      <Download
+        className={`flex-shrink-0 text-accent ${isCompact ? "h-4 w-4" : "h-5 w-5"}`}
+      />
     </button>
   );
 }
