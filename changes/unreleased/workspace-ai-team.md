@@ -36,15 +36,21 @@ user and answer one after another.
   model (the chat's is the fallback).
 - **The auto switch is a conversation setting** now (saved with the chat, exported and synced), not a
   device-local preference.
-- **Team bundles and folders.** The starter picker offers Science (8), Teaching (5) and Data (5), and
-  the panel imports every `agents/*/AGENTS.md` the team does not list and exports inline members into
-  that folder.
+- **Team bundles.** The starter picker offers Science (8), Teaching (5) and Data (5) and stays
+  available after the first one; a second bundle adds only the roles the team does not have yet, its
+  button counts just those, and a complete bundle disappears.
+- **No duplicates, no orphan files.** A member is unique by name and by AGENTS.md; the add dialog
+  hides files another member uses. Removing a member asks nothing and deletes its AGENTS.md unless a
+  sibling still points at it.
 - **Save an artifact.** A team message with an HTML/diagram fence gets a "Save to workspace" action
   that writes it under `design/` — on the user's confirmation, so the model still never writes.
-- **React.** A button starts a round on the conversation as it stands, without a new prompt and even
-  when a teammate answered last. The request carries one user-role stimulus line; the stored transcript
+- **Run now.** One button starts a round on the conversation as it stands, without a new prompt and
+  even when a teammate answered last or the previous round was stopped; the play/stop pair replaces the
+  separate Run and React buttons. The request carries one user-role stimulus line; the stored transcript
   gets no synthetic question. The round also keeps its own transcript, so the chair sees an answer as
-  soon as it was produced.
+  soon as it was produced. The workspace's "Team active" switch is now the first control, since off it
+  makes the rest of the tab inert, and the chat's "answers after each message" switch sits under it,
+  disabled while no attached team is active.
 - **One master switch.** Turning the team off pauses every member without touching their own
   switches, so switching it back on restores the selection; the per-chat "answers after each message"
   switch still decides whether a round starts at all. The workspace-level state (members, flags,

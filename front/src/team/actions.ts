@@ -1,9 +1,14 @@
-import { listTeamParticipants, saveTeamParticipant } from "../db/workspaceDb";
+import {
+  DuplicateTeamMemberError,
+  deleteTeamParticipant,
+  listTeamParticipants,
+  saveTeamParticipant,
+} from "../db/workspaceDb";
+import type { TeamParticipantRow } from "../db/dbTypes";
 import { createWorkspaceRootProvider } from "../workspace/workspaceRoot";
 import { streamOf } from "../workspace/bytes";
 import { starterPromptPath, starterTeamFor } from "./starterTeam";
 import type { StarterBundle } from "./starterTeam";
-import { openTeamWorkspace, readWorkspaceText } from "./workspaceAccess";
 
 const teamFileSlug = (name) =>
   String(name || "")
@@ -38,6 +43,13 @@ export async function addTeamMemberFromPrompt(
   name: string,
   prompt: string,
 ) {
+  // Refuse a second member with the same name before the file is touched, so a
+  // duplicate does not overwrite the role that is already there.
+  const existing = await listTeamParticipants(workspaceId);
+  const normalized = name.trim().toLowerCase();
+  if (existing.some((member) => member.name.trim().toLowerCase() === normalized)) {
+    throw new DuplicateTeamMemberError();
+  }
   const root = createWorkspaceRootProvider(workspaceId);
   await root.connect().catch(() => {});
   const slug = teamFileSlug(name);
@@ -57,18 +69,26 @@ export async function addTeamMemberFromPrompt(
 }
 
 /**
- * Adds the five starter members. The files are written in the interface language
- * they are created in; the runtime still enforces the workspace's answer language.
+ * Adds the members of a starter bundle. The files are written in the interface
+ * language they are created in; the runtime still enforces the workspace's answer
+ * language. A role the team already has is left alone rather than duplicated, so
+ * the picker stays usable for a second bundle that shares roles with the first.
  */
 export async function addStarterTeam(
   workspaceId: string,
   language: "en" | "de" = "en",
   bundle: StarterBundle = "science",
-) {
+): Promise<{ added: number; skipped: number }> {
+  const existing = await listTeamParticipants(workspaceId);
+  const known = new Set(existing.map((member) => member.slug));
+  const seeds = starterTeamFor(language, bundle);
+  const missing = seeds.filter((seed) => !known.has(seed.slug));
+  if (!missing.length) return { added: 0, skipped: seeds.length };
+
   const root = createWorkspaceRootProvider(workspaceId);
   await root.connect().catch(() => {});
   try {
-    for (const seed of starterTeamFor(language, bundle)) {
+    for (const seed of missing) {
       const path = `/${starterPromptPath(seed.slug)}`;
       await root.write(path, streamOf(seed.prompt), { overwrite: true });
       await saveTeamParticipant({
@@ -82,6 +102,7 @@ export async function addStarterTeam(
   } finally {
     root.close?.();
   }
+  return { added: missing.length, skipped: seeds.length - missing.length };
 }
 
 /**
@@ -123,15 +144,34 @@ export async function listTeamFiles(workspaceId: string): Promise<string[]> {
   }
 }
 
-/** Accepts suggestion-modal candidates: writes each file and records the member. */
+/**
+ * Accepts suggestion-modal candidates: writes each file and records the member.
+ * A candidate whose role is already in the team is skipped, so accepting the same
+ * suggestion twice does not duplicate members or overwrite their files.
+ */
 export async function addSuggestedTeam(
   workspaceId: string,
   candidates: { name: string; prompt: string }[],
-) {
+): Promise<{ added: number; skipped: number }> {
+  const existing = await listTeamParticipants(workspaceId);
+  const names = new Set(existing.map((member) => member.name.trim().toLowerCase()));
+  const paths = new Set(
+    existing.map((member) => member.sourcePath).filter(Boolean),
+  );
+  const missing = candidates.filter((candidate) => {
+    const path = `/agents/${teamFileSlug(candidate.name)}/AGENTS.md`;
+    return (
+      !names.has(candidate.name.trim().toLowerCase()) && !paths.has(path)
+    );
+  });
+  if (!missing.length) {
+    return { added: 0, skipped: candidates.length };
+  }
+
   const root = createWorkspaceRootProvider(workspaceId);
   await root.connect().catch(() => {});
   try {
-    for (const candidate of candidates) {
+    for (const candidate of missing) {
       const slug = teamFileSlug(candidate.name);
       const path = `/agents/${slug}/AGENTS.md`;
       await root.write(path, streamOf(candidate.prompt), { overwrite: true });
@@ -146,72 +186,25 @@ export async function addSuggestedTeam(
   } finally {
     root.close?.();
   }
+  return { added: missing.length, skipped: candidates.length - missing.length };
 }
 
-
 /**
- * Adds every `agents/<slug>/AGENTS.md` the workspace already contains and the team
- * does not list yet. A freshly cloned project with an `agents/` folder becomes a team
- * in one click; the file stays the source of truth.
+ * Removes a member and its `AGENTS.md`. The file is deleted only when no other
+ * member points at it, so a shared role file survives; the row goes in every case.
  */
-export async function importTeamFromFolder(workspaceId: string): Promise<number> {
-  const files = await listTeamFiles(workspaceId);
-  const existing = await listTeamParticipants(workspaceId);
-  const known = new Set(existing.map((member) => member.sourcePath).filter(Boolean));
-  let added = 0;
-  if (!files.length) return 0;
-
-  const workspace = await openTeamWorkspace(workspaceId).catch(() => null);
+export async function removeTeamMember(member: TeamParticipantRow): Promise<void> {
+  await deleteTeamParticipant(member.id);
+  if (!member.sourcePath) return;
+  const siblings = await listTeamParticipants(member.workspaceId);
+  if (siblings.some((row) => row.sourcePath === member.sourcePath)) return;
+  const root = createWorkspaceRootProvider(member.workspaceId);
+  await root.connect().catch(() => {});
   try {
-    for (const path of files) {
-      if (known.has(path)) continue;
-      let prompt = "";
-      try {
-        prompt = await readWorkspaceText(workspace!.vfs, path);
-      } catch {
-        continue;
-      }
-      const name =
-        prompt.match(/^#\s+(.+)$/m)?.[1]?.trim() ||
-        path.split("/").filter(Boolean).at(-2) ||
-        "Member";
-      await saveTeamParticipant({
-        workspaceId,
-        name,
-        prompt,
-        sourcePath: path,
-        enabled: true,
-      });
-      added += 1;
-    }
+    await root.remove(member.sourcePath, { recursive: false });
+  } catch {
+    // The row is already gone; a missing file must not fail the removal.
   } finally {
-    workspace?.close?.();
+    root.close?.();
   }
-  return added;
-}
-
-/**
- * Writes every inline member to `agents/<slug>/AGENTS.md` and switches it to a file
- * member, so the whole team becomes part of the workspace (and of the repository).
- * Members that already have a file are left alone.
- */
-export async function exportTeamToFolder(workspaceId: string): Promise<number> {
-  const members = await listTeamParticipants(workspaceId);
-  let written = 0;
-  for (const member of members) {
-    if (member.sourcePath) continue;
-    const path = `/agents/${member.slug}/AGENTS.md`;
-    await writeTeamMemberFile(workspaceId, path, member.prompt);
-    await saveTeamParticipant({
-      id: member.id,
-      workspaceId,
-      name: member.name,
-      prompt: member.prompt,
-      sourcePath: path,
-      model: member.model ?? null,
-      enabled: member.enabled,
-    });
-    written += 1;
-  }
-  return written;
 }

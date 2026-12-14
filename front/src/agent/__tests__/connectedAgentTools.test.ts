@@ -40,7 +40,10 @@ vi.mock("../../apis/opencodeAgents", () => ({
   readOpencodeFile: (...args) => mocks.readFile(...args),
 }));
 
-import { createConnectedAgentTools } from "../connectedAgentTools";
+import {
+  connectedAgentsPrompt,
+  createConnectedAgentTools,
+} from "../connectedAgentTools";
 
 const session = (id: string, title: string, parentID?: string) => ({
   id,
@@ -279,5 +282,24 @@ describe("connected agent tools workspace scope", () => {
       expect.any(Uint8Array),
     );
     expect(output).toContain("Attached /connected-agents/HPC-agent/img.png");
+  });
+});
+
+describe("connectedAgentsPrompt", () => {
+  it("says nothing when no agent is attached", () => {
+    // A "no agents attached" line made models greet with that observation instead
+    // of answering; the status tool is what answers the question.
+    expect(connectedAgentsPrompt([])).toBe("");
+  });
+
+  it("names the agents that are attached", () => {
+    const prompt = connectedAgentsPrompt([
+      { agent: { id: "agent-1", name: "Alpha" } },
+      { agent: { id: "agent-2" } },
+    ]);
+
+    expect(prompt).toContain("Alpha (agent-1)");
+    expect(prompt).toContain("agent-2 (agent-2)");
+    expect(prompt).toContain("connected_agents_status");
   });
 });

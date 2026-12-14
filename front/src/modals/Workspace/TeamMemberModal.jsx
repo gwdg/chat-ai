@@ -2,7 +2,10 @@ import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import BaseModal from "../BaseModal";
-import { saveTeamParticipant } from "../../db/workspaceDb";
+import {
+  listTeamParticipants,
+  saveTeamParticipant,
+} from "../../db/workspaceDb";
 import { listTeamFiles } from "../../team/actions";
 import { createWorkspaceRootProvider } from "../../workspace/workspaceRoot";
 import { streamOf } from "../../workspace/bytes";
@@ -26,6 +29,7 @@ export default function TeamMemberModal({
   const [prompt, setPrompt] = useState("");
   const [sourcePath, setSourcePath] = useState(null);
   const [files, setFiles] = useState([]);
+  const [fileCount, setFileCount] = useState(0);
   const [model, setModel] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -37,7 +41,21 @@ export default function TeamMemberModal({
     setSourcePath(participant?.sourcePath ?? null);
     setModel(participant?.model ?? "");
     setError("");
-    void listTeamFiles(workspaceId).then(setFiles).catch(() => setFiles([]));
+    void Promise.all([
+      listTeamFiles(workspaceId).catch(() => []),
+      listTeamParticipants(workspaceId).catch(() => []),
+    ]).then(([paths, members]) => {
+      // A file that already backs another member is not offered: saving it would
+      // give two roles the same markdown, which cannot be edited apart.
+      const used = new Set(
+        members
+          .filter((member) => member.id !== participant?.id)
+          .map((member) => member.sourcePath)
+          .filter(Boolean),
+      );
+      setFileCount(paths.length);
+      setFiles(paths.filter((path) => !used.has(path)));
+    });
   }, [isOpen, workspaceId, participant]);
 
   const isFileMember = Boolean(sourcePath);
@@ -90,7 +108,11 @@ export default function TeamMemberModal({
       });
       onClose?.();
     } catch (reason) {
-      setError(reason?.message || t("team.save_failed"));
+      setError(
+        reason?.code === "DUPLICATE_MEMBER"
+          ? t("team.duplicate_member", { name: name.trim() })
+          : reason?.message || t("team.save_failed"),
+      );
     } finally {
       setBusy(false);
     }
@@ -181,7 +203,9 @@ export default function TeamMemberModal({
           </div>
           {files.length === 0 && (
             <p className="text-[10px] text-base-content/50">
-              {t("team.source_no_files")}
+              {fileCount
+                ? t("team.source_all_used")
+                : t("team.source_no_files")}
             </p>
           )}
         </div>

@@ -73,6 +73,24 @@ export type ConnectedAgentContext = {
   agents: ConnectedAgent[];
 };
 
+/**
+ * The system-prompt paragraph that names the agents attached to this chat's workspace.
+ * It is empty when there are none: a "no agents attached" line made models open a
+ * greeting with that observation instead of answering, and `connected_agents_status`
+ * is what answers the question when the user asks. An empty paragraph also keeps the
+ * tools' own descriptions as the only place that mentions agents.
+ */
+export function connectedAgentsPrompt(
+  agents: { agent: { id: string; name?: string } }[],
+): string {
+  if (!agents.length) return "";
+  return `Agents connected to this chat's workspace: ${agents
+    .map(({ agent }) => `${agent.name || agent.id} (${agent.id})`)
+    .join(
+      ", ",
+    )}. They are available through connected_agents_status, connected_agent_list_sessions, connected_agent_history, connected_agent_switch_session, connected_agent_remove_session, connected_agent_files, connected_agent_read_file, and connected_agent_fetch_file. Access is limited to those agents and to the sessions attached to this chat's workspace; use connected_agent_list_sessions to see them, connected_agent_switch_session to change the active session, connected_agent_remove_session only when the user explicitly asks to remove one, and connected_agent_fetch_file for images, PDFs, and other binary files. Never claim to see sessions that are not listed.`;
+}
+
 async function connectedAgents(
   conversationId: string,
 ): Promise<ConnectedAgentContext> {

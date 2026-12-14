@@ -43,14 +43,18 @@ describe("team participants", () => {
   });
 
   it("keeps slugs unique inside a workspace, not across workspaces", async () => {
-    await add("w1", "Analyst");
-    await add("w1", "Analyst");
-    await add("w2", "Analyst");
+    await add("w1", "Note taker");
+    // A different name may still slugify to the same value; the row keeps a suffix.
+    await add("w1", "Note-taker");
+    await add("w2", "Note taker");
 
     const w1 = await listTeamParticipants("w1");
     const w2 = await listTeamParticipants("w2");
-    expect(w1.map((member) => member.slug)).toEqual(["analyst", "analyst-2"]);
-    expect(w2.map((member) => member.slug)).toEqual(["analyst"]);
+    expect(w1.map((member) => member.slug)).toEqual([
+      "note-taker",
+      "note-taker-2",
+    ]);
+    expect(w2.map((member) => member.slug)).toEqual(["note-taker"]);
   });
 
   it("requires a name and finds a member again by id", async () => {
@@ -114,6 +118,51 @@ describe("team participants", () => {
     expect((await getWorkspace("w1"))?.teamMaxTurns).toBe(1);
     await updateWorkspace("w1", { teamMaxTurns: 3 });
     expect((await getWorkspace("w1"))?.teamMaxTurns).toBe(3);
+  });
+
+  it("refuses a second member with the same name or AGENTS.md", async () => {
+    await saveTeamParticipant({
+      workspaceId: "w1",
+      name: "Reviewer",
+      prompt: "# Reviewer\n\nChecks.",
+      sourcePath: "/agents/reviewer/AGENTS.md",
+    });
+
+    await expect(
+      saveTeamParticipant({
+        workspaceId: "w1",
+        name: "reviewer",
+        prompt: "# Reviewer again",
+      }),
+    ).rejects.toMatchObject({ code: "DUPLICATE_MEMBER" });
+
+    await expect(
+      saveTeamParticipant({
+        workspaceId: "w1",
+        name: "Second reviewer",
+        prompt: "# Second",
+        sourcePath: "/agents/reviewer/AGENTS.md",
+      }),
+    ).rejects.toMatchObject({ code: "DUPLICATE_MEMBER" });
+
+    // Renaming onto a sibling's name is refused too, and keeps the row intact.
+    const analyst = await saveTeamParticipant({
+      workspaceId: "w1",
+      name: "Analyst",
+      prompt: "# Analyst",
+    });
+    await expect(
+      saveTeamParticipant({
+        id: analyst,
+        workspaceId: "w1",
+        name: "Reviewer",
+        prompt: "# Analyst",
+      }),
+    ).rejects.toMatchObject({ code: "DUPLICATE_MEMBER" });
+    expect((await listTeamParticipants("w1")).map((row) => row.name)).toEqual([
+      "Reviewer",
+      "Analyst",
+    ]);
   });
 
   it("removes a member", async () => {
