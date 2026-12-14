@@ -457,6 +457,44 @@ describe("Meta chat action markers", () => {
     }
   });
 
+  it("allows experience edits, interface choices and Agentic mode only at Advanced", () => {
+    const text = [
+      '[[SET_SETTING:{"key":"experience_manage","value":{"area":"arcanas","enabled":true}}]]',
+      '[[SET_SETTING:{"key":"experience_ui","value":{"piece":"tools","visible":false}}]]',
+      '[[SET_CONVERSATION_SETTING:{"id":"c1","key":"agentic_mode","value":false}]]',
+    ].join("\n");
+
+    const beginner = getMetaActionProposals(text, {
+      experience: { level: "beginner" },
+    });
+    expect(beginner).toEqual([]);
+
+    const intermediate = getMetaActionProposals(text, {
+      experience: { level: "intermediate" },
+    });
+    expect(intermediate).toEqual([]);
+
+    const advanced = getMetaActionProposals(text, {
+      experience: { level: "advanced" },
+    });
+    expect(advanced).toHaveLength(3);
+    expect(advanced[0]).toMatchObject({
+      type: "setting",
+      key: "experience_manage",
+      value: { area: "arcanas", enabled: true },
+    });
+    expect(advanced[1]).toMatchObject({
+      type: "setting",
+      key: "experience_ui",
+      value: { piece: "tools", visible: false },
+    });
+    expect(advanced[2]).toMatchObject({
+      type: "conversation_setting",
+      key: "agentic_mode",
+      value: false,
+    });
+  });
+
   it("strips all action markers from rendered text", () => {
     const text = [
       "Done.",

@@ -401,6 +401,7 @@ export default function MetaActionCard({
     advanced_mode: "user_settings.chat_preferences.sidebar.advanced.label",
     experience_level: "user_settings.experience.title",
     experience_manage: "user_settings.experience.manage_title",
+    experience_ui: "user_settings.experience.ui_title",
     set_title_once:
       "user_settings.chat_preferences.suggestions.title_once.label",
     conversation_summaries: "user_settings.chat_preferences.summaries.label",
@@ -507,6 +508,12 @@ export default function MetaActionCard({
         `user_settings.experience.manage.${value?.area}.label`,
         { defaultValue: value?.area || "" },
       )} ${value?.enabled ? t("meta_chat.setting_on") : t("meta_chat.setting_off")}`;
+    }
+    if (key === "experience_ui") {
+      return `${t("user_settings.experience.ui_title")}: ${t(
+        `user_settings.experience.ui.${value?.piece}`,
+        { defaultValue: value?.piece || "" },
+      )} ${value?.visible ? t("meta_chat.setting_on") : t("meta_chat.setting_off")}`;
     }
     if (typeof value === "boolean") {
       return value ? t("meta_chat.setting_on") : t("meta_chat.setting_off");
@@ -633,6 +640,19 @@ export default function MetaActionCard({
           }),
           from: current ? t("meta_chat.setting_on") : t("meta_chat.setting_off"),
           to: action.value?.enabled
+            ? t("meta_chat.setting_on")
+            : t("meta_chat.setting_off"),
+        });
+      }
+      if (action.key === "experience_ui") {
+        const current =
+          userSettings.experience?.ui?.[action.value?.piece] !== false;
+        return t("meta_chat.setting_summary", {
+          setting: t(settingLabels[action.key] || action.key, {
+            defaultValue: action.key,
+          }),
+          from: current ? t("meta_chat.setting_on") : t("meta_chat.setting_off"),
+          to: action.value?.visible
             ? t("meta_chat.setting_on")
             : t("meta_chat.setting_off"),
         });
@@ -822,14 +842,27 @@ export default function MetaActionCard({
                 [action.value.area]: action.value.enabled,
               },
             };
+          } else if (action.key === "experience_ui") {
+            const current =
+              settingUpdates.experience ?? userSettings.experience ?? {};
+            settingUpdates.experience = {
+              ...current,
+              ui: {
+                ...(current.ui || {}),
+                [action.value.piece]: action.value.visible,
+              },
+            };
           } else {
             settingUpdates[action.key] = action.value;
           }
-          // `importUserSettings` normalizes the same way: a Beginner has no
-          // editable area, so the expected snapshot must match what is stored.
-          if (settingUpdates.experience?.level === "beginner") {
+          // `importUserSettings` normalizes the same way: only Advanced keeps
+          // editable areas, so the expected snapshot must match what is stored.
+          if (
+            settingUpdates.experience &&
+            settingUpdates.experience.level !== "advanced"
+          ) {
             settingUpdates.experience = {
-              level: "beginner",
+              ...settingUpdates.experience,
               manage: { arcanas: false, mcp_servers: false, agents: false },
             };
           }

@@ -36,15 +36,27 @@ import {
   setSendWithEnter,
   setExperienceLevel,
   setExperienceManage,
+  setExperienceUi,
   selectMcpToolPolicy,
   setMcpToolPolicy,
 } from "../../Redux/reducers/userSettingsReducer";
-import { isToolsEnabled } from "../../utils/modules";
+import {
+  isAgentsEnabled,
+  isArcanasEnabled,
+  isToolPanelAvailable,
+  isToolsEnabled,
+} from "../../utils/modules";
 import {
   isBrandExternalAllowed,
   isBrandLocked,
+  isBrandUiVisible,
 } from "../../config/brandPolicy";
-import { EXPERIENCE_AREAS, EXPERIENCE_LEVELS, experienceRank } from "../../config/experience";
+import {
+  EXPERIENCE_AREAS,
+  EXPERIENCE_LEVELS,
+  EXPERIENCE_UI_PIECES,
+  experienceRank,
+} from "../../config/experience";
 import { isFeatureEnabled } from "../../config/deployment";
 import { useModal } from "../ModalContext";
 import { useSendWithEnter } from "../../hooks/useSendWithEnter";
@@ -91,6 +103,34 @@ export function ExperiencePreference({ userData }) {
   const roleLocked = experience.role === "student";
   const capped = level !== effective;
   const selectedValue = locked ? effective : level;
+  // Editing advanced areas and hiding interface pieces is an Advanced
+  // capability; Intermediate is a read-only preset.
+  const advanced = effective === "advanced";
+
+  // A piece the deployment or brand does not offer is not a choice at all.
+  const uiAvailable = (piece) => {
+    switch (piece) {
+      case "workspaces":
+      case "files":
+        return isFeatureEnabled("workspaces");
+      case "arcanas":
+        return isArcanasEnabled();
+      case "mcp_servers":
+        return isFeatureEnabled("mcp_servers") && isBrandExternalAllowed("mcp");
+      case "agents":
+        return isAgentsEnabled();
+      case "tools":
+        return isToolPanelAvailable();
+      case "model_selector":
+        return isBrandUiVisible("model_selector");
+      case "rendering":
+        return true;
+      case "encryption":
+        return isFeatureEnabled("e2ee");
+      default:
+        return false;
+    }
+  };
 
   return (
     <section className="flex flex-col gap-3" data-guide="profile-experience-preference">
@@ -147,7 +187,7 @@ export function ExperiencePreference({ userData }) {
         </p>
       )}
 
-      {effective !== "beginner" && (
+      {advanced ? (
         <div className="flex flex-col gap-1">
           <p className="text-[11px] font-semibold uppercase tracking-wide text-base-content/50">
             {t("user_settings.experience.manage_title")}
@@ -182,8 +222,30 @@ export function ExperiencePreference({ userData }) {
               </div>
             );
           })}
+
+          <p className="mt-3 text-[11px] font-semibold uppercase tracking-wide text-base-content/50">
+            {t("user_settings.experience.ui_title")}
+          </p>
+          <p className="text-[11px] leading-relaxed text-base-content/60">
+            {t("user_settings.experience.ui_description")}
+          </p>
+          {EXPERIENCE_UI_PIECES.filter(uiAvailable).map((piece) => (
+            <div key={piece} data-guide={`experience-ui-${piece}`}>
+              <ProfilePreferenceSwitch
+                label={t(`user_settings.experience.ui.${piece}`)}
+                checked={experience.ui[piece]}
+                onChange={(visible) =>
+                  dispatch(setExperienceUi({ piece, visible }))
+                }
+              />
+            </div>
+          ))}
         </div>
-      )}
+      ) : effective === "intermediate" ? (
+        <p className="rounded-lg bg-base-200 px-3 py-2 text-[11px] leading-relaxed text-base-content/70">
+          {t("user_settings.experience.manage_from_advanced")}
+        </p>
+      ) : null}
     </section>
   );
 }

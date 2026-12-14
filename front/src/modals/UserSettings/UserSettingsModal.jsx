@@ -42,6 +42,7 @@ import { useBrand } from "../../config/BrandProvider";
 import { brandConsentGate } from "../../config/consent";
 import { isDataClassificationEnabled } from "../../config/dataClassification";
 import { usePanelLayout } from "../../hooks/usePanelLayout";
+import { useExperience } from "../../hooks/useExperience";
 
 const PROFILE_TABS = [
   {
@@ -147,6 +148,8 @@ export default function UserSettingsModal({
   const { t } = useTranslation();
   const { isCompact } = usePanelLayout();
   const { brand } = useBrand();
+  const experience = useExperience(userData);
+  const beginner = !experience.showsConfiguration;
   const choicesModule = isChoicesEnabled();
   // Advanced mode toggles the sidebar's Agents, MCP Servers and Arcanas sections.
   // Offer the switch while at least one of them can appear.
@@ -157,6 +160,13 @@ export default function UserSettingsModal({
     isDataClassificationEnabled() || Boolean(brandConsentGate(brand));
   const availableTabs = PROFILE_TABS.filter((tab) => {
     if (tab.id === "privacy") return privacyAvailable;
+    // A Beginner has no configuration surfaces: no rendering options and no
+    // encryption keys. Both return with Intermediate.
+    if (tab.id === "encryption")
+      return !beginner && experience.ui.encryption && isFeatureEnabled("e2ee");
+    // Data management (import/export, backup, sync) is an Intermediate surface;
+    // Beginner is the simple chat view.
+    if (tab.id === "data") return !beginner;
     const feature = TAB_FEATURES[tab.id];
     return !feature || isFeatureEnabled(feature);
   });
@@ -206,10 +216,11 @@ export default function UserSettingsModal({
 
     if (activeTab === "advanced") {
       const mcpPolicyUseful =
+        !beginner &&
+        experience.ui.mcp_servers &&
         isToolPanelAvailable() &&
         isFeatureEnabled("mcp_servers") &&
         isBrandExternalAllowed("mcp");
-      const renderingFollowsSomething = advancedModeUseful || mcpPolicyUseful;
       return (
         <div className="flex flex-col gap-5">
           {advancedModeUseful && <ExperiencePreference userData={userData} />}
@@ -218,16 +229,6 @@ export default function UserSettingsModal({
               <McpToolPolicyPreference />
             </div>
           )}
-          <div
-            className={
-              renderingFollowsSomething
-                ? "border-t border-base-300 pt-5"
-                : undefined
-            }
-            data-guide="rendering-preference"
-          >
-            <RenderingPreferences />
-          </div>
         </div>
       );
     }
@@ -235,23 +236,32 @@ export default function UserSettingsModal({
     if (activeTab === "chat") {
       return (
         <div className="flex flex-col gap-5">
-          {modelsData ? (
-            <DefaultModelSelector modelsData={modelsData} />
-          ) : (
-            <p className="text-sm text-base-content/70">
-              {t("common.loading")}
-            </p>
-          )}
+          {!beginner &&
+            experience.ui.model_selector &&
+            (modelsData ? (
+              <DefaultModelSelector modelsData={modelsData} />
+            ) : (
+              <p className="text-sm text-base-content/70">
+                {t("common.loading")}
+              </p>
+            ))}
           <div data-guide="submission-preference">
             <SubmissionPreference />
           </div>
           <ConversationSummaryPreference />
           <MessageDisplayPreference />
-          <div data-guide="document-conversion-preference">
-            <DocumentConversionPreference />
-          </div>
+          {!beginner && experience.ui.rendering && (
+            <div data-guide="rendering-preference">
+              <RenderingPreferences />
+            </div>
+          )}
+          {!beginner && (
+            <div data-guide="document-conversion-preference">
+              <DocumentConversionPreference />
+            </div>
+          )}
           {choicesModule && <SuggestionPreference />}
-          <TimeoutSetter />
+          {!beginner && <TimeoutSetter />}
         </div>
       );
     }

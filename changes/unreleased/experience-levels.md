@@ -1,24 +1,28 @@
 # Experience levels and per-area edit switches
 
 Settings → Advanced is now **Experience** (German: *Erfahrungsstufe*), and the single switch became
-one visibility preset plus three independent edit switches.
+one visibility preset, three independent edit switches and an Advanced interface-visibility list.
 
-- **Beginner** (the default for a new account) shows chats, topics and workspaces, and hides the
-  Arcanas, MCP Servers and Agents sections. **Intermediate** shows those sections for browsing and
-  use. **Advanced** adds their editing surfaces and the Agentic-mode workflow.
-- An edit switch per area (`arcanas`, `mcp_servers`, `agents`) makes that area read-only without
-  deleting anything. It only applies inside an area the level already shows.
-- The effective level is `min(your choice, brand maximum, course role)`. A GAIA student is capped at
-  Intermediate, a trainer at Advanced, and a user may always choose lower. A brand can only lower the
-  ceiling and only disable an edit switch, never raise either.
-- The centre follows the level: below Advanced the prompt and header show the model's name instead of
-  the selector, and the tools entry point is gone at Beginner. Agentic mode is offered only at
-  Advanced and a downgraded chat no longer keeps running the browser agent invisibly.
+- **Beginner** (the default for a new account) is the simple chat view: chats and topics only — no
+  Workspaces, Arcanas, MCP Servers or Agents sections, no model selector or default model, no tools
+  button, no chat file rail, no rendering block, no Encryption or Data tab, no temperature/top-p.
+- **Intermediate** adds workspaces, rendering, encryption, the Data tab, the model choice, tools and
+  the chat file rail. Arcanas and MCP Servers are visible but **read-only**, Agents stay hidden, and
+  the Experience tab shows a “starts at Advanced” note instead of edit switches.
+- **Advanced** adds Agents, the edit switches, the interface visibility choices, the Agentic toggle
+  and temperature/top-p. An edit switch makes its area read-only without deleting anything; the
+  interface list can hide a surface the deployment and brand still offer.
+- **Agentic mode** follows the level: off at Beginner, always on at Intermediate, on by default and
+  switchable at Advanced. New conversations start with it on, and the send path resolves the effective
+  value from the level, so a downgraded chat never keeps the browser agent running invisibly.
 - The desktop profile card shows the effective level; a phone shows it in the left sheet.
 - Migration: an existing `advanced_mode: true` becomes Advanced with every edit area on, `false`
   becomes Beginner. The old boolean stays as a derived compatibility field for one release.
 - The settings tab id remains `advanced`, so deep links, tours and the Meta chat keep working. The
-  Meta chat reports the effective level and the switches and can propose changes as usual.
+  Meta chat reports the effective level, the switches and the hidden interface pieces and can propose
+  changes; edits and interface choices are refused below Advanced. `SET_CONVERSATION_SETTING
+  agentic_mode` is likewise dropped below Advanced.
 
-Tests: the resolver, the reducer actions and migration 13 are covered; the sidebar, tools panel,
-Arcana page, workspace agent panel and settings dialog tests were updated for the gates.
+Rendering moved back to **Chat**, beside the chat defaults; the Experience tab holds only the level,
+the edit switches and the interface list. Tests cover the resolver, the reducer actions, migration 13,
+the settings tabs, the centre gating and the Agentic-mode routing.

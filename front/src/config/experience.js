@@ -18,7 +18,25 @@ export const EXPERIENCE_LEVEL_RANK = {
 
 export const DEFAULT_EXPERIENCE_LEVEL = "beginner";
 
+/** The integration areas whose editing is gated by the per-area switches. */
 export const EXPERIENCE_AREAS = ["arcanas", "mcp_servers", "agents"];
+
+/**
+ * Optional interface surfaces an Advanced user may hide. A piece is only ever
+ * removed, never added: the level, the deployment, the brand and the modules
+ * keep their own gates, and a stored `true` cannot bring back a piece they hid.
+ */
+export const EXPERIENCE_UI_PIECES = [
+  "workspaces",
+  "arcanas",
+  "mcp_servers",
+  "agents",
+  "tools",
+  "model_selector",
+  "files",
+  "rendering",
+  "encryption",
+];
 
 export const normalizeExperienceLevel = (value, fallback = DEFAULT_EXPERIENCE_LEVEL) =>
   EXPERIENCE_LEVELS.includes(value) ? value : fallback;
@@ -73,6 +91,17 @@ const readManage = (stored) => {
   return manage;
 };
 
+const readUi = (stored) => {
+  const raw = stored?.experience?.ui;
+  const source =
+    raw && typeof raw === "object" && !Array.isArray(raw) ? raw : null;
+  const ui = {};
+  for (const piece of EXPERIENCE_UI_PIECES) {
+    ui[piece] = source ? source[piece] !== false : true;
+  }
+  return ui;
+};
+
 const readRequestedLevel = (stored) => {
   if (EXPERIENCE_LEVELS.includes(stored?.experience?.level)) {
     return stored.experience.level;
@@ -83,12 +112,24 @@ const readRequestedLevel = (stored) => {
 };
 
 /**
+ * The effective Agentic mode. The level turns it on from Intermediate; only an
+ * Advanced user can switch it off, which the stored conversation setting does.
+ */
+export function resolveAgenticMode(level, stored) {
+  const normalized = normalizeExperienceLevel(level);
+  if (normalized === "beginner") return false;
+  if (normalized === "intermediate") return true;
+  return stored !== false;
+}
+
+/**
  * Resolve the user's request against the ceilings.
  *
  * - Role and brand cap the level; the user can always choose lower.
  * - A brand may pin the level (`lock`) and may forbid an edit area.
+ * - Editing advanced areas and hiding interface pieces is an Advanced-only
+ *   capability; a lower level keeps them read-only/visible.
  * - A student never gets edit switches, even if a stale preference says so.
- * - An Advanced level seeds all edit switches on, but they remain independent.
  */
 export function resolveExperience({ stored, brand = currentBrand(), userData } = {}) {
   const policy = brandExperiencePolicy(brand);
@@ -104,11 +145,19 @@ export function resolveExperience({ stored, brand = currentBrand(), userData } =
   const manage = {};
   for (const area of EXPERIENCE_AREAS) {
     manage[area] = Boolean(
-      level !== "beginner" &&
+      level === "advanced" &&
         requestedManage[area] &&
         policy.manage[area] &&
         role !== "student",
     );
+  }
+
+  // A user's interface choices apply at Advanced only; the presets of the lower
+  // levels already decide what they see, and none of them is a hard gate.
+  const requestedUi = readUi(stored);
+  const ui = {};
+  for (const piece of EXPERIENCE_UI_PIECES) {
+    ui[piece] = level === "advanced" ? requestedUi[piece] : true;
   }
 
   return {
@@ -118,14 +167,29 @@ export function resolveExperience({ stored, brand = currentBrand(), userData } =
     role,
     policy,
     manage,
+    ui,
     canManage: (area) => Boolean(manage[area]),
     seesAdvancedAreas: level !== "beginner",
+    // Beginner is also the "no workspaces, no configuration" tier: the
+    // integration sections, the workspace list, rendering, E2EE, the chat file
+    // rail and the model choice all appear from Intermediate.
+    seesWorkspaces: level !== "beginner",
+    seesFiles: level !== "beginner",
+    showsConfiguration: level !== "beginner",
+    // Agents are the editing-focused area; they stay off the sidebar until
+    // Advanced, where their edit switches also live.
+    seesAgents: level === "advanced",
   };
 }
 
-/** Visibility of one area before module/feature gates are applied. */
+/** Visibility of one area before module/feature/user gates are applied. */
 export const experienceShowsArea = (resolved, area) =>
-  Boolean(resolved?.seesAdvancedAreas && EXPERIENCE_AREAS.includes(area));
+  Boolean(
+    EXPERIENCE_AREAS.includes(area) &&
+      (area === "agents"
+        ? resolved?.seesAgents
+        : resolved?.seesAdvancedAreas),
+  );
 
 /** A compact label key used by the sidebar and settings. */
 export const experienceLevelLabelKey = (level) =>

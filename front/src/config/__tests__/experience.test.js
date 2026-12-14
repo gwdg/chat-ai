@@ -7,6 +7,7 @@ import {
   experienceRoleCap,
   experienceShowsArea,
   minExperienceLevel,
+  resolveAgenticMode,
   normalizeExperienceLevel,
   resolveExperience,
 } from "../experience";
@@ -34,6 +35,8 @@ describe("experience levels", () => {
     const resolved = resolveExperience({ stored: {}, brand: brand() });
     expect(resolved.level).toBe("beginner");
     expect(resolved.seesAdvancedAreas).toBe(false);
+    expect(resolved.seesWorkspaces).toBe(false);
+    expect(resolved.showsConfiguration).toBe(false);
     for (const area of EXPERIENCE_AREAS) {
       expect(resolved.manage[area]).toBe(false);
       expect(resolved.canManage(area)).toBe(false);
@@ -52,14 +55,20 @@ describe("experience levels", () => {
     });
     expect(resolved.level).toBe("intermediate");
     expect(resolved.seesAdvancedAreas).toBe(true);
-    // Intermediate is a reading level until the edit switches are turned on.
+    expect(resolved.seesWorkspaces).toBe(true);
+    expect(resolved.showsConfiguration).toBe(true);
+    // Intermediate shows Arcanas and MCP servers; Agents are an Advanced area.
+    expect(experienceShowsArea(resolved, "arcanas")).toBe(true);
+    expect(experienceShowsArea(resolved, "mcp_servers")).toBe(true);
+    expect(experienceShowsArea(resolved, "agents")).toBe(false);
+    expect(resolved.seesAgents).toBe(false);
+    // Editing advanced areas is an Advanced capability.
     for (const area of EXPERIENCE_AREAS) {
-      expect(experienceShowsArea(resolved, area)).toBe(true);
       expect(resolved.manage[area]).toBe(false);
     }
   });
 
-  it("honors the per-area switches at Intermediate and Advanced", () => {
+  it("honors the per-area switches at Advanced only", () => {
     const resolved = resolveExperience({
       stored: stored("advanced", {
         arcanas: true,
@@ -73,6 +82,51 @@ describe("experience levels", () => {
       mcp_servers: false,
       agents: true,
     });
+    expect(resolved.seesAgents).toBe(true);
+
+    const intermediate = resolveExperience({
+      stored: stored("intermediate", {
+        arcanas: true,
+        mcp_servers: true,
+        agents: true,
+      }),
+      brand: brand(),
+    });
+    expect(intermediate.manage).toEqual({
+      arcanas: false,
+      mcp_servers: false,
+      agents: false,
+    });
+  });
+
+  it("applies the Advanced interface choices only at Advanced", () => {
+    const storedSettings = {
+      experience: {
+        level: "advanced",
+        manage: {},
+        ui: { tools: false, files: false },
+      },
+    };
+    const advanced = resolveExperience({ stored: storedSettings, brand: brand() });
+    expect(advanced.ui.tools).toBe(false);
+    expect(advanced.ui.files).toBe(false);
+    expect(advanced.ui.model_selector).toBe(true);
+
+    const intermediate = resolveExperience({
+      stored: { ...storedSettings, experience: { ...storedSettings.experience, level: "intermediate" } },
+      brand: brand(),
+    });
+    // A lower level owns its preset; the stored Advanced choices come back when
+    // the user returns to Advanced.
+    expect(intermediate.ui.tools).toBe(true);
+    expect(intermediate.ui.files).toBe(true);
+  });
+
+  it("resolves the effective Agentic mode by level", () => {
+    expect(resolveAgenticMode("beginner", true)).toBe(false);
+    expect(resolveAgenticMode("intermediate", false)).toBe(true);
+    expect(resolveAgenticMode("advanced", undefined)).toBe(true);
+    expect(resolveAgenticMode("advanced", false)).toBe(false);
   });
 
   it("reads the deprecated advanced_mode alias when no level is stored", () => {

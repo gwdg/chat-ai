@@ -10,6 +10,7 @@ import { useFeedbackConversationSync } from "../hooks/useFeedbackConversationSyn
 import { useAgents } from "../agents/agentStore";
 import { useUpdateModelsData } from "../hooks/useUpdateModelsData";
 import { useUpdateUserData } from "../hooks/useUpdateUserData";
+import { useExperience } from "../hooks/useExperience";
 import { useSettingsDeepLink } from "../hooks/useSettingsDeepLink";
 import { useSyncEngine } from "../hooks/useSyncEngine";
 
@@ -48,6 +49,7 @@ export default function ChatPage() {
 
   const modelsData = useUpdateModelsData();
   const userData = useUpdateUserData();
+  const experience = useExperience(userData);
   const sendMessage = useSendMessage();
   const globalMcpServers = useSelector(selectGlobalMcpServers);
   const mcpToolPolicy = useSelector(selectMcpToolPolicy);
@@ -134,8 +136,13 @@ export default function ChatPage() {
     resetMcpConfirmationSession();
   }, [conversationId]);
 
+  // The chat file rail is an Intermediate surface: Beginner has no file
+  // editor, and an Advanced user may hide it with the interface switch.
   const rightPanelAvailable =
-    isFeatureEnabled("workspaces") && !filePreview;
+    isFeatureEnabled("workspaces") &&
+    experience.seesFiles &&
+    experience.ui.files &&
+    !filePreview;
 
   return (
     <AppFrame

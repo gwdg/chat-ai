@@ -663,10 +663,11 @@ the profile modal's Experience tab (`modals/UserSettings/ChatPreferences.jsx`,
 `data-guide="profile-experience-preference"`); the tab id stays `advanced`. The old single switch was
 removed from the prompt box's chat settings panel at the admin's request (2026-11-17) so the prompt
 panel stays to model/temperature. The level control is offered only while `isAdvancedModeUseful()`
-says a section can appear at all: the `agents` module, or the `mcp_servers` feature with brand
-`external.mcp` allowed, or the `arcanas` module. It must not require one of the others — a
-deployment with only Arcanas would otherwise have no way to reach its own section. The three
-sections are independent: the Agents list is not part of the MCP gate.
+says a level-gated area can appear at all: the `workspaces` feature, the `agents` module, the
+`mcp_servers` feature with brand `external.mcp` allowed, or the `arcanas` module. It must not require
+one of the others — a deployment with only Arcanas (or only Workspaces) would otherwise have no way
+to reach its own area. The three sections are independent: the Agents list is not part of the MCP
+gate.
 The Arcanas section (`Sidebar/ArcanaList.tsx`) is the third advanced section and is additionally
 gated by `isArcanasEnabled()` through `showAdvancedSidebarSections`. Its own saia-rag health probe does **not**
 remove it: a deployment whose service is down (or is not reachable from this browser) still shows the
@@ -735,12 +736,15 @@ to the message, and highlights it briefly. `MarkdownLink` routes `/chat/...`, `/
 settings links dispatch `chatai:open-settings`, handled by
 `useSettingsDeepLink` in `ChatPage`/`MetaChatPage`, and `UserSettingsModal` opens the requested tab
 with a brief highlight. Its tabs are Profile, Usage (`UsageSettings.jsx` — the monthly and
-organization limits plus the sidebar switch), Chat, Privacy, Advanced (`AdvancedModePreference` and
-`RenderingPreferences`, including the reasoning-streaming switch), Memories, Encryption and Data;
-every rendering setting lives in Advanced, never in Chat. Privacy (`PrivacySettings.jsx`) holds the
-data-classification preference (`show_data_classification`, formerly in Chat) and the brand's
-voluntary **Consents** (`BrandConsentSettings`, the `consentGate` switches); the tab appears only
-while one of the two exists, so a brand without either has no Privacy tab. Profile is itself
+organization limits plus the sidebar switch), Chat (`RenderingPreferences`, including the
+reasoning-streaming switch), Privacy, Experience (`ExperiencePreference`), Memories, Encryption and
+Data. Every rendering setting lives in **Chat**; the Experience tab holds only the level, the
+per-area edit switches and the Advanced interface list. Encryption, Data and the rendering block are
+hidden at Beginner and return with Intermediate; temperature/top-p appear only at Advanced.
+Privacy (`PrivacySettings.jsx`) holds the data-classification preference
+(`show_data_classification`, formerly in Chat) and the brand's voluntary **Consents**
+(`BrandConsentSettings`, the `consentGate` switches); the tab appears only while one of the two
+exists, so a brand without either has no Privacy tab. Profile is itself
 `ProfileSettings.jsx` with three sections: **User** (`UserInfoContainer`), **Institution**
 (`InstituteSection`, brand data that also renders while `/user` is loading) and **Feedback**
 (the switch for `feedback_enabled` above the collected-feedback card, only while a receiver is
@@ -1225,10 +1229,13 @@ GWDG Tools now contains the document-creation and image-analysis toggles, while 
 moved to the Workspace popover.
 GWDG Tools renders one row per tool in a list (`data-guide="tools-grid"` is the `<ul>`): icon and
 label on the left, an on/off `toggle` on the right, warning triangles kept for web search and MCP.
-Its header carries the per-chat **Agentic mode** switch (`settings.agentic_mode`, off by default,
-`data-guide="agentic-mode"`): on runs the pi agent, off the plain chat path. Both read the same
-`settings.tools` switches; turning it off sets `enable_tools` so the gateway receives the same
-selection, and the tool list itself does not change with the mode.
+Its header carries the per-chat **Agentic mode** control (`data-guide="agentic-mode"`): on runs the pi
+agent, off the plain chat path. The effective mode comes from the experience level
+(`config/experience.js#resolveAgenticMode`: off at Beginner, always on at Intermediate, the stored
+`settings.agentic_mode` at Advanced), and only Advanced draws the switch; Intermediate shows a
+read-only “on” label. Both paths read the same `settings.tools` switches; turning the mode off at
+Advanced sets `enable_tools` so the gateway receives the same selection, and the tool list itself does
+not change with the mode.
 The Browser agent is the default workflow, so codemode is
 always on. When a chat has a workspace link, `runAgent` uses
 `workspace/agentVfs.ts` over that workspace's root and mounts for the file tools.
@@ -1621,9 +1628,9 @@ because then no file tool is offered at all.
 The attachment hint is dynamic: unattached it invites attaching, attached it names the workspaces and
 says the chat can use all files there. GWDG Tools no longer renders the call limit.
 
-The plain chat path is the default workflow; a chat can switch the Browser agent on per
-conversation with Agentic mode (`settings.agentic_mode === true`, missing means off,
-`utils/sendMessage.jsx#shouldUseBrowserAgent`). A model without tool support
+The Browser agent runs from Intermediate by default; `settings.agentic_mode` switches it off per
+conversation at Advanced (`utils/sendMessage.jsx#shouldUseBrowserAgent(model, settings,
+effectiveAgenticMode)`, with the effective value from `resolveAgenticMode`). A model without tool support
 (`apis/agentEndpoints.ts#modelSupportsTools`) also falls back to the plain chat path with no tools,
 and the prompt shows a warning above the input. `runAgent` also refuses to attach any
 tool to such a model, including workspace and connected-agent tools.
@@ -3434,10 +3441,10 @@ both in English and with the German "Benutzereinstellungen" title.
 | `usage` | Usage and limits |
 | `chat` | Chat preferences |
 | `privacy` | Privacy: data classification and brand consents (only while one exists) |
-| `advanced` | Experience: the level, per-area edit switches and every rendering preference |
+| `advanced` | Experience: the level, per-area edit switches and the Advanced interface visibility choices |
 | `memories` | Memories (only while the `memories` feature is on) |
-| `encryption` | Encryption (only while the `e2ee` feature is on) |
-| `data`, `data/manage`, `data/backup`, `data/sync` | Data → Manage data, Encrypted backup, Server synchronization (`sync` only while `isSyncEnabled()`) |
+| `encryption` | Encryption (only from Intermediate, and while the `e2ee` feature is on) |
+| `data`, `data/manage`, `data/backup`, `data/sync` | Data → Manage data, Encrypted backup, Server synchronization (only from Intermediate; `sync` only while `isSyncEnabled()`) |
 
 `data/consents` is a legacy alias that opens `privacy`; the old consent section moved there. An
 unknown section falls back to its tab, and an unknown tab is not opened. `/settings/<value>` and
@@ -3454,45 +3461,67 @@ translated label as its id.
 
 ### 4.40 Experience levels are a visibility preset, not a permission
 
-`user_settings.experience` has two independent axes:
+`user_settings.experience` has three axes:
 
 - `level` — `"beginner"` (default), `"intermediate"` or `"advanced"`: how much of the product is
-  visible. Beginner shows chats, topics and workspaces; Intermediate adds the Arcanas, MCP Servers and
-  Agents sections for browsing and use; Advanced adds their editing surfaces and the Agentic-mode
-  workflow.
-- `manage.{arcanas,mcp_servers,agents}` — one edit switch per area. A switch only applies inside an
-  already visible area; turning it off makes that area read-only and deletes nothing.
+  visible. Beginner shows chats and topics only — no Workspaces, Arcanas, MCP Servers or Agents
+  sections, no model selector or default model, no tools button, no chat file rail, no rendering
+  block, no encryption or Data tab, no temperature/top-p. Intermediate adds workspaces (create and
+  browse), rendering, encryption, the Data tab, the model choice, tools and the chat file rail; the
+  Arcanas and MCP Servers sections are visible but **read-only**, and Agents stay hidden. Advanced
+  adds Agents, the edit switches, the interface visibility choices, the Agentic toggle and
+  temperature/top-p.
+- `manage.{arcanas,mcp_servers,agents}` — one edit switch per area. A switch exists only at Advanced;
+  turning it off makes that area read-only and deletes nothing. At Intermediate `canManage(area)` is
+  always false and the Experience tab shows a “starts at Advanced” note instead of the switches.
+- `ui.{workspaces,arcanas,mcp_servers,agents,tools,model_selector,files,rendering,encryption}` — the
+  Advanced-only “Visible interface” list. A stored `false` removes a piece that the level, deployment
+  and brand already allow; it can never re-enable a module, brand restriction or level gate, and the
+  list only draws pieces the deployment/brand offer.
 
 `config/experience.js#resolveExperience({stored, brand, userData})` is the single resolver, and
 `hooks/useExperience.ts` is its React accessor (always pass `userData` where it exists, because a
 gateway `course_role` must reach the same answer). `level` is
 `min(requested, brand restrictions.experience.maxLevel, role cap)`: a GAIA student is capped at
 Intermediate, a trainer at Advanced, and a user may always choose lower. A brand can only lower the
-ceiling and can only set `manage.<area>: false`; `lock: true` pins the level to the ceiling. Never add
-a floor.
+ceiling, set `manage.<area>: false` or `lock: true` (pins the level to the ceiling). Never add a
+floor.
 
 The reducer seeds the switches (`setExperienceLevel` turns all of them on for Advanced and off
-otherwise), but the resolver still forces them off at Beginner and for a student, so a stale profile
-cannot leave an edit path behind a hidden section. `selectAdvancedMode` is the deprecated compatibility
-alias derived from the level; new code reads `selectExperience`/`useExperience`, never
+otherwise), but the resolver still forces them off below Advanced and for a student, so a stale
+profile cannot leave an edit path behind a read-only preset. `setExperienceManage` and
+`setExperienceUi` refuse below Advanced for the same reason. `selectAdvancedMode` is the deprecated
+compatibility alias derived from the level; new code reads `selectExperience`/`useExperience`, never
 `advanced_mode`. Redux migration 13 maps `advanced_mode: true` to Advanced with every switch on and
 `false` to Beginner.
 
-Visibility reaches the centre of the app. Below Advanced the header and prompt show the model's name
-instead of the selector, and `Prompt/ToolsButton.jsx` is gone at Beginner. Agentic mode is offered only
-at Advanced, and `utils/sendMessage.jsx#shouldUseBrowserAgent(model, settings, agenticAllowed)` refuses
-it below that level, so a downgraded chat cannot keep running the browser agent invisibly.
+Agentic mode is level-driven: `resolveAgenticMode(level, stored)` returns off at Beginner, always on
+at Intermediate and `stored !== false` at Advanced. `utils/conversationUtils.js#getDefaultSettings`
+starts a chat with `agentic_mode: true`, `useSendMessage` passes the effective level to
+`utils/sendMessage.jsx` (`shouldUseBrowserAgent(model, settings, effectiveAgenticMode)`), and only
+`SettingsPanel/ToolsContainer.jsx` at Advanced draws the switch; Intermediate shows a read-only
+“Agentic mode is on” label. A downgraded chat therefore never keeps the browser agent running
+invisibly, and an Intermediate chat always uses it when the model supports tools.
+
+Visibility reaches the centre of the app. At Beginner the header and prompt show the model's name
+instead of the selector, `Prompt/ToolsButton.jsx` is gone, and the prompt's workspace button is
+hidden; `Header`/`Prompt`/`UserSettingsModal` read `experience.showsConfiguration` plus the matching
+`experience.ui` piece, the sidebar reads `experience.seesWorkspaces`/`seesAgents`, and `ChatPage`
+reads `experience.seesFiles` for the file rail. `Pages/ChatPage.tsx` also drops the rail (and its
+compact header toggle) at Beginner.
 
 Every management entry point consults `canManage(area)`: the sidebar add/edit/remove controls for
 Arcanas, MCP servers and Agents, `Pages/ArcanaPage.tsx` (a read-only clone plus `readOnly` on the
-editor), and the workspace panel's "Add new agent" row. Using an existing collection, server or agent
-stays available — using is not configuring. The desktop profile card shows the effective level; the
+editor), and the workspace panel's "Add new agent" row. Using an existing collection or server stays
+available — using is not configuring. The desktop profile card shows the effective level; the
 compact top bar has no profile card, so a phone sees it in the left sheet.
 
 The settings tab is labelled Experience (`Erfahrungsstufe`) but its deep-link id stays `advanced`.
-The Meta chat reports the effective level and the three switches through `get_user_settings` and can
-propose `experience_level` / `experience_manage` through `MetaActionCard`; a GAIA student or an
-invisible area is refused there. The feature guide keeps the id `advanced_mode` and targets
+Rendering lives in the **Chat** tab, not Experience. The Meta chat reports the effective level, the
+three switches and the hidden interface pieces through `get_user_settings` and can propose
+`experience_level` / `experience_manage` / `experience_ui` through `MetaActionCard`; a GAIA student,
+an edit below Advanced and a hidden piece are refused there. `SET_CONVERSATION_SETTING agentic_mode`
+is likewise dropped below Advanced. The feature guide keeps the id `advanced_mode` and targets
 `data-guide="profile-experience-preference"`.
 
 This is not a security boundary. A crafted request, an imported conversation or a direct API call can

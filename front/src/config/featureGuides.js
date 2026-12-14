@@ -1789,7 +1789,7 @@ export const featureGuides = {
   advanced_mode: {
     titleKey: "feature_guide.advanced_mode.title",
     prompt:
-      "Choose how much of the product is visible and which areas may be edited. Open user settings, choose the Experience tab, and pick Beginner, Intermediate or Advanced; Intermediate and Advanced show the Agents, MCP Servers and Arcanas sections, and Advanced also turns their edit switches on.",
+      "Choose how much of the product is visible and which areas may be edited. Open user settings, choose the Experience tab, and pick Beginner, Intermediate or Advanced; Intermediate adds workspaces, rendering, encryption and read-only Arcanas and MCP servers; Advanced adds Agents, the edit switches, Agentic mode and temperature.",
     keywords: [
       "experience level",
       "advanced mode",

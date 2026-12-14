@@ -25,7 +25,7 @@ import {
   isBrandLocked,
 } from "../config/brandPolicy";
 import { getDefaultUserSettings } from "../Redux/reducers/userSettingsReducer";
-import { resolveExperience } from "../config/experience";
+import { EXPERIENCE_UI_PIECES, resolveExperience } from "../config/experience";
 import { brandThemes, currentBrand } from "../config/brands";
 import {
   brandConsentGate,
@@ -230,6 +230,7 @@ function buildSettingsLines(userSettings = {}, interfaceSettings = {}) {
       ? [
           `- Experience level: ${experience.level} (beginner, intermediate or advanced; the brand, deployment and course role may cap it, and this is the effective level)`,
           `- Experience edit switches: Arcanas ${experience.manage.arcanas ? "on" : "off"}, MCP servers ${experience.manage.mcp_servers ? "on" : "off"}, Agents ${experience.manage.agents ? "on" : "off"} — a switch only changes an already visible area and never grants service permissions`,
+          `- Hidden interface pieces: ${EXPERIENCE_UI_PIECES.filter((piece) => experience.ui[piece] === false).join(", ") || "none"} (only an Advanced user can hide a piece, and only if the deployment or brand still offers it)`,
         ]
       : []),
     `- Set title only on first prompt: ${yesNo(userSettings.set_title_once)}`,

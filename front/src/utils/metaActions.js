@@ -11,6 +11,7 @@ import {
 } from "./modules";
 import { isChatFeedbackEnabled } from "../apis/feedback.js";
 import { parseArcanaShareRef } from "./arcanaShareLink";
+import { EXPERIENCE_LEVELS, EXPERIENCE_UI_PIECES } from "../config/experience.js";
 
 const ACTION_TYPES =
   "CREATE_CHAT|RENAME_CHAT|MOVE_CHAT|PIN_CHAT|PIN_TOPIC|PIN_WORKSPACE|PIN_AGENT|SET_SETTING|SET_CONVERSATION_SETTING|WORKSPACE_LINK|AGENT_ACTION|AGENT_SESSION|MCP_SERVER|ADD_MEMORY|UPDATE_MEMORY|DELETE_MEMORY|CLEAR_MEMORIES|E2EE_ASSIGN";
@@ -38,6 +39,7 @@ const SUPPORTED_SETTING_KEYS = new Set([
   "advanced_mode",
   "experience_level",
   "experience_manage",
+  "experience_ui",
   "send_with_enter",
   "feedback_enabled",
   "feedback_send_transcripts",
@@ -303,10 +305,16 @@ function normalizeFolderId(payload) {
   return { hasFolderId, folderId };
 }
 
-export function getMetaActionProposals(text) {
+export function getMetaActionProposals(text, userSettings = null) {
   const value = String(text || "");
   const pattern = new RegExp(ACTION_SOURCE, "gi");
   const proposals = new Map();
+  const storedLevel = EXPERIENCE_LEVELS.includes(userSettings?.experience?.level)
+    ? userSettings.experience.level
+    : userSettings?.advanced_mode === true
+      ? "advanced"
+      : "beginner";
+  const advancedLevel = storedLevel === "advanced";
   const memoriesEnabled = isFeatureEnabled("memories");
   const workspacesEnabled = isFeatureEnabled("workspaces");
   const arcanasEnabled = isArcanasEnabled();
@@ -388,7 +396,21 @@ export function getMetaActionProposals(text) {
         ) {
           continue;
         }
+        if (!advancedLevel) continue;
         if (courseRoleForBrand(currentBrand()?.id) === "student") continue;
+      }
+      if (key === "experience_ui") {
+        const value = payload.value;
+        if (
+          !value ||
+          typeof value !== "object" ||
+          Array.isArray(value) ||
+          !EXPERIENCE_UI_PIECES.includes(value.piece) ||
+          typeof value.visible !== "boolean"
+        ) {
+          continue;
+        }
+        if (!advancedLevel) continue;
       }
       // A brand may fix the HTML rendering preferences (GAIA does); the Meta
       // chat must not become the way around a removed control.
@@ -489,6 +511,8 @@ export function getMetaActionProposals(text) {
         continue;
       }
       if (key === "mcp" && !mcpEnabled) continue;
+      // Agentic mode is fixed on below Advanced; only Profi may switch it off.
+      if (key === "agentic_mode" && !advancedLevel) continue;
       if (!Object.prototype.hasOwnProperty.call(payload, "value")) continue;
       if (!isValidConversationSetting(key, payload.value)) continue;
       // A locked setting keeps the deployment's value; the proposal is dropped

@@ -55,7 +55,8 @@ export default function Prompt({
   // pair in the prompt there.
   const { isCompact, isShort } = usePanelLayout();
   const experience = useExperience(userData);
-  const canChooseModel = experience.level !== "beginner";
+  const canChooseModel =
+    experience.showsConfiguration && experience.ui.model_selector;
   const modelName =
     localState?.settings?.model?.name || localState?.settings?.model?.id || "";
   const speechModeAvailable = Boolean(getSpeechModule()) && !sendMessageOverride;
@@ -232,17 +233,21 @@ export default function Prompt({
           <div className="flex gap-4 items-center justify-center">
             {!ephemeralChat && (
               <>
-                {isFeatureEnabled("workspaces") && (
-                  <WorkspaceAttachButton
+                {isFeatureEnabled("workspaces") &&
+                  experience.seesWorkspaces &&
+                  experience.ui.workspaces && (
+                    <WorkspaceAttachButton
+                      localState={localState}
+                      setLocalState={setLocalState}
+                    />
+                  )}
+                {/* Tools Button */}
+                {experience.level !== "beginner" && experience.ui.tools && (
+                  <ToolsButton
                     localState={localState}
                     setLocalState={setLocalState}
                   />
                 )}
-                {/* Tools Button */}
-                <ToolsButton
-                  localState={localState}
-                  setLocalState={setLocalState}
-                />
               </>
             )}
             {/* Settings Button */}

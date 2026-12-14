@@ -969,9 +969,9 @@ export default {
     settings_overview: {
       title: "Change settings",
       step1: "Open your user settings from the profile or the sidebar.",
-      step2: "Choose the Chat tab. Usage, Advanced, Memories and Data hold the other settings.",
+      step2: "Choose the Chat tab. Usage, Experience and Memories hold the other settings; Data and Encryption appear from Intermediate.",
       step3: "Change a preference such as document conversion. Changes are saved automatically.",
-      step4: "Rendering engines and the reasoning indicator sit in the Experience tab.",
+      step4: "Rendering engines and the reasoning indicator sit in the Chat tab.",
     },
     institution: {
       title: "See what your institution restricts",
@@ -991,14 +991,14 @@ export default {
       title: "Open chat preferences",
       step1: "Open your user settings.",
       step2:
-        "Choose the Chat tab to change the default model, send key, summaries, timestamps and document conversion; rendering is in the Experience tab.",
+        "Choose the Chat tab to change the default model, send key, summaries, timestamps, document conversion and rendering.",
     },
     advanced_mode: {
       title: "Choose your experience level",
       step1: "Open your user settings.",
       step2: "Choose the Experience tab.",
       step3:
-        "Pick Beginner, Intermediate or Advanced. Intermediate and Advanced show the Agents, MCP Servers and Arcanas sections; Advanced also turns their edit switches on, and a lower level keeps them read-only.",
+        "Pick Beginner, Intermediate or Advanced. Intermediate adds workspaces, rendering, encryption and read-only Arcanas and MCP servers; Advanced adds Agents, the edit switches, Agentic mode and temperature.",
     },
     e2ee: {
       title: "Encrypt a model end to end",
@@ -1023,7 +1023,7 @@ export default {
     rendering: {
       title: "Configure rendering",
       step1: "Open your user settings.",
-      step2: "Choose the Experience tab.",
+      step2: "Choose the Chat tab.",
       step3:
         "Enable Typst or LaTeX rendering. HTML rendering and external references are configured here too.",
     },
@@ -1341,6 +1341,8 @@ export default {
     agentic_mode_off: "Agentic mode is off",
     agentic_mode_hint:
       "Runs the pi agent. When off, the same tools run through the plain chat path.",
+    agentic_mode_fixed_at:
+      "Agentic mode is on from Intermediate. Choose the Advanced level to switch it off.",
     web_search_enabled: "Web search is enabled",
     web_search_disabled: "Web search is disabled",
     close_panel: "Close Settings",
@@ -1793,19 +1795,37 @@ export default {
         "Edit switches only affect areas that are visible. Turning one off makes that area read-only; it never deletes anything.",
       manage_role_restricted: "Your course role keeps this area read-only.",
       manage_brand_restricted: "Your institution does not allow editing this area.",
+      manage_from_advanced:
+        "Editing Arcanas, MCP servers and Agents starts at Advanced. Intermediate is read-only.",
+      ui_title: "Visible interface",
+      ui_description:
+        "Hide parts of the interface you do not use. This only removes them from your view; it never removes data or changes permissions.",
       model_locked: "Model choice starts at Intermediate.",
+      ui: {
+        workspaces: "Workspaces section",
+        arcanas: "Arcanas section",
+        mcp_servers: "MCP servers section",
+        agents: "Agents section",
+        tools: "Tools button",
+        model_selector: "Model selector",
+        files: "Chat files panel",
+        rendering: "Rendering settings",
+        encryption: "Encryption settings",
+      },
       levels: {
         beginner: {
           label: "Beginner",
-          description: "Chat, topics and workspaces only.",
+          description: "Chats and topics only; advanced settings stay hidden.",
         },
         intermediate: {
           label: "Intermediate",
-          description: "Adds Arcanas, MCP servers and Agents for browsing and use.",
+          description:
+            "Adds workspaces, rendering, encryption and read-only Arcanas and MCP servers.",
         },
         advanced: {
           label: "Advanced",
-          description: "Adds editing and configuration for the advanced areas.",
+          description:
+            "Adds Agents, editing switches, the Agentic toggle, temperature and the interface choices.",
         },
       },
       manage: {

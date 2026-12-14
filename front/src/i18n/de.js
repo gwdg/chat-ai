@@ -982,9 +982,9 @@ export default {
     settings_overview: {
       title: "Einstellungen ändern",
       step1: "Öffnen Sie Ihre Benutzereinstellungen über das Profil oder die Seitenleiste.",
-      step2: "Wählen Sie den Tab Chat. Nutzung, Erfahrungsstufe, Erinnerungen und Daten enthalten die weiteren Einstellungen.",
+      step2: "Wählen Sie den Tab Chat. Nutzung, Erfahrungsstufe und Erinnerungen enthalten die weiteren Einstellungen; Daten und Verschlüsselung erscheinen ab Fortgeschritten.",
       step3: "Ändern Sie eine Einstellung wie Dokumentkonvertierung. Änderungen werden automatisch gespeichert.",
-      step4: "Darstellungsmodule und die Denkprozess-Anzeige finden Sie im Tab Erfahrungsstufe.",
+      step4: "Darstellungsmodule und die Denkprozess-Anzeige finden Sie im Tab Chat.",
     },
     institution: {
       title: "Sehen, was Ihre Einrichtung einschränkt",
@@ -1004,14 +1004,14 @@ export default {
       title: "Chat-Einstellungen öffnen",
       step1: "Öffnen Sie Ihre Benutzereinstellungen.",
       step2:
-        "Wählen Sie den Tab Chat, um Standardmodell, Sendetaste, Zusammenfassungen, Zeitstempel und Dokumentkonvertierung zu ändern; die Darstellung liegt im Tab Erfahrungsstufe.",
+        "Wählen Sie den Tab Chat, um Standardmodell, Sendetaste, Zusammenfassungen, Zeitstempel, Dokumentkonvertierung und Darstellung zu ändern.",
     },
     advanced_mode: {
       title: "Erfahrungsstufe wählen",
       step1: "Öffnen Sie Ihre Benutzereinstellungen.",
       step2: "Wählen Sie den Tab Erfahrungsstufe.",
       step3:
-        "Wählen Sie Einfach, Fortgeschritten oder Profi. Fortgeschritten und Profi zeigen die Bereiche Agenten, MCP-Server und Arcanas; Profi schaltet zusätzlich die Bearbeitungsschalter ein, niedrigere Stufen lassen die Bereiche schreibgeschützt.",
+        "Wählen Sie Einfach, Fortgeschritten oder Profi. Fortgeschritten zeigt Arbeitsbereiche, Darstellung, Verschlüsselung sowie Arcanas und MCP-Server schreibgeschützt; Profi ergänzt Agenten, die Bearbeitungsschalter, den Agentenmodus und die Temperatur.",
     },
     e2ee: {
       title: "Ein Modell Ende-zu-Ende verschlüsseln",
@@ -1036,7 +1036,7 @@ export default {
     rendering: {
       title: "Darstellung konfigurieren",
       step1: "Öffnen Sie Ihre Benutzereinstellungen.",
-      step2: "Wählen Sie den Tab Erfahrungsstufe.",
+      step2: "Wählen Sie den Tab Chat.",
       step3:
         "Aktivieren Sie die Typst- oder LaTeX-Darstellung. Auch HTML-Darstellung und externe Verweise werden hier konfiguriert.",
     },
@@ -1357,6 +1357,8 @@ export default {
     agentic_mode_off: "Agentenmodus ist aus",
     agentic_mode_hint:
       "Führt den Pi-Agenten aus. Ist er aus, laufen dieselben Werkzeuge über den normalen Chat.",
+    agentic_mode_fixed_at:
+      "Der Agentenmodus ist ab Fortgeschritten an. Wählen Sie Profi, um ihn auszuschalten.",
     web_search_enabled: "Websuche ist erlaubt",
     web_search_disabled: "Websuche ist deaktiviert",
     close_panel: "Einstellungen schließen",
@@ -1809,19 +1811,37 @@ export default {
         "Bearbeitungsschalter betreffen nur sichtbare Bereiche. Ausgeschaltet wird der Bereich schreibgeschützt; es wird nichts gelöscht.",
       manage_role_restricted: "Ihre Kursrolle hält diesen Bereich schreibgeschützt.",
       manage_brand_restricted: "Ihre Einrichtung erlaubt das Bearbeiten dieses Bereichs nicht.",
+      manage_from_advanced:
+        "Das Bearbeiten von Arcanas, MCP-Servern und Agenten beginnt bei Profi. Fortgeschritten ist schreibgeschützt.",
+      ui_title: "Sichtbare Oberfläche",
+      ui_description:
+        "Blenden Sie Teile der Oberfläche aus, die Sie nicht verwenden. Das entfernt sie nur aus Ihrer Ansicht; es löscht keine Daten und ändert keine Berechtigungen.",
       model_locked: "Die Modellauswahl beginnt bei Fortgeschritten.",
+      ui: {
+        workspaces: "Bereich Arbeitsbereiche",
+        arcanas: "Bereich Arcanas",
+        mcp_servers: "Bereich MCP-Server",
+        agents: "Bereich Agenten",
+        tools: "Werkzeug-Schaltfläche",
+        model_selector: "Modellauswahl",
+        files: "Dateibereich im Chat",
+        rendering: "Darstellungseinstellungen",
+        encryption: "Verschlüsselungseinstellungen",
+      },
       levels: {
         beginner: {
           label: "Einfach",
-          description: "Nur Chats, Themen und Arbeitsbereiche.",
+          description: "Nur Chats und Themen; erweiterte Einstellungen bleiben ausgeblendet.",
         },
         intermediate: {
           label: "Fortgeschritten",
-          description: "Zeigt Arcanas, MCP-Server und Agenten zum Ansehen und Verwenden.",
+          description:
+            "Zeigt Arbeitsbereiche, Darstellung, Verschlüsselung sowie Arcanas und MCP-Server schreibgeschützt.",
         },
         advanced: {
           label: "Profi",
-          description: "Erlaubt Bearbeiten und Konfigurieren der erweiterten Bereiche.",
+          description:
+            "Zeigt Agenten, Bearbeitungsschalter, den Agentenmodus, Temperatur und die Oberflächenauswahl.",
         },
       },
       manage: {

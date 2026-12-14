@@ -26,7 +26,8 @@ function Header({
   const { t } = useTranslation();
   const { isCompact } = usePanelLayout();
   const experience = useExperience(userData);
-  const canChooseModel = experience.level !== "beginner";
+  const canChooseModel =
+    experience.showsConfiguration && experience.ui.model_selector;
   const modelName =
     localState?.settings?.model?.name || localState?.settings?.model?.id || "";
   const [rightPanelOpen, setRightPanelOpen] = useState(false);

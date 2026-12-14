@@ -37,6 +37,7 @@ import userSettingsReducer, {
   selectExperience,
   setExperienceLevel,
   setExperienceManage,
+  setExperienceUi,
   selectMcpToolPolicy,
   setMcpToolPolicy,
   setFeedbackEnabled,
@@ -308,7 +309,7 @@ describe("user settings reducer", () => {
 
   it("seeds the edit switches from the level and keeps them independent", () => {
     let state = init(userSettingsReducer);
-    expect(selectExperience({ user_settings: state })).toEqual({
+    expect(selectExperience({ user_settings: state })).toMatchObject({
       level: "beginner",
       manage: { arcanas: false, mcp_servers: false, agents: false },
     });
@@ -329,7 +330,8 @@ describe("user settings reducer", () => {
     expect(state.experience.manage.arcanas).toBe(false);
     expect(state.experience.manage.agents).toBe(true);
 
-    // Dropping to Intermediate starts the switches off again.
+    // Dropping to Intermediate starts the switches off again and refuses a
+    // change, because editing advanced areas is an Advanced capability.
     state = userSettingsReducer(state, setExperienceLevel("intermediate"));
     expect(state.experience.manage).toEqual({
       arcanas: false,
@@ -337,6 +339,18 @@ describe("user settings reducer", () => {
       agents: false,
     });
     expect(state.advanced_mode).toBe(true);
+    state = userSettingsReducer(
+      state,
+      setExperienceManage({ area: "arcanas", enabled: true }),
+    );
+    expect(state.experience.manage.arcanas).toBe(false);
+
+    // The interface choices follow the same rule.
+    state = userSettingsReducer(state, setExperienceUi({ piece: "tools", visible: false }));
+    expect(state.experience.ui.tools).toBe(true);
+    state = userSettingsReducer(state, setExperienceLevel("advanced"));
+    state = userSettingsReducer(state, setExperienceUi({ piece: "tools", visible: false }));
+    expect(state.experience.ui.tools).toBe(false);
   });
 
   it("validates an imported experience level and edit switches", () => {
@@ -350,7 +364,7 @@ describe("user settings reducer", () => {
         },
       }),
     );
-    expect(state.experience).toEqual({
+    expect(state.experience).toMatchObject({
       level: "advanced",
       manage: { arcanas: true, mcp_servers: false, agents: true },
     });

@@ -153,12 +153,21 @@ export default function SidebarContent({
   // preference. Edit switches are resolved per area and checked by each list.
   const experience = useExperience(userData);
   const advancedMode = experience.seesAdvancedAreas;
-  const { agents: showAgents, mcpServers: showMcpServers, arcanas: showArcanas } =
-    showAdvancedSidebarSections(
-      advancedMode,
-      isAgentsEnabled(),
-      isArcanasEnabled(),
-    );
+  // The level decides what may appear; the Advanced interface choices can only
+  // remove a piece that is already allowed. Agents stay off the sidebar until
+  // Advanced, where their edit switches also live.
+  const showWorkspaceSection =
+    isFeatureEnabled("workspaces") &&
+    experience.seesWorkspaces &&
+    experience.ui.workspaces;
+  const sections = showAdvancedSidebarSections(
+    advancedMode,
+    isAgentsEnabled(),
+    isArcanasEnabled(),
+  );
+  const showAgents = sections.agents && experience.seesAgents && experience.ui.agents;
+  const showMcpServers = sections.mcpServers && experience.ui.mcp_servers;
+  const showArcanas = sections.arcanas && experience.ui.arcanas;
   const collapsedTopicIds = useSelector(selectCollapsedTopics) ?? [];
   const chatsCollapsed = collapsedTopicIds.includes("__chats__");
 
@@ -1168,9 +1177,10 @@ export default function SidebarContent({
             <PinnedSection
               chatCount={pinnedTopics.length + pinnedConversations.length}
               showAgents={showAgents}
+              showWorkspaces={showWorkspaceSection}
             >
               <TopicList {...topicListProps} variant="pinned" />
-              {isFeatureEnabled("workspaces") && (
+              {showWorkspaceSection && (
                 <WorkspaceList
                   variant="pinned"
                   onNavigate={onClose}
@@ -1441,7 +1451,7 @@ export default function SidebarContent({
                   renderConversationRow={renderConversationRow}
                 />
               )}
-              {isFeatureEnabled("workspaces") && (
+              {showWorkspaceSection && (
                 <>
                   <WorkspaceList
                     onNavigate={onClose}

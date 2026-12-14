@@ -11,14 +11,14 @@ import { useExperience } from "../../hooks/useExperience";
 
 export default function ToolsButton({ localState, setLocalState }) {
     const { t } = useTranslation();
-    const { level } = useExperience();
+    const { level, ui } = useExperience();
     const toolsModule = isToolsEnabled();
     // A brand may fix the tools: the panel would only show switches that do
     // nothing, so the institution decides and the entry point is not rendered.
     if (isBrandLocked("tools")) return null;
     // A Beginner has no tool configuration in the center; the model still
     // answers with the deployment's defaults.
-    if (level === "beginner") return null;
+    if (level === "beginner" || !ui.tools) return null;
     // The agent always has tools to choose from
     if (!toolsModule && !isAgentEnabled()) return null;
 

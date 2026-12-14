@@ -10,6 +10,7 @@ import {
   DEFAULT_EXPERIENCE_LEVEL,
   EXPERIENCE_AREAS,
   EXPERIENCE_LEVELS,
+  EXPERIENCE_UI_PIECES,
 } from "../../config/experience";
 
 // Every key the store understands, with the built-in defaults. `getDefaultUserSettings()`
@@ -49,6 +50,7 @@ function baseInitialState() {
     experience: {
       level: DEFAULT_EXPERIENCE_LEVEL,
       manage: { arcanas: false, mcp_servers: false, agents: false },
+      ui: Object.fromEntries(EXPERIENCE_UI_PIECES.map((piece) => [piece, true])),
     },
     // null = device default (Enter on desktop, Shift+Enter on mobile).
     send_with_enter: null,
@@ -235,13 +237,22 @@ function importUserSettingsState(state, incoming) {
       !Array.isArray(incoming.experience.manage)
         ? incoming.experience.manage
         : {};
+    const ui =
+      incoming.experience.ui &&
+      typeof incoming.experience.ui === "object" &&
+      !Array.isArray(incoming.experience.ui)
+        ? incoming.experience.ui
+        : {};
     state.experience = {
       level,
       manage: {
-        arcanas: manage.arcanas === true && level !== "beginner",
-        mcp_servers: manage.mcp_servers === true && level !== "beginner",
-        agents: manage.agents === true && level !== "beginner",
+        arcanas: manage.arcanas === true && level === "advanced",
+        mcp_servers: manage.mcp_servers === true && level === "advanced",
+        agents: manage.agents === true && level === "advanced",
       },
+      ui: Object.fromEntries(
+        EXPERIENCE_UI_PIECES.map((piece) => [piece, ui[piece] !== false]),
+      ),
     };
     state.advanced_mode = level !== "beginner";
   } else if (typeof incoming.advanced_mode === "boolean") {
@@ -253,6 +264,7 @@ function importUserSettingsState(state, incoming) {
         mcp_servers: level === "advanced",
         agents: level === "advanced",
       },
+      ui: Object.fromEntries(EXPERIENCE_UI_PIECES.map((piece) => [piece, true])),
     };
   }
   for (const key of [
@@ -590,9 +602,19 @@ const userSettingsSlice = createSlice({
     setExperienceManage: (state, action) => {
       const area = action.payload?.area;
       if (!EXPERIENCE_AREAS.includes(area)) return;
-      state.experience = state.experience ?? {};
+      // Editing advanced areas is an Advanced capability; a lower level must not
+      // leave an editable surface behind a read-only preset.
+      if (state.experience?.level !== "advanced") return;
       state.experience.manage = state.experience.manage ?? {};
       state.experience.manage[area] = Boolean(action.payload?.enabled);
+    },
+
+    setExperienceUi: (state, action) => {
+      const piece = action.payload?.piece;
+      if (!EXPERIENCE_UI_PIECES.includes(piece)) return;
+      if (state.experience?.level !== "advanced") return;
+      state.experience.ui = state.experience.ui ?? {};
+      state.experience.ui[piece] = action.payload?.visible !== false;
     },
 
     setSendWithEnter: (state, action) => {
@@ -758,7 +780,7 @@ export const {
   setRenderLatex, setRenderGraphviz, setRenderVega, setRenderChartjs,
   setCollapseReasoningWhileStreaming, setDocumentConversionMode,
   setConversationSummaries, setShowTimestamps, setShowDataClassification,
-  setAdvancedMode, setExperienceLevel, setExperienceManage,
+  setAdvancedMode, setExperienceLevel, setExperienceManage, setExperienceUi,
   setSendWithEnter, setMcpToolPolicy, importUserSettings,
   setFeedbackEnabled,
   setFeedbackSendTranscripts,

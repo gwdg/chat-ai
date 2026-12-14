@@ -43,6 +43,7 @@ import {
 import {
   selectFeedbackEnabled,
   selectFeedbackSendTranscripts,
+  selectUserSettings,
 } from "../../../Redux/reducers/userSettingsReducer";
 import { useFeedbackTranscriptConsent } from "../../../hooks/useFeedbackTranscriptConsent";
 import { useToast } from "../../../hooks/useToast";
@@ -118,9 +119,10 @@ export default React.memo(({ localState, setLocalState, message_index, modelsDat
   const personaPaths = loading
     ? []
     : getPersonaMarkers(message?.content?.[0]?.text);
+  const userSettings = useSelector(selectUserSettings);
   const metaActions = loading
     ? []
-    : getMetaActionProposals(message?.content?.[0]?.text);
+    : getMetaActionProposals(message?.content?.[0]?.text, userSettings);
   // The Arcana chat is not a conversation row; its id carries the collection.
   // A marker in an ordinary chat therefore never reaches the approval card.
   const arcanaCollection = String(localState?.id || "").startsWith(

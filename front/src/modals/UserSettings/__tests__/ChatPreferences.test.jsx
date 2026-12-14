@@ -1,10 +1,12 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { Provider } from "react-redux";
 import { configureStore } from "@reduxjs/toolkit";
 import { describe, expect, it, vi } from "vitest";
 
 import { setCurrentBrand } from "../../../config/brands";
-import userSettingsReducer from "../../../Redux/reducers/userSettingsReducer";
+import userSettingsReducer, {
+  setExperienceLevel,
+} from "../../../Redux/reducers/userSettingsReducer";
 import interfaceSettingsReducer from "../../../Redux/reducers/interfaceSettingsSlice";
 import UserSettingsModal from "../UserSettingsModal";
 
@@ -45,8 +47,13 @@ const makeStore = () =>
     },
   });
 
-const renderTab = (initialTab, userData = { username: "user" }) => {
+const renderTab = (
+  initialTab,
+  userData = { username: "user" },
+  level = "beginner",
+) => {
   const store = makeStore();
+  store.dispatch(setExperienceLevel(level));
   render(
     <Provider store={store}>
       <UserSettingsModal
@@ -63,16 +70,49 @@ const renderTab = (initialTab, userData = { username: "user" }) => {
 };
 
 describe("User settings tabs", () => {
-  it("keeps the chat tab to chat preferences, without advanced mode or rendering", () => {
+  it("keeps a Beginner's chat tab free of the model choice and rendering", () => {
     renderTab("chat");
 
-    expect(screen.getByTestId("default-model-selector")).toBeInTheDocument();
+    expect(
+      screen.queryByTestId("default-model-selector"),
+    ).not.toBeInTheDocument();
     expect(
       screen.queryByRole("radio", { name: /^Advanced/ }),
     ).not.toBeInTheDocument();
     expect(
       screen.queryByRole("switch", { name: "Render Typst blocks" }),
     ).not.toBeInTheDocument();
+    expect(
+      screen.getByRole("switch", { name: "Show message timestamps" }),
+    ).toBeInTheDocument();
+  });
+
+  it("offers the model choice and the rendering switches in the chat tab from Intermediate", () => {
+    renderTab("chat", undefined, "intermediate");
+
+    expect(screen.getByTestId("default-model-selector")).toBeInTheDocument();
+    expect(
+      screen.getByRole("switch", { name: "Render Typst blocks" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("switch", { name: "Render LaTeX blocks" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("switch", { name: "Keep reasoning collapsed while streaming" }),
+    ).toBeInTheDocument();
+  });
+
+  it("hides the encryption tab at Beginner and shows it from Intermediate", () => {
+    renderTab("profile");
+    expect(
+      screen.queryByRole("button", { name: "Encryption" }),
+    ).not.toBeInTheDocument();
+
+    cleanup();
+    renderTab("profile", undefined, "intermediate");
+    expect(
+      screen.getByRole("button", { name: "Encryption" }),
+    ).toBeInTheDocument();
   });
 
   it("flattens the chat tab: no section headers, separators or help button", () => {
@@ -154,7 +194,7 @@ describe("User settings tabs", () => {
     ).toHaveAttribute("aria-pressed", "true");
   });
 
-  it("offers the experience levels and the rendering switches in the experience tab", () => {
+  it("offers the experience levels in the experience tab", () => {
     const store = renderTab("advanced");
 
     const beginner = screen.getByRole("radio", { name: /^Beginner/ });
@@ -185,12 +225,49 @@ describe("User settings tabs", () => {
       screen.getByRole("switch", { name: "Allow adding and editing agents" }),
     ).toBeChecked();
 
+    // Rendering moved back to the Chat tab; the Experience tab holds the level
+    // and the edit switches only.
     expect(
-      screen.getByRole("switch", { name: "Render Typst blocks" }),
+      screen.queryByRole("switch", { name: "Render Typst blocks" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("keeps Intermediate read-only and offers no edit or interface switches", () => {
+    renderTab("advanced", undefined, "intermediate");
+
+    expect(
+      screen.queryByRole("switch", { name: "Allow editing Arcanas" }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getByText(
+        /Editing Arcanas, MCP servers and Agents starts at Advanced/,
+      ),
     ).toBeInTheDocument();
     expect(
-      screen.getByRole("switch", { name: "Render LaTeX blocks" }),
-    ).toBeInTheDocument();
+      screen.queryByRole("switch", { name: "Tools button" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("lets Advanced hide interface pieces", () => {
+    const store = renderTab("advanced", undefined, "advanced");
+    const tools = screen.getByRole("switch", { name: "Tools button" });
+    expect(tools).toBeChecked();
+
+    fireEvent.click(tools);
+
+    expect(store.getState().user_settings.experience.ui.tools).toBe(false);
+    expect(tools).not.toBeChecked();
+  });
+
+  it("hides the Data tab at Beginner and shows it from Intermediate", () => {
+    renderTab("profile");
+    expect(
+      screen.queryByRole("button", { name: "Data" }),
+    ).not.toBeInTheDocument();
+
+    cleanup();
+    renderTab("profile", undefined, "intermediate");
+    expect(screen.getByRole("button", { name: "Data" })).toBeInTheDocument();
   });
 
   it("turns a single edit area off without changing the level", () => {
@@ -215,7 +292,7 @@ describe("User settings tabs", () => {
       restrictions: { locks: { html_rendering: true } },
     });
     try {
-      renderTab("advanced");
+      renderTab("chat", undefined, "intermediate");
 
       expect(
         screen.queryByRole("switch", { name: "Load external references" }),
@@ -235,8 +312,8 @@ describe("User settings tabs", () => {
     }
   });
 
-  it("offers the MCP tool policy in the advanced tab", () => {
-    const store = renderTab("advanced");
+  it("offers the MCP tool policy in the experience tab from Intermediate", () => {
+    const store = renderTab("advanced", undefined, "intermediate");
     const group = screen.getByRole("group", {
       name: "MCP tool calls in chats",
     });
