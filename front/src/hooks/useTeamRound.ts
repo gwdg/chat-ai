@@ -72,6 +72,10 @@ export function useTeamRound({
   const localStateRef = useRef(localState);
   localStateRef.current = localState;
   const runningRef = useRef(false);
+  // `startRound` awaits workspaces before it can set `runningRef`, and two triggers
+  // in the same tick (the direct @mention event and the turn-complete event) would
+  // both pass the check and start two rounds. Claim the start synchronously.
+  const startingRef = useRef(false);
   const cancelledRef = useRef(false);
   const workspaceKeyRef = useRef(workspaceKey);
   workspaceKeyRef.current = workspaceKey;
@@ -152,7 +156,9 @@ export function useTeamRound({
   const startRound = useCallback(async (
     { force = false, stimulus = false }: { force?: boolean; stimulus?: boolean } = {},
   ) => {
-    if (runningRef.current) return;
+    if (runningRef.current || startingRef.current) return;
+    startingRef.current = true;
+    try {
     const conversation = conversationRef.current;
     const snapshot = localStateRef.current;
     if (!conversation || !snapshot) return;
@@ -380,6 +386,9 @@ export function useTeamRound({
       runningRef.current = false;
       cancelledRef.current = false;
       updateTeamRound({ running: false, turn: 0, speaker: null });
+    }
+    } finally {
+      startingRef.current = false;
     }
   }, [
     addTurnMessage,

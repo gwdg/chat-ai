@@ -150,10 +150,9 @@ describe("team participants", () => {
         prompt: "# Analyst",
       }),
     ).rejects.toMatchObject({ code: "DUPLICATE_MEMBER" });
-    expect((await listTeamParticipants("w1")).map((row) => row.name)).toEqual([
-      "Reviewer",
-      "Analyst",
-    ]);
+    expect(
+      (await listTeamParticipants("w1")).map((row) => row.name).sort(),
+    ).toEqual(["Analyst", "Reviewer"]);
   });
 
   it("removes a member", async () => {

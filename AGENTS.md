@@ -1777,7 +1777,9 @@ three without seeing `localState`. A member that mirrors the `[Name]` history la
 before its text is streamed (`stripSpeakerPrefix` in `runTeamTurn`) and again when a stored message is
 rendered, so a reply never reads "Ada Lovelace: [Ada Lovelace] …". The round store is module state, so
 `useTeamRound` resets it when the conversation changes; opening another chat must not show the previous
-chat's speaker or undo offer.
+chat's speaker or undo offer. `startRound` claims a synchronous `startingRef` before its first await: a
+direct mention dispatches `chatai:team-direct` and `chatai:message-complete` in the same tick, and
+without the claim both would start a round and the chat would get two answers.
 
 **Settings, per chat and per workspace.** `team_auto` is a **conversation setting**
 (`settings.team_auto`, default on), so it is saved with the chat and travels in exports and the sync
