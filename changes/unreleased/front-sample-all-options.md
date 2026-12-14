@@ -26,4 +26,6 @@ prompt comes from the brand's `systemPrompt` via `getDefaultSystemPrompt()`;
 nothing reads `settings.messages`) and `memory` (present in
 `getDefaultSettings` but read nowhere). Neither ever had an effect, so a
 deployer editing them saw no change. The `default.model.name` label also said
-"Meta Llama 3.1 8B Instruct" next to a Qwen model id and now matches the id.
+"Meta Llama 3.1 8B Instruct" next to a Qwen model id; it now carries the
+display name SAIA's `/v1/models` reports for that id (a label is free text,
+not a slug of the id).
