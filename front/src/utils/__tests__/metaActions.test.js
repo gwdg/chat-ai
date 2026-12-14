@@ -479,7 +479,143 @@ describe("Meta chat action markers", () => {
       '[[PIN_CHAT:{"id":"c1","pinned":true}]]',
       '[[PIN_WORKSPACE:{"id":"w1","pinned":true}]]',
       '[[PIN_AGENT:{"id":"a1","pinned":false}]]',
+      '[[MEMORY_GROUP:{"op":"add","name":"Work"}]]',
     ].join("\n");
     expect(stripMetaActionMarkers(text)).toBe("Done.");
+  });
+
+  it("accepts the default model and refuses one a brand pins", () => {
+    const proposals = proposalsAt(
+      '[[SET_SETTING:{"key":"model","value":"other-model"}]]',
+      { experience: { level: "beginner" }, model: { id: "test-model" } },
+    );
+    expect(proposals).toEqual([
+      { type: "setting", key: "model", value: "other-model" },
+    ]);
+
+    setCurrentBrand(getBrandProfile("gaia"));
+    try {
+      expect(
+        proposalsAt('[[SET_SETTING:{"key":"model","value":"other-model"}]]'),
+      ).toEqual([]);
+    } finally {
+      setCurrentBrand(null);
+    }
+  });
+
+  it("resolves the default memory group by name and refuses unknown groups", () => {
+    const settings = {
+      experience: { level: "intermediate" },
+      memory_groups: [{ id: "g1", name: "Work" }],
+    };
+    expect(
+      proposalsAt(
+        '[[SET_SETTING:{"key":"default_memory_group","value":"Work"}]]',
+        settings,
+      ),
+    ).toEqual([
+      { type: "setting", key: "default_memory_group", value: "g1" },
+    ]);
+    expect(
+      proposalsAt(
+        '[[SET_SETTING:{"key":"default_memory_group","value":"default"}]]',
+        settings,
+      ),
+    ).toEqual([
+      { type: "setting", key: "default_memory_group", value: "default" },
+    ]);
+    expect(
+      proposalsAt(
+        '[[SET_SETTING:{"key":"default_memory_group","value":"Nope"}]]',
+        settings,
+      ),
+    ).toEqual([]);
+    // The group controls are hidden at Beginner.
+    expect(
+      proposalsAt(
+        '[[SET_SETTING:{"key":"default_memory_group","value":"Work"}]]',
+        { ...settings, experience: { level: "beginner" } },
+      ),
+    ).toEqual([]);
+  });
+
+  it("parses memory group proposals and refuses the standard group", () => {
+    const settings = {
+      experience: { level: "intermediate" },
+      memory_groups: [{ id: "g1", name: "Work" }],
+    };
+    const parsed = proposalsAt(
+      [
+        '[[MEMORY_GROUP:{"op":"add","name":"Private"}]]',
+        '[[MEMORY_GROUP:{"op":"rename","id":"Work","name":"Job"}]]',
+        '[[MEMORY_GROUP:{"op":"delete","id":"g1"}]]',
+      ].join("\n"),
+      settings,
+    );
+    expect(parsed).toEqual([
+      { type: "memory_group", op: "add", name: "Private" },
+      { type: "memory_group", op: "rename", id: "g1", name: "Job" },
+      { type: "memory_group", op: "delete", id: "g1", name: "Work" },
+    ]);
+
+    // A duplicate name, an unknown target and the standard group are refused.
+    expect(
+      proposalsAt(
+        [
+          '[[MEMORY_GROUP:{"op":"add","name":"work"}]]',
+          '[[MEMORY_GROUP:{"op":"delete","id":"missing"}]]',
+          '[[MEMORY_GROUP:{"op":"delete","id":"default"}]]',
+          '[[MEMORY_GROUP:{"op":"rename","id":"g1","name":"private"}]]',
+        ].join("\n"),
+        {
+          ...settings,
+          memory_groups: [
+            { id: "g1", name: "Work" },
+            { id: "g2", name: "Private" },
+          ],
+        },
+      ),
+    ).toEqual([]);
+
+    // Groups only exist from Intermediate.
+    expect(
+      proposalsAt('[[MEMORY_GROUP:{"op":"add","name":"Private"}]]', {
+        ...settings,
+        experience: { level: "beginner" },
+      }),
+    ).toEqual([]);
+  });
+
+  it("parses interface settings and drops values the interface cannot show", () => {
+    const parsed = proposalsAt(
+      [
+        '[[SET_SETTING:{"key":"dark_mode","value":true}]]',
+        '[[SET_SETTING:{"key":"theme","value":"default"}]]',
+        '[[SET_SETTING:{"key":"conversation_sort","value":"title_asc"}]]',
+        '[[SET_SETTING:{"key":"conversation_grouping","value":"date"}]]',
+        '[[SET_SETTING:{"key":"show_tour","value":false}]]',
+        '[[SET_SETTING:{"key":"warn_close_chat","value":false}]]',
+        '[[SET_SETTING:{"key":"warn_clear_history","value":true}]]',
+      ].join("\n"),
+    );
+    expect(parsed).toHaveLength(7);
+    expect(parsed[0]).toMatchObject({ key: "dark_mode", value: true });
+    expect(parsed[3]).toMatchObject({
+      key: "conversation_grouping",
+      value: "date",
+    });
+
+    // An unknown grouping, an unknown sort, a non-boolean warning and a theme a
+    // brand does not offer are all refused.
+    expect(
+      proposalsAt(
+        [
+          '[[SET_SETTING:{"key":"conversation_grouping","value":"folder"}]]',
+          '[[SET_SETTING:{"key":"conversation_sort","value":"random"}]]',
+          '[[SET_SETTING:{"key":"warn_fork","value":"yes"}]]',
+          '[[SET_SETTING:{"key":"theme","value":"midnight"}]]',
+        ].join("\n"),
+      ),
+    ).toEqual([]);
   });
 });

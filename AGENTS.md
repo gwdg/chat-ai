@@ -863,6 +863,20 @@ feature-specific setting, expose its current value through a Meta-chat read tool
 tool’s output) and add a confirmable mutation marker with `MetaActionCard` apply/revert support. Do
 not ship a setting that the Meta chat cannot read or propose to change.
 
+Both slices are covered, through two different apply paths: `user_settings` goes through one
+`importUserSettings` call, and the account-wide `interface_settings` preferences through
+`importInterfaceSettings` (plus `setBrandTheme` for `theme`, which the sync import deliberately skips
+because it is device-local). `metaActions.js#INTERFACE_SETTING_KEYS` is the list; a value it does not
+accept is dropped before the card renders. Three groups stay out on purpose and must not be added
+without a decision: **consent records** (`agree_web_search`, `consent_acceptance` — a disclaimer
+acceptance is the user's act, not a preference the model may perform), **window state and counters**
+(`show_sidebar`, `show_settings`, `collapsed_topics`, `expanded_agents`, `count_*`), and the
+**one-time onboarding flags** plus the tutorial-progress lists. E2EE public keys are imported only in
+Settings → Encryption (`E2EE_ASSIGN` binds an existing key, it never imports one). Memory groups have
+their own marker (`MEMORY_GROUP` with `add`/`rename`/`delete`); deleting a group moves its memories to
+the standard group exactly like the reducer. The default model is a `SET_SETTING` key and is stored as
+the `/models` row, validated against `modelsData` at apply time.
+
 The Meta chat honors the conversation's effective memory mode and group for memory learning: in
 Learn mode it runs the same memory update path as normal chat and writes learned/replaced memories
 to the effective group.
@@ -3476,6 +3490,23 @@ entry to `PROFILE_TABS`, the id to `parseInitialTab`'s section sets when it has 
 files, the deep-link spelling and the Meta-chat description; a new subview must not reuse a
 translated label as its id.
 
+**The dialog has a search over every option.** `modals/UserSettings/settingsSearchIndex.js` holds the
+rows: `{ id, tab, section?, anchor, labelKey, descriptionKey?, minLevel?, locked?, available? }`.
+`minLevel` is the level at which the control is *offered* — the search lists it below that level too,
+with an "Ab …" badge, because the level is a visibility preset and finding an option must not be
+blocked by it (§4.40). Selecting one opens its tab, clears the level-hidden gating for that visit
+(`revealHidden` in `UserSettingsModal`, which the tab passes to the rendering, document-conversion,
+timeout, title-once and memory-group blocks) and scrolls to the option. `locked: true` marks the two
+Experience switch groups, whose reducers refuse a change below Advanced: those results open the
+Experience tab and the level cards instead of an inert control. `available` filters by module, brand
+lock and deployment, so the search never offers something the dialog would not render at all.
+
+Every searchable option carries `data-settings-anchor="<id>"` on its wrapper, and the anchor is the
+index's `anchor` — add both when adding an option, or the search scrolls nowhere. `labelKey` and
+`descriptionKey` reuse the strings the control already shows; do not add a second copy of the copy.
+The tab's `titleKey`/`descriptionKey` come from `PROFILE_TABS` (an id that is present but currently
+hidden still resolves its header, so a search-opened `encryption` tab keeps its title).
+
 ### 4.40 Experience levels are a visibility preset, not a permission
 
 `user_settings.experience` has three axes:
@@ -3588,7 +3619,11 @@ a UI convention rather than an enforcement point.
   while the mounted provider still supplies the previous one, and the next render reads that default,
   so `useContext` returned `undefined` and every `const { openModal } = useModal()` threw. The
   fallback never runs a `confirmAction` callback, because the real one only runs it after the user
-  agreed.
+  agreed. **A help dialog stacks over the open dialog** (`HELP_MODALS` in `ModalContext.jsx`): the
+  Experience tab's "compare levels" and the other help links inside the settings must not dismiss the
+  settings, so a help type opened while a modal is up goes to an overlay list that closes one entry at
+  a time. Every other type still replaces the current dialog, which keeps the existing call sites
+  (a delete confirmation from a list, the migration prompt) unchanged.
 - **Upstream calls** each get their own file in `apis/`. Components, hooks and modals import them
   directly — there is no enforced layer between them.
 - **Redux persistence storage:** import `redux-persist/es/storage`, not

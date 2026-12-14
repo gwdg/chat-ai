@@ -161,7 +161,7 @@ function buildSettingsLines(userSettings = {}, interfaceSettings = {}) {
       const count = memories.filter(
         (memory) => (memory.groupId ?? "default") === group.id,
       ).length;
-      return `${group.name} (${count} memories)`;
+      return `${group.name} (id: ${group.id}, ${count} memories)`;
     })
     .join(", ");
   const sendWithEnter =
@@ -1485,7 +1485,7 @@ export function createMetaToolRunner({
           const count = (memories || []).filter(
             (memory) => (memory.groupId ?? "default") === group.id,
           ).length;
-          return `- ${group.name} (${count} memories)`;
+          return `- ${group.name} (id: ${group.id}, ${count} memories)`;
         });
         const defaultGroupId = userSettings.default_memory_group ?? "default";
         const groupOverride = metaSettings?.memory_group_override;

@@ -31,7 +31,10 @@ export default function UsageSettings({ userData }) {
         <UserLimitsDisplay limits={limits} />
         <OrgLimitsDisplay limits={limits} />
       </div>
-      <div className="border-t border-base-300 pt-3">
+      <div
+        className="border-t border-base-300 pt-3"
+        data-settings-anchor="usage-sidebar"
+      >
         <ProfilePreferenceSwitch
           label={t("user_settings.sidebar_usage.label")}
           description={t("user_settings.sidebar_usage.description")}

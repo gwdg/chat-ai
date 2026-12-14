@@ -1,14 +1,16 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   Brain,
   ChartColumn,
   Database,
   Lock,
+  Search,
   Settings2,
   ShieldCheck,
   SlidersHorizontal,
   UserRound,
+  X,
 } from "lucide-react";
 
 import BaseModal from "../BaseModal";
@@ -43,6 +45,11 @@ import { brandConsentGate } from "../../config/consent";
 import { isDataClassificationEnabled } from "../../config/dataClassification";
 import { usePanelLayout } from "../../hooks/usePanelLayout";
 import { useExperience } from "../../hooks/useExperience";
+import {
+  buildSettingsSearchEntries,
+  filterSettingsEntries,
+  isHiddenAtLevel,
+} from "./settingsSearchIndex";
 
 const PROFILE_TABS = [
   {
@@ -181,8 +188,65 @@ export default function UserSettingsModal({
   // one of its own, so one state is enough for both.
   const [section, setSection] = useState(initialSelection.section);
   const [highlightActiveTab, setHighlightActiveTab] = useState(false);
+  // The search reaches every option the deployment offers, including the ones the
+  // experience level hides. Selecting one opens its area in reveal mode.
+  const [query, setQuery] = useState("");
+  const [revealHidden, setRevealHidden] = useState(false);
+  const [focusAnchor, setFocusAnchor] = useState(null);
+  const highlightTimer = useRef(null);
+  const searchEntries = useMemo(() => buildSettingsSearchEntries(), []);
+  const searchResults = useMemo(
+    () => filterSettingsEntries(searchEntries, (key) => t(key), query),
+    // `t` changes with the language, which the labels follow.
+    [searchEntries, query, t],
+  );
   const activeTabConfig =
-    availableTabs.find((tab) => tab.id === activeTab) ?? availableTabs[0];
+    PROFILE_TABS.find((tab) => tab.id === activeTab) ?? availableTabs[0];
+  const activeTabHidden = !availableTabs.some((tab) => tab.id === activeTab);
+
+  const openSearchResult = (result) => {
+    // The two Experience switch groups refuse a change below Advanced, so their
+    // results land on the level cards instead of an inert control.
+    const locked = result.locked === true;
+    setActiveTab(locked ? "advanced" : result.tab);
+    setSection(locked ? null : (result.section ?? null));
+    setRevealHidden(!locked && isHiddenAtLevel(result, experience.level));
+    setFocusAnchor(locked ? "experience-levels" : result.anchor);
+    setHighlightActiveTab(false);
+    setQuery("");
+  };
+
+  const selectTab = (id) => {
+    setActiveTab(id);
+    setRevealHidden(false);
+    setFocusAnchor(null);
+    setHighlightActiveTab(false);
+  };
+
+  // Scroll to the option a search result named and flash it, so the reader sees
+  // where the dialog moved.
+  useEffect(() => {
+    if (!focusAnchor) return undefined;
+    const element = document.querySelector(
+      `[data-settings-anchor="${focusAnchor}"]`,
+    );
+    if (!element) return undefined;
+    if (typeof element.scrollIntoView === "function") {
+      element.scrollIntoView({ block: "center", behavior: "smooth" });
+    }
+    element.classList.add("rounded-lg", "ring-2", "ring-accent", "ring-offset-2");
+    window.clearTimeout(highlightTimer.current);
+    highlightTimer.current = window.setTimeout(() => {
+      element.classList.remove(
+        "rounded-lg",
+        "ring-2",
+        "ring-accent",
+        "ring-offset-2",
+      );
+    }, 2000);
+    setFocusAnchor(null);
+    return undefined;
+  }, [focusAnchor]);
 
   useEffect(() => {
     if (!isOpen) return undefined;
@@ -248,18 +312,18 @@ export default function UserSettingsModal({
           </div>
           <ConversationSummaryPreference />
           <MessageDisplayPreference />
-          {!beginner && (
+          {(!beginner || revealHidden) && (
             <div data-guide="rendering-preference">
               <RenderingPreferences />
             </div>
           )}
-          {!beginner && (
+          {(!beginner || revealHidden) && (
             <div data-guide="document-conversion-preference">
               <DocumentConversionPreference />
             </div>
           )}
-          {choicesModule && <SuggestionPreference />}
-          {!beginner && <TimeoutSetter />}
+          {choicesModule && <SuggestionPreference reveal={revealHidden} />}
+          {(!beginner || revealHidden) && <TimeoutSetter />}
         </div>
       );
     }
@@ -269,7 +333,10 @@ export default function UserSettingsModal({
         <div className="flex flex-col gap-5">
           <MemoryPreference />
           <div className="border-t border-base-300 pt-5">
-            <UserMemoryContainer localState={localState} />
+            <UserMemoryContainer
+              localState={localState}
+              reveal={revealHidden}
+            />
           </div>
         </div>
       );
@@ -306,35 +373,116 @@ export default function UserSettingsModal({
           aria-label={t("user_settings.tabs.navigation_label")}
           className={
             isCompact
-              ? "flex shrink-0 gap-1 overflow-x-auto border-b border-base-300 bg-base-200 p-2"
-              : "flex shrink-0 gap-1 overflow-x-auto border-b border-base-300 bg-base-200 p-2 md:w-56 md:flex-col md:overflow-y-auto md:border-r md:border-b-0 md:p-3"
+              ? "flex shrink-0 flex-col gap-1 border-b border-base-300 bg-base-200 p-2"
+              : "flex shrink-0 flex-col gap-1 border-b border-base-300 bg-base-200 p-2 md:w-56 md:border-r md:border-b-0 md:p-3"
           }
         >
-          {availableTabs.map((tab) => {
-            const Icon = tab.icon;
-            const selected = tab.id === activeTab;
-            return (
+          <div className="relative shrink-0" data-guide="settings-search">
+            <Search
+              className="pointer-events-none absolute left-2 top-1/2 h-4 w-4 -translate-y-1/2 text-base-content/50"
+              aria-hidden="true"
+            />
+            <input
+              type="search"
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              placeholder={t("user_settings.search.placeholder")}
+              aria-label={t("user_settings.search.label")}
+              className="input input-sm w-full pl-8 pr-8 [&::-webkit-search-cancel-button]:appearance-none"
+            />
+            {query && (
               <button
-                key={tab.id}
                 type="button"
-                onClick={() => setActiveTab(tab.id)}
-                aria-pressed={selected}
-                data-guide={`settings-tab-${tab.id}`}
-                className={`flex min-h-10 min-w-max items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 md:w-full ${
-                  selected
-                    ? "bg-base-100 text-accent shadow-sm"
-                    : "text-base-content/70 hover:bg-base-100/70 hover:text-base-content"
-                } ${
-                  selected && highlightActiveTab
-                    ? "ring-2 ring-accent ring-offset-2 ring-offset-base-200"
-                    : ""
-                }`}
+                onClick={() => setQuery("")}
+                aria-label={t("user_settings.search.clear")}
+                className="btn btn-ghost btn-xs btn-square absolute right-1 top-1/2 -translate-y-1/2"
               >
-                <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
-                <span>{t(tab.labelKey)}</span>
+                <X className="h-3.5 w-3.5" aria-hidden="true" />
               </button>
-            );
-          })}
+            )}
+          </div>
+          {query.trim() ? (
+            <ul
+              className={
+                isCompact
+                  ? "max-h-56 overflow-y-auto"
+                  : "min-h-0 flex-1 overflow-y-auto md:-mx-1"
+              }
+              aria-label={t("user_settings.search.results_label")}
+            >
+              {searchResults.length === 0 && (
+                <li className="px-2 py-2 text-xs text-base-content/60">
+                  {t("user_settings.search.no_results", {
+                    query: query.trim(),
+                  })}
+                </li>
+              )}
+              {searchResults.map((result) => (
+                <li key={result.id}>
+                  <button
+                    type="button"
+                    onClick={() => openSearchResult(result)}
+                    data-guide={`settings-search-result-${result.id}`}
+                    className="flex w-full flex-col gap-0.5 rounded-lg px-2 py-1.5 text-left transition hover:bg-base-100"
+                  >
+                    <span className="flex items-center gap-1.5 text-xs font-medium text-base-content">
+                      <span className="truncate">{result.label}</span>
+                      {isHiddenAtLevel(result, experience.level) && (
+                        <span className="badge badge-xs shrink-0 border-base-300 text-base-content/60">
+                          {t("user_settings.search.hidden_at_level", {
+                            level: t(
+                              `user_settings.experience.levels.${result.minLevel}.label`,
+                            ),
+                          })}
+                        </span>
+                      )}
+                    </span>
+                    <span className="truncate text-[10px] text-base-content/55">
+                      {t(
+                        PROFILE_TABS.find((tab) => tab.id === result.tab)
+                          ?.labelKey ?? "user_settings.tabs.profile.label",
+                      )}
+                      {result.description ? ` · ${result.description}` : ""}
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <div
+              className={
+                isCompact
+                  ? "flex gap-1 overflow-x-auto"
+                  : "flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto"
+              }
+            >
+              {availableTabs.map((tab) => {
+                const Icon = tab.icon;
+                const selected = tab.id === activeTab;
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => selectTab(tab.id)}
+                    aria-pressed={selected}
+                    data-guide={`settings-tab-${tab.id}`}
+                    className={`flex min-h-10 min-w-max items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 md:w-full ${
+                      selected
+                        ? "bg-base-100 text-accent shadow-sm"
+                        : "text-base-content/70 hover:bg-base-100/70 hover:text-base-content"
+                    } ${
+                      selected && highlightActiveTab
+                        ? "ring-2 ring-accent ring-offset-2 ring-offset-base-200"
+                        : ""
+                    }`}
+                  >
+                    <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
+                    <span>{t(tab.labelKey)}</span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
         </nav>
 
         <section
@@ -351,6 +499,15 @@ export default function UserSettingsModal({
                 {t(activeTabConfig.descriptionKey)}
               </p>
             </header>
+            {(activeTabHidden || revealHidden) && (
+              <p className="mt-4 rounded-lg bg-warning/10 px-3 py-2 text-[11px] leading-relaxed text-warning">
+                {t("user_settings.search.level_hint", {
+                  level: t(
+                    `user_settings.experience.levels.${experience.level}.label`,
+                  ),
+                })}
+              </p>
+            )}
             <div className="pt-5">{renderTabContent()}</div>
           </div>
         </section>

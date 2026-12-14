@@ -339,6 +339,10 @@ export default {
     update_memory_group_summary: "Update memory “{{from}}” to “{{to}}” in group “{{group}}”",
     delete_memory_summary: "Delete memory “{{text}}”",
     clear_memories_summary: "Delete all saved memories",
+    memory_group_add_summary: "Create memory group “{{name}}”",
+    memory_group_rename_summary: "Rename memory group “{{from}}” to “{{to}}”",
+    memory_group_delete_summary:
+      "Delete memory group “{{name}}”; its memories move to the standard group",
     e2ee_assign_summary: "Encrypt model {{model}} with key “{{key}}”",
     e2ee_clear_summary: "Stop encrypting model {{model}}",
     memory_item: "Memory {{index}}",
@@ -346,6 +350,27 @@ export default {
     setting_off: "off",
     setting_device_default: "device default",
     setting_deployment_default: "deployment default",
+    setting_dark_mode: "Dark mode",
+    setting_sort: "Chat sorting",
+    setting_welcome_tour: "Welcome tour",
+    warning_clear_history: "Warning before clearing the chat",
+    warning_close_chat: "Warning before closing the chat",
+    warning_share_settings: "Warning before sharing settings",
+    warning_regenerate: "Warning before regenerating",
+    warning_fork: "Warning before forking",
+    warning_workspace_delete: "Warning before deleting a workspace",
+    warning_workspace_file_delete: "Warning before deleting a workspace file",
+    warning_restore_agent_sessions: "Warning before restoring agent sessions",
+    sort_created_desc: "Newest first",
+    sort_created_asc: "Oldest first",
+    sort_updated_desc: "Recently modified",
+    sort_title_asc: "Title A to Z",
+    sort_title_desc: "Title Z to A",
+    sort_size_desc: "Largest first",
+    grouping_topic: "By topic",
+    grouping_date: "By date",
+    grouping_created: "By creation date",
+    grouping_size: "By storage size",
     unsorted_topic: "Unsorted",
     error: "Could not answer. Please try again.",
     no_model: "No default model is configured.",
@@ -972,6 +997,12 @@ export default {
       step2: "Choose the Chat tab. Usage, Experience and Memories hold the other settings; Data and Encryption appear from Intermediate.",
       step3: "Change a preference such as document conversion. Changes are saved automatically.",
       step4: "Rendering engines and the reasoning indicator sit in the Chat tab.",
+    },
+    settings_search: {
+      title: "Find a setting",
+      step1: "Open your user settings.",
+      step2:
+        "Type into the search field above the tabs to find an option by name or description, then choose a result to jump to it.",
     },
     institution: {
       title: "See what your institution restricts",
@@ -1608,6 +1639,16 @@ export default {
   // User Settings Modal
   user_settings: {
     title: "User Profile Settings",
+    search: {
+      label: "Search settings",
+      placeholder: "Search settings",
+      clear: "Clear search",
+      results_label: "Setting results",
+      no_results: "No setting matches “{{query}}”.",
+      hidden_at_level: "From {{level}}",
+      level_hint:
+        "This part of the settings is hidden at your experience level ({{level}}). Change the level in Experience to show it again.",
+    },
     tabs: {
       navigation_label: "Profile settings sections",
       profile: {
@@ -1622,7 +1663,7 @@ export default {
         label: "Experience",
         title: "Experience",
         description:
-          "Choose how much of the product is visible and which areas you may edit.",
+          "Choose how much of the product is visible and which areas you may edit. Integration areas appear from Intermediate and stay read-only until you allow editing.",
       },
       chat: {
         label: "Chat",

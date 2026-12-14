@@ -394,4 +394,53 @@ describe("User settings tabs", () => {
       screen.getByRole("switch", { name: "Show usage in sidebar" }),
     ).toBeInTheDocument();
   });
+
+  it("prints the Experience title and description once", () => {
+    renderTab("advanced", undefined, "intermediate");
+
+    expect(screen.getAllByRole("heading", { name: "Experience" })).toHaveLength(
+      1,
+    );
+    expect(
+      screen.getAllByText(/Integration areas appear from Intermediate/),
+    ).toHaveLength(1);
+  });
+
+  it("searches options the level hides and reveals the matching one", () => {
+    renderTab("profile");
+
+    fireEvent.change(screen.getByRole("searchbox"), {
+      target: { value: "Typst" },
+    });
+    // The Beginner has no rendering block, but the search still finds it.
+    expect(
+      screen.queryByRole("switch", { name: "Render Typst blocks" }),
+    ).not.toBeInTheDocument();
+
+    fireEvent.click(
+      screen.getByRole("button", { name: /Render Typst blocks/ }),
+    );
+
+    expect(
+      screen.getByRole("region", { name: "Chat preferences" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("switch", { name: "Render Typst blocks" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/hidden at your experience level/),
+    ).toBeInTheDocument();
+  });
+
+  it("reports a search without matches", () => {
+    renderTab("profile");
+
+    fireEvent.change(screen.getByRole("searchbox"), {
+      target: { value: "no such setting" },
+    });
+
+    expect(
+      screen.getByText("No setting matches “no such setting”."),
+    ).toBeInTheDocument();
+  });
 });

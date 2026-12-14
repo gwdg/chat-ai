@@ -41,16 +41,10 @@ import {
   selectMcpToolPolicy,
   setMcpToolPolicy,
 } from "../../Redux/reducers/userSettingsReducer";
-import {
-  isAgentsEnabled,
-  isArcanasEnabled,
-  isToolPanelAvailable,
-  isToolsEnabled,
-} from "../../utils/modules";
+import { isToolsEnabled } from "../../utils/modules";
 import {
   isBrandExternalAllowed,
   isBrandLocked,
-  isBrandUiVisible,
 } from "../../config/brandPolicy";
 import {
   EXPERIENCE_AREAS,
@@ -58,6 +52,7 @@ import {
   EXPERIENCE_UI_PIECES,
   experienceDefaults,
   experienceRank,
+  isExperienceUiPieceAvailable,
 } from "../../config/experience";
 import { isFeatureEnabled } from "../../config/deployment";
 import { useModal } from "../ModalContext";
@@ -111,27 +106,7 @@ export function ExperiencePreference({ userData }) {
   const advanced = effective === "advanced";
 
   // A piece the deployment or brand does not offer is not a choice at all.
-  const uiAvailable = (piece) => {
-    switch (piece) {
-      case "workspaces":
-      case "files":
-        return isFeatureEnabled("workspaces");
-      case "arcanas":
-        return isArcanasEnabled();
-      case "mcp_servers":
-        return isFeatureEnabled("mcp_servers") && isBrandExternalAllowed("mcp");
-      case "agents":
-        return isAgentsEnabled();
-      case "tools":
-        return isToolPanelAvailable();
-      case "model_selector":
-        return isBrandUiVisible("model_selector");
-      case "pinned":
-        return true;
-      default:
-        return false;
-    }
-  };
+  const uiAvailable = isExperienceUiPieceAvailable;
 
   // Arrow keys move through the level cards like a native radiogroup. The
   // disabled cards above the ceiling are skipped.
@@ -160,18 +135,14 @@ export function ExperiencePreference({ userData }) {
 
   return (
     <section className="flex flex-col gap-3" data-guide="profile-experience-preference">
+      {/* The tab header already carries the "Experience level" title and its
+          description; repeating them here printed the same heading twice. */}
       <div>
-        <h3 className="text-sm font-semibold text-base-content">
-          {t("user_settings.experience.title")}
-        </h3>
-        <p className="mt-1 text-xs leading-relaxed text-base-content/70">
-          {t("user_settings.experience.description")}
-        </p>
         <button
           type="button"
           data-guide="experience-compare"
           onClick={() => openModal("helpExperience")}
-          className="mt-2 rounded-md px-2 py-1 text-[11px] font-semibold text-accent transition hover:bg-accent/10"
+          className="rounded-md px-2 py-1 text-[11px] font-semibold text-accent transition hover:bg-accent/10"
         >
           {t("user_settings.experience.compare_levels")}
         </button>
@@ -309,7 +280,7 @@ export function MemoryPreference() {
     MEMORY_OPTIONS[0];
 
   return (
-    <section className="flex flex-col gap-2">
+    <section className="flex flex-col gap-2" data-settings-anchor="memory-mode">
       <div className="min-w-0">
         <div className="flex items-center gap-1.5">
           <h3
@@ -372,7 +343,7 @@ export function MemoryPreference() {
   );
 }
 
-export function SuggestionPreference() {
+export function SuggestionPreference({ reveal = false }) {
   const dispatch = useDispatch();
   const { t } = useTranslation();
   const experience = useExperience();
@@ -381,23 +352,29 @@ export function SuggestionPreference() {
 
   return (
     <section className="flex flex-col gap-2">
-      <ProfilePreferenceSwitch
-        label={t("user_settings.chat_preferences.suggestions.label")}
-        description={t(
-          "user_settings.chat_preferences.suggestions.description",
-        )}
-        checked={suggestUserPrompts}
-        onChange={(checked) => dispatch(setSuggestUserPrompts(checked))}
-      />
-      {experienceDefaults(experience.level).titleOnce && (
+      <div data-settings-anchor="suggestions">
         <ProfilePreferenceSwitch
-          label={t("user_settings.chat_preferences.suggestions.title_once.label")}
+          label={t("user_settings.chat_preferences.suggestions.label")}
           description={t(
-            "user_settings.chat_preferences.suggestions.title_once.description",
+            "user_settings.chat_preferences.suggestions.description",
           )}
-          checked={setTitleOnce}
-          onChange={(checked) => dispatch(setSetTitleOnce(checked))}
+          checked={suggestUserPrompts}
+          onChange={(checked) => dispatch(setSuggestUserPrompts(checked))}
         />
+      </div>
+      {(reveal || experienceDefaults(experience.level).titleOnce) && (
+        <div data-settings-anchor="title-once">
+          <ProfilePreferenceSwitch
+            label={t(
+              "user_settings.chat_preferences.suggestions.title_once.label",
+            )}
+            description={t(
+              "user_settings.chat_preferences.suggestions.title_once.description",
+            )}
+            checked={setTitleOnce}
+            onChange={(checked) => dispatch(setSetTitleOnce(checked))}
+          />
+        </div>
       )}
     </section>
   );
@@ -430,7 +407,7 @@ export function SubmissionPreference() {
     options.find((option) => option.value === sendWithEnter) ?? options[0];
 
   return (
-    <section className="flex flex-col gap-2">
+    <section className="flex flex-col gap-2" data-settings-anchor="submission">
       <SegmentedPreference
         label={t("user_settings.chat_preferences.submission.label")}
         description={selectedOption.description}
@@ -448,7 +425,10 @@ export function ConversationSummaryPreference() {
   const conversationSummaries = useSelector(selectConversationSummaries);
 
   return (
-    <section className="flex flex-col gap-2">
+    <section
+      className="flex flex-col gap-2"
+      data-settings-anchor="conversation-summaries"
+    >
       <ProfilePreferenceSwitch
         label={t("user_settings.chat_preferences.summaries.label")}
         description={t(
@@ -467,7 +447,10 @@ export function MessageDisplayPreference() {
   const showTimestamps = useSelector(selectShowTimestamps);
 
   return (
-    <section className="flex flex-col gap-2">
+    <section
+      className="flex flex-col gap-2"
+      data-settings-anchor="message-timestamps"
+    >
       <div data-guide="message-timestamps-preference">
         <ProfilePreferenceSwitch
           label={t("user_settings.chat_preferences.messages.timestamps.label")}
@@ -503,51 +486,57 @@ export function HtmlRenderPreference() {
 
   return (
     <section className="flex flex-col gap-2">
-      <SegmentedPreference
-        label={t("user_settings.chat_preferences.html_render.label")}
-        description={t(
-          `user_settings.chat_preferences.html_render.options.${selectedOption.key}.description`,
-        )}
-        options={HTML_RENDER_OPTIONS.map((option) => ({
-          value: option.value,
-          label: t(
-            `user_settings.chat_preferences.html_render.options.${option.key}.label`,
-          ),
-        }))}
-        value={htmlRenderMode}
-        onChange={(value) => dispatch(setHtmlRenderMode(value))}
-      />
+      <div data-settings-anchor="html-render">
+        <SegmentedPreference
+          label={t("user_settings.chat_preferences.html_render.label")}
+          description={t(
+            `user_settings.chat_preferences.html_render.options.${selectedOption.key}.description`,
+          )}
+          options={HTML_RENDER_OPTIONS.map((option) => ({
+            value: option.value,
+            label: t(
+              `user_settings.chat_preferences.html_render.options.${option.key}.label`,
+            ),
+          }))}
+          value={htmlRenderMode}
+          onChange={(value) => dispatch(setHtmlRenderMode(value))}
+        />
+      </div>
 
       <div className="ml-4 flex flex-col gap-2">
         {isBrandExternalAllowed("external_references") && (
-          <ProfilePreferenceSwitch
-            label={t(
-              "user_settings.chat_preferences.html_render.external_references.label",
-            )}
-            description={t(
-              "user_settings.chat_preferences.html_render.external_references.description",
-            )}
-            checked={htmlLoadExternal}
-            onChange={(checked) => dispatch(setHtmlLoadExternal(checked))}
-          />
+          <div data-settings-anchor="html-external-references">
+            <ProfilePreferenceSwitch
+              label={t(
+                "user_settings.chat_preferences.html_render.external_references.label",
+              )}
+              description={t(
+                "user_settings.chat_preferences.html_render.external_references.description",
+              )}
+              checked={htmlLoadExternal}
+              onChange={(checked) => dispatch(setHtmlLoadExternal(checked))}
+            />
+          </div>
         )}
 
-        <SegmentedPreference
-          label={t(
-            "user_settings.chat_preferences.html_render.sanitization.label",
-          )}
-          description={t(
-            `user_settings.chat_preferences.html_render.sanitization.options.${selectedSanitizationOption.key}.description`,
-          )}
-          options={HTML_SANITIZATION_OPTIONS.map((option) => ({
-            value: option.value,
-            label: t(
-              `user_settings.chat_preferences.html_render.sanitization.options.${option.key}.label`,
-            ),
-          }))}
-          value={htmlSanitization}
-          onChange={(value) => dispatch(setHtmlSanitization(value))}
-        />
+        <div data-settings-anchor="html-sanitization">
+          <SegmentedPreference
+            label={t(
+              "user_settings.chat_preferences.html_render.sanitization.label",
+            )}
+            description={t(
+              `user_settings.chat_preferences.html_render.sanitization.options.${selectedSanitizationOption.key}.description`,
+            )}
+            options={HTML_SANITIZATION_OPTIONS.map((option) => ({
+              value: option.value,
+              label: t(
+                `user_settings.chat_preferences.html_render.sanitization.options.${option.key}.label`,
+              ),
+            }))}
+            value={htmlSanitization}
+            onChange={(value) => dispatch(setHtmlSanitization(value))}
+          />
+        </div>
       </div>
     </section>
   );
@@ -600,7 +589,10 @@ export function DocumentConversionPreference() {
     ) ?? DOCUMENT_CONVERSION_OPTIONS[2];
 
   return (
-    <section className="flex flex-col gap-2">
+    <section
+      className="flex flex-col gap-2"
+      data-settings-anchor="document-conversion"
+    >
       <SegmentedPreference
         label={t("user_settings.chat_preferences.document_conversion.label")}
         description={t(
@@ -672,7 +664,10 @@ export function RenderingPreferences() {
       <h3 className="px-2 text-sm font-medium text-base-content">
         {t("user_settings.chat_preferences.rendering.label")}
       </h3>
-      <div data-guide="reasoning-streaming-preference">
+      <div
+        data-guide="reasoning-streaming-preference"
+        data-settings-anchor="reasoning-streaming"
+      >
         <ProfilePreferenceSwitch
           label={t(
             "user_settings.chat_preferences.reasoning_streaming.label",
@@ -686,36 +681,46 @@ export function RenderingPreferences() {
           }
         />
       </div>
-      <ProfilePreferenceSwitch
-        label={t("user_settings.chat_preferences.typst.label")}
-        description={t("user_settings.chat_preferences.typst.description")}
-        checked={renderTypst}
-        onChange={(checked) => dispatch(setRenderTypst(checked))}
-      />
-      <ProfilePreferenceSwitch
-        label={t("user_settings.chat_preferences.latex.label")}
-        description={t("user_settings.chat_preferences.latex.description")}
-        checked={renderLatex}
-        onChange={(checked) => dispatch(setRenderLatex(checked))}
-      />
-      <ProfilePreferenceSwitch
-        label={t("user_settings.chat_preferences.graphviz.label")}
-        description={t("user_settings.chat_preferences.graphviz.description")}
-        checked={renderGraphviz}
-        onChange={(checked) => dispatch(setRenderGraphviz(checked))}
-      />
-      <ProfilePreferenceSwitch
-        label={t("user_settings.chat_preferences.vega.label")}
-        description={t("user_settings.chat_preferences.vega.description")}
-        checked={renderVega}
-        onChange={(checked) => dispatch(setRenderVega(checked))}
-      />
-      <ProfilePreferenceSwitch
-        label={t("user_settings.chat_preferences.chartjs.label")}
-        description={t("user_settings.chat_preferences.chartjs.description")}
-        checked={renderChartjs}
-        onChange={(checked) => dispatch(setRenderChartjs(checked))}
-      />
+      <div data-settings-anchor="render-typst">
+        <ProfilePreferenceSwitch
+          label={t("user_settings.chat_preferences.typst.label")}
+          description={t("user_settings.chat_preferences.typst.description")}
+          checked={renderTypst}
+          onChange={(checked) => dispatch(setRenderTypst(checked))}
+        />
+      </div>
+      <div data-settings-anchor="render-latex">
+        <ProfilePreferenceSwitch
+          label={t("user_settings.chat_preferences.latex.label")}
+          description={t("user_settings.chat_preferences.latex.description")}
+          checked={renderLatex}
+          onChange={(checked) => dispatch(setRenderLatex(checked))}
+        />
+      </div>
+      <div data-settings-anchor="render-graphviz">
+        <ProfilePreferenceSwitch
+          label={t("user_settings.chat_preferences.graphviz.label")}
+          description={t("user_settings.chat_preferences.graphviz.description")}
+          checked={renderGraphviz}
+          onChange={(checked) => dispatch(setRenderGraphviz(checked))}
+        />
+      </div>
+      <div data-settings-anchor="render-vega">
+        <ProfilePreferenceSwitch
+          label={t("user_settings.chat_preferences.vega.label")}
+          description={t("user_settings.chat_preferences.vega.description")}
+          checked={renderVega}
+          onChange={(checked) => dispatch(setRenderVega(checked))}
+        />
+      </div>
+      <div data-settings-anchor="render-chartjs">
+        <ProfilePreferenceSwitch
+          label={t("user_settings.chat_preferences.chartjs.label")}
+          description={t("user_settings.chat_preferences.chartjs.description")}
+          checked={renderChartjs}
+          onChange={(checked) => dispatch(setRenderChartjs(checked))}
+        />
+      </div>
       <HtmlRenderPreference />
     </section>
   );

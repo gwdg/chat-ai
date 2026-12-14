@@ -1,6 +1,6 @@
 import { isBrandExternalAllowed, isBrandLocked } from "../config/brandPolicy.js";
 import { courseRoleForBrand } from "../config/courseRoles.js";
-import { currentBrand } from "../config/brands.js";
+import { brandThemes, currentBrand } from "../config/brands.js";
 import { isFeatureEnabled } from "../config/deployment.js";
 import { isDataClassificationEnabled } from "../config/dataClassification.js";
 import {
@@ -14,14 +14,16 @@ import { parseArcanaShareRef } from "./arcanaShareLink";
 import { EXPERIENCE_LEVELS, EXPERIENCE_UI_PIECES } from "../config/experience.js";
 
 const ACTION_TYPES =
-  "CREATE_CHAT|RENAME_CHAT|MOVE_CHAT|PIN_CHAT|PIN_TOPIC|PIN_WORKSPACE|PIN_AGENT|SET_SETTING|SET_CONVERSATION_SETTING|WORKSPACE_LINK|AGENT_ACTION|AGENT_SESSION|MCP_SERVER|ADD_MEMORY|UPDATE_MEMORY|DELETE_MEMORY|CLEAR_MEMORIES|E2EE_ASSIGN";
+  "CREATE_CHAT|RENAME_CHAT|MOVE_CHAT|PIN_CHAT|PIN_TOPIC|PIN_WORKSPACE|PIN_AGENT|SET_SETTING|SET_CONVERSATION_SETTING|WORKSPACE_LINK|AGENT_ACTION|AGENT_SESSION|MCP_SERVER|MEMORY_GROUP|ADD_MEMORY|UPDATE_MEMORY|DELETE_MEMORY|CLEAR_MEMORIES|E2EE_ASSIGN";
 const ACTION_SOURCE = `\\[\\[(${ACTION_TYPES}):\\s*(\\{[\\s\\S]*?\\})\\]\\]`;
 
 const BARE_CLEAR_SOURCE =
   "\\[\\[(?:CLEAR_MEMORIES|CLEAR_ALL_MEMORIES|DELETE_ALL_MEMORIES)\\]\\]";
 
 const SUPPORTED_SETTING_KEYS = new Set([
+  "model",
   "memory_mode",
+  "default_memory_group",
   "suggest_user_prompts",
   "html_render_mode",
   "html_load_external",
@@ -47,7 +49,87 @@ const SUPPORTED_SETTING_KEYS = new Set([
   "sync_enabled",
   "sync_auto",
   "show_data_classification",
+  // Interface settings (`interface_settings`), not `user_settings`. These are the
+  // account-wide preferences; window state, counters, one-time flags and the
+  // consent records stay out on purpose (see the read side in metaTools).
+  "dark_mode",
+  "theme",
+  "conversation_sort",
+  "conversation_grouping",
+  "show_tour",
+  "show_usage_in_sidebar",
+  "warn_clear_history",
+  "warn_close_chat",
+  "warn_share_settings",
+  "warn_regenerate",
+  "warn_fork",
+  "warn_workspace_delete",
+  "warn_workspace_file_delete",
+  "warn_restore_agent_sessions",
 ]);
+
+/**
+ * The interface settings a proposal may change, with the values they accept. They
+ * live in a different Redux slice, so the apply path dispatches them separately
+ * (see MetaActionCard); the parser still validates them here.
+ */
+export const INTERFACE_SETTING_KEYS = Object.freeze([
+  "dark_mode",
+  "theme",
+  "conversation_sort",
+  "conversation_grouping",
+  "show_tour",
+  "show_usage_in_sidebar",
+  "warn_clear_history",
+  "warn_close_chat",
+  "warn_share_settings",
+  "warn_regenerate",
+  "warn_fork",
+  "warn_workspace_delete",
+  "warn_workspace_file_delete",
+  "warn_restore_agent_sessions",
+]);
+
+export const isInterfaceSettingKey = (key) => INTERFACE_SETTING_KEYS.includes(key);
+
+const INTERFACE_BOOLEAN_KEYS = new Set([
+  "dark_mode",
+  "show_tour",
+  "show_usage_in_sidebar",
+  "warn_clear_history",
+  "warn_close_chat",
+  "warn_share_settings",
+  "warn_regenerate",
+  "warn_fork",
+  "warn_workspace_delete",
+  "warn_workspace_file_delete",
+  "warn_restore_agent_sessions",
+]);
+
+const CONVERSATION_SORT_ORDERS = new Set([
+  "created_desc",
+  "created_asc",
+  "updated_desc",
+  "title_asc",
+  "title_desc",
+  "size_desc",
+]);
+
+const CONVERSATION_GROUPINGS = new Set(["topic", "date", "created", "size"]);
+
+const isInterfaceSettingValueValid = (key, value) => {
+  if (INTERFACE_BOOLEAN_KEYS.has(key)) return typeof value === "boolean";
+  if (key === "conversation_sort") return CONVERSATION_SORT_ORDERS.has(value);
+  if (key === "conversation_grouping") return CONVERSATION_GROUPINGS.has(value);
+  if (key === "theme") {
+    return (
+      typeof value === "string" &&
+      (value === "default" ||
+        brandThemes(currentBrand()).some((theme) => theme.id === value))
+    );
+  }
+  return false;
+};
 
 const SUPPORTED_CONVERSATION_SETTING_KEYS = new Set([
   "model",
@@ -436,6 +518,35 @@ export function getMetaActionProposals(text, userSettings = null) {
         continue;
       }
       if (key === "memory_mode" && !memoriesEnabled) continue;
+      // The default model is a plain choice, but a brand may pin it.
+      if (key === "model") {
+        if (typeof payload.value !== "string" || !payload.value.trim()) continue;
+        if (isBrandLocked("model")) continue;
+      }
+      // The memory-group controls are hidden at Beginner, and the effective
+      // group is the standard one there; the choice is stored and applies again
+      // from Intermediate (§4.23).
+      if (key === "default_memory_group") {
+        if (!memoriesEnabled || !intermediateLevel) continue;
+        const value = payload.value;
+        if (typeof value !== "string" || !value.trim()) continue;
+        if (value === "default") {
+          // The standard group always exists.
+        } else {
+          const groups = Array.isArray(userSettings?.memory_groups)
+            ? userSettings.memory_groups
+            : [];
+          const group =
+            groups.find((item) => item.id === value) ||
+            groups.find(
+              (item) => item.name.toLowerCase() === value.trim().toLowerCase(),
+            );
+          if (!group) continue;
+        }
+      }
+      if (isInterfaceSettingKey(key) && !isInterfaceSettingValueValid(key, payload.value)) {
+        continue;
+      }
       // The feedback preferences only exist while the module is on and the
       // deployment has a receiver (apis/feedback.js#isChatFeedbackEnabled).
       if (
@@ -478,10 +589,25 @@ export function getMetaActionProposals(text, userSettings = null) {
       if (!intermediateLevel && intermediateSettingKeys.has(key)) continue;
       if (!advancedLevel && advancedSettingKeys.has(key)) continue;
       if (!Object.prototype.hasOwnProperty.call(payload, "value")) continue;
+      const groups = Array.isArray(userSettings?.memory_groups)
+        ? userSettings.memory_groups
+        : [];
+      let value = payload.value;
+      // The model may name a group; the stored setting is its id.
+      if (key === "default_memory_group" && payload.value !== "default") {
+        const group =
+          groups.find((item) => item.id === payload.value) ||
+          groups.find(
+            (item) =>
+              item.name.toLowerCase() ===
+              String(payload.value).trim().toLowerCase(),
+          );
+        value = group?.id ?? payload.value;
+      }
       proposals.set(`setting:${key}`, {
         type: "setting",
         key,
-        value: payload.value,
+        value,
       });
       continue;
     }
@@ -695,6 +821,66 @@ export function getMetaActionProposals(text, userSettings = null) {
           ...(authMode ? { authMode } : {}),
         },
       );
+      continue;
+    }
+
+    if (type === "MEMORY_GROUP") {
+      const op = String(payload.op || "").trim().toLowerCase();
+      if (!["add", "rename", "delete"].includes(op)) continue;
+      // Groups are invisible at Beginner, where every chat uses the standard
+      // group, so the control only exists from Intermediate (§4.23).
+      if (!memoriesEnabled || !intermediateLevel) continue;
+      const groups = Array.isArray(userSettings?.memory_groups)
+        ? userSettings.memory_groups
+        : [];
+      const rawTarget = String(payload.id ?? payload.group ?? "").trim();
+      const name = String(payload.name || "").trim();
+      if (op === "add") {
+        if (!name) continue;
+        const taken = groups.some(
+          (group) => group.name.toLowerCase() === name.toLowerCase(),
+        );
+        if (taken) continue;
+        proposals.set(`memory-group:add:${name.toLowerCase()}`, {
+          type: "memory_group",
+          op,
+          name,
+        });
+        continue;
+      }
+      const group =
+        groups.find((item) => item.id === rawTarget) ||
+        groups.find(
+          (item) => item.name.toLowerCase() === rawTarget.toLowerCase(),
+        );
+      // "default" is the implicit standard group: it can never be renamed or
+      // removed, and an unknown target is a stale reference.
+      if (!group) continue;
+      if (op === "rename") {
+        if (!name) continue;
+        if (
+          groups.some(
+            (item) =>
+              item.id !== group.id &&
+              item.name.toLowerCase() === name.toLowerCase(),
+          )
+        ) {
+          continue;
+        }
+        proposals.set(`memory-group:rename:${group.id}`, {
+          type: "memory_group",
+          op,
+          id: group.id,
+          name,
+        });
+        continue;
+      }
+      proposals.set(`memory-group:delete:${group.id}`, {
+        type: "memory_group",
+        op,
+        id: group.id,
+        name: group.name,
+      });
       continue;
     }
 

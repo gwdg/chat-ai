@@ -346,6 +346,11 @@ export default {
     update_memory_group_summary: "Erinnerung „{{from}}“ in „{{to}}“ in Gruppe „{{group}}“ ändern",
     delete_memory_summary: "Erinnerung „{{text}}“ löschen",
     clear_memories_summary: "Alle gespeicherten Erinnerungen löschen",
+    memory_group_add_summary: "Erinnerungsgruppe „{{name}}“ anlegen",
+    memory_group_rename_summary:
+      "Erinnerungsgruppe „{{from}}“ in „{{to}}“ umbenennen",
+    memory_group_delete_summary:
+      "Erinnerungsgruppe „{{name}}“ löschen; ihre Erinnerungen wechseln in die Standardgruppe",
     e2ee_assign_summary: "Modell {{model}} mit Schlüssel „{{key}}“ verschlüsseln",
     e2ee_clear_summary: "Verschlüsselung für Modell {{model}} beenden",
     memory_item: "Erinnerung {{index}}",
@@ -353,6 +358,28 @@ export default {
     setting_off: "aus",
     setting_device_default: "Gerätestandard",
     setting_deployment_default: "Bereitstellungsstandard",
+    setting_dark_mode: "Dunkelmodus",
+    setting_sort: "Chat-Sortierung",
+    setting_welcome_tour: "Willkommenstour",
+    warning_clear_history: "Warnung vor dem Leeren des Chats",
+    warning_close_chat: "Warnung vor dem Schließen des Chats",
+    warning_share_settings: "Warnung vor dem Teilen von Einstellungen",
+    warning_regenerate: "Warnung vor dem erneuten Generieren",
+    warning_fork: "Warnung vor dem Abzweigen",
+    warning_workspace_delete: "Warnung vor dem Löschen eines Arbeitsbereichs",
+    warning_workspace_file_delete:
+      "Warnung vor dem Löschen einer Arbeitsbereichsdatei",
+    warning_restore_agent_sessions: "Warnung vor dem Wiederherstellen von Agentensitzungen",
+    sort_created_desc: "Neueste zuerst",
+    sort_created_asc: "Älteste zuerst",
+    sort_updated_desc: "Zuletzt geändert",
+    sort_title_asc: "Titel A bis Z",
+    sort_title_desc: "Titel Z bis A",
+    sort_size_desc: "Größte zuerst",
+    grouping_topic: "Nach Thema",
+    grouping_date: "Nach Datum",
+    grouping_created: "Nach Erstellungsdatum",
+    grouping_size: "Nach Speichergröße",
     unsorted_topic: "Nicht zugeordnet",
     error: "Antwort fehlgeschlagen. Bitte versuchen Sie es erneut.",
     no_model: "Kein Standardmodell konfiguriert.",
@@ -985,6 +1012,12 @@ export default {
       step2: "Wählen Sie den Tab Chat. Nutzung, Erfahrungsstufe und Erinnerungen enthalten die weiteren Einstellungen; Daten und Verschlüsselung erscheinen ab Fortgeschritten.",
       step3: "Ändern Sie eine Einstellung wie Dokumentkonvertierung. Änderungen werden automatisch gespeichert.",
       step4: "Darstellungsmodule und die Denkprozess-Anzeige finden Sie im Tab Chat.",
+    },
+    settings_search: {
+      title: "Einstellung finden",
+      step1: "Öffnen Sie Ihre Benutzereinstellungen.",
+      step2:
+        "Tippen Sie in das Suchfeld über den Tabs, um eine Option nach Name oder Beschreibung zu finden, und wählen Sie ein Ergebnis, um dorthin zu springen.",
     },
     institution: {
       title: "Sehen, was Ihre Einrichtung einschränkt",
@@ -1622,6 +1655,16 @@ export default {
   // User Settings Modal
   user_settings: {
     title: "Benutzereinstellungen",
+    search: {
+      label: "Einstellungen durchsuchen",
+      placeholder: "Einstellungen durchsuchen",
+      clear: "Suche löschen",
+      results_label: "Gefundene Einstellungen",
+      no_results: "Keine Einstellung passt zu „{{query}}“.",
+      hidden_at_level: "Ab {{level}}",
+      level_hint:
+        "Dieser Teil der Einstellungen ist bei Ihrer Erfahrungsstufe ({{level}}) ausgeblendet. Ändern Sie die Stufe unter Erfahrungsstufe, um ihn wieder einzublenden.",
+    },
     tabs: {
       navigation_label: "Bereiche der Profileinstellungen",
       profile: {
@@ -1636,7 +1679,7 @@ export default {
         label: "Erfahrungsstufe",
         title: "Erfahrungsstufe",
         description:
-          "Legt fest, wie viel vom Produkt sichtbar ist und welche Bereiche Sie bearbeiten dürfen.",
+          "Legt fest, wie viel vom Produkt sichtbar ist und welche Bereiche Sie bearbeiten dürfen. Integrationsbereiche erscheinen ab Fortgeschritten und bleiben schreibgeschützt, bis Sie die Bearbeitung erlauben.",
       },
       chat: {
         label: "Chat",

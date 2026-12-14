@@ -359,7 +359,7 @@ describe("Meta chat local tools", () => {
     );
     await expect(run("get_user_settings")).resolves.toContain("Default model: Test Model");
     await expect(run("get_user_settings")).resolves.toContain(
-      "Memory groups: Default (1 memories), Work (1 memories)",
+      "Memory groups: Default (id: default, 1 memories), Work (id: work, 1 memories)",
     );
     await expect(run("get_user_settings")).resolves.toContain(
       "Default memory group: Work",

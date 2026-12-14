@@ -88,9 +88,36 @@ const NO_PROVIDER = {
 
 const ModalContext = createContext(NO_PROVIDER);
 
+/**
+ * Help dialogs can open *over* another dialog instead of replacing it: they are
+ * linked from inside the settings (for example "compare levels" on the Experience
+ * tab), and closing the settings to show a reference card loses the reader's
+ * place. Every other modal keeps replacing the current one.
+ */
+const HELP_MODALS = {
+  helpModels: HelpModelsModal,
+  helpArcana: HelpArcanaModal,
+  helpMCP: HelpMCPModal,
+  helpMemory: HelpMemoryModal,
+  helpChoiceProposer: HelpChoiceProposer,
+  helpSystemPrompt: HelpSystemPromptModal,
+  helpTemperature: HelpTemperatureModal,
+  helpTopP: HelpTopPModal,
+  helpTools: HelpToolsModal,
+  helpReasoning: HelpReasoningModal,
+  helpExperience: HelpExperienceModal,
+  helpWebSearch: HelpWebSearchModal,
+};
+
+const isHelpModal = (type) =>
+  Object.prototype.hasOwnProperty.call(HELP_MODALS, type);
+
 export function ModalProvider({ children }) {
   const [modalType, setModalType] = useState(null);
   const [modalProps, setModalProps] = useState({});
+  // Help dialogs opened from inside another dialog, newest last. Each one closes
+  // independently and returns to the dialog underneath.
+  const [overlays, setOverlays] = useState([]);
   const { notifySuccess, notifyError } = useToast();
 
   // For migration
@@ -99,14 +126,23 @@ export function ModalProvider({ children }) {
   const importConversation = useImportConversation();
 
   const openModal = (type, props = {}) => {
+    // A help link inside a dialog must not dismiss the dialog.
+    if (isHelpModal(type) && modalType) {
+      setOverlays((previous) => [...previous, { type, props }]);
+      return;
+    }
     setModalType(type);
     setModalProps({ ...props, notifySuccess });
+    setOverlays([]);
   };
 
   const closeModal = () => {
     setModalType(null);
     setModalProps({});
+    setOverlays([]);
   };
+
+  const closeOverlay = () => setOverlays((previous) => previous.slice(0, -1));
 
   // Run `onConfirm` behind a confirmation dialog, unless the user turned that
   // dialog off with "don't show this again".
@@ -354,6 +390,18 @@ export function ModalProvider({ children }) {
       {modalType === "feedbackHistory" && (
         <FeedbackHistoryModal isOpen onClose={closeModal} {...modalProps} />
       )}
+      {overlays.map((entry, index) => {
+        const Overlay = HELP_MODALS[entry.type];
+        if (!Overlay) return null;
+        return (
+          <Overlay
+            key={`${entry.type}:${index}`}
+            isOpen
+            onClose={closeOverlay}
+            {...entry.props}
+          />
+        );
+      })}
     </ModalContext.Provider>
   );
 }
