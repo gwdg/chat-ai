@@ -33,12 +33,12 @@ vi.mock("react-redux", () => ({
 vi.mock("../../../../db/workspaceDb", () => ({
   attachWorkspaceAgent: vi.fn(async () => {}),
   attachWorkspaceChat: vi.fn(async () => {}),
-  deleteTeamParticipant: vi.fn(async () => {}),
   detachWorkspaceAgent: vi.fn(async () => {}),
   detachWorkspaceChat: vi.fn(async () => {}),
   getWorkspace: vi.fn(async () => null),
   hasWorkspaceAgentLink: vi.fn(async () => false),
   hasWorkspaceChatLink: vi.fn(async () => false),
+  getTeamParticipant: vi.fn(async (id) => ({ id, workspaceId: "w1" })),
   listTeamParticipants: vi.fn(async () => []),
   restoreTeamParticipant: vi.fn(async () => {}),
   saveTeamParticipant: vi.fn(async () => "member-1"),
@@ -49,6 +49,7 @@ vi.mock("../../../../db/workspaceDb", () => ({
 
 vi.mock("../../../../team/actions", () => ({
   addTeamMemberFromPrompt: vi.fn(async () => "member-1"),
+  removeTeamMember: vi.fn(async () => {}),
   writeTeamMemberFile: vi.fn(async () => {}),
 }));
 
@@ -82,12 +83,15 @@ import {
   updateConversationMeta,
 } from "../../../../db";
 import {
-  deleteTeamParticipant,
+  getTeamParticipant,
   listTeamParticipants,
   restoreTeamParticipant,
   updateWorkspace,
 } from "../../../../db/workspaceDb";
-import { addTeamMemberFromPrompt } from "../../../../team/actions";
+import {
+  addTeamMemberFromPrompt,
+  removeTeamMember,
+} from "../../../../team/actions";
 import {
   getWorkspace,
   setWorkspacePinned,
@@ -568,7 +572,10 @@ describe("MetaActionCard", () => {
     ]);
     fireEvent.click(await screen.findByRole("button", { name: /revert changes/i }));
     await waitFor(() =>
-      expect(deleteTeamParticipant).toHaveBeenCalledWith("member-1"),
+      expect(getTeamParticipant).toHaveBeenCalledWith("member-1"),
+    );
+    expect(removeTeamMember).toHaveBeenCalledWith(
+      expect.objectContaining({ id: "member-1" }),
     );
   });
 
@@ -651,7 +658,9 @@ describe("MetaActionCard", () => {
 
     fireEvent.click(screen.getByRole("button", { name: /accept changes/i }));
     await waitFor(() =>
-      expect(deleteTeamParticipant).toHaveBeenCalledWith("member-1"),
+      expect(removeTeamMember).toHaveBeenCalledWith(
+        expect.objectContaining({ id: "member-1" }),
+      ),
     );
 
     vi.mocked(listTeamParticipants).mockResolvedValue([]);

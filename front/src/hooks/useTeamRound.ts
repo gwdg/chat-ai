@@ -29,8 +29,7 @@ import {
 import { updateTeamRound } from "../team/roundStore";
 import { resolveTeamLanguage } from "../team/language";
 
-export const TEAM_RUN_EVENT = "chatai:team-run";
-/** The React button: answer the conversation as it stands, without a new prompt. */
+/** The panel's Run now button: answer the conversation as it stands, without a new prompt. */
 export const TEAM_STIMULUS_EVENT = "chatai:team-stimulus";
 export const TEAM_STOP_EVENT = "chatai:team-stop";
 /** The panel's auto-answer switch; handled here so the value lands in the conversation settings. */
@@ -471,23 +470,19 @@ export function useTeamRound({
     });
   }, [localState]);
 
-  // The panel's buttons: run an extra round on demand, or stop the running one.
+  // The panel's two buttons: run a round now, or stop the running one. Running now
+  // uses the conversation as it stands, so it also works after a Stop or a teammate.
   useEffect(() => {
     const onRun = () => {
-      if (!runningRef.current) void startRound();
-    };
-    const onStimulus = () => {
       if (!runningRef.current) {
         void startRound({ force: true, stimulus: true });
       }
     };
     const onStop = () => stop();
-    window.addEventListener(TEAM_RUN_EVENT, onRun);
-    window.addEventListener(TEAM_STIMULUS_EVENT, onStimulus);
+    window.addEventListener(TEAM_STIMULUS_EVENT, onRun);
     window.addEventListener(TEAM_STOP_EVENT, onStop);
     return () => {
-      window.removeEventListener(TEAM_RUN_EVENT, onRun);
-      window.removeEventListener(TEAM_STIMULUS_EVENT, onStimulus);
+      window.removeEventListener(TEAM_STIMULUS_EVENT, onRun);
       window.removeEventListener(TEAM_STOP_EVENT, onStop);
     };
   }, [startRound, stop]);
@@ -523,8 +518,7 @@ export function useTeamRound({
   }, [stop]);
 
   return {
-    runNow: startRound,
-    stimulate: () => startRound({ force: true, stimulus: true }),
+    runNow: () => startRound({ force: true, stimulus: true }),
     undoLastRound: removeLastRound,
     stop,
   };

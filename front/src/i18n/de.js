@@ -542,11 +542,15 @@ export default {
       step1:
         "Öffnen Sie im rechten Bereich des Arbeitsbereichs den Tab Team. Der Bereich gehört zum Arbeitsbereich, daher sieht ihn jeder angehängte Chat.",
       step2:
-        "Fügen Sie das Startteam hinzu (Note-taker, Analyst, Reviewer, Librarian, Synthesizer, Designer, Visualizer, Writer) oder ein eigenes Mitglied. Ein Mitglied ist eine AGENTS.md-Datei im Arbeitsbereich oder ein reiner Prompt.",
+        "Wählen Sie ein Paket — Wissenschaft (acht Rollen), Lehre (Tutor plus vier) oder Daten — oder fügen Sie ein eigenes Mitglied hinzu. Ein Mitglied ist eine AGENTS.md-Datei im Arbeitsbereich oder ein reiner Prompt. Die Auswahl bleibt nach dem ersten Paket sichtbar; ein zweites ergänzt nur die Rollen, die noch fehlen.",
       step3:
-        "Nach jeder Ihrer Nachrichten antwortet das Team der Reihe nach; „Vorschlagen“ schlägt Mitglieder aus diesem Chat und dem Dateibaum vor. „Reagieren“ lässt das Team auf den Stand des Gesprächs antworten, ohne neue Nachricht; „Stopp“ beendet eine Runde, bevor das nächste Mitglied spricht.",
+        "„Antworten pro Runde“ begrenzt, wie viele Mitglieder auf eine Nachricht antworten (eins bis sechs); der Vorsitz erhält dieselbe Zahl. Nennen Sie @ und den Namen eines Mitglieds in Ihrem Prompt (zum Beispiel @Analyst), damit es zuerst spricht.",
       step4:
-        "„Reagieren“ bittet das Team, auf den Stand des Gesprächs zu antworten — ohne neue Nachricht, auch wenn zuletzt ein Mitglied geantwortet hat. „Stopp“ beendet die Runde, bevor das nächste Mitglied spricht.",
+        "„Vorschlagen“ schlägt Mitglieder aus diesem Chat und dem Dateibaum vor. Übernehmen schreibt agents/<slug>/AGENTS.md, die Rolle liegt also im Arbeitsbereich.",
+      step5:
+        "„Letzte Runde zurücknehmen“ entfernt die ganze letzte Runde in einem Schritt, ohne Mitglieder zu löschen.",
+      step6:
+        "Mit „Antwortet nach jeder Nachricht“ läuft das Team schon nach jedem Beitrag; „Jetzt starten“ beginnt eine Runde zum aktuellen Gesprächsstand — ohne neue Nachricht, auch wenn zuletzt ein Mitglied geantwortet hat — und „Stopp“ beendet sie. Eine Team-Nachricht mit HTML- oder Diagrammblock bietet zusätzlich „Im Arbeitsbereich speichern“ und legt sie unter design/ ab.",
     },
     workspace_overview: {
       title: "Arbeitsbereiche",
@@ -3722,10 +3726,10 @@ export default {
   team: {
     tab: "Team",
     title: "KI-Team",
-    run: "Starten",
-    stimulus: "Reagieren",
-    stimulus_hint:
-      "Das Team bitten, auf den Stand des Gesprächs zu antworten, ohne neue Nachricht",
+    run: "Jetzt starten",
+    run_hint:
+      "Startet eine Runde zum aktuellen Gesprächsstand, ohne neue Nachricht",
+    this_chat: "Dieser Chat",
     stop: "Stopp",
     add: "Mitglied hinzufügen",
     suggest: "Mitglieder vorschlagen",
@@ -3744,13 +3748,10 @@ export default {
     bundle_teaching: "Lehre",
     bundle_data: "Daten",
     add_bundle: "{{name}}-Team hinzufügen ({{count}})",
+    bundle_added: "{{count}} Mitglieder hinzugefügt.",
+    bundle_partial: "{{added}} hinzugefügt; {{skipped}} waren schon im Team.",
+    bundle_none: "Alle Mitglieder dieses Pakets sind schon im Team.",
     undo: "Letzte Runde zurücknehmen",
-    import: "Aus agents-Ordner importieren",
-    export: "Team in den agents-Ordner schreiben",
-    import_done: "{{count}} Mitglieder importiert.",
-    import_failed: "Der agents-Ordner konnte nicht importiert werden.",
-    export_done: "{{count}} Mitglieder in den Arbeitsbereich geschrieben.",
-    export_failed: "Das Team konnte nicht in den Arbeitsbereich geschrieben werden.",
     model_label: "Modell",
     model_same_as_chat: "Wie im Chat",
     model_hint: "Ein Mitglied mit eigenem Modell folgt nicht dem Modell des Chats.",
@@ -3771,8 +3772,10 @@ export default {
     toggle_member: "{{name}} aktivieren",
     edit_member: "{{name}} bearbeiten",
     remove_member: "{{name}} entfernen",
-    remove_confirm:
-      "{{name}} aus dem Team entfernen? Die AGENTS.md-Datei bleibt im Arbeitsbereich.",
+    member_removed: "{{name}} entfernt.",
+    duplicate_member: "{{name}} ist bereits in diesem Team.",
+    members_partial: "{{added}} hinzugefügt; {{skipped}} waren schon im Team.",
+    members_none: "Alle vorgeschlagenen Mitglieder sind schon im Team.",
     add_title: "Mitglied hinzufügen",
     edit_title: "Mitglied bearbeiten",
     name_label: "Name",
@@ -3783,6 +3786,7 @@ export default {
     source_file_label: "AGENTS.md-Datei",
     source_file_none: "Keine Datei gewählt",
     source_no_files: "Noch keine Datei agents/*/AGENTS.md in diesem Arbeitsbereich.",
+    source_all_used: "Jede agents/*/AGENTS.md-Datei gehört bereits zu einem Mitglied.",
     prompt_label: "AGENTS.md",
     file_content_label: "Inhalt der AGENTS.md",
     prompt_placeholder:

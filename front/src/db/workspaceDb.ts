@@ -1485,12 +1485,56 @@ export type SaveTeamParticipantInput = {
   enabled?: boolean;
 };
 
+/** A team member with that name or file already exists in the workspace. */
+export class DuplicateTeamMemberError extends Error {
+  readonly code = "DUPLICATE_MEMBER";
+
+  constructor() {
+    super("A team member with this name already exists in this workspace");
+    this.name = "DuplicateTeamMemberError";
+  }
+}
+
+/**
+ * One member per name and one member per AGENTS.md file: a second row pointing at
+ * the same role would answer twice with the same behaviour, and two rows sharing a
+ * file cannot be edited apart. Renaming a member to a sibling's name is refused too.
+ */
+async function assertUniqueTeamParticipant(
+  workspaceId: string,
+  name: string,
+  sourcePath: string | null | undefined,
+  ignoreId?: string,
+) {
+  const rows = await db.workspace_participants
+    .where("workspaceId")
+    .equals(workspaceId)
+    .toArray();
+  const normalized = name.trim().toLowerCase();
+  if (
+    rows.some(
+      (row) =>
+        row.id !== ignoreId &&
+        (row.name.trim().toLowerCase() === normalized ||
+          (Boolean(sourcePath) && row.sourcePath === sourcePath)),
+    )
+  ) {
+    throw new DuplicateTeamMemberError();
+  }
+}
+
 export async function saveTeamParticipant(
   input: SaveTeamParticipantInput,
 ): Promise<string> {
   const name = input.name.trim();
   if (!name) throw new Error("A team member needs a name");
   const apiName = name.slice(0, 80);
+  await assertUniqueTeamParticipant(
+    input.workspaceId,
+    apiName,
+    input.sourcePath,
+    input.id,
+  );
   if (!input.id) {
     const id = newId();
     const slug = await uniqueParticipantSlug(input.workspaceId, apiName);

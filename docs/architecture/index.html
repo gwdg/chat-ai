@@ -5134,10 +5134,13 @@ saia-fs  ->  &lt;root&gt;/tester/notes/a.txt</pre>
           language; the starter team is written in the interface language it was created in.
         </li>
         <li>
-          <b>React answers the conversation, not a prompt.</b> The button starts a round after a
-          finished answer — including a teammate's — and adds one user-role line ("they ask the team to
-          respond to the conversation as it stands") to the request only. Nothing is written to the
-          transcript, so the chat does not grow a synthetic question.
+          <b>One manual trigger answers the conversation, not a prompt.</b> Run now starts a round on
+          the conversation as it stands — after a teammate's answer or a Stop as well — and adds one
+          user-role line ("they ask the team to respond to the conversation as it stands") to the
+          request only. Nothing is written to the transcript, so the chat does not grow a synthetic
+          question. With the chat's <code>Answers after each message</code> switch on, the team runs
+          after every finished turn without a click; the switch and the button are two ways into the
+          same round.
         </li>
         <li>
           <b>The round is tunable and reversible.</b> `@Member` forces the first speaker, the
@@ -5148,9 +5151,12 @@ saia-fs  ->  &lt;root&gt;/tester/notes/a.txt</pre>
         <li>
           <b>Pausing is one switch, not a reset.</b> <code>teamEnabled === false</code> on the workspace
           stops every round and dims the list, while each member keeps its own <code>enabled</code>
-          flag, so turning the team back on restores the selection. The per-chat
-          <code>Answers after each message</code> switch is separate and device-local: it decides
-          whether a round starts after a user turn, and the manual Run ignores it.
+          flag, so turning the team back on restores the selection. The master switch is the first
+          control in the panel and the chat's switch sits under it, disabled while no attached team is
+          active, because off it makes every other control in the tab inert. The per-chat
+          <code>Answers after each message</code> switch is separate and lives in the conversation
+          (<code>settings.team_auto</code>): it decides whether a round starts after a user turn, and
+          the manual Run ignores it.
         </li>
         <li>
           <b>Chatty can manage the team.</b> The Meta chat lists members with
@@ -5164,23 +5170,35 @@ saia-fs  ->  &lt;root&gt;/tester/notes/a.txt</pre>
       <table class="table">
         <tr><th>Piece</th><th>What it holds</th></tr>
         <tr><td><span class="mono">components/Workspace/WorkspaceTeamPanel.jsx</span></td>
-            <td>The Team tab: members, on/off, edit, remove, Run, Stop, the per-chat auto switch,
-                starter team and the suggestion entry point</td></tr>
+            <td>The Team tab: members with their on/off and model, the language, the round cap,
+                the chat's auto switch, Run now / Stop, Undo last round, import and export,
+                the three starter bundles and the suggestion entry point</td></tr>
         <tr><td><span class="mono">hooks/useTeamRound.ts</span></td>
-            <td>The auto-start, the chair loop, the turn cap, the stop flag and the message insertion</td></tr>
+            <td>The auto-start, the mention and the chair loop, the workspace's turn cap, undo,
+                the stop flag and the message insertion</td></tr>
         <tr><td><span class="mono">team/prompt.ts</span></td>
-            <td>Room rules, the member payload, the chair payload and the two tolerant parsers</td></tr>
+            <td>Room rules, the member and chair payloads, the cap clamp, the mention parser and
+                the two tolerant parsers</td></tr>
         <tr><td><span class="mono">team/runTeamTurn.js</span></td>
             <td>One member's streaming turn with the read-only tool loop</td></tr>
         <tr><td><span class="mono">team/workspaceAccess.ts</span></td>
             <td>The workspace VFS, the bounded path index and the text read</td></tr>
         <tr><td><span class="mono">team/starterTeam.ts</span></td>
-            <td>The five starter AGENTS.md files and the path convention</td></tr>
+            <td>The nine-role catalogue, the three bundles (<code>starterTeamFor(language, bundle)</code>)
+                and the path convention</td></tr>
+        <tr><td><span class="mono">team/actions.ts</span></td>
+            <td>The starter and suggestion writes, plus the removal that takes the member's
+                <code>AGENTS.md</code> with it; a bundle adds only the roles the team does not have</td></tr>
+        <tr><td><span class="mono">team/artefacts.ts</span></td>
+            <td>Picks the artifact a team message carries: the first document or diagram fence,
+                else the text, with its extension</td></tr>
         <tr><td><span class="mono">team/suggestTeam.ts</span></td>
             <td>The suggestion prompt and the candidate parser</td></tr>
         <tr><td><span class="mono">modals/Workspace/TeamMemberModal.jsx</span>,
-                <span class="mono">TeamSuggestModal.jsx</span></td>
-            <td>Add/edit a member; review and accept suggestions</td></tr>
+                <span class="mono">TeamSuggestModal.jsx</span>,
+                <span class="mono">TeamSaveArtefactModal.jsx</span></td>
+            <td>Add/edit a member and its model; review and accept suggestions; confirm the
+                artifact's name before it is written under <code>design/</code></td></tr>
         <tr><td><span class="mono">db/workspaceDb.ts</span></td>
             <td>Participant CRUD, unique slugs per workspace, the live list</td></tr>
         <tr><td><span class="mono">team/roundStore.ts</span></td>
@@ -5200,19 +5218,30 @@ saia-fs  ->  &lt;root&gt;/tester/notes/a.txt</pre>
             it asks for.</li>
         <li>Team rows are workspace-scoped. A chat with several workspaces lists each workspace's
             members under its name, and a round opens one VFS per workspace.</li>
-        <li>The same model as the chat is used for both the chair and the members; the chair runs at
-            temperature 0.</li>
+        <li>The chair runs on the chat's model at temperature 0. A member uses its own
+            <code>model</code> when it has one, and the chat's model otherwise.</li>
+        <li><code>team_auto</code> is the conversation's own setting (<code>settings.team_auto</code>,
+            default on), so it is saved, exported and synced with the chat; there is no device-local
+            copy any more.</li>
+        <li>An artifact reaches the workspace only through the confirmation dialog. A member's turn
+            has no write tool, and the Save action writes exactly one file under <code>design/</code>.</li>
       </ul>
       <h3>Limits</h3>
       <ul class="checks limits">
         <li>No write tools, no shell, no MCP: a member that needs a change names the file to edit.</li>
-        <li>Six member answers per user turn, four tool rounds per member turn, 40 history messages and
-            48 000 characters per prompt.</li>
+        <li>One to six member answers per user turn (the workspace's <code>teamMaxTurns</code>, default
+            six; the strictest attached workspace wins), four tool rounds per member turn, 40 history
+            messages and 48 000 characters per prompt.</li>
         <li>The chair is a full model call per turn, so a five-member round costs six extra requests
-            beyond the user's own answer.</li>
+            beyond the user's own answer; a mentioned first speaker skips the first chair call, and the
+            panel states the cap as the round's cost.</li>
         <li>A chat attached to no workspace has no team, because the panel and the members belong to a
             workspace.</li>
-        <li>Auto-answer is a per-chat device setting; the manual Run button ignores it.</li>
+        <li>Auto-answer is the conversation's <code>team_auto</code> setting; Run now and Undo
+            ignore it.</li>
+        <li>A member is unique by name and by <code>AGENTS.md</code>: a duplicate is refused, the
+            add dialog hides a file another member uses, and removing a member deletes its file
+            unless a sibling still points at it.</li>
       </ul>
 
       <h2>Where to look</h2>
@@ -5221,7 +5250,10 @@ saia-fs  ->  &lt;root&gt;/tester/notes/a.txt</pre>
             tab next to Files and Preview</li>
         <li><span class="mono">front/src/hooks/useTeamRound.ts</span> - the loop and every guard</li>
         <li><span class="mono">front/src/team/prompt.ts</span> - the text a member and the chair see</li>
-        <li><span class="mono">front/src/team/starterTeam.ts</span> - the five roles and their rules</li>
+        <li><span class="mono">front/src/team/starterTeam.ts</span> - the nine roles, the three bundles
+            and their rules</li>
+        <li><span class="mono">front/src/team/actions.ts</span> - starter files, import and export</li>
+        <li><span class="mono">front/src/team/artefacts.ts</span> - which fence becomes the saved file</li>
         <li><span class="mono">front/src/db/workspaceDb.ts</span> - participant rows and slugs</li>
         <li><span class="mono">front/src/db/syncAdapters.ts</span> - the bundle that carries the rows</li>
         <li><span class="mono">front/src/config/featureGuides.js</span> - the

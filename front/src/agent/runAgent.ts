@@ -26,7 +26,11 @@ import { arcanaRefId, arcanaSharesFromSettings } from "../utils/arcanaShareLink"
 import type { ArcanaDocument } from "../utils/arcanaDocuments";
 import { stripArcanaDocumentMarkers } from "../utils/arcanaDocuments";
 import { isArcanasEnabled } from "../utils/modules";
-import { createConnectedAgentTools, type ConnectedAgentContext } from "./connectedAgentTools";
+import {
+  connectedAgentsPrompt,
+  createConnectedAgentTools,
+  type ConnectedAgentContext,
+} from "./connectedAgentTools";
 import { createWorkspaceTools, type WorkspaceFileAccess, type WorkspaceToolContext } from "./workspaceTools";
 import { storageAccessEnabled, storageToolSettings, writeAccessEnabled } from "./storageAccess";
 import { type Change, observe } from "./vfs";
@@ -547,14 +551,10 @@ export async function runAgentTurn({
                   ", ",
                 )}. Use workspace_list for its sources, mounts and agents, workspace_list_agents for the agents attached to each workspace, and workspace_files, workspace_read_file, workspace_write_file and workspace_fetch_file for files in it, including sources that are not mounted. The read, ls and find tools work on the workspace root and its mounted folders, and the media and document tools (explain_image, convert_document, transcribe_audio, generate_speech, generate_image, edit_image, create_docx) take a source argument to address any of those sources by id, label or mount path, so a file that is not mounted is still reachable. This chat's own folder is mounted at /chats/${conversationId}: it belongs to the chat and stays there if the workspace is detached, so keep the chat's private files there and the shared ones in the workspace.`
             : "",
+          // Only a workspace with agents puts a paragraph here: with none attached the
+          // list is empty, and the model used to open with "no other agents here".
           connectedAgentContext?.workspaceIds.length
-            ? connectedAgentContext.agents.length
-              ? `Agents connected to this chat's workspace: ${connectedAgentContext.agents
-                  .map(({ agent }) => `${agent.name || agent.id} (${agent.id})`)
-                  .join(
-                    ", ",
-                  )}. They are available through connected_agents_status, connected_agent_list_sessions, connected_agent_history, connected_agent_switch_session, connected_agent_remove_session, connected_agent_files, connected_agent_read_file, and connected_agent_fetch_file. Access is limited to those agents and to the sessions attached to this chat's workspace; use connected_agent_list_sessions to see them, connected_agent_switch_session to change the active session, connected_agent_remove_session only when the user explicitly asks to remove one, and connected_agent_fetch_file for images, PDFs, and other binary files. Never claim to see sessions that are not listed.`
-              : "This chat is attached to a workspace, but no agents are attached to it. If the user asks about an agent, use connected_agents_status to check, then say that no agent is attached to this workspace. Do not claim to know or see one."
+            ? connectedAgentsPrompt(connectedAgentContext.agents)
             : "",
           useTools && browserStorage && mounts.length ? `The user's folders are mounted at: ${mounts.join(", ")}.` : "",
           useTools &&

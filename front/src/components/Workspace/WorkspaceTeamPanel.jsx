@@ -3,16 +3,15 @@ import { useTranslation } from "react-i18next";
 import {
   Bot,
   Pencil,
+  Play,
   Plus,
   Sparkles,
   Square,
   Trash2,
   Users,
-  Zap,
 } from "lucide-react";
 
 import {
-  deleteTeamParticipant,
   setTeamParticipantEnabled,
   updateWorkspace,
   useTeamParticipantsFor,
@@ -26,18 +25,13 @@ import {
   STARTER_BUNDLES,
 } from "../../team/starterTeam";
 import { normalizeTeamLanguage } from "../../team/language";
-import {
-  addStarterTeam,
-  exportTeamToFolder,
-  importTeamFromFolder,
-} from "../../team/actions";
+import { addStarterTeam, removeTeamMember } from "../../team/actions";
 import {
   getTeamRound,
   subscribeTeamRound,
 } from "../../team/roundStore";
 import {
   TEAM_AUTO_EVENT,
-  TEAM_RUN_EVENT,
   TEAM_STIMULUS_EVENT,
   TEAM_STOP_EVENT,
   TEAM_UNDO_EVENT,
@@ -46,7 +40,7 @@ import {
 const heading =
   "mb-1 px-1 text-[10px] font-semibold uppercase tracking-wider text-base-content/45";
 
-function MemberRow({ member, onEdit, modelsData = [] }) {
+function MemberRow({ member, onEdit, onRemove, modelsData = [] }) {
   const { t } = useTranslation();
   const role = participantRole(member.prompt);
   const modelName = member.model
@@ -106,11 +100,7 @@ function MemberRow({ member, onEdit, modelsData = [] }) {
         </button>
         <button
           type="button"
-          onClick={() => {
-            if (window.confirm(t("team.remove_confirm", { name: member.name }))) {
-              void deleteTeamParticipant(member.id);
-            }
-          }}
+          onClick={() => void onRemove(member)}
           aria-label={t("team.remove_member", { name: member.name })}
           title={t("team.remove_member", { name: member.name })}
           className="rounded p-0.5 text-base-content/60 hover:text-error"
@@ -171,6 +161,101 @@ export default function WorkspaceTeamPanel({
       conversationId,
     });
 
+  const removeMember = async (member) => {
+    try {
+      await removeTeamMember(member);
+      notifySuccess(t("team.member_removed", { name: member.name }));
+    } catch (reason) {
+      notifyError(reason?.message || t("team.save_failed"));
+    }
+  };
+
+  const addBundle = async (bundle) => {
+    try {
+      const result = await addStarterTeam(ids[0], interfaceLanguage, bundle);
+      const added = result?.added ?? 0;
+      const skipped = result?.skipped ?? 0;
+      if (!added) {
+        notifySuccess(t("team.bundle_none"));
+      } else if (skipped) {
+        notifySuccess(t("team.bundle_partial", { added, skipped }));
+      } else {
+        notifySuccess(t("team.bundle_added", { count: added }));
+      }
+    } catch (reason) {
+      notifyError(reason?.message || t("team.save_failed"));
+    }
+  };
+
+  // A bundle counts only the roles this workspace does not have yet, and it stops
+  // being offered once it has none: the picker must not promise members it would skip.
+  const existingSlugs = new Set(
+    allMembers
+      .filter((member) => member.workspaceId === ids[0])
+      .map((member) => member.slug),
+  );
+  const bundles = STARTER_BUNDLES.map((bundle) => ({
+    bundle,
+    missing: starterTeamFor(interfaceLanguage, bundle).filter(
+      (seed) => !existingSlugs.has(seed.slug),
+    ),
+  })).filter((entry) => entry.missing.length > 0);
+
+  const bundlePicker = bundles.length ? (
+    <div className="mt-1 flex flex-col gap-1 px-1">
+      {/* The first offered bundle keeps a static data-guide: the guide validator
+          and the e2e selector look for the literal. */}
+      <button
+        type="button"
+        data-guide="team-starter"
+        onClick={() => void addBundle(bundles[0].bundle)}
+        className="flex items-center justify-center gap-1.5 rounded-md border border-dashed border-base-300 px-2 py-1.5 text-[11px] font-medium text-base-content/70 hover:border-accent hover:text-accent"
+      >
+        <Users className="h-3.5 w-3.5" aria-hidden="true" />
+        {t("team.add_bundle", {
+          name: t(`team.bundle_${bundles[0].bundle}`),
+          count: bundles[0].missing.length,
+        })}
+      </button>
+      {bundles.slice(1).map(({ bundle, missing }) => (
+        <button
+          key={bundle}
+          type="button"
+          data-guide={`team-starter-${bundle}`}
+          onClick={() => void addBundle(bundle)}
+          className="flex items-center justify-center gap-1.5 rounded-md border border-dashed border-base-300 px-2 py-1.5 text-[11px] font-medium text-base-content/70 hover:border-accent hover:text-accent"
+        >
+          <Users className="h-3.5 w-3.5" aria-hidden="true" />
+          {t("team.add_bundle", {
+            name: t(`team.bundle_${bundle}`),
+            count: missing.length,
+          })}
+        </button>
+      ))}
+    </div>
+  ) : null;
+
+  // The workspace's master switch. It comes before everything that depends on
+  // it: off, no round starts and the chat's own switch does nothing.
+  const activeRow = (id) => (
+    <label
+      key={id}
+      className="mb-1 flex items-center justify-between gap-2 px-1 text-[10px] text-base-content/60"
+    >
+      <span className="min-w-0 truncate">{t("team.active_label")}</span>
+      <input
+        type="checkbox"
+        className="toggle toggle-xs"
+        checked={isActive(id)}
+        onChange={(event) =>
+          void updateWorkspace(id, { teamEnabled: event.target.checked })
+        }
+        aria-label={t("team.active_label")}
+        data-guide={`team-active-${id}`}
+      />
+    </label>
+  );
+
   return (
     <div className="flex min-h-0 flex-col gap-2" data-guide="workspace-team">
       <div className="flex items-center justify-between gap-2 px-1">
@@ -192,27 +277,17 @@ export default function WorkspaceTeamPanel({
               type="button"
               data-guide="team-run"
               disabled={!total || !anyActive}
-              onClick={() => window.dispatchEvent(new Event(TEAM_RUN_EVENT))}
-              className="rounded px-1.5 py-0.5 text-[10px] font-medium text-accent hover:bg-accent/10 disabled:opacity-40"
-              title={t("team.run")}
+              onClick={() =>
+                window.dispatchEvent(new Event(TEAM_STIMULUS_EVENT))
+              }
+              className="flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-medium text-accent hover:bg-accent/10 disabled:opacity-40"
+              title={t("team.run_hint")}
+              aria-label={t("team.run")}
             >
+              <Play className="h-3 w-3 fill-current" aria-hidden="true" />
               {t("team.run")}
             </button>
           )}
-          <button
-            type="button"
-            data-guide="team-stimulus"
-            disabled={!total || !anyActive}
-            onClick={() =>
-              window.dispatchEvent(new Event(TEAM_STIMULUS_EVENT))
-            }
-            className="flex items-center gap-0.5 rounded px-1.5 py-0.5 text-[10px] font-medium text-accent hover:bg-accent/10 disabled:opacity-40"
-            title={t("team.stimulus_hint")}
-            aria-label={t("team.stimulus")}
-          >
-            <Zap className="h-3 w-3" aria-hidden="true" />
-            {t("team.stimulus")}
-          </button>
           <button
             type="button"
             data-guide="team-add"
@@ -252,23 +327,35 @@ export default function WorkspaceTeamPanel({
         </p>
       )}
 
+      {ids.length === 1 && activeRow(ids[0])}
+
       {conversationId && (
-        <label className="flex items-center justify-between gap-2 px-1 text-[10px] text-base-content/60">
-          <span className="min-w-0 truncate">{t("team.auto")}</span>
-          <input
-            type="checkbox"
-            className="toggle toggle-xs"
-            checked={auto}
-            data-guide="team-auto"
-            onChange={(event) =>
-              window.dispatchEvent(
-                new CustomEvent(TEAM_AUTO_EVENT, {
-                  detail: { enabled: event.target.checked },
-                }),
-              )
-            }
-          />
-        </label>
+        <>
+          {ids.length > 1 && (
+            <p className={`${heading} mb-0`}>{t("team.this_chat")}</p>
+          )}
+          <label
+            className={`flex items-center justify-between gap-2 px-1 text-[10px] text-base-content/60 ${
+              anyActive ? "" : "opacity-45"
+            }`}
+          >
+            <span className="min-w-0 truncate">{t("team.auto")}</span>
+            <input
+              type="checkbox"
+              className="toggle toggle-xs"
+              checked={auto}
+              disabled={!anyActive}
+              data-guide="team-auto"
+              onChange={(event) =>
+                window.dispatchEvent(
+                  new CustomEvent(TEAM_AUTO_EVENT, {
+                    detail: { enabled: event.target.checked },
+                  }),
+                )
+              }
+            />
+          </label>
+        </>
       )}
 
       <div className="min-h-0 flex-1 overflow-y-auto">
@@ -277,21 +364,7 @@ export default function WorkspaceTeamPanel({
             {ids.length > 1 && (
               <h3 className={heading}>{names?.get(id) ?? ""}</h3>
             )}
-            <label className="mb-1 flex items-center justify-between gap-2 px-1 text-[10px] text-base-content/60">
-              <span className="min-w-0 truncate">{t("team.active_label")}</span>
-              <input
-                type="checkbox"
-                className="toggle toggle-xs"
-                checked={isActive(id)}
-                onChange={(event) =>
-                  void updateWorkspace(id, {
-                    teamEnabled: event.target.checked,
-                  })
-                }
-                aria-label={t("team.active_label")}
-                data-guide={`team-active-${id}`}
-              />
-            </label>
+            {ids.length > 1 && activeRow(id)}
             <label className="mb-1 flex items-center justify-between gap-2 px-1 text-[10px] text-base-content/60">
               <span className="min-w-0 truncate">{t("team.language_label")}</span>
               <select
@@ -316,7 +389,10 @@ export default function WorkspaceTeamPanel({
                 <option value="en">{t("team.language_en")}</option>
               </select>
             </label>
-            <label className="mb-1 flex items-center justify-between gap-2 px-1 text-[10px] text-base-content/60">
+            <label
+              className="mb-1 flex items-center justify-between gap-2 px-1 text-[10px] text-base-content/60"
+              data-guide="team-cap"
+            >
               <span className="min-w-0 truncate">{t("team.max_turns_label")}</span>
               <select
                 className="select select-xs"
@@ -354,122 +430,47 @@ export default function WorkspaceTeamPanel({
                     onEdit={(entry) =>
                       openAdd({ ...entry, workspaceId: member.workspaceId })
                     }
+                    onRemove={removeMember}
                   />
                 ))}
               </ul>
             ) : total === 0 && id === ids[0] ? (
-              <div className="flex flex-col gap-2 px-1 py-2">
-                <p className="text-[11px] leading-relaxed text-base-content/60">
-                  {t("team.empty")}
-                </p>
-                {/* The first bundle keeps a static data-guide: the guide
-                    validator and the e2e selector look for the literal. */}
-                <button
-                  type="button"
-                  data-guide="team-starter"
-                  onClick={() =>
-                    void addStarterTeam(
-                      ids[0],
-                      interfaceLanguage,
-                      STARTER_BUNDLES[0],
-                    )
-                  }
-                  className="flex items-center justify-center gap-1.5 rounded-md border border-dashed border-base-300 px-2 py-1.5 text-[11px] font-medium text-base-content/70 hover:border-accent hover:text-accent"
-                >
-                  <Users className="h-3.5 w-3.5" aria-hidden="true" />
-                  {t("team.add_bundle", {
-                    name: t(`team.bundle_${STARTER_BUNDLES[0]}`),
-                    count: starterTeamFor(interfaceLanguage, STARTER_BUNDLES[0])
-                      .length,
-                  })}
-                </button>
-                {STARTER_BUNDLES.slice(1).map((bundle) => (
-                  <button
-                    key={bundle}
-                    type="button"
-                    data-guide={`team-starter-${bundle}`}
-                    onClick={() =>
-                      void addStarterTeam(ids[0], interfaceLanguage, bundle)
-                    }
-                    className="flex items-center justify-center gap-1.5 rounded-md border border-dashed border-base-300 px-2 py-1.5 text-[11px] font-medium text-base-content/70 hover:border-accent hover:text-accent"
-                  >
-                    <Users className="h-3.5 w-3.5" aria-hidden="true" />
-                    {t("team.add_bundle", {
-                      name: t(`team.bundle_${bundle}`),
-                      count: starterTeamFor(interfaceLanguage, bundle).length,
-                    })}
-                  </button>
-                ))}
-              </div>
+              <p className="px-1 py-2 text-[11px] leading-relaxed text-base-content/60">
+                {t("team.empty")}
+              </p>
             ) : null}
+            {id === ids[0] && bundlePicker}
           </section>
         ))}
       </div>
 
-      {total > 0 && (
-        <div className="flex flex-col gap-1 px-1">
+      <div className="flex flex-col gap-1 px-1">
+        {total > 0 && (
           <p className="flex items-center gap-1 text-[9px] text-base-content/40">
             <Bot className="h-3 w-3" aria-hidden="true" />
             {anyActive ? t("team.hint") : t("team.paused_hint")}
           </p>
-          <div className="flex flex-wrap items-center gap-1 text-[9px]">
-            <button
-              type="button"
-              data-guide="team-undo"
-              disabled={!round.canUndoRound || round.running}
-              onClick={() =>
-                window.dispatchEvent(new Event(TEAM_UNDO_EVENT))
-              }
-              className="rounded px-1 py-0.5 font-medium text-accent hover:bg-accent/10 disabled:opacity-40"
-            >
-              {t("team.undo")}
-            </button>
-            <span className="text-base-content/20">·</span>
-            <button
-              type="button"
-              data-guide="team-import"
-              onClick={async () => {
-                try {
-                  const added = await importTeamFromFolder(ids[0]);
-                  notifySuccess(t("team.import_done", { count: added }));
-                } catch (reason) {
-                  notifyError(reason?.message || t("team.import_failed"));
-                }
-              }}
-              className="rounded px-1 py-0.5 font-medium text-accent hover:bg-accent/10"
-            >
-              {t("team.import")}
-            </button>
-            <span className="text-base-content/20">·</span>
-            <button
-              type="button"
-              data-guide="team-export"
-              onClick={async () => {
-                try {
-                  const written = await exportTeamToFolder(ids[0]);
-                  notifySuccess(t("team.export_done", { count: written }));
-                } catch (reason) {
-                  notifyError(reason?.message || t("team.export_failed"));
-                }
-              }}
-              className="rounded px-1 py-0.5 font-medium text-accent hover:bg-accent/10"
-            >
-              {t("team.export")}
-            </button>
-          </div>
-          <p className="text-[9px] text-base-content/40">
-            {t("team.round_cost", {
-              count: Math.min(
-                6,
-                Math.max(
-                  1,
-                  Number(workspaceById.get(ids[0])?.teamMaxTurns) || 6,
-                ),
-              ),
-            })}
-          </p>
+        )}
+        <div className="flex flex-wrap items-center gap-1 text-[9px]">
+          <button
+            type="button"
+            data-guide="team-undo"
+            disabled={!round.canUndoRound || round.running}
+            onClick={() => window.dispatchEvent(new Event(TEAM_UNDO_EVENT))}
+            className="rounded px-1 py-0.5 font-medium text-accent hover:bg-accent/10 disabled:opacity-40"
+          >
+            {t("team.undo")}
+          </button>
         </div>
-      )}
+        <p className="text-[9px] text-base-content/40">
+          {t("team.round_cost", {
+            count: Math.min(
+              6,
+              Math.max(1, Number(workspaceById.get(ids[0])?.teamMaxTurns) || 6),
+            ),
+          })}
+        </p>
+      </div>
     </div>
   );
 }

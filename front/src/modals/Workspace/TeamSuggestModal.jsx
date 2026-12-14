@@ -95,14 +95,23 @@ export default function TeamSuggestModal({
     const chosen = candidates.filter((_, index) => selected.includes(index));
     if (!chosen.length) return;
     try {
-      await addSuggestedTeam(
+      const result = await addSuggestedTeam(
         workspaceId,
         chosen.map((candidate) => ({
           name: candidate.name,
           prompt: candidate.prompt,
         })),
       );
-      notifySuccess(t("team.suggest_added", { count: chosen.length }));
+      const added = result?.added ?? 0;
+      if (!added) {
+        notifySuccess(t("team.members_none"));
+      } else if (result?.skipped) {
+        notifySuccess(
+          t("team.members_partial", { added, skipped: result.skipped }),
+        );
+      } else {
+        notifySuccess(t("team.suggest_added", { count: added }));
+      }
       onClose?.();
     } catch (reason) {
       notifyError(reason?.message || t("team.save_failed"));

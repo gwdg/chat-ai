@@ -530,11 +530,15 @@ export default {
       step1:
         "Open the Team tab of the workspace's right-hand panel. The panel belongs to the workspace, so every chat attached to it sees the same team.",
       step2:
-        "Add the starter team (Note-taker, Analyst, Reviewer, Librarian, Synthesizer, Designer, Visualizer, Writer) or a member of your own. A member is an AGENTS.md file in the workspace or a plain prompt.",
+        "Pick a bundle — Science (eight roles), Teaching (Tutor plus four), or Data — or add a member of your own. A member is an AGENTS.md file in the workspace or a plain prompt. The picker stays after the first bundle, so a second one adds only the roles the team does not have yet.",
       step3:
-        "After each of your messages the team answers in turn; Suggest proposes members from this chat and the file tree. React lets the team answer the conversation as it stands, without a new message, and Stop ends a round before the next member speaks.",
+        "Answers per round caps how many members reply to one message (one to six); the chair is told the same number. Put @ and a member's name in your prompt (for example @Analyst) to have that member speak first.",
       step4:
-        "React asks the team to answer the conversation as it stands — no new message, even when a teammate spoke last. Stop ends the round before the next member speaks.",
+        "Suggest proposes members from this chat and the file tree. Accepting one writes agents/<slug>/AGENTS.md, so the role lives in the workspace.",
+      step5:
+        "Undo last round removes the whole trailing round in one step, so a round you did not want is gone without deleting members.",
+      step6:
+        "With Answers after each message on, the team already runs after every turn; Run now starts a round on the conversation as it stands — no new message, even when a teammate spoke last — and Stop ends it. A team message with an HTML or diagram block also offers Save to workspace, which writes it under design/.",
     },
     workspace_overview: {
       title: "Workspaces",
@@ -3691,10 +3695,10 @@ export default {
   team: {
     tab: "Team",
     title: "AI team",
-    run: "Run",
-    stimulus: "React",
-    stimulus_hint:
-      "Ask the team to respond to the conversation as it stands, without a new message",
+    run: "Run now",
+    run_hint:
+      "Start a round on the conversation as it stands, without a new message",
+    this_chat: "This chat",
     stop: "Stop",
     add: "Add a team member",
     suggest: "Suggest team members",
@@ -3713,13 +3717,10 @@ export default {
     bundle_teaching: "Teaching",
     bundle_data: "Data",
     add_bundle: "Add the {{name}} team ({{count}})",
+    bundle_added: "{{count}} members added.",
+    bundle_partial: "{{added}} added; {{skipped}} already in the team.",
+    bundle_none: "Every member of this bundle is already in the team.",
     undo: "Undo last round",
-    import: "Import from agents folder",
-    export: "Export team to agents folder",
-    import_done: "{{count}} members imported.",
-    import_failed: "The agents folder could not be imported.",
-    export_done: "{{count}} members written to the workspace.",
-    export_failed: "The team could not be written to the workspace.",
     model_label: "Model",
     model_same_as_chat: "Same as the chat",
     model_hint: "A member with its own model does not follow the chat's model.",
@@ -3740,8 +3741,10 @@ export default {
     toggle_member: "Enable {{name}}",
     edit_member: "Edit {{name}}",
     remove_member: "Remove {{name}}",
-    remove_confirm:
-      "Remove {{name}} from the team? The AGENTS.md file stays in the workspace.",
+    member_removed: "{{name}} removed.",
+    duplicate_member: "{{name}} is already in this team.",
+    members_partial: "{{added}} added; {{skipped}} already in the team.",
+    members_none: "Every suggested member is already in the team.",
     add_title: "Add a team member",
     edit_title: "Edit team member",
     name_label: "Name",
@@ -3752,6 +3755,7 @@ export default {
     source_file_label: "AGENTS.md file",
     source_file_none: "No file selected",
     source_no_files: "No agents/*/AGENTS.md file in this workspace yet.",
+    source_all_used: "Every agents/*/AGENTS.md file already belongs to a member.",
     prompt_label: "AGENTS.md",
     file_content_label: "AGENTS.md content",
     prompt_placeholder:

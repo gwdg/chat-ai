@@ -1754,9 +1754,12 @@ turn; a member that answers `PASS` leaves no bubble and sits the round out. The 
 transcript (`roundMessages`) so the chair sees an answer the moment it was produced, not on a later
 render. The **Stop** control in the panel dispatches `chatai:team-stop`, the chat's own abort button
 ends the round through
-`onAbortRequest`, and a user message always pre-empts. **React** (`chatai:team-stimulus`) starts a
-round on the conversation as it stands — no new user turn, even when a teammate spoke last — and adds
-`STIMULUS_MESSAGE` as a user-role line to the request, never to the stored transcript.
+`onAbortRequest`, and a user message always pre-empts. **Run now** (`chatai:team-stimulus`) is the
+panel's only manual trigger and starts a round on the conversation as it stands — no new user turn,
+even when a teammate spoke last or the previous round was stopped — and adds `STIMULUS_MESSAGE` as a
+user-role line to the request, never to the stored transcript. It is drawn as the play half of the
+play/stop pair; the chat's `Answers after each message` switch is the automatic path into the same
+round.
 `@Name` / `@slug` in the user's message (`parseTeamMention`) forces the first speaker and skips the
 chair for turn 0; the mention stays in the transcript. The round cap is `workspaces.teamMaxTurns`
 (1-6, default 6) and the chair is told the same number. The store also carries `reason` (why the chair
@@ -1795,10 +1798,13 @@ document or a `mermaid` diagram, the Visualizer a `chart`, `graphviz` or `vega` 
 workspace's data, the Writer a Markdown section. The app renders those fences, so the team stays
 read-only while still producing deliverables — and a team message's artifact is written into the
 workspace only when the user clicks **Save to workspace** (`modals/Workspace/TeamSaveArtefactModal`,
-`design/<member>-<stamp>.<ext>`), never by the model. **Import from agents folder** /
-**Export team to agents folder** (`team/actions.ts`) move the team between the rows and the files: import
-adds every `agents/*/AGENTS.md` the team does not list, export writes inline members to
-`agents/<slug>/AGENTS.md` and switches them to file members. Team files travel with the workspace tree in the
+`design/<member>-<stamp>.<ext>`), never by the model. The bundle picker stays after the first bundle,
+counts only the roles the team does not have yet and disappears when a bundle is complete;
+`addStarterTeam` skips them (`{added, skipped}`) as the backstop. A member is unique by name and by
+`AGENTS.md` (`DuplicateTeamMemberError`, code `DUPLICATE_MEMBER`), and the add dialog hides a file
+another member already uses. Removing a member needs no confirmation and deletes its `AGENTS.md`
+unless another member still points at the file (`team/actions.ts#removeTeamMember`). Team files travel
+with the workspace tree in the
 sync/backup record, and the rows travel
 with the workspace bundle (`syncAdapters.WorkspaceBundleForSync.participants`), so a restored
 workspace keeps both.
@@ -1813,14 +1819,19 @@ per-workspace selector writes `teamLanguage` through `updateWorkspace`.
 **The master switch pauses without forgetting.** `workspaces.teamEnabled` (`undefined`/`true` = active)
 is one switch in the Team tab: off, the round starts no members and the panel greys them, but every
 member keeps its own `enabled` flag, so switching it back restores the previous selection. The
-per-chat `Answers after each message` switch is a different thing: it is device-local
-(`localStorage["chatai.team.auto:<conversationId>"]`) and decides whether a round starts after a user
-turn at all; the manual Run ignores it.
+per-chat `Answers after each message` switch is a different thing: it is the conversation setting
+`settings.team_auto` (default on, so it is saved with the chat and travels in exports and the sync
+archive), decides whether a round starts after a user turn at all, and Run now and Undo ignore it.
+The panel puts the workspace's master switch above that switch, because with the team off every other
+control in the tab is inert, and it disables the chat switch visually while no attached team is
+active. The workspace's `teamMaxTurns` (1-6, default 6) is the round's cap, read through
+`clampTeamMaxTurns`; with several attached workspaces the strictest cap wins, and the panel prints it
+as the round's cost.
 
 **The Meta chat manages the team.** `list_team_members` (workspace id or name) lists members, the
 answer language and whether the team is active; `TEAM_MEMBER` proposes `add` (name + a complete AGENTS.md, written to
 `agents/<slug>/AGENTS.md` and enabled), `update` (name/prompt/enabled, rewriting the file when the
-member has one), `remove` (row only; the file stays, like the panel), `language` and `active` (the
+member has one), `remove` (the row and its file, like the panel), `language` and `active` (the
 master switch; members keep their flags). The card applies
 and reverts each of them, refuses below Intermediate (the team is a workspace surface), and resolves
 the workspace by id or name against the live list.

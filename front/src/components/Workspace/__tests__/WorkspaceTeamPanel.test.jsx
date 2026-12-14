@@ -3,26 +3,30 @@ import { describe, expect, it, vi } from "vitest";
 
 import WorkspaceTeamPanel from "../WorkspaceTeamPanel";
 
-const { rows, enable, remove, openModal, addStarterTeam, updateWorkspace } =
-  vi.hoisted(() => ({
-    rows: [],
-    enable: vi.fn(),
-    remove: vi.fn(),
-    openModal: vi.fn(),
-    addStarterTeam: vi.fn(),
-    updateWorkspace: vi.fn(),
-  }));
+const {
+  rows,
+  enable,
+  removeTeamMember,
+  openModal,
+  addStarterTeam,
+  updateWorkspace,
+} = vi.hoisted(() => ({
+  rows: [],
+  enable: vi.fn(),
+  removeTeamMember: vi.fn(async () => {}),
+  openModal: vi.fn(),
+  addStarterTeam: vi.fn(async () => ({ added: 1, skipped: 0 })),
+  updateWorkspace: vi.fn(),
+}));
 
 vi.mock("../../../db/workspaceDb", () => ({
   useTeamParticipantsFor: () => rows,
   setTeamParticipantEnabled: enable,
-  deleteTeamParticipant: remove,
   updateWorkspace,
   useWorkspaceList: () => workspaceRows.rows,
 }));
 
 vi.mock("../../../hooks/useTeamRound", () => ({
-  TEAM_RUN_EVENT: "chatai:team-run",
   TEAM_STIMULUS_EVENT: "chatai:team-stimulus",
   TEAM_STOP_EVENT: "chatai:team-stop",
   TEAM_AUTO_EVENT: "chatai:team-auto",
@@ -31,8 +35,7 @@ vi.mock("../../../hooks/useTeamRound", () => ({
 
 vi.mock("../../../team/actions", () => ({
   addStarterTeam,
-  importTeamFromFolder: vi.fn(async () => 0),
-  exportTeamToFolder: vi.fn(async () => 0),
+  removeTeamMember,
 }));
 
 vi.mock("../../../hooks/useToast", () => ({
@@ -82,7 +85,7 @@ describe("WorkspaceTeamPanel", () => {
     expect(screen.getByText(/No team yet/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /Science team/i }));
     expect(addStarterTeam).toHaveBeenCalledWith("w1", "en", "science");
-    expect(screen.getByRole("button", { name: /^Run$/ })).toBeDisabled();
+    expect(screen.getByRole("button", { name: /^Run now$/ })).toBeDisabled();
   });
 
   it("lists the members with their role and file", () => {
@@ -95,7 +98,7 @@ describe("WorkspaceTeamPanel", () => {
     expect(
       screen.getByText("/agents/note-taker/AGENTS.md"),
     ).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /^Run$/ })).toBeEnabled();
+    expect(screen.getByRole("button", { name: /^Run now$/ })).toBeEnabled();
   });
 
   it("toggles a member and opens the edit dialog", () => {
@@ -114,6 +117,17 @@ describe("WorkspaceTeamPanel", () => {
       participant: expect.objectContaining({ id: "p1" }),
       modelsData: [],
     });
+  });
+
+  it("removes a member without asking, file included", async () => {
+    rows.length = 0;
+    rows.push(member());
+    render(<WorkspaceTeamPanel workspaceIds={["w1"]} />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Remove Note-taker" }));
+    expect(removeTeamMember).toHaveBeenCalledWith(
+      expect.objectContaining({ id: "p1" }),
+    );
   });
 
   it("pauses the whole team without changing a member's own switch", () => {
@@ -139,7 +153,7 @@ describe("WorkspaceTeamPanel", () => {
     ];
     render(<WorkspaceTeamPanel workspaceIds={["w1"]} />);
 
-    expect(screen.getByRole("button", { name: /^Run$/ })).toBeDisabled();
+    expect(screen.getByRole("button", { name: /^Run now$/ })).toBeDisabled();
     expect(screen.getByText(/Team paused/)).toBeInTheDocument();
   });
 
@@ -164,7 +178,7 @@ describe("WorkspaceTeamPanel", () => {
     }
   });
 
-  it("offers undo and the folder actions", () => {
+  it("offers undo", () => {
     rows.length = 0;
     rows.push(member());
     const received = [];
@@ -174,11 +188,40 @@ describe("WorkspaceTeamPanel", () => {
       render(<WorkspaceTeamPanel workspaceIds={["w1"]} />);
       fireEvent.click(screen.getByRole("button", { name: /Undo last round/i }));
       expect(received).toEqual(["undo"]);
-      expect(screen.getByRole("button", { name: /Import from agents folder/i })).toBeInTheDocument();
-      expect(screen.getByRole("button", { name: /Export team to agents folder/i })).toBeInTheDocument();
     } finally {
       window.removeEventListener("chatai:team-undo", listener);
     }
+  });
+
+  it("keeps the bundle picker available with a team in place", () => {
+    rows.length = 0;
+    rows.push(member());
+    render(<WorkspaceTeamPanel workspaceIds={["w1"]} />);
+
+    fireEvent.click(screen.getByRole("button", { name: /Teaching team/i }));
+    expect(addStarterTeam).toHaveBeenCalledWith("w1", "en", "teaching");
+  });
+
+  it("counts only the roles a bundle would still add", () => {
+    rows.length = 0;
+    // The teaching bundle is complete, so its button is gone; science still lacks four.
+    for (const slug of [
+      "tutor",
+      "note-taker",
+      "librarian",
+      "writer",
+      "designer",
+    ]) {
+      rows.push(member({ id: slug, slug }));
+    }
+    render(<WorkspaceTeamPanel workspaceIds={["w1"]} />);
+
+    expect(
+      screen.queryByRole("button", { name: /Teaching team/ }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: /Science team \(4\)/ }),
+    ).toBeInTheDocument();
   });
 
   it("sets the round cap on the workspace", () => {
@@ -194,7 +237,7 @@ describe("WorkspaceTeamPanel", () => {
     expect(updateWorkspace).toHaveBeenCalledWith("w1", { teamMaxTurns: 2 });
   });
 
-  it("asks the team to react to the conversation as it stands", () => {
+  it("runs a round on the conversation as it stands", () => {
     rows.length = 0;
     rows.push(member());
     workspaceRows.rows = [
@@ -205,7 +248,7 @@ describe("WorkspaceTeamPanel", () => {
     window.addEventListener("chatai:team-stimulus", listener);
     try {
       render(<WorkspaceTeamPanel workspaceIds={["w1"]} />);
-      fireEvent.click(screen.getByRole("button", { name: /^React$/ }));
+      fireEvent.click(screen.getByRole("button", { name: /^Run now$/ }));
       expect(received).toHaveLength(1);
     } finally {
       window.removeEventListener("chatai:team-stimulus", listener);

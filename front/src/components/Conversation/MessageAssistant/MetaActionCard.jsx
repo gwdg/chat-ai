@@ -46,9 +46,9 @@ import {
 import {
   attachWorkspaceAgent,
   attachWorkspaceChat,
-  deleteTeamParticipant,
   detachWorkspaceAgent,
   detachWorkspaceChat,
+  getTeamParticipant,
   getWorkspace,
   hasWorkspaceAgentLink,
   hasWorkspaceChatLink,
@@ -59,7 +59,11 @@ import {
   updateWorkspace,
   useWorkspaceList,
 } from "../../../db/workspaceDb";
-import { addTeamMemberFromPrompt, writeTeamMemberFile } from "../../../team/actions";
+import {
+  addTeamMemberFromPrompt,
+  removeTeamMember,
+  writeTeamMemberFile,
+} from "../../../team/actions";
 import { getDefaultSettings } from "../../../utils/conversationUtils";
 import { isConversationSettingLocked, isInterfaceSettingKey } from "../../../utils/metaActions";
 import { parseArcanaShareRef } from "../../../utils/arcanaShareLink";
@@ -1600,7 +1604,7 @@ export default function MetaActionCard({
           continue;
         }
         if (action.op === "remove") {
-          await deleteTeamParticipant(previous.id);
+          await removeTeamMember(previous);
           continue;
         }
         const prompt = action.prompt ?? previous.prompt;
@@ -2118,7 +2122,10 @@ export default function MetaActionCard({
           continue;
         }
         if (action.op === "add") {
-          if (entry.createdId) await deleteTeamParticipant(entry.createdId);
+          const created = entry.createdId
+            ? await getTeamParticipant(entry.createdId)
+            : undefined;
+          if (created) await removeTeamMember(created);
           continue;
         }
         if (action.op === "remove") {
