@@ -11,8 +11,9 @@ import {
 
 /**
  * The named teammates: a first name, a personality and a craft, grouped by the need
- * they serve. A bundle answers "which roles"; this answers "who do I want to talk
- * to". A name the team already has is shown but not offered again.
+ * they serve. A bundle adds a preset in one click; each row here adds its one person
+ * in one click, so both work the same way. A name already in the team is shown but
+ * not offered again.
  */
 export default function TeamPersonalitiesModal({
   isOpen,
@@ -22,8 +23,8 @@ export default function TeamPersonalitiesModal({
 }) {
   const { t, i18n } = useTranslation();
   const { notifySuccess, notifyError } = useToast();
-  const [selected, setSelected] = useState([]);
-  const [busy, setBusy] = useState(false);
+  const [added, setAdded] = useState([]);
+  const [busy, setBusy] = useState(null);
 
   const language = String(i18n.language ?? "").toLowerCase().startsWith("de")
     ? "de"
@@ -38,7 +39,10 @@ export default function TeamPersonalitiesModal({
   );
 
   useEffect(() => {
-    if (isOpen) setSelected([]);
+    if (isOpen) {
+      setAdded([]);
+      setBusy(null);
+    }
   }, [isOpen]);
 
   const grouped = useMemo(
@@ -51,38 +55,25 @@ export default function TeamPersonalitiesModal({
   );
 
   const isTaken = (person) =>
-    takenKeys.has(person.slug) || takenKeys.has(person.name.toLowerCase());
+    added.includes(person.slug) ||
+    takenKeys.has(person.slug) ||
+    takenKeys.has(person.name.toLowerCase());
 
-  const toggle = (slug) =>
-    setSelected((previous) =>
-      previous.includes(slug)
-        ? previous.filter((value) => value !== slug)
-        : [...previous, slug],
-    );
-
-  const add = async () => {
-    const chosen = persons.filter(
-      (person) => !isTaken(person) && selected.includes(person.slug),
-    );
-    if (!chosen.length || !workspaceId) return;
-    setBusy(true);
+  const addOne = async (person) => {
+    if (!workspaceId || busy || isTaken(person)) return;
+    setBusy(person.slug);
     try {
-      const result = await addPersonalityTeam(workspaceId, chosen);
-      const added = result?.added ?? 0;
-      if (!added) {
+      const result = await addPersonalityTeam(workspaceId, [person]);
+      if (!result?.added) {
         notifySuccess(t("team.members_none"));
-      } else if (result?.skipped) {
-        notifySuccess(
-          t("team.members_partial", { added, skipped: result.skipped }),
-        );
-      } else {
-        notifySuccess(t("team.personalities_added", { count: added }));
+        return;
       }
-      onClose?.();
+      setAdded((previous) => [...previous, person.slug]);
+      notifySuccess(t("team.personality_added", { name: person.name }));
     } catch (reason) {
       notifyError(reason?.message || t("team.save_failed"));
     } finally {
-      setBusy(false);
+      setBusy(null);
     }
   };
 
@@ -107,20 +98,28 @@ export default function TeamPersonalitiesModal({
               {people.map((person) => {
                 const used = isTaken(person);
                 return (
-                  <label
+                  <button
                     key={person.slug}
-                    className={`flex gap-2 rounded-lg border border-base-300 p-2 ${
-                      used ? "opacity-55" : ""
-                    }`}
+                    type="button"
+                    disabled={used || busy === person.slug}
+                    onClick={() => void addOne(person)}
                     data-guide={`team-personality-${person.slug}`}
+                    className={`flex w-full gap-2 rounded-lg border border-base-300 p-2 text-left transition ${
+                      used
+                        ? "opacity-55"
+                        : "hover:border-accent hover:bg-base-200/60"
+                    }`}
                   >
-                    <input
-                      type="checkbox"
-                      className="checkbox checkbox-xs mt-1"
-                      checked={used || selected.includes(person.slug)}
-                      disabled={used}
-                      onChange={() => toggle(person.slug)}
-                    />
+                    <span
+                      className={`mt-1 flex h-4 w-4 shrink-0 items-center justify-center rounded-full border ${
+                        used
+                          ? "border-success bg-success text-success-content"
+                          : "border-base-content/30 text-transparent"
+                      }`}
+                      aria-hidden="true"
+                    >
+                      ✓
+                    </span>
                     <span className="min-w-0 flex-1">
                       <span className="block text-sm font-medium text-base-content">
                         {person.name}
@@ -134,7 +133,7 @@ export default function TeamPersonalitiesModal({
                         {person.role}
                       </span>
                     </span>
-                  </label>
+                  </button>
                 );
               })}
             </div>
@@ -142,18 +141,9 @@ export default function TeamPersonalitiesModal({
         ))}
       </div>
 
-      <div className="mt-4 flex justify-end gap-2">
+      <div className="mt-4 flex justify-end">
         <button type="button" className="btn btn-ghost btn-sm" onClick={onClose}>
-          {t("common.cancel")}
-        </button>
-        <button
-          type="button"
-          className="btn btn-primary btn-sm"
-          disabled={busy || selected.length === 0}
-          onClick={() => void add()}
-          data-guide="team-personalities-add"
-        >
-          {t("team.personalities_add", { count: selected.length })}
+          {t("common.close")}
         </button>
       </div>
     </BaseModal>
