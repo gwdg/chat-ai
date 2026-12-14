@@ -34,8 +34,6 @@ export const EXPERIENCE_UI_PIECES = [
   "tools",
   "model_selector",
   "files",
-  "rendering",
-  "encryption",
 ];
 
 export const normalizeExperienceLevel = (value, fallback = DEFAULT_EXPERIENCE_LEVEL) =>

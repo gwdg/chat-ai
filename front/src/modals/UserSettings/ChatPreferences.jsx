@@ -123,10 +123,6 @@ export function ExperiencePreference({ userData }) {
         return isToolPanelAvailable();
       case "model_selector":
         return isBrandUiVisible("model_selector");
-      case "rendering":
-        return true;
-      case "encryption":
-        return isFeatureEnabled("e2ee");
       default:
         return false;
     }
@@ -331,6 +327,7 @@ export function MemoryPreference() {
 export function SuggestionPreference() {
   const dispatch = useDispatch();
   const { t } = useTranslation();
+  const experience = useExperience();
   const suggestUserPrompts = useSelector(selectSuggestUserPrompts);
   const setTitleOnce = useSelector(selectSetTitleOnce);
 
@@ -344,14 +341,16 @@ export function SuggestionPreference() {
         checked={suggestUserPrompts}
         onChange={(checked) => dispatch(setSuggestUserPrompts(checked))}
       />
-      <ProfilePreferenceSwitch
-        label={t("user_settings.chat_preferences.suggestions.title_once.label")}
-        description={t(
-          "user_settings.chat_preferences.suggestions.title_once.description",
-        )}
-        checked={setTitleOnce}
-        onChange={(checked) => dispatch(setSetTitleOnce(checked))}
-      />
+      {experience.level === "advanced" && (
+        <ProfilePreferenceSwitch
+          label={t("user_settings.chat_preferences.suggestions.title_once.label")}
+          description={t(
+            "user_settings.chat_preferences.suggestions.title_once.description",
+          )}
+          checked={setTitleOnce}
+          onChange={(checked) => dispatch(setSetTitleOnce(checked))}
+        />
+      )}
     </section>
   );
 }

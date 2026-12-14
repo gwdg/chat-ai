@@ -3,11 +3,13 @@ import { useModal } from "../../modals/ModalContext";
 import UserContainer from "../Header/UserContainer";
 import SyncStatusButton from "./SyncStatusButton";
 import { useExperience } from "../../hooks/useExperience";
+import { experienceLevelIcon } from "./experienceLevelIcon";
 
 export default function SidebarUserCard({ localState, userData, modelsData }) {
   const { openModal } = useModal();
   const { t } = useTranslation();
   const experience = useExperience(userData);
+  const LevelIcon = experienceLevelIcon(experience.level);
 
   const name = [userData?.firstname, userData?.lastname]
     .filter(Boolean)
@@ -40,6 +42,25 @@ export default function SidebarUserCard({ localState, userData, modelsData }) {
         modelsData={modelsData}
         interactive={false}
       />
+      <button
+        type="button"
+        data-guide="experience-level-button"
+        onClick={(event) => {
+          event.stopPropagation();
+          openModal("userSettings", {
+            localState,
+            userData,
+            modelsData,
+            initialTab: "advanced",
+          });
+        }}
+        onKeyDown={(event) => event.stopPropagation()}
+        aria-label={t("user_settings.experience.open_settings")}
+        title={t("user_settings.experience.open_settings")}
+        className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-base-content/55 transition hover:bg-base-200 hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
+      >
+        <LevelIcon size={16} aria-hidden="true" />
+      </button>
       <div className="flex-1 min-w-0">
         {name && (
           <p className="truncate text-sm font-medium text-base-content">

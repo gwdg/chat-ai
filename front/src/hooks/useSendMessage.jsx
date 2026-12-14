@@ -72,13 +72,18 @@ export function useSendMessage() {
       attachedWorkspaces = [];
       folder = null;
     }
-    const effectiveMemoryGroup = resolveMemoryGroup({
-      settings: localState?.settings,
-      memoryGroups,
-      defaultMemoryGroup,
-      workspaces: attachedWorkspaces,
-      folder,
-    }).groupId;
+    // Beginner always uses the standard memory group: the group chooser is
+    // hidden in the profile and the chat settings.
+    const effectiveMemoryGroup =
+      experience.level === "beginner"
+        ? "default"
+        : resolveMemoryGroup({
+            settings: localState?.settings,
+            memoryGroups,
+            defaultMemoryGroup,
+            workspaces: attachedWorkspaces,
+            folder,
+          }).groupId;
     const groupMemories = memories.filter(
       (memory) => (memory.groupId ?? "default") === effectiveMemoryGroup,
     );

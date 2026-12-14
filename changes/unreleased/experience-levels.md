@@ -4,18 +4,27 @@ Settings → Advanced is now **Experience** (German: *Erfahrungsstufe*), and the
 one visibility preset, three independent edit switches and an Advanced interface-visibility list.
 
 - **Beginner** (the default for a new account) is the simple chat view: chats and topics only — no
-  Workspaces, Arcanas, MCP Servers or Agents sections, no model selector or default model, no tools
-  button, no chat file rail, no rendering block, no Encryption or Data tab, no temperature/top-p.
-- **Intermediate** adds workspaces, rendering, encryption, the Data tab, the model choice, tools and
-  the chat file rail. Arcanas and MCP Servers are visible but **read-only**, Agents stay hidden, and
+  Workspaces, Arcanas, MCP Servers or Agents sections, no tools button, no chat file rail, no
+  rendering block, no Encryption or Data tab, no temperature/top-p. The model selector and default
+  model remain available at every level.
+- **Intermediate** adds workspaces, rendering, encryption, the Data tab, tools and the chat file rail.
+  Arcanas and MCP Servers are visible but **read-only**, Agents stay hidden, and
   the Experience tab shows a “starts at Advanced” note instead of edit switches.
-- **Advanced** adds Agents, the edit switches, the interface visibility choices, the Agentic toggle
-  and temperature/top-p. An edit switch makes its area read-only without deleting anything; the
-  interface list can hide a surface the deployment and brand still offer.
+- **Advanced** adds Agents, the edit switches, the interface visibility choices, the Agentic toggle,
+  temperature/top-p and the "Set title only on first prompt" switch. An edit switch makes its area
+  read-only without deleting anything; the interface list can hide a surface the deployment and brand
+  still offer.
+- Beginner always uses the standard memory group: the chat settings hide the group chooser, the
+  profile shows only the standard row, and both send paths force the effective group to `"default"`.
+- Follow-up suggestions and message timestamps start **on** at Beginner and **off** from Intermediate;
+  the stored value stays `null` until the user touches the switch, so the level default follows the
+  chosen level and an explicit choice always wins. The title-once switch is Advanced-only.
 - **Agentic mode** follows the level: off at Beginner, always on at Intermediate, on by default and
   switchable at Advanced. New conversations start with it on, and the send path resolves the effective
   value from the level, so a downgraded chat never keeps the browser agent running invisibly.
-- The desktop profile card shows the effective level; a phone shows it in the left sheet.
+- The desktop profile card shows the effective level as text and a level icon next to the avatar; the
+  compact sheet has the same icon next to its user avatar. Clicking the icon opens Settings →
+  Experience directly.
 - Migration: an existing `advanced_mode: true` becomes Advanced with every edit area on, `false`
   becomes Beginner. The old boolean stays as a derived compatibility field for one release.
 - The settings tab id remains `advanced`, so deep links, tours and the Meta chat keep working. The

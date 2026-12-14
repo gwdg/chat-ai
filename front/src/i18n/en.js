@@ -1844,7 +1844,8 @@ export default {
       ui_title: "Visible interface",
       ui_description:
         "Hide parts of the interface you do not use. This only removes them from your view; it never removes data or changes permissions.",
-      model_locked: "Model choice starts at Intermediate.",
+      model_locked: "The model selector is hidden in your interface.",
+      open_settings: "Open experience level",
       ui: {
         workspaces: "Workspaces section",
         arcanas: "Arcanas section",
@@ -1853,8 +1854,6 @@ export default {
         tools: "Tools button",
         model_selector: "Model selector",
         files: "Chat files panel",
-        rendering: "Rendering settings",
-        encryption: "Encryption settings",
       },
       levels: {
         beginner: {
