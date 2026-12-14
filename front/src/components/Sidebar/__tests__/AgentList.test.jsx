@@ -113,8 +113,22 @@ beforeEach(async () => {
   await db.workspace_sources.clear();
 });
 
+// The sidebar hides the add/edit controls at the Beginner level; these tests
+// exercise those controls, so the fake settings slice starts at Advanced.
+const advancedUserSettings = {
+  advanced_mode: true,
+  experience: {
+    level: "advanced",
+    manage: { arcanas: true, mcp_servers: true, agents: true },
+  },
+};
 const makeStore = () =>
-  configureStore({ reducer: { interface_settings: interfaceSettingsReducer } });
+  configureStore({
+    reducer: {
+      interface_settings: interfaceSettingsReducer,
+      user_settings: (state = advancedUserSettings) => state,
+    },
+  });
 
 const renderAgentList = (store = makeStore(), variant = "all") =>
   render(

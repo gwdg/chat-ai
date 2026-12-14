@@ -123,6 +123,36 @@ describe("MetaActionCard", () => {
     );
   });
 
+  it("applies an experience level as one settings import", async () => {
+    render(
+      <MetaActionCard
+        actions={[
+          {
+            type: "setting",
+            key: "experience_level",
+            value: "advanced",
+          },
+        ]}
+        localState={localState}
+        setLocalState={vi.fn()}
+        message_index={0}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: /accept changes/i }));
+    await waitFor(() =>
+      expect(dispatch).toHaveBeenCalledWith({
+        type: "user_settings/importUserSettings",
+        payload: {
+          experience: {
+            level: "advanced",
+            manage: { arcanas: true, mcp_servers: true, agents: true },
+          },
+        },
+      }),
+    );
+  });
+
   it("adds an MCP server through the confirmed MCP action", async () => {
     render(
       <MetaActionCard

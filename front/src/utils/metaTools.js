@@ -24,10 +24,8 @@ import {
   brandRestrictionSummary,
   isBrandLocked,
 } from "../config/brandPolicy";
-import {
-  getDefaultUserSettings,
-  selectAdvancedMode,
-} from "../Redux/reducers/userSettingsReducer";
+import { getDefaultUserSettings } from "../Redux/reducers/userSettingsReducer";
+import { resolveExperience } from "../config/experience";
 import { brandThemes, currentBrand } from "../config/brands";
 import {
   brandConsentGate,
@@ -132,9 +130,12 @@ function buildSettingsLines(userSettings = {}, interfaceSettings = {}) {
   const htmlSanitization = renderingLocked
     ? renderingDefaults.html_sanitization
     : (userSettings.html_sanitization ?? "strict");
-  // GAIA fixes advanced mode by role, so report the effective value rather than
-  // a stored preference that never reaches the sidebar.
-  const advancedMode = selectAdvancedMode({ user_settings: userSettings });
+  // The brand and the course role cap the level, so report the effective value
+  // rather than a stored preference that never reaches the sidebar.
+  const experience = resolveExperience({
+    stored: userSettings,
+    brand: activeBrand,
+  });
   // Without the memories feature the stored memory mode and groups are inert;
   // reporting them would invite the model to propose a change that cannot apply.
   const memoriesFeature = isFeatureEnabled("memories");
@@ -225,10 +226,10 @@ function buildSettingsLines(userSettings = {}, interfaceSettings = {}) {
     `- End-to-end encryption: ${e2eeKeys.length} key${e2eeKeys.length === 1 ? "" : "s"} configured; encrypted models: ${keyedModels.length ? keyedModels.join(", ") : "none"}`,
     `- Encrypted server synchronization (settings sync): ${userSettings.sync?.enabled === true ? "enabled" : "disabled"}; automatic sync: ${userSettings.sync?.auto !== false ? "on" : "off"}. The vault key and passphrase are never available to the Meta chat; creating or unlocking the copy happens in Data settings.`,
     `- Suggest follow-up prompts: ${yesNo(userSettings.suggest_user_prompts)}`,
-    ...(isAgentsEnabled() || isFeatureEnabled("mcp_servers")
+    ...(isAgentsEnabled() || isFeatureEnabled("mcp_servers") || isArcanasEnabled()
       ? [
-          `- Advanced mode (Agents and MCP Servers sections in the sidebar): ${advancedMode ? "on" : "off"}${advancedMode ? "" : " — both sections stay hidden until it is switched on; chats, topics and workspaces remain visible"}`,
-
+          `- Experience level: ${experience.level} (beginner, intermediate or advanced; the brand, deployment and course role may cap it, and this is the effective level)`,
+          `- Experience edit switches: Arcanas ${experience.manage.arcanas ? "on" : "off"}, MCP servers ${experience.manage.mcp_servers ? "on" : "off"}, Agents ${experience.manage.agents ? "on" : "off"} — a switch only changes an already visible area and never grants service permissions`,
         ]
       : []),
     `- Set title only on first prompt: ${yesNo(userSettings.set_title_once)}`,

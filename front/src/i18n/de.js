@@ -603,7 +603,7 @@ export default {
     },
     remote_agents: {
       title: "Einen Remote-Agenten starten",
-      step1: "Wenn der Bereich Agenten nicht sichtbar ist, aktivieren Sie zuerst den erweiterten Modus unter Einstellungen → Erweitert. Fügen Sie dort mit der +-Schaltfläche einen Agenten hinzu: Wählen Sie den GWDG HPC-Agenten-Dienst und sein HPC-Projekt oder verbinden Sie einen OpenCode-Server.",
+      step1: "Wenn der Bereich Agenten nicht sichtbar ist, wählen Sie zuerst Fortgeschritten oder Profi unter Einstellungen → Erfahrungsstufe. Fügen Sie dort mit der +-Schaltfläche einen Agenten hinzu: Wählen Sie den GWDG HPC-Agenten-Dienst und sein HPC-Projekt oder verbinden Sie einen OpenCode-Server.",
       step2: "Agenten erscheinen in der Liste; klicken Sie auf einen, um seinen Chat rechts zu öffnen.",
       step3:
         "Klappen Sie einen Agenten über das Chevron auf, um jeden Arbeitsbereich mit den zugeordneten Sitzungen sowie „Nicht zugeordnete Sitzungen“ zu sehen. Klicken Sie eine Sitzung zum Wechseln an, erstellen Sie mit + eine neue oder öffnen Sie das ...-Menü zum Umbenennen, Zuordnen zu einem Arbeitsbereich oder Schließen.",
@@ -625,7 +625,7 @@ export default {
     },
     agent_workspace_access: {
       title: "Einem Agenten Zugriff auf Arbeitsbereichsdateien geben",
-      step1: "Öffnen Sie einen Agenten in der Seitenleiste (aktivieren Sie zuerst den erweiterten Modus unter Einstellungen → Erweitert, wenn der Bereich Agenten ausgeblendet ist). Das Fenster links ist sein Dateibrowser.",
+      step1: "Öffnen Sie einen Agenten in der Seitenleiste (wählen Sie zuerst Fortgeschritten oder Profi unter Einstellungen → Erfahrungsstufe, wenn der Bereich Agenten ausgeblendet ist). Das Fenster links ist sein Dateibrowser.",
       step2: "Öffnen Sie die Arbeitsbereich-Schaltfläche neben dem Eingabefeld und schalten Sie den Arbeitsbereich-Zugriff ein, um den Reverse-Proxy für diesen Agenten bereitzustellen. Verbinden Sie einen Arbeitsbereich, wählen Sie, welchen die Brücke nutzt, erlauben Sie Schreibzugriff, wenn der Agent Dateien ändern darf, und lassen Sie diesen Tab geöffnet, während der Agent arbeitet.",
       step3: "Dasselbe Fenster enthält die MCP-Optionen. „MCP-Werkzeuge“ erlaubt dem Agenten, Ihre konfigurierten MCP-Server über diesen Tab aufzurufen; „Externe MCP-Werkzeuge einbinden“ registriert zusätzlich die Server, die OpenCode selbst erreicht, sodass diese ohne den Tab weiterlaufen, während die übrigen an der Brücke bleiben. Beide Wege gelten nur für die gerade geöffnete Sitzung: Eine andere Sitzung desselben Agenten und jede Sitzung eines anderen Agenten kann sie nicht nutzen.",
     },
@@ -802,7 +802,7 @@ export default {
     },
     mcp_server: {
       title: "Einen MCP-Server verbinden",
-      step1: "Fügen Sie einen MCP-Server im Bereich MCP-Server der Seitenleiste hinzu (aktivieren Sie zuerst den erweiterten Modus unter Einstellungen → Erweitert, wenn er ausgeblendet ist).",
+      step1: "Fügen Sie einen MCP-Server im Bereich MCP-Server der Seitenleiste hinzu (wählen Sie zuerst Fortgeschritten oder Profi unter Einstellungen → Erfahrungsstufe, wenn er ausgeblendet ist).",
       catalog:
         "Der öffentliche Katalog listet externe Server für Forschung, Lehre und Entwicklung mit einer kurzen Beschreibung und dem nötigen Konto beziehungsweise Key. Server ohne Konto werden mit einem Klick hinzugefügt; bei Servern mit Key den Eintrag wählen, den Key einfügen und speichern. OAuth-Server öffnen ihre Anmeldeseite in einem Pop-up. Diese Server werden von Dritten betrieben – fügen Sie nur solche hinzu, denen Sie vertrauen.",
       oauth:
@@ -815,7 +815,7 @@ export default {
         "Doppelklicken Sie auf einen konfigurierten Server oder wählen Sie in seinem Optionsmenü „Details“, um Name, Version, Protokollversion, Fähigkeiten und Werkzeuge zu sehen, die er meldet.",
       step3: "Öffnen Sie GWDG Tools im Chat, schalten Sie MCP-Server ein und wählen Sie den konfigurierten Server.",
       policy:
-        "Wählen Sie unter Einstellungen → Erweitert, ob Chat-Turns Werkzeuge Ihrer MCP-Server aufrufen dürfen: Fragen (Standard, jeder Aufruf wird bestätigt), Immer oder Nie. Dies betrifft nur Ihre MCP-Server; die eigenen Datei-, Arbeitsbereichs- und Agentenwerkzeuge von Chat AI bleiben verfügbar.",
+        "Wählen Sie unter Einstellungen → Erfahrungsstufe, ob Chat-Turns Werkzeuge Ihrer MCP-Server aufrufen dürfen: Fragen (Standard, jeder Aufruf wird bestätigt), Immer oder Nie. Dies betrifft nur Ihre MCP-Server; die eigenen Datei-, Arbeitsbereichs- und Agentenwerkzeuge von Chat AI bleiben verfügbar.",
     },
     tools_overview: {
       title: "GWDG Tools verwenden",
@@ -882,7 +882,7 @@ export default {
     },
     pin_agent: {
       title: "Einen Agenten anheften",
-      step1: "Öffnen Sie das Optionenmenü eines Agenten in der Seitenleiste (aktivieren Sie zuerst den erweiterten Modus unter Einstellungen → Erweitert, wenn der Bereich Agenten ausgeblendet ist).",
+      step1: "Öffnen Sie das Optionenmenü eines Agenten in der Seitenleiste (wählen Sie zuerst Fortgeschritten oder Profi unter Einstellungen → Erfahrungsstufe, wenn der Bereich Agenten ausgeblendet ist).",
       step2:
         "Wählen Sie „Agenten anheften“. Er wird zusätzlich im angehefteten Bereich oben über den Chats angezeigt und bleibt in der Agentenliste.",
     },
@@ -982,9 +982,9 @@ export default {
     settings_overview: {
       title: "Einstellungen ändern",
       step1: "Öffnen Sie Ihre Benutzereinstellungen über das Profil oder die Seitenleiste.",
-      step2: "Wählen Sie den Tab Chat. Nutzung, Erweitert, Erinnerungen und Daten enthalten die weiteren Einstellungen.",
+      step2: "Wählen Sie den Tab Chat. Nutzung, Erfahrungsstufe, Erinnerungen und Daten enthalten die weiteren Einstellungen.",
       step3: "Ändern Sie eine Einstellung wie Dokumentkonvertierung. Änderungen werden automatisch gespeichert.",
-      step4: "Darstellungsmodule und die Denkprozess-Anzeige finden Sie im Tab Erweitert.",
+      step4: "Darstellungsmodule und die Denkprozess-Anzeige finden Sie im Tab Erfahrungsstufe.",
     },
     institution: {
       title: "Sehen, was Ihre Einrichtung einschränkt",
@@ -1004,14 +1004,14 @@ export default {
       title: "Chat-Einstellungen öffnen",
       step1: "Öffnen Sie Ihre Benutzereinstellungen.",
       step2:
-        "Wählen Sie den Tab Chat, um Standardmodell, Sendetaste, Zusammenfassungen, Zeitstempel und Dokumentkonvertierung zu ändern; die Darstellung liegt im Tab Erweitert.",
+        "Wählen Sie den Tab Chat, um Standardmodell, Sendetaste, Zusammenfassungen, Zeitstempel und Dokumentkonvertierung zu ändern; die Darstellung liegt im Tab Erfahrungsstufe.",
     },
     advanced_mode: {
-      title: "Agenten, MCP-Server und Arcanas in der Seitenleiste zeigen",
+      title: "Erfahrungsstufe wählen",
       step1: "Öffnen Sie Ihre Benutzereinstellungen.",
-      step2: "Wählen Sie den Tab Erweitert.",
+      step2: "Wählen Sie den Tab Erfahrungsstufe.",
       step3:
-        "Schalten Sie den erweiterten Modus ein, um die Bereiche Agenten, MCP-Server und Arcanas in der Seitenleiste zu zeigen. Ausgeblendet enthält die Seitenleiste nur Chats und Themen.",
+        "Wählen Sie Einfach, Fortgeschritten oder Profi. Fortgeschritten und Profi zeigen die Bereiche Agenten, MCP-Server und Arcanas; Profi schaltet zusätzlich die Bearbeitungsschalter ein, niedrigere Stufen lassen die Bereiche schreibgeschützt.",
     },
     e2ee: {
       title: "Ein Modell Ende-zu-Ende verschlüsseln",
@@ -1036,14 +1036,14 @@ export default {
     rendering: {
       title: "Darstellung konfigurieren",
       step1: "Öffnen Sie Ihre Benutzereinstellungen.",
-      step2: "Wählen Sie den Tab Erweitert.",
+      step2: "Wählen Sie den Tab Erfahrungsstufe.",
       step3:
         "Aktivieren Sie die Typst- oder LaTeX-Darstellung. Auch HTML-Darstellung und externe Verweise werden hier konfiguriert.",
     },
     reasoning_streaming: {
       title: "Denkprozess verfolgen",
       step1: "Öffnen Sie Ihre Benutzereinstellungen.",
-      step2: "Wählen Sie den Tab Erweitert.",
+      step2: "Wählen Sie den Tab Erfahrungsstufe.",
       step3:
         "Die Option ist standardmäßig aktiviert. Lassen Sie sie an, um während des Denkens einen bewegten Punkt zu sehen. Klicken Sie auf die Kopfzeile, um den Denkprozess während des Streamings zu öffnen, oder schalten Sie die Option aus, wenn sich die Box automatisch öffnen soll.",
     },
@@ -1188,7 +1188,7 @@ export default {
     },
     meta_chat_mcp: {
       title: "MCP-Server über den Metachat verwalten",
-      step1: "Öffnen Sie den Bereich MCP-Server in der Seitenleiste (aktivieren Sie zuerst den erweiterten Modus unter Einstellungen → Erweitert, wenn er ausgeblendet ist) oder fügen Sie dort einen Server hinzu.",
+      step1: "Öffnen Sie den Bereich MCP-Server in der Seitenleiste (wählen Sie zuerst Fortgeschritten oder Profi unter Einstellungen → Erfahrungsstufe, wenn er ausgeblendet ist) oder fügen Sie dort einen Server hinzu.",
       step2: "Kehren Sie über das KI-Symbol zum Metachat zurück.",
       step3: "Lassen Sie Server testen, Werkzeuge auflisten oder Server hinzufügen/aktualisieren/entfernen. Änderungen an der Seitenleiste erfordern eine Bestätigung.",
     },
@@ -1631,10 +1631,10 @@ export default {
         label: "Nutzung",
       },
       advanced: {
-        label: "Erweitert",
-        title: "Erweiterte Einstellungen",
+        label: "Erfahrungsstufe",
+        title: "Erfahrungsstufe",
         description:
-          "Darstellungsmodule, die Denkprozess-Anzeige und die erweiterten Bereiche der Seitenleiste.",
+          "Legt fest, wie viel vom Produkt sichtbar ist und welche Bereiche Sie bearbeiten dürfen.",
       },
       chat: {
         label: "Chat",
@@ -1798,6 +1798,46 @@ export default {
       label: "Nutzung in der Seitenleiste anzeigen",
       description:
         "Ihre aktuelle Nutzung bleibt beim Chatten in der Seitenleiste sichtbar.",
+    },
+    experience: {
+      title: "Erfahrungsstufe",
+      description:
+        "Legt fest, wie viel vom Produkt sichtbar ist. Integrationsbereiche erscheinen ab Fortgeschritten und bleiben schreibgeschützt, bis Sie die Bearbeitung erlauben.",
+      capped: "Ihre Einrichtung begrenzt die Erfahrungsstufe auf {{level}}.",
+      manage_title: "Erweiterte Funktionen",
+      manage_description:
+        "Bearbeitungsschalter betreffen nur sichtbare Bereiche. Ausgeschaltet wird der Bereich schreibgeschützt; es wird nichts gelöscht.",
+      manage_role_restricted: "Ihre Kursrolle hält diesen Bereich schreibgeschützt.",
+      manage_brand_restricted: "Ihre Einrichtung erlaubt das Bearbeiten dieses Bereichs nicht.",
+      model_locked: "Die Modellauswahl beginnt bei Fortgeschritten.",
+      levels: {
+        beginner: {
+          label: "Einfach",
+          description: "Nur Chats, Themen und Arbeitsbereiche.",
+        },
+        intermediate: {
+          label: "Fortgeschritten",
+          description: "Zeigt Arcanas, MCP-Server und Agenten zum Ansehen und Verwenden.",
+        },
+        advanced: {
+          label: "Profi",
+          description: "Erlaubt Bearbeiten und Konfigurieren der erweiterten Bereiche.",
+        },
+      },
+      manage: {
+        arcanas: {
+          label: "Arcanas bearbeiten",
+          description: "Hochladen, löschen, teilen und verschlagworten.",
+        },
+        mcp_servers: {
+          label: "MCP-Server konfigurieren",
+          description: "Server hinzufügen, bearbeiten, anmelden oder entfernen.",
+        },
+        agents: {
+          label: "Agenten hinzufügen und bearbeiten",
+          description: "Server hinzufügen, Einstellungen ändern oder Agenten entfernen.",
+        },
+      },
     },
     chat_preferences: {
       title: "Chat-Einstellungen",
@@ -2915,6 +2955,7 @@ export default {
       "Arcanas sind deine Dokumentensammlungen in SAIA. Öffne eine, um Dateien hochzuladen, Tags pro Datei zu bearbeiten, die Indexierung zu starten und den Inhalt zu durchsuchen. Dateien werden auf dem Server gespeichert und indexiert, nicht in diesem Chat.",
     add: "Neue Arcana",
     add_empty: "Erste Arcana erstellen",
+    no_collections: "Noch keine Sammlungen.",
     loading: "Arcanas werden geladen…",
     unavailable: "Keine Verbindung zum Arcana-Dienst.",
     retry: "Erneut versuchen",
@@ -3104,6 +3145,7 @@ export default {
     catalog_removed_toast: "{{name}} wurde aus den MCP-Servern entfernt.",
     add: "MCP-Server hinzufügen",
     add_empty: "MCP-Server hinzufügen",
+    no_servers: "Keine MCP-Server konfiguriert.",
     edit_title: "MCP-Server bearbeiten",
     empty: "Noch keine MCP-Server konfiguriert.",
     name_label: "Name",
@@ -3116,7 +3158,7 @@ export default {
     tooltip: "MCP-Server stellen dem Assistenten über das Model Context Protocol zusätzliche Werkzeuge und Dateien bereit. Diese App verbindet sich direkt von diesem Gerät aus mit ihnen.",
     configured: "Konfigurierte MCP-Server",
     policy_never_notice:
-      "MCP-Werkzeugaufrufe in Chats stehen in Einstellungen → Erweitert auf „Nie“, daher werden diese Server in Chats nicht verwendet. Ihre Auswahl bleibt gespeichert und gilt wieder, sobald Sie die Einstellung ändern. Die eigenen Datei- und Arbeitsbereichswerkzeuge von Chat AI bleiben verfügbar.",
+      "MCP-Werkzeugaufrufe in Chats stehen in Einstellungen → Erfahrungsstufe auf „Nie“, daher werden diese Server in Chats nicht verwendet. Ihre Auswahl bleibt gespeichert und gilt wieder, sobald Sie die Einstellung ändern. Die eigenen Datei- und Arbeitsbereichswerkzeuge von Chat AI bleiben verfügbar.",
     invalid_url: "Ungültige MCP-Server-URL. Bearbeiten Sie den Server, um sie zu korrigieren.",
     status_unchecked: "Nicht getestet – zum Testen klicken",
     status_checking: "Verbindung wird getestet",
@@ -3237,6 +3279,7 @@ export default {
   },
   agents: {
     section_title: "Agenten",
+    no_agents: "Noch keine Agenten hinzugefügt.",
     sessions: "Sitzungen",
     new_session: "Neue Sitzung",
     no_sessions: "Noch keine Sitzungen.",

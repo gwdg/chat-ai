@@ -36,6 +36,8 @@ const SUPPORTED_SETTING_KEYS = new Set([
   "conversation_summaries",
   "show_timestamps",
   "advanced_mode",
+  "experience_level",
+  "experience_manage",
   "send_with_enter",
   "feedback_enabled",
   "feedback_send_transcripts",
@@ -367,6 +369,27 @@ export function getMetaActionProposals(text) {
       if (key === "advanced_mode" && courseRoleForBrand(currentBrand()?.id)) {
         continue;
       }
+      if (key === "experience_level") {
+        if (!["beginner", "intermediate", "advanced"].includes(payload.value)) {
+          continue;
+        }
+        if (courseRoleForBrand(currentBrand()?.id) === "student" && payload.value === "advanced") {
+          continue;
+        }
+      }
+      if (key === "experience_manage") {
+        const value = payload.value;
+        if (
+          !value ||
+          typeof value !== "object" ||
+          Array.isArray(value) ||
+          !["arcanas", "mcp_servers", "agents"].includes(value.area) ||
+          typeof value.enabled !== "boolean"
+        ) {
+          continue;
+        }
+        if (courseRoleForBrand(currentBrand()?.id) === "student") continue;
+      }
       // A brand may fix the HTML rendering preferences (GAIA does); the Meta
       // chat must not become the way around a removed control.
       if (
@@ -413,7 +436,10 @@ export function getMetaActionProposals(text) {
       ) {
         continue;
       }
-      if (key === "advanced_mode" && !isAdvancedModeUseful()) {
+      if (
+        (key === "advanced_mode" || key === "experience_level" || key === "experience_manage") &&
+        !isAdvancedModeUseful()
+      ) {
         continue;
       }
       if (!Object.prototype.hasOwnProperty.call(payload, "value")) continue;

@@ -17,6 +17,7 @@ import { SECTION_RHYTHM } from "./sectionSpacing";
 
 import { useModal } from "../../modals/ModalContext";
 import { useToast } from "../../hooks/useToast";
+import { useExperience } from "../../hooks/useExperience";
 import {
   useSaiaRagAccessWithReload,
   SAIA_RAG_AVAILABLE,
@@ -57,6 +58,8 @@ export default function ArcanaList() {
   const navigate = useNavigate();
   const location = useLocation();
   const { openModal } = useModal();
+  const { canManage } = useExperience();
+  const canManageArcanas = canManage("arcanas");
   const { notifySuccess, notifyError } = useToast();
   const { access, reload } = useSaiaRagAccessWithReload();
   const available = access === SAIA_RAG_AVAILABLE;
@@ -129,17 +132,19 @@ export default function ArcanaList() {
             {collections.length}
           </span>
         )}
-        <button
-          type="button"
-          onClick={() => openModal("arcanaCreate")}
-          disabled={!available}
-          data-guide="arcanas-add"
-          className="flex h-6 w-6 items-center justify-center rounded-md text-base-content/50 transition hover:bg-base-200 hover:text-accent disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-base-content/50"
-          title={available ? t("arcanas.add") : t("arcanas.unavailable")}
-          aria-label={t("arcanas.add")}
-        >
-          <Add size={15} />
-        </button>
+        {canManageArcanas && (
+          <button
+            type="button"
+            onClick={() => openModal("arcanaCreate")}
+            disabled={!available}
+            data-guide="arcanas-add"
+            className="flex h-6 w-6 items-center justify-center rounded-md text-base-content/50 transition hover:bg-base-200 hover:text-accent disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-base-content/50"
+            title={available ? t("arcanas.add") : t("arcanas.unavailable")}
+            aria-label={t("arcanas.add")}
+          >
+            <Add size={15} />
+          </button>
+        )}
       </div>
 
       {collapsed ? null : !available ? (
@@ -182,13 +187,19 @@ export default function ArcanaList() {
           {t("arcanas.loading")}
         </p>
       ) : collections.length === 0 ? (
-        <button
-          type="button"
-          onClick={() => openModal("arcanaCreate")}
-          className="flex w-full items-center gap-1.5 rounded-xl border border-dashed border-base-300 px-3 py-2 text-left text-xs text-base-content/60 transition hover:border-accent/40 hover:bg-base-200/60"
-        >
-          {t("arcanas.add_empty")}
-        </button>
+        canManageArcanas ? (
+          <button
+            type="button"
+            onClick={() => openModal("arcanaCreate")}
+            className="flex w-full items-center gap-1.5 rounded-xl border border-dashed border-base-300 px-3 py-2 text-left text-xs text-base-content/60 transition hover:border-accent/40 hover:bg-base-200/60"
+          >
+            {t("arcanas.add_empty")}
+          </button>
+        ) : (
+          <p className="px-2 py-1 text-xs text-base-content/50">
+            {t("arcanas.no_collections")}
+          </p>
+        )
       ) : (
         <div className="space-y-0.5">
           {collections.map((collection) => {
@@ -270,20 +281,22 @@ export default function ArcanaList() {
                           <Document size={14} />
                           {t("arcanas.open_files")}
                         </button>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            close();
-                            openManager(collection, {
-                              initialTab: "files",
-                              focus: "upload",
-                            });
-                          }}
-                          className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-xs text-base-content/80 transition hover:bg-base-200"
-                        >
-                          <Add size={14} />
-                          {t("arcanas.add_files")}
-                        </button>
+                        {canManageArcanas && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              close();
+                              openManager(collection, {
+                                initialTab: "files",
+                                focus: "upload",
+                              });
+                            }}
+                            className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-xs text-base-content/80 transition hover:bg-base-200"
+                          >
+                            <Add size={14} />
+                            {t("arcanas.add_files")}
+                          </button>
+                        )}
                         <button
                           type="button"
                           onClick={() => {
@@ -295,7 +308,7 @@ export default function ArcanaList() {
                           <Search size={14} />
                           {t("arcanas.search")}
                         </button>
-                        {collection.can_manage && (
+                        {canManageArcanas && collection.can_manage && (
                           <button
                             type="button"
                             onClick={() => {

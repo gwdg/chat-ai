@@ -89,6 +89,7 @@ import { showAdvancedSidebarSections } from "./sidebarVisibility";
 import SidebarUserCard from "./SidebarUserCard";
 import UserContainer from "../Header/UserContainer";
 import { usePanelLayout } from "../../hooks/usePanelLayout";
+import { useExperience } from "../../hooks/useExperience";
 import AiServicesMenu from "./AiServicesMenu";
 import { useToast } from "../../hooks/useToast";
 import SidebarUsageSummary from "../../modals/UserSettings/SidebarUsageSummary";
@@ -110,7 +111,6 @@ import ArcanaList from "./ArcanaList";
 import CourseList from "./CourseList";
 import McpServerList from "./McpServerList";
 import { useBrand } from "../../config/BrandProvider";
-import { courseRoleFromUser } from "../../config/courseRoles";
 import { brandFeatureFlag } from "../../config/brandFeatures";
 import { isFeatureEnabled } from "../../config/deployment";
 import { isBrandExternalAllowed } from "../../config/brandPolicy";
@@ -148,21 +148,11 @@ export default function SidebarContent({
   const conversationSort = useSelector(selectConversationSort);
   const conversationGrouping = useSelector(selectConversationGrouping);
   const summariesEnabled = useSelector(selectConversationSummaries);
-  // Advanced mode is off by default: an ordinary account sees chats, topics and
-  // workspaces only; the Agents and MCP server lists stay hidden until it is on.
-  // The brand owns this for GAIA: a trainer always sees the advanced sections,
-  // a student never does, even when a stored preference says otherwise. The
-  // brand comes from context, so a role switch repaints the sidebar at once.
-  const storedAdvancedMode = useSelector(
-    (state) => state.user_settings.advanced_mode ?? false,
-  );
-  const courseRole = courseRoleFromUser(userData, brand?.id);
-  const advancedMode =
-    courseRole === "trainer"
-      ? true
-      : courseRole === "student"
-        ? false
-        : storedAdvancedMode;
+  // The experience level decides whether the integration areas are visible;
+  // the brand/deployment/role ceilings decide the maximum, not the stored
+  // preference. Edit switches are resolved per area and checked by each list.
+  const experience = useExperience(userData);
+  const advancedMode = experience.seesAdvancedAreas;
   const { agents: showAgents, mcpServers: showMcpServers, arcanas: showArcanas } =
     showAdvancedSidebarSections(
       advancedMode,

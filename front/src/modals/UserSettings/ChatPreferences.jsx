@@ -34,8 +34,8 @@ import {
   selectShowTimestamps,
   setShowTimestamps,
   setSendWithEnter,
-  selectAdvancedMode,
-  setAdvancedMode,
+  setExperienceLevel,
+  setExperienceManage,
   selectMcpToolPolicy,
   setMcpToolPolicy,
 } from "../../Redux/reducers/userSettingsReducer";
@@ -44,11 +44,11 @@ import {
   isBrandExternalAllowed,
   isBrandLocked,
 } from "../../config/brandPolicy";
-import { useBrand } from "../../config/BrandProvider";
-import { courseRoleForBrand } from "../../config/courseRoles";
+import { EXPERIENCE_AREAS, EXPERIENCE_LEVELS, experienceRank } from "../../config/experience";
 import { isFeatureEnabled } from "../../config/deployment";
 import { useModal } from "../ModalContext";
 import { useSendWithEnter } from "../../hooks/useSendWithEnter";
+import { useExperience } from "../../hooks/useExperience";
 import ProfilePreferenceSwitch from "./ProfilePreferenceSwitch";
 
 const MEMORY_OPTIONS = [
@@ -80,28 +80,110 @@ const MCP_TOOL_POLICY_OPTIONS = [
   { value: "never", key: "never" },
 ];
 
-export function AdvancedModePreference() {
+export function ExperiencePreference({ userData }) {
   const dispatch = useDispatch();
   const { t } = useTranslation();
-  const advancedMode = useSelector(selectAdvancedMode);
-  const { brand } = useBrand();
-
-  // GAIA decides this by role (trainer on, student off), so there is nothing to
-  // switch for its two brands. The role notice in Profile explains it.
-  if (courseRoleForBrand(brand?.id)) return null;
+  const experience = useExperience(userData);
+  const level = experience.requestedLevel;
+  const effective = experience.level;
+  const ceiling = experience.ceiling;
+  const locked = experience.policy.lock === true;
+  const roleLocked = experience.role === "student";
+  const capped = level !== effective;
+  const selectedValue = locked ? effective : level;
 
   return (
-    <section className="flex flex-col gap-2">
-      <div data-guide="profile-advanced-mode-preference">
-        <ProfilePreferenceSwitch
-          label={t("user_settings.chat_preferences.sidebar.advanced.label")}
-          description={t(
-            "user_settings.chat_preferences.sidebar.advanced.description",
-          )}
-          checked={advancedMode}
-          onChange={(checked) => dispatch(setAdvancedMode(checked))}
-        />
+    <section className="flex flex-col gap-3" data-guide="profile-experience-preference">
+      <div>
+        <h3 className="text-sm font-semibold text-base-content">
+          {t("user_settings.experience.title")}
+        </h3>
+        <p className="mt-1 text-xs leading-relaxed text-base-content/70">
+          {t("user_settings.experience.description")}
+        </p>
       </div>
+
+      <div
+        role="radiogroup"
+        aria-label={t("user_settings.experience.title")}
+        className="grid gap-2 sm:grid-cols-3"
+      >
+        {EXPERIENCE_LEVELS.map((value) => {
+          const disabled =
+            locked || experienceRank(value) > experienceRank(ceiling);
+          const selected = value === selectedValue;
+          return (
+            <button
+              key={value}
+              type="button"
+              role="radio"
+              aria-checked={selected}
+              aria-disabled={disabled}
+              disabled={disabled}
+              data-guide={`experience-level-${value}`}
+              onClick={() => dispatch(setExperienceLevel(value))}
+              className={`rounded-xl border p-3 text-left transition ${
+                selected
+                  ? "border-accent bg-accent/5 shadow-sm"
+                  : "border-base-300 bg-base-100 hover:border-accent/40 hover:bg-base-200/40"
+              } ${disabled ? "cursor-not-allowed opacity-45" : "cursor-pointer"}`}
+            >
+              <span className="block text-sm font-semibold text-base-content">
+                {t(`user_settings.experience.levels.${value}.label`)}
+              </span>
+              <span className="mt-1 block text-[11px] leading-relaxed text-base-content/65">
+                {t(`user_settings.experience.levels.${value}.description`)}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+
+      {capped && (
+        <p className="rounded-lg bg-warning/10 px-3 py-2 text-[11px] leading-relaxed text-warning">
+          {t("user_settings.experience.capped", {
+            level: t(`user_settings.experience.levels.${effective}.label`),
+          })}
+        </p>
+      )}
+
+      {effective !== "beginner" && (
+        <div className="flex flex-col gap-1">
+          <p className="text-[11px] font-semibold uppercase tracking-wide text-base-content/50">
+            {t("user_settings.experience.manage_title")}
+          </p>
+          <p className="text-[11px] leading-relaxed text-base-content/60">
+            {t("user_settings.experience.manage_description")}
+          </p>
+          {EXPERIENCE_AREAS.map((area) => {
+            const allowed = experience.policy.manage[area] && !roleLocked;
+            return (
+              <div key={area} data-guide={`experience-manage-${area}`}>
+                <ProfilePreferenceSwitch
+                  label={t(`user_settings.experience.manage.${area}.label`)}
+                  description={t(
+                    `user_settings.experience.manage.${area}.description`,
+                  )}
+                  checked={experience.manage[area]}
+                  onChange={(enabled) =>
+                    dispatch(setExperienceManage({ area, enabled }))
+                  }
+                  disabled={!allowed}
+                />
+                {!allowed && (
+                  <p className="mt-1 text-[10px] leading-relaxed text-base-content/50">
+                    {t(
+                      roleLocked
+                        ? "user_settings.experience.manage_role_restricted"
+                        : "user_settings.experience.manage_brand_restricted",
+                    )}
+                  </p>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      )}
     </section>
   );
 }

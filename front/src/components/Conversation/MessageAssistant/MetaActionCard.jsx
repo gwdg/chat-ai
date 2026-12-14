@@ -89,6 +89,7 @@ const readConversationSetting = (settings, key) =>
 const readUserSetting = (settings, key) => {
   if (key === "sync_enabled") return settings?.sync?.enabled === true;
   if (key === "sync_auto") return settings?.sync?.auto !== false;
+  if (key === "experience") return settings?.experience;
   return settings?.[key];
 };
 
@@ -398,6 +399,8 @@ export default function MetaActionCard({
     memory_mode: "user_settings.chat_preferences.memory.label",
     suggest_user_prompts: "user_settings.chat_preferences.suggestions.label",
     advanced_mode: "user_settings.chat_preferences.sidebar.advanced.label",
+    experience_level: "user_settings.experience.title",
+    experience_manage: "user_settings.experience.manage_title",
     set_title_once:
       "user_settings.chat_preferences.suggestions.title_once.label",
     conversation_summaries: "user_settings.chat_preferences.summaries.label",
@@ -493,6 +496,17 @@ export default function MetaActionCard({
       return `${Math.round(Number(value) / 1000)} ${t(
         "user_settings.timeout.seconds_short",
       )}`;
+    }
+    if (key === "experience_level") {
+      return t(`user_settings.experience.levels.${value}.label`, {
+        defaultValue: String(value),
+      });
+    }
+    if (key === "experience_manage") {
+      return `${t("user_settings.experience.manage_title")}: ${t(
+        `user_settings.experience.manage.${value?.area}.label`,
+        { defaultValue: value?.area || "" },
+      )} ${value?.enabled ? t("meta_chat.setting_on") : t("meta_chat.setting_off")}`;
     }
     if (typeof value === "boolean") {
       return value ? t("meta_chat.setting_on") : t("meta_chat.setting_off");
@@ -610,11 +624,29 @@ export default function MetaActionCard({
       );
     }
     if (action.type === "setting") {
+      if (action.key === "experience_manage") {
+        const current =
+          userSettings.experience?.manage?.[action.value?.area] === true;
+        return t("meta_chat.setting_summary", {
+          setting: t(settingLabels[action.key] || action.key, {
+            defaultValue: action.key,
+          }),
+          from: current ? t("meta_chat.setting_on") : t("meta_chat.setting_off"),
+          to: action.value?.enabled
+            ? t("meta_chat.setting_on")
+            : t("meta_chat.setting_off"),
+        });
+      }
       return t("meta_chat.setting_summary", {
         setting: t(settingLabels[action.key] || action.key, {
           defaultValue: action.key,
         }),
-        from: formatSettingValue(action.key, userSettings[action.key]),
+        from: formatSettingValue(
+          action.key,
+          action.key === "experience_level"
+            ? userSettings.experience?.level
+            : userSettings[action.key],
+        ),
         to: formatSettingValue(action.key, action.value),
       });
     }
@@ -769,7 +801,38 @@ export default function MetaActionCard({
 
       for (const action of actions) {
         if (action.type === "setting") {
-          settingUpdates[action.key] = action.value;
+          if (action.key === "experience_level") {
+            // Seed the edit switches exactly like `setExperienceLevel` does.
+            settingUpdates.experience = {
+              ...(settingUpdates.experience ?? userSettings.experience ?? {}),
+              level: action.value,
+              manage: {
+                arcanas: action.value === "advanced",
+                mcp_servers: action.value === "advanced",
+                agents: action.value === "advanced",
+              },
+            };
+          } else if (action.key === "experience_manage") {
+            const current =
+              settingUpdates.experience ?? userSettings.experience ?? {};
+            settingUpdates.experience = {
+              ...current,
+              manage: {
+                ...(current.manage || {}),
+                [action.value.area]: action.value.enabled,
+              },
+            };
+          } else {
+            settingUpdates[action.key] = action.value;
+          }
+          // `importUserSettings` normalizes the same way: a Beginner has no
+          // editable area, so the expected snapshot must match what is stored.
+          if (settingUpdates.experience?.level === "beginner") {
+            settingUpdates.experience = {
+              level: "beginner",
+              manage: { arcanas: false, mcp_servers: false, agents: false },
+            };
+          }
           continue;
         }
 

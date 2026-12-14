@@ -68,7 +68,7 @@ describe("User settings tabs", () => {
 
     expect(screen.getByTestId("default-model-selector")).toBeInTheDocument();
     expect(
-      screen.queryByRole("switch", { name: "Advanced mode" }),
+      screen.queryByRole("radio", { name: /^Advanced/ }),
     ).not.toBeInTheDocument();
     expect(
       screen.queryByRole("switch", { name: "Render Typst blocks" }),
@@ -133,12 +133,12 @@ describe("User settings tabs", () => {
     ).not.toBeInTheDocument();
   });
 
-  it("offers Usage and Advanced in the tab list", () => {
+  it("offers Usage and Experience in the tab list", () => {
     renderTab("profile");
 
     expect(screen.getByRole("button", { name: "Usage" })).toBeInTheDocument();
     expect(
-      screen.getByRole("button", { name: "Advanced" }),
+      screen.getByRole("button", { name: "Experience" }),
     ).toBeInTheDocument();
   });
 
@@ -154,11 +154,36 @@ describe("User settings tabs", () => {
     ).toHaveAttribute("aria-pressed", "true");
   });
 
-  it("renders Advanced mode and the rendering switches together in the advanced tab", () => {
+  it("offers the experience levels and the rendering switches in the experience tab", () => {
     const store = renderTab("advanced");
-    const advancedSwitch = screen.getByRole("switch", {
-      name: "Advanced mode",
+
+    const beginner = screen.getByRole("radio", { name: /^Beginner/ });
+    const intermediate = screen.getByRole("radio", {
+      name: /^Intermediate/,
     });
+    const advanced = screen.getByRole("radio", { name: /^Advanced/ });
+
+    expect(beginner).toHaveAttribute("aria-checked", "true");
+    expect(intermediate).toBeEnabled();
+    expect(advanced).toBeEnabled();
+    // Beginner is a view preset, not a permissions gate.
+    expect(store.getState().user_settings.experience.level).toBe("beginner");
+
+    fireEvent.click(advanced);
+
+    expect(store.getState().user_settings.experience.level).toBe("advanced");
+    expect(store.getState().user_settings.advanced_mode).toBe(true);
+    expect(advanced).toHaveAttribute("aria-checked", "true");
+    // Advanced seeds the per-area edit switches on.
+    expect(
+      screen.getByRole("switch", { name: "Allow editing Arcanas" }),
+    ).toBeChecked();
+    expect(
+      screen.getByRole("switch", { name: "Allow configuring MCP servers" }),
+    ).toBeChecked();
+    expect(
+      screen.getByRole("switch", { name: "Allow adding and editing agents" }),
+    ).toBeChecked();
 
     expect(
       screen.getByRole("switch", { name: "Render Typst blocks" }),
@@ -166,17 +191,22 @@ describe("User settings tabs", () => {
     expect(
       screen.getByRole("switch", { name: "Render LaTeX blocks" }),
     ).toBeInTheDocument();
-    expect(
-      screen.getByText(
-        "Show Agents, MCP servers and Arcanas in the sidebar. When this is off, the sidebar shows only chats and topics.",
-      ),
-    ).toBeInTheDocument();
-    expect(store.getState().user_settings.advanced_mode).toBe(false);
+  });
 
-    fireEvent.click(advancedSwitch);
+  it("turns a single edit area off without changing the level", () => {
+    const store = renderTab("advanced");
+    fireEvent.click(screen.getByRole("radio", { name: /^Advanced/ }));
 
-    expect(store.getState().user_settings.advanced_mode).toBe(true);
-    expect(advancedSwitch).toHaveAttribute("aria-checked", "true");
+    const switchArcanas = screen.getByRole("switch", {
+      name: "Allow editing Arcanas",
+    });
+    fireEvent.click(switchArcanas);
+
+    expect(store.getState().user_settings.experience.manage.arcanas).toBe(
+      false,
+    );
+    expect(store.getState().user_settings.experience.level).toBe("advanced");
+    expect(switchArcanas).not.toBeChecked();
   });
 
   it("removes the HTML rendering controls when the brand fixes them", () => {

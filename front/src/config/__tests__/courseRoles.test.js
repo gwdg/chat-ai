@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  advancedModeForBrand,
   brandForCourseRole,
   courseRoleForBrand,
   courseRoleFromUser,
@@ -28,10 +27,7 @@ describe("course roles", () => {
     expect(courseRoleFromUser(null, "chat-ai")).toBeNull();
   });
 
-  it("derives advanced mode from the role and switches the brand", () => {
-    expect(advancedModeForBrand("gaia")).toBe(false);
-    expect(advancedModeForBrand("gaia-tutor")).toBe(true);
-    expect(advancedModeForBrand("chat-ai")).toBeNull();
+  it("switches the brand for a course role", () => {
     expect(brandForCourseRole("trainer")).toBe("gaia-tutor");
     expect(brandForCourseRole("student")).toBe("gaia");
   });

@@ -593,7 +593,7 @@ export default {
     },
     remote_agents: {
       title: "Spawn a remote agent",
-      step1: "Turn on Advanced mode in Settings → Advanced if you do not see the Agents section. Use the + button there to add an agent: pick the GWDG HPC agentic service and its HPC project, or connect an OpenCode server.",
+      step1: "Choose Intermediate or Advanced under Settings → Experience if you do not see the Agents section. Use the + button there to add an agent: pick the GWDG HPC agentic service and its HPC project, or connect an OpenCode server.",
       step2: "Agents appear in the list; click one to open its chat on the right.",
       step3:
         "Expand an agent with the chevron to see each workspace with the sessions attached there, plus “Unassigned sessions”. Click a session to switch, use + to create one, or open the ... menu to rename it, move it to a workspace, or close it.",
@@ -601,13 +601,13 @@ export default {
     close_group_sessions: {
       title: "Close all sessions of a group",
       step1:
-        "Advanced mode shows the Agents section; expand an agent there to see its sessions grouped by workspace and under “Unassigned sessions”.",
+        "The Intermediate and Advanced levels show the Agents section; expand an agent there to see its sessions grouped by workspace and under “Unassigned sessions”.",
       step2: "The trash icon in the group header closes every session of that group. Running turns are interrupted first, and you must confirm the action in a dialog before any session is removed.",
     },
     session_workspaces: {
       title: "Move a session between workspaces",
       step1:
-        "Advanced mode shows the Agents section; expand an agent there to see its sessions grouped by the workspaces the agent is attached to.",
+        "The Intermediate and Advanced levels show the Agents section; expand an agent there to see its sessions grouped by the workspaces the agent is attached to.",
       step2:
         "Drag a session row onto another workspace group to move it there. The session is detached from its old workspace and attached to the new one, and both groups update right away.",
       step3:
@@ -615,7 +615,7 @@ export default {
     },
     agent_workspace_access: {
       title: "Give an agent access to workspace files",
-      step1: "Open an agent from the sidebar (turn on Advanced mode first if the Agents section is hidden). The left panel is its file browser.",
+      step1: "Open an agent from the sidebar (choose Intermediate or Advanced under Settings → Experience if the Agents section is hidden). The left panel is its file browser.",
       step2: "Open the workspace button next to the prompt box and turn Agent workspace access on to provide the reverse proxy for this agent. Attach a workspace, choose which one the bridge uses, allow writes if the agent may change files, and keep this tab open while the agent works.",
       step3: "The same panel holds the MCP options. MCP tools lets the agent call your configured MCP servers through this tab; Inject external MCP tools also registers the servers OpenCode reaches itself, so those keep working without the tab while the rest stay on the bridge. Both routes belong to the session that is open: another session of the same agent, and every session of another agent, cannot use them.",
     },
@@ -790,7 +790,7 @@ export default {
     },
     mcp_server: {
       title: "Connect an MCP server",
-      step1: "Add an MCP server in the sidebar's MCP Servers section (turn on Advanced mode first if it is hidden).",
+      step1: "Add an MCP server in the sidebar's MCP Servers section (choose Intermediate or Advanced under Settings → Experience if it is hidden).",
       catalog:
         "The public catalog lists external servers for research, teaching and development with a short description and the account or key they need. Servers without an account are added with one click; for servers that need a key, use the entry, paste the key and save. OAuth servers open their sign-in page in a popup. These servers are operated by third parties, so only add ones you trust.",
       oauth:
@@ -870,7 +870,7 @@ export default {
     },
     pin_agent: {
       title: "Pin an agent",
-      step1: "Open the options menu of an agent in the sidebar (turn on Advanced mode first if the Agents section is hidden).",
+      step1: "Open the options menu of an agent in the sidebar (choose Intermediate or Advanced under Settings → Experience if the Agents section is hidden).",
       step2:
         "Choose Pin agent. It is added to the pinned section at the top, above the chats, and stays in the agent list.",
     },
@@ -971,7 +971,7 @@ export default {
       step1: "Open your user settings from the profile or the sidebar.",
       step2: "Choose the Chat tab. Usage, Advanced, Memories and Data hold the other settings.",
       step3: "Change a preference such as document conversion. Changes are saved automatically.",
-      step4: "Rendering engines and the reasoning indicator sit in the Advanced tab.",
+      step4: "Rendering engines and the reasoning indicator sit in the Experience tab.",
     },
     institution: {
       title: "See what your institution restricts",
@@ -991,14 +991,14 @@ export default {
       title: "Open chat preferences",
       step1: "Open your user settings.",
       step2:
-        "Choose the Chat tab to change the default model, send key, summaries, timestamps and document conversion; rendering is in the Advanced tab.",
+        "Choose the Chat tab to change the default model, send key, summaries, timestamps and document conversion; rendering is in the Experience tab.",
     },
     advanced_mode: {
-      title: "Show agents, MCP servers and Arcanas in the sidebar",
+      title: "Choose your experience level",
       step1: "Open your user settings.",
-      step2: "Choose the Advanced tab.",
+      step2: "Choose the Experience tab.",
       step3:
-        "Turn on Advanced mode to add the Agents, MCP Servers and Arcanas sections to the sidebar. With it off the sidebar shows only chats and topics.",
+        "Pick Beginner, Intermediate or Advanced. Intermediate and Advanced show the Agents, MCP Servers and Arcanas sections; Advanced also turns their edit switches on, and a lower level keeps them read-only.",
     },
     e2ee: {
       title: "Encrypt a model end to end",
@@ -1023,7 +1023,7 @@ export default {
     rendering: {
       title: "Configure rendering",
       step1: "Open your user settings.",
-      step2: "Choose the Advanced tab.",
+      step2: "Choose the Experience tab.",
       step3:
         "Enable Typst or LaTeX rendering. HTML rendering and external references are configured here too.",
     },
@@ -1174,7 +1174,7 @@ export default {
     },
     meta_chat_mcp: {
       title: "Manage MCP servers from the Meta chat",
-      step1: "Open the MCP Servers section in the sidebar (turn on Advanced mode first if it is hidden) or add a server there.",
+      step1: "Open the MCP Servers section in the sidebar (choose Intermediate or Advanced under Settings → Experience if it is hidden) or add a server there.",
       step2: "Return to the Meta chat from the AI icon.",
       step3: "Ask it to test servers, list their tools, or add/update/remove one. Sidebar changes require Accept.",
     },
@@ -1617,10 +1617,10 @@ export default {
         label: "Usage",
       },
       advanced: {
-        label: "Advanced",
-        title: "Advanced settings",
+        label: "Experience",
+        title: "Experience",
         description:
-          "Rendering engines, the reasoning indicator and the advanced sidebar sections.",
+          "Choose how much of the product is visible and which areas you may edit.",
       },
       chat: {
         label: "Chat",
@@ -1782,6 +1782,46 @@ export default {
     sidebar_usage: {
       label: "Show usage in sidebar",
       description: "Keep your current usage visible while chatting.",
+    },
+    experience: {
+      title: "Experience settings",
+      description:
+        "Choose how much of the product is visible. Integration areas appear from Intermediate and stay read-only until you allow editing.",
+      capped: "Your institution caps the experience level at {{level}}.",
+      manage_title: "Advanced features",
+      manage_description:
+        "Edit switches only affect areas that are visible. Turning one off makes that area read-only; it never deletes anything.",
+      manage_role_restricted: "Your course role keeps this area read-only.",
+      manage_brand_restricted: "Your institution does not allow editing this area.",
+      model_locked: "Model choice starts at Intermediate.",
+      levels: {
+        beginner: {
+          label: "Beginner",
+          description: "Chat, topics and workspaces only.",
+        },
+        intermediate: {
+          label: "Intermediate",
+          description: "Adds Arcanas, MCP servers and Agents for browsing and use.",
+        },
+        advanced: {
+          label: "Advanced",
+          description: "Adds editing and configuration for the advanced areas.",
+        },
+      },
+      manage: {
+        arcanas: {
+          label: "Allow editing Arcanas",
+          description: "Upload, delete, share and tag collections.",
+        },
+        mcp_servers: {
+          label: "Allow configuring MCP servers",
+          description: "Add, edit, sign in to or remove servers.",
+        },
+        agents: {
+          label: "Allow adding and editing agents",
+          description: "Add a server, edit its settings or remove it.",
+        },
+      },
     },
     chat_preferences: {
       title: "Chat preferences",
@@ -2894,6 +2934,7 @@ export default {
       "Arcanas are your document collections in SAIA. Open one to upload files, edit per-file tags, start indexing and search its contents. Files are stored and indexed on the server, not in this chat.",
     add: "New Arcana",
     add_empty: "Create your first Arcana",
+    no_collections: "No collections yet.",
     loading: "Loading Arcanas…",
     unavailable: "Not connected to the Arcana service.",
     retry: "Retry",
@@ -3080,6 +3121,7 @@ export default {
     catalog_removed_toast: "{{name}} removed from the MCP servers.",
     add: "Add MCP server",
     add_empty: "Add an MCP server",
+    no_servers: "No MCP servers configured.",
     edit_title: "Edit MCP server",
     empty: "No MCP servers configured yet.",
     name_label: "Name",
@@ -3327,6 +3369,7 @@ export default {
     },
     spawn: "Spawn agent",
     add_empty: "Add an agent",
+    no_agents: "No agents added.",
     add_title: "Add agent",
     name_label: "Agent name",
     name_placeholder: "e.g. Research assistant",

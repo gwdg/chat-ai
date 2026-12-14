@@ -28,6 +28,7 @@ import { useModal } from "../../modals/ModalContext";
 import { useDebounce } from "../../hooks/useDebounce";
 import { useToast } from "../../hooks/useToast";
 import { usePanelLayout } from "../../hooks/usePanelLayout";
+import { useExperience } from "../../hooks/useExperience";
 import { isDataClassificationBlocked } from "../../utils/dataSafety";
 import UndoButton from "../Conversation/UndoButton";
 import { MetaChatSendContext } from "../../context/MetaChatContext";
@@ -53,6 +54,10 @@ export default function Prompt({
   // indicator, including on a wide landscape phone. Do not render a second
   // pair in the prompt there.
   const { isCompact, isShort } = usePanelLayout();
+  const experience = useExperience(userData);
+  const canChooseModel = experience.level !== "beginner";
+  const modelName =
+    localState?.settings?.model?.name || localState?.settings?.model?.id || "";
   const speechModeAvailable = Boolean(getSpeechModule()) && !sendMessageOverride;
   const speechSession = useSpeechSession({
     localState,
@@ -250,11 +255,20 @@ export default function Prompt({
             {/* Model Selector — the compact header keeps its own.
                 It shrinks first, so Abort/Send never lose their place. */}
             <div className={`${isCompact ? "hidden" : "hidden md:flex"} min-w-0`}>
-              <ModelButton
-                localState={localState}
-                setLocalState={setLocalState}
-                modelsData={modelsData}
-              />
+              {canChooseModel ? (
+                <ModelButton
+                  localState={localState}
+                  setLocalState={setLocalState}
+                  modelsData={modelsData}
+                />
+              ) : (
+                <span
+                  className="truncate text-xs font-medium text-base-content/70"
+                  title={t("user_settings.experience.model_locked")}
+                >
+                  {modelName}
+                </span>
+              )}
             </div>
             {/* Data safety indicator */}
             <div className={isCompact ? "hidden" : "hidden md:flex"}>

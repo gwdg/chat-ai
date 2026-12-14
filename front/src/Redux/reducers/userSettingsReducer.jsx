@@ -5,9 +5,12 @@ import {
   isBrandExternalAllowed,
   isBrandLocked,
 } from "../../config/brandPolicy";
-import { advancedModeForBrand } from "../../config/courseRoles";
-import { currentBrand } from "../../config/brands";
 import { isFeedbackEnabled } from "../../utils/modules";
+import {
+  DEFAULT_EXPERIENCE_LEVEL,
+  EXPERIENCE_AREAS,
+  EXPERIENCE_LEVELS,
+} from "../../config/experience";
 
 // Every key the store understands, with the built-in defaults. `getDefaultUserSettings()`
 // layers the deployment's `userSettings` from front.json on top of this.
@@ -39,8 +42,14 @@ function baseInitialState() {
     // flip stores an explicit boolean and always wins.
     show_data_classification: null,
     // Off by default: the sidebar shows chats and workspaces only. The Agents and
-    // MCP server lists are advanced tools and appear when this is switched on.
+    // MCP server lists are advanced tools and appear when the experience level is
+    // Intermediate or Advanced. `advanced_mode` is the deprecated compatibility
+    // alias for an advanced level.
     advanced_mode: false,
+    experience: {
+      level: DEFAULT_EXPERIENCE_LEVEL,
+      manage: { arcanas: false, mcp_servers: false, agents: false },
+    },
     // null = device default (Enter on desktop, Shift+Enter on mobile).
     send_with_enter: null,
     // Ask before each call of a user-added MCP server tool; "always" runs them directly and
@@ -212,6 +221,40 @@ function importUserSettingsState(state, incoming) {
   } else if (typeof incoming.browser_document_conversion === "boolean") {
     state.document_conversion_mode = incoming.browser_document_conversion ? "choice" : "server";
   }
+  if (
+    incoming.experience &&
+    typeof incoming.experience === "object" &&
+    !Array.isArray(incoming.experience)
+  ) {
+    const level = EXPERIENCE_LEVELS.includes(incoming.experience.level)
+      ? incoming.experience.level
+      : DEFAULT_EXPERIENCE_LEVEL;
+    const manage =
+      incoming.experience.manage &&
+      typeof incoming.experience.manage === "object" &&
+      !Array.isArray(incoming.experience.manage)
+        ? incoming.experience.manage
+        : {};
+    state.experience = {
+      level,
+      manage: {
+        arcanas: manage.arcanas === true && level !== "beginner",
+        mcp_servers: manage.mcp_servers === true && level !== "beginner",
+        agents: manage.agents === true && level !== "beginner",
+      },
+    };
+    state.advanced_mode = level !== "beginner";
+  } else if (typeof incoming.advanced_mode === "boolean") {
+    const level = incoming.advanced_mode ? "advanced" : DEFAULT_EXPERIENCE_LEVEL;
+    state.experience = {
+      level,
+      manage: {
+        arcanas: level === "advanced",
+        mcp_servers: level === "advanced",
+        agents: level === "advanced",
+      },
+    };
+  }
   for (const key of [
     "suggest_user_prompts",
     "html_load_external",
@@ -227,6 +270,9 @@ function importUserSettingsState(state, incoming) {
     "advanced_mode",
   ]) {
     if (typeof incoming[key] === "boolean") state[key] = incoming[key];
+  }
+  if (state.experience) {
+    state.advanced_mode = state.experience.level !== "beginner";
   }
   // Also meaningful as null ("follow the deployment"), so it is accepted too.
   if (
@@ -514,7 +560,39 @@ const userSettingsSlice = createSlice({
     },
 
     setAdvancedMode: (state, action) => {
+      const level = action.payload ? "advanced" : DEFAULT_EXPERIENCE_LEVEL;
       state.advanced_mode = Boolean(action.payload);
+      state.experience = {
+        level,
+        manage: {
+          arcanas: level === "advanced",
+          mcp_servers: level === "advanced",
+          agents: level === "advanced",
+        },
+      };
+    },
+
+    setExperienceLevel: (state, action) => {
+      const level = EXPERIENCE_LEVELS.includes(action.payload)
+        ? action.payload
+        : DEFAULT_EXPERIENCE_LEVEL;
+      state.experience = state.experience ?? {};
+      state.experience.level = level;
+      state.experience.manage = state.experience.manage ?? {};
+      // Advanced seeds the edit switches on; the user can still turn individual
+      // areas off. Lower levels start read-only.
+      for (const area of EXPERIENCE_AREAS) {
+        state.experience.manage[area] = level === "advanced";
+      }
+      state.advanced_mode = level !== "beginner";
+    },
+
+    setExperienceManage: (state, action) => {
+      const area = action.payload?.area;
+      if (!EXPERIENCE_AREAS.includes(area)) return;
+      state.experience = state.experience ?? {};
+      state.experience.manage = state.experience.manage ?? {};
+      state.experience.manage[area] = Boolean(action.payload?.enabled);
     },
 
     setSendWithEnter: (state, action) => {
@@ -680,7 +758,7 @@ export const {
   setRenderLatex, setRenderGraphviz, setRenderVega, setRenderChartjs,
   setCollapseReasoningWhileStreaming, setDocumentConversionMode,
   setConversationSummaries, setShowTimestamps, setShowDataClassification,
-  setAdvancedMode,
+  setAdvancedMode, setExperienceLevel, setExperienceManage,
   setSendWithEnter, setMcpToolPolicy, importUserSettings,
   setFeedbackEnabled,
   setFeedbackSendTranscripts,
@@ -772,15 +850,21 @@ export const resolveShowDataClassification = (stored) => {
 };
 export const selectShowDataClassification = (state) =>
   resolveShowDataClassification(state.user_settings.show_data_classification);
-// Advanced mode reveals the Agents and MCP server lists in the sidebar; off by default so
-// an ordinary account sees only chats, topics and workspaces.
+// The deprecated boolean is derived from the experience level. It stays exported
+// for old Meta markers and imports; new code reads `selectExperience` or
+// `useExperience()`.
 export const selectAdvancedMode = (state) => {
-  // GAIA fixes this by role: trainer on, student off. Other brands keep the
-  // user's stored setting.
-  const fixed = advancedModeForBrand(currentBrand()?.id);
-  if (fixed !== null) return fixed;
+  const level = state.user_settings?.experience?.level;
+  if (level) return level !== "beginner";
   return state.user_settings.advanced_mode ?? false;
 };
+
+const DEFAULT_EXPERIENCE_STATE = {
+  level: DEFAULT_EXPERIENCE_LEVEL,
+  manage: { arcanas: false, mcp_servers: false, agents: false },
+};
+export const selectExperience = (state) =>
+  state.user_settings?.experience ?? DEFAULT_EXPERIENCE_STATE;
 // null means "use the device default", resolved in the prompt component.
 export const selectSendWithEnter = (state) =>
   state.user_settings.send_with_enter ?? null;

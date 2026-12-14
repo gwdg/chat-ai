@@ -10,6 +10,7 @@ import ArcanaEditorPanel from "../components/Arcana/ArcanaEditorPanel";
 import ChatFilePreviewPanel from "../components/Conversation/ChatFilePreviewPanel";
 import { useUpdateModelsData } from "../hooks/useUpdateModelsData";
 import { useUpdateUserData } from "../hooks/useUpdateUserData";
+import { useExperience } from "../hooks/useExperience";
 import {
   useSaiaRagAccessWithReload,
   SAIA_RAG_AVAILABLE,
@@ -66,6 +67,8 @@ export default function ArcanaPage() {
   const modelsData = useUpdateModelsData();
   const userData = useUpdateUserData();
   const { access, reload } = useSaiaRagAccessWithReload();
+  const experience = useExperience(userData);
+  const canManageArcanas = experience.canManage("arcanas");
   const { collections, loading, loaded, error } = useArcanas(
     access === SAIA_RAG_AVAILABLE,
   );
@@ -223,7 +226,11 @@ export default function ArcanaPage() {
               >
                 <ArcanaChatPanel
                   key={collection.collection}
-                  collection={collection}
+                  collection={
+                    canManageArcanas
+                      ? collection
+                      : { ...collection, can_write: false, can_manage: false }
+                  }
                   modelsData={modelsData}
                   userData={userData}
                   fileCount={files?.length ?? null}
@@ -233,11 +240,16 @@ export default function ArcanaPage() {
               {editorOpen && (
                 <ArcanaEditorPanel
                   key={collection.collection}
-                  collection={collection}
+                  collection={
+                    canManageArcanas
+                      ? collection
+                      : { ...collection, can_write: false, can_manage: false }
+                  }
                   initialTab={initialTab}
                   focus={focusUpload ? "upload" : undefined}
                   onFiles={setFiles}
                   onClose={() => setEditorOpen(false)}
+                  readOnly={!canManageArcanas}
                 />
               )}
               <ChatFilePreviewPanel />

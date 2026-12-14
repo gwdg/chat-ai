@@ -361,7 +361,10 @@ describe("Meta chat local tools", () => {
       "Default memory group: Work",
     );
     await expect(run("get_user_settings")).resolves.toContain(
-      "Advanced mode (Agents and MCP Servers sections in the sidebar): off",
+      "Experience level: beginner",
+    );
+    await expect(run("get_user_settings")).resolves.toContain(
+      "Experience edit switches: Arcanas off, MCP servers off, Agents off",
     );
     await expect(run("list_models")).resolves.toContain("Other Model");
     await expect(run("list_models")).resolves.toContain(

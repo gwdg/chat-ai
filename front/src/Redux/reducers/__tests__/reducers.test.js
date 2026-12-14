@@ -34,6 +34,9 @@ import userSettingsReducer, {
   selectShowDataClassification,
   selectAdvancedMode,
   setAdvancedMode,
+  selectExperience,
+  setExperienceLevel,
+  setExperienceManage,
   selectMcpToolPolicy,
   setMcpToolPolicy,
   setFeedbackEnabled,
@@ -301,6 +304,74 @@ describe("user settings reducer", () => {
       importUserSettings({ advanced_mode: false }),
     );
     expect(selectAdvancedMode({ user_settings: state })).toBe(false);
+  });
+
+  it("seeds the edit switches from the level and keeps them independent", () => {
+    let state = init(userSettingsReducer);
+    expect(selectExperience({ user_settings: state })).toEqual({
+      level: "beginner",
+      manage: { arcanas: false, mcp_servers: false, agents: false },
+    });
+
+    state = userSettingsReducer(state, setExperienceLevel("advanced"));
+    expect(state.experience.level).toBe("advanced");
+    expect(state.experience.manage).toEqual({
+      arcanas: true,
+      mcp_servers: true,
+      agents: true,
+    });
+    expect(state.advanced_mode).toBe(true);
+
+    state = userSettingsReducer(
+      state,
+      setExperienceManage({ area: "arcanas", enabled: false }),
+    );
+    expect(state.experience.manage.arcanas).toBe(false);
+    expect(state.experience.manage.agents).toBe(true);
+
+    // Dropping to Intermediate starts the switches off again.
+    state = userSettingsReducer(state, setExperienceLevel("intermediate"));
+    expect(state.experience.manage).toEqual({
+      arcanas: false,
+      mcp_servers: false,
+      agents: false,
+    });
+    expect(state.advanced_mode).toBe(true);
+  });
+
+  it("validates an imported experience level and edit switches", () => {
+    let state = init(userSettingsReducer);
+    state = userSettingsReducer(
+      state,
+      importUserSettings({
+        experience: {
+          level: "advanced",
+          manage: { arcanas: true, mcp_servers: false, agents: true },
+        },
+      }),
+    );
+    expect(state.experience).toEqual({
+      level: "advanced",
+      manage: { arcanas: true, mcp_servers: false, agents: true },
+    });
+    expect(state.advanced_mode).toBe(true);
+
+    state = userSettingsReducer(
+      state,
+      importUserSettings({
+        experience: {
+          level: "beginner",
+          manage: { arcanas: true, mcp_servers: true, agents: true },
+        },
+      }),
+    );
+    expect(state.experience.level).toBe("beginner");
+    expect(state.experience.manage).toEqual({
+      arcanas: false,
+      mcp_servers: false,
+      agents: false,
+    });
+    expect(state.advanced_mode).toBe(false);
   });
 
   it("validates the MCP tool policy and falls back to ask", () => {
@@ -856,18 +927,28 @@ describe("locked HTML rendering", () => {
     expect(selectHtmlLoadExternal(state)).toBe(false);
   });
 
-  it("fixes advanced mode by GAIA course role", () => {
-    setCurrentBrand({ id: "gaia" });
+  it("derives the deprecated advanced flag from the experience level", () => {
     expect(
-      selectAdvancedMode({ user_settings: { advanced_mode: true } }),
-    ).toBe(false);
-
-    setCurrentBrand({ id: "gaia-tutor" });
-    expect(
-      selectAdvancedMode({ user_settings: { advanced_mode: false } }),
+      selectAdvancedMode({
+        user_settings: {
+          experience: {
+            level: "advanced",
+            manage: { arcanas: true, mcp_servers: true, agents: true },
+          },
+        },
+      }),
     ).toBe(true);
-
-    setCurrentBrand({ id: "chat-ai" });
+    expect(
+      selectAdvancedMode({
+        user_settings: { experience: { level: "intermediate", manage: {} } },
+      }),
+    ).toBe(true);
+    expect(
+      selectAdvancedMode({
+        user_settings: { experience: { level: "beginner", manage: {} } },
+      }),
+    ).toBe(false);
+    // Profiles written before the levels existed keep their old meaning.
     expect(
       selectAdvancedMode({ user_settings: { advanced_mode: true } }),
     ).toBe(true);

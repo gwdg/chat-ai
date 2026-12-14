@@ -17,7 +17,7 @@ import ProfileSettings from "./ProfileSettings";
 import TimeoutSetter from "./TimeoutSetter";
 import UserMemoryContainer from "./UserMemoryContainer";
 import {
-  AdvancedModePreference,
+  ExperiencePreference,
   ConversationSummaryPreference,
   DocumentConversionPreference,
   McpToolPolicyPreference,
@@ -212,7 +212,7 @@ export default function UserSettingsModal({
       const renderingFollowsSomething = advancedModeUseful || mcpPolicyUseful;
       return (
         <div className="flex flex-col gap-5">
-          {advancedModeUseful && <AdvancedModePreference />}
+          {advancedModeUseful && <ExperiencePreference userData={userData} />}
           {mcpPolicyUseful && (
             <div className="border-t border-base-300 pt-5">
               <McpToolPolicyPreference />

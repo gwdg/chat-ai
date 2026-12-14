@@ -8,6 +8,7 @@ import ModelSelectorWrapper from "./ModelSelectorWrapper";
 import WarningExternalModel from "./WarningExternalModel";
 import { isFeatureEnabled } from "../../config/deployment";
 import { usePanelLayout } from "../../hooks/usePanelLayout";
+import { useExperience } from "../../hooks/useExperience";
 import {
   RIGHT_PANEL_STATE_EVENT,
   toggleRightSidePanel,
@@ -24,6 +25,10 @@ function Header({
 }) {
   const { t } = useTranslation();
   const { isCompact } = usePanelLayout();
+  const experience = useExperience(userData);
+  const canChooseModel = experience.level !== "beginner";
+  const modelName =
+    localState?.settings?.model?.name || localState?.settings?.model?.id || "";
   const [rightPanelOpen, setRightPanelOpen] = useState(false);
 
   useEffect(() => {
@@ -51,12 +56,21 @@ function Header({
             style={{ maxWidth: "calc(100vw - 50px)" }}
             tabIndex={0}
           >
-            <ModelSelectorWrapper
-              localState={localState}
-              setLocalState={setLocalState}
-              modelsData={modelsData}
-              inHeader={true}
-            />
+            {canChooseModel ? (
+              <ModelSelectorWrapper
+                localState={localState}
+                setLocalState={setLocalState}
+                modelsData={modelsData}
+                inHeader={true}
+              />
+            ) : (
+              <span
+                className="block truncate text-xs font-medium text-base-content/70"
+                title={t("user_settings.experience.model_locked")}
+              >
+                {modelName}
+              </span>
+            )}
           </div>
 
           {/* Right Section */}
