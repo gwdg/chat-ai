@@ -11,6 +11,7 @@ import {
 } from "../../db/workspaceDb";
 import { useModal } from "../../modals/ModalContext";
 import { useToast } from "../../hooks/useToast";
+import { useExperience } from "../../hooks/useExperience";
 
 type AgentKind = "browser" | "opencode" | "remote";
 type ConnectionKind = Exclude<AgentKind, "browser">;
@@ -79,6 +80,8 @@ export default function WorkspaceAgentPanel({
   const { t } = useTranslation();
   const { openModal } = useModal();
   const { notifyError } = useToast();
+  const { canManage } = useExperience();
+  const canAddAgents = canManage("agents");
   const agents = useAgents();
   const links = useWorkspaceAgents(workspaceId);
   const [pickerKind, setPickerKind] = useState<ConnectionKind | null>(null);
@@ -156,7 +159,7 @@ export default function WorkspaceAgentPanel({
   };
 
   const addNewAgent = () => {
-    if (!pickerKind) return;
+    if (!pickerKind || !canAddAgents) return;
     openModal("agentAdd", {
       initialMode: pickerKind === "remote" ? "service" : "external",
       onCreate: (agent) => {
@@ -260,15 +263,17 @@ export default function WorkspaceAgentPanel({
                 );
               })
             )}
-            <button
-              type="button"
-              data-guide="workspace-agent-add"
-              onClick={addNewAgent}
-              className="flex w-full items-center gap-2 rounded-lg border border-dashed border-base-300 px-2 py-1.5 text-left text-xs font-medium text-base-content/70 transition hover:border-accent/40 hover:bg-base-200/60"
-            >
-              <Plus size={15} className="shrink-0" />
-              <span className="truncate">{t("workspace.agent.add_new")}</span>
-            </button>
+            {canAddAgents && (
+              <button
+                type="button"
+                data-guide="workspace-agent-add"
+                onClick={addNewAgent}
+                className="flex w-full items-center gap-2 rounded-lg border border-dashed border-base-300 px-2 py-1.5 text-left text-xs font-medium text-base-content/70 transition hover:border-accent/40 hover:bg-base-200/60"
+              >
+                <Plus size={15} className="shrink-0" />
+                <span className="truncate">{t("workspace.agent.add_new")}</span>
+              </button>
+            )}
           </div>
         </div>
       )}

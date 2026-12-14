@@ -23,6 +23,7 @@ import {
   listWorkspacesByIds,
 } from "../db/workspaceDb";
 import { getFolder } from "../db";
+import { useExperience } from "./useExperience";
 
 export function useSendMessage() {
   const dispatch = useDispatch();
@@ -37,6 +38,8 @@ export function useSendMessage() {
   const suggestUserPrompts = useSelector(selectSuggestUserPrompts);
   const setTitleOnce = useSelector(selectSetTitleOnce);
   const mcpToolPolicy = useSelector(selectMcpToolPolicy);
+  const experience = useExperience();
+  const agenticAllowed = experience.level === "advanced";
   const metaSendMessage = useContext(MetaChatSendContext);
   const arcanaSendMessage = useContext(ArcanaChatSendContext);
 
@@ -99,6 +102,7 @@ export function useSendMessage() {
         formSubmission,
         setTitleOnce,
         speechMode,
+        agenticAllowed,
       });
     } finally {
       window.dispatchEvent(new Event("chatai:message-complete"));

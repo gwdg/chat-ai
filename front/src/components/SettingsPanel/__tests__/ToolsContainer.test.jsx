@@ -4,6 +4,7 @@ import ToolsContainer from "../ToolsContainer";
 
 const agentMocks = vi.hoisted(() => ({ agent: false, gateway: true }));
 const mcpMocks = vi.hoisted(() => ({ servers: [], policy: "ask" }));
+const experienceMocks = vi.hoisted(() => ({ level: "advanced" }));
 
 vi.mock("react-redux", () => ({
   useDispatch: () => vi.fn(),
@@ -12,6 +13,10 @@ vi.mock("react-redux", () => ({
       user_settings: {
         mcp_servers: mcpMocks.servers,
         mcp_tool_policy: mcpMocks.policy,
+        experience: {
+          level: experienceMocks.level,
+          manage: { arcanas: true, mcp_servers: true, agents: true },
+        },
       },
       interface_settings: { agree_web_search: true },
     }),
@@ -30,6 +35,7 @@ beforeEach(() => {
   agentMocks.gateway = true;
   mcpMocks.servers = [];
   mcpMocks.policy = "ask";
+  experienceMocks.level = "advanced";
 });
 
 const stateWith = (tools) => ({
@@ -468,6 +474,24 @@ describe("ToolsContainer Agentic mode", () => {
     expect(
       document.querySelectorAll('[data-guide="tools-grid"] > li').length,
     ).toBe(rowsBefore);
+  });
+
+  it("offers Agentic mode only from the Advanced level", () => {
+    agentMocks.agent = true;
+    experienceMocks.level = "intermediate";
+    render(
+      <ToolsContainer
+        localState={stateWith({ image_generation: true })}
+        setLocalState={vi.fn()}
+      />,
+    );
+
+    expect(
+      screen.queryByRole("switch", { name: /agentic mode/i }),
+    ).not.toBeInTheDocument();
+    expect(
+      document.querySelector('[data-guide="tools-grid"]'),
+    ).toBeInTheDocument();
   });
 
   it("turns Agentic mode off and keeps the same tools on the plain chat path", () => {

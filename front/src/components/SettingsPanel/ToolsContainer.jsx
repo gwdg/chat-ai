@@ -35,6 +35,7 @@ import { isArcanasEnabled } from "../../utils/modules";
 import { isBrandExternalAllowed } from "../../config/brandPolicy";
 import { isDataClassificationConfidential } from "../../config/dataClassification";
 import { isFeatureEnabled } from "../../config/deployment";
+import { useExperience } from "../../hooks/useExperience";
 
 // Tools the agent has no counterpart for
 const AGENT_UNAVAILABLE = new Set(
@@ -77,6 +78,8 @@ export default function ToolsContainer({ localState, setLocalState }) {
   // In agent mode every tool is switched on its own and a missing key counts as on
   // (as in agent/tools.ts); the master switch and the server-side tools do not apply.
   const agentMode = isAgentEnabled();
+  const experience = useExperience();
+  const agenticAvailable = experience.level === "advanced";
   // Agentic mode picks the pi agent (on) or the plain chat path (off, the default). Both use
   // the same `tools` switches below, so the list does not change with the mode.
   const agenticMode = settings.agentic_mode === true;
@@ -372,7 +375,7 @@ export default function ToolsContainer({ localState, setLocalState }) {
           />
         </div>
 
-        {agentMode ? (
+        {agentMode && agenticAvailable ? (
           <div className="flex items-center gap-3 select-none">
             <button
               type="button"
@@ -403,7 +406,7 @@ export default function ToolsContainer({ localState, setLocalState }) {
               </span>
             )}
           </div>
-        ) : (
+        ) : !agentMode ? (
         <div className="flex items-center gap-3 select-none">
           <button
             type="button"
@@ -442,7 +445,7 @@ export default function ToolsContainer({ localState, setLocalState }) {
             </span>
           )}
         </div>
-        )}
+        ) : null}
         {agentMode && agentWithoutTools && (
           <span className="text-sm font-medium text-gray-600 dark:text-gray-300 select-none">
             {t("settings.tools_agent_external")}

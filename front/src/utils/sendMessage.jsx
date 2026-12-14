@@ -50,8 +50,13 @@ import { isExternalModel } from "./modelExternality";
  * conversation (`settings.agentic_mode === true`), and a model without tool support cannot run
  * it, so both fall back to the plain chat path. The same `settings.tools` switches drive either.
  */
-export const shouldUseBrowserAgent = (model, settings) =>
+export const shouldUseBrowserAgent = (
+  model,
+  settings,
+  agenticAllowed = true,
+) =>
   isAgentEnabled() &&
+  agenticAllowed &&
   settings?.agentic_mode === true &&
   modelSupportsTools(model);
 
@@ -397,6 +402,9 @@ const sendMessage = async ({
   formSubmission = null,
   setTitleOnce = true,
   speechMode = false,
+  // The experience level gates Agentic mode: only Advanced offers it, and a
+  // downgraded chat must not keep running the browser agent invisibly.
+  agenticAllowed = true,
 }) => {
   const conversationId = localState.id
   beginMcpConfirmationSession(conversationId);
@@ -419,12 +427,14 @@ const sendMessage = async ({
     // stored settings object still has the switch on.
     const confidential = isDataClassificationConfidential(localState);
     const agenticModeOff =
-      isAgentEnabled() && localState.settings?.agentic_mode !== true;
+      isAgentEnabled() &&
+      (!agenticAllowed || localState.settings?.agentic_mode !== true);
     // A model without tool support never gets a tool. It uses the plain chat workflow instead of
     // the Browser agent, which needs tools to act on files.
     const useBrowserAgent = shouldUseBrowserAgent(
       localState.settings.model,
       localState.settings,
+      agenticAllowed,
     );
     const modelSupports = modelSupportsTools(localState.settings.model);
     const plainPath = !useBrowserAgent && !speechMode;

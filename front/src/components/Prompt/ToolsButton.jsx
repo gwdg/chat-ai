@@ -7,13 +7,18 @@ import ToolsContainer from "../SettingsPanel/ToolsContainer";
 import { isAgentEnabled } from "../../apis/agentEndpoints";
 import { isToolsEnabled } from "../../utils/modules";
 import { isBrandLocked } from "../../config/brandPolicy";
+import { useExperience } from "../../hooks/useExperience";
 
 export default function ToolsButton({ localState, setLocalState }) {
     const { t } = useTranslation();
+    const { level } = useExperience();
     const toolsModule = isToolsEnabled();
     // A brand may fix the tools: the panel would only show switches that do
     // nothing, so the institution decides and the entry point is not rendered.
     if (isBrandLocked("tools")) return null;
+    // A Beginner has no tool configuration in the center; the model still
+    // answers with the deployment's defaults.
+    if (level === "beginner") return null;
     // The agent always has tools to choose from
     if (!toolsModule && !isAgentEnabled()) return null;
 

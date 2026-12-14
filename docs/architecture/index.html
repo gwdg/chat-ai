@@ -6032,6 +6032,210 @@ x-saia-bridge-depth: 2
         away only keeps the rule that makes a rebrand safe: nothing a brand says can add capability.
       </div>
     </section>
+    <section class="feature-page" id="experience-levels"
+             data-title="Experience levels and edit switches"
+             data-category="Platform"
+             data-summary="Visible breadth and edit depth, capped by brand and role"
+             data-added="2026-12">
+      <div class="eyebrow">
+        <span>Platform</span>
+        <span class="chip">config/experience.js · hooks/useExperience.ts · user_settings.experience</span>
+      </div>
+      <h1>Experience levels and edit switches</h1>
+      <p class="lead">
+        One account setting decides how much of the product is <em>visible</em>, and three separate
+        switches decide how much of the visible integration surface may be <em>edited</em>. The level is a
+        preset, not an authorization check: it never grants anything, the brand, deployment and course
+        role can only cap it downward, and the service ACLs stay the authority on what may actually
+        happen. New accounts start at <strong>Beginner</strong>.
+      </p>
+
+      <div class="grid2">
+        <div class="card">
+          <h3>Breadth · the level</h3>
+          <p>
+            <code>Beginner</code> shows chats, topics and workspaces and hides the integration sections;
+            <code>Intermediate</code> adds Arcanas, MCP servers and Agents for browsing and use;
+            <code>Advanced</code> additionally offers their editing and the Agentic-mode workflow.
+          </p>
+        </div>
+        <div class="card">
+          <h3>Depth · the edit switches</h3>
+          <p>
+            <code>experience.manage.{arcanas,mcp_servers,agents}</code> is independent per area. A switch
+            only matters inside an already visible area, and switching it off makes that area read-only
+            without deleting anything.
+          </p>
+        </div>
+      </div>
+
+      <h2>How it works</h2>
+      <ol class="steps">
+        <li>
+          <b>One resolver, no side effects.</b> <code>config/experience.js#resolveExperience</code> turns
+          the stored preference plus the active brand and the user into
+          <code>{requestedLevel, level, ceiling, role, policy, manage}</code>. Components render from that
+          answer; nothing writes a derived value back except the compatibility alias
+          <code>advanced_mode = level !== "beginner"</code>.
+        </li>
+        <li>
+          <b>The user can always choose lower.</b> The effective level is
+          <code>min(requested, brandMaxLevel, roleCap)</code>. A GAIA student is capped at Intermediate,
+          a trainer at Advanced, and a gateway's explicit <code>course_role</code> outranks the brand
+          mapping. <code>restrictions.experience.lock</code> pins the level to the ceiling.
+        </li>
+        <li>
+          <b>A brand may only narrow.</b> <code>restrictions.experience.maxLevel</code> lowers the
+          ceiling and <code>manage.&lt;area&gt;: false</code> forbids an edit switch. There is no value
+          that raises either, which is the same direction rule as the rest of
+          <code>brandPolicy.js</code>.
+        </li>
+        <li>
+          <b>The reducer seeds, the resolver enforces.</b> <code>setExperienceLevel</code> turns every
+          edit switch on for Advanced and off otherwise, so the preset has a predictable starting point.
+          <code>resolveExperience</code> still forces them off at Beginner and for a student, so a stale
+          profile cannot leave an editable surface behind a hidden one.
+        </li>
+        <li>
+          <b>Visibility reaches the centre of the app.</b> Below Advanced the prompt and header show the
+          model's name instead of the selector, and the tools entry point is gone at Beginner. Agentic
+          mode is offered only at Advanced, and the send path refuses it below that level
+          (<code>shouldUseBrowserAgent(model, settings, agenticAllowed)</code>), so a downgraded chat
+          cannot keep running the browser agent invisibly.
+        </li>
+        <li>
+          <b>Edit switches gate every management entry point.</b> The sidebar's add/edit/remove controls
+          for Arcanas, MCP servers and Agents, the Arcana page's editor, and the workspace panel's
+          "Add new agent" all consult <code>canManage(area)</code>. Using an existing collection, server
+          or agent stays available, because using is not configuring.
+        </li>
+        <li>
+          <b>The level is shown, not guessed.</b> The desktop profile card carries the effective level as
+          a small badge. The compact top bar has no profile card, so a phone sees it in the left sheet.
+        </li>
+        <li>
+          <b>Settings keep one tab id.</b> The section is visible as <em>Experience</em>
+          (<em>Erfahrungsstufe</em>), but its deep-link id stays <code>advanced</code>. Links, tours and
+          the Meta chat keep working, and no persisted tool state has to be renamed.
+        </li>
+        <li>
+          <b>Migration 13 keeps the old meaning once.</b> <code>advanced_mode: true</code> becomes
+          Advanced with every edit area on; <code>false</code> becomes Beginner. The old boolean stays in
+          the state as a derived compatibility field for one release, and new code reads the level.
+        </li>
+        <li>
+          <b>The Meta chat can read and propose both axes.</b> <code>get_user_settings</code> reports the
+          effective level and the three switches; <code>experience_level</code> and
+          <code>experience_manage</code> are confirmable <code>SET_SETTING</code> proposals. A GAIA
+          student and an invisible area are refused there, so a proposal cannot promise a change the
+          resolver would ignore.
+        </li>
+      </ol>
+
+      <h2>Components</h2>
+      <table class="table">
+        <thead>
+          <tr><th>Component</th><th>Responsibility</th><th>Where</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Resolver</td>
+            <td>Level, ceiling, role, brand policy and the effective per-area switches; pure and tested
+                in isolation.</td>
+            <td><span class="mono">front/src/config/experience.js</span></td>
+          </tr>
+          <tr>
+            <td>Hook</td>
+            <td>Reads <code>user_settings</code> and the active brand, accepts <code>userData</code> so a
+                gateway role cap reaches the same answer everywhere.</td>
+            <td><span class="mono">front/src/hooks/useExperience.ts</span></td>
+          </tr>
+          <tr>
+            <td>Store</td>
+            <td>Defaults, import validation, <code>setExperienceLevel</code>,
+                <code>setExperienceManage</code>, the derived <code>advanced_mode</code>, migration
+                13.</td>
+            <td><span class="mono">front/src/Redux/reducers/userSettingsReducer.jsx · Redux/store/migrations.jsx</span></td>
+          </tr>
+          <tr>
+            <td>Settings UI</td>
+            <td>Three level cards, the ceiling note and one switch per visible area.</td>
+            <td><span class="mono">front/src/modals/UserSettings/ChatPreferences.jsx#ExperiencePreference</span></td>
+          </tr>
+          <tr>
+            <td>Level badge</td>
+            <td>The effective level on the desktop profile card.</td>
+            <td><span class="mono">front/src/components/Sidebar/SidebarUserCard.jsx</span></td>
+          </tr>
+          <tr>
+            <td>Centre gating</td>
+            <td>Static model name and hidden tools at Beginner; Agentic mode and its send-path guard at
+                Advanced.</td>
+            <td><span class="mono">Header/Header.tsx · Prompt/Prompt.jsx · Prompt/ToolsButton.jsx · SettingsPanel/ToolsContainer.jsx · utils/sendMessage.jsx</span></td>
+          </tr>
+          <tr>
+            <td>Manage gating</td>
+            <td>Add/edit/remove controls and the read-only Arcana editor.</td>
+            <td><span class="mono">Sidebar/{ArcanaList,McpServerList,AgentList}.tsx · Pages/ArcanaPage.tsx · Workspace/WorkspaceAgentPanel.tsx</span></td>
+          </tr>
+        </tbody>
+      </table>
+
+      <h2>Invariants worth keeping</h2>
+      <ul class="checks">
+        <li><b>A level never grants.</b> It hides and presets; the request fields, the brand policy and
+            the service ACLs still decide what may happen.</li>
+        <li><b>Only the resolver answers.</b> A component that re-derives the level from
+            <code>advanced_mode</code> or from the stored level alone disagrees with the sidebar.</li>
+        <li><b>Brand and role only cap downward.</b> Add a ceiling, never a floor, and keep
+            <code>min()</code> the only combination.</li>
+        <li><b>A hidden area has no editable surface.</b> Whenever a management control is added, gate it
+            with <code>canManage(area)</code>; a hidden section with a reachable write path is a
+            permission bug in the UI.</li>
+        <li><b>The stored value survives a cap.</b> A student who was Advanced keeps that preference, so
+            lifting the cap restores it instead of silently writing Intermediate.</li>
+        <li><b>The tab id stays <code>advanced</code>.</b> Only its visible label changed; persisted
+            progress, deep links and guides depend on the id.</li>
+        <li><b>A new setting is readable and proposable.</b> Extend <code>get_user_settings</code> and
+            the <code>SET_SETTING</code> validation with any new experience field.</li>
+        <li><b>The alias is one-way.</b> Code derives <code>advanced_mode</code> from the level; it must
+            not be written independently, or the two disagree after the next migration.</li>
+      </ul>
+
+      <h3>Limits</h3>
+      <ul class="checks limits">
+        <li>It is not a security boundary. A crafted request, an imported conversation or a direct API
+            call can still carry settings the level would not show; only the backend can refuse those.</li>
+        <li>A brand cap is presentation plus the same UI gates: a deployment that must enforce a class of
+            users has to do it at the gateway, as the course role already does.</li>
+        <li>The edit switches cover the app's own management surfaces. A service that grants write access
+            (an Arcana reader promoted by its owner, for example) is still described by that service, and
+            the experience switch only narrows it further.</li>
+        <li>The Meta chat cannot change a brand-locked or student-capped level, and its validation reasons
+            from the brand, not from a gateway <code>course_role</code> it never receives.</li>
+      </ul>
+
+      <h2>Where to look</h2>
+      <ul class="paths">
+        <li><span class="mono">front/src/config/experience.js</span> - the whole policy in one pure
+            function</li>
+        <li><span class="mono">front/src/config/__tests__/experience.test.js</span> - ceilings, role caps,
+            locked levels and the narrowing brand switches</li>
+        <li><span class="mono">front/src/Redux/store/__tests__/migrations.test.js</span> - migration 13</li>
+        <li><span class="mono">front/src/modals/UserSettings/ChatPreferences.jsx</span> - the three cards
+            and the switch list</li>
+        <li><span class="mono">front/src/utils/sendMessage.jsx#shouldUseBrowserAgent</span> - the only
+            place the Agentic-mode gating changes a request</li>
+      </ul>
+
+      <div class="callout info">
+        <strong>Why two axes.</strong> "Show me more" and "let me change this" are different requests,
+        and tying them made the old single switch wrong in both directions: someone who wanted to browse
+        MCP servers had to accept agent editing, and someone who wanted a cleaner sidebar lost the
+        ability to manage their own collection. A level proposes a coherent starting point; the switches
+        let the user settle where they are comfortable. Neither can widen what the institution allows.
+      </div>
+    </section>
     <section class="feature-page" id="gaia"
              data-title="GAIA branded courses"
              data-category="Platform"
