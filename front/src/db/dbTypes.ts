@@ -480,3 +480,24 @@ export type ConversationInstructionsRow = {
   /** Explicitly unloaded by the user; the snapshot is kept for later reload. */
   disabled?: boolean
 }
+
+/**
+ * An "AI team" member of a workspace: a participant that answers in an attached
+ * chat according to an AGENTS.md file or an inline prompt.
+ *
+ * `sourcePath` is the workspace path the prompt is read from on every round, so
+ * editing the file changes the behaviour without re-importing it. An inline
+ * participant keeps its text in `prompt` and has no `sourcePath`.
+ */
+export type TeamParticipantRow = {
+  id: string
+  workspaceId: string
+  /** Stable reference used by the chair and by message metadata. */
+  slug: string
+  name: string
+  prompt: string
+  sourcePath?: string | null
+  enabled: boolean
+  createdAt: number
+  lastModified: number
+}
