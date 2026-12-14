@@ -1,6 +1,16 @@
-import { brandRestrictions } from "./brandPolicy.js";
+import {
+  brandRestrictions,
+  isBrandExternalAllowed,
+  isBrandUiVisible,
+} from "./brandPolicy.js";
 import { currentBrand } from "./brands.js";
 import { courseRoleFromUser } from "./courseRoles.js";
+import { isFeatureEnabled } from "./deployment.js";
+import {
+  isAgentsEnabled,
+  isArcanasEnabled,
+  isToolPanelAvailable,
+} from "../utils/modules.js";
 
 /**
  * The three experience presets. A level is a view preference: it decides how
@@ -36,6 +46,33 @@ export const EXPERIENCE_UI_PIECES = [
   "files",
   "pinned",
 ];
+
+/**
+ * Whether a piece in the Advanced interface list can appear at all. A piece the
+ * deployment or the brand does not offer is not a choice, so it is not listed in
+ * the Experience tab and not returned by the settings search either.
+ */
+export const isExperienceUiPieceAvailable = (piece) => {
+  switch (piece) {
+    case "workspaces":
+    case "files":
+      return isFeatureEnabled("workspaces");
+    case "arcanas":
+      return isArcanasEnabled();
+    case "mcp_servers":
+      return isFeatureEnabled("mcp_servers") && isBrandExternalAllowed("mcp");
+    case "agents":
+      return isAgentsEnabled();
+    case "tools":
+      return isToolPanelAvailable();
+    case "model_selector":
+      return isBrandUiVisible("model_selector");
+    case "pinned":
+      return true;
+    default:
+      return false;
+  }
+};
 
 export const normalizeExperienceLevel = (value, fallback = DEFAULT_EXPERIENCE_LEVEL) =>
   EXPERIENCE_LEVELS.includes(value) ? value : fallback;

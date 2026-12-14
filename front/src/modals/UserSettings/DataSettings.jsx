@@ -78,7 +78,7 @@ export default function DataSettings({ userData, initialSection = null }) {
   const renderSection = () => {
     if (activeSection === "backup") {
       return (
-        <div data-guide="data-section-backup">
+        <div data-guide="data-section-backup" data-settings-anchor="data-backup">
           <BackupSettings />
         </div>
       );
@@ -86,14 +86,18 @@ export default function DataSettings({ userData, initialSection = null }) {
 
     if (activeSection === "sync" && isSyncEnabled()) {
       return (
-        <div data-guide="data-section-sync">
+        <div data-guide="data-section-sync" data-settings-anchor="data-sync">
           <SyncSettings />
         </div>
       );
     }
 
     return (
-      <div className="flex flex-col gap-5" data-guide="data-section-manage">
+      <div
+        className="flex flex-col gap-5"
+        data-guide="data-section-manage"
+        data-settings-anchor="data-manage"
+      >
         <p className="text-xs leading-relaxed text-base-content/70">
           {t("user_settings.data.description")}
         </p>

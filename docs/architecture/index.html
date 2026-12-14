@@ -6118,6 +6118,21 @@ x-saia-bridge-depth: 2
           a tour that cannot find its target.
         </li>
         <li>
+          <b>The settings dialog can be searched.</b> The field above the tab rail matches an option's
+          label and description across every tab the deployment offers, including the ones the level
+          hides (<code>settingsSearchIndex.js</code>). Choosing a result opens its area, reveals the
+          level-hidden block for that visit and scrolls the option into view; the two Experience switch
+          groups are the exception, because their reducers refuse a change below Advanced, so those
+          results open the level cards instead. The level stays a visibility preset: searching does not
+          grant an edit the level withholds.
+        </li>
+        <li>
+          <b>A help link inside the dialog does not dismiss it.</b> &ldquo;Compare levels&rdquo; and the
+          other help links open their reference card as an overlay on the settings
+          (<code>HELP_MODALS</code> in <code>ModalContext.jsx</code>), so the reader returns to the same
+          tab and the same place in it.
+        </li>
+        <li>
           <b>Visibility reaches the centre of the app, the sidebar and the settings.</b> At Beginner the
           prompt and header show the model's name instead of the selector, the tools entry point, the
           workspace button and the chat file rail are gone, the Workspaces section is not rendered, and
@@ -6167,7 +6182,10 @@ x-saia-bridge-depth: 2
           <code>experience_ui</code> are confirmable <code>SET_SETTING</code> proposals, while an
           <code>agentic_mode</code> conversation setting is dropped below Advanced. A GAIA student
           and an Advanced-only edit are refused there, so a proposal cannot promise a change the
-          resolver would ignore.
+          resolver would ignore. The same rule covers the rest of the dialog: the default model, the
+          memory groups and the account-wide interface preferences (theme, sorting, grouping, the
+          confirmation warnings) are proposals too, while consent records and window state stay the
+          user's own.
         </li>
       </ol>
 

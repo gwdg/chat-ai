@@ -24,7 +24,7 @@ import {
 import { useModal } from "../ModalContext";
 import { useExperience } from "../../hooks/useExperience";
 
-export default function UserMemoryContainer({ localState }) {
+export default function UserMemoryContainer({ localState, reveal = false }) {
   const { t } = useTranslation();
   const dispatch = useDispatch();
   const memories = useSelector(selectAllMemories);
@@ -44,8 +44,10 @@ export default function UserMemoryContainer({ localState }) {
     ...groups,
   ];
   // Beginner always uses the standard group; the chooser and the custom groups
-  // stay out of the profile. The standard row still opens its memories.
-  const visibleGroups = beginner
+  // stay out of the profile. The standard row still opens its memories. The
+  // settings search can reveal them for one visit.
+  const showGroupControls = !beginner || reveal;
+  const visibleGroups = showGroupControls
     ? allGroups.filter((group) => group.id === "default")
     : allGroups;
 
@@ -189,7 +191,11 @@ export default function UserMemoryContainer({ localState }) {
         ))}
       </div>
 
-      {!beginner && (
+      <div
+        className="flex flex-col gap-3"
+        data-settings-anchor="memory-groups"
+        hidden={!showGroupControls}
+      >
       <label className="flex items-center gap-2">
         <span className="shrink-0 text-xs font-medium text-base-content">
           {t("user_settings.memory.groups.default_label")}
@@ -208,9 +214,8 @@ export default function UserMemoryContainer({ localState }) {
           ))}
         </select>
       </label>
-      )}
 
-      {!beginner && (showAdd ? (
+      {showAdd ? (
         <div className="flex gap-2">
           <input
             value={newGroupName}
@@ -260,7 +265,8 @@ export default function UserMemoryContainer({ localState }) {
           <Plus className="h-3.5 w-3.5" aria-hidden="true" />
           {t("user_settings.memory.groups.add")}
         </button>
-      ))}
+      )}
+      </div>
     </section>
   );
 }

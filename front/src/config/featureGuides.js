@@ -1723,6 +1723,35 @@ export const featureGuides = {
       },
     ],
   },
+  settings_search: {
+    titleKey: "feature_guide.settings_search.title",
+    prompt:
+      "Find a setting by its name or description with the search field in the settings navigation. The search covers every option the deployment offers, including ones the current experience level hides, and opens the area that holds the match.",
+    keywords: [
+      "search settings",
+      "find a setting",
+      "settings search",
+      "einstellungen suchen",
+      "einstellung finden",
+    ],
+    steps: [
+      {
+        target: [
+          '[data-guide="user-settings"]',
+          ".user-profile-button",
+          ".user-profile-block",
+        ],
+        textKey: "feature_guide.settings_search.step1",
+        completeOnTargetClick: true,
+      },
+      {
+        target: '[data-guide="settings-search"] input',
+        textKey: "feature_guide.settings_search.step2",
+        completeOnTargetClick: true,
+        prepare: () => selectSettingsTab("chat"),
+      },
+    ],
+  },
   institution: {
     titleKey: "feature_guide.institution.title",
     prompt:
@@ -2832,6 +2861,7 @@ export const FEATURE_CATEGORIES = {
   settings: [
     "settings_overview",
     "chat_settings_presets",
+    "settings_search",
     "institution",
     "e2ee",
     "sync_setup",

@@ -143,7 +143,10 @@ export default function ProfileSettings({
   const renderSection = () => {
     if (currentSection === "institution") {
       return (
-        <div data-guide="profile-section-institution">
+        <div
+          data-guide="profile-section-institution"
+          data-settings-anchor="profile-institution"
+        >
           <InstituteSection modelsData={modelsData} />
         </div>
       );
@@ -153,6 +156,7 @@ export default function ProfileSettings({
       return (
         <div
           data-guide="profile-section-feedback"
+          data-settings-anchor="profile-feedback"
           className="flex flex-col gap-4"
         >
           <FeedbackPreference />
