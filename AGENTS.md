@@ -1769,8 +1769,13 @@ and a bounded path index — never file contents — to the proposal model
 (`VITE_PROPOSAL_GENERATION_MODEL`, falling back to the chat's model) and expects complete AGENTS.md
 drafts; `parseTeamSuggestions` drops incomplete candidates. Accepting writes
 `agents/<slug>/AGENTS.md` and records the row. The one-click starter team (`team/starterTeam.ts`) is
-the same mechanism with five fixed scientific roles: Note-taker, Analyst, Reviewer, Librarian,
-Synthesizer. Team files travel with the workspace tree in the sync/backup record, and the rows travel
+the same mechanism with eight fixed roles: Note-taker, Analyst, Reviewer, Librarian, Synthesizer
+(the scientific core) and Designer, Visualizer, Writer (the craft roles). The craft roles produce
+artifacts **in the chat**, not in the workspace: the Designer returns one self-contained `html`
+document or a `mermaid` diagram, the Visualizer a `chart`, `graphviz` or `vega` block built from the
+workspace's data, the Writer a Markdown section. The app renders those fences, so the team stays
+read-only while still producing deliverables. Team files travel with the workspace tree in the
+sync/backup record, and the rows travel
 with the workspace bundle (`syncAdapters.WorkspaceBundleForSync.participants`), so a restored
 workspace keeps both.
 

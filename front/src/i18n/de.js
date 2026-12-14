@@ -542,7 +542,7 @@ export default {
       step1:
         "Öffnen Sie im rechten Bereich des Arbeitsbereichs den Tab Team. Der Bereich gehört zum Arbeitsbereich, daher sieht ihn jeder angehängte Chat.",
       step2:
-        "Fügen Sie das Startteam hinzu (Note-taker, Analyst, Reviewer, Librarian, Synthesizer) oder ein eigenes Mitglied. Ein Mitglied ist eine AGENTS.md-Datei im Arbeitsbereich oder ein reiner Prompt.",
+        "Fügen Sie das Startteam hinzu (Note-taker, Analyst, Reviewer, Librarian, Synthesizer, Designer, Visualizer, Writer) oder ein eigenes Mitglied. Ein Mitglied ist eine AGENTS.md-Datei im Arbeitsbereich oder ein reiner Prompt.",
       step3:
         "Nach jeder Ihrer Nachrichten antwortet das Team der Reihe nach; „Vorschlagen“ schlägt Mitglieder aus diesem Chat und dem Dateibaum vor. „Stopp“ beendet eine Runde, bevor das nächste Mitglied spricht.",
     },

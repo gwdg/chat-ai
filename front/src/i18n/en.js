@@ -530,7 +530,7 @@ export default {
       step1:
         "Open the Team tab of the workspace's right-hand panel. The panel belongs to the workspace, so every chat attached to it sees the same team.",
       step2:
-        "Add the starter team (Note-taker, Analyst, Reviewer, Librarian, Synthesizer) or a member of your own. A member is an AGENTS.md file in the workspace or a plain prompt.",
+        "Add the starter team (Note-taker, Analyst, Reviewer, Librarian, Synthesizer, Designer, Visualizer, Writer) or a member of your own. A member is an AGENTS.md file in the workspace or a plain prompt.",
       step3:
         "After each of your messages the team answers in turn; Suggest proposes members from this chat and the file tree. Stop ends a round before the next member speaks.",
     },

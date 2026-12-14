@@ -5114,7 +5114,12 @@ saia-fs  ->  &lt;root&gt;/tester/notes/a.txt</pre>
           <b>Suggestions and the starter team write files.</b> The suggestion call sees the chat digest
           and a bounded path index — never file contents — and must return complete AGENTS.md drafts.
           Accepting one writes <code>agents/&lt;slug&gt;/AGENTS.md</code> and records the row. The
-          starter team is the same mechanism with five fixed scientific roles.
+          starter team is the same mechanism with eight fixed roles: the scientific core
+          (Note-taker, Analyst, Reviewer, Librarian, Synthesizer) plus Designer, Visualizer and
+          Writer, who return artifacts **in the chat** — a self-contained ```html document or a
+          ```mermaid diagram, a ```chart/```graphviz/```vega chart built from a workspace file, or a
+          Markdown section. The app renders those fences, so the team still never writes the
+          workspace.
         </li>
         <li>
           <b>The team travels with the workspace.</b> The sync/backup record carries the member rows
