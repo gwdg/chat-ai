@@ -39,7 +39,6 @@ export function useSendMessage() {
   const setTitleOnce = useSelector(selectSetTitleOnce);
   const mcpToolPolicy = useSelector(selectMcpToolPolicy);
   const experience = useExperience();
-  const agenticAllowed = experience.level === "advanced";
   const metaSendMessage = useContext(MetaChatSendContext);
   const arcanaSendMessage = useContext(ArcanaChatSendContext);
 
@@ -102,7 +101,7 @@ export function useSendMessage() {
         formSubmission,
         setTitleOnce,
         speechMode,
-        agenticAllowed,
+        experienceLevel: experience.level,
       });
     } finally {
       window.dispatchEvent(new Event("chatai:message-complete"));

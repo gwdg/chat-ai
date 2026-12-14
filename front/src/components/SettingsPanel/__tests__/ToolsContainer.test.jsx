@@ -455,14 +455,14 @@ describe("ToolsContainer Arcana Tools", () => {
 });
 
 describe("ToolsContainer Agentic mode", () => {
-  it("is off by default and turns the agent on without changing the tool list", () => {
+  it("is on by default at Advanced and can be switched off without changing the tool list", () => {
     agentMocks.agent = true;
     const localState = stateWith({ image_generation: true });
     const setLocalState = vi.fn((updater) => updater(localState));
     render(<ToolsContainer localState={localState} setLocalState={setLocalState} />);
 
     const toggle = screen.getByRole("switch", { name: /agentic mode/i });
-    expect(toggle).toHaveAttribute("aria-checked", "false");
+    expect(toggle).toHaveAttribute("aria-checked", "true");
     const rowsBefore = document.querySelectorAll(
       '[data-guide="tools-grid"] > li',
     ).length;
@@ -470,7 +470,7 @@ describe("ToolsContainer Agentic mode", () => {
     fireEvent.click(toggle);
 
     const next = setLocalState.mock.results[0].value;
-    expect(next.settings.agentic_mode).toBe(true);
+    expect(next.settings.agentic_mode).toBe(false);
     expect(
       document.querySelectorAll('[data-guide="tools-grid"] > li').length,
     ).toBe(rowsBefore);

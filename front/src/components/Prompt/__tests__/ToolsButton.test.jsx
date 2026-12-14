@@ -18,7 +18,11 @@ vi.mock("../../../apis/agentEndpoints", () => ({
   isAgentEnabled: () => agents.enabled,
 }));
 vi.mock("../../../hooks/useExperience", () => ({
-  useExperience: () => ({ level: experience.level, canManage: () => true }),
+  useExperience: () => ({
+    level: experience.level,
+    canManage: () => true,
+    ui: { tools: true },
+  }),
 }));
 vi.mock("../../SettingsPanel/ToolsContainer", () => ({
   default: () => <div data-testid="tools-content" />,

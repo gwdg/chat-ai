@@ -807,6 +807,7 @@
         or reordered within a stream.
       </p>
 
+
       <h2>Components</h2>
       <table class="table">
         <thead>
@@ -6054,17 +6055,20 @@ x-saia-bridge-depth: 2
         <div class="card">
           <h3>Breadth · the level</h3>
           <p>
-            <code>Beginner</code> shows chats, topics and workspaces and hides the integration sections;
-            <code>Intermediate</code> adds Arcanas, MCP servers and Agents for browsing and use;
-            <code>Advanced</code> additionally offers their editing and the Agentic-mode workflow.
+            <code>Beginner</code> shows chats and topics only — no workspaces, rendering settings,
+            encryption tab, Data tab or model choice; <code>Intermediate</code> adds workspaces,
+            rendering, encryption and read-only Arcanas and MCP servers; <code>Advanced</code> adds
+            Agents, the edit switches, the interface visibility choices, the Agentic toggle and
+            temperature/top-p.
           </p>
         </div>
         <div class="card">
           <h3>Depth · the edit switches</h3>
           <p>
-            <code>experience.manage.{arcanas,mcp_servers,agents}</code> is independent per area. A switch
-            only matters inside an already visible area, and switching it off makes that area read-only
-            without deleting anything.
+            <code>experience.manage.{arcanas,mcp_servers,agents}</code> is independent per area and
+            exists only at Advanced. Switching one off makes its area read-only without deleting
+            anything; the separate <code>experience.ui</code> list removes optional surfaces from an
+            Advanced user's own view.
           </p>
         </div>
       </div>
@@ -6093,21 +6097,26 @@ x-saia-bridge-depth: 2
         <li>
           <b>The reducer seeds, the resolver enforces.</b> <code>setExperienceLevel</code> turns every
           edit switch on for Advanced and off otherwise, so the preset has a predictable starting point.
-          <code>resolveExperience</code> still forces them off at Beginner and for a student, so a stale
-          profile cannot leave an editable surface behind a hidden one.
+          <code>resolveExperience</code> still forces them off below Advanced and for a student, so a
+          stale profile cannot leave an editable surface behind a read-only preset. The interface
+          choices follow the same rule: stored values apply only at Advanced.
         </li>
         <li>
-          <b>Visibility reaches the centre of the app.</b> Below Advanced the prompt and header show the
-          model's name instead of the selector, and the tools entry point is gone at Beginner. Agentic
-          mode is offered only at Advanced, and the send path refuses it below that level
-          (<code>shouldUseBrowserAgent(model, settings, agenticAllowed)</code>), so a downgraded chat
-          cannot keep running the browser agent invisibly.
+          <b>Visibility reaches the centre of the app, the sidebar and the settings.</b> At Beginner the
+          prompt and header show the model's name instead of the selector, the tools entry point, the
+          workspace button and the chat file rail are gone, the Workspaces section is not rendered, and
+          the encryption, Data, rendering and sampling controls are hidden. From Intermediate the
+          model, tools, workspaces, files, rendering and encryption return, but the integration areas
+          stay read-only. Only Advanced can edit Arcanas/MCP/Agents, switch Agentic mode or hide an
+          interface piece. The send path resolves the effective Agentic mode from the level
+          (<code>resolveAgenticMode</code>), so a downgraded chat cannot keep running the browser agent
+          invisibly or refuse to run it at Intermediate.
         </li>
         <li>
           <b>Edit switches gate every management entry point.</b> The sidebar's add/edit/remove controls
           for Arcanas, MCP servers and Agents, the Arcana page's editor, and the workspace panel's
-          "Add new agent" all consult <code>canManage(area)</code>. Using an existing collection, server
-          or agent stays available, because using is not configuring.
+          "Add new agent" all consult <code>canManage(area)</code>, which is false below Advanced.
+          Using an existing collection or server stays available, because using is not configuring.
         </li>
         <li>
           <b>The level is shown, not guessed.</b> The desktop profile card carries the effective level as
@@ -6115,8 +6124,9 @@ x-saia-bridge-depth: 2
         </li>
         <li>
           <b>Settings keep one tab id.</b> The section is visible as <em>Experience</em>
-          (<em>Erfahrungsstufe</em>), but its deep-link id stays <code>advanced</code>. Links, tours and
-          the Meta chat keep working, and no persisted tool state has to be renamed.
+          (<em>Erfahrungsstufe</em>), but its deep-link id stays <code>advanced</code>. Rendering moved
+          back to the Chat tab; the Experience tab holds only the level and the edit switches. Links,
+          tours and the Meta chat keep working, and no persisted tool state has to be renamed.
         </li>
         <li>
           <b>Migration 13 keeps the old meaning once.</b> <code>advanced_mode: true</code> becomes
@@ -6124,13 +6134,209 @@ x-saia-bridge-depth: 2
           the state as a derived compatibility field for one release, and new code reads the level.
         </li>
         <li>
-          <b>The Meta chat can read and propose both axes.</b> <code>get_user_settings</code> reports the
-          effective level and the three switches; <code>experience_level</code> and
-          <code>experience_manage</code> are confirmable <code>SET_SETTING</code> proposals. A GAIA
-          student and an invisible area are refused there, so a proposal cannot promise a change the
+          <b>An Advanced user can remove interface pieces.</b> <code>experience.ui</code> holds one
+          switch per optional surface (Workspaces, Arcanas, MCP servers, Agents, tools, model selector,
+          chat files, rendering, encryption). A stored <code>false</code> only removes a piece that the
+          deployment, brand and level already allow; it cannot bring anything back, and it applies only
+          at Advanced. The switches for a piece the deployment or brand does not offer are not drawn.
+        </li>
+        <li>
+          <b>The Meta chat can read and propose every axis.</b> <code>get_user_settings</code> reports
+          the effective level, the three switches and the hidden interface pieces;
+          <code>experience_level</code>, <code>experience_manage</code> and
+          <code>experience_ui</code> are confirmable <code>SET_SETTING</code> proposals, while an
+          <code>agentic_mode</code> conversation setting is dropped below Advanced. A GAIA student
+          and an Advanced-only edit are refused there, so a proposal cannot promise a change the
           resolver would ignore.
         </li>
       </ol>
+
+      <h2>Feature availability by level</h2>
+      <p class="section-note">
+        The full module and feature matrix, read at each experience level. A dash means the surface is
+        not shown; &ldquo;read&rdquo; means it is visible and usable but not configurable. Every row is
+        still subject to its own deployment module, brand restriction and runtime service; the level
+        only narrows, and the Advanced interface switches can remove an allowed piece again. Settings
+        tabs shown at Beginner are Profile, Usage, Chat, Experience and Memories (and Privacy where it
+        exists); Intermediate adds Encryption and Data.
+      </p>
+      <table class="table">
+        <thead>
+          <tr>
+            <th>Module, feature or surface</th>
+            <th>Beginner</th>
+            <th>Intermediate</th>
+            <th>Advanced</th>
+            <th>Own gate</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td colspan="5"><strong>Modules</strong></td></tr>
+          <tr>
+            <td><span class="mono">tools</span> — tools button and GWDG Tools panel</td>
+            <td>—</td>
+            <td>On</td>
+            <td>On, can be hidden</td>
+            <td><code>tools</code> or <code>agent</code>; brand <code>locks.tools</code></td>
+          </tr>
+          <tr>
+            <td><span class="mono">agent</span> — Browser agent / Agentic mode</td>
+            <td>Off</td>
+            <td>On, fixed</td>
+            <td>On by default, switchable</td>
+            <td><code>agent</code> plus a tool-capable model</td>
+          </tr>
+          <tr>
+            <td><span class="mono">agents</span> — sidebar Agents, <code>/agent/:id</code></td>
+            <td>—</td>
+            <td>—</td>
+            <td>On, edit switch</td>
+            <td><code>agents</code>; a reachable agent server or the SAIA agent service</td>
+          </tr>
+          <tr>
+            <td><span class="mono">arcanas</span> — sidebar, collection page, read tools</td>
+            <td>—</td>
+            <td>Read</td>
+            <td>Read, edit switch</td>
+            <td><code>arcanas</code> plus the <code>saia-rag</code> health probe</td>
+          </tr>
+          <tr>
+            <td><span class="mono">mcp_servers</span> — sidebar, picker, tool policy</td>
+            <td>—</td>
+            <td>Read</td>
+            <td>Read, edit switch</td>
+            <td><code>mcp_servers</code> plus brand <code>external.mcp</code></td>
+          </tr>
+          <tr>
+            <td><span class="mono">feedback</span> — ratings and answer analysis</td>
+            <td>On</td>
+            <td>On</td>
+            <td>On</td>
+            <td><code>feedback</code> plus a configured receiver (transcripts also need brand consent)</td>
+          </tr>
+          <tr>
+            <td><span class="mono">choices</span> — follow-up suggestions and alternatives</td>
+            <td>On</td>
+            <td>On</td>
+            <td>On</td>
+            <td><code>choices</code> plus a tool-capable title/proposal model</td>
+          </tr>
+          <tr>
+            <td><span class="mono">speech</span> — speak/read-aloud</td>
+            <td>On</td>
+            <td>On</td>
+            <td>On</td>
+            <td><code>speech</code>; browser voices need no service</td>
+          </tr>
+          <tr>
+            <td><span class="mono">sync</span> — server synchronization</td>
+            <td>— (Data hidden)</td>
+            <td>On</td>
+            <td>On</td>
+            <td><code>sync</code>, <code>saia-fs</code> and a passphrase or passkey</td>
+          </tr>
+          <tr><td colspan="5"><strong>Features</strong></td></tr>
+          <tr>
+            <td><span class="mono">meta_chat</span> — Meta chat and tours</td>
+            <td>On</td>
+            <td>On</td>
+            <td>On</td>
+            <td>No module dependency; needs a model that follows function tools</td>
+          </tr>
+          <tr>
+            <td><span class="mono">workspaces</span> — sidebar, prompt, file manager</td>
+            <td>—</td>
+            <td>On, create/browse</td>
+            <td>On</td>
+            <td><code>workspaces</code>; local folders need <code>showDirectoryPicker</code></td>
+          </tr>
+          <tr>
+            <td><span class="mono">e2ee</span> — Encryption tab and sealed transport</td>
+            <td>—</td>
+            <td>On</td>
+            <td>On</td>
+            <td><code>e2ee</code> plus a published X25519 key per model</td>
+          </tr>
+          <tr>
+            <td><span class="mono">tutorials</span> — guided tours</td>
+            <td>On</td>
+            <td>On</td>
+            <td>On</td>
+            <td><code>tutorials</code>; guides respect module/brand availability, not the level</td>
+          </tr>
+          <tr>
+            <td><span class="mono">import_git</span> — Git source in a workspace</td>
+            <td>—</td>
+            <td>On</td>
+            <td>On</td>
+            <td><code>import_git</code>, <code>workspaces</code> and a local agent with a session</td>
+          </tr>
+          <tr>
+            <td><span class="mono">memories</span> — Memories tab and per-chat mode</td>
+            <td>On</td>
+            <td>On</td>
+            <td>On</td>
+            <td><code>memories</code>; learn mode needs the memory-generation model</td>
+          </tr>
+          <tr><td colspan="5"><strong>Interface surfaces</strong></td></tr>
+          <tr>
+            <td>Model selector and default model</td>
+            <td>—</td>
+            <td>On</td>
+            <td>On, can be hidden</td>
+            <td>Brand <code>ui.model_selector</code> / <code>models.fixed</code></td>
+          </tr>
+          <tr>
+            <td>Temperature and top-p (conversation settings)</td>
+            <td>—</td>
+            <td>—</td>
+            <td>On</td>
+            <td>Advanced only; a brand may lock chat settings</td>
+          </tr>
+          <tr>
+            <td>Rendering settings (Chat tab)</td>
+            <td>—</td>
+            <td>On</td>
+            <td>On, can be hidden</td>
+            <td>Brand <code>locks.html_rendering</code> narrows the HTML part</td>
+          </tr>
+          <tr>
+            <td>Encryption tab</td>
+            <td>—</td>
+            <td>On</td>
+            <td>On, can be hidden</td>
+            <td><code>e2ee</code></td>
+          </tr>
+          <tr>
+            <td>Data tab (import/export, backup, sync)</td>
+            <td>—</td>
+            <td>On</td>
+            <td>On</td>
+            <td>The sync section also needs <code>sync</code></td>
+          </tr>
+          <tr>
+            <td>Chat files panel (docked rail)</td>
+            <td>—</td>
+            <td>On</td>
+            <td>On, can be hidden</td>
+            <td><code>workspaces</code></td>
+          </tr>
+          <tr>
+            <td>Edit switches (Experience)</td>
+            <td>—</td>
+            <td>— (read-only)</td>
+            <td>On</td>
+            <td>Advanced only; a brand may disable an area</td>
+          </tr>
+          <tr>
+            <td>Interface visibility choices (Experience)</td>
+            <td>—</td>
+            <td>—</td>
+            <td>On</td>
+            <td>Advanced only; only pieces the deployment and brand offer</td>
+          </tr>
+        </tbody>
+      </table>
 
       <h2>Components</h2>
       <table class="table">
@@ -6159,8 +6365,9 @@ x-saia-bridge-depth: 2
           </tr>
           <tr>
             <td>Settings UI</td>
-            <td>Three level cards, the ceiling note and one switch per visible area.</td>
-            <td><span class="mono">front/src/modals/UserSettings/ChatPreferences.jsx#ExperiencePreference</span></td>
+            <td>Three level cards, the Advanced edit switches and the Advanced interface list; the
+                rendering switches live in the Chat tab beside the chat defaults.</td>
+            <td><span class="mono">front/src/modals/UserSettings/ChatPreferences.jsx · UserSettingsModal.jsx</span></td>
           </tr>
           <tr>
             <td>Level badge</td>

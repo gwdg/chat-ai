@@ -27,10 +27,12 @@ export default function PinnedSection({
   children,
   chatCount = 0,
   showAgents = isAgentsEnabled(),
+  showWorkspaces = isFeatureEnabled("workspaces"),
 }: {
   children?: ReactNode;
   chatCount?: number;
   showAgents?: boolean;
+  showWorkspaces?: boolean;
 }) {
   const { t } = useTranslation();
   const dispatch = useDispatch();
@@ -38,7 +40,7 @@ export default function PinnedSection({
   const agents = useAgents();
   const collapsedTopicIds = useSelector(selectCollapsedTopics) ?? [];
 
-  const pinnedWorkspaceCount = isFeatureEnabled("workspaces")
+  const pinnedWorkspaceCount = showWorkspaces
     ? workspaces.filter((workspace) => workspace.pinned === true).length
     : 0;
   const pinnedAgentCount = showAgents

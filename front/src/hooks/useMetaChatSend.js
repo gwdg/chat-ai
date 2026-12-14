@@ -253,7 +253,10 @@ export function useMetaChatSend(modelsData = []) {
           ).trim(),
           hasProposals:
             message.role === "assistant" &&
-            getMetaActionProposals(extractMessageText(message)).length > 0,
+            getMetaActionProposals(
+              extractMessageText(message),
+              userSettings,
+            ).length > 0,
           decision:
             message.role === "assistant"
               ? message.meta?.actionDecision
