@@ -6141,7 +6141,7 @@ x-saia-bridge-depth: 2
         <li>
           <b>An Advanced user can remove interface pieces.</b> <code>experience.ui</code> holds one
           switch per optional surface (Workspaces, Arcanas, MCP servers, Agents, tools, model selector,
-          chat files). A stored <code>false</code> only removes a piece that the deployment, brand and
+          chat files, Pinned). A stored <code>false</code> only removes a piece that the deployment, brand and
           level already allow; it cannot bring anything back, and it applies only at Advanced. The
           switches for a piece the deployment or brand does not offer are not drawn. Settings tabs are
           not interface pieces: rendering and encryption stay where they are.
@@ -6248,6 +6248,13 @@ x-saia-bridge-depth: 2
             <td>On</td>
             <td>On</td>
             <td>No module dependency; needs a model that follows function tools</td>
+          </tr>
+          <tr>
+            <td>Pinned section</td>
+            <td>On</td>
+            <td>On</td>
+            <td>On, can be hidden</td>
+            <td>Advanced UI list; pinned items stay in their normal lists</td>
           </tr>
           <tr>
             <td><span class="mono">workspaces</span> — sidebar, prompt, file manager</td>

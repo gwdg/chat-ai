@@ -1196,7 +1196,7 @@ export default function SidebarContent({
           className="flex-1 overflow-y-auto overflow-x-hidden"
           style={{ WebkitOverflowScrolling: "touch" }}
         >
-          {!hasSearch && (
+          {!hasSearch && experience.ui.pinned && (
             <PinnedSection
               chatCount={pinnedTopics.length + pinnedConversations.length}
               showAgents={showAgents}

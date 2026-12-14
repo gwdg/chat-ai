@@ -599,9 +599,11 @@ dash in the slot where a topic shows its collapse chevron, and never with a vert
 `SidebarContent` builds one `topicListProps` object and spreads it into both `TopicList` instances.
 Pinned workspaces and agents stay in `WorkspaceList` / `AgentList` as well, so the pinned row is a
 second view, not a move; they are unpinned from the pinned row's options menu or their own row's
-menu. The two copies fold independently: the pinned copy keys its `collapsed_topics` /
-`expanded_agents` ids through `Sidebar/pinnedState.ts` (`__pinned__:` prefix), so expanding or
-collapsing the pinned row leaves the same row in its own section untouched. `setWorkspacePinned`
+menu. An Advanced user can hide the whole Pinned section with `experience.ui.pinned` (§4.40); the
+items are not unpinned and remain in their normal lists, and lower levels never show that switch.
+The two copies fold independently: the pinned copy keys its `collapsed_topics` / `expanded_agents`
+ids through `Sidebar/pinnedState.ts` (`__pinned__:` prefix), so expanding or collapsing the pinned
+row leaves the same row in its own section untouched. `setWorkspacePinned`
 writes `WorkspaceRow.pinned` (unindexed, no Dexie bump) and
 `setAgentPinned` writes the localStorage agent entry. The new-chat row sits directly below the Chats
 band, above the search panel and the list.
@@ -3480,7 +3482,7 @@ translated label as its id.
 - `manage.{arcanas,mcp_servers,agents}` — one edit switch per area. A switch exists only at Advanced;
   turning it off makes that area read-only and deletes nothing. At Intermediate `canManage(area)` is
   always false and the Experience tab shows a “starts at Advanced” note instead of the switches.
-- `ui.{workspaces,arcanas,mcp_servers,agents,tools,model_selector,files}` — the Advanced-only
+- `ui.{workspaces,arcanas,mcp_servers,agents,tools,model_selector,files,pinned}` — the Advanced-only
   “Visible interface” list. A stored `false` removes a piece that the level, deployment and brand
   already allow; it can never re-enable a module, brand restriction or level gate, and the list only
   draws pieces the deployment/brand offer. It covers **interface** pieces only, never settings tabs:

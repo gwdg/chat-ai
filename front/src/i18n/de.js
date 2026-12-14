@@ -1826,6 +1826,7 @@ export default {
         tools: "Werkzeug-Schaltfläche",
         model_selector: "Modellauswahl",
         files: "Dateibereich im Chat",
+        pinned: "Bereich Angeheftet",
       },
       levels: {
         beginner: {

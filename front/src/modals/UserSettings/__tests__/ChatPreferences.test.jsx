@@ -280,15 +280,20 @@ describe("User settings tabs", () => {
     ).not.toBeInTheDocument();
   });
 
-  it("lets Advanced hide interface pieces", () => {
+  it("lets Advanced hide interface pieces, including the Pinned section", () => {
     const store = renderTab("advanced", undefined, "advanced");
     const tools = screen.getByRole("switch", { name: "Tools button" });
     expect(tools).toBeChecked();
 
     fireEvent.click(tools);
-
     expect(store.getState().user_settings.experience.ui.tools).toBe(false);
     expect(tools).not.toBeChecked();
+
+    const pinned = screen.getByRole("switch", { name: "Pinned section" });
+    expect(pinned).toBeChecked();
+    fireEvent.click(pinned);
+    expect(store.getState().user_settings.experience.ui.pinned).toBe(false);
+    expect(pinned).not.toBeChecked();
   });
 
   it("hides the Data tab at Beginner and shows it from Intermediate", () => {
