@@ -74,6 +74,12 @@ describe("agentStore timestamps", () => {
 
     store.updateAgent("a1", { sessionSummaries: { "s-1": "Summary" } });
     expect(store.getAgent("a1").updatedAt).toBe(Date.UTC(2026, 2, 2));
+
+    store.updateAgent("a1", {
+      serviceStatus: "running",
+      serviceExpiresAt: "2026-03-03T00:00:00Z",
+    });
+    expect(store.getAgent("a1").updatedAt).toBe(Date.UTC(2026, 2, 2));
   });
 
   it("pins and unpins an agent", async () => {
@@ -119,7 +125,7 @@ describe("agentStore service reconciliation", () => {
     expect(store.getAgent("svc-2")).toMatchObject({
       name: "Second agent",
       serviceAgentId: "svc-2",
-      serverUrl: "/agents/svc-2/opencode",
+      serverUrl: "/agents/svc-2/opencode/v1",
       createdAt: Date.UTC(2026, 0, 1),
       updatedAt: Date.UTC(2026, 0, 2),
     });
@@ -149,7 +155,7 @@ describe("agentStore service reconciliation", () => {
           name: "Service agent",
           serviceAgentId: "svc-2",
           serviceManaged: true,
-          serverUrl: "/agents/svc-2/opencode",
+          serverUrl: "/agents/svc-2/opencode/v1",
         },
       ]),
     );

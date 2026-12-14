@@ -312,7 +312,7 @@ export default function WorkspaceAttachButton({ localState, setLocalState }) {
       <Tooltip text={t("workspace.chat_workspaces")}>
         <PopoverButton
           data-guide="chat-workspaces"
-          className="h-[30px] w-[30px] flex items-center justify-center cursor-pointer focus:outline-none"
+          className="h-[30px] w-[30px] flex items-center justify-center cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
           aria-label={t("workspace.chat_workspaces")}
         >
           <Workspace size={24} className="text-accent" />

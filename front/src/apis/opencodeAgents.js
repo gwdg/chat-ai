@@ -64,7 +64,7 @@ const baseUrl = (agent) =>
   // `serverUrl` stored at creation is only a display value, so a changed
   // deployment or a copied config cannot pin the browser to another host.
   isServiceManagedAgent(agent)
-    ? serviceOpencodeUrl(agent.serviceAgentId)
+    ? serviceOpencodeUrl(agent.serviceAgentId, agent.apiVersion)
     : String(agent?.serverUrl || DEFAULT_SERVER_URL).replace(/\/+$/, "");
 
 const authHeaders = (agent) => {
@@ -175,11 +175,29 @@ async function request(agent, path, init = {}) {
 }
 
 export async function getOpencodeInfo(agent) {
-  return request(agent, "/info");
+  for (let attempt = 0; ; attempt += 1) {
+    try {
+      try {
+        return await request(agent, "/info");
+      } catch (error) {
+        if (!isAgentServerUnavailable(error)) throw error;
+        return await request(agent, "/health");
+      }
+    } catch (error) {
+      if (!isAgentServerUnavailable(error) || attempt >= 2) throw error;
+      await new Promise((resolve) => setTimeout(resolve, 500 * (attempt + 1)));
+    }
+  }
 }
 
 export async function getOpencodeHealth(agent) {
-  return request(agent, "/global/health");
+  if (agent?.apiVersion === "v2") return request(agent, "/info");
+  try {
+    return await request(agent, "/global/health");
+  } catch (error) {
+    if (!isAgentServerUnavailable(error)) throw error;
+    return request(agent, "/health");
+  }
 }
 
 export async function getOpencodePath(agent) {
@@ -499,6 +517,22 @@ export async function getOpencodeSessionStatus(agent) {
   }
 }
 
+export async function getOpencodeLastUserAt(agent, sessionId) {
+  const result = await request(
+    agent,
+    `/session/${encodeURIComponent(sessionId)}/message?order=desc&limit=50`,
+  );
+  const messages = Array.isArray(result?.data) ? result.data : [];
+  for (const message of messages) {
+    if (message?.type !== "user" && message?.role !== "user") continue;
+    const timestamp = Number(
+      message?.time?.created ?? message?.time?.updated ?? 0,
+    );
+    if (timestamp > 0) return timestamp;
+  }
+  return null;
+}
+
 export async function getOpencodeSession(agent, sessionId) {
   const result = await request(
     agent,
@@ -566,12 +600,13 @@ export async function listOpencodeMessages(agent, sessionId) {
 }
 
 export async function sendOpencodePrompt(agent, sessionId, text, files = []) {
+  const payload =
+    agent?.apiVersion === "v2"
+      ? { text, ...(files.length ? { files } : {}) }
+      : { prompt: { text, ...(files.length ? { files } : {}) } };
   return request(agent, `/session/${encodeURIComponent(sessionId)}/prompt`, {
     method: "POST",
-    body: JSON.stringify({
-      text,
-      ...(files.length ? { files } : {}),
-    }),
+    body: JSON.stringify(payload),
   });
 }
 

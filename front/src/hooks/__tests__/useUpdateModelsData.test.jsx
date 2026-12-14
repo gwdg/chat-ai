@@ -47,9 +47,8 @@ beforeEach(() => {
 });
 
 describe("useUpdateModelsData", () => {
-  it("keeps the chat models and drops only the filesystem service", async () => {
-    // `saia-agent` answers `/chat/completions`, so it belongs in the selector;
-    // `saia-fs` is an MCP server and never does.
+  it("keeps chat models and drops the engine services", async () => {
+    // `saia-agent` is a hidden control service; `saia-fs` is an MCP server.
     api.getModelsData.mockResolvedValue([
       { id: "qwen3.8-27b" },
       { id: "saia-agent" },
@@ -62,7 +61,6 @@ describe("useUpdateModelsData", () => {
     await waitFor(() =>
       expect(result.current.map((model) => model.id)).toEqual([
         "qwen3.8-27b",
-        "saia-agent",
         "llama-4",
       ]),
     );

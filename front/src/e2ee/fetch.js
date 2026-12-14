@@ -283,7 +283,7 @@ export function createE2eeFetch(baseFetch = (...args) => globalThis.fetch(...arg
     if (type.includes("application/json")) {
       return decryptJsonResponse(response, session.responseKey);
     }
-    return response;
+    throw new Error("encrypted response has an unexpected content type");
   };
 }
 
