@@ -41,8 +41,12 @@ const apiMocks = vi.hoisted(() => ({
   getAgent: vi.fn(),
   listSessions: vi.fn(),
   writeInstruction: vi.fn(),
+  serviceAgent: vi.fn(),
 }));
 
+vi.mock("../../../apis/agentService", () => ({
+  getServiceAgent: (...args) => apiMocks.serviceAgent(...args),
+}));
 vi.mock("../../../apis/opencodeAgents", () => ({
   listOpencodeMessages: (...args) => apiMocks.list(...args),
   listOpencodeMessagesPage: (...args) => apiMocks.listPage(...args),
@@ -133,9 +137,32 @@ beforeEach(async () => {
   apiMocks.subscribe.mockResolvedValue(undefined);
   apiMocks.listSessions.mockResolvedValue([]);
   apiMocks.writeInstruction.mockResolvedValue({});
+  apiMocks.serviceAgent.mockResolvedValue(null);
 });
 
 describe("AgentConversation", () => {
+  it("loads service expiry without the sidebar sync", async () => {
+    apiMocks.list.mockResolvedValue([]);
+    apiMocks.serviceAgent.mockResolvedValue({
+      id: "svc-1",
+      status: "running",
+      slurm_expires_at: "2099-01-01T00:00:00Z",
+    });
+    render(
+      <AgentConversation
+        agent={{ ...agent, serviceAgentId: "svc-1" }}
+        modelsData={[]}
+      />,
+    );
+    await waitFor(() =>
+      expect(apiMocks.serviceAgent).toHaveBeenCalledWith("svc-1"),
+    );
+    expect(apiMocks.updateAgent).toHaveBeenCalledWith("agent-1", {
+      serviceStatus: "running",
+      serviceExpiresAt: "2099-01-01T00:00:00Z",
+    });
+  });
+
   it("renders the messages from the opencode session", async () => {
     apiMocks.list.mockResolvedValue([
       { id: "m1", type: "user", text: "Hello" },

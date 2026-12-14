@@ -1,4 +1,4 @@
-import { Trans } from "react-i18next";
+import { Trans, useTranslation } from "react-i18next";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useSelector } from "react-redux";
@@ -66,6 +66,7 @@ export default function WarningExternalModel({
   // Smaller trigger, so the button fits a toolbar row of 24px icons.
   compact = false,
 }) {
+  const { t } = useTranslation();
   // Add safety check for model
   const isSafe = isSafeSettings(localState);
   const modelId = localState?.settings?.model?.id;
@@ -191,6 +192,7 @@ export default function WarningExternalModel({
         ref={buttonRef}
         onClick={handleToggleButton}
         onFocus={() => setSuppressHoverTooltip(false)}
+        aria-label={isSafe ? t("alert.data_security_notice") : t("alert.data_security_warning")}
         className={`flex items-center justify-center gap-2 relative
                     rounded-xl text-sm font-medium transition-colors cursor-pointer
                     ${compact ? "h-8 w-8 p-1.5" : "h-10 w-10 px-2 py-1"}

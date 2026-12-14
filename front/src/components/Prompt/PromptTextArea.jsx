@@ -152,6 +152,7 @@ export default function PromptTextArea({
             autoCapitalize="off"
             spellCheck={false}
             data-1p-ignore="true"
+            aria-label={placeholder ?? t("conversation.prompt.placeholder")}
             placeholder={placeholder ?? t("conversation.prompt.placeholder")}
             style={{
               minHeight: `${isShort ? MIN_HEIGHT_SHORT : MIN_HEIGHT}px`,

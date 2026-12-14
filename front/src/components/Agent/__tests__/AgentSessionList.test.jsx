@@ -32,29 +32,43 @@ const openSessionMenu = () => {
 };
 
 describe("AgentSessionList workspace view", () => {
-  it("shows no icon or status dot beside a top-level session", () => {
-    const child = { id: "session-2", title: "Child session" };
+  it("shows idle sessions with their last user time", () => {
+    render(
+      <AgentSessionList
+        agent={{ id: "agent-1", name: "test", sessionId: "session-1" }}
+        tree={treeOf([{ ...session, title: "test session" }])}
+        activeSessionId="session-1"
+        statuses={{}}
+        fallbackStatus="ready"
+        lastUserAt={{ "session-1": Date.now() - 5 * 60_000 }}
+        onSelect={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByLabelText("Connected and idle")).toHaveClass("bg-success");
+    expect(screen.getByText("Session 1")).toBeInTheDocument();
+    expect(screen.getByText("5m")).toBeInTheDocument();
+  });
+
+  it("uses a bot icon for root sessions and a branch icon for children", () => {
+    const child = { id: "session-child", title: "Child session" };
     render(
       <AgentSessionList
         agent={{ id: "agent-1", sessionId: "session-1" }}
         tree={{
           roots: [session],
           all: [session, child],
-          children: new Map([[session.id, [child]]]),
+          children: new Map([["session-1", [child]]]),
         }}
         activeSessionId="session-1"
         onSelect={vi.fn()}
       />,
     );
 
-    // The label only: neither an icon nor a status dot.
-    const row = screen.getByText(session.title).closest("button");
-    expect(row.querySelectorAll("svg")).toHaveLength(0);
-    expect(row.querySelectorAll("[aria-label]")).toHaveLength(0);
-    // A subagent keeps the branch marker that shows the nesting.
-    expect(
-      screen.getByText(child.title).closest("button").querySelectorAll("svg"),
-    ).toHaveLength(1);
+    const rootButton = screen.getByText("Refactor the parser").closest("button");
+    const childButton = screen.getByText("Child session").closest("button");
+    expect(rootButton.querySelector("svg.lucide-git-branch")).toBeNull();
+    expect(childButton.querySelector("svg.lucide-git-branch")).not.toBeNull();
   });
 
   it("offers removing a session from the workspace", () => {

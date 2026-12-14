@@ -204,6 +204,7 @@ let courseDirectory = null;
 
 // Default port if config file is missing or invalid
 let port = 8080;
+let engineApiKey = "";
 
 try {
   // Read and parse the JSON file
@@ -250,6 +251,7 @@ try {
       // Optional bearer token for endpoints without the OIDC proxy. Never log
       // the value: config output ends up in logs and terminals.
       process.env["VITE_API_KEY"] = value;
+      engineApiKey = value || "";
       console.log("API key configured:", Boolean(value));
     } else if (key == "fakeAuthHeaders") {
       // Fixed identity headers for a direct endpoint, e.g. the oidc_claim_*
@@ -449,20 +451,17 @@ try {
 
 // The engine's Chat AI compatibility app lives under /assumes_behind_oidc and is
 // same-origin with the front in a deployment (Apache routes both). In local
-// development the front is on :8080 and the engine on :10000, so proxy that path
-// to the configured backend origin. A relative backendPath is already
-// same-origin and needs no proxy.
-let oidcProxy;
-try {
-  oidcProxy = {
-    "/assumes_behind_oidc": {
-      target: new URL(process.env["VITE_BACKEND_ENDPOINT"]).origin,
-      changeOrigin: true,
-    },
-  };
-} catch {
-  oidcProxy = undefined;
-}
+// development the front and the engine are separate origins, so proxy both the
+// OIDC path and /engine (the frontend's relative backendPath) to the engine.
+// This keeps remote browser access working: the browser only talks to the Vite
+// origin, never to the browser's own localhost.
+const ENGINE_ORIGIN = (process.env.SAIA_ENGINE_ORIGIN || "http://localhost:10000").replace(/\/+$/, "");
+const oidcProxy = {
+  "/assumes_behind_oidc": {
+    target: ENGINE_ORIGIN,
+    changeOrigin: true,
+  },
+};
 
 // The agent service is addressed on the app's own origin (`/agents`), exactly as
 // the SAIA gateway serves it in a deployment, so the browser never needs a
@@ -472,6 +471,9 @@ try {
 // service is listening on a fixed local port. Preview/production builds get the
 // prefix from the gateway, never from this proxy.
 const AGENT_SERVICE_DEV_TARGET = (process.env.AGENT_SERVICE_DEV_PROXY || "").trim();
+const AGENT_SERVICE_DEV_USER = (process.env.AGENT_SERVICE_DEV_USER || "tester").trim();
+const AGENT_SERVICE_DEV_VIA_ENGINE =
+  (process.env.AGENT_SERVICE_DEV_VIA_ENGINE || "").trim().toLowerCase() === "true";
 
 // pi's tool modules, and some of their dependencies, import Node built-ins at load time even
 // though the agent replaces their file access (see src/agent/tools.ts). Map them to browser
@@ -549,13 +551,42 @@ export default defineConfig(({ mode }) => {
   // when it was named explicitly (see AGENT_SERVICE_DEV_TARGET).
   const proxy = {
     ...(oidcProxy ?? {}),
+    ...(mode === "development"
+      ? {
+          "/engine/agents": {
+            target: ENGINE_ORIGIN,
+            changeOrigin: true,
+            rewrite: (path) => path.replace(/^\/engine\/agents/, "/public/agents"),
+          },
+          "/engine": {
+            target: ENGINE_ORIGIN,
+            changeOrigin: true,
+            rewrite: (path) => path.replace(/^\/engine/, "/public/v1"),
+          },
+          "/fs": {
+            target: ENGINE_ORIGIN,
+            changeOrigin: true,
+            rewrite: (path) => path.replace(/^\/fs/, "/public/fs"),
+            headers: { Authorization: `Bearer ${engineApiKey}` },
+          },
+        }
+      : {}),
     ...(mode === "development" && AGENT_SERVICE_DEV_TARGET
       ? {
           "/agents": {
             target: AGENT_SERVICE_DEV_TARGET,
             changeOrigin: true,
-            // The browser bridge keeps a WebSocket open under this prefix.
-            ws: true,
+            rewrite: AGENT_SERVICE_DEV_VIA_ENGINE
+              ? (path) => path.replace(/^\/agents/, "/public/agents")
+              : undefined,
+            // The engine route authenticates with the user's API key and
+            // forwards the Basic OpenCode credential. The direct service route
+            // stands in for the gateway and needs the resolved owner.
+            headers: AGENT_SERVICE_DEV_VIA_ENGINE
+              ? { Authorization: `Bearer ${engineApiKey}` }
+              : { "x-auth-claim-uid": AGENT_SERVICE_DEV_USER },
+            // The engine data route is HTTP/SSE only in v0.2.
+            ws: !AGENT_SERVICE_DEV_VIA_ENGINE,
           },
         }
       : {}),
@@ -622,4 +653,3 @@ export default defineConfig(({ mode }) => {
     },
   };
 });
-

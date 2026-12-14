@@ -13,6 +13,9 @@ export default function CreateEntryModal({
   titleKey,
   confirmKey,
   introKey,
+  introValues,
+  placeholderKey,
+  allowPath = false,
 }) {
   const { t } = useTranslation();
   const [name, setName] = useState(initialName);
@@ -22,7 +25,7 @@ export default function CreateEntryModal({
   const submit = async () => {
     const trimmed = name.trim();
     if (!trimmed || saving) return;
-    if (trimmed.includes("/")) {
+    if (!allowPath && trimmed.includes("/")) {
       setError(t("workspace.entry_name_invalid"));
       return;
     }
@@ -50,7 +53,7 @@ export default function CreateEntryModal({
     >
       <div className="flex flex-col gap-3 pb-2 text-sm">
         <p className="text-xs text-base-content/60">
-          {t(introKey ?? "workspace.create_in", { path })}
+          {t(introKey ?? "workspace.create_in", introValues ?? { path })}
         </p>
         <input
           value={name}
@@ -66,9 +69,11 @@ export default function CreateEntryModal({
           }}
           autoFocus
           placeholder={
-            kind === "dir"
-              ? t("workspace.folder_name_placeholder")
-              : t("workspace.file_name_placeholder")
+            placeholderKey
+              ? t(placeholderKey)
+              : kind === "dir"
+                ? t("workspace.folder_name_placeholder")
+                : t("workspace.file_name_placeholder")
           }
           className="input input-bordered w-full"
         />

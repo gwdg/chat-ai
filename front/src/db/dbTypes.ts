@@ -367,6 +367,7 @@ export type AgentSessionRow = {
   updatedAt: number
   messagesSyncedAt?: number
   lastMessageId?: string | null
+  lastUserAt?: number | null
   messageCount?: number
   /** Set when the cached history was written into a restored session's instructions. */
   restoredFrom?: string | null

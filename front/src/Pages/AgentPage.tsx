@@ -5,6 +5,7 @@ import { useParams, useSearchParams } from "react-router";
 import AppFrame from "../components/Layout/AppFrame";
 import AgentConversation from "../components/Agent/AgentConversation";
 import AgentFilesPanel from "../components/Agent/AgentFilesPanel";
+import ProjectFilesPanel from "../components/Agent/ProjectFilesPanel";
 import FilePreviewPanel from "../components/DocumentPanel/FilePreviewPanel";
 import { updateAgent, useAgent } from "../agents/agentStore";
 import {
@@ -198,13 +199,16 @@ export default function AgentPage() {
       modelsData={modelsData}
     >
         <div className="flex min-h-0 min-w-0 flex-1 gap-2">
-          {agent && !isCompact && (
-            <AgentFilesPanel
-              agent={agent}
-              onOpenFile={toggleFile}
-              onShowText={openText}
-            />
-          )}
+          {agent && !isCompact &&
+            (agent.projectId ? (
+              <ProjectFilesPanel agent={agent} />
+            ) : (
+              <AgentFilesPanel
+                agent={agent}
+                onOpenFile={toggleFile}
+                onShowText={openText}
+              />
+            ))}
           <div className="flex min-h-0 min-w-0 flex-1 flex-col">
             {agent ? (
               <AgentConversation

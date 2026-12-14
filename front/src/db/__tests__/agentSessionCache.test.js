@@ -4,6 +4,7 @@ import { db } from "../index";
 import {
   loadAgentSessionMessages,
   loadAgentSessions,
+  loadLastUserMessageAt,
   removeAgentSessionCache,
   removeAgentSessionCacheForAgent,
   saveAgentSessionMessages,
@@ -18,6 +19,21 @@ beforeEach(async () => {
 });
 
 describe("agent session cache", () => {
+  it("stores and reads the newest user timestamp", async () => {
+    await saveAgentSessionMessages(
+      "agent-1",
+      "session-1",
+      [
+        { ...userMessage("m1", "Old"), time: { created: 1000 } },
+        { id: "m2", type: "assistant", text: "Reply", time: { created: 2000 } },
+        { ...userMessage("m3", "New"), time: { created: 3000 } },
+      ],
+      { replace: true },
+    );
+
+    expect(await loadLastUserMessageAt("agent-1", "session-1")).toBe(3000);
+  });
+
   it("stores a complete history and restores it in order", async () => {
     await saveAgentSessionMessages(
       "agent-1",

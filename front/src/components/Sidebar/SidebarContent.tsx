@@ -948,6 +948,7 @@ export default function SidebarContent({
                 ref={(el) => (menuButtonRefs.current[id] = el)}
                 onClick={(e) => openMenu(e, id)}
                 data-guide="conversation-menu"
+                aria-label={t("agents.session_options")}
                 className={`p-1.5 hover:bg-base-300 rounded-lg transition-all duration-200 touch-manipulation flex items-center justify-center 
                   hover:scale-110 active:scale-95 cursor-pointer`}
                 style={{
@@ -1206,7 +1207,7 @@ export default function SidebarContent({
             <button
               type="button"
               onClick={() => dispatch(toggleTopic("__chats__"))}
-              className="flex min-w-0 flex-1 cursor-pointer items-center gap-1 rounded-md text-left text-[11px] font-semibold uppercase tracking-wide text-base-content/70 transition hover:text-base-content"
+              className="flex min-h-6 min-w-0 flex-1 cursor-pointer items-center gap-1 rounded-md text-left text-[11px] font-semibold uppercase tracking-wide text-base-content/70 transition hover:text-base-content"
               aria-expanded={!chatsCollapsed}
             >
               <ChevronDown
@@ -1393,8 +1394,9 @@ export default function SidebarContent({
                     setSearchOpen(false);
                   }
                 }}
+                aria-label={t("folders.search_placeholder")}
                 placeholder={t("folders.search_placeholder")}
-                className="w-full bg-transparent pl-9 pr-9 py-2 text-xs text-base-content placeholder:text-base-content/50 focus:outline-none"
+                className="w-full bg-transparent pl-9 pr-9 py-2 text-xs text-base-content placeholder:text-base-content/50 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
               />
               {searchQuery.length > 0 ? (
                 <button
