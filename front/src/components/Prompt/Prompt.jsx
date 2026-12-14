@@ -55,8 +55,7 @@ export default function Prompt({
   // pair in the prompt there.
   const { isCompact, isShort } = usePanelLayout();
   const experience = useExperience(userData);
-  const canChooseModel =
-    experience.showsConfiguration && experience.ui.model_selector;
+  const canChooseModel = experience.ui.model_selector;
   const modelName =
     localState?.settings?.model?.name || localState?.settings?.model?.id || "";
   const speechModeAvailable = Boolean(getSpeechModule()) && !sendMessageOverride;

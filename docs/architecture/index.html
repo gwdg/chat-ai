@@ -6056,10 +6056,12 @@ x-saia-bridge-depth: 2
           <h3>Breadth · the level</h3>
           <p>
             <code>Beginner</code> shows chats and topics only — no workspaces, rendering settings,
-            encryption tab, Data tab or model choice; <code>Intermediate</code> adds workspaces,
-            rendering, encryption and read-only Arcanas and MCP servers; <code>Advanced</code> adds
-            Agents, the edit switches, the interface visibility choices, the Agentic toggle and
-            temperature/top-p.
+            encryption tab or Data tab — but starts with follow-up suggestions and message timestamps on.
+            The model selector and default model are available at every level. <code>Intermediate</code>
+            adds workspaces, rendering, encryption and read-only Arcanas and MCP servers, and starts the
+            two suggestion switches off. <code>Advanced</code> adds Agents, the edit switches, the
+            interface visibility choices, the Agentic toggle, temperature/top-p and the title-once
+            switch.
           </p>
         </div>
         <div class="card">
@@ -6120,7 +6122,10 @@ x-saia-bridge-depth: 2
         </li>
         <li>
           <b>The level is shown, not guessed.</b> The desktop profile card carries the effective level as
-          a small badge. The compact top bar has no profile card, so a phone sees it in the left sheet.
+          a small badge and a level icon next to the avatar; the compact sheet puts the same icon next
+          to its user avatar. Clicking the icon opens the Experience tab directly
+          (<code>initialTab: "advanced"</code>). A phone has no bottom profile card, so it uses the
+          sheet icon.
         </li>
         <li>
           <b>Settings keep one tab id.</b> The section is visible as <em>Experience</em>
@@ -6136,9 +6141,10 @@ x-saia-bridge-depth: 2
         <li>
           <b>An Advanced user can remove interface pieces.</b> <code>experience.ui</code> holds one
           switch per optional surface (Workspaces, Arcanas, MCP servers, Agents, tools, model selector,
-          chat files, rendering, encryption). A stored <code>false</code> only removes a piece that the
-          deployment, brand and level already allow; it cannot bring anything back, and it applies only
-          at Advanced. The switches for a piece the deployment or brand does not offer are not drawn.
+          chat files). A stored <code>false</code> only removes a piece that the deployment, brand and
+          level already allow; it cannot bring anything back, and it applies only at Advanced. The
+          switches for a piece the deployment or brand does not offer are not drawn. Settings tabs are
+          not interface pieces: rendering and encryption stay where they are.
         </li>
         <li>
           <b>The Meta chat can read and propose every axis.</b> <code>get_user_settings</code> reports
@@ -6287,6 +6293,34 @@ x-saia-bridge-depth: 2
             <td>Brand <code>ui.model_selector</code> / <code>models.fixed</code></td>
           </tr>
           <tr>
+            <td>Follow-up suggestions (default)</td>
+            <td>On</td>
+            <td>Off</td>
+            <td>Off</td>
+            <td><code>choices</code>; an explicit Chat switch wins at any level</td>
+          </tr>
+          <tr>
+            <td>Message timestamps (default)</td>
+            <td>On</td>
+            <td>Off</td>
+            <td>Off</td>
+            <td>An explicit Chat switch wins at any level</td>
+          </tr>
+          <tr>
+            <td>Title on first prompt</td>
+            <td>—</td>
+            <td>—</td>
+            <td>On</td>
+            <td>Advanced only</td>
+          </tr>
+          <tr>
+            <td>Memory group</td>
+            <td>Standard only</td>
+            <td>Choose</td>
+            <td>Choose</td>
+            <td>Beginner forces <code>"default"</code> and hides the chooser in chat and profile</td>
+          </tr>
+          <tr>
             <td>Temperature and top-p (conversation settings)</td>
             <td>—</td>
             <td>—</td>
@@ -6297,14 +6331,14 @@ x-saia-bridge-depth: 2
             <td>Rendering settings (Chat tab)</td>
             <td>—</td>
             <td>On</td>
-            <td>On, can be hidden</td>
+            <td>On</td>
             <td>Brand <code>locks.html_rendering</code> narrows the HTML part</td>
           </tr>
           <tr>
             <td>Encryption tab</td>
             <td>—</td>
             <td>On</td>
-            <td>On, can be hidden</td>
+            <td>On</td>
             <td><code>e2ee</code></td>
           </tr>
           <tr>

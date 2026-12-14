@@ -136,6 +136,9 @@ function buildSettingsLines(userSettings = {}, interfaceSettings = {}) {
     stored: userSettings,
     brand: activeBrand,
   });
+  const levelDefaultsToOn = experience.level === "beginner";
+  const levelBoolean = (value) =>
+    typeof value === "boolean" ? value : levelDefaultsToOn;
   // Without the memories feature the stored memory mode and groups are inert;
   // reporting them would invite the model to propose a change that cannot apply.
   const memoriesFeature = isFeatureEnabled("memories");
@@ -225,7 +228,7 @@ function buildSettingsLines(userSettings = {}, interfaceSettings = {}) {
     `- Request timeout: ${Math.round((userSettings.timeout ?? 300000) / 1000)} seconds`,
     `- End-to-end encryption: ${e2eeKeys.length} key${e2eeKeys.length === 1 ? "" : "s"} configured; encrypted models: ${keyedModels.length ? keyedModels.join(", ") : "none"}`,
     `- Encrypted server synchronization (settings sync): ${userSettings.sync?.enabled === true ? "enabled" : "disabled"}; automatic sync: ${userSettings.sync?.auto !== false ? "on" : "off"}. The vault key and passphrase are never available to the Meta chat; creating or unlocking the copy happens in Data settings.`,
-    `- Suggest follow-up prompts: ${yesNo(userSettings.suggest_user_prompts)}`,
+    `- Suggest follow-up prompts: ${yesNo(levelBoolean(userSettings.suggest_user_prompts))} (${levelDefaultsToOn ? "on" : "off"} by default at this level)`,
     ...(isAgentsEnabled() || isFeatureEnabled("mcp_servers") || isArcanasEnabled()
       ? [
           `- Experience level: ${experience.level} (beginner, intermediate or advanced; the brand, deployment and course role may cap it, and this is the effective level)`,
@@ -235,7 +238,7 @@ function buildSettingsLines(userSettings = {}, interfaceSettings = {}) {
       : []),
     `- Set title only on first prompt: ${yesNo(userSettings.set_title_once)}`,
     `- Conversation summaries: ${yesNo(userSettings.conversation_summaries)}`,
-    `- Show message timestamps: ${yesNo(userSettings.show_timestamps)}`,
+    `- Show message timestamps: ${yesNo(levelBoolean(userSettings.show_timestamps))} (${levelDefaultsToOn ? "on" : "off"} by default at this level)`,
     ...(isDataClassificationEnabled()
       ? [
           `- Show the data classification switch: ${yesNo(

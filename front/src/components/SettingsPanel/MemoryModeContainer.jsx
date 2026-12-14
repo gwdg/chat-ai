@@ -10,6 +10,7 @@ import {
 } from "../../Redux/reducers/userSettingsReducer";
 import { useModal } from "../../modals/ModalContext";
 import { isFeatureEnabled } from "../../config/deployment";
+import { useExperience } from "../../hooks/useExperience";
 
 const MEMORY_MODE_OPTIONS = [
   { value: "default", key: "default" },
@@ -27,6 +28,8 @@ export default function MemoryModeContainer({ localState, setLocalState }) {
   const memoryGroups = useSelector(selectMemoryGroups);
   const defaultMemoryGroup = useSelector(selectDefaultMemoryGroup);
   const memories = useSelector(selectAllMemories);
+  const experience = useExperience();
+  const beginner = experience.level === "beginner";
   // The conversation override only matters while the deployment offers memories.
   if (!isFeatureEnabled("memories")) return null;
   const globalKey = GLOBAL_MEMORY_KEYS[globalMemoryMode] ?? "none";
@@ -139,6 +142,7 @@ export default function MemoryModeContainer({ localState, setLocalState }) {
         {description}
       </p>
 
+      {!beginner && (
       <label className="flex items-center gap-2">
         <span className="shrink-0 text-xs font-medium text-accent">
           {t("settings.memory_mode.group_label")}
@@ -177,6 +181,7 @@ export default function MemoryModeContainer({ localState, setLocalState }) {
           ))}
         </select>
       </label>
+      )}
     </section>
   );
 }

@@ -1008,8 +1008,12 @@ directly under User Memories and manages the default group; clicking a group ope
 `UserMemoryModal` filtered to that group, where memories can be reassigned.
 
 `ConversationSettings.memory_group_override` is `"default"` (follow the global default group) or a
-group id. `useSendMessage` resolves the effective group, filters the memories passed to
-`sendMessage`, and passes `memoryGroupId` so learned/replaced memories stay in that group. Deleting a
+group id. At **Beginner** the effective group is always the standard `"default"` group:
+`useSendMessage` and `useMetaChatSend` force it, `SettingsPanel/MemoryModeContainer.jsx` hides the
+group select, and `UserMemoryContainer` shows only the standard row (the default-group picker and the
+add-group controls are hidden). The stored choice is kept and applies again from Intermediate.
+`useSendMessage` resolves the effective group, filters the memories passed to `sendMessage`, and
+passes `memoryGroupId` so learned/replaced memories stay in that group. Deleting a
 group moves its memories to `"default"` and resets the global default if needed. Selecting a specific
 (non-default) group in the per-chat control also switches the per-chat mode from off to recall so
 the selection takes effect. Groups live inside `user_settings`, so they are exported/imported with
@@ -3465,19 +3469,22 @@ translated label as its id.
 
 - `level` — `"beginner"` (default), `"intermediate"` or `"advanced"`: how much of the product is
   visible. Beginner shows chats and topics only — no Workspaces, Arcanas, MCP Servers or Agents
-  sections, no model selector or default model, no tools button, no chat file rail, no rendering
-  block, no encryption or Data tab, no temperature/top-p. Intermediate adds workspaces (create and
-  browse), rendering, encryption, the Data tab, the model choice, tools and the chat file rail; the
-  Arcanas and MCP Servers sections are visible but **read-only**, and Agents stay hidden. Advanced
-  adds Agents, the edit switches, the interface visibility choices, the Agentic toggle and
-  temperature/top-p.
+  sections, no tools button, no chat file rail, no rendering block, no encryption or Data tab, no
+  temperature/top-p. The model selector and the default model are available at **every** level.
+  Follow-up suggestions and message timestamps default **on** at Beginner (the stored value is `null`
+  until the user touches the switch; an explicit boolean wins). Intermediate adds workspaces (create
+  and browse), rendering, encryption, the Data tab, tools and the chat file rail; the Arcanas and MCP
+  Servers sections are visible but **read-only**, and Agents stay hidden. The two suggestion switches default off there.
+  Advanced adds Agents, the edit switches, the interface visibility choices, the Agentic toggle,
+  temperature/top-p and the "Set title only on first prompt" switch (hidden below Advanced).
 - `manage.{arcanas,mcp_servers,agents}` — one edit switch per area. A switch exists only at Advanced;
   turning it off makes that area read-only and deletes nothing. At Intermediate `canManage(area)` is
   always false and the Experience tab shows a “starts at Advanced” note instead of the switches.
-- `ui.{workspaces,arcanas,mcp_servers,agents,tools,model_selector,files,rendering,encryption}` — the
-  Advanced-only “Visible interface” list. A stored `false` removes a piece that the level, deployment
-  and brand already allow; it can never re-enable a module, brand restriction or level gate, and the
-  list only draws pieces the deployment/brand offer.
+- `ui.{workspaces,arcanas,mcp_servers,agents,tools,model_selector,files}` — the Advanced-only
+  “Visible interface” list. A stored `false` removes a piece that the level, deployment and brand
+  already allow; it can never re-enable a module, brand restriction or level gate, and the list only
+  draws pieces the deployment/brand offer. It covers **interface** pieces only, never settings tabs:
+  rendering and encryption are controlled by the level, not by this list.
 
 `config/experience.js#resolveExperience({stored, brand, userData})` is the single resolver, and
 `hooks/useExperience.ts` is its React accessor (always pass `userData` where it exists, because a
@@ -3503,18 +3510,20 @@ starts a chat with `agentic_mode: true`, `useSendMessage` passes the effective l
 “Agentic mode is on” label. A downgraded chat therefore never keeps the browser agent running
 invisibly, and an Intermediate chat always uses it when the model supports tools.
 
-Visibility reaches the centre of the app. At Beginner the header and prompt show the model's name
-instead of the selector, `Prompt/ToolsButton.jsx` is gone, and the prompt's workspace button is
-hidden; `Header`/`Prompt`/`UserSettingsModal` read `experience.showsConfiguration` plus the matching
-`experience.ui` piece, the sidebar reads `experience.seesWorkspaces`/`seesAgents`, and `ChatPage`
-reads `experience.seesFiles` for the file rail. `Pages/ChatPage.tsx` also drops the rail (and its
-compact header toggle) at Beginner.
+Visibility reaches the centre of the app. The model selector and default model stay available at
+every level; only an Advanced user can hide the selector as a UI piece (`experience.ui.model_selector`),
+which leaves the settings default model untouched. At Beginner the tools button, the prompt's
+workspace button and the chat file rail are gone; the header/prompt read `experience.ui` for the
+selector and tools, the sidebar reads `experience.seesWorkspaces`/`seesAgents`, and `ChatPage` reads
+`experience.seesFiles` for the file rail (and drops its compact header toggle at Beginner).
 
 Every management entry point consults `canManage(area)`: the sidebar add/edit/remove controls for
 Arcanas, MCP servers and Agents, `Pages/ArcanaPage.tsx` (a read-only clone plus `readOnly` on the
 editor), and the workspace panel's "Add new agent" row. Using an existing collection or server stays
-available — using is not configuring. The desktop profile card shows the effective level; the
-compact top bar has no profile card, so a phone sees it in the left sheet.
+available — using is not configuring. The desktop profile card shows the effective level as text and
+a level icon next to the avatar (`data-guide="experience-level-button"`); the compact sheet puts the
+same icon next to its user avatar. Clicking either opens `userSettings` with `initialTab: "advanced"`,
+the Experience tab. The compact top bar has no profile card, so a phone uses the sheet's icon.
 
 The settings tab is labelled Experience (`Erfahrungsstufe`) but its deep-link id stays `advanced`.
 Rendering lives in the **Chat** tab, not Experience. The Meta chat reports the effective level, the

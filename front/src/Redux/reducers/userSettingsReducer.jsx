@@ -23,7 +23,9 @@ function baseInitialState() {
     mcp_servers: [],
     timeout: 300000,
     memory_mode: 0,
-    suggest_user_prompts: false,
+    // null follows the level: on at Beginner, off from Intermediate. An
+    // explicit choice is stored as a boolean and always wins.
+    suggest_user_prompts: null,
     html_render_mode: "off",
     html_load_external: false,
     html_sanitization: "strict",
@@ -36,7 +38,8 @@ function baseInitialState() {
     collapse_reasoning_while_streaming: true,
     document_conversion_mode: "choice",
     conversation_summaries: true,
-    show_timestamps: false,
+    // null follows the level, like suggest_user_prompts.
+    show_timestamps: null,
     // Show the confidential/public data switch at the top of a chat when the
     // deployment and brand offer it. `null` follows the deployment's
     // `userSettings.show_data_classification` (default true); a user's own switch
@@ -813,8 +816,18 @@ export const selectMemoryMode = (state) => {
   const memoryMode = state.user_settings.memory_mode;
   return [0, 1, 2].includes(memoryMode) ? memoryMode : 0;
 };
-export const selectSuggestUserPrompts = (state) =>
-  state.user_settings.suggest_user_prompts ?? false;
+// Two switches follow the level until the user touches them: Beginner starts
+// with follow-up suggestions and message timestamps on, Intermediate and
+// Advanced with both off. An explicit boolean from the Chat tab wins.
+const levelDefaultsToOn = (state) => {
+  const level = state.user_settings?.experience?.level;
+  if (level) return level === "beginner";
+  return state.user_settings?.advanced_mode !== true;
+};
+export const selectSuggestUserPrompts = (state) => {
+  const stored = state.user_settings.suggest_user_prompts;
+  return typeof stored === "boolean" ? stored : levelDefaultsToOn(state);
+};
 // A brand may take the three HTML rendering controls away (GAIA does). Their
 // effective value is then the deployment default from front.json — `initialState`
 // is exactly that — never the stored preference. The stored value stays, so a
@@ -860,8 +873,10 @@ export const selectDocumentConversionMode = (state) => {
 };
 export const selectConversationSummaries = (state) =>
   state.user_settings.conversation_summaries ?? true;
-export const selectShowTimestamps = (state) =>
-  state.user_settings.show_timestamps ?? false;
+export const selectShowTimestamps = (state) => {
+  const stored = state.user_settings.show_timestamps;
+  return typeof stored === "boolean" ? stored : levelDefaultsToOn(state);
+};
 // `null` (or a profile stored before the switch existed) follows the deployment,
 // so hiding the switch in front.json reaches existing profiles too; an explicit
 // true/false from the Privacy tab always wins.

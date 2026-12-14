@@ -34,6 +34,7 @@ import {
 } from "../Redux/reducers/userSettingsReducer";
 import { createMetaToolRunner, getMetaToolDefinitions } from "../utils/metaTools";
 import { isFeatureEnabled } from "../config/deployment";
+import { useExperience } from "./useExperience";
 import { isDataClassificationEnabled } from "../config/dataClassification";
 import { saveFileReady } from "../db";
 
@@ -168,6 +169,7 @@ export function useMetaChatSend(modelsData = []) {
   const dispatch = useDispatch();
   const timeout = useSelector(selectTimeout);
   const userSettings = useSelector(selectUserSettings);
+  const experience = useExperience();
   const interfaceSettings = useSelector((state) => state.interface_settings);
   const memories = useSelector(selectAllMemories);
   const memoryGroups = useSelector(selectMemoryGroups);
@@ -192,9 +194,11 @@ export function useMetaChatSend(modelsData = []) {
 
       const groupOverride = localState.settings?.memory_group_override;
       const requestedGroup =
-        groupOverride && groupOverride !== "default"
-          ? groupOverride
-          : defaultMemoryGroup;
+        experience.level === "beginner"
+          ? "default"
+          : groupOverride && groupOverride !== "default"
+            ? groupOverride
+            : defaultMemoryGroup;
       const effectiveMemoryGroup =
         requestedGroup === "default" ||
         memoryGroups.some((group) => group.id === requestedGroup)

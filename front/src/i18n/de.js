@@ -1816,7 +1816,8 @@ export default {
       ui_title: "Sichtbare Oberfläche",
       ui_description:
         "Blenden Sie Teile der Oberfläche aus, die Sie nicht verwenden. Das entfernt sie nur aus Ihrer Ansicht; es löscht keine Daten und ändert keine Berechtigungen.",
-      model_locked: "Die Modellauswahl beginnt bei Fortgeschritten.",
+      model_locked: "Die Modellauswahl ist in Ihrer Oberfläche ausgeblendet.",
+      open_settings: "Erfahrungsstufe öffnen",
       ui: {
         workspaces: "Bereich Arbeitsbereiche",
         arcanas: "Bereich Arcanas",
@@ -1825,8 +1826,6 @@ export default {
         tools: "Werkzeug-Schaltfläche",
         model_selector: "Modellauswahl",
         files: "Dateibereich im Chat",
-        rendering: "Darstellungseinstellungen",
-        encryption: "Verschlüsselungseinstellungen",
       },
       levels: {
         beginner: {

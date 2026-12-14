@@ -74,13 +74,6 @@ const PROFILE_TABS = [
     descriptionKey: "user_settings.tabs.privacy.description",
   },
   {
-    id: "advanced",
-    icon: Settings2,
-    labelKey: "user_settings.tabs.advanced.label",
-    titleKey: "user_settings.tabs.advanced.title",
-    descriptionKey: "user_settings.tabs.advanced.description",
-  },
-  {
     id: "memories",
     icon: Brain,
     labelKey: "user_settings.tabs.memories.label",
@@ -100,6 +93,13 @@ const PROFILE_TABS = [
     labelKey: "user_settings.tabs.data.label",
     titleKey: "user_settings.tabs.data.title",
     descriptionKey: "user_settings.tabs.data.description",
+  },
+  {
+    id: "advanced",
+    icon: Settings2,
+    labelKey: "user_settings.tabs.advanced.label",
+    titleKey: "user_settings.tabs.advanced.title",
+    descriptionKey: "user_settings.tabs.advanced.description",
   },
 ];
 
@@ -163,7 +163,7 @@ export default function UserSettingsModal({
     // A Beginner has no configuration surfaces: no rendering options and no
     // encryption keys. Both return with Intermediate.
     if (tab.id === "encryption")
-      return !beginner && experience.ui.encryption && isFeatureEnabled("e2ee");
+      return !beginner && isFeatureEnabled("e2ee");
     // Data management (import/export, backup, sync) is an Intermediate surface;
     // Beginner is the simple chat view.
     if (tab.id === "data") return !beginner;
@@ -236,21 +236,19 @@ export default function UserSettingsModal({
     if (activeTab === "chat") {
       return (
         <div className="flex flex-col gap-5">
-          {!beginner &&
-            experience.ui.model_selector &&
-            (modelsData ? (
-              <DefaultModelSelector modelsData={modelsData} />
-            ) : (
-              <p className="text-sm text-base-content/70">
-                {t("common.loading")}
-              </p>
-            ))}
+          {modelsData ? (
+            <DefaultModelSelector modelsData={modelsData} />
+          ) : (
+            <p className="text-sm text-base-content/70">
+              {t("common.loading")}
+            </p>
+          )}
           <div data-guide="submission-preference">
             <SubmissionPreference />
           </div>
           <ConversationSummaryPreference />
           <MessageDisplayPreference />
-          {!beginner && experience.ui.rendering && (
+          {!beginner && (
             <div data-guide="rendering-preference">
               <RenderingPreferences />
             </div>

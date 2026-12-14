@@ -22,6 +22,7 @@ import {
   setDefaultMemoryGroup,
 } from "../../Redux/reducers/userSettingsReducer";
 import { useModal } from "../ModalContext";
+import { useExperience } from "../../hooks/useExperience";
 
 export default function UserMemoryContainer({ localState }) {
   const { t } = useTranslation();
@@ -30,6 +31,8 @@ export default function UserMemoryContainer({ localState }) {
   const groups = useSelector(selectMemoryGroups);
   const defaultGroup = useSelector(selectDefaultMemoryGroup);
   const { openModal } = useModal();
+  const experience = useExperience();
+  const beginner = experience.level === "beginner";
 
   const [showAdd, setShowAdd] = useState(false);
   const [newGroupName, setNewGroupName] = useState("");
@@ -40,6 +43,11 @@ export default function UserMemoryContainer({ localState }) {
     { id: "default", name: t("user_settings.memory.groups.default_name") },
     ...groups,
   ];
+  // Beginner always uses the standard group; the chooser and the custom groups
+  // stay out of the profile. The standard row still opens its memories.
+  const visibleGroups = beginner
+    ? allGroups.filter((group) => group.id === "default")
+    : allGroups;
 
   const countForGroup = (groupId) =>
     memories.filter((memory) => (memory.groupId ?? "default") === groupId)
@@ -81,7 +89,7 @@ export default function UserMemoryContainer({ localState }) {
       </div>
 
       <div className="flex flex-col gap-1">
-        {allGroups.map((group) => (
+        {visibleGroups.map((group) => (
           <div
             key={group.id}
             className="flex min-h-11 items-center gap-2 rounded-lg border border-base-300 px-2.5 py-1.5"
@@ -181,6 +189,7 @@ export default function UserMemoryContainer({ localState }) {
         ))}
       </div>
 
+      {!beginner && (
       <label className="flex items-center gap-2">
         <span className="shrink-0 text-xs font-medium text-base-content">
           {t("user_settings.memory.groups.default_label")}
@@ -192,15 +201,16 @@ export default function UserMemoryContainer({ localState }) {
           }
           className="min-w-0 flex-1 rounded-md border border-base-300 bg-base-100 px-2 py-1.5 text-xs text-base-content focus:border-accent focus:outline-none"
         >
-          {allGroups.map((group) => (
+          {visibleGroups.map((group) => (
             <option key={group.id} value={group.id}>
               {group.name}
             </option>
           ))}
         </select>
       </label>
+      )}
 
-      {showAdd ? (
+      {!beginner && (showAdd ? (
         <div className="flex gap-2">
           <input
             value={newGroupName}
@@ -250,7 +260,7 @@ export default function UserMemoryContainer({ localState }) {
           <Plus className="h-3.5 w-3.5" aria-hidden="true" />
           {t("user_settings.memory.groups.add")}
         </button>
-      )}
+      ))}
     </section>
   );
 }

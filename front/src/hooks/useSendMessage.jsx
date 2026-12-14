@@ -52,11 +52,15 @@ export function useSendMessage() {
     // A deployment or brand without the memories feature gets neither recall nor
     // learning, even if a stored profile still carries a memory mode.
     const memoriesEnabled = isFeatureEnabled("memories");
+    // Beginner always uses the standard memory group: the group chooser is
+    // hidden in the profile and the chat settings.
     const groupOverride = localState?.settings?.memory_group_override;
     const requestedGroup =
-      groupOverride && groupOverride !== "default"
-        ? groupOverride
-        : defaultMemoryGroup;
+      experience.level === "beginner"
+        ? "default"
+        : groupOverride && groupOverride !== "default"
+          ? groupOverride
+          : defaultMemoryGroup;
     const effectiveMemoryGroup =
       requestedGroup === "default" ||
       memoryGroups.some((group) => group.id === requestedGroup)

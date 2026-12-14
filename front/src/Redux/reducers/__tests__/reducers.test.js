@@ -274,7 +274,8 @@ describe("user settings reducer", () => {
 
   it("toggles message timestamps and imports them", () => {
     let state = init(userSettingsReducer);
-    expect(selectShowTimestamps({ user_settings: state })).toBe(false);
+    // A new account follows the level; Beginner starts with timestamps on.
+    expect(selectShowTimestamps({ user_settings: state })).toBe(true);
 
     state = userSettingsReducer(state, setShowTimestamps(true));
     expect(selectShowTimestamps({ user_settings: state })).toBe(true);
@@ -289,7 +290,7 @@ describe("user settings reducer", () => {
   it("falls back to safe selector values", () => {
     expect(selectMemoryMode({ user_settings: { memory_mode: 99 } })).toBe(0);
     expect(selectConversationSummaries({ user_settings: {} })).toBe(true);
-    expect(selectShowTimestamps({ user_settings: {} })).toBe(false);
+    expect(selectShowTimestamps({ user_settings: {} })).toBe(true);
     expect(selectAdvancedMode({ user_settings: {} })).toBe(false);
   });
 

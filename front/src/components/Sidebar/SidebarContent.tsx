@@ -90,6 +90,7 @@ import SidebarUserCard from "./SidebarUserCard";
 import UserContainer from "../Header/UserContainer";
 import { usePanelLayout } from "../../hooks/usePanelLayout";
 import { useExperience } from "../../hooks/useExperience";
+import { experienceLevelIcon } from "./experienceLevelIcon";
 import AiServicesMenu from "./AiServicesMenu";
 import { useToast } from "../../hooks/useToast";
 import SidebarUsageSummary from "../../modals/UserSettings/SidebarUsageSummary";
@@ -152,6 +153,7 @@ export default function SidebarContent({
   // the brand/deployment/role ceilings decide the maximum, not the stored
   // preference. Edit switches are resolved per area and checked by each list.
   const experience = useExperience(userData);
+  const LevelIcon = experienceLevelIcon(experience.level);
   const advancedMode = experience.seesAdvancedAreas;
   // The level decides what may appear; the Advanced interface choices can only
   // remove a piece that is already allowed. Agents stay off the sidebar until
@@ -1017,9 +1019,30 @@ export default function SidebarContent({
     </button>
   );
 
+  const compactLevelButton = (
+    <button
+      type="button"
+      data-guide="experience-level-button"
+      onClick={() =>
+        openModal("userSettings", {
+          localState,
+          userData,
+          modelsData,
+          initialTab: "advanced",
+        })
+      }
+      aria-label={t("user_settings.experience.open_settings")}
+      title={t("user_settings.experience.open_settings")}
+      className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-base-content/60 transition-colors hover:bg-base-200 hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
+    >
+      <LevelIcon size={16} aria-hidden="true" />
+    </button>
+  );
+
   const compactLeftActions = (
     <>
       {compactUserButton}
+      {compactLevelButton}
       {isFeatureEnabled("meta_chat") && (
         <Tooltip text={t("meta_chat.help_tooltip")}>
           <button

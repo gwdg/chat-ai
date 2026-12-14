@@ -70,12 +70,10 @@ const renderTab = (
 };
 
 describe("User settings tabs", () => {
-  it("keeps a Beginner's chat tab free of the model choice and rendering", () => {
+  it("keeps the model choice on a Beginner's chat tab but hides rendering", () => {
     renderTab("chat");
 
-    expect(
-      screen.queryByTestId("default-model-selector"),
-    ).not.toBeInTheDocument();
+    expect(screen.getByTestId("default-model-selector")).toBeInTheDocument();
     expect(
       screen.queryByRole("radio", { name: /^Advanced/ }),
     ).not.toBeInTheDocument();
@@ -138,18 +136,48 @@ describe("User settings tabs", () => {
     });
     expect(summaries).toBeInTheDocument();
     expect(timestamps).toBeInTheDocument();
-
-    expect(store.getState().user_settings.suggest_user_prompts).toBe(false);
+    // Beginner defaults both switches on without storing an explicit choice.
+    expect(suggestions).toBeChecked();
+    expect(timestamps).toBeChecked();
+    expect(store.getState().user_settings.suggest_user_prompts).toBeNull();
     expect(store.getState().user_settings.conversation_summaries).toBe(true);
-    expect(store.getState().user_settings.show_timestamps).toBe(false);
+    expect(store.getState().user_settings.show_timestamps).toBeNull();
 
     fireEvent.click(suggestions);
     fireEvent.click(summaries);
     fireEvent.click(timestamps);
 
-    expect(store.getState().user_settings.suggest_user_prompts).toBe(true);
+    expect(store.getState().user_settings.suggest_user_prompts).toBe(false);
     expect(store.getState().user_settings.conversation_summaries).toBe(false);
-    expect(store.getState().user_settings.show_timestamps).toBe(true);
+    expect(store.getState().user_settings.show_timestamps).toBe(false);
+  });
+
+  it("turns suggestions and timestamps off by default from Intermediate", () => {
+    renderTab("chat", undefined, "intermediate");
+
+    expect(
+      screen.getByRole("switch", { name: "Suggest follow-up prompts" }),
+    ).not.toBeChecked();
+    expect(
+      screen.getByRole("switch", { name: "Show message timestamps" }),
+    ).not.toBeChecked();
+  });
+
+  it("offers the title-once switch only at Advanced", () => {
+    renderTab("chat", undefined, "intermediate");
+    expect(
+      screen.queryByRole("switch", {
+        name: "Set title only on first prompt",
+      }),
+    ).not.toBeInTheDocument();
+
+    cleanup();
+    renderTab("chat", undefined, "advanced");
+    expect(
+      screen.getByRole("switch", {
+        name: "Set title only on first prompt",
+      }),
+    ).toBeInTheDocument();
   });
 
   it("offers the data classification switch in the privacy tab, not in chat", () => {
@@ -173,13 +201,17 @@ describe("User settings tabs", () => {
     ).not.toBeInTheDocument();
   });
 
-  it("offers Usage and Experience in the tab list", () => {
+  it("offers Usage and Experience in the tab list, with Experience last", () => {
     renderTab("profile");
 
     expect(screen.getByRole("button", { name: "Usage" })).toBeInTheDocument();
     expect(
       screen.getByRole("button", { name: "Experience" }),
     ).toBeInTheDocument();
+    const tabs = [
+      ...document.querySelectorAll('[data-guide^="settings-tab-"]'),
+    ];
+    expect(tabs.at(-1)).toHaveAttribute("data-guide", "settings-tab-advanced");
   });
 
   it("drops the Memories tab when the deployment disables memories", () => {
