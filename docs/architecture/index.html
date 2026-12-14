@@ -6068,9 +6068,11 @@ x-saia-bridge-depth: 2
         <div class="card">
           <h3>Depth · the edit switches</h3>
           <p>
-            <code>experience.manage.{arcanas,mcp_servers,agents}</code> is independent per area and
-            exists only at Advanced. Switching one off makes its area read-only without deleting
-            anything; the separate <code>experience.ui</code> list removes optional surfaces from an
+            <code>experience.manage.{arcanas,mcp_servers,agents}</code> is resolved per area and
+            exists only at Advanced. Arcanas and Agents have a switch; switching one off makes its area
+            read-only without deleting anything. MCP servers have no read-only switch, because adding a
+            server is how the user connects one — Advanced is the capability, and a brand can still
+            forbid it. The separate <code>experience.ui</code> list removes optional surfaces from an
             Advanced user's own view.
           </p>
         </div>

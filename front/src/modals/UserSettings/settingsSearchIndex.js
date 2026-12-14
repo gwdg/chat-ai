@@ -1,5 +1,5 @@
 import {
-  EXPERIENCE_AREAS,
+  EXPERIENCE_SWITCH_AREAS,
   EXPERIENCE_UI_PIECES,
   experienceRank,
   isExperienceUiPieceAvailable,
@@ -294,7 +294,7 @@ export function buildSettingsSearchEntries() {
   // groups are refused below Advanced by their reducers, so the search points at
   // the level cards instead of offering an inert toggle.
   if (isAdvancedModeUseful()) {
-    for (const area of EXPERIENCE_AREAS.filter(areaAvailable)) {
+    for (const area of EXPERIENCE_SWITCH_AREAS.filter(areaAvailable)) {
       entries.push(
         entry({
           id: `experience-manage-${area}`,

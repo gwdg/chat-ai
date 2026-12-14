@@ -78,9 +78,11 @@ describe("experience levels", () => {
       }),
       brand: brand(),
     });
+    // MCP server management has no read-only switch: Advanced is the capability,
+    // so a stored `false` does not take it away.
     expect(resolved.manage).toEqual({
       arcanas: true,
-      mcp_servers: false,
+      mcp_servers: true,
       agents: true,
     });
     expect(resolved.seesAgents).toBe(true);

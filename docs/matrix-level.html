@@ -460,7 +460,7 @@
         <tbody>
           <tr><td><span class="opt">Report effective level, switches and hidden pieces</span></td><td><span class="badge on">On</span></td><td><span class="badge on">On</span></td><td><span class="badge on">On</span></td><td><code>get_user_settings</code> output</td></tr>
           <tr><td><span class="opt">Propose the level</span></td><td><span class="badge on">On</span></td><td><span class="badge on">On</span></td><td><span class="badge on">On</span></td><td><code>experience_level</code>; a GAIA student cannot propose Advanced</td></tr>
-          <tr><td><span class="opt">Propose an edit switch</span></td><td><span class="badge off">Dropped</span></td><td><span class="badge off">Dropped</span></td><td><span class="badge on">On</span></td><td><code>experience_manage</code>; refused below Advanced</td></tr>
+          <tr><td><span class="opt">Propose an edit switch</span></td><td><span class="badge off">Dropped</span></td><td><span class="badge off">Dropped</span></td><td><span class="badge on">On</span></td><td><code>experience_manage</code> for Arcanas and Agents; refused below Advanced. MCP server management has no switch</td></tr>
           <tr><td><span class="opt">Propose an interface choice</span></td><td><span class="badge off">Dropped</span></td><td><span class="badge off">Dropped</span></td><td><span class="badge on">On</span></td><td><code>experience_ui</code>; refused below Advanced</td></tr>
           <tr><td><span class="opt">Propose Agentic mode for a chat</span></td><td><span class="badge off">Dropped</span></td><td><span class="badge off">Dropped</span></td><td><span class="badge on">On</span></td><td><code>SET_CONVERSATION_SETTING agentic_mode</code>; refused below Advanced</td></tr>
         </tbody>
@@ -485,7 +485,7 @@
       </div>
       <div class="note">
         <h3>Reducer defaults</h3>
-        <p>Advanced seeds the three edit switches on. Lower levels seed them off, and the resolver forces them off below Advanced anyway.</p>
+        <p>Advanced seeds the edit switches on. Lower levels seed them off, and the resolver forces them off below Advanced anyway. MCP servers have no read-only switch, because adding a server is how the user connects one: <code>manage.mcp_servers</code> follows the level, and a brand can still forbid it.</p>
       </div>
       <div class="note">
         <h3>Agentic mode</h3>
