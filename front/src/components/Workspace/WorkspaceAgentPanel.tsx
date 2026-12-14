@@ -81,7 +81,8 @@ export default function WorkspaceAgentPanel({
   const { openModal } = useModal();
   const { notifyError } = useToast();
   const { canManage } = useExperience();
-  const canAddAgents = canManage("agents");
+  const canEditAgents = canManage("agents");
+  const canAddAgents = canEditAgents;
   const agents = useAgents();
   const links = useWorkspaceAgents(workspaceId);
   const [pickerKind, setPickerKind] = useState<ConnectionKind | null>(null);
@@ -168,6 +169,39 @@ export default function WorkspaceAgentPanel({
       },
     });
   };
+
+  if (!canEditAgents) {
+    const currentTitle =
+      attachedKind === "remote"
+        ? t("workspace.agent.remote_title")
+        : attachedKind === "opencode"
+          ? t("workspace.agent.opencode_title")
+          : t("workspace.agent.browser_title");
+    return (
+      <section
+        className={
+          framed
+            ? "rounded-xl border border-base-300 bg-base-100 p-1.5"
+            : undefined
+        }
+        data-guide="workspace-agent"
+      >
+        {framed && (
+          <div className="flex items-center justify-between px-1 py-0.5">
+            <span className="text-[10px] font-semibold uppercase tracking-wider text-base-content/45">
+              {t("workspace.agent.title")}
+            </span>
+          </div>
+        )}
+        <p className="px-1 py-1 text-xs text-base-content/75">
+          {t("workspace.agent.current", { agent: currentTitle })}
+        </p>
+        <p className="px-1 pb-1 text-[10px] leading-relaxed text-base-content/50">
+          {t("workspace.agent.read_only")}
+        </p>
+      </section>
+    );
+  }
 
   return (
     <section

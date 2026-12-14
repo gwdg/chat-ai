@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   EXPERIENCE_AREAS,
   brandExperiencePolicy,
+  experienceDefaults,
   experienceRank,
   experienceRoleCap,
   experienceShowsArea,
@@ -122,22 +123,38 @@ describe("experience levels", () => {
     expect(intermediate.ui.files).toBe(true);
   });
 
+  it("exposes one level-defaults table", () => {
+    expect(experienceDefaults("beginner")).toMatchObject({
+      agenticMode: false,
+      followUpSuggestions: true,
+      messageTimestamps: true,
+      memoryGroup: "default",
+      samplingControls: false,
+      titleOnce: false,
+    });
+    expect(experienceDefaults("intermediate")).toMatchObject({
+      agenticMode: true,
+      followUpSuggestions: false,
+      messageTimestamps: false,
+      memoryGroup: null,
+      samplingControls: false,
+      titleOnce: false,
+    });
+    expect(experienceDefaults("advanced")).toMatchObject({
+      agenticMode: true,
+      followUpSuggestions: false,
+      messageTimestamps: false,
+      memoryGroup: null,
+      samplingControls: true,
+      titleOnce: true,
+    });
+  });
+
   it("resolves the effective Agentic mode by level", () => {
     expect(resolveAgenticMode("beginner", true)).toBe(false);
     expect(resolveAgenticMode("intermediate", false)).toBe(true);
     expect(resolveAgenticMode("advanced", undefined)).toBe(true);
     expect(resolveAgenticMode("advanced", false)).toBe(false);
-  });
-
-  it("reads the deprecated advanced_mode alias when no level is stored", () => {
-    expect(
-      resolveExperience({ stored: { advanced_mode: true }, brand: brand() })
-        .requestedLevel,
-    ).toBe("advanced");
-    expect(
-      resolveExperience({ stored: { advanced_mode: false }, brand: brand() })
-        .level,
-    ).toBe("beginner");
   });
 });
 

@@ -21,58 +21,50 @@ export default function SidebarUserCard({ localState, userData, modelsData }) {
 
   return (
     <div
-      role="button"
-      tabIndex={0}
-      onClick={openUserSettings}
-      onKeyDown={(e) => {
-        if (e.key === "Enter" || e.key === " ") {
-          e.preventDefault();
-          openUserSettings();
-        }
-      }}
-      aria-label={t("user_settings.title")}
-      className="user-profile-block flex items-center gap-2 px-3 py-3 rounded-2xl cursor-pointer hover:bg-base-200 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
-      data-guide="user-settings"
+      className="flex items-center gap-2 rounded-2xl px-3 py-3 transition-colors hover:bg-base-200"
       style={{ WebkitTapHighlightColor: "transparent" }}
     >
-      {/* Presentation only — the whole card is the click target. */}
-      <UserContainer
-        localState={localState}
-        userData={userData}
-        modelsData={modelsData}
-        interactive={false}
-      />
+      <button
+        type="button"
+        onClick={openUserSettings}
+        aria-label={t("user_settings.title")}
+        data-guide="user-settings"
+        className="user-profile-block flex min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-lg text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
+      >
+        <UserContainer
+          localState={localState}
+          userData={userData}
+          modelsData={modelsData}
+          interactive={false}
+        />
+        <div className="min-w-0 flex-1">
+          {name && (
+            <p className="truncate text-sm font-medium text-base-content">
+              {name}
+            </p>
+          )}
+          {org && (
+            <p className="truncate text-xs text-base-content/70">{org}</p>
+          )}
+        </div>
+      </button>
       <button
         type="button"
         data-guide="experience-level-button"
-        onClick={(event) => {
-          event.stopPropagation();
+        onClick={() =>
           openModal("userSettings", {
             localState,
             userData,
             modelsData,
             initialTab: "advanced",
-          });
-        }}
-        onKeyDown={(event) => event.stopPropagation()}
+          })
+        }
         aria-label={t("user_settings.experience.open_settings")}
         title={t("user_settings.experience.open_settings")}
         className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-base-content/55 transition hover:bg-base-200 hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
       >
         <LevelIcon size={16} aria-hidden="true" />
       </button>
-      <div className="flex-1 min-w-0">
-        {name && (
-          <p className="truncate text-sm font-medium text-base-content">
-            {name}
-          </p>
-        )}
-        {org && (
-          <p className="truncate text-xs text-base-content/70">
-            {org}
-          </p>
-        )}
-      </div>
       <SyncStatusButton
         onOpenSettings={() =>
           openModal("userSettings", {

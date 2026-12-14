@@ -24,6 +24,7 @@ import {
 } from "../db/workspaceDb";
 import { getFolder } from "../db";
 import { useExperience } from "./useExperience";
+import { experienceDefaults } from "../config/experience";
 
 export function useSendMessage() {
   const dispatch = useDispatch();
@@ -75,7 +76,7 @@ export function useSendMessage() {
     // Beginner always uses the standard memory group: the group chooser is
     // hidden in the profile and the chat settings.
     const effectiveMemoryGroup =
-      experience.level === "beginner"
+      experienceDefaults(experience.level).memoryGroup === "default"
         ? "default"
         : resolveMemoryGroup({
             settings: localState?.settings,

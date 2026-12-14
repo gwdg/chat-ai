@@ -29,9 +29,9 @@ export default function MemoryModeContainer({ localState, setLocalState }) {
   const { t } = useTranslation();
   const { openModal } = useModal();
   const globalMemoryMode = useSelector(selectMemoryMode);
-  const memoryGroups = useSelector(selectMemoryGroups);
+  const memoryGroups = useSelector(selectMemoryGroups) ?? [];
   const defaultMemoryGroup = useSelector(selectDefaultMemoryGroup);
-  const memories = useSelector(selectAllMemories);
+  const memories = useSelector(selectAllMemories) ?? [];
   const conversationId = localState?.id;
   const workspaceLinks = useChatWorkspaces(conversationId);
   const allWorkspaces = useWorkspaceList();

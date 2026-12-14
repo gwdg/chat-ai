@@ -11,9 +11,8 @@ import { resolveExperience } from "../config/experience";
  * send an explicit `course_role`, which outranks the brand mapping. Components
  * without user data still get the brand/role ceiling from the active brand.
  *
- * The resolver reads the whole `user_settings` object (the level and the
- * deprecated `advanced_mode` alias), so pass it through unchanged rather than
- * the `experience` slice alone.
+ * The resolver reads the whole `user_settings` object, so pass it through
+ * unchanged rather than the `experience` slice alone.
  */
 export function useExperience(userData = null) {
   const stored = useSelector((state) => state.user_settings);

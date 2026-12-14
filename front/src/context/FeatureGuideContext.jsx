@@ -10,10 +10,12 @@ import {
 import { createPortal } from "react-dom";
 import { useLocation } from "react-router";
 import { useDispatch, useSelector } from "react-redux";
+import { useExperience } from "../hooks/useExperience";
 
 import {
   getFeatureGuide,
   isFeatureGuideAvailable,
+  isFeatureGuideVisible,
 } from "../config/featureGuides";
 import { buildUseCaseGuide } from "../config/useCases";
 import { isTargetCovered, selectGuideTarget } from "./featureGuideHighlight";
@@ -108,12 +110,28 @@ export function FeatureGuideProvider({ children }) {
     setTargetRect(null);
   }, []);
 
+  const experience = useExperience();
   const startGuide = useCallback(
     (featureId) => {
       // The catalog and the Meta chat already hide an unavailable guide, but a
       // `/tutorial/<id>` link or a marker from an imported chat can still name
-      // one. Starting it would highlight elements this deployment never renders.
-      if (!enabled || !isFeatureGuideAvailable(featureId)) return;
+      // one. Starting it would highlight elements this deployment never renders,
+      // or a surface this level does not show. In the latter case, open the
+      // Experience tab instead of a dead tour.
+      if (!enabled || !isFeatureGuideVisible(featureId, experience.level)) {
+        if (
+          enabled &&
+          isFeatureGuideAvailable(featureId) &&
+          !isFeatureGuideVisible(featureId, experience.level)
+        ) {
+          window.dispatchEvent(
+            new CustomEvent("chatai:open-settings", {
+              detail: { tab: "advanced" },
+            }),
+          );
+        }
+        return;
+      }
       setCompletion(null);
       setTargetRect(null);
       setCursor({
@@ -122,7 +140,7 @@ export function FeatureGuideProvider({ children }) {
       });
       setActive({ id: featureId, step: 0 });
     },
-    [enabled],
+    [enabled, experience.level],
   );
 
   const startCustomGuide = useCallback(

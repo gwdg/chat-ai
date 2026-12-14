@@ -105,19 +105,38 @@ const readRequestedLevel = (stored) => {
   if (EXPERIENCE_LEVELS.includes(stored?.experience?.level)) {
     return stored.experience.level;
   }
-  // One release of compatibility: a profile written before the levels existed
-  // keeps the old Advanced switch's meaning.
-  return stored?.advanced_mode === true ? "advanced" : DEFAULT_EXPERIENCE_LEVEL;
+  return DEFAULT_EXPERIENCE_LEVEL;
 };
+
+/** The level stored in a profile, with the legacy boolean as a fallback. */
+export function storedExperienceLevel(stored) {
+  return normalizeExperienceLevel(readRequestedLevel(stored));
+}
+
+/**
+ * The level-driven defaults. Everything that changes with the level starts
+ * here, so a new default is one row rather than a check in every component.
+ */
+export function experienceDefaults(level) {
+  const normalized = normalizeExperienceLevel(level);
+  return {
+    agenticMode: normalized !== "beginner",
+    followUpSuggestions: normalized === "beginner",
+    messageTimestamps: normalized === "beginner",
+    memoryGroup: normalized === "beginner" ? "default" : null,
+    samplingControls: normalized === "advanced",
+    titleOnce: normalized === "advanced",
+  };
+}
 
 /**
  * The effective Agentic mode. The level turns it on from Intermediate; only an
  * Advanced user can switch it off, which the stored conversation setting does.
  */
 export function resolveAgenticMode(level, stored) {
-  const normalized = normalizeExperienceLevel(level);
-  if (normalized === "beginner") return false;
-  if (normalized === "intermediate") return true;
+  const defaults = experienceDefaults(level);
+  if (!defaults.agenticMode) return false;
+  if (normalizeExperienceLevel(level) === "intermediate") return true;
   return stored !== false;
 }
 

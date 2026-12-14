@@ -30,17 +30,24 @@ import { ScenarioDocumentation } from "./documentation";
 export async function seedUserSettings(
   target: Page | BrowserContext,
   settings: Record<string, unknown>,
+  interfaceSettings: Record<string, unknown> | null = null,
 ): Promise<void> {
-  await target.addInitScript((seed) => {
-    if (localStorage.getItem("persist:root")) return;
-    localStorage.setItem(
-      "persist:root",
-      JSON.stringify({
-        user_settings: JSON.stringify(seed),
-        _persist: JSON.stringify({ version: 11, reflushed: true }),
-      }),
-    );
-  }, settings);
+  await target.addInitScript(
+    ({ seed, interfaceSeed }) => {
+      if (localStorage.getItem("persist:root")) return;
+      localStorage.setItem(
+        "persist:root",
+        JSON.stringify({
+          user_settings: JSON.stringify(seed),
+          ...(interfaceSeed
+            ? { interface_settings: JSON.stringify(interfaceSeed) }
+            : {}),
+          _persist: JSON.stringify({ version: 11, reflushed: true }),
+        }),
+      );
+    },
+    { seed: settings, interfaceSeed: interfaceSettings },
+  );
 }
 
 export const MOCK_MODELS = [

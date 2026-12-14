@@ -132,6 +132,14 @@ export default function ArcanaList() {
             {collections.length}
           </span>
         )}
+        {available && !canManageArcanas && (
+          <span
+            className="rounded-full bg-base-200 px-1.5 py-0.5 text-[10px] font-semibold text-base-content/55"
+            title={t("user_settings.experience.read_only_until_advanced")}
+          >
+            {t("arcanas.role_reader")}
+          </span>
+        )}
         {canManageArcanas && (
           <button
             type="button"
