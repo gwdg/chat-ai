@@ -289,28 +289,48 @@ describe("createWorkspaceTools", () => {
     expect(output).toContain("file intro.txt (3 bytes)");
   });
 
-  it("accepts the chat's conversation id as its own storage source", async () => {
-    const chatSource = {
-      id: "chat-storage:chat-1:folder-1",
+  it("accepts a conversation id or workspace id as the chat's storage source", async () => {
+    const ownChat = {
+      id: "chat-storage:ws-1:chat-1",
       workspaceId: "ws-1",
       kind: "chat",
       label: "My chat",
-      config: {},
+      config: { conversationId: "chat-1" },
       capabilities,
       status: "connected",
       createdAt: 1,
       lastModified: 1,
     };
-    mocks.sources.mockResolvedValue([browserSource, arcanaSource, chatSource]);
+    const otherChat = {
+      id: "chat-storage:ws-1:conv-2",
+      workspaceId: "ws-1",
+      kind: "chat",
+      label: "Other chat",
+      config: { conversationId: "conv-2" },
+      capabilities,
+      status: "connected",
+      createdAt: 1,
+      lastModified: 1,
+    };
+    mocks.sources.mockResolvedValue([
+      browserSource,
+      arcanaSource,
+      ownChat,
+      otherChat,
+    ]);
     const provider = providerWith({
       list: vi.fn(async () => ({ entries: [] })),
     });
     mocks.createProvider.mockReturnValue(provider);
 
     const files = await tool("workspace_files");
-    await files.run({ source: "chat-1", path: "/" });
+    await files.run({ source: "conv-2", path: "/" });
+    expect(mocks.createProvider).toHaveBeenCalledWith(otherChat);
 
-    expect(mocks.createProvider).toHaveBeenCalledWith(chatSource);
+    // The workspace id alone means this chat's own folder.
+    mocks.createProvider.mockClear();
+    await files.run({ source: "ws-1", path: "/" });
+    expect(mocks.createProvider).toHaveBeenCalledWith(ownChat);
     expect(provider.list).toHaveBeenCalledWith("/");
   });
 

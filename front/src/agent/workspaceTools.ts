@@ -298,13 +298,27 @@ export async function createWorkspaceTools(
         (item) => item.label.toLowerCase() === reference.toLowerCase(),
       );
     if (!source) {
-      // The workspace prompt names the chat's folder as `/chats/<conversationId>`,
-      // so a model may pass the conversation id as the source. The derived chat
-      // source carries that id: `chat-storage:<conversationId>:<folder>`.
-      const prefix = `chat-storage:${reference.toLowerCase()}:`;
-      source = bundle.sources.find((item) =>
-        item.id.toLowerCase().startsWith(prefix),
+      // A model may pass the chat's conversation id (the prompt names its folder
+      // `/chats/<conversationId>`) or the workspace id as the source. A derived
+      // chat source is `chat-storage:<workspaceId>:<conversationId>`; pick the
+      // chat the id names, or this chat's own source when only the workspace fits.
+      const lower = reference.toLowerCase();
+      const chatSources = bundle.sources.filter((item) =>
+        item.id.toLowerCase().startsWith("chat-storage:"),
       );
+      source =
+        chatSources.find(
+          (item) =>
+            String(item.config?.conversationId ?? "").toLowerCase() === lower,
+        ) ??
+        chatSources.find(
+          (item) => item.id.toLowerCase().split(":")[2] === lower,
+        ) ??
+        chatSources.find(
+          (item) =>
+            item.id.toLowerCase().split(":")[1] === lower &&
+            String(item.config?.conversationId ?? "") === conversationId,
+        );
     }
     if (!source) return null;
     const normalizedPath = normalizePath(pathValue || "/");

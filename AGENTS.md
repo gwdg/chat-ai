@@ -1294,9 +1294,10 @@ The media and document tools (`explain_image`, `convert_document`, `transcribe_a
 `WorkspaceAgentVfs` as `read`/`write`, so by default they see the workspace root and its mounts
 only. Each also takes the same `source` id/label/mount-path argument, which
 `createWorkspaceTools(...).files` (`WorkspaceFileAccess`) resolves across the attached workspaces
-through `explicitTarget`/`readTarget`/`writeTarget`; a bare conversation id is accepted for the
-chat's own storage (`chat-storage:<conversationId>:<folder>`), because the prompt names its folder as
-`/chats/<conversationId>` and models passed that id as the source; that is how a file in an unmounted saia-fs,
+through `explicitTarget`/`readTarget`/`writeTarget`; a bare conversation id or the workspace id is
+accepted for the chat's own storage (`chat-storage:<workspaceId>:<conversationId>`), because the
+prompt names its folder as `/chats/<conversationId>` and models passed either id as the source (the
+workspace id only when the conversation cannot be named); that is how a file in an unmounted saia-fs,
 Arcana or agent source is still convertible or writable. A write into a source is not attached to
 the chat as a file item (`agent/writtenFiles.ts` only observes the VFS), so the tool result says
 where the file landed instead of promising it is shown.
@@ -1331,6 +1332,11 @@ named by its conversation id, not the title, so a rename never changes the path;
 source's own label keeps the title for the storage list. The tree
 used to be `conversations/<id>`; `chatStorageDir` copies an old tree over on first access and
 removes it, so there is no startup migration.
+A chat attached to several workspaces builds its VFS from the **oldest** linked workspace, and
+`getChatWorkspaceBundle` then merges the chat mounts (`/chats/<conversation id>`) of the other linked
+workspaces into it. Their paths are unique, so `ls /chats/<id>` works for a folder `workspace_list`
+named, even when that chat belongs to the second workspace.
+
 A chat without file access (no workspace/mount and `tools.browser_storage` off, or a model without
 tool support) gets no file tools, so `agent/attachmentContext.ts` inlines the text of text-like
 attachments and of documents with a converted `.md`/`.txt` variant into the user message; images,

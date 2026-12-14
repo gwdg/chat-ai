@@ -63,6 +63,10 @@ user and answer one after another.
 - **A clearer close on phones.** In the compact right panel the close control moved to the left of the
   tab strip and uses the left sheet's blue arrow (`sidebar.close_sidebar`), so "What's new", Files and
   Team start right after it.
+- **Chat folders are reachable across linked workspaces.** A chat attached to several workspaces saw
+  only the oldest one's mounts, so `ls /chats/<id>` answered "Path not found" for a folder that
+  `workspace_list` named. The bundle now merges the chat mounts of every linked workspace. The
+  media/document tools also accept the workspace id as the `source` of the chat's own storage.
 - **A conversation id is a source.** `create_docx` (and the other media/document tools) failed when
   the model passed the chat's conversation id as `source`, because the prompt names the chat folder
   `/chats/<conversationId>`. The source resolver now maps that id onto the derived
