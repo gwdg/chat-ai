@@ -3,8 +3,10 @@ import { describe, expect, it } from "vitest";
 import {
   buildChairPayload,
   buildParticipantPayload,
+  clampTeamMaxTurns,
   isPassAnswer,
   parseChairDecision,
+  parseTeamMention,
   parseTeamSuggestions,
   participantSummary,
 } from "../prompt";
@@ -134,6 +136,39 @@ describe("team prompts", () => {
     expect(
       buildChairPayload({ team, messages, model: "m1" }).messages[1].content,
     ).not.toContain("react to the state");
+  });
+
+  it("clamps the round cap to 1-6", () => {
+    expect(clampTeamMaxTurns(undefined)).toBe(6);
+    expect(clampTeamMaxTurns(3)).toBe(3);
+    expect(clampTeamMaxTurns(0)).toBe(1);
+    expect(clampTeamMaxTurns(99)).toBe(6);
+    expect(clampTeamMaxTurns("4")).toBe(4);
+    expect(clampTeamMaxTurns(2.6)).toBe(3);
+
+    const chair = buildChairPayload({
+      team,
+      messages,
+      model: "m1",
+      maxTurns: 2,
+    });
+    expect(chair.messages[1].content).toContain("Maximum turns in a round: 2");
+  });
+
+  it("reads @name and @slug mentions from the user's message", () => {
+    expect(parseTeamMention("Please @Analyst look", team)?.slug).toBe("analyst");
+    expect(parseTeamMention("@note-taker record this", team)?.slug).toBe(
+      "note-taker",
+    );
+    expect(parseTeamMention("ask @Designer", team)).toBeNull();
+    // A longer name wins over a prefix of it.
+    const long = [
+      member("writer", "Writer"),
+      member("data", "Data reviewer"),
+      member("data-reviewer", "Data reviewer"),
+    ];
+    expect(parseTeamMention("ask @Data reviewer", long)?.slug).toBe("data");
+    expect(parseTeamMention("ask @Analysts please", team)).toBeNull();
   });
 
   it("gives the chair the members and the round so far", () => {

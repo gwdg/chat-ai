@@ -1,7 +1,9 @@
-import { saveTeamParticipant } from "../db/workspaceDb";
+import { listTeamParticipants, saveTeamParticipant } from "../db/workspaceDb";
 import { createWorkspaceRootProvider } from "../workspace/workspaceRoot";
 import { streamOf } from "../workspace/bytes";
 import { starterPromptPath, starterTeamFor } from "./starterTeam";
+import type { StarterBundle } from "./starterTeam";
+import { openTeamWorkspace, readWorkspaceText } from "./workspaceAccess";
 
 const teamFileSlug = (name) =>
   String(name || "")
@@ -61,11 +63,12 @@ export async function addTeamMemberFromPrompt(
 export async function addStarterTeam(
   workspaceId: string,
   language: "en" | "de" = "en",
+  bundle: StarterBundle = "science",
 ) {
   const root = createWorkspaceRootProvider(workspaceId);
   await root.connect().catch(() => {});
   try {
-    for (const seed of starterTeamFor(language)) {
+    for (const seed of starterTeamFor(language, bundle)) {
       const path = `/${starterPromptPath(seed.slug)}`;
       await root.write(path, streamOf(seed.prompt), { overwrite: true });
       await saveTeamParticipant({
@@ -143,4 +146,72 @@ export async function addSuggestedTeam(
   } finally {
     root.close?.();
   }
+}
+
+
+/**
+ * Adds every `agents/<slug>/AGENTS.md` the workspace already contains and the team
+ * does not list yet. A freshly cloned project with an `agents/` folder becomes a team
+ * in one click; the file stays the source of truth.
+ */
+export async function importTeamFromFolder(workspaceId: string): Promise<number> {
+  const files = await listTeamFiles(workspaceId);
+  const existing = await listTeamParticipants(workspaceId);
+  const known = new Set(existing.map((member) => member.sourcePath).filter(Boolean));
+  let added = 0;
+  if (!files.length) return 0;
+
+  const workspace = await openTeamWorkspace(workspaceId).catch(() => null);
+  try {
+    for (const path of files) {
+      if (known.has(path)) continue;
+      let prompt = "";
+      try {
+        prompt = await readWorkspaceText(workspace!.vfs, path);
+      } catch {
+        continue;
+      }
+      const name =
+        prompt.match(/^#\s+(.+)$/m)?.[1]?.trim() ||
+        path.split("/").filter(Boolean).at(-2) ||
+        "Member";
+      await saveTeamParticipant({
+        workspaceId,
+        name,
+        prompt,
+        sourcePath: path,
+        enabled: true,
+      });
+      added += 1;
+    }
+  } finally {
+    workspace?.close?.();
+  }
+  return added;
+}
+
+/**
+ * Writes every inline member to `agents/<slug>/AGENTS.md` and switches it to a file
+ * member, so the whole team becomes part of the workspace (and of the repository).
+ * Members that already have a file are left alone.
+ */
+export async function exportTeamToFolder(workspaceId: string): Promise<number> {
+  const members = await listTeamParticipants(workspaceId);
+  let written = 0;
+  for (const member of members) {
+    if (member.sourcePath) continue;
+    const path = `/agents/${member.slug}/AGENTS.md`;
+    await writeTeamMemberFile(workspaceId, path, member.prompt);
+    await saveTeamParticipant({
+      id: member.id,
+      workspaceId,
+      name: member.name,
+      prompt: member.prompt,
+      sourcePath: path,
+      model: member.model ?? null,
+      enabled: member.enabled,
+    });
+    written += 1;
+  }
+  return written;
 }

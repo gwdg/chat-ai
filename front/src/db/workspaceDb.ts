@@ -467,6 +467,7 @@ export async function updateWorkspace(
       | "memoryGroupId"
       | "teamLanguage"
       | "teamEnabled"
+      | "teamMaxTurns"
     >
   >,
 ): Promise<void> {
@@ -508,6 +509,14 @@ export async function updateWorkspace(
       : {}),
     ...(typeof patch.teamEnabled === "boolean"
       ? { teamEnabled: patch.teamEnabled }
+      : {}),
+    ...(Number.isFinite(patch.teamMaxTurns)
+      ? {
+          teamMaxTurns: Math.min(
+            6,
+            Math.max(1, Math.round(Number(patch.teamMaxTurns))),
+          ),
+        }
       : {}),
     lastModified: now(),
   };
@@ -1541,6 +1550,7 @@ export type SaveTeamParticipantInput = {
   name: string;
   prompt: string;
   sourcePath?: string | null;
+  model?: string | null;
   enabled?: boolean;
 };
 
@@ -1561,6 +1571,7 @@ export async function saveTeamParticipant(
       name: apiName,
       prompt: input.prompt,
       sourcePath: input.sourcePath ?? null,
+      model: input.model ?? null,
       enabled: input.enabled !== false,
       createdAt: timestamp,
       lastModified: timestamp,
@@ -1578,6 +1589,7 @@ export async function saveTeamParticipant(
     slug,
     prompt: input.prompt,
     sourcePath: input.sourcePath ?? null,
+    ...(input.model !== undefined ? { model: input.model ?? null } : {}),
     ...(typeof input.enabled === "boolean" ? { enabled: input.enabled } : {}),
     lastModified: now(),
   });

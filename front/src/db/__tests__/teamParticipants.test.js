@@ -3,14 +3,17 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { db } from "../index";
 import {
   deleteTeamParticipant,
+  getWorkspace,
   listEnabledTeamParticipants,
   listTeamParticipants,
   saveTeamParticipant,
   setTeamParticipantEnabled,
+  updateWorkspace,
 } from "../workspaceDb";
 
 const reset = async () => {
   await db.workspace_participants.clear();
+  await db.workspaces.clear();
 };
 
 beforeEach(reset);
@@ -75,6 +78,42 @@ describe("team participants", () => {
     await setTeamParticipantEnabled(id, false);
     const enabled = await listEnabledTeamParticipants(["w1", "w2"]);
     expect(enabled.map((member) => member.name)).toEqual(["Analyst"]);
+  });
+
+  it("stores a member's own model", async () => {
+    await saveTeamParticipant({
+      workspaceId: "w1",
+      name: "Reviewer",
+      prompt: "# Reviewer\n\nChecks.",
+      model: "review-model",
+    });
+    const [member] = await listTeamParticipants("w1");
+    expect(member.model).toBe("review-model");
+
+    await saveTeamParticipant({
+      id: member.id,
+      workspaceId: "w1",
+      name: member.name,
+      prompt: member.prompt,
+      model: null,
+    });
+    expect((await listTeamParticipants("w1"))[0].model).toBeNull();
+  });
+
+  it("clamps the workspace's round cap to 1-6", async () => {
+    await db.workspaces.put({
+      id: "w1",
+      name: "Research",
+      createdAt: 0,
+      lastModified: 0,
+    });
+
+    await updateWorkspace("w1", { teamMaxTurns: 9 });
+    expect((await getWorkspace("w1"))?.teamMaxTurns).toBe(6);
+    await updateWorkspace("w1", { teamMaxTurns: 0 });
+    expect((await getWorkspace("w1"))?.teamMaxTurns).toBe(1);
+    await updateWorkspace("w1", { teamMaxTurns: 3 });
+    expect((await getWorkspace("w1"))?.teamMaxTurns).toBe(3);
   });
 
   it("removes a member", async () => {

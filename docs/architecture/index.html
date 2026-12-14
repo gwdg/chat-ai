@@ -5114,12 +5114,13 @@ saia-fs  ->  &lt;root&gt;/tester/notes/a.txt</pre>
           <b>Suggestions and the starter team write files.</b> The suggestion call sees the chat digest
           and a bounded path index — never file contents — and must return complete AGENTS.md drafts.
           Accepting one writes <code>agents/&lt;slug&gt;/AGENTS.md</code> and records the row. The
-          starter team is the same mechanism with eight fixed roles: the scientific core
-          (Note-taker, Analyst, Reviewer, Librarian, Synthesizer) plus Designer, Visualizer and
-          Writer, who return artifacts **in the chat** — a self-contained ```html document or a
+          starter team is the same mechanism with nine roles in three bundles: science (the
+          scientific core plus Designer, Visualizer and Writer), teaching (Tutor, Note-taker,
+          Librarian, Writer, Designer) and data (Analyst, Visualizer, Reviewer, Librarian, Writer).
+          The craft roles return artifacts **in the chat** — a self-contained ```html document or a
           ```mermaid diagram, a ```chart/```graphviz/```vega chart built from a workspace file, or a
           Markdown section. The app renders those fences, so the team still never writes the
-          workspace.
+          workspace; a message's artifact is saved to `design/` only when the user confirms.
         </li>
         <li>
           <b>The team travels with the workspace.</b> The sync/backup record carries the member rows
@@ -5137,6 +5138,12 @@ saia-fs  ->  &lt;root&gt;/tester/notes/a.txt</pre>
           finished answer — including a teammate's — and adds one user-role line ("they ask the team to
           respond to the conversation as it stands") to the request only. Nothing is written to the
           transcript, so the chat does not grow a synthetic question.
+        </li>
+        <li>
+          <b>The round is tunable and reversible.</b> `@Member` forces the first speaker, the
+          workspace's "answers per round" (1–6) caps the loop, the chair's reason is printed under the
+          current speaker, and "Undo last round" removes the whole trailing round in one step. A
+          member may carry its own model; the chat's model is the fallback.
         </li>
         <li>
           <b>Pausing is one switch, not a reset.</b> <code>teamEnabled === false</code> on the workspace

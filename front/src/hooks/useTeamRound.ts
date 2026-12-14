@@ -16,9 +16,10 @@ import { extractMessageText } from "../utils/conversationSummary";
 import { selectTimeout } from "../Redux/reducers/userSettingsReducer";
 import type { TeamParticipantRow } from "../db/dbTypes";
 import {
-  MAX_TEAM_TURNS,
   buildChairPayload,
+  clampTeamMaxTurns,
   parseChairDecision,
+  parseTeamMention,
 } from "../team/prompt";
 import { runParticipantTurn } from "../team/runTeamTurn";
 import {
@@ -32,19 +33,16 @@ export const TEAM_RUN_EVENT = "chatai:team-run";
 /** The React button: answer the conversation as it stands, without a new prompt. */
 export const TEAM_STIMULUS_EVENT = "chatai:team-stimulus";
 export const TEAM_STOP_EVENT = "chatai:team-stop";
+/** The panel's auto-answer switch; handled here so the value lands in the conversation settings. */
+export const TEAM_AUTO_EVENT = "chatai:team-auto";
+export const TEAM_UNDO_EVENT = "chatai:team-undo";
 
-const autoKey = (conversationId: string) => `chatai.team.auto:${conversationId}`;
-
-export function teamAutoEnabled(conversationId: string): boolean {
-  if (typeof localStorage === "undefined" || !conversationId) return true;
-  return localStorage.getItem(autoKey(conversationId)) !== "false";
-}
-
-export function setTeamAutoEnabled(conversationId: string, enabled: boolean) {
-  if (typeof localStorage === "undefined" || !conversationId) return;
-  localStorage.setItem(autoKey(conversationId), enabled ? "true" : "false");
-  window.dispatchEvent(new CustomEvent("chatai:team-auto-changed"));
-}
+/**
+ * The auto-answer switch is a conversation setting (synced with the chat), not
+ * device state. Unset means on, so an older chat keeps answering.
+ */
+export const teamAutoEnabled = (settings: any): boolean =>
+  settings?.team_auto !== false;
 
 /**
  * Runs a team round on one chat: an invisible chair picks a member, the member
@@ -105,7 +103,7 @@ export function useTeamRound({
   );
 
   const addTurnMessage = useCallback(
-    (member: TeamParticipantRow, turnId: string) => {
+    (member: TeamParticipantRow, turnId: string, roundId: string) => {
       setLocalState((prev: any) => {
         const messages = [...prev.messages];
         const last = messages[messages.length - 1];
@@ -125,6 +123,7 @@ export function useTeamRound({
               name: member.name,
             },
             teamTurnId: turnId,
+            teamRoundId: roundId,
           },
         };
         // Keep the trailing empty user placeholder last: it is where the next
@@ -153,15 +152,21 @@ export function useTeamRound({
     // are, so switching the team back on restores the selection.
     const languages = new Map<string, "en" | "de">();
     const activeIds: string[] = [];
+    const caps: number[] = [];
     for (const workspaceId of ids) {
       const row = await getWorkspace(workspaceId).catch(() => undefined);
       languages.set(
         workspaceId,
         resolveTeamLanguage(row?.teamLanguage, i18n.language),
       );
-      if (row?.teamEnabled !== false) activeIds.push(workspaceId);
+      if (row?.teamEnabled !== false) {
+        activeIds.push(workspaceId);
+        caps.push(clampTeamMaxTurns(row?.teamMaxTurns));
+      }
     }
     if (!activeIds.length) return;
+    // One loop answers for every attached workspace, so the strictest cap wins.
+    const maxTurns = Math.min(...caps);
 
     const members = await listEnabledTeamParticipants(activeIds);
     if (!members.length) return;
@@ -195,9 +200,28 @@ export function useTeamRound({
       if (lastAnswer.meta?.teamParticipant) return;
     }
 
+    // "@Designer" in the last user message decides the first speaker; the mention
+    // stays in the transcript and the member is told to ignore the token.
+    const lastUser = [...conversational]
+      .reverse()
+      .find(
+        (message: any) =>
+          message?.role === "user" && extractMessageText(message).trim(),
+      );
+    const mentioned =
+      !stimulus && lastUser
+        ? parseTeamMention(extractMessageText(lastUser), members)
+        : null;
+    const forcedFirst = mentioned?.slug ?? null;
+
     runningRef.current = true;
     cancelledRef.current = false;
-    updateTeamRound({ running: true, turn: 0, speaker: null });
+    updateTeamRound({
+      running: true,
+      turn: 0,
+      speaker: null,
+      reason: null,
+    });
 
     const model =
       (typeof snapshot.settings?.model === "string"
@@ -234,7 +258,8 @@ export function useTeamRound({
       // make the chair decide against a transcript that misses the answer it just
       // produced. Passive updates are pushed here after every completed turn.
       const roundMessages = [...(snapshot.messages || [])];
-      for (let turn = 0; turn < MAX_TEAM_TURNS; turn += 1) {
+      const roundId = `team-round-${Date.now()}`;
+      for (let turn = 0; turn < maxTurns; turn += 1) {
         if (cancelledRef.current) break;
         const latest = localStateRef.current;
         // The user moved to another chat: the round belongs to the one that
@@ -246,33 +271,49 @@ export function useTeamRound({
         // pick it again just because it is still enabled.
         const speaking = members.filter((member) => !declined.has(member.slug));
         if (!speaking.length) break;
-        const chairPayload = buildChairPayload({
-          team: speaking,
-          messages: roundMessages,
-          answered,
-          model,
-          stimulus,
-        });
-        let chairText = "";
-        for await (const chunk of chatCompletions(chairPayload, timeout, true)) {
-          if (cancelledRef.current) break;
-          const delta = chunk?.choices?.[0]?.delta;
-          if (typeof delta?.content === "string") chairText += delta.content;
-        }
-        if (cancelledRef.current) break;
-        const decision = parseChairDecision(
-          chairText,
-          speaking.map((m) => m.slug),
-        );
-        if (decision.next === "stop" || decision.next === "user") break;
 
-        const member = members.find((item) => item.slug === decision.next);
+        let next = null;
+        let reason = null;
+        if (turn === 0 && forcedFirst) {
+          next = forcedFirst;
+          reason = i18n.t("team.reason_mentioned");
+        } else {
+          const chairPayload = buildChairPayload({
+            team: speaking,
+            messages: roundMessages,
+            answered,
+            model,
+            stimulus,
+            maxTurns,
+          });
+          let chairText = "";
+          for await (const chunk of chatCompletions(chairPayload, timeout, true)) {
+            if (cancelledRef.current) break;
+            const delta = chunk?.choices?.[0]?.delta;
+            if (typeof delta?.content === "string") chairText += delta.content;
+          }
+          if (cancelledRef.current) break;
+          const decision = parseChairDecision(
+            chairText,
+            speaking.map((m) => m.slug),
+          );
+          if (decision.next === "stop" || decision.next === "user") break;
+          next = decision.next;
+          reason = decision.reason ?? null;
+        }
+
+        const member = members.find((item) => item.slug === next);
         if (!member) break;
 
         const workspace = open.get(member.workspaceId);
         const turnId = `team-${Date.now()}-${turn}`;
-        addTurnMessage(member, turnId);
-        updateTeamRound({ running: true, turn: turn + 1, speaker: member.name });
+        addTurnMessage(member, turnId, roundId);
+        updateTeamRound({
+          running: true,
+          turn: turn + 1,
+          speaker: member.name,
+          reason,
+        });
 
         const result = await runParticipantTurn({
           participant: member,
@@ -280,7 +321,8 @@ export function useTeamRound({
           messages: roundMessages,
           answered,
           fileIndex: indexes.get(member.workspaceId) || [],
-          model,
+          // A member may name its own model; the chat's model is the fallback.
+          model: member.model || model,
           settings,
           timeout,
           language: languages.get(member.workspaceId) ?? "en",
@@ -340,7 +382,7 @@ export function useTeamRound({
     if (!conversationId) return undefined;
     const onComplete = () => {
       if (runningRef.current) return;
-      if (!teamAutoEnabled(conversationId)) return;
+      if (!teamAutoEnabled(localStateRef.current?.settings)) return;
       // The answer is committed a moment after the event; wait for it instead of
       // rejecting the round because the last message still says `loading`.
       let tries = 0;
@@ -361,6 +403,73 @@ export function useTeamRound({
     window.addEventListener("chatai:message-complete", onComplete);
     return () => window.removeEventListener("chatai:message-complete", onComplete);
   }, [conversationId, startRound]);
+
+  // The panel's auto-answer switch writes the conversation setting, which the
+  // save path persists and the sync/export carry with the chat.
+  useEffect(() => {
+    const onAuto = (event: Event) => {
+      const enabled = (event as CustomEvent)?.detail?.enabled !== false;
+      setLocalState((prev: any) => ({
+        ...prev,
+        settings: { ...(prev?.settings || {}), team_auto: enabled },
+        flush: true,
+      }));
+    };
+    window.addEventListener(TEAM_AUTO_EVENT, onAuto);
+    return () => window.removeEventListener(TEAM_AUTO_EVENT, onAuto);
+  }, [setLocalState]);
+
+  // Undo removes the trailing team round in one step. A user message after it
+  // means the round is history, so the store stops offering it.
+  const removeLastRound = useCallback(() => {
+    setLocalState((prev: any) => {
+      const messages = [...(prev?.messages || [])];
+      const emptyUser = (message: any) =>
+        message?.role === "user" &&
+        !extractMessageText(message).trim() &&
+        !message.loading;
+      let end = messages.length - 1;
+      if (emptyUser(messages[end])) end -= 1;
+      const roundId = messages[end]?.meta?.teamRoundId;
+      if (!roundId) return prev;
+      const dropped = new Set<number>();
+      for (let index = end; index >= 0; index -= 1) {
+        if (messages[index]?.meta?.teamRoundId !== roundId) break;
+        dropped.add(index);
+      }
+      if (!dropped.size) return prev;
+      return {
+        ...prev,
+        messages: messages.filter((_, index) => !dropped.has(index)),
+        flush: true,
+      };
+    });
+  }, [setLocalState]);
+
+  useEffect(() => {
+    const onUndo = () => {
+      if (runningRef.current) return;
+      removeLastRound();
+    };
+    window.addEventListener(TEAM_UNDO_EVENT, onUndo);
+    return () => window.removeEventListener(TEAM_UNDO_EVENT, onUndo);
+  }, [removeLastRound]);
+
+  // Publish the switch and whether the newest content is a team round, so the
+  // panel (which has no localState) can render both.
+  useEffect(() => {
+    const messages = localState?.messages || [];
+    const emptyUser = (message: any) =>
+      message?.role === "user" &&
+      !extractMessageText(message).trim() &&
+      !message.loading;
+    let end = messages.length - 1;
+    if (emptyUser(messages[end])) end -= 1;
+    updateTeamRound({
+      auto: teamAutoEnabled(localState?.settings),
+      canUndoRound: Boolean(messages[end]?.meta?.teamRoundId),
+    });
+  }, [localState]);
 
   // The panel's buttons: run an extra round on demand, or stop the running one.
   useEffect(() => {
@@ -416,6 +525,7 @@ export function useTeamRound({
   return {
     runNow: startRound,
     stimulate: () => startRound({ force: true, stimulus: true }),
+    undoLastRound: removeLastRound,
     stop,
   };
 }

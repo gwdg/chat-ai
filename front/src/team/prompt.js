@@ -11,6 +11,34 @@ const MAX_CHAIR_CHARS = 9_000;
 
 export const MAX_TEAM_TURNS = 6;
 
+/** The workspace's turn cap, clamped to what the loop can honour. */
+export function clampTeamMaxTurns(value) {
+  const number = Number(value);
+  if (!Number.isFinite(number)) return MAX_TEAM_TURNS;
+  return Math.min(MAX_TEAM_TURNS, Math.max(1, Math.round(number)));
+}
+
+/**
+ * `@Name` / `@slug` in the user's message forces the first speaker. The mention
+ * itself stays in the transcript; the member is expected to ignore the token.
+ */
+export function parseTeamMention(text, members = []) {
+  const value = String(text || "");
+  let best = null;
+  for (const member of members) {
+    for (const token of [member.name, member.slug]) {
+      const trimmed = String(token || "").trim();
+      if (!trimmed) continue;
+      const escaped = trimmed.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      const pattern = new RegExp(`@${escaped}(?![\\p{L}\\p{N}_-])`, "iu");
+      if (pattern.test(value) && (!best || trimmed.length > best.length)) {
+        best = { member, length: trimmed.length };
+      }
+    }
+  }
+  return best?.member ?? null;
+}
+
 /** The tools a member may call: read-only access to the workspace. */
 export const TEAM_TOOLS = [
   {
@@ -186,6 +214,7 @@ export function buildChairPayload({
   answered = [],
   model,
   stimulus = false,
+  maxTurns = MAX_TEAM_TURNS,
 }) {
   const history = historyFor(messages, {
     maxMessages: MAX_CHAIR_MESSAGES,
@@ -209,7 +238,7 @@ Members: ${slugs.join(", ")}.`,
         role: "user",
         content: [
           `Already answered in this round: ${answered.length ? answered.join(", ") : "nobody"}.`,
-          `Maximum turns in a round: ${MAX_TEAM_TURNS}.`,
+          `Maximum turns in a round: ${clampTeamMaxTurns(maxTurns)}.`,
           ...(stimulus
             ? [
                 "The user did not write a new message: they asked the team to react to the state of the conversation. Someone should speak unless it is already answered.",
