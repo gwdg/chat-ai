@@ -1,7 +1,12 @@
 import { describe, expect, it } from "vitest";
 
-import { arcanaFailureReason, classifyArcanaFiles } from "../arcanas";
-import type { RagFile } from "../providers/saiaRag";
+import {
+  arcanaFailureReason,
+  arcanaPagePath,
+  classifyArcanaFiles,
+  findArcanaCollection,
+} from "../arcanas";
+import type { RagCollection, RagFile } from "../providers/saiaRag";
 
 const file = (status: string): RagFile => ({
   name: "notes.md",
@@ -74,5 +79,74 @@ describe("arcanaFailureReason", () => {
     expect(arcanaFailureReason("indexed")).toBeNull();
     expect(arcanaFailureReason("Success")).toBeNull();
     expect(arcanaFailureReason("")).toBeNull();
+  });
+});
+
+// The collection page is a path segment, so it has to survive a reload. A
+// percent-encoded slash (`%2F`) does not: Apache's default `AllowEncodedSlashes
+// off` answers such a URL with a bare 404 before the app is reached, which is
+// why the link uses the storage spelling and the resolver reads both.
+describe("collection page segment", () => {
+  const collection = (overrides: Partial<RagCollection>): RagCollection => ({
+    name: "papers",
+    collection: "alice/papers",
+    owner: "alice",
+    role: "owner",
+    can_write: true,
+    can_manage: true,
+    shared: false,
+    public: false,
+    description: "",
+    ...overrides,
+  });
+
+  const rows = [
+    collection({}),
+    collection({
+      name: "recipes",
+      collection: "bob/recipes",
+      owner: "bob",
+      role: "reader",
+      can_write: false,
+      can_manage: false,
+      shared: true,
+    }),
+  ];
+
+  it("writes the reference with `__`, never with an encoded slash", () => {
+    expect(arcanaPagePath(rows[0])).toBe("/arcana/alice__papers");
+    expect(arcanaPagePath(rows[1], { tab: "share" })).toBe(
+      "/arcana/bob__recipes?tab=share",
+    );
+    expect(arcanaPagePath(rows[1], { upload: true })).toBe(
+      "/arcana/bob__recipes?upload=1",
+    );
+  });
+
+  it("resolves the storage spelling and the old encoded slash", () => {
+    expect(findArcanaCollection(rows, "alice__papers")).toBe(rows[0]);
+    expect(findArcanaCollection(rows, "alice%2Fpapers")).toBe(rows[0]);
+    expect(findArcanaCollection(rows, "bob__recipes")).toBe(rows[1]);
+    expect(findArcanaCollection(rows, "nobody__papers")).toBeUndefined();
+  });
+
+  it("falls back to the display name of a row without a usable reference", () => {
+    // `arcanaPagePath` uses this spelling only when the reference does not
+    // parse, so the resolver has to read it back.
+    const display = collection({
+      name: "Paper pile",
+      collection: "papers",
+      owner: "carol",
+    });
+    expect(findArcanaCollection([display], "Paper%20pile")).toBe(display);
+  });
+
+  it("keeps a collection name that itself carries `__`", () => {
+    const own = collection({
+      name: "my__notes",
+      collection: "alice/my__notes",
+    });
+    expect(arcanaPagePath(own)).toBe("/arcana/alice__my__notes");
+    expect(findArcanaCollection([own], "alice__my__notes")).toBe(own);
   });
 });

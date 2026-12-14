@@ -207,13 +207,27 @@ export function arcanaShareRefsFromPersona(arcana: unknown): ArcanaShareRef[] {
 }
 
 /**
+ * The `/arcana/:collection` path segment for a collection reference.
+ *
+ * The reference's `/` is written as the storage separator `__`, never as the
+ * percent-encoded `%2F`. Apache keeps `AllowEncodedSlashes off` by default and
+ * answers every URL that carries an encoded slash with a bare 404, so a reload
+ * of `/arcana/alice%2Fpapers` never reached the app; `alice__papers` does.
+ * The route still reads the encoded form, so links from before the change work.
+ */
+export function arcanaPageSegment(collection: unknown): string {
+  const ref = parseArcanaShareRef(collection);
+  return ref ? encodeURIComponent(`${ref.owner}__${ref.name}`) : "";
+}
+
+/**
  * The in-app page of one collection binding.
  *
- * The route accepts the readable `owner/name` reference (it normalises the
- * older `owner__name` spelling itself), so the link does not need the
- * provider's collection list.
+ * The route accepts both the readable `owner/name` reference and the older
+ * `owner__name` spelling, so the link does not need the provider's collection
+ * list.
  */
 export function arcanaPageHref(collection: unknown): string {
-  const ref = parseArcanaShareRef(collection);
-  return ref ? `/arcana/${encodeURIComponent(ref.collection)}` : "";
+  const segment = arcanaPageSegment(collection);
+  return segment ? `/arcana/${segment}` : "";
 }
