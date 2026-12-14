@@ -37,6 +37,7 @@ import {
   setExperienceLevel,
   setExperienceManage,
   setExperienceUi,
+  resetExperienceUi,
   selectMcpToolPolicy,
   setMcpToolPolicy,
 } from "../../Redux/reducers/userSettingsReducer";
@@ -55,6 +56,7 @@ import {
   EXPERIENCE_AREAS,
   EXPERIENCE_LEVELS,
   EXPERIENCE_UI_PIECES,
+  experienceDefaults,
   experienceRank,
 } from "../../config/experience";
 import { isFeatureEnabled } from "../../config/deployment";
@@ -95,6 +97,7 @@ const MCP_TOOL_POLICY_OPTIONS = [
 export function ExperiencePreference({ userData }) {
   const dispatch = useDispatch();
   const { t } = useTranslation();
+  const { openModal } = useModal();
   const experience = useExperience(userData);
   const level = experience.requestedLevel;
   const effective = experience.level;
@@ -130,6 +133,31 @@ export function ExperiencePreference({ userData }) {
     }
   };
 
+  // Arrow keys move through the level cards like a native radiogroup. The
+  // disabled cards above the ceiling are skipped.
+  const moveLevel = (event) => {
+    const keys = ["ArrowRight", "ArrowDown", "ArrowLeft", "ArrowUp", "Home", "End"];
+    if (!keys.includes(event.key)) return;
+    const radios = [
+      ...event.currentTarget.parentElement.querySelectorAll(
+        '[role="radio"]:not([disabled])',
+      ),
+    ];
+    if (!radios.length) return;
+    event.preventDefault();
+    const index = radios.indexOf(event.currentTarget);
+    let next;
+    if (event.key === "Home") next = radios[0];
+    else if (event.key === "End") next = radios.at(-1);
+    else {
+      const step =
+        event.key === "ArrowRight" || event.key === "ArrowDown" ? 1 : -1;
+      next = radios[(index + step + radios.length) % radios.length];
+    }
+    next.focus();
+    next.click();
+  };
+
   return (
     <section className="flex flex-col gap-3" data-guide="profile-experience-preference">
       <div>
@@ -139,6 +167,14 @@ export function ExperiencePreference({ userData }) {
         <p className="mt-1 text-xs leading-relaxed text-base-content/70">
           {t("user_settings.experience.description")}
         </p>
+        <button
+          type="button"
+          data-guide="experience-compare"
+          onClick={() => openModal("helpExperience")}
+          className="mt-2 rounded-md px-2 py-1 text-[11px] font-semibold text-accent transition hover:bg-accent/10"
+        >
+          {t("user_settings.experience.compare_levels")}
+        </button>
       </div>
 
       <div
@@ -159,6 +195,8 @@ export function ExperiencePreference({ userData }) {
               aria-disabled={disabled}
               disabled={disabled}
               data-guide={`experience-level-${value}`}
+              tabIndex={selected ? 0 : -1}
+              onKeyDown={moveLevel}
               onClick={() => dispatch(setExperienceLevel(value))}
               className={`rounded-xl border p-3 text-left transition ${
                 selected
@@ -238,6 +276,14 @@ export function ExperiencePreference({ userData }) {
               />
             </div>
           ))}
+          <button
+            type="button"
+            data-guide="experience-ui-reset"
+            onClick={() => dispatch(resetExperienceUi())}
+            className="mt-1 self-start rounded-md px-2 py-1 text-[11px] font-semibold text-accent transition hover:bg-accent/10"
+          >
+            {t("user_settings.experience.ui_reset")}
+          </button>
         </div>
       ) : effective === "intermediate" ? (
         <p className="rounded-lg bg-base-200 px-3 py-2 text-[11px] leading-relaxed text-base-content/70">
@@ -343,7 +389,7 @@ export function SuggestionPreference() {
         checked={suggestUserPrompts}
         onChange={(checked) => dispatch(setSuggestUserPrompts(checked))}
       />
-      {experience.level === "advanced" && (
+      {experienceDefaults(experience.level).titleOnce && (
         <ProfilePreferenceSwitch
           label={t("user_settings.chat_preferences.suggestions.title_once.label")}
           description={t(

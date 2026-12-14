@@ -1816,7 +1816,10 @@ export default {
       ui_title: "Sichtbare Oberfläche",
       ui_description:
         "Blenden Sie Teile der Oberfläche aus, die Sie nicht verwenden. Das entfernt sie nur aus Ihrer Ansicht; es löscht keine Daten und ändert keine Berechtigungen.",
+      ui_reset: "Alle wieder einblenden",
       model_locked: "Die Modellauswahl ist in Ihrer Oberfläche ausgeblendet.",
+      compare_levels: "Stufen vergleichen",
+      read_only_until_advanced: "Schreibgeschützt bis Profi",
       open_settings: "Erfahrungsstufe öffnen",
       ui: {
         workspaces: "Bereich Arbeitsbereiche",
@@ -1899,13 +1902,6 @@ export default {
         label: "Zusammenfassungen beim Darüberfahren anzeigen",
         description:
           "Beim Verlassen eines Chats wird eine kurze Zusammenfassung erstellt und beim Darüberfahren mit der Maus in der Seitenleiste angezeigt.",
-      },
-      sidebar: {
-        advanced: {
-          label: "Erweiterter Modus",
-          description:
-            "Zeigt Agenten, MCP-Server und Arcanas in der Seitenleiste. Ausgeschaltet zeigt die Seitenleiste nur Chats und Themen.",
-        },
       },
       mcp_tools: {
         label: "MCP-Werkzeugaufrufe in Chats",
@@ -2797,7 +2793,41 @@ export default {
       "Warnung: Die Weitergabe eines MCP-Servers kann dazu führen, dass Eingaben oder Daten beim Einsatz von MCP an diesen Server gesendet werden.",
   },
   // Help modals
+  onboarding: {
+    experience: {
+      title: "Wie viel möchten Sie sehen?",
+      intro:
+        "Chat AI kann einfach bleiben oder Arbeitsbereiche, Integrationen und Bearbeitungsfunktionen zeigen. Sie können dies jederzeit über das Stufen-Symbol in der Seitenleiste oder unter Einstellungen → Erfahrungsstufe ändern.",
+      stay: "Bei Einfach bleiben",
+      footer:
+        "Ihre Wahl ändert nur die Sichtbarkeit. Eine Installation oder Einrichtung kann die Optionen weiterhin einschränken.",
+    },
+  },
   help: {
+    experience: {
+      title: "Was jede Erfahrungsstufe zeigt",
+      intro:
+        "Eine Stufe ist eine Ansichts-Voreinstellung. Sie ändert, was sichtbar ist und welche Bereiche bearbeitet werden dürfen; sie gewährt keine Rechte, und ein Modul, eine Marken-Einschränkung oder eine Kursrolle kann eine Option weiterhin entfernen.",
+      beginner_chat: "Chats und Themen, ohne die Integrationsbereiche.",
+      beginner_defaults:
+        "Folgevorschläge und Zeitstempel sind an; die Standard-Erinnerungsgruppe ist fest.",
+      beginner_hidden:
+        "Keine Darstellung, Verschlüsselung, Daten, Werkzeuge, Dateien oder Agentenmodus.",
+      intermediate_adds:
+        "Ergänzt Arbeitsbereiche, Darstellung, Verschlüsselung, Daten, Werkzeuge und den Dateibereich.",
+      intermediate_readonly:
+        "Arcanas und MCP-Server sind sichtbar, aber schreibgeschützt; Agenten bleiben ausgeblendet.",
+      intermediate_agentic:
+        "Der Agentenmodus ist an und fest; Temperatur und Top-p bleiben ausgeblendet.",
+      advanced_adds:
+        "Ergänzt Agenten, die Bearbeitungsschalter und die Auswahl der sichtbaren Oberfläche.",
+      advanced_edits:
+        "Arcanas, MCP-Server und Agenten werden wieder bearbeitbar.",
+      advanced_sampling:
+        "Ergänzt den Agentenmodus-Schalter, Temperatur/Top-p und den Titel-Schalter.",
+      footer:
+        "Die Stufe blendet nur aus. Die Berechtigungen der Dienste und die Regeln der Installation bleiben maßgeblich.",
+    },
     title: "Hilfe",
     choiceproposer:
       "Wenn diese Option aktiviert ist, zeigt Chat AI nach jeder Antwort passende Folgevorschläge an. Diese Einstellung gilt für alle Unterhaltungen auf diesem Gerät.",
@@ -3785,6 +3815,9 @@ export default {
     agents: "Agenten",
     agent: {
       title: "Agent",
+      current: "Aktuelle Auswahl: {{agent}}",
+      read_only:
+        "Agenten hinzufügen oder bearbeiten erfordert die Erfahrungsstufe Profi. Der aktuelle Agent bleibt verbunden.",
       browser_title: "Pi-Agent im Browser",
       browser_description:
         "Läuft im Browser. Keine Shell, kann aber Dateien im Arbeitsbereich lesen und schreiben.",

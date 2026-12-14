@@ -49,7 +49,6 @@ vi.mock("react-redux", () => ({
     selector({
       interface_settings: { dark_mode: false },
       user_settings: {
-        advanced_mode: true,
         experience: {
           level: "advanced",
           manage: { arcanas: true, mcp_servers: true, agents: true },

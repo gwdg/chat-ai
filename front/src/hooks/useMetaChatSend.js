@@ -35,6 +35,7 @@ import {
 import { createMetaToolRunner, getMetaToolDefinitions } from "../utils/metaTools";
 import { isFeatureEnabled } from "../config/deployment";
 import { useExperience } from "./useExperience";
+import { experienceDefaults } from "../config/experience";
 import { isDataClassificationEnabled } from "../config/dataClassification";
 import { saveFileReady } from "../db";
 
@@ -61,7 +62,7 @@ For navigation, give the user an inline Markdown link:
 
 Use only ids returned by the tools. When the user asks to be taken to a chat, message, topic, workspace, course, or setting, give the matching link and briefly say what it opens.
 
-The sidebar lists chats and topics, plus workspaces when the deployment has them. The Agents and MCP Servers sections are hidden while Advanced mode is off (Settings → Advanced, or [Open settings](/settings/advanced)): when the user says they do not see agents or their MCP servers, read Advanced mode from get_user_settings and explain that, then offer to switch it on (SET_SETTING advanced_mode) or to start the advanced_mode tutorial.
+The sidebar lists chats and topics, plus workspaces when the deployment has them. The experience level decides which sections appear: Arcanas and MCP Servers from Intermediate (read-only there), Agents from Advanced. When the user says they do not see a section, read experience_level from get_user_settings, explain the level, and offer SET_SETTING experience_level or the advanced_mode tutorial to change it.
 
 You can recommend personas. Call list_personas for the catalog, then use an inline link exactly like [<short label>](/persona/<persona id>). Use only ids from the tool result and never claim a persona exists if it is not listed.
 
@@ -122,7 +123,7 @@ Supported setting keys and values:
 - mcp_tool_policy: "ask", "always", or "never" (whether chat turns may call tools of the user's MCP servers; "never" leaves the app's own file and workspace tools available)
 - sync_enabled, sync_auto: true or false (the encrypted server synchronization and its automatic five-minute pass; enabling it only switches the preference, the vault is created or unlocked in Data settings and the passphrase is never available here)
 - send_with_enter: true, false, or null
-- advanced_mode: true or false (reveals the Agents and MCP Servers sections in the sidebar; when off the sidebar keeps chats, topics and workspaces)
+- experience_level: "beginner", "intermediate" or "advanced" (visible breadth; the brand and course role can cap it)
 - timeout: milliseconds (5000-900000)
 
 Supported per-chat setting keys and values:
@@ -194,7 +195,7 @@ export function useMetaChatSend(modelsData = []) {
 
       const groupOverride = localState.settings?.memory_group_override;
       const requestedGroup =
-        experience.level === "beginner"
+        experienceDefaults(experience.level).memoryGroup === "default"
           ? "default"
           : groupOverride && groupOverride !== "default"
             ? groupOverride

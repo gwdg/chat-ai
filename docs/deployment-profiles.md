@@ -666,6 +666,23 @@ service, probe or model capability rather than a configuration switch.
 | Brand `external.*` (`web_search`, `external_models`, `mcp`, `external_references`) | Runtime | `false` removes the corresponding option: web search row, external models (filter + warning), MCP section/row/tools, external references in rendered output. |
 | Brand `locks.*` / `ui.*` / `models.fixed|allowed` / `experience` | Runtime | `locks.tools` hides the whole tools panel and its tours; `experience.maxLevel`/`manage`/`lock` only lower or disable the experience model; `locks.model`/`locks.chat_settings` hide those controls; `ui.model_selector`/`ui.external_warning` hide presentation only; `models.fixed`/`allowed` narrow the selector (the model is then locked by definition). |
 
+A brand can only narrow the experience model. This example caps everyone at
+Intermediate, forbids agent editing and leaves the level unlocked:
+
+```json
+"restrictions": {
+  "experience": {
+    "maxLevel": "intermediate",
+    "manage": { "agents": false },
+    "lock": false
+  }
+}
+```
+
+`manage` can only disable an area (`false`), and `lock: true` pins the level to
+the ceiling. There is no value that raises either; `experience.test.js` covers
+the ceiling, lock and manage cases.
+
 #### Dependency rules worth keeping
 
 These are the pairings that are easy to get wrong:

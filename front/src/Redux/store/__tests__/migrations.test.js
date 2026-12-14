@@ -30,7 +30,8 @@ describe("redux migration contract", () => {
 
     const migrated = migrateFrom(state, 10);
 
-    expect(migrated.user_settings.advanced_mode).toBe(true);
+    expect(migrated.user_settings.experience.level).toBe("advanced");
+    expect(migrated.user_settings).not.toHaveProperty("advanced_mode");
     expect(migrated.user_settings.memories).toEqual([{ id: "m1" }]);
   });
 
@@ -46,7 +47,8 @@ describe("redux migration contract", () => {
 
     const migrated = migrateFrom(state, 8);
 
-    expect(migrated.user_settings.advanced_mode).toBe(true);
+    expect(migrated.user_settings.experience.level).toBe("advanced");
+    expect(migrated.user_settings).not.toHaveProperty("advanced_mode");
     expect(migrated.user_settings.mcp_servers).toEqual([
       { id: "mine", url: "http://localhost:9000/mcp" },
     ]);
@@ -139,7 +141,7 @@ describe("redux migration 13", () => {
       level: "advanced",
       manage: { arcanas: true, mcp_servers: true, agents: true },
     });
-    expect(state.user_settings.advanced_mode).toBe(true);
+    expect(state.user_settings).not.toHaveProperty("advanced_mode");
   });
 
   it("maps advanced_mode false to Beginner with the edit areas off", () => {
@@ -149,7 +151,7 @@ describe("redux migration 13", () => {
       level: "beginner",
       manage: { arcanas: false, mcp_servers: false, agents: false },
     });
-    expect(state.user_settings.advanced_mode).toBe(false);
+    expect(state.user_settings).not.toHaveProperty("advanced_mode");
   });
 
   it("defaults a profile without the old flag to Beginner", () => {
@@ -175,7 +177,7 @@ describe("redux migration 13", () => {
       mcp_servers: true,
       agents: false,
     });
-    expect(state.user_settings.advanced_mode).toBe(true);
+    expect(state.user_settings).not.toHaveProperty("advanced_mode");
   });
 
   it("works without a user_settings slice", () => {

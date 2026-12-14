@@ -25,9 +25,9 @@ export default function MemoryModeContainer({ localState, setLocalState }) {
   const { t } = useTranslation();
   const { openModal } = useModal();
   const globalMemoryMode = useSelector(selectMemoryMode);
-  const memoryGroups = useSelector(selectMemoryGroups);
+  const memoryGroups = useSelector(selectMemoryGroups) ?? [];
   const defaultMemoryGroup = useSelector(selectDefaultMemoryGroup);
-  const memories = useSelector(selectAllMemories);
+  const memories = useSelector(selectAllMemories) ?? [];
   const experience = useExperience();
   const beginner = experience.level === "beginner";
   // The conversation override only matters while the deployment offers memories.

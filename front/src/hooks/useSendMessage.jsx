@@ -18,6 +18,7 @@ import {
 } from "../Redux/reducers/userSettingsReducer";
 import { isFeatureEnabled } from "../config/deployment";
 import { useExperience } from "./useExperience";
+import { experienceDefaults } from "../config/experience";
 
 export function useSendMessage() {
   const dispatch = useDispatch();
@@ -56,7 +57,7 @@ export function useSendMessage() {
     // hidden in the profile and the chat settings.
     const groupOverride = localState?.settings?.memory_group_override;
     const requestedGroup =
-      experience.level === "beginner"
+      experienceDefaults(experience.level).memoryGroup === "default"
         ? "default"
         : groupOverride && groupOverride !== "default"
           ? groupOverride

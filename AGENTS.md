@@ -907,9 +907,18 @@ also behind `arcanas`, `feedback` / `speech_output` / `sync_setup` behind their 
 also behind `agents`, `workspaces` or `mcp_servers`). The `institution` guide is behind
 `hasBrandInstitute()` (`config/brandPolicy.js`), because the Profile → Institution screen it targets
 exists only for a brand that describes itself or narrows something — a runtime condition, not a
-deployment switch, so check it with `npm run validate:guides` after changing it. `validate:guides` fails on
-an availability entry that names an unknown id and on a tools or Meta-chat guide without one; it
-also fails when a use case steps through a gated tutorial without carrying the same gate.
+deployment switch, so check it with `npm run validate:guides` after changing it.
+
+**A guide also follows the experience level.** `FEATURE_GUIDE_MIN_LEVEL` names the guides whose first
+useful target is Intermediate or Advanced (workspace, tools, rendering, E2EE, Data, MCP and Arcana
+management, agent guides); `isFeatureGuideVisible(id, level)` combines that with the module/brand
+predicate. The catalogue, `FeatureGuideCard`, `buildFeatureGuidePrompt(level)` and `start_tutorial`
+use it; `FeatureGuideContext#startGuide` opens Experience instead of a dead tour when a direct
+`/tutorial/<id>` link names a guide above the user's level. Use cases keep their module gate, but
+their first gated tutorial redirects the same way. `validate:guides` checks that every
+`FEATURE_GUIDE_MIN_LEVEL` id exists and names a valid level, and fails on an availability entry that
+names an unknown id, on a tools or Meta-chat guide without one, and on a use case that steps through
+a gated tutorial without carrying the same gate.
 
 Visible copy is not stored in these objects: titles and step texts are i18n keys resolved from
 `front/src/i18n/en.js` and `de.js`. Element preparation lives in
@@ -3499,10 +3508,10 @@ floor.
 The reducer seeds the switches (`setExperienceLevel` turns all of them on for Advanced and off
 otherwise), but the resolver still forces them off below Advanced and for a student, so a stale
 profile cannot leave an edit path behind a read-only preset. `setExperienceManage` and
-`setExperienceUi` refuse below Advanced for the same reason. `selectAdvancedMode` is the deprecated
-compatibility alias derived from the level; new code reads `selectExperience`/`useExperience`, never
-`advanced_mode`. Redux migration 13 maps `advanced_mode: true` to Advanced with every switch on and
-`false` to Beginner.
+`setExperienceUi` refuse below Advanced for the same reason. Code reads `selectExperience` /
+`useExperience`; there is no `advanced_mode` field. Redux migration 13 reads the old boolean once
+(`true` → Advanced with every switch on, `false` → Beginner) and deletes it, and an import that still
+carries it is accepted only to derive the level.
 
 Agentic mode is level-driven: `resolveAgenticMode(level, stored)` returns off at Beginner, always on
 at Intermediate and `stored !== false` at Advanced. `utils/conversationUtils.js#getDefaultSettings`
@@ -3529,12 +3538,20 @@ compact sheet puts the same icon next to its user avatar. Clicking either opens 
 uses the sheet's icon.
 
 The settings tab is labelled Experience (`Erfahrungsstufe`) but its deep-link id stays `advanced`.
-Rendering lives in the **Chat** tab, not Experience. The Meta chat reports the effective level, the
-three switches and the hidden interface pieces through `get_user_settings` and can propose
-`experience_level` / `experience_manage` / `experience_ui` through `MetaActionCard`; a GAIA student,
-an edit below Advanced and a hidden piece are refused there. `SET_CONVERSATION_SETTING agentic_mode`
-is likewise dropped below Advanced. The feature guide keeps the id `advanced_mode` and targets
-`data-guide="profile-experience-preference"`.
+The first-run chooser (`components/Others/ExperienceOnboardingWatcher.jsx` plus
+`modals/UserSettings/ExperienceOnboardingModal.jsx`) offers the three presets once per browser after
+the welcome tour, only for a profile still on Beginner and only when `isAdvancedModeUseful()` says a
+level-gated area exists. It writes the device-local `interface_settings.experience_onboarding_dismissed`
+(`DEVICE_ONLY_INTERFACE_SETTINGS`, so it is not synced). The Experience tab links to the
+`helpExperience` modal for a side-by-side comparison; the interface list has a "Show all again"
+control (`resetExperienceUi`, Advanced only). A deep link to a level-blocked settings tab (Encryption
+or Data at Beginner) opens Experience instead of silently falling back to Profile
+(`useSettingsDeepLink`). Rendering lives in the **Chat** tab, not Experience. The Meta chat reports
+the effective level, the three switches and the hidden interface pieces through
+`get_user_settings` and can propose `experience_level` / `experience_manage` / `experience_ui`
+through `MetaActionCard`; a GAIA student, an edit below Advanced and a hidden piece are refused
+there. `SET_CONVERSATION_SETTING agentic_mode` is likewise dropped below Advanced. The feature guide
+keeps the id `advanced_mode` and targets `data-guide="profile-experience-preference"`.
 
 This is not a security boundary. A crafted request, an imported conversation or a direct API call can
 still carry settings the level would not show; only the backend can refuse those, and the brand cap is

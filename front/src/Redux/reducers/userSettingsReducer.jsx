@@ -11,6 +11,8 @@ import {
   EXPERIENCE_AREAS,
   EXPERIENCE_LEVELS,
   EXPERIENCE_UI_PIECES,
+  experienceDefaults,
+  storedExperienceLevel,
 } from "../../config/experience";
 
 // Every key the store understands, with the built-in defaults. `getDefaultUserSettings()`
@@ -45,11 +47,6 @@ function baseInitialState() {
     // `userSettings.show_data_classification` (default true); a user's own switch
     // flip stores an explicit boolean and always wins.
     show_data_classification: null,
-    // Off by default: the sidebar shows chats and workspaces only. The Agents and
-    // MCP server lists are advanced tools and appear when the experience level is
-    // Intermediate or Advanced. `advanced_mode` is the deprecated compatibility
-    // alias for an advanced level.
-    advanced_mode: false,
     experience: {
       level: DEFAULT_EXPERIENCE_LEVEL,
       manage: { arcanas: false, mcp_servers: false, agents: false },
@@ -257,7 +254,6 @@ function importUserSettingsState(state, incoming) {
         EXPERIENCE_UI_PIECES.map((piece) => [piece, ui[piece] !== false]),
       ),
     };
-    state.advanced_mode = level !== "beginner";
   } else if (typeof incoming.advanced_mode === "boolean") {
     const level = incoming.advanced_mode ? "advanced" : DEFAULT_EXPERIENCE_LEVEL;
     state.experience = {
@@ -282,13 +278,11 @@ function importUserSettingsState(state, incoming) {
     "collapse_reasoning_while_streaming",
     "conversation_summaries",
     "show_timestamps",
-    "advanced_mode",
   ]) {
     if (typeof incoming[key] === "boolean") state[key] = incoming[key];
   }
-  if (state.experience) {
-    state.advanced_mode = state.experience.level !== "beginner";
-  }
+  // The old boolean is accepted from an import only to derive the level above.
+  delete state.advanced_mode;
   // Also meaningful as null ("follow the deployment"), so it is accepted too.
   if (
     typeof incoming.show_data_classification === "boolean" ||
@@ -574,19 +568,6 @@ const userSettingsSlice = createSlice({
       state.show_data_classification = Boolean(action.payload);
     },
 
-    setAdvancedMode: (state, action) => {
-      const level = action.payload ? "advanced" : DEFAULT_EXPERIENCE_LEVEL;
-      state.advanced_mode = Boolean(action.payload);
-      state.experience = {
-        level,
-        manage: {
-          arcanas: level === "advanced",
-          mcp_servers: level === "advanced",
-          agents: level === "advanced",
-        },
-      };
-    },
-
     setExperienceLevel: (state, action) => {
       const level = EXPERIENCE_LEVELS.includes(action.payload)
         ? action.payload
@@ -599,7 +580,6 @@ const userSettingsSlice = createSlice({
       for (const area of EXPERIENCE_AREAS) {
         state.experience.manage[area] = level === "advanced";
       }
-      state.advanced_mode = level !== "beginner";
     },
 
     setExperienceManage: (state, action) => {
@@ -618,6 +598,13 @@ const userSettingsSlice = createSlice({
       if (state.experience?.level !== "advanced") return;
       state.experience.ui = state.experience.ui ?? {};
       state.experience.ui[piece] = action.payload?.visible !== false;
+    },
+
+    resetExperienceUi: (state) => {
+      if (state.experience?.level !== "advanced") return;
+      state.experience.ui = Object.fromEntries(
+        EXPERIENCE_UI_PIECES.map((piece) => [piece, true]),
+      );
     },
 
     setSendWithEnter: (state, action) => {
@@ -783,7 +770,7 @@ export const {
   setRenderLatex, setRenderGraphviz, setRenderVega, setRenderChartjs,
   setCollapseReasoningWhileStreaming, setDocumentConversionMode,
   setConversationSummaries, setShowTimestamps, setShowDataClassification,
-  setAdvancedMode, setExperienceLevel, setExperienceManage, setExperienceUi,
+  setExperienceLevel, setExperienceManage, setExperienceUi, resetExperienceUi,
   setSendWithEnter, setMcpToolPolicy, importUserSettings,
   setFeedbackEnabled,
   setFeedbackSendTranscripts,
@@ -819,14 +806,13 @@ export const selectMemoryMode = (state) => {
 // Two switches follow the level until the user touches them: Beginner starts
 // with follow-up suggestions and message timestamps on, Intermediate and
 // Advanced with both off. An explicit boolean from the Chat tab wins.
-const levelDefaultsToOn = (state) => {
-  const level = state.user_settings?.experience?.level;
-  if (level) return level === "beginner";
-  return state.user_settings?.advanced_mode !== true;
-};
+const levelDefaults = (state) =>
+  experienceDefaults(storedExperienceLevel(state.user_settings));
 export const selectSuggestUserPrompts = (state) => {
   const stored = state.user_settings.suggest_user_prompts;
-  return typeof stored === "boolean" ? stored : levelDefaultsToOn(state);
+  return typeof stored === "boolean"
+    ? stored
+    : levelDefaults(state).followUpSuggestions;
 };
 // A brand may take the three HTML rendering controls away (GAIA does). Their
 // effective value is then the deployment default from front.json — `initialState`
@@ -875,7 +861,9 @@ export const selectConversationSummaries = (state) =>
   state.user_settings.conversation_summaries ?? true;
 export const selectShowTimestamps = (state) => {
   const stored = state.user_settings.show_timestamps;
-  return typeof stored === "boolean" ? stored : levelDefaultsToOn(state);
+  return typeof stored === "boolean"
+    ? stored
+    : levelDefaults(state).messageTimestamps;
 };
 // `null` (or a profile stored before the switch existed) follows the deployment,
 // so hiding the switch in front.json reaches existing profiles too; an explicit
@@ -887,15 +875,6 @@ export const resolveShowDataClassification = (stored) => {
 };
 export const selectShowDataClassification = (state) =>
   resolveShowDataClassification(state.user_settings.show_data_classification);
-// The deprecated boolean is derived from the experience level. It stays exported
-// for old Meta markers and imports; new code reads `selectExperience` or
-// `useExperience()`.
-export const selectAdvancedMode = (state) => {
-  const level = state.user_settings?.experience?.level;
-  if (level) return level !== "beginner";
-  return state.user_settings.advanced_mode ?? false;
-};
-
 const DEFAULT_EXPERIENCE_STATE = {
   level: DEFAULT_EXPERIENCE_LEVEL,
   manage: { arcanas: false, mcp_servers: false, agents: false },

@@ -39,6 +39,7 @@ import {
   isToolPanelAvailable,
 } from "../utils/modules.js";
 import { isFeatureEnabled } from "./deployment.js";
+import { experienceRank } from "./experience.js";
 import { isDataClassificationEnabled } from "./dataClassification.js";
 import { hasBrandInstitute, isBrandLocked, isBrandUiVisible } from "./brandPolicy.js";
 import { canInstallApp } from "../utils/installPrompt.js";
@@ -2602,9 +2603,69 @@ export const FEATURE_GUIDE_AVAILABILITY = {
 };
 
 /** Whether this deployment renders everything a guide highlights. */
+const INTERMEDIATE_GUIDE_IDS = [
+  "tools_overview",
+  "arcana",
+  "web_search",
+  "image_generation",
+  "image_modification",
+  "image_analysis",
+  "audio_generation",
+  "arcana_tools",
+  "workspace_overview",
+  "manage_chat_data",
+  "workspace_edit_storage",
+  "workspace_clone",
+  "workspace_git",
+  "workspace_upload",
+  "workspace_multiselect",
+  "workspace_edit_file",
+  "workspace_typst_preview",
+  "arcana_filesystem",
+  "workspace_saia_fs",
+  "attach_from_workspace",
+  "workspace_saia_rag",
+  "attach_chat_to_workspace",
+  "e2ee",
+  "rendering",
+  "reasoning_streaming",
+  "document_conversion",
+  "data_management",
+  "sync_setup",
+  "backup_create",
+  "backup_restore",
+];
+const ADVANCED_GUIDE_IDS = [
+  "arcana_manager",
+  "arcana_share",
+  "mcp_server",
+  "pin_agent",
+  "remote_agents",
+  "agent_recovery",
+  "close_group_sessions",
+  "session_workspaces",
+  "agent_workspace_access",
+];
+
+/**
+ * Guides whose first useful target is gated by the experience level. An id not
+ * listed here is available at every level (subject to its module/brand gate).
+ */
+export const FEATURE_GUIDE_MIN_LEVEL = Object.fromEntries([
+  ...INTERMEDIATE_GUIDE_IDS.map((id) => [id, "intermediate"]),
+  ...ADVANCED_GUIDE_IDS.map((id) => [id, "advanced"]),
+]);
+
 export function isFeatureGuideAvailable(featureId) {
   if (!featureId || !featureGuides[featureId]) return false;
   return FEATURE_GUIDE_AVAILABILITY[featureId]?.() ?? true;
+}
+
+/** Module/brand availability plus the guide's minimum experience level. */
+export function isFeatureGuideVisible(featureId, level = "advanced") {
+  if (!isFeatureGuideAvailable(featureId)) return false;
+  const minimum = FEATURE_GUIDE_MIN_LEVEL[featureId];
+  return !minimum || experienceRank(level) >= experienceRank(minimum);
 }
 
 export const FEATURE_CATEGORIES = {
@@ -2855,9 +2916,9 @@ export function findFeatureGuideForText(text) {
   return bestMatch;
 }
 
-export function buildFeatureGuidePrompt() {
+export function buildFeatureGuidePrompt(level = "advanced") {
   return Object.entries(featureGuides)
-    .filter(([featureId]) => isFeatureGuideAvailable(featureId))
+    .filter(([featureId]) => isFeatureGuideVisible(featureId, level))
     .map(([featureId, guide]) => `- ${featureId}: ${guide.prompt}`)
     .join("\n");
 }

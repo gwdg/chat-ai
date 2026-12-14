@@ -26,6 +26,7 @@ import ReasoningEffortContainer from "./ReasoningEffortContainer";
 import { getSpeechModule } from "../../utils/speechAudio";
 import { isFeatureEnabled } from "../../config/deployment";
 import { useExperience } from "../../hooks/useExperience";
+import { experienceDefaults } from "../../config/experience";
 
 const sleep = (delay) => new Promise((resolve) => setTimeout(resolve, delay));
 const SPEECH_MODULE_ENABLED = Boolean(getSpeechModule());
@@ -37,7 +38,7 @@ const SettingsPanel = ({ localState, setLocalState, userData, modelsData }) => {
   const userSettings = useSelector(selectUserSettings);
   const experience = useExperience(userData);
   // Sampling controls are an Advanced setting; the presets use the defaults.
-  const showSampling = experience.level === "advanced";
+  const showSampling = experienceDefaults(experience.level).samplingControls;
   const settings = localState.settings;
   const tools = settings?.tools || {};
   const { notifySuccess, notifyError } = useToast();

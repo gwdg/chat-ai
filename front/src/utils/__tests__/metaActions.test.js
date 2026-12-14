@@ -5,6 +5,13 @@ import {
 } from "../metaActions";
 import { getBrandProfile, setCurrentBrand } from "../../config/brands";
 
+// Most cases exercise module/brand gating, not the level. Run them at Advanced
+// so a guide/setting hidden at Beginner does not mask the rule under test.
+const proposalsAt = (
+  text,
+  settings = { experience: { level: "advanced" } },
+) => getMetaActionProposals(text, settings);
+
 const originalFeedback = import.meta.env.VITE_MODULE_FEEDBACK;
 const originalFeedbackPath = import.meta.env.VITE_FEEDBACK_ENDPOINT;
 const originalSync = import.meta.env.VITE_MODULE_SYNC;
@@ -35,7 +42,7 @@ describe("Meta chat action markers", () => {
       '[[DELETE_MEMORY:{"index":1}]]',
     ].join("\n");
 
-    const proposals = getMetaActionProposals(text);
+    const proposals = proposalsAt(text);
     expect(proposals).toHaveLength(9);
     expect(proposals[0]).toMatchObject({ type: "rename", conversationId: "c1", title: "New title" });
     expect(proposals[1]).toMatchObject({ type: "move", conversationId: "c2", folderId: "f1" });
@@ -58,7 +65,7 @@ describe("Meta chat action markers", () => {
   });
 
   it("parses global MCP server proposals", () => {
-    const proposals = getMetaActionProposals(
+    const proposals = proposalsAt(
       '[[MCP_SERVER:{"op":"add","server":"local","target":"global","name":"Files","url":"localhost:9000"}]]',
     );
     expect(proposals).toEqual([
@@ -77,7 +84,7 @@ describe("Meta chat action markers", () => {
   });
 
   it("carries an OAuth auth mode on an MCP server proposal", () => {
-    const proposals = getMetaActionProposals(
+    const proposals = proposalsAt(
       '[[MCP_SERVER:{"op":"add","server":"local","target":"global","name":"Notion","url":"https://mcp.notion.com/mcp","authMode":"oauth"}]]',
     );
     expect(proposals).toEqual([
@@ -92,48 +99,17 @@ describe("Meta chat action markers", () => {
   });
 
   it("parses a valid MCP tool policy and drops an invalid one", () => {
-    const valid = getMetaActionProposals(
+    const valid = proposalsAt(
       '[[SET_SETTING:{"key":"mcp_tool_policy","value":"never"}]]',
     );
     expect(valid).toEqual([
       { type: "setting", key: "mcp_tool_policy", value: "never" },
     ]);
 
-    const invalid = getMetaActionProposals(
+    const invalid = proposalsAt(
       '[[SET_SETTING:{"key":"mcp_tool_policy","value":"sometimes"}]]',
     );
     expect(invalid).toEqual([]);
-  });
-
-  it("accepts advanced mode as a boolean setting and drops other values", () => {
-    const valid = getMetaActionProposals(
-      '[[SET_SETTING:{"key":"advanced_mode","value":true}]]',
-    );
-    expect(valid).toEqual([
-      { type: "setting", key: "advanced_mode", value: true },
-    ]);
-
-    const invalid = getMetaActionProposals(
-      '[[SET_SETTING:{"key":"advanced_mode","value":"yes"}]]',
-    );
-    expect(invalid).toEqual([]);
-  });
-
-  it("drops advanced mode for both GAIA roles", () => {
-    // GAIA fixes advanced mode by role (trainer on, student off), so the Meta
-    // chat cannot propose a change for either brand.
-    for (const brand of ["gaia", "gaia-tutor"]) {
-      setCurrentBrand(getBrandProfile(brand));
-      try {
-        expect(
-          getMetaActionProposals(
-            '[[SET_SETTING:{"key":"advanced_mode","value":true}]]',
-          ),
-        ).toEqual([]);
-      } finally {
-        setCurrentBrand(null);
-      }
-    }
   });
 
   it("drops HTML rendering settings that the brand fixes", () => {
@@ -146,14 +122,14 @@ describe("Meta chat action markers", () => {
       ];
       for (const [key, value] of locked) {
         expect(
-          getMetaActionProposals(
+          proposalsAt(
             `[[SET_SETTING:${JSON.stringify({ key, value })}]]`,
           ),
         ).toEqual([]);
       }
       // Unrelated rendering preferences stay editable.
       expect(
-        getMetaActionProposals(
+        proposalsAt(
           '[[SET_SETTING:{"key":"render_typst","value":true}]]',
         ),
       ).toEqual([{ type: "setting", key: "render_typst", value: true }]);
@@ -166,12 +142,12 @@ describe("Meta chat action markers", () => {
     // The default test deployment has neither a feedback receiver nor the sync
     // module, so both settings would be invisible in the UI.
     expect(
-      getMetaActionProposals(
+      proposalsAt(
         '[[SET_SETTING:{"key":"feedback_send_transcripts","value":false}]]',
       ),
     ).toEqual([]);
     expect(
-      getMetaActionProposals(
+      proposalsAt(
         '[[SET_SETTING:{"key":"sync_enabled","value":true}]]',
       ),
     ).toEqual([]);
@@ -180,28 +156,28 @@ describe("Meta chat action markers", () => {
   it("drops Arcana bindings while the Arcanas module is off", () => {
     import.meta.env.VITE_MODULE_ARCANAS = "false";
     expect(
-      getMetaActionProposals(
+      proposalsAt(
         '[[SET_CONVERSATION_SETTING:{"id":"c1","key":"arcana_tools","value":true}]]',
       ),
     ).toEqual([]);
   });
 
   it("drops a legacy gateway server proposal", () => {
-    const proposals = getMetaActionProposals(
+    const proposals = proposalsAt(
       '[[MCP_SERVER:{"op":"add","server":"remote","target":"all","serverId":"server-1"}]]',
     );
     expect(proposals).toEqual([]);
   });
 
   it("accepts a server proposal without a kind as a local server", () => {
-    const proposals = getMetaActionProposals(
+    const proposals = proposalsAt(
       '[[MCP_SERVER:{"op":"add","target":"all","url":"localhost:9000"}]]',
     );
     expect(proposals[0]).toMatchObject({ type: "mcp_server", url: "localhost:9000" });
   });
 
   it("parses encryption key assignments and removals", () => {
-    const proposals = getMetaActionProposals(
+    const proposals = proposalsAt(
       [
         '[[E2EE_ASSIGN:{"modelId":"qwen-a","key":"Node A"}]]',
         '[[E2EE_ASSIGN:{"modelId":"qwen-b","keyId":"node-b"}]]',
@@ -218,7 +194,7 @@ describe("Meta chat action markers", () => {
   });
 
   it("parses workspace and agent pin proposals", () => {
-    const proposals = getMetaActionProposals(
+    const proposals = proposalsAt(
       [
         '[[PIN_WORKSPACE:{"id":"w1","pinned":true}]]',
         '[[PIN_AGENT:{"id":"a1","value":false}]]',
@@ -232,7 +208,7 @@ describe("Meta chat action markers", () => {
   });
 
   it("requires an id and a boolean pinned value for the new pin proposals", () => {
-    const proposals = getMetaActionProposals(
+    const proposals = proposalsAt(
       [
         '[[PIN_WORKSPACE:{"id":"","pinned":true}]]',
         '[[PIN_AGENT:{"id":"a1"}]]',
@@ -245,7 +221,7 @@ describe("Meta chat action markers", () => {
   it("drops workspace proposals when the brand has no workspaces", () => {
     setCurrentBrand(getBrandProfile("a030"));
     try {
-      const proposals = getMetaActionProposals(
+      const proposals = proposalsAt(
         [
           '[[PIN_WORKSPACE:{"id":"w1","pinned":true}]]',
           '[[WORKSPACE_LINK:{"op":"attach","workspaceId":"w1","agentId":"a1"}]]',
@@ -263,7 +239,7 @@ describe("Meta chat action markers", () => {
   });
 
   it("parses well-formed CREATE_CHAT proposals", () => {
-    const proposals = getMetaActionProposals(
+    const proposals = proposalsAt(
       '[[CREATE_CHAT:{"title":"Plan","folderName":"Work","settings":{"model":"m1","temperature":0.7,"tools":{"web_search":true}},"messages":[{"role":"system","content":"Be concise"},{"role":"user","content":"Start"}]}]]',
     );
     expect(proposals).toHaveLength(1);
@@ -280,14 +256,14 @@ describe("Meta chat action markers", () => {
   });
 
   it("rejects malformed CREATE_CHAT proposals", () => {
-    const proposals = getMetaActionProposals(
+    const proposals = proposalsAt(
       '[[CREATE_CHAT:{"title":"Bad","messages":[{"role":"tool","content":"nope"}]}]]',
     );
     expect(proposals).toEqual([]);
   });
 
   it("accepts an optional target group for memory proposals", () => {
-    const proposals = getMetaActionProposals(
+    const proposals = proposalsAt(
       '[[ADD_MEMORY:{"text":"remember this","group":"Private"}]]',
     );
     expect(proposals).toEqual([
@@ -296,7 +272,7 @@ describe("Meta chat action markers", () => {
   });
 
   it("accepts the browser storage tool setting", () => {
-    const proposals = getMetaActionProposals(
+    const proposals = proposalsAt(
       '[[SET_CONVERSATION_SETTING:{"id":"c1","key":"browser_storage","value":true}]]',
     );
     expect(proposals).toHaveLength(1);
@@ -310,7 +286,7 @@ describe("Meta chat action markers", () => {
   });
 
   it("accepts the workspace writing tool setting", () => {
-    const proposals = getMetaActionProposals(
+    const proposals = proposalsAt(
       '[[SET_CONVERSATION_SETTING:{"id":"c1","key":"workspace_write_access","value":false}]]',
     );
     expect(proposals).toHaveLength(1);
@@ -324,7 +300,7 @@ describe("Meta chat action markers", () => {
   });
 
   it("accepts the Arcana Tools tool setting", () => {
-    const proposals = getMetaActionProposals(
+    const proposals = proposalsAt(
       '[[SET_CONVERSATION_SETTING:{"id":"c1","key":"arcana_tools","value":true}]]',
     );
     expect(proposals).toHaveLength(1);
@@ -338,7 +314,7 @@ describe("Meta chat action markers", () => {
   });
 
   it("accepts the modern tool switches for image, audio and MCP", () => {
-    const proposals = getMetaActionProposals(
+    const proposals = proposalsAt(
       [
         '[[SET_CONVERSATION_SETTING:{"id":"c1","key":"image_generation","value":true}]]',
         '[[SET_CONVERSATION_SETTING:{"id":"c1","key":"audio_generation","value":false}]]',
@@ -355,7 +331,7 @@ describe("Meta chat action markers", () => {
   });
 
   it("accepts an Arcana share binding and refuses a bare collection name", () => {
-    const accepted = getMetaActionProposals(
+    const accepted = proposalsAt(
       '[[SET_CONVERSATION_SETTING:{"id":"c1","key":"arcana_share","value":{"collection":"alice__papers","name":"Papers"}}]]',
     );
     expect(accepted).toHaveLength(1);
@@ -369,14 +345,14 @@ describe("Meta chat action markers", () => {
 
     // A short name is never a storage reference: it has no owner prefix.
     expect(
-      getMetaActionProposals(
+      proposalsAt(
         '[[SET_CONVERSATION_SETTING:{"id":"c1","key":"arcana_share","value":"papers"}]]',
       ),
     ).toEqual([]);
   });
 
   it("accepts a list of collections and refuses one unusable entry", () => {
-    const accepted = getMetaActionProposals(
+    const accepted = proposalsAt(
       '[[SET_CONVERSATION_SETTING:{"id":"c1","key":"arcana_shares","value":[{"collection":"alice__papers","description":"Papers"},{"collection":"bob/notes"}]}]]',
     );
     expect(accepted).toHaveLength(1);
@@ -391,13 +367,13 @@ describe("Meta chat action markers", () => {
 
     // An empty list clears the chat's collections.
     expect(
-      getMetaActionProposals(
+      proposalsAt(
         '[[SET_CONVERSATION_SETTING:{"id":"c1","key":"arcana_shares","value":[]}]]',
       ),
     ).toHaveLength(1);
 
     expect(
-      getMetaActionProposals(
+      proposalsAt(
         '[[SET_CONVERSATION_SETTING:{"id":"c1","key":"arcana_shares","value":[{"collection":"papers"}]}]]',
       ),
     ).toEqual([]);
@@ -407,7 +383,7 @@ describe("Meta chat action markers", () => {
     // The preference exists only with the module on and a receiver configured.
     import.meta.env.VITE_MODULE_FEEDBACK = "true";
     import.meta.env.VITE_FEEDBACK_ENDPOINT = "/feedback";
-    const proposals = getMetaActionProposals(
+    const proposals = proposalsAt(
       [
         '[[SET_SETTING:{"key":"feedback_send_transcripts","value":false}]]',
         '[[SET_SETTING:{"key":"feedback_send_transcripts","value":"yes"}]]',
@@ -419,7 +395,7 @@ describe("Meta chat action markers", () => {
   });
 
   it("accepts the reasoning streaming preference", () => {
-    const proposals = getMetaActionProposals(
+    const proposals = proposalsAt(
       '[[SET_SETTING:{"key":"collapse_reasoning_while_streaming","value":true}]]',
     );
     expect(proposals).toHaveLength(1);
@@ -437,13 +413,13 @@ describe("Meta chat action markers", () => {
       '[[MCP_SERVER:{"op":"add","server":"local","target":"all","url":"","enabled":true}]]',
       '[[RENAME_CHAT:{"id":"","title":"No id"}]]',
     ].join("\n");
-    expect(getMetaActionProposals(text)).toEqual([]);
+    expect(proposalsAt(text)).toEqual([]);
   });
 
   it("drops conversation settings a brand has fixed", () => {
     setCurrentBrand(getBrandProfile("gaia"));
     try {
-      const proposals = getMetaActionProposals(
+      const proposals = proposalsAt(
         [
           '[[SET_CONVERSATION_SETTING:{"target":"all","key":"temperature","value":0.7}]]',
           '[[SET_CONVERSATION_SETTING:{"id":"c1","key":"browser_storage","value":true}]]',
@@ -464,17 +440,17 @@ describe("Meta chat action markers", () => {
       '[[SET_CONVERSATION_SETTING:{"id":"c1","key":"agentic_mode","value":false}]]',
     ].join("\n");
 
-    const beginner = getMetaActionProposals(text, {
+    const beginner = proposalsAt(text, {
       experience: { level: "beginner" },
     });
     expect(beginner).toEqual([]);
 
-    const intermediate = getMetaActionProposals(text, {
+    const intermediate = proposalsAt(text, {
       experience: { level: "intermediate" },
     });
     expect(intermediate).toEqual([]);
 
-    const advanced = getMetaActionProposals(text, {
+    const advanced = proposalsAt(text, {
       experience: { level: "advanced" },
     });
     expect(advanced).toHaveLength(3);

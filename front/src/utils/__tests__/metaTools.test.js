@@ -84,6 +84,10 @@ vi.mock("../personaCatalog", () => ({
 
 const context = {
   userSettings: {
+    experience: {
+      level: "advanced",
+      manage: { arcanas: true, mcp_servers: true, agents: true },
+    },
     model: { id: "test-model", name: "Test Model" },
     memories: [
       { text: "Remember the milk", groupId: "work" },
@@ -361,10 +365,10 @@ describe("Meta chat local tools", () => {
       "Default memory group: Work",
     );
     await expect(run("get_user_settings")).resolves.toContain(
-      "Experience level: beginner",
+      "Experience level: advanced",
     );
     await expect(run("get_user_settings")).resolves.toContain(
-      "Experience edit switches: Arcanas off, MCP servers off, Agents off",
+      "Experience edit switches: Arcanas on, MCP servers on, Agents on",
     );
     await expect(run("list_models")).resolves.toContain("Other Model");
     await expect(run("list_models")).resolves.toContain(

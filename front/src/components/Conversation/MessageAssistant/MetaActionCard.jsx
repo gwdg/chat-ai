@@ -398,7 +398,6 @@ export default function MetaActionCard({
   const settingLabels = {
     memory_mode: "user_settings.chat_preferences.memory.label",
     suggest_user_prompts: "user_settings.chat_preferences.suggestions.label",
-    advanced_mode: "user_settings.chat_preferences.sidebar.advanced.label",
     experience_level: "user_settings.experience.title",
     experience_manage: "user_settings.experience.manage_title",
     experience_ui: "user_settings.experience.ui_title",

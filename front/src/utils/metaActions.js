@@ -36,7 +36,6 @@ const SUPPORTED_SETTING_KEYS = new Set([
   "document_conversion_mode",
   "conversation_summaries",
   "show_timestamps",
-  "advanced_mode",
   "experience_level",
   "experience_manage",
   "experience_ui",
@@ -311,10 +310,28 @@ export function getMetaActionProposals(text, userSettings = null) {
   const proposals = new Map();
   const storedLevel = EXPERIENCE_LEVELS.includes(userSettings?.experience?.level)
     ? userSettings.experience.level
-    : userSettings?.advanced_mode === true
-      ? "advanced"
-      : "beginner";
+    : "beginner";
   const advancedLevel = storedLevel === "advanced";
+  const intermediateLevel = storedLevel !== "beginner";
+  // Settings whose surface is hidden below the level. The Meta chat must not
+  // become the way around a hidden control.
+  const intermediateSettingKeys = new Set([
+    "render_typst",
+    "render_latex",
+    "render_graphviz",
+    "render_vega",
+    "render_chartjs",
+    "collapse_reasoning_while_streaming",
+    "html_render_mode",
+    "html_load_external",
+    "html_sanitization",
+    "document_conversion_mode",
+    "timeout",
+    "mcp_tool_policy",
+    "sync_enabled",
+    "sync_auto",
+  ]);
+  const advancedSettingKeys = new Set(["set_title_once"]);
   const memoriesEnabled = isFeatureEnabled("memories");
   const workspacesEnabled = isFeatureEnabled("workspaces");
   const arcanasEnabled = isArcanasEnabled();
@@ -372,11 +389,6 @@ export function getMetaActionProposals(text, userSettings = null) {
     if (type === "SET_SETTING") {
       const key = String(payload.key || "").trim();
       if (!SUPPORTED_SETTING_KEYS.has(key)) continue;
-      // GAIA fixes advanced mode by role (trainer on, student off), so the Meta
-      // chat must not propose a value that the sidebar ignores.
-      if (key === "advanced_mode" && courseRoleForBrand(currentBrand()?.id)) {
-        continue;
-      }
       if (key === "experience_level") {
         if (!["beginner", "intermediate", "advanced"].includes(payload.value)) {
           continue;
@@ -452,18 +464,19 @@ export function getMetaActionProposals(text, userSettings = null) {
         (key === "sync_enabled" ||
           key === "sync_auto" ||
           key === "feedback_enabled" ||
-          key === "feedback_send_transcripts" ||
-          key === "advanced_mode") &&
+          key === "feedback_send_transcripts") &&
         typeof payload.value !== "boolean"
       ) {
         continue;
       }
       if (
-        (key === "advanced_mode" || key === "experience_level" || key === "experience_manage") &&
+        (key === "experience_level" || key === "experience_manage" || key === "experience_ui") &&
         !isAdvancedModeUseful()
       ) {
         continue;
       }
+      if (!intermediateLevel && intermediateSettingKeys.has(key)) continue;
+      if (!advancedLevel && advancedSettingKeys.has(key)) continue;
       if (!Object.prototype.hasOwnProperty.call(payload, "value")) continue;
       proposals.set(`setting:${key}`, {
         type: "setting",
@@ -474,8 +487,9 @@ export function getMetaActionProposals(text, userSettings = null) {
     }
 
     if (type === "E2EE_ASSIGN") {
-      // The Encryption tab and the sealed transport only exist with the feature.
-      if (!isFeatureEnabled("e2ee")) continue;
+      // The Encryption tab and the sealed transport only exist with the feature,
+      // and the tab appears from Intermediate.
+      if (!isFeatureEnabled("e2ee") || !intermediateLevel) continue;
       const modelId = String(payload.modelId || payload.model || "").trim();
       if (!modelId) continue;
       const keyField = ["keyId", "key", "keyName"].find((field) =>
@@ -513,6 +527,12 @@ export function getMetaActionProposals(text, userSettings = null) {
       if (key === "mcp" && !mcpEnabled) continue;
       // Agentic mode is fixed on below Advanced; only Profi may switch it off.
       if (key === "agentic_mode" && !advancedLevel) continue;
+      // Sampling controls and the title-once switch are Advanced-only.
+      if (["temperature", "top_p"].includes(key) && !advancedLevel) continue;
+      // The memory group chooser is hidden at Beginner.
+      if (key === "memory_group_override" && !intermediateLevel) continue;
+      // The tools entry point is hidden at Beginner.
+      if (key === "enable_tools" && !intermediateLevel) continue;
       if (!Object.prototype.hasOwnProperty.call(payload, "value")) continue;
       if (!isValidConversationSetting(key, payload.value)) continue;
       // A locked setting keeps the deployment's value; the proposal is dropped

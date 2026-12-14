@@ -6,14 +6,16 @@ import { Book, ChevronRight, Search, StarFilled } from "@carbon/icons-react";
 import {
   FEATURE_CATEGORIES,
   featureGuides,
-  isFeatureGuideAvailable,
+  isFeatureGuideVisible,
 } from "../../config/featureGuides";
 import { selectCompletedTutorials } from "../../Redux/reducers/interfaceSettingsSlice";
 import { useFeatureGuide } from "../../context/FeatureGuideContext";
+import { useExperience } from "../../hooks/useExperience";
 
 export default function TutorialCatalog({ open: controlledOpen, onOpenChange }) {
   const { t } = useTranslation();
   const { startGuide } = useFeatureGuide();
+  const experience = useExperience();
   const completed = useSelector(selectCompletedTutorials);
   const [internalOpen, setInternalOpen] = useState(false);
   const open = controlledOpen ?? internalOpen;
@@ -33,14 +35,14 @@ export default function TutorialCatalog({ open: controlledOpen, onOpenChange }) 
         ids: ids.filter((id) => {
           const guide = featureGuides[id];
           if (!guide) return false;
-          if (!isFeatureGuideAvailable(id)) return false;
+          if (!isFeatureGuideVisible(id, experience.level)) return false;
           if (hideCompleted && completed.includes(id)) return false;
           if (!normalizedQuery) return true;
           return t(guide.titleKey).toLowerCase().includes(normalizedQuery);
         }),
       }))
       .filter((group) => group.ids.length > 0);
-  }, [normalizedQuery, t, hideCompleted, completed]);
+  }, [normalizedQuery, t, hideCompleted, completed, experience.level]);
 
   const start = (featureId) => {
     startGuide(featureId);

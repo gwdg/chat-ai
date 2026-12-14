@@ -116,7 +116,6 @@ beforeEach(async () => {
 // The sidebar hides the add/edit controls at the Beginner level; these tests
 // exercise those controls, so the fake settings slice starts at Advanced.
 const advancedUserSettings = {
-  advanced_mode: true,
   experience: {
     level: "advanced",
     manage: { arcanas: true, mcp_servers: true, agents: true },

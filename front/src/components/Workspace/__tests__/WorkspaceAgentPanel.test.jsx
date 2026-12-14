@@ -139,16 +139,22 @@ describe("WorkspaceAgentPanel", () => {
     expect(mocks.removeAgentFilesSource).toHaveBeenCalledWith("ws-1", "oc-1");
   });
 
-  it("hides the add row when the experience level cannot edit agents", () => {
+  it("shows the current agent read-only when the level cannot edit agents", () => {
     mocks.canManageAgents = false;
     renderPanel();
-    fireEvent.click(opencodeOption());
 
+    expect(
+      screen.queryByRole("button", { name: /opencode server/i }),
+    ).not.toBeInTheDocument();
     expect(
       screen.queryByRole("button", { name: /add new agent/i }),
     ).not.toBeInTheDocument();
-    // Choosing an existing agent is use, not configuration, and stays available.
-    expect(screen.getByText("Choose an existing agent")).toBeInTheDocument();
+    expect(
+      screen.getByText("Current choice: In-browser Pi agent"),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/needs the Advanced experience level/i),
+    ).toBeInTheDocument();
   });
 
   it("adds the new agent in the chosen mode and attaches it", async () => {

@@ -221,8 +221,7 @@ export const migrations = {
         },
       };
     }
-    state.user_settings.advanced_mode =
-      state.user_settings.experience.level !== "beginner";
+    delete state.user_settings.advanced_mode;
     console.log("Migrating redux to v13");
     return state;
   },

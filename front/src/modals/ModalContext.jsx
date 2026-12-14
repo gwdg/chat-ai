@@ -48,6 +48,7 @@ import WelcomeModal from "./Help/WelcomeModal";
 import HelpMCPModal from "./Help/HelpMCPModal";
 import ImportSettingsDisclaimerModal from "./Alert/ImportSettingsDisclaimerModal";
 import HelpReasoningModal from "./Help/HelpReasoningModal";
+import HelpExperienceModal from "./Help/HelpExperienceModal";
 import CreateWorkspaceModal from "./Workspace/CreateWorkspaceModal";
 import AddSourceModal from "./Workspace/AddSourceModal";
 import TransferConfirmModal from "./Workspace/TransferConfirmModal";
@@ -194,6 +195,9 @@ export function ModalProvider({ children }) {
       )}
       {modalType === "helpReasoning" && (
         <HelpReasoningModal isOpen onClose={closeModal} {...modalProps} />
+      )}
+      {modalType === "helpExperience" && (
+        <HelpExperienceModal isOpen onClose={closeModal} {...modalProps} />
       )}
       {modalType === "helpWebSearch" && (
         <HelpWebSearchModal isOpen onClose={closeModal} {...modalProps} />

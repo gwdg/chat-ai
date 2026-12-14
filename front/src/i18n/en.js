@@ -1800,7 +1800,10 @@ export default {
       ui_title: "Visible interface",
       ui_description:
         "Hide parts of the interface you do not use. This only removes them from your view; it never removes data or changes permissions.",
+      ui_reset: "Show all again",
       model_locked: "The model selector is hidden in your interface.",
+      compare_levels: "Compare levels",
+      read_only_until_advanced: "Read-only until Advanced",
       open_settings: "Open experience level",
       ui: {
         workspaces: "Workspaces section",
@@ -1880,13 +1883,6 @@ export default {
         label: "Show summaries on hover",
         description:
           "Generate a short summary when you switch away from a chat, then show it when hovering over that chat in the sidebar.",
-      },
-      sidebar: {
-        advanced: {
-          label: "Advanced mode",
-          description:
-            "Show Agents, MCP servers and Arcanas in the sidebar. When this is off, the sidebar shows only chats and topics.",
-        },
       },
       mcp_tools: {
         label: "MCP tool calls in chats",
@@ -2778,7 +2774,41 @@ export default {
       "Warning: Sharing an MCP server may route prompts or data to that server when MCP is used.",
   },
   // Help modals
+  onboarding: {
+    experience: {
+      title: "How much would you like to see?",
+      intro:
+        "Chat AI can stay simple or show workspaces, integrations and editing controls. You can change this at any time from the level icon in the sidebar or Settings → Experience.",
+      stay: "Stay at Beginner",
+      footer:
+        "Your choice only changes what is visible. A deployment or institution can still narrow the options.",
+    },
+  },
   help: {
+    experience: {
+      title: "What each experience level shows",
+      intro:
+        "A level is a view preset. It changes what is visible and which areas may be edited; it never grants access, and a deployment module, brand restriction or course role can still remove an option.",
+      beginner_chat: "Chats and topics, without the integration sections.",
+      beginner_defaults:
+        "Follow-up suggestions and message timestamps start on; the standard memory group is fixed.",
+      beginner_hidden:
+        "No rendering, encryption, Data, tools, chat files or Agentic mode.",
+      intermediate_adds:
+        "Adds workspaces, rendering, encryption, Data, tools and the chat file rail.",
+      intermediate_readonly:
+        "Arcanas and MCP servers are visible but read-only; Agents stay hidden.",
+      intermediate_agentic:
+        "Agentic mode is on and fixed; temperature and top-p remain hidden.",
+      advanced_adds:
+        "Adds Agents, the per-area edit switches and the interface visibility list.",
+      advanced_edits:
+        "Arcanas, MCP servers and Agents become editable again.",
+      advanced_sampling:
+        "Adds the Agentic toggle, temperature/top-p and the title-once switch.",
+      footer:
+        "The level only narrows. Service permissions and the deployment's own gates remain authoritative.",
+    },
     title: "Help",
     choiceproposer:
       "When enabled, Chat AI suggests relevant follow-up prompts after each response. This preference applies to every conversation on this device.",
@@ -3745,6 +3775,9 @@ export default {
     agents: "Agents",
     agent: {
       title: "Agent",
+      current: "Current choice: {{agent}}",
+      read_only:
+        "Adding or editing agents needs the Advanced experience level. The current agent stays connected.",
       browser_title: "In-browser Pi agent",
       browser_description:
         "Runs in the browser. No shell, but it can read and write files in the workspace.",

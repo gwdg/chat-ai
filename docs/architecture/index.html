@@ -6082,7 +6082,7 @@ x-saia-bridge-depth: 2
           the stored preference plus the active brand and the user into
           <code>{requestedLevel, level, ceiling, role, policy, manage}</code>. Components render from that
           answer; nothing writes a derived value back except the compatibility alias
-          <code>advanced_mode = level !== "beginner"</code>.
+          only if an old marker names it.
         </li>
         <li>
           <b>The user can always choose lower.</b> The effective level is
@@ -6102,6 +6102,19 @@ x-saia-bridge-depth: 2
           <code>resolveExperience</code> still forces them off below Advanced and for a student, so a
           stale profile cannot leave an editable surface behind a read-only preset. The interface
           choices follow the same rule: stored values apply only at Advanced.
+        </li>
+        <li>
+          <b>The first run offers the presets once.</b>
+          <code>ExperienceOnboardingWatcher</code> waits for the welcome tour, then shows the three
+          cards for a profile still on Beginner. Choosing a card sets the level; the device-local
+          <code>experience_onboarding_dismissed</code> flag stops it from returning. The same cards are
+          always available in Settings → Experience.
+        </li>
+        <li>
+          <b>The level does not dead-end.</b> The Experience tab links to a comparison modal, the
+          interface list has “Show all again”, a level-blocked settings deep link (Encryption or Data
+          at Beginner) opens Experience, and a guide above the user's level opens Experience instead of
+          a tour that cannot find its target.
         </li>
         <li>
           <b>Visibility reaches the centre of the app, the sidebar and the settings.</b> At Beginner the
@@ -6135,8 +6148,8 @@ x-saia-bridge-depth: 2
         </li>
         <li>
           <b>Migration 13 keeps the old meaning once.</b> <code>advanced_mode: true</code> becomes
-          Advanced with every edit area on; <code>false</code> becomes Beginner. The old boolean stays in
-          the state as a derived compatibility field for one release, and new code reads the level.
+          Advanced with every edit area on; <code>false</code> becomes Beginner. The old boolean is
+          deleted after that, and an import that still carries it is accepted only to derive the level.
         </li>
         <li>
           <b>An Advanced user can remove interface pieces.</b> <code>experience.ui</code> holds one
@@ -6400,8 +6413,7 @@ x-saia-bridge-depth: 2
           <tr>
             <td>Store</td>
             <td>Defaults, import validation, <code>setExperienceLevel</code>,
-                <code>setExperienceManage</code>, the derived <code>advanced_mode</code>, migration
-                13.</td>
+                <code>setExperienceManage</code>, the interface list, migration 13.</td>
             <td><span class="mono">front/src/Redux/reducers/userSettingsReducer.jsx · Redux/store/migrations.jsx</span></td>
           </tr>
           <tr>
@@ -6411,9 +6423,20 @@ x-saia-bridge-depth: 2
             <td><span class="mono">front/src/modals/UserSettings/ChatPreferences.jsx · UserSettingsModal.jsx</span></td>
           </tr>
           <tr>
-            <td>Level badge</td>
-            <td>The effective level on the desktop profile card.</td>
-            <td><span class="mono">front/src/components/Sidebar/SidebarUserCard.jsx</span></td>
+            <td>Level shortcut</td>
+            <td>A level icon next to the desktop avatar and the compact user avatar; it opens the
+                Experience tab without printing the level name on the card.</td>
+            <td><span class="mono">front/src/components/Sidebar/SidebarUserCard.jsx · Header/Header.tsx · experienceLevelIcon.js</span></td>
+          </tr>
+          <tr>
+            <td>First-run chooser</td>
+            <td>One-time three-card offer after the welcome tour; device-local dismissal flag.</td>
+            <td><span class="mono">components/Others/ExperienceOnboardingWatcher.jsx · modals/UserSettings/ExperienceOnboardingModal.jsx</span></td>
+          </tr>
+          <tr>
+            <td>Comparison help</td>
+            <td>Side-by-side level cards, linked from the Experience tab.</td>
+            <td><span class="mono">modals/Help/HelpExperienceModal.jsx</span></td>
           </tr>
           <tr>
             <td>Centre gating</td>
@@ -6434,7 +6457,7 @@ x-saia-bridge-depth: 2
         <li><b>A level never grants.</b> It hides and presets; the request fields, the brand policy and
             the service ACLs still decide what may happen.</li>
         <li><b>Only the resolver answers.</b> A component that re-derives the level from
-            <code>advanced_mode</code> or from the stored level alone disagrees with the sidebar.</li>
+            the stored level alone disagrees with the sidebar.</li>
         <li><b>Brand and role only cap downward.</b> Add a ceiling, never a floor, and keep
             <code>min()</code> the only combination.</li>
         <li><b>A hidden area has no editable surface.</b> Whenever a management control is added, gate it
@@ -6446,8 +6469,13 @@ x-saia-bridge-depth: 2
             progress, deep links and guides depend on the id.</li>
         <li><b>A new setting is readable and proposable.</b> Extend <code>get_user_settings</code> and
             the <code>SET_SETTING</code> validation with any new experience field.</li>
-        <li><b>The alias is one-way.</b> Code derives <code>advanced_mode</code> from the level; it must
-            not be written independently, or the two disagree after the next migration.</li>
+        <li><b>A guide respects the level.</b> Add its id to <code>FEATURE_GUIDE_MIN_LEVEL</code> when
+            its first target is not available at Beginner; the catalogue, cards, Meta prompt and
+            start path all read <code>isFeatureGuideVisible</code>.</li>
+        <li><b>A level-blocked deep link is not silent.</b> It opens Experience, and a level-blocked
+            guide opens Experience instead of starting a tour against missing elements.</li>
+        <li><b>The old boolean is migration-only.</b> It is read once and deleted; nothing writes it
+            back or keeps a second copy of the level.</li>
       </ul>
 
       <h3>Limits</h3>
@@ -6474,6 +6502,12 @@ x-saia-bridge-depth: 2
             and the switch list</li>
         <li><span class="mono">front/src/utils/sendMessage.jsx#shouldUseBrowserAgent</span> - the only
             place the Agentic-mode gating changes a request</li>
+        <li><span class="mono">front/src/config/featureGuides.js#FEATURE_GUIDE_MIN_LEVEL</span> - which
+            guides wait for Intermediate or Advanced</li>
+        <li><span class="mono">front/src/components/Others/ExperienceOnboardingWatcher.jsx</span> - the
+            one-time chooser and its device-local dismissal</li>
+        <li><span class="mono">e2e/tests/experience-levels.spec.ts</span> - the browser matrix for all
+            three levels</li>
       </ul>
 
       <div class="callout info">

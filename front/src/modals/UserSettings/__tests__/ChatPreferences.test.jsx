@@ -244,7 +244,7 @@ describe("User settings tabs", () => {
     fireEvent.click(advanced);
 
     expect(store.getState().user_settings.experience.level).toBe("advanced");
-    expect(store.getState().user_settings.advanced_mode).toBe(true);
+    expect(store.getState().user_settings).not.toHaveProperty("advanced_mode");
     expect(advanced).toHaveAttribute("aria-checked", "true");
     // Advanced seeds the per-area edit switches on.
     expect(
@@ -294,6 +294,10 @@ describe("User settings tabs", () => {
     fireEvent.click(pinned);
     expect(store.getState().user_settings.experience.ui.pinned).toBe(false);
     expect(pinned).not.toBeChecked();
+
+    fireEvent.click(screen.getByRole("button", { name: "Show all again" }));
+    expect(store.getState().user_settings.experience.ui.pinned).toBe(true);
+    expect(store.getState().user_settings.experience.ui.tools).toBe(true);
   });
 
   it("hides the Data tab at Beginner and shows it from Intermediate", () => {
