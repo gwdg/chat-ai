@@ -460,7 +460,13 @@ export async function updateWorkspace(
   patch: Partial<
     Pick<
       WorkspaceRow,
-      "name" | "icon" | "color" | "pinned" | "memoryGroupId" | "teamLanguage"
+      | "name"
+      | "icon"
+      | "color"
+      | "pinned"
+      | "memoryGroupId"
+      | "teamLanguage"
+      | "teamEnabled"
     >
   >,
 ): Promise<void> {
@@ -499,6 +505,9 @@ export async function updateWorkspace(
     patch.teamLanguage === "en" ||
     patch.teamLanguage === "de"
       ? { teamLanguage: patch.teamLanguage }
+      : {}),
+    ...(typeof patch.teamEnabled === "boolean"
+      ? { teamEnabled: patch.teamEnabled }
       : {}),
     lastModified: now(),
   };

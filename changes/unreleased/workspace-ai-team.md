@@ -26,6 +26,10 @@ user and answer one after another.
 - **Language.** The team answers in the workspace's language: `Automatic` follows the interface
   language, or it is pinned to German or English in the Team tab. The starter team's files are written
   in the interface language they are created in; the runtime enforces the answer language either way.
+- **One master switch.** Turning the team off pauses every member without touching their own
+  switches, so switching it back on restores the selection; the per-chat "answers after each message"
+  switch still decides whether a round starts at all. The workspace-level state (members, flags,
+  language, pause) syncs; the per-chat auto switch is device-local.
 - **Chatty can manage the team.** The Meta chat lists a workspace's members and proposes adding,
   updating, removing or re-languaging one, with the same confirm/revert card. The team is available
   from Intermediate with workspaces, and a `workspace_team` feature guide walks the panel.

@@ -76,6 +76,7 @@ const serialize = async (bundle: WorkspaceBundleForSync) => {
       settings: bundle.workspace.settings ?? null,
       systemPrompt: bundle.workspace.systemPrompt ?? null,
       teamLanguage: bundle.workspace.teamLanguage ?? "auto",
+      teamEnabled: bundle.workspace.teamEnabled !== false,
       createdAt: bundle.workspace.createdAt,
       lastModified: bundle.workspace.lastModified,
     },

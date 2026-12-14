@@ -144,7 +144,22 @@ export function useTeamRound({
     const ids = workspaceKeyRef.current ? workspaceKeyRef.current.split(",") : [];
     if (!ids.length) return;
 
-    const members = await listEnabledTeamParticipants(ids);
+    // Each workspace pins its own answer language and may pause its team. A paused
+    // workspace contributes no members, but their own `enabled` flags stay as they
+    // are, so switching the team back on restores the selection.
+    const languages = new Map<string, "en" | "de">();
+    const activeIds: string[] = [];
+    for (const workspaceId of ids) {
+      const row = await getWorkspace(workspaceId).catch(() => undefined);
+      languages.set(
+        workspaceId,
+        resolveTeamLanguage(row?.teamLanguage, i18n.language),
+      );
+      if (row?.teamEnabled !== false) activeIds.push(workspaceId);
+    }
+    if (!activeIds.length) return;
+
+    const members = await listEnabledTeamParticipants(activeIds);
     if (!members.length) return;
 
     // Only answer to a finished user turn. An aborted or failed turn leaves an
@@ -183,19 +198,9 @@ export function useTeamRound({
 
     const open = new Map<string, Awaited<ReturnType<typeof openTeamWorkspace>>>();
     const indexes = new Map<string, string[]>();
-    // Each workspace pins its own answer language; `"auto"` follows the interface
-    // language as it was when the round started.
-    const languages = new Map<string, "en" | "de">();
-    for (const workspaceId of ids) {
-      const row = await getWorkspace(workspaceId).catch(() => undefined);
-      languages.set(
-        workspaceId,
-        resolveTeamLanguage(row?.teamLanguage, i18n.language),
-      );
-    }
 
     try {
-      for (const workspaceId of ids) {
+      for (const workspaceId of activeIds) {
         try {
           const workspace = await openTeamWorkspace(workspaceId, conversation);
           open.set(workspaceId, workspace);

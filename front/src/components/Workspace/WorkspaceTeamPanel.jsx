@@ -121,6 +121,8 @@ export default function WorkspaceTeamPanel({ workspaceIds = [], conversationId, 
   const interfaceLanguage = String(i18n.language ?? "").toLowerCase().startsWith("de")
     ? "de"
     : "en";
+  const isActive = (id) => workspaceById.get(id)?.teamEnabled !== false;
+  const anyActive = ids.some(isActive);
   const perWorkspace = ids.map((id) => ({
     id,
     members: allMembers.filter((member) => member.workspaceId === id),
@@ -172,7 +174,7 @@ export default function WorkspaceTeamPanel({ workspaceIds = [], conversationId, 
             <button
               type="button"
               data-guide="team-run"
-              disabled={!total}
+              disabled={!total || !anyActive}
               onClick={() => window.dispatchEvent(new Event(TEAM_RUN_EVENT))}
               className="rounded px-1.5 py-0.5 text-[10px] font-medium text-accent hover:bg-accent/10 disabled:opacity-40"
               title={t("team.run")}
@@ -234,6 +236,21 @@ export default function WorkspaceTeamPanel({ workspaceIds = [], conversationId, 
               <h3 className={heading}>{names?.get(id) ?? ""}</h3>
             )}
             <label className="mb-1 flex items-center justify-between gap-2 px-1 text-[10px] text-base-content/60">
+              <span className="min-w-0 truncate">{t("team.active_label")}</span>
+              <input
+                type="checkbox"
+                className="toggle toggle-xs"
+                checked={isActive(id)}
+                onChange={(event) =>
+                  void updateWorkspace(id, {
+                    teamEnabled: event.target.checked,
+                  })
+                }
+                aria-label={t("team.active_label")}
+                data-guide={`team-active-${id}`}
+              />
+            </label>
+            <label className="mb-1 flex items-center justify-between gap-2 px-1 text-[10px] text-base-content/60">
               <span className="min-w-0 truncate">{t("team.language_label")}</span>
               <select
                 className="select select-xs"
@@ -258,7 +275,9 @@ export default function WorkspaceTeamPanel({ workspaceIds = [], conversationId, 
               </select>
             </label>
             {members.length > 0 ? (
-              <ul className="flex flex-col">
+              <ul
+                className={`flex flex-col ${isActive(id) ? "" : "opacity-45"}`}
+              >
                 {members.map((member) => (
                   <MemberRow
                     key={member.id}
@@ -292,7 +311,7 @@ export default function WorkspaceTeamPanel({ workspaceIds = [], conversationId, 
       {total > 0 && (
         <p className="flex items-center gap-1 px-1 text-[9px] text-base-content/40">
           <Bot className="h-3 w-3" aria-hidden="true" />
-          {t("team.hint")}
+          {anyActive ? t("team.hint") : t("team.paused_hint")}
         </p>
       )}
     </div>
