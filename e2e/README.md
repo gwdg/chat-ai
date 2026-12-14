@@ -129,12 +129,29 @@ plus `latest.json` under `results/analysis`.
 `npm run test:perf` runs one desktop Chromium scenario against a production Vite preview and writes
 the measured values to the Playwright report annotations:
 
-- page ready and navigation DOMContentLoaded under `PERF_LOAD_BUDGET_MS` (default 2000)
-- Chat settings click-to-visible under `PERF_INTERACTION_BUDGET_MS` (default 1500)
-- 120 prompt input updates under `PERF_INPUT_BUDGET_MS` (default 5000)
-- per-update dispatch p95/max under `PERF_INPUT_DISPATCH_BUDGET_MS` (default 8)
-- per-update frame p95/max under `PERF_INPUT_FRAME_BUDGET_MS` (default 32)
-- no main-thread long task over `PERF_LONG_TASK_BUDGET_MS` (default 500)
+- page ready and navigation DOMContentLoaded under `PERF_LOAD_BUDGET_MS`
+- Chat settings click-to-visible under `PERF_INTERACTION_BUDGET_MS`
+- 120 prompt input updates under `PERF_INPUT_BUDGET_MS`
+- per-update dispatch p95/max under `PERF_INPUT_DISPATCH_BUDGET_MS`
+- per-update frame p95/max under `PERF_INPUT_FRAME_BUDGET_MS`
+- no main-thread long task over `PERF_LONG_TASK_BUDGET_MS`
+
+There are two profiles, and the report annotation names the one that ran
+(`profile=dedicated` / `profile=shared-runner`):
+
+| Budget | Dedicated machine | Shared CI runner |
+| --- | --- | --- |
+| `PERF_LOAD_BUDGET_MS` | 2000 | 4000 |
+| `PERF_INTERACTION_BUDGET_MS` | 1500 | 3000 |
+| `PERF_INPUT_BUDGET_MS` | 5000 | 10000 |
+| `PERF_INPUT_DISPATCH_BUDGET_MS` | 8 | 20 |
+| `PERF_INPUT_FRAME_BUDGET_MS` | 32 | 64 |
+| `PERF_LONG_TASK_BUDGET_MS` | 500 | 1000 |
+
+`CI=true` selects the shared-runner profile; `PERF_DEDICATED=1` keeps the tight numbers on CI when
+the job runs on a machine of its own, and any `PERF_*` variable overrides its row. The tight numbers
+are measured, not aspirational: 2000 ms cold load and 8 ms dispatch hold on a dedicated machine,
+while the same bundle measured 9 ms dispatch on a loaded runner — which is why the CI profile exists.
 
 The script builds the mocked fixture, serves it at `127.0.0.1:8097`, and stops it afterward. The
 performance spec is excluded from the device matrix. Point it at an existing build with
