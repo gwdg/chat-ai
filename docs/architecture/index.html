@@ -5166,8 +5166,10 @@ saia-fs  ->  &lt;root&gt;/tester/notes/a.txt</pre>
           the manual Run ignores it.
         </li>
         <li>
-          <b>The room is named in the assistant's prompt.</b> The chat model gets a roster of the
-          chat's active team members ("they may answer after you; do not speak for them"), and every
+          <b>The room is named in the assistant's prompt.</b> The chat model gets a third-person roster
+          of the chat's active team members ("other participants, not you … never adopt their name or
+          voice"); their past answers carry a <code>[Name]</code> tag in both histories, so the model
+          does not read them as its own turns. Every
           appended block — workspace, team, Arcana, agents, date — is recorded with the feature that
           added it. The document button in the prompt bar opens that list read-only
           (<code>utils/promptTrace.js</code>, <code>PromptTraceModal</code>).
