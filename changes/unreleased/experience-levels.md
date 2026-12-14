@@ -27,6 +27,9 @@ one visibility preset, three independent edit switches and an Advanced interface
   Experience directly.
 - Migration: an existing `advanced_mode: true` becomes Advanced with every edit area on, `false`
   becomes Beginner. The old boolean stays as a derived compatibility field for one release.
+- Advanced can hide the **Pinned section** through the interface visibility list; pinned items stay
+  in their normal lists and are never unpinned. A `matrix-level.html` page at the repository root
+  shows the full option matrix for all three levels.
 - The settings tab id remains `advanced`, so deep links, tours and the Meta chat keep working. The
   Meta chat reports the effective level, the switches and the hidden interface pieces and can propose
   changes; edits and interface choices are refused below Advanced. `SET_CONVERSATION_SETTING

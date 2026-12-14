@@ -123,6 +123,8 @@ export function ExperiencePreference({ userData }) {
         return isToolPanelAvailable();
       case "model_selector":
         return isBrandUiVisible("model_selector");
+      case "pinned":
+        return true;
       default:
         return false;
     }

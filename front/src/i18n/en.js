@@ -1854,6 +1854,7 @@ export default {
         tools: "Tools button",
         model_selector: "Model selector",
         files: "Chat files panel",
+        pinned: "Pinned section",
       },
       levels: {
         beginner: {
