@@ -58,6 +58,7 @@ export default function AppFrame({
             setLocalState={setLocalState}
             modelsData={modelsData}
             userData={userData}
+            showRightPanelToggle={Boolean(rightPanel)}
           />
         </div>
 

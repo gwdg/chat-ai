@@ -7040,7 +7040,8 @@ x-saia-bridge-depth: 2
         <li><b>One layout source.</b> New responsive panel behavior reads <code>usePanelLayout</code>,
             not <code>md:</code> or <code>window.innerWidth</code> in a component.</li>
         <li><b>New pages go through AppFrame.</b> A page that reimplements the grid will drift from the
-            other pages' phone behavior.</li>
+            other pages' phone behavior. A page without a right panel passes none, and the header then
+            hides the panel toggle instead of leaving it dead.</li>
         <li><b>The four layers never stack by accident.</b> On compact, opening a file shows the preview,
             not the preview plus an open Files panel underneath.</li>
       </ul>
@@ -7058,6 +7059,9 @@ x-saia-bridge-depth: 2
             above the content. From <code>md</code> it is a centered card with a 14 rem vertical rail
             and a body of <code>min(72dvh, 650px)</code>, so a landscape phone can still reach every
             section.</li>
+        <li><b>Course roles are ordinary pages.</b> Student and trainer tabs, the role switch and the
+            analytics tables reflow on a phone; the mandatory brand consent gate uses the same
+            full-screen compact treatment as this dialog.</li>
         <li><b>Conditional views follow the deployment.</b> Privacy exists with data classification or
             a brand consent gate; Memories and Encryption follow their modules; the Data tab's Sync
             section follows <code>isSyncEnabled()</code>; Institution and Feedback follow the brand

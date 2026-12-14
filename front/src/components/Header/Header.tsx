@@ -13,7 +13,15 @@ import {
   toggleRightSidePanel,
 } from "../../utils/rightSidePanel";
 
-function Header({ className = "", localState, setLocalState, modelsData, userData }) {
+function Header({
+  className = "",
+  localState,
+  setLocalState,
+  modelsData,
+  userData,
+  // A page without a right side panel must not offer a dead toggle.
+  showRightPanelToggle = true,
+}) {
   const { t } = useTranslation();
   const { isCompact } = usePanelLayout();
   const [rightPanelOpen, setRightPanelOpen] = useState(false);
@@ -55,7 +63,7 @@ function Header({ className = "", localState, setLocalState, modelsData, userDat
           <div className="flex items-center gap-3">
             {/* External Model Warning */}
             <WarningExternalModel localState={localState} userData={userData} />
-            {isFeatureEnabled("workspaces") && (
+            {showRightPanelToggle && isFeatureEnabled("workspaces") && (
               <button
                 type="button"
                 onClick={toggleRightSidePanel}

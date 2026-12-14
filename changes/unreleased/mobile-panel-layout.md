@@ -27,5 +27,11 @@ content, the right side panel and the file preview above it.
 - The file preview hides its subtitle and the textual Typst toggle on compact screens, and the
   right-panel and lock buttons no longer draw a border.
 
+- Pages without a right panel (topic, course, agent, workspace files) no longer show a dead header
+  toggle. The student and trainer course views were checked on phone, landscape and tablet: the role
+  switch and tab strip remain reachable and the analytics tables scroll inside their cards.
+- The mandatory brand consent gate (GAIA) is full screen on compact screens, so its long terms are
+  readable on a landscape phone.
+
 The new `e2e/tests/layout-panels.spec.ts` checks the stack and the settings dialog on phone,
 landscape phone, small laptop, tablet and desktop.

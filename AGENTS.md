@@ -3382,13 +3382,20 @@ no resize handle, and a file opens the preview overlay instead of also switching
 its Preview tab.
 
 The compact `Header` is the only top bar: it has the hamburger, the model selector, the data-safety
-indicator and the right-panel toggle, and no brand logo. The brand mark is in the left sheet header
+indicator and — only on a page that actually passes a `rightPanel` to `AppFrame` — the right-panel
+toggle. Topic, course, agent and workspace-files pages pass none and therefore show no dead toggle.
+The bar has no brand logo. The brand mark is in the left sheet header
 (`SidebarContent`), so a phone still shows it when the menu opens. That header also owns the compact
 user avatar (`data-guide="user-settings"`); the bottom profile card is not rendered on a compact
 screen. A short (landscape) sheet additionally puts Chatty beside the avatar and centres the New
 Chat/import actions in the same row, so the list keeps the height the three stacked blocks used to
 take. The prompt box hides its own model button and data-safety indicator while compact, otherwise a
 landscape phone would show two of each.
+
+The student and trainer course views (`/course/:id`) are ordinary `AppFrame` pages: the role switch
+and the tab strip wrap on a phone, the analytics tables scroll inside their cards, and the progress
+rail is a desktop (`xl`) column rather than a mobile overlay. The mandatory GAIA consent gate uses
+`fullScreenOnCompact` like the settings dialog, so its long terms are reachable on a landscape phone.
 
 The e2e layout check is `e2e/tests/layout-panels.spec.ts`; it runs on phone, landscape phone,
 small laptop, tablet and desktop. `e2e/tests/fixtures.ts#isCompactViewport` must mirror the hook, and
