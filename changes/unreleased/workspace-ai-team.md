@@ -36,13 +36,20 @@ user and answer one after another.
   model (the chat's is the fallback).
 - **The auto switch is a conversation setting** now (saved with the chat, exported and synced), not a
   device-local preference.
-- **Team bundles.** The starter picker offers Science (8), Teaching (5) and Data (5) and stays
-  available after the first one; a second bundle adds only the roles the team does not have yet, its
-  button counts just those, and a complete bundle disappears.
-- **Named teammates.** Below the bundles, a list adds real first names with a personality for a need
-  — Timo reviews research proposals, Aylin analyses data, Clara teaches — one per click, like a
-  bundle adds its preset. Each becomes its own `agents/<first name>/AGENTS.md`; names already in the
-  team are marked and skipped.
+- **One teammate catalogue.** A single list holds the nine role drafts, eight named colleagues (Timo
+  reviews research proposals, Aylin analyses data, Clara teaches) and characters with their own
+  manner (Master Yoda, Sherlock, Gerald the grumpy reviewer, Marie Curie, Ada Lovelace, Sun Tzu). It
+  filters by type (science, teaching, data, writing, advisory, characters), switches between named
+  characters and plain roles, searches names, roles and tags, marks names already in the team, and
+  adds the selection. Science, Teaching and Data are presets — selections of those entries that tick
+  only the roles the team does not have yet. The dialog covers the screen on a phone.
+- **The room is named in the assistant's prompt.** The chat model reads the roster of the team that
+  may answer after it ("do not speak for them"), so it neither speaks for the members nor treats
+  their answers as strangers.
+- **An appended-prompt inspector.** A document button in the prompt bar opens a read-only list of the
+  blocks the last request appended to the system prompt — workspace, team, Arcana, connected agents,
+  mounts, write access, date, and the plain path's memories and voice mode — each labelled with the
+  feature that added it. It covers the screen on a phone.
 - **No duplicates, no orphan files.** A member is unique by name and by AGENTS.md; the add dialog
   hides files another member uses. Removing a member asks nothing and deletes its AGENTS.md unless a
   sibling still points at it.

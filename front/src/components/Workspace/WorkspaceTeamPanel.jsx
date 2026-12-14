@@ -8,7 +8,6 @@ import {
   Sparkles,
   Square,
   Trash2,
-  UserRound,
   Users,
 } from "lucide-react";
 
@@ -20,13 +19,9 @@ import {
 } from "../../db/workspaceDb";
 import { useModal } from "../../modals/ModalContext";
 import { useToast } from "../../hooks/useToast";
-import {
-  participantRole,
-  starterTeamFor,
-  STARTER_BUNDLES,
-} from "../../team/starterTeam";
+import { participantRole } from "../../team/starterTeam";
 import { normalizeTeamLanguage } from "../../team/language";
-import { addStarterTeam, removeTeamMember } from "../../team/actions";
+import { removeTeamMember } from "../../team/actions";
 import {
   getTeamRound,
   subscribeTeamRound,
@@ -171,25 +166,8 @@ export default function WorkspaceTeamPanel({
     }
   };
 
-  const addBundle = async (bundle) => {
-    try {
-      const result = await addStarterTeam(ids[0], interfaceLanguage, bundle);
-      const added = result?.added ?? 0;
-      const skipped = result?.skipped ?? 0;
-      if (!added) {
-        notifySuccess(t("team.bundle_none"));
-      } else if (skipped) {
-        notifySuccess(t("team.bundle_partial", { added, skipped }));
-      } else {
-        notifySuccess(t("team.bundle_added", { count: added }));
-      }
-    } catch (reason) {
-      notifyError(reason?.message || t("team.save_failed"));
-    }
-  };
-
-  // A bundle counts only the roles this workspace does not have yet, and it stops
-  // being offered once it has none: the picker must not promise members it would skip.
+  // The catalogue gets every name the workspace already has, so it can mark them
+  // as taken without a query of its own.
   const existingKeys = new Set(
     allMembers
       .filter((member) => member.workspaceId === ids[0])
@@ -200,48 +178,6 @@ export default function WorkspaceTeamPanel({
           .toLowerCase(),
       ]),
   );
-  const bundles = STARTER_BUNDLES.map((bundle) => ({
-    bundle,
-    missing: starterTeamFor(interfaceLanguage, bundle).filter(
-      (seed) =>
-        !existingKeys.has(seed.slug) &&
-        !existingKeys.has(seed.name.trim().toLowerCase()),
-    ),
-  })).filter((entry) => entry.missing.length > 0);
-
-  const bundlePicker = bundles.length ? (
-    <div className="mt-1 flex flex-col gap-1 px-1">
-      {/* The first offered bundle keeps a static data-guide: the guide validator
-          and the e2e selector look for the literal. */}
-      <button
-        type="button"
-        data-guide="team-starter"
-        onClick={() => void addBundle(bundles[0].bundle)}
-        className="flex items-center justify-center gap-1.5 rounded-md border border-dashed border-base-300 px-2 py-1.5 text-[11px] font-medium text-base-content/70 hover:border-accent hover:text-accent"
-      >
-        <Users className="h-3.5 w-3.5" aria-hidden="true" />
-        {t("team.add_bundle", {
-          name: t(`team.bundle_${bundles[0].bundle}`),
-          count: bundles[0].missing.length,
-        })}
-      </button>
-      {bundles.slice(1).map(({ bundle, missing }) => (
-        <button
-          key={bundle}
-          type="button"
-          data-guide={`team-starter-${bundle}`}
-          onClick={() => void addBundle(bundle)}
-          className="flex items-center justify-center gap-1.5 rounded-md border border-dashed border-base-300 px-2 py-1.5 text-[11px] font-medium text-base-content/70 hover:border-accent hover:text-accent"
-        >
-          <Users className="h-3.5 w-3.5" aria-hidden="true" />
-          {t("team.add_bundle", {
-            name: t(`team.bundle_${bundle}`),
-            count: missing.length,
-          })}
-        </button>
-      ))}
-    </div>
-  ) : null;
 
   // The workspace's master switch. It comes before everything that depends on
   // it: off, no round starts and the chat's own switch does nothing.
@@ -447,23 +383,22 @@ export default function WorkspaceTeamPanel({
                 {t("team.empty")}
               </p>
             ) : null}
-            {id === ids[0] && bundlePicker}
             {id === ids[0] && (
               <div className="mt-1 px-1">
                 <button
                   type="button"
-                  data-guide="team-personalities"
+                  data-guide="team-catalogue"
                   onClick={() =>
-                    openModal("teamPersonalities", {
+                    openModal("teamCatalogue", {
                       workspaceId: ids[0],
                       taken: [...existingKeys],
                     })
                   }
-                  title={t("team.personalities_hint")}
+                  title={t("team.catalogue_hint")}
                   className="flex w-full items-center justify-center gap-1.5 rounded-md border border-dashed border-base-300 px-2 py-1.5 text-[11px] font-medium text-base-content/70 hover:border-accent hover:text-accent"
                 >
-                  <UserRound className="h-3.5 w-3.5" aria-hidden="true" />
-                  {t("team.personalities")}
+                  <Users className="h-3.5 w-3.5" aria-hidden="true" />
+                  {t("team.catalogue")}
                 </button>
               </div>
             )}

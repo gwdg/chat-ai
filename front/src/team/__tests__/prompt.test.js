@@ -9,6 +9,7 @@ import {
   parseTeamMention,
   parseTeamSuggestions,
   participantSummary,
+  teamRosterLine,
 } from "../prompt";
 
 const member = (slug, name, prompt = `# ${name}\n\nDoes ${name} things.`) => ({
@@ -136,6 +137,14 @@ describe("team prompts", () => {
     expect(
       buildChairPayload({ team, messages, model: "m1" }).messages[1].content,
     ).not.toContain("react to the state");
+  });
+
+  it("tells the assistant who else is in the room", () => {
+    const line = teamRosterLine(team);
+    expect(line).toContain("The workspace's AI team:");
+    expect(line).toContain("Note-taker");
+    expect(line).toContain("do not speak for them");
+    expect(teamRosterLine([])).toBe("");
   });
 
   it("clamps the round cap to 1-6", () => {
