@@ -22,9 +22,9 @@ one visibility preset, three independent edit switches and an Advanced interface
 - **Agentic mode** follows the level: off at Beginner, always on at Intermediate, on by default and
   switchable at Advanced. New conversations start with it on, and the send path resolves the effective
   value from the level, so a downgraded chat never keeps the browser agent running invisibly.
-- The desktop profile card shows the effective level as text and a level icon next to the avatar; the
-  compact sheet has the same icon next to its user avatar. Clicking the icon opens Settings →
-  Experience directly.
+- The desktop profile card keeps a level icon next to the avatar as a shortcut (the level name is not
+  printed there); the compact sheet has the same icon next to its user avatar. Clicking the icon opens
+  Settings → Experience directly.
 - Migration: an existing `advanced_mode: true` becomes Advanced with every edit area on, `false`
   becomes Beginner. The old boolean stays as a derived compatibility field for one release.
 - Advanced can hide the **Pinned section** through the interface visibility list; pinned items stay

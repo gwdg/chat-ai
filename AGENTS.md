@@ -3522,10 +3522,11 @@ selector and tools, the sidebar reads `experience.seesWorkspaces`/`seesAgents`, 
 Every management entry point consults `canManage(area)`: the sidebar add/edit/remove controls for
 Arcanas, MCP servers and Agents, `Pages/ArcanaPage.tsx` (a read-only clone plus `readOnly` on the
 editor), and the workspace panel's "Add new agent" row. Using an existing collection or server stays
-available — using is not configuring. The desktop profile card shows the effective level as text and
-a level icon next to the avatar (`data-guide="experience-level-button"`); the compact sheet puts the
-same icon next to its user avatar. Clicking either opens `userSettings` with `initialTab: "advanced"`,
-the Experience tab. The compact top bar has no profile card, so a phone uses the sheet's icon.
+available — using is not configuring. The desktop profile card keeps the level icon next to the
+avatar (`data-guide="experience-level-button"`) as a shortcut, but does not print the level name; the
+compact sheet puts the same icon next to its user avatar. Clicking either opens `userSettings` with
+`initialTab: "advanced"`, the Experience tab. The compact top bar has no profile card, so a phone
+uses the sheet's icon.
 
 The settings tab is labelled Experience (`Erfahrungsstufe`) but its deep-link id stays `advanced`.
 Rendering lives in the **Chat** tab, not Experience. The Meta chat reports the effective level, the

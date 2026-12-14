@@ -46,6 +46,8 @@ describe("SidebarUserCard", () => {
   it("shows the level icon and opens the Experience tab from it", () => {
     renderCard("advanced");
 
+    // The bottom card keeps the icon shortcut but does not print the level name.
+    expect(screen.queryByText("Advanced")).not.toBeInTheDocument();
     fireEvent.click(
       screen.getByRole("button", { name: "Open experience level" }),
     );
