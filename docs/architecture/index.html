@@ -5168,16 +5168,20 @@ saia-fs  ->  &lt;root&gt;/tester/notes/a.txt</pre>
         <li>
           <b>The room is named in the assistant's prompt.</b> The chat model gets a third-person roster
           of the chat's active team members ("other participants, not you … never adopt their name or
-          voice"); their past answers carry a <code>[Name]</code> tag in both histories, so the model
-          does not read them as its own turns. Every
+          voice"); their answers are marked <code>meta.team</code> and left out of the chat model's
+          payloads, so the model never reads them as its own turns and deleting one cannot break the
+          history. Every
           appended block — workspace, team, Arcana, agents, date — is recorded with the feature that
           added it. The document button in the prompt bar opens that list read-only
           (<code>utils/promptTrace.js</code>, <code>PromptTraceModal</code>).
         </li>
         <li>
           <b>A mention routes the prompt.</b> A message that names a member with <code>@</code> skips
-          the chat model: that member answers it as their input, with the name printed in front of the
-          reply. The composer autocompletes <code>@</code> against the active team.
+          the chat model: that member answers it as their input. The composer autocompletes
+          <code>@</code> against the active team, and each panel row has a play button that asks only
+          that member for a reply (one turn, no chair). A member's name carries its own mild colour in
+          the panel and the transcript. Undo removes a trailing team reply on its own; when it
+          answered the user directly, the user's message returns to the composer.
         </li>
         <li>
           <b>Chatty can manage the team.</b> The Meta chat lists members with

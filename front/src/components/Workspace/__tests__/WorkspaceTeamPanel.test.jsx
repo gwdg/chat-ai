@@ -26,6 +26,7 @@ vi.mock("../../../db/workspaceDb", () => ({
 
 vi.mock("../../../hooks/useTeamRound", () => ({
   TEAM_STIMULUS_EVENT: "chatai:team-stimulus",
+  TEAM_MEMBER_RUN_EVENT: "chatai:team-member-run",
   TEAM_STOP_EVENT: "chatai:team-stop",
   TEAM_AUTO_EVENT: "chatai:team-auto",
   TEAM_UNDO_EVENT: "chatai:team-undo",
@@ -128,6 +129,23 @@ describe("WorkspaceTeamPanel", () => {
     expect(removeTeamMember).toHaveBeenCalledWith(
       expect.objectContaining({ id: "p1" }),
     );
+  });
+
+  it("asks one member to reply from its play button", () => {
+    rows.length = 0;
+    rows.push(member());
+    const received = [];
+    const listener = (event) => received.push(event.detail.slug);
+    window.addEventListener("chatai:team-member-run", listener);
+    try {
+      render(<WorkspaceTeamPanel workspaceIds={["w1"]} />);
+      fireEvent.click(
+        screen.getByRole("button", { name: "Ask Note-taker to reply" }),
+      );
+      expect(received).toEqual(["note-taker"]);
+    } finally {
+      window.removeEventListener("chatai:team-member-run", listener);
+    }
   });
 
   it("pauses the whole team without changing a member's own switch", () => {

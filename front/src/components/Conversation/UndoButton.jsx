@@ -1,6 +1,7 @@
 import { useTranslation } from "react-i18next";
 import Tooltip from "../Others/Tooltip";
 import { Undo2 } from "lucide-react";
+import { planTeamUndo } from "../../utils/undoPlan";
 
 export default function UndoButton({ localState, setLocalState }) {
   const { t } = useTranslation();
@@ -12,6 +13,10 @@ export default function UndoButton({ localState, setLocalState }) {
   const handleUndo = (e) => {
     e.preventDefault();
     setLocalState(prev => {
+      // A team reply is not a chat-model turn: undo removes the reply itself. When
+      // it answered a @mention directly, the user's message becomes the draft again.
+      const teamPlan = planTeamUndo(prev.messages);
+      if (teamPlan) return { ...prev, messages: teamPlan, flush: true };
       if (prev.messages.length <= 3) return prev;
       // Truncated messages after the removal
       const truncated = prev.messages.slice(0, Math.max(2, prev.messages.length - 2))
@@ -49,6 +54,8 @@ export default function UndoButton({ localState, setLocalState }) {
         className="btn btn-circle shadow-lg"
         onClick={handleUndo}
         disabled={loading}
+        data-guide="undo"
+        aria-label={t("common.undo")}
       >
         <Undo2 className="cursor-pointer h-5 w-5 text-accent hover:text-info transition-colors" />
       </button>
