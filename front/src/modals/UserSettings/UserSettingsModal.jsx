@@ -41,6 +41,7 @@ import { isBrandExternalAllowed } from "../../config/brandPolicy";
 import { useBrand } from "../../config/BrandProvider";
 import { brandConsentGate } from "../../config/consent";
 import { isDataClassificationEnabled } from "../../config/dataClassification";
+import { usePanelLayout } from "../../hooks/usePanelLayout";
 
 const PROFILE_TABS = [
   {
@@ -144,6 +145,7 @@ export default function UserSettingsModal({
   initialTab = null,
 }) {
   const { t } = useTranslation();
+  const { isCompact } = usePanelLayout();
   const { brand } = useBrand();
   const choicesModule = isChoicesEnabled();
   // Advanced mode toggles the sidebar's Agents, MCP Servers and Arcanas sections.
@@ -284,12 +286,21 @@ export default function UserSettingsModal({
       onClose={onClose}
       titleKey="user_settings.title"
       maxWidth="max-w-5xl"
+      fullScreenOnCompact
       contentClassName="min-h-0 p-0"
     >
-      <div className="flex h-[min(72dvh,650px)] min-h-0 flex-col overflow-hidden border-t border-base-300 md:flex-row">
+      <div
+        className={`flex min-h-0 flex-col overflow-hidden border-t border-base-300 ${
+          isCompact ? "h-full" : "h-[min(72dvh,650px)] md:flex-row"
+        }`}
+      >
         <nav
           aria-label={t("user_settings.tabs.navigation_label")}
-          className="flex shrink-0 gap-1 overflow-x-auto border-b border-base-300 bg-base-200 p-2 md:w-56 md:flex-col md:overflow-y-auto md:border-r md:border-b-0 md:p-3"
+          className={
+            isCompact
+              ? "flex shrink-0 gap-1 overflow-x-auto border-b border-base-300 bg-base-200 p-2"
+              : "flex shrink-0 gap-1 overflow-x-auto border-b border-base-300 bg-base-200 p-2 md:w-56 md:flex-col md:overflow-y-auto md:border-r md:border-b-0 md:p-3"
+          }
         >
           {availableTabs.map((tab) => {
             const Icon = tab.icon;

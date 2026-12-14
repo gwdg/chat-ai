@@ -1,6 +1,8 @@
 import { Globe } from "@carbon/icons-react";
 import { useTranslation } from "react-i18next";
 
+import { usePanelLayout } from "../../hooks/usePanelLayout";
+
 import {
   applyLanguageChoice,
   LANGUAGE_AUTO,
@@ -22,6 +24,7 @@ const LANGUAGE_LABEL_KEY = {
  */
 export default function LanguageSelector() {
   const { i18n, t } = useTranslation();
+  const { isCompact } = usePanelLayout();
   const choice = readLanguageChoice();
 
   const choose = (value) => applyLanguageChoice(i18n, value);
@@ -34,12 +37,14 @@ export default function LanguageSelector() {
       <div
         tabIndex={0}
         role="button"
-        className="btn btn-ghost btn-sm touch-manipulation gap-1 px-2"
+        className={`btn btn-ghost touch-manipulation gap-1 ${isCompact ? "btn-xs px-1.5" : "btn-sm px-2"}`}
         aria-label={t("language.label")}
         title={t("language.label")}
         style={{ WebkitTapHighlightColor: "transparent" }}
       >
-        <Globe size={20} className="flex-shrink-0 text-accent" />
+        <Globe
+          className={`flex-shrink-0 text-accent ${isCompact ? "h-4 w-4" : "h-5 w-5"}`}
+        />
         <span className="hidden sm:inline text-xs uppercase">
           {choice === LANGUAGE_AUTO
             ? t("language.auto_short")

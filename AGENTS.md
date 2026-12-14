@@ -608,13 +608,15 @@ band, above the search panel and the list.
 It is in `interfaceSettingsSlice`'s `initialState` and `getDefaultState()`; an old persisted state
 without the key falls back to `"topic"` in the selector, so no migration is needed.
 
-Every page mounts its own sidebar (`ChatPage`, `TopicMasterPage`, `WorkspacePage`, `MetaChatPage`,
-`AgentPage`), so opening a topic or workspace row unmounts this instance. Below `1280px` it renders
-as `SidebarDrawer`, which starts at `top-14` and `h-[calc(100dvh-3.5rem)]` so the 56 px mobile header
-(and its hamburger) stays visible and clickable; the backdrop starts there too. The drawer still has
-its own close control, and the hamburger toggles it. The drawer does not render `AiServicesMenu`/
-`BrandLogo` again on mobile: the brand mark stays in the docked desktop sidebar only, because the
-mobile header already shows it. The list offset therefore
+Every page mounts `AppFrame`, which owns the header, the content grid, the sidebar, the right-panel
+slot and the footer, so opening a topic or workspace row swaps the central panel but keeps the same
+shell. `SidebarWrapper` renders the 4 rem rail when the layout is not compact and the
+overlay `SidebarDrawer` below 1280 px. The drawer is `absolute inset-0` inside the page's relative
+content grid, never `fixed top-14`: it therefore fits below `AnnouncementBar` + `Header` at every
+width, whatever their height. It is full width when compact (width < 768 px **or** height ≤ 520 px)
+and a 22 rem sheet beside the rail otherwise, has its own close control, and the hamburger/backdrop
+toggle it. The compact header carries no brand mark; the sheet header renders `BrandLogo` (the
+docked layout keeps `AiServicesMenu`). The list offset therefore
 cannot live in the component: `Sidebar/sidebarScroll.ts` keeps it in module state, the scroll
 handler records it and a `useLayoutEffect` restores it before paint, retrying while Dexie still
 returns an empty list. The restore accepts a 64 px tolerance because the same list renders a few
@@ -711,7 +713,14 @@ directory (it skips the `sessionStorage` copy, so a web catalog cannot mask it).
 root-relative (`/persona-source/courses/x.json`), so code that resolves a course's files against one
 must resolve it through `document.baseURI` first (`courseCatalog.js#resolveBaseUrl`); a relative path
 is not a valid `new URL` base and throws `Invalid base URL`. The same catalog
-feeds the "Import persona" browser. The model links to one inline with `[label](/persona/<path>)`;
+feeds the "Import persona" browser. A deployment can also keep its courses in a directory of their
+own (`courseDirectory` in `front.json`, for example `../gaia-teaching-courses`): Vite serves it under
+`/course-source/` and copies it into the bundle, and `utils/courseCatalog.js` reads `<id>.json` at
+that directory's root (the course definition) plus the `<id>/` folder with the skills, quiz and
+learning pages. With a course directory configured, `listCourses` does not read the persona catalogue
+at all; without one, courses stay persona entries under `courses/`. A stored `courses/<id>.json`
+path still falls back to the persona source, so older course chats keep loading. The model links to
+a persona inline with `[label](/persona/<path>)`;
 `MarkdownRenderer` routes that link to `PersonaStartLink`, which fetches the persona JSON and starts
 a new chat through `useImportConversation`. The legacy `[[PERSONA:<path>]]` marker still renders a
 `PersonaCard` below the message. The catalog is metadata only: the full persona JSON is fetched when
@@ -780,15 +789,17 @@ conventions: it defaults to 240 px (the sidebar's
 `15rem`, clamp 200–1024 after a drag; a dragged width is saved in `chatai.meta.changes-width-v2`
 and reopened at that width), starts collapsed below 1280 px to the same 64 px rail as the
 sidebar, and an explicit collapse/expand (localStorage `chatai.meta.changes-collapsed`) overrides
-the viewport on every later load. Its collapse/expand/resize labels say "right side panel", not
-"What's New". On a phone the closed 64 px rail stays hidden (the collapsed aside is still
-`hidden … md:flex`); the mobile `Header` renders a right-panel toggle next to
-`WarningExternalModel` instead (gated by the `workspaces` feature). It dispatches
-`chatai:toggle-right-side-panel`, `MetaChangesPanel` toggles and announces
-`chatai:right-side-panel-state` with `{open}`, and `ChatPage` uses that on widths below 768 px to
-render either the chat or the rail. An open rail therefore replaces the chat instead of squeezing it,
-and closing it leaves no rail; `WorkspaceRightPanel` passes `replaceChat` down and
-`MetaChangesPanel` gets `fullWidth`. Its tab strip is compact (11 px, `whitespace-nowrap`) and wraps:
+the viewport on every later load **above the compact tier**. Its collapse/expand/resize labels say
+"right side panel", not "What's New". On compact (width < 768 px **or** height ≤ 520 px; see §4.38)
+the panel starts closed on every load and ignores the stored desktop preference; the compact `Header`
+renders a right-panel toggle next to `WarningExternalModel` instead (gated by the `workspaces`
+feature). It dispatches `chatai:toggle-right-side-panel`, `MetaChangesPanel` toggles and announces
+`chatai:right-side-panel-state` with `{open}`; `useRightPanelOpen` reads it, and `AppFrame` hides the
+central column while the panel is open on compact. The open panel takes the whole content column,
+shows a back control instead of the collapse chevron, and does not write the phone choice back to
+localStorage. `WorkspaceRightPanel` ignores the router's `openWorkspacePanel` intent on compact (but
+consumes it), so a chat or workspace click lands on its content, never on Files. Its tab strip is
+compact (11 px, `whitespace-nowrap`) and wraps:
 four tabs no longer fit one 240 px row, and a hidden scroll would have put **Agents** out of reach.
 A scoped report shows a topic only when one of those chats
 is in it and omits memories,
@@ -3333,6 +3344,107 @@ Excel, HTML/XHTML, Markdown, AsciiDoc and images (jpg/jpeg/png/tif/tiff/bmp/gif/
 `mime_from_extension` resolves every one of those names as well, so a file whose magic bytes do not
 identify it is still converted. Anything else is marked `Failed: no converter for .<ext> files;
 docling converts …`, which the Arcanas row and the failure toast show verbatim.
+
+### 4.38 The page shell is one panel stack with three tiers
+
+`components/Layout/AppFrame.tsx` is the shared shell for every page: it renders `TourManager`, the
+brand header, `AnnouncementBar`, `Header`, the content grid, `SidebarWrapper`, the central slot, the
+right-panel slot, `CollapsibleFooter` and an overlay slot. A page supplies its central content and,
+where it has one, a right panel. `ChatPage`, `MetaChatPage`, `TopicMasterPage`, `WorkspacePage`,
+`WorkspaceFilesPage`, `AgentPage`, `ArcanaPage` and `CoursePage` all use it; a new page must too,
+rather than copying the grid. The duplication is what used to let chat, workspace and meta disagree
+about when the right panel replaces the chat.
+
+`hooks/usePanelLayout.ts` is the single layout decision, built on `useWindowSize` (which now also
+exposes `windowHeight`):
+
+- **compact**: `width < 768` **or** `height <= 520`. Covers phone portrait, landscape phones and
+  short windows. The top bar is visible, the left sheet and the right panel overlay the content, and
+  a file preview is a full-screen layer above both. `isShort` is the orientation switch; never key
+  the landscape case on width alone.
+- **rail**: 768–1279 px at a usable height. The 4 rem rail is visible, the left sheet slides over it
+  and the right panel is docked.
+- **docked**: >= 1280 px. Rail plus the expanded 15 rem sidebar; the right panel is docked.
+
+`usePanelLayout` returns `isCompact`, `isShort`, `isDockedSidebar`, `isRightPanelDocked` and
+`sheetFullWidth`. Components read those, not `window.innerWidth` or a bare `md:`/`lg:` for panel
+behavior; the CSS breakpoint and the JS decision must not disagree. `PanelShell`, `useWidePanel`'s
+replacement in `WorkspaceRightPanel` and the workspace-files split use the compact flag too, so a
+landscape phone gets a full-screen preview and a 768 px tablet still docks it.
+
+The right panel's open state travels through `utils/rightSidePanel.js`; `useRightPanelOpen` reads
+the announced `{open}` for `AppFrame`, which hides the central column while a compact panel is open.
+`MetaChangesPanel` must keep announcing, and must not write a compact open/closed choice to
+`localStorage` (it would become the desktop preference and make the next phone load land on Files).
+`WorkspaceRightPanel` consumes the router's `openWorkspacePanel` intent but ignores it while compact,
+so navigation always lands on the content. On compact the panel is full width, has a back arrow and
+no resize handle, and a file opens the preview overlay instead of also switching the hidden panel to
+its Preview tab.
+
+The compact `Header` is the only top bar: it has the hamburger, the model selector, the data-safety
+indicator and — only on a page that actually passes a `rightPanel` to `AppFrame` — the right-panel
+toggle. Topic, course, agent and workspace-files pages pass none and therefore show no dead toggle.
+The bar has no brand logo. The brand mark is in the left sheet header
+(`SidebarContent`), so a phone still shows it when the menu opens. That header also owns the compact
+user avatar (`data-guide="user-settings"`); the bottom profile card is not rendered on a compact
+screen. A compact sheet also puts Chatty beside the avatar and centres the New Chat/import actions in
+that same row, so the list keeps the height the three stacked blocks used to take (the portrait and
+landscape headers are identical). The prompt box hides its own model button and data-safety indicator while compact, otherwise a
+landscape phone would show two of each.
+
+The workspace file toolbar and the Create workspace dialog follow the compact rules too: the toolbar
+actions are icon-only square buttons with the label/hint in `title` and `aria-label` (including
+Git and "Papierkorb"), and the create dialog uses `fullScreenOnCompact` with the storage picker
+stacked above the workspace files.
+
+The student and trainer course views (`/course/:id`) are ordinary `AppFrame` pages: the role switch
+and the tab strip wrap on a phone, the analytics tables scroll inside their cards, and the progress
+rail is a desktop (`xl`) column rather than a mobile overlay. The mandatory GAIA consent gate uses
+`fullScreenOnCompact` like the settings dialog, so its long terms are reachable on a landscape phone.
+
+The e2e layout check is `e2e/tests/layout-panels.spec.ts`; it runs on phone, landscape phone,
+small laptop, tablet and desktop. `e2e/tests/fixtures.ts#isCompactViewport` must mirror the hook, and
+`openSidebar`/`showTutorialPanel` use the hamburger in compact instead of the rail.
+
+### 4.39 User settings: modal id, tab ids and supported views
+
+The dialog is registered as `userSettings` and opened with
+`openModal("userSettings", { localState, userData, modelsData, initialTab })`. It is a `BaseModal`
+with `fullScreenOnCompact`, not a page: on a compact viewport (§4.38) it covers the whole screen and
+closing it returns to the page or left sheet underneath. There the tab rail becomes a horizontal,
+scrollable strip above the content; from `md` the dialog is a centered `max-w-5xl` card and the tabs
+are a 14 rem vertical rail, with the body in `h-[min(72dvh,650px)]`. The compact body uses the full
+height instead, so a landscape phone scrolls its content rather than clipping it.
+`e2e/tests/layout-panels.spec.ts` opens it on phone, landscape, small laptop, tablet and desktop,
+both in English and with the German "Benutzereinstellungen" title.
+
+`initialTab` is the stable deep-link vocabulary. Use the ids, never a translated label:
+
+| Value | Opens |
+| --- | --- |
+| `profile`, `profile/user` | Profile → User |
+| `profile/institution` | Profile → Institution (only while `hasBrandInstitute()`) |
+| `profile/feedback` | Profile → Feedback (only while a feedback receiver is configured) |
+| `usage` | Usage and limits |
+| `chat` | Chat preferences |
+| `privacy` | Privacy: data classification and brand consents (only while one exists) |
+| `advanced` | Advanced: advanced mode and every rendering preference |
+| `memories` | Memories (only while the `memories` feature is on) |
+| `encryption` | Encryption (only while the `e2ee` feature is on) |
+| `data`, `data/manage`, `data/backup`, `data/sync` | Data → Manage data, Encrypted backup, Server synchronization (`sync` only while `isSyncEnabled()`) |
+
+`data/consents` is a legacy alias that opens `privacy`; the old consent section moved there. An
+unknown section falls back to its tab, and an unknown tab is not opened. `/settings/<value>` and
+`/settings/data/<section>` / `/settings/profile/<section>` render through `MarkdownLink` and are
+opened by `useSettingsDeepLink`; the same strings are passed to `tutorialId` steps and to
+`openUserSettings` / `selectSettingsTab` / `selectDataSection` in the feature-guide runtime.
+
+Visible copy is keyed on the id: `user_settings.tabs.<id>.label`, `.title`, `.description`, with the
+data sections under `data_settings` and the profile sections under `profile_settings`. The DOM hooks
+follow the same ids: `settings-tab-<id>`, `data-subtab-<id>`, `data-section-<id>`. A new tab adds its
+entry to `PROFILE_TABS`, the id to `parseInitialTab`'s section sets when it has subviews, both i18n
+files, the deep-link spelling and the Meta-chat description; a new subview must not reuse a
+translated label as its id.
 
 ## 5. Conventions
 

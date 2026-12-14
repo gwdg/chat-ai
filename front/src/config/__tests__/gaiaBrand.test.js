@@ -1,3 +1,6 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+
 import { describe, expect, it } from "vitest";
 
 import {
@@ -45,11 +48,13 @@ describe("GAIA brand", () => {
     expect(brand.aiMarker.monochrome).toBe(true);
   });
 
-  it("turns the risky features off and allows external models for testing", () => {
+  it("allows agents and external models for the local test stack", () => {
     const brand = gaia();
     expect(brand.services).toBe(false);
-    expect(brand.restrictions.modules.agents).toBe(false);
+    expect(brand.restrictions.modules.agents).toBe(true);
+    // Workspaces and MCP servers stay off; only the Agents section was opened.
     expect(brand.restrictions.features.workspaces).toBe(false);
+    expect(brand.restrictions.features.mcp_servers).toBe(false);
     // Temporarily allowed so the local test stack's bridge models are usable;
     // every bridge model is labelled "(External)" there. Restore `false` before
     // a student deployment.
@@ -79,6 +84,24 @@ describe("GAIA brand", () => {
     expect(tutor.restrictions.locks.tools).toBe(true);
     expect(tutor.restrictions.locks.chat_settings).toBe(true);
     expect(tutor.restrictions.ui.model_selector).toBe(false);
+    // The HTML rendering preferences are fixed as well, for both brands.
+    expect(brand.restrictions.locks.html_rendering).toBe(true);
+    expect(tutor.restrictions.locks.html_rendering).toBe(true);
+  });
+
+  it("ships with HTML blocks rendered, external references on and relaxed sanitization", () => {
+    // The deployment (not the brand) owns these values; `locks.html_rendering`
+    // only takes the controls away. Read the committed sample, which is the
+    // deployment's source of truth.
+    const sample = JSON.parse(
+      readFileSync(
+        resolve(process.cwd(), "../secrets/front-gaia.json.sample"),
+        "utf8",
+      ),
+    );
+    expect(sample.userSettings.html_render_mode).toBe("render");
+    expect(sample.userSettings.html_load_external).toBe(true);
+    expect(sample.userSettings.html_sanitization).toBe("relaxed");
   });
 });
 

@@ -2,10 +2,7 @@ import { useEffect, useMemo, useCallback, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useParams, useSearchParams } from "react-router";
 
-import AnnouncementBar from "../components/Header/AnnouncementBar";
-import Header from "../components/Header/Header";
-import SidebarWrapper from "../components/Sidebar/SidebarWrapper";
-import CollapsibleFooter from "../components/Footer/CollapsibleFooter";
+import AppFrame from "../components/Layout/AppFrame";
 import AgentConversation from "../components/Agent/AgentConversation";
 import AgentFilesPanel from "../components/Agent/AgentFilesPanel";
 import ProjectFilesPanel from "../components/Agent/ProjectFilesPanel";
@@ -23,6 +20,7 @@ import {
 } from "../agents/agentSessions";
 import { useUpdateModelsData } from "../hooks/useUpdateModelsData";
 import { useUpdateUserData } from "../hooks/useUpdateUserData";
+import { usePanelLayout } from "../hooks/usePanelLayout";
 import { useOpencodeFilePreview } from "../hooks/useOpencodeFilePreview";
 import { useAgentBridge } from "../hooks/useAgentBridge";
 import { useAgentMcpInjection } from "../hooks/useAgentMcpInjection";
@@ -47,6 +45,7 @@ export default function AgentPage() {
   const agent = useAgent(agentId);
   const modelsData = useUpdateModelsData();
   const userData = useUpdateUserData();
+  const { isCompact } = usePanelLayout();
   const { preview, openFile, toggleFile, openText, closePreview, download } =
     useOpencodeFilePreview(agent);
   // Tool cards of the conversation open the file they read or wrote in the same
@@ -193,26 +192,14 @@ export default function AgentPage() {
   );
 
   return (
-    <div className="h-dvh grid grid-rows-[auto_1fr]">
-      <div className="min-w-0 overflow-x-clip">
-        <AnnouncementBar />
-        <Header
-          className="md:hidden"
-          localState={sidebarState}
-          setLocalState={() => {}}
-          modelsData={modelsData}
-          userData={userData}
-        />
-      </div>
-      <div className="grid grid-cols-1 grid-rows-[1fr_auto] md:grid-cols-[auto_1fr] md:grid-rows-[1fr_auto] md:gap-x-2 gap-y-1 md:pt-1 bg-base-200 overflow-hidden">
-        <SidebarWrapper
-          localState={sidebarState}
-          setLocalState={() => {}}
-          userData={userData}
-          modelsData={modelsData}
-        />
-        <div className="flex min-h-0 min-w-0 gap-2">
-          {agent &&
+    <AppFrame
+      localState={sidebarState}
+      setLocalState={() => {}}
+      userData={userData}
+      modelsData={modelsData}
+    >
+        <div className="flex min-h-0 min-w-0 flex-1 gap-2">
+          {agent && !isCompact &&
             (agent.projectId ? (
               <ProjectFilesPanel agent={agent} />
             ) : (
@@ -250,8 +237,6 @@ export default function AgentPage() {
             />
           )}
         </div>
-        <CollapsibleFooter className="row-start-3 col-span-full md:row-start-2 md:col-start-1 md:col-end-3" />
-      </div>
-    </div>
+    </AppFrame>
   );
 }

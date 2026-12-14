@@ -1,5 +1,6 @@
 import {
   expect,
+  isCompactViewport,
   openApp,
   showTutorialPanel,
   startTutorial,
@@ -40,7 +41,9 @@ test.describe("tutorial: restore a backup", () => {
         user: "The user clicks the highlighted profile button.",
         system:
           "The settings dialog opens on the Profile tab and the guide advances to Step 2 of 4, which points at the Data tab.",
-        shows: "the user settings dialog open over the Meta chat",
+        shows: isCompactViewport(page)
+          ? "the full-screen user settings dialog on a compact screen"
+          : "the user settings dialog open over the Meta chat",
       },
       async () => {
         // The settings button lives in the sidebar: on phones and tablets the

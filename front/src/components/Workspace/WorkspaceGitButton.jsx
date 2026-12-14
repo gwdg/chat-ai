@@ -54,10 +54,9 @@ export default function WorkspaceGitButton({
           : t("workspace.git.button_unsupported")
       }
       aria-label={t("workspace.git.button")}
-      className="btn btn-ghost btn-xs shrink-0 gap-1"
+      className="btn btn-ghost btn-xs btn-square shrink-0"
     >
       <Branch size={14} />
-      <span className="truncate">{t("workspace.git.button")}</span>
     </button>
   );
 }

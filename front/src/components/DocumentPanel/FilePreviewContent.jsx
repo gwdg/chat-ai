@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import Papa from "papaparse";
-import { Download } from "@carbon/icons-react";
+import { Code, Download, View } from "@carbon/icons-react";
 
 import AudioPlayer from "./AudioPlayer";
 import MarkdownRenderer from "../Conversation/MessageAssistant/MarkdownRenderer";
@@ -167,15 +167,22 @@ export default function FilePreviewContent({
 }) {
   const { t } = useTranslation();
   const [loadError, setLoadError] = useState(null);
+  // Markdown and HTML have a rendered form and a readable source. The toggle
+  // lives here, not in a host header, so the workspace tab, the agent file panel
+  // and a chat attachment all offer it — including a read-only source that has no
+  // editor to show its text.
+  const [showSource, setShowSource] = useState(false);
   const { zoom, zoomIn, zoomOut, reset: resetZoom } = useZoom();
 
   const name = entry?.name ?? "";
   const mime = entry?.mime;
 
   // A media element that failed for the previous file must not keep that error,
-  // and neither should a new file inherit the previous preview's zoom.
+  // and neither should a new file inherit the previous preview's zoom or source
+  // view.
   useEffect(() => {
     setLoadError(null);
+    setShowSource(false);
     resetZoom();
   }, [resetKey, url, page, resetZoom]);
 
@@ -369,14 +376,64 @@ export default function FilePreviewContent({
     return <DocxViewer data={data} url={hasUrl ? url : undefined} />;
   }
 
+  // A rendered Markdown or HTML file can also be read as its own source. The
+  // switch is a view, never an edit: saving stays the editor's job.
+  const sourceButton =
+    hasText && (isHtml || fileType === "markdown") ? (
+      <button
+        type="button"
+        className="btn btn-ghost btn-xs shrink-0"
+        data-guide="file-preview-source-toggle"
+        aria-pressed={showSource}
+        title={
+          showSource
+            ? t("file_preview.show_preview")
+            : t("file_preview.show_source")
+        }
+        onClick={() => setShowSource((prev) => !prev)}
+      >
+        {showSource ? (
+          <View size={14} aria-hidden />
+        ) : (
+          <Code size={14} aria-hidden />
+        )}
+        {showSource
+          ? t("file_preview.show_preview")
+          : t("file_preview.show_source")}
+      </button>
+    ) : null;
+
+  // Markdown has no toolbar of its own, so the button gets a row above the text.
+  // An HTML preview already has one (the rendering mode), and the button joins it
+  // there — directly left of “HTML rendering”.
+  const sourceToggle = sourceButton ? (
+    <div className="mb-2 flex items-center justify-end">{sourceButton}</div>
+  ) : null;
+
+  const sourceBlock = (
+    <pre className="w-full overflow-auto rounded-lg bg-base-200 p-6 font-mono text-sm text-base-content">
+      {text || t("file_preview.no_content")}
+    </pre>
+  );
+
   if (hasText) {
     if (isHtml) {
       return (
-        <SandboxedHtmlPreview
-          content={text}
-          title={name}
-          className="w-full rounded border border-base-300 bg-base-100"
-        />
+        <div className="w-full">
+          {/* In the rendered view the button lives in the HTML toolbar; the
+              source view has no toolbar of its own, so it gets the row above. */}
+          {showSource ? sourceToggle : null}
+          {showSource ? (
+            sourceBlock
+          ) : (
+            <SandboxedHtmlPreview
+              content={text}
+              title={name}
+              className="w-full rounded border border-base-300 bg-base-100"
+              toolbarStart={sourceButton}
+            />
+          )}
+        </div>
       );
     }
 
@@ -416,9 +473,16 @@ export default function FilePreviewContent({
     // (mermaid, typst, latex, code highlighting).
     if (fileType === "markdown" && text.trim()) {
       return (
-        <MarkdownRenderer isLoading={false} resolveImage={resolveImage}>
-          {text}
-        </MarkdownRenderer>
+        <div className="w-full">
+          {sourceToggle}
+          {showSource ? (
+            sourceBlock
+          ) : (
+            <MarkdownRenderer isLoading={false} resolveImage={resolveImage}>
+              {text}
+            </MarkdownRenderer>
+          )}
+        </div>
       );
     }
 

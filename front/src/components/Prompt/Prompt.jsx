@@ -27,6 +27,7 @@ import { getSpeechModule } from "../../utils/speechAudio";
 import { useModal } from "../../modals/ModalContext";
 import { useDebounce } from "../../hooks/useDebounce";
 import { useToast } from "../../hooks/useToast";
+import { usePanelLayout } from "../../hooks/usePanelLayout";
 import { isDataClassificationBlocked } from "../../utils/dataSafety";
 import UndoButton from "../Conversation/UndoButton";
 import { MetaChatSendContext } from "../../context/MetaChatContext";
@@ -48,6 +49,10 @@ export default function Prompt({
   const sendMessage = sendMessageOverride ?? defaultSendMessage;
   const { openModal } = useModal();
   const { notifyError } = useToast();
+  // The compact top bar carries the model selector and the data-safety
+  // indicator, including on a wide landscape phone. Do not render a second
+  // pair in the prompt there.
+  const { isCompact, isShort } = usePanelLayout();
   const speechModeAvailable = Boolean(getSpeechModule()) && !sendMessageOverride;
   const speechSession = useSpeechSession({
     localState,
@@ -183,7 +188,7 @@ export default function Prompt({
           setLocalState={setLocalState}
         />
         <ModelNoToolsWarning localState={localState} />
-        <div className={`flex flex-col gap-4 w-full relative select-none rounded-2xl shadow-lg text-base-content bg-base-100`} >
+        <div className={`flex w-full flex-col ${isShort ? "gap-1" : "gap-4"} relative select-none rounded-2xl shadow-lg text-base-content bg-base-100`} >
         {/* Prompt Text Area */}
         <PromptTextArea
           localState={localState}
@@ -202,7 +207,7 @@ export default function Prompt({
         />
         
         {/* Buttons Section */}
-        <div className="px-3 py-2 w-full h-fit grid grid-cols-[1fr_auto_1fr] items-center bg-base-100 rounded-b-2xl relative">
+        <div className={`${isShort ? "px-2 py-1" : "px-3 py-2"} w-full h-fit grid grid-cols-[1fr_auto_1fr] items-center bg-base-100 rounded-b-2xl relative`}>
           {/* Buttons on the left */}
           <div className="flex gap-4 items-center justify-start">
             {/* Attach Button */}
@@ -242,9 +247,9 @@ export default function Prompt({
               userData={userData}
               modelsData={modelsData}
             />
-            {/* Model Selector — the header keeps its own on narrow screens.
+            {/* Model Selector — the compact header keeps its own.
                 It shrinks first, so Abort/Send never lose their place. */}
-            <div className="hidden md:flex min-w-0">
+            <div className={`${isCompact ? "hidden" : "hidden md:flex"} min-w-0`}>
               <ModelButton
                 localState={localState}
                 setLocalState={setLocalState}
@@ -252,7 +257,7 @@ export default function Prompt({
               />
             </div>
             {/* Data safety indicator */}
-            <div className="hidden md:flex">
+            <div className={isCompact ? "hidden" : "hidden md:flex"}>
               <WarningExternalModel
                 localState={localState}
                 userData={userData}

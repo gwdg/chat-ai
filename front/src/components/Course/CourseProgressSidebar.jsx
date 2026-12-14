@@ -1,84 +1,42 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { Award, RefreshCw } from "lucide-react";
 
-import { getCourseProfile } from "../../apis/saiaGaia";
-import { useCourseProgressConsent } from "../../hooks/useCourseProgressConsent";
+import TopicProgressBar from "./TopicProgressBar";
+import { useCourseProgress } from "./CourseProgressContext";
+import { topicProgress } from "../../utils/courseProgress";
 
 /**
- * The course page's competence sidebar: one 0-10 level per skill.
+ * The course page's competence sidebar: one 0-10 level per skill, grouped by
+ * topic, with the topic's min-max range beside its name.
  *
- * It is a thin read of saia-gaia. With the purpose not granted nothing is
- * fetched and the panel says why; when the service is absent the course page
- * still works and the panel reports the failure.
+ * The levels come from the course-wide `CourseProgressProvider`, so the skills
+ * browser and the tree read the same answer instead of making their own calls.
  */
-export default function CourseProgressSidebar({ course }) {
+export default function CourseProgressSidebar({ course, onSelectSkill }) {
   const { t } = useTranslation();
-  const consent = useCourseProgressConsent();
-  const [state, setState] = useState({ status: "loading", profile: null, error: null });
-  const [reloadKey, setReloadKey] = useState(0);
+  const { status, profile, byKey, reload } = useCourseProgress();
 
-  const skills = useMemo(
+  const groups = useMemo(
     () =>
-      (course.skillsDoc?.skills || []).map((skill) => ({
-        key: skill.key,
-        name: skill.name,
-        topicKey: skill.topicKey,
-      })),
-    [course.skillsDoc],
+      (course.groups || [])
+        .map((group) => ({
+          topic: group.topic,
+          skills: group.skills,
+          items: group.skills.map((skill) => {
+            const row = byKey.get(skill.key);
+            return {
+              skill: skill.key,
+              name: skill.name,
+              level: Number(row?.level || 0),
+              attempts: Number(row?.attempts || 0),
+            };
+          }),
+          progress: topicProgress(group.skills, byKey),
+        }))
+        .filter((group) => group.items.length > 0),
+    [course.groups, byKey],
   );
-  const skillByKey = useMemo(
-    () => new Map(skills.map((skill) => [skill.key, skill])),
-    [skills],
-  );
-  const topicNames = useMemo(() => {
-    const map = new Map();
-    for (const group of course.groups || []) {
-      map.set(group.topic.key, group.topic.name);
-    }
-    return map;
-  }, [course.groups]);
-
-  useEffect(() => {
-    let cancelled = false;
-    if (!consent) {
-      setState({ status: "consent", profile: null, error: null });
-      return undefined;
-    }
-    setState({ status: "loading", profile: null, error: null });
-    getCourseProfile(course.id, skills.map((skill) => skill.key))
-      .then((profile) => {
-        if (!cancelled) setState({ status: "ready", profile, error: null });
-      })
-      .catch((error) => {
-        if (!cancelled) {
-          setState({
-            status: "error",
-            profile: null,
-            error: error instanceof Error ? error.message : String(error),
-          });
-        }
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [course.id, consent, skills, reloadKey]);
-
-  const groups = useMemo(() => {
-    const rows = state.profile?.skills || [];
-    const byTopic = new Map();
-    for (const row of rows) {
-      const skill = skillByKey.get(row.skill);
-      const topicKey = skill?.topicKey || "";
-      if (!byTopic.has(topicKey)) byTopic.set(topicKey, []);
-      byTopic.get(topicKey).push({ ...row, name: skill?.name || row.skill });
-    }
-    return [...byTopic.entries()].map(([topicKey, items]) => ({
-      topicKey,
-      name: topicNames.get(topicKey) || topicKey,
-      items: items.sort((a, b) => a.name.localeCompare(b.name)),
-    }));
-  }, [state.profile, skillByKey, topicNames]);
 
   return (
     <aside
@@ -95,69 +53,78 @@ export default function CourseProgressSidebar({ course }) {
         <button
           type="button"
           className="btn btn-ghost btn-xs btn-square"
-          onClick={() => setReloadKey((value) => value + 1)}
+          onClick={reload}
           aria-label={t("course.progress.retry")}
           title={t("course.progress.retry")}
-          disabled={!consent || state.status === "loading"}
+          disabled={status === "loading"}
         >
           <RefreshCw size={13} aria-hidden="true" />
         </button>
       </header>
 
       <div className="min-h-0 flex-1 overflow-y-auto p-3">
-        {state.status === "consent" && (
+        {status === "consent" && (
           <p className="text-xs leading-relaxed text-base-content/70">
             {t("course.progress.consent_required")}
           </p>
         )}
-        {state.status === "loading" && (
+        {status === "loading" && (
           <div className="flex items-center gap-2 py-4 text-xs text-base-content/70">
             <span className="loading loading-spinner loading-xs" />
             {t("course.progress.loading")}
           </div>
         )}
-        {state.status === "error" && (
+        {status === "error" && (
           <p className="text-xs leading-relaxed text-error">
             {t("course.progress.load_error")}
           </p>
         )}
-        {state.status === "ready" && (
+        {(status === "ready" || status === "idle") && (
           <div className="flex flex-col gap-3">
             <div className="rounded-xl border border-base-300 bg-base-200/60 px-3 py-2">
               <p className="text-[11px] text-base-content/60">
                 {t("course.progress.overall")}
               </p>
               <p className="text-lg font-semibold text-base-content">
-                {Number(state.profile?.overall || 0).toFixed(1)}
+                {Number(profile?.overall || 0).toFixed(1)}
                 <span className="text-xs font-normal text-base-content/60">/10</span>
               </p>
             </div>
             {groups.map((group) => (
-              <section key={group.topicKey} className="flex flex-col gap-1">
-                <h3 className="text-[11px] font-semibold uppercase tracking-wide text-base-content/50">
-                  {group.name}
-                </h3>
+              <section key={group.topic.key} className="flex flex-col gap-1">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h3 className="min-w-0 flex-1 text-[11px] font-semibold uppercase tracking-wide text-base-content/50">
+                    {group.topic.name}
+                  </h3>
+                  <TopicProgressBar progress={group.progress} />
+                </div>
                 <ul className="flex flex-col">
                   {group.items.map((row) => (
                     <li
                       key={row.skill}
-                      className="flex items-center justify-between gap-2 border-b border-base-300/60 py-1 last:border-b-0"
+                      className="border-b border-base-300/60 last:border-b-0"
                       title={row.skill}
                     >
-                      <span className="min-w-0 flex-1 truncate text-[11px] text-base-content/80">
-                        {row.name}
-                      </span>
-                      <span
-                        className={`badge badge-xs ${
-                          row.level >= 8
-                            ? "badge-success badge-outline"
-                            : row.level >= 3
-                              ? "badge-ghost"
-                              : "badge-warning badge-outline"
-                        }`}
+                      <button
+                        type="button"
+                        className="flex w-full items-center justify-between gap-2 py-1 text-left hover:text-primary"
+                        onClick={() => onSelectSkill?.(row.skill)}
                       >
-                        {Number(row.level).toFixed(1)}/10
-                      </span>
+                        <span className="min-w-0 flex-1 truncate text-[11px] text-base-content/80">
+                          {row.name}
+                        </span>
+                        <span
+                          className={`badge badge-xs ${
+                            row.level >= 8
+                              ? "badge-success badge-outline"
+                              : row.level >= 3
+                                ? "badge-ghost"
+                                : "badge-warning badge-outline"
+                          }`}
+                        >
+                          {row.attempts ? `${row.level.toFixed(1)}/10` : "–"}
+                        </span>
+                      </button>
                     </li>
                   ))}
                 </ul>

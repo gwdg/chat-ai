@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 
 import { useToast } from "../../hooks/useToast";
 import { useSendWithEnter } from "../../hooks/useSendWithEnter";
+import { usePanelLayout } from "../../hooks/usePanelLayout";
 
 import { useAttachments } from "../../hooks/useAttachments";
 import ClearButton from "./ClearButton";
@@ -12,6 +13,10 @@ const MIN_HEIGHT = 56;
 const MAX_HEIGHT = 200;
 const MIN_HEIGHT_MD = 80;
 const MAX_HEIGHT_MD = 300;
+// A landscape phone has ~390 px of viewport for the whole page. Keep the
+// composer a single line so the conversation keeps the room it needs.
+const MIN_HEIGHT_SHORT = 40;
+const MAX_HEIGHT_SHORT = 96;
 
 export default function PromptTextArea({
     localState,
@@ -27,6 +32,7 @@ export default function PromptTextArea({
   const { notifySuccess, notifyError } = useToast();
   const { addAttachments, pasteAttachments } = useAttachments();
   const sendWithEnter = useSendWithEnter();
+  const { isShort } = usePanelLayout();
 
   // Prompt is actually the last message's first content
   const lastMessage = localState?.messages?.[localState.messages.length - 1];
@@ -37,10 +43,12 @@ export default function PromptTextArea({
 
   const adjustHeight = () => {
     if (textareaRef.current) {
-      const isMd = window.matchMedia("(min-width: 768px)").matches; // read fresh each time
-      textareaRef.current.style.height = `${isMd ? MIN_HEIGHT_MD : MIN_HEIGHT}px`;
+      const isMd = !isShort && window.matchMedia("(min-width: 768px)").matches;
+      const min = isShort ? MIN_HEIGHT_SHORT : isMd ? MIN_HEIGHT_MD : MIN_HEIGHT;
+      const max = isShort ? MAX_HEIGHT_SHORT : isMd ? MAX_HEIGHT_MD : MAX_HEIGHT;
+      textareaRef.current.style.height = `${min}px`;
       const scrollHeight = textareaRef.current.scrollHeight;
-      textareaRef.current.style.height = `${Math.min(Math.max(scrollHeight, isMd ? MIN_HEIGHT_MD : MIN_HEIGHT), isMd? MAX_HEIGHT_MD : MAX_HEIGHT)}px`;
+      textareaRef.current.style.height = `${Math.min(Math.max(scrollHeight, min), max)}px`;
     }
   };
 
@@ -73,7 +81,7 @@ export default function PromptTextArea({
 
     // cleanup: remove listener when component unmounts
     return () => window.removeEventListener("resize", handleResize);
-  }, [prompt]);
+  }, [prompt, isShort]);
 
   return (
     <div
@@ -134,9 +142,9 @@ export default function PromptTextArea({
         <textarea
             autoFocus
             ref={textareaRef}
-            className={`p-4 md:p-5 transition-opacity duration-300 ease-in-out outline-none text-base w-full text-base-content bg-base-100 overflow-y-auto ${
-              choices.length > 0 ? "" : "rounded-t-2xl"
-            }`}
+            className={`transition-opacity duration-300 ease-in-out outline-none w-full text-base-content bg-base-100 overflow-y-auto ${
+              isShort ? "p-2 text-sm" : "p-4 text-base md:p-5"
+            } ${choices.length > 0 ? "" : "rounded-t-2xl"}`}
             value={prompt}
             name="prompt"
             autoComplete="off"
@@ -147,8 +155,8 @@ export default function PromptTextArea({
             aria-label={placeholder ?? t("conversation.prompt.placeholder")}
             placeholder={placeholder ?? t("conversation.prompt.placeholder")}
             style={{
-              minHeight: `${MIN_HEIGHT}px`,
-              maxHeight: `${MAX_HEIGHT}px`,
+              minHeight: `${isShort ? MIN_HEIGHT_SHORT : MIN_HEIGHT}px`,
+              maxHeight: `${isShort ? MAX_HEIGHT_SHORT : MAX_HEIGHT}px`,
               opacity: isDragging ? 0.5 : 1
             }}
             onChange={(e) => {

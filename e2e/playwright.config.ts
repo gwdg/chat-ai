@@ -388,6 +388,20 @@ const deviceProjects: Project[] = [
       viewport: { width: 1440, height: 900 },
     },
   },
+  {
+    // A landscape phone is wider than 768 px but only ~390 px tall. The app has
+    // to treat it as the single-column layout, not as a tablet.
+    name: "chrome-landscape",
+    testMatch: /layout-panels\.spec\.ts/,
+    use: { ...devices["iPhone 13 landscape"], ...chrome },
+  },
+  {
+    // The small-laptop tier: 1024 px keeps the rail plus a slide-over left
+    // sheet, with the right side panel docked beside the content.
+    name: "chrome-small-laptop",
+    testMatch: /layout-panels\.spec\.ts/,
+    use: { ...devices["Desktop Chrome"], ...chrome, viewport: { width: 1024, height: 768 } },
+  },
 ];
 
 /**
