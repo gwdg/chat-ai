@@ -78,6 +78,18 @@ export function useTeamRound({
   const conversationRef = useRef(conversationId);
   conversationRef.current = conversationId;
 
+  // The store is module state shared by every chat; opening another chat must not
+  // leave the previous one's "speaking" line (or its undo offer) in the panel.
+  useEffect(() => {
+    updateTeamRound({
+      running: false,
+      turn: 0,
+      speaker: null,
+      reason: null,
+      canUndoRound: false,
+    });
+  }, [conversationId]);
+
   const stop = useCallback(() => {
     cancelledRef.current = true;
     abortRequest();

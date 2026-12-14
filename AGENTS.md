@@ -812,7 +812,9 @@ renders a right-panel toggle next to `WarningExternalModel` instead (gated by th
 feature). It dispatches `chatai:toggle-right-side-panel`, `MetaChangesPanel` toggles and announces
 `chatai:right-side-panel-state` with `{open}`; `useRightPanelOpen` reads it, and `AppFrame` hides the
 central column while the panel is open on compact. The open panel takes the whole content column,
-shows a back control instead of the collapse chevron, and does not write the phone choice back to
+shows the same blue arrow as the left sheet (`ChevronLeft`, `sidebar.close_sidebar`, `data-guide`
+`close-right-panel`) to the left of the first tab instead of the collapse chevron, and does not write
+the phone choice back to
 localStorage. `WorkspaceRightPanel` ignores the router's `openWorkspacePanel` intent on compact (but
 consumes it), so a chat or workspace click lands on its content, never on Files. Its tab strip is
 compact (11 px, `whitespace-nowrap`) and wraps:
@@ -1771,7 +1773,11 @@ rule). `PromptTextArea` autocompletes `@` against the active team (arrows, Enter
 `MessageAssistant` renders the speaker's name in front of the answer (`Timo: …`). The round cap is `workspaces.teamMaxTurns`
 (1-6, default 6) and the chair is told the same number. The store also carries `reason` (why the chair
 picked that member, or "mentioned by the user"), `auto` and `canUndoRound`, so the panel renders all
-three without seeing `localState`.
+three without seeing `localState`. A member that mirrors the `[Name]` history label is stripped
+before its text is streamed (`stripSpeakerPrefix` in `runTeamTurn`) and again when a stored message is
+rendered, so a reply never reads "Ada Lovelace: [Ada Lovelace] …". The round store is module state, so
+`useTeamRound` resets it when the conversation changes; opening another chat must not show the previous
+chat's speaker or undo offer.
 
 **Settings, per chat and per workspace.** `team_auto` is a **conversation setting**
 (`settings.team_auto`, default on), so it is saved with the chat and travels in exports and the sync
@@ -3568,7 +3574,8 @@ the announced `{open}` for `AppFrame`, which hides the central column while a co
 `MetaChangesPanel` must keep announcing, and must not write a compact open/closed choice to
 `localStorage` (it would become the desktop preference and make the next phone load land on Files).
 `WorkspaceRightPanel` consumes the router's `openWorkspacePanel` intent but ignores it while compact,
-so navigation always lands on the content. On compact the panel is full width, has a back arrow and
+so navigation always lands on the content. On compact the panel is full width, has the left sidebar's
+blue arrow left of its tab strip and
 no resize handle, and a file opens the preview overlay instead of also switching the hidden panel to
 its Preview tab.
 

@@ -107,6 +107,24 @@ function teamLine(team) {
 }
 
 /**
+ * The history labels teammates' answers with `[Name]`, and a model sometimes
+ * mirrors that label at the start of its own answer. The interface already prints
+ * the speaker, so the label is stripped before the text is shown or stored.
+ */
+export function stripSpeakerPrefix(text, name) {
+  const value = String(text ?? "");
+  const escaped = String(name ?? "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  if (!escaped) return value;
+  return value.replace(
+    new RegExp(
+      `^\\s*(?:\\[${escaped}\\]|\\*\\*${escaped}:?\\*\\*|${escaped}:)\\s*`,
+      "i",
+    ),
+    "",
+  );
+}
+
+/**
  * The assistant's view of the room: the team that may answer after it. Without this
  * the chat model does not know the workspace has teammates, and it either speaks for
  * them or reacts to their answers as if a new person had joined.
@@ -159,6 +177,7 @@ How this room works:
 - Every member sees the same chat. Prefix nothing; the interface shows your name.
 - The user owns this workspace. You may read it with list_files and read_file. You cannot write, run commands or change anything.
 - Cite a file as \`path\` when it carries the evidence. Never invent a path, a number or a source.
+- Never begin with your own name, a [name] tag or a speaker label; the interface prints who speaks.
 - ${teamLanguageInstruction(language)} Be concrete and short: at most 180 words unless the user asks for more.
 ${answeredNames ? `\nThis round so far:\n${answeredNames}\n` : ""}
 ${fileIndex?.length ? `Workspace index (paths only, bounded):\n${fileIndex.join("\n")}\n` : "The workspace is empty or could not be listed.\n"}`;

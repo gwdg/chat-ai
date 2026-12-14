@@ -15,6 +15,7 @@ import { Bot, FolderDown, RotateCw } from "lucide-react";
 import { useSendMessage } from "../../../hooks/useSendMessage";
 import { useForkConversation } from "../../../hooks/useForkConversation";
 import { useModal } from "../../../modals/ModalContext";
+import { stripSpeakerPrefix } from "../../../team/prompt";
 import MetaBox from "./MetaBox";
 import PersonaCard from "../../Others/PersonaCard";
 import MetaActionCard from "./MetaActionCard";
@@ -579,7 +580,10 @@ export default React.memo(({ localState, setLocalState, message_index, modelsDat
                     </span>
                     <div className="min-w-0 flex-1">
                       <MarkdownRenderer isLoading={loading} renderMode={renderMode}>
-                        {message.content[0]?.text}
+                        {stripSpeakerPrefix(
+                          message.content[0]?.text,
+                          teamParticipant.name,
+                        )}
                       </MarkdownRenderer>
                     </div>
                   </div>

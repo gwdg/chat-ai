@@ -10,6 +10,7 @@ import {
   parseTeamMention,
   parseTeamSuggestions,
   participantSummary,
+  stripSpeakerPrefix,
   teamRosterLine,
 } from "../prompt";
 
@@ -150,6 +151,23 @@ describe("team prompts", () => {
     expect(rules).toContain("Analyst");
     // The speaker is never listed in their own team, which read like a second self.
     expect(rules).not.toContain(`- ${team[0].name} —`);
+  });
+
+  it("strips a speaker label the model mirrored from the history", () => {
+    expect(stripSpeakerPrefix("[Ada Lovelace] Guten Tag.", "Ada Lovelace")).toBe(
+      "Guten Tag.",
+    );
+    expect(stripSpeakerPrefix("Ada Lovelace: Guten Tag.", "Ada Lovelace")).toBe(
+      "Guten Tag.",
+    );
+    expect(
+      stripSpeakerPrefix("**Ada Lovelace:** Guten Tag.", "Ada Lovelace"),
+    ).toBe("Guten Tag.");
+    // Someone else's name or a normal opening is left alone.
+    expect(stripSpeakerPrefix("[Timo] Hallo.", "Ada Lovelace")).toBe(
+      "[Timo] Hallo.",
+    );
+    expect(stripSpeakerPrefix("Guten Tag.", "Ada Lovelace")).toBe("Guten Tag.");
   });
 
   it("tells the assistant who else is in the room", () => {
