@@ -157,7 +157,10 @@ export default function ChatPage() {
       modelsData={modelsData}
       rightPanel={
         rightPanelAvailable ? (
-          <ChatAgentSidebar conversationId={localState?.id} />
+          <ChatAgentSidebar
+            conversationId={localState?.id}
+            modelsData={modelsData}
+          />
         ) : null
       }
       overlay={

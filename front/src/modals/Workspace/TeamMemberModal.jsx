@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 
 import BaseModal from "../BaseModal";
 import { saveTeamParticipant } from "../../db/workspaceDb";
-import { addTeamMemberFromPrompt, listTeamFiles } from "../../team/actions";
+import { listTeamFiles } from "../../team/actions";
 import { createWorkspaceRootProvider } from "../../workspace/workspaceRoot";
 import { streamOf } from "../../workspace/bytes";
 import { openTeamWorkspace, readWorkspaceText } from "../../team/workspaceAccess";
@@ -19,12 +19,14 @@ export default function TeamMemberModal({
   workspaceId,
   participant = null,
   conversationId,
+  modelsData = [],
 }) {
   const { t } = useTranslation();
   const [name, setName] = useState("");
   const [prompt, setPrompt] = useState("");
   const [sourcePath, setSourcePath] = useState(null);
   const [files, setFiles] = useState([]);
+  const [model, setModel] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -33,6 +35,7 @@ export default function TeamMemberModal({
     setName(participant?.name ?? "");
     setPrompt(participant?.prompt ?? "");
     setSourcePath(participant?.sourcePath ?? null);
+    setModel(participant?.model ?? "");
     setError("");
     void listTeamFiles(workspaceId).then(setFiles).catch(() => setFiles([]));
   }, [isOpen, workspaceId, participant]);
@@ -64,6 +67,8 @@ export default function TeamMemberModal({
     setBusy(true);
     setError("");
     try {
+      // A file member keeps its prompt in the markdown; an inline member has no
+      // path. Both carry the optional model of their own.
       if (sourcePath) {
         const provider = createWorkspaceRootProvider(workspaceId);
         await provider.connect().catch(() => {});
@@ -74,24 +79,15 @@ export default function TeamMemberModal({
         } finally {
           provider.close?.();
         }
-        await saveTeamParticipant({
-          id: participant?.id,
-          workspaceId,
-          name: name.trim(),
-          prompt,
-          sourcePath,
-        });
-      } else if (participant?.id) {
-        await saveTeamParticipant({
-          id: participant.id,
-          workspaceId,
-          name: name.trim(),
-          prompt,
-          sourcePath: null,
-        });
-      } else {
-        await addTeamMemberFromPrompt(workspaceId, name.trim(), prompt);
       }
+      await saveTeamParticipant({
+        id: participant?.id,
+        workspaceId,
+        name: name.trim(),
+        prompt,
+        sourcePath: sourcePath ?? null,
+        model: model.trim() || null,
+      });
       onClose?.();
     } catch (reason) {
       setError(reason?.message || t("team.save_failed"));
@@ -126,6 +122,28 @@ export default function TeamMemberModal({
             placeholder={t("team.name_placeholder")}
             data-guide="team-member-name"
           />
+        </label>
+
+        <label className="flex flex-col gap-1">
+          <span className="text-xs font-medium text-base-content">
+            {t("team.model_label")}
+          </span>
+          <select
+            className="select select-sm w-full"
+            value={model}
+            onChange={(event) => setModel(event.target.value)}
+            data-guide="team-member-model"
+          >
+            <option value="">{t("team.model_same_as_chat")}</option>
+            {modelsData.map((entry) => (
+              <option key={entry.id} value={entry.id}>
+                {entry.name || entry.id}
+              </option>
+            ))}
+          </select>
+          <span className="text-[10px] text-base-content/50">
+            {t("team.model_hint")}
+          </span>
         </label>
 
         <div className="flex flex-col gap-1">

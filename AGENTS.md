@@ -1756,7 +1756,19 @@ render. The **Stop** control in the panel dispatches `chatai:team-stop`, the cha
 ends the round through
 `onAbortRequest`, and a user message always pre-empts. **React** (`chatai:team-stimulus`) starts a
 round on the conversation as it stands — no new user turn, even when a teammate spoke last — and adds
-`STIMULUS_MESSAGE` as a user-role line to the request, never to the stored transcript. A team answer is a normal assistant message with
+`STIMULUS_MESSAGE` as a user-role line to the request, never to the stored transcript.
+`@Name` / `@slug` in the user's message (`parseTeamMention`) forces the first speaker and skips the
+chair for turn 0; the mention stays in the transcript. The round cap is `workspaces.teamMaxTurns`
+(1-6, default 6) and the chair is told the same number. The store also carries `reason` (why the chair
+picked that member, or "mentioned by the user"), `auto` and `canUndoRound`, so the panel renders all
+three without seeing `localState`.
+
+**Settings, per chat and per workspace.** `team_auto` is a **conversation setting**
+(`settings.team_auto`, default on), so it is saved with the chat and travels in exports and the sync
+archive; the panel toggles it through `chatai:team-auto`, which the hook writes into `localState`.
+Undo (`chatai:team-undo`) removes the trailing contiguous block of the last `teamRoundId` in one step
+and is only offered while that round is the newest content. A member may carry its own `model`
+(`TeamParticipantRow.model`), which replaces the chat's model for that member's turn only. A team answer is a normal assistant message with
 `meta.teamParticipant` (id, slug, name) and `meta.teamTurnId`; `MessageAssistant` renders the name
 above it. Insertion keeps the trailing empty user placeholder last, because that is where the next
 prompt lands.
@@ -1773,12 +1785,20 @@ and a bounded path index — never file contents — to the proposal model
 (`VITE_PROPOSAL_GENERATION_MODEL`, falling back to the chat's model) and expects complete AGENTS.md
 drafts; `parseTeamSuggestions` drops incomplete candidates. Accepting writes
 `agents/<slug>/AGENTS.md` and records the row. The one-click starter team (`team/starterTeam.ts`) is
-the same mechanism with eight fixed roles: Note-taker, Analyst, Reviewer, Librarian, Synthesizer
-(the scientific core) and Designer, Visualizer, Writer (the craft roles). The craft roles produce
+the same mechanism with a catalogue of nine roles and three bundles: **science** (Note-taker, Analyst,
+Reviewer, Librarian, Synthesizer, Designer, Visualizer, Writer), **teaching** (Tutor, Note-taker,
+Librarian, Writer, Designer) and **data** (Analyst, Visualizer, Reviewer, Librarian, Writer). The
+scientific core is Note-taker, Analyst, Reviewer, Librarian, Synthesizer; the craft roles are Designer,
+Visualizer, Writer; Tutor teaches. The craft roles produce
 artifacts **in the chat**, not in the workspace: the Designer returns one self-contained `html`
 document or a `mermaid` diagram, the Visualizer a `chart`, `graphviz` or `vega` block built from the
 workspace's data, the Writer a Markdown section. The app renders those fences, so the team stays
-read-only while still producing deliverables. Team files travel with the workspace tree in the
+read-only while still producing deliverables — and a team message's artifact is written into the
+workspace only when the user clicks **Save to workspace** (`modals/Workspace/TeamSaveArtefactModal`,
+`design/<member>-<stamp>.<ext>`), never by the model. **Import from agents folder** /
+**Export team to agents folder** (`team/actions.ts`) move the team between the rows and the files: import
+adds every `agents/*/AGENTS.md` the team does not list, export writes inline members to
+`agents/<slug>/AGENTS.md` and switches them to file members. Team files travel with the workspace tree in the
 sync/backup record, and the rows travel
 with the workspace bundle (`syncAdapters.WorkspaceBundleForSync.participants`), so a restored
 workspace keeps both.

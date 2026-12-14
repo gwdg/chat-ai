@@ -25,15 +25,29 @@ vi.mock("../../../hooks/useTeamRound", () => ({
   TEAM_RUN_EVENT: "chatai:team-run",
   TEAM_STIMULUS_EVENT: "chatai:team-stimulus",
   TEAM_STOP_EVENT: "chatai:team-stop",
-  teamAutoEnabled: () => true,
-  setTeamAutoEnabled: vi.fn(),
+  TEAM_AUTO_EVENT: "chatai:team-auto",
+  TEAM_UNDO_EVENT: "chatai:team-undo",
 }));
 
 vi.mock("../../../team/actions", () => ({
   addStarterTeam,
+  importTeamFromFolder: vi.fn(async () => 0),
+  exportTeamToFolder: vi.fn(async () => 0),
 }));
 
-const roundSnapshot = { running: false, turn: 0, speaker: null };
+vi.mock("../../../hooks/useToast", () => ({
+  useToast: () => ({ notifySuccess: vi.fn(), notifyError: vi.fn() }),
+}));
+
+const roundSnapshot = {
+  running: false,
+  turn: 0,
+  speaker: null,
+  round: 0,
+  reason: null,
+  auto: true,
+  canUndoRound: true,
+};
 const workspaceRows = {
   rows: [{ id: "w1", name: "Workspace", teamLanguage: "auto" }],
 };
@@ -66,8 +80,8 @@ describe("WorkspaceTeamPanel", () => {
     render(<WorkspaceTeamPanel workspaceIds={["w1"]} conversationId="c1" />);
 
     expect(screen.getByText(/No team yet/)).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: /starter team/i }));
-    expect(addStarterTeam).toHaveBeenCalledWith("w1", "en");
+    fireEvent.click(screen.getByRole("button", { name: /Science team/i }));
+    expect(addStarterTeam).toHaveBeenCalledWith("w1", "en", "science");
     expect(screen.getByRole("button", { name: /^Run$/ })).toBeDisabled();
   });
 
@@ -98,6 +112,7 @@ describe("WorkspaceTeamPanel", () => {
     expect(openModal).toHaveBeenCalledWith("teamMember", {
       workspaceId: "w1",
       participant: expect.objectContaining({ id: "p1" }),
+      modelsData: [],
     });
   });
 
@@ -126,6 +141,57 @@ describe("WorkspaceTeamPanel", () => {
 
     expect(screen.getByRole("button", { name: /^Run$/ })).toBeDisabled();
     expect(screen.getByText(/Team paused/)).toBeInTheDocument();
+  });
+
+  it("writes the auto switch to the conversation, not to this device", () => {
+    rows.length = 0;
+    rows.push(member());
+    workspaceRows.rows = [
+      { id: "w1", name: "Workspace", teamLanguage: "auto" },
+    ];
+    const received = [];
+    const listener = (event) => received.push(event.detail.enabled);
+    window.addEventListener("chatai:team-auto", listener);
+    try {
+      render(<WorkspaceTeamPanel workspaceIds={["w1"]} conversationId="c1" />);
+      fireEvent.click(screen.getByRole("checkbox", { name: /Answers after each message/i }));
+      // A controlled checkbox reports the new checked state; the value itself is
+      // asserted by the hook's settings update, here only the event matters.
+      expect(received).toHaveLength(1);
+      expect(typeof received[0]).toBe("boolean");
+    } finally {
+      window.removeEventListener("chatai:team-auto", listener);
+    }
+  });
+
+  it("offers undo and the folder actions", () => {
+    rows.length = 0;
+    rows.push(member());
+    const received = [];
+    const listener = () => received.push("undo");
+    window.addEventListener("chatai:team-undo", listener);
+    try {
+      render(<WorkspaceTeamPanel workspaceIds={["w1"]} />);
+      fireEvent.click(screen.getByRole("button", { name: /Undo last round/i }));
+      expect(received).toEqual(["undo"]);
+      expect(screen.getByRole("button", { name: /Import from agents folder/i })).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: /Export team to agents folder/i })).toBeInTheDocument();
+    } finally {
+      window.removeEventListener("chatai:team-undo", listener);
+    }
+  });
+
+  it("sets the round cap on the workspace", () => {
+    rows.length = 0;
+    rows.push(member());
+    workspaceRows.rows = [
+      { id: "w1", name: "Workspace", teamLanguage: "auto", teamMaxTurns: 4 },
+    ];
+    render(<WorkspaceTeamPanel workspaceIds={["w1"]} />);
+    fireEvent.change(screen.getByRole("combobox", { name: /Answers per round/i }), {
+      target: { value: "2" },
+    });
+    expect(updateWorkspace).toHaveBeenCalledWith("w1", { teamMaxTurns: 2 });
   });
 
   it("asks the team to react to the conversation as it stands", () => {

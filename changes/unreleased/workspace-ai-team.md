@@ -30,6 +30,17 @@ user and answer one after another.
 - **Language.** The team answers in the workspace's language: `Automatic` follows the interface
   language, or it is pinned to German or English in the Team tab. The starter team's files are written
   in the interface language they are created in; the runtime enforces the answer language either way.
+- **Tuning and housekeeping.** `@Member` in a prompt forces the first speaker; the workspace sets how
+  many answers a round may produce (1–6) and the panel names that cost; the chair's reason shows under
+  the current speaker; "Undo last round" removes the whole trailing round. A member can have its own
+  model (the chat's is the fallback).
+- **The auto switch is a conversation setting** now (saved with the chat, exported and synced), not a
+  device-local preference.
+- **Team bundles and folders.** The starter picker offers Science (8), Teaching (5) and Data (5), and
+  the panel imports every `agents/*/AGENTS.md` the team does not list and exports inline members into
+  that folder.
+- **Save an artifact.** A team message with an HTML/diagram fence gets a "Save to workspace" action
+  that writes it under `design/` — on the user's confirmation, so the model still never writes.
 - **React.** A button starts a round on the conversation as it stands, without a new prompt and even
   when a teammate answered last. The request carries one user-role stimulus line; the stored transcript
   gets no synthetic question. The round also keeps its own transcript, so the chair sees an answer as

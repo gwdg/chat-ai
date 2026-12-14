@@ -11,7 +11,7 @@ import Typing from "./Typing";
 import CopyButton from "./CopyButton";
 import Attachment from "../../Prompt/Attachment";
 import EditButton from "./EditButton";
-import { Bot, RotateCw } from "lucide-react";
+import { Bot, FolderDown, RotateCw } from "lucide-react";
 import { useSendMessage } from "../../../hooks/useSendMessage";
 import { useForkConversation } from "../../../hooks/useForkConversation";
 import { useModal } from "../../../modals/ModalContext";
@@ -656,6 +656,23 @@ export default React.memo(({ localState, setLocalState, message_index, modelsDat
                         className={`h-[18px] w-auto opacity-70 ${aiMarkerInvert}`}
                       />
                     </span>
+                  )}
+                  {teamParticipant && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        openModal("teamSaveArtefact", {
+                          conversationId: localState.id,
+                          message,
+                        })
+                      }
+                      title={t("team.save_to_workspace")}
+                      aria-label={t("team.save_to_workspace")}
+                      data-guide="team-save-artefact"
+                      className="text-base-content/70 transition hover:text-accent"
+                    >
+                      <FolderDown className="h-[18px] w-[18px]" aria-hidden="true" />
+                    </button>
                   )}
                   <CopyButton message={message} appendText={copyWatermark} />
                   <SpeakButton message={message} />

@@ -60,6 +60,7 @@ import AttachAgentSessionModal from "./Workspace/AttachAgentSessionModal";
 import CreateEntryModal from "./Workspace/CreateEntryModal";
 import TeamMemberModal from "./Workspace/TeamMemberModal";
 import TeamSuggestModal from "./Workspace/TeamSuggestModal";
+import TeamSaveArtefactModal from "./Workspace/TeamSaveArtefactModal";
 import GitMenuModal from "./Workspace/GitMenuModal";
 import GitChangesModal from "./Workspace/GitChangesModal";
 import GitCloneModal from "./Workspace/GitCloneModal";
@@ -318,6 +319,9 @@ export function ModalProvider({ children }) {
       )}
       {modalType === "teamSuggest" && (
         <TeamSuggestModal isOpen onClose={closeModal} {...modalProps} />
+      )}
+      {modalType === "teamSaveArtefact" && (
+        <TeamSaveArtefactModal isOpen onClose={closeModal} {...modalProps} />
       )}
       {modalType === "gitMenu" && (
         <GitMenuModal isOpen onClose={closeModal} {...modalProps} />

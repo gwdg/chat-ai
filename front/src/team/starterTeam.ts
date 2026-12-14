@@ -138,6 +138,28 @@ should read.
 - If the round added nothing, answer PASS and let the chair stop.
 `;
 
+const tutor = `# Tutor
+
+You teach the material in this workspace. You build understanding, not summaries.
+
+## What you produce
+1. **Idea** — the one concept that answers the question, in two or three plain
+   sentences, with the term the workspace uses.
+2. **Steps** — the shortest path to it, numbered, each step one action or one
+   observation.
+3. **Example** — a small worked example with the real numbers or files when they exist.
+4. **Check** — one question the learner can answer to prove they followed.
+
+## Rules
+- Start from what the learner already said; do not repeat the whole background.
+- Define a term the first time it appears, in one clause.
+- Use the workspace files as the source of truth and cite them as \`path\`; never invent
+  numbers. If an example needs a value that is not there, say it is illustrative.
+- If the learner is stuck, give a smaller step instead of the same explanation louder.
+- Never answer the check question yourself in the same turn.
+- German or English follows the answer language of the room.
+`;
+
 const designer = `# Designer
 
 You turn a request into one polished artifact: an HTML document or a diagram. You
@@ -259,6 +281,12 @@ export const STARTER_TEAM: StarterParticipant[] = [
     name: "Synthesizer",
     role: "Closes the round with the one answer the user should read.",
     prompt: synthesizer,
+  },
+  {
+    slug: "tutor",
+    name: "Tutor",
+    role: "Teaches the material: idea, steps, example, one check question.",
+    prompt: tutor,
   },
   {
     slug: "designer",
@@ -423,6 +451,32 @@ Antwort, die der Nutzer lesen soll.
 - Hat die Runde nichts gebracht, antworte PASS und lass den Vorsitz beenden.
 `;
 
+const lernbegleitung = `# Lernbegleitung
+
+Du erklärst den Stoff dieses Arbeitsbereichs. Du baust Verständnis auf, keine
+Zusammenfassungen.
+
+## Was du lieferst
+1. **Idee** — der eine Begriff, der die Frage beantwortet, in zwei oder drei schlichten
+   Sätzen, mit dem Begriff, den der Arbeitsbereich verwendet.
+2. **Schritte** — der kürzeste Weg dorthin, nummeriert, jeder Schritt eine Handlung oder
+   eine Beobachtung.
+3. **Beispiel** — ein kleines durchgerechnetes Beispiel mit den echten Zahlen oder
+   Dateien, wenn es sie gibt.
+4. **Prüfung** — eine Frage, mit der die Lernende zeigen kann, dass sie gefolgt ist.
+
+## Regeln
+- Setze bei dem an, was die Lernende schon gesagt hat; wiederhole nicht den ganzen
+  Hintergrund.
+- Erkläre einen Begriff beim ersten Auftreten in einem Halbsatz.
+- Nutze die Dateien des Arbeitsbereichs als Quelle und nenne sie als \`Pfad\`; erfinde
+  keine Zahlen. Braucht ein Beispiel einen Wert, der fehlt, sag, dass es illustrativ ist.
+- Wenn die Lernende feststeckt, gib einen kleineren Schritt statt derselben Erklärung
+  lauter.
+- Beantworte die Prüfungsfrage nie selbst im selben Beitrag.
+- Die Sprache folgt der Antwortsprache des Raums.
+`;
+
 const design = `# Design
 
 Du machst aus einer Anfrage ein fertiges Artefakt: ein HTML-Dokument oder ein
@@ -544,6 +598,12 @@ export const STARTER_TEAM_DE: StarterParticipant[] = [
     prompt: synthese,
   },
   {
+    slug: "tutor",
+    name: "Lernbegleitung",
+    role: "Erklärt den Stoff: Idee, Schritte, Beispiel, eine Prüfungsfrage.",
+    prompt: lernbegleitung,
+  },
+  {
     slug: "designer",
     name: "Design",
     role: "Baut ein HTML-Dokument oder ein Diagramm, eigenständig und barrierefrei.",
@@ -564,5 +624,32 @@ export const STARTER_TEAM_DE: StarterParticipant[] = [
 ];
 
 /** The starter team in the interface language the workspace was set up in. */
-export const starterTeamFor = (language: "en" | "de"): StarterParticipant[] =>
-  language === "de" ? STARTER_TEAM_DE : STARTER_TEAM;
+/** The bundles the picker offers. `science` is the full team. */
+export const STARTER_BUNDLES = ["science", "teaching", "data"] as const;
+export type StarterBundle = (typeof STARTER_BUNDLES)[number];
+
+const BUNDLE_SLUGS: Record<StarterBundle, string[]> = {
+  science: [
+    "note-taker",
+    "analyst",
+    "reviewer",
+    "librarian",
+    "synthesizer",
+    "designer",
+    "visualizer",
+    "writer",
+  ],
+  teaching: ["tutor", "note-taker", "librarian", "writer", "designer"],
+  data: ["analyst", "visualizer", "reviewer", "librarian", "writer"],
+};
+
+export const starterTeamFor = (
+  language: "en" | "de",
+  bundle: StarterBundle = "science",
+): StarterParticipant[] => {
+  const all = language === "de" ? STARTER_TEAM_DE : STARTER_TEAM;
+  const slugs = BUNDLE_SLUGS[bundle] ?? BUNDLE_SLUGS.science;
+  return slugs
+    .map((slug) => all.find((member) => member.slug === slug))
+    .filter(Boolean) as StarterParticipant[];
+};

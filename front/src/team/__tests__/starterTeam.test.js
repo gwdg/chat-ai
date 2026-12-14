@@ -9,9 +9,9 @@ import {
 import { TEAM_TOOLS } from "../prompt";
 
 describe("starter team", () => {
-  it("ships distinct scientific and craft roles", () => {
-    expect(STARTER_TEAM).toHaveLength(8);
-    expect(new Set(STARTER_TEAM.map((member) => member.slug)).size).toBe(8);
+  it("ships distinct scientific, craft and teaching roles", () => {
+    expect(STARTER_TEAM).toHaveLength(9);
+    expect(new Set(STARTER_TEAM.map((member) => member.slug)).size).toBe(9);
     for (const member of STARTER_TEAM) {
       expect(member.name.length).toBeGreaterThan(2);
       expect(member.prompt.startsWith(`# ${member.name}`)).toBe(true);
@@ -48,10 +48,13 @@ describe("starter team", () => {
     ]);
     // Same slugs, so the two languages describe the same roles.
     expect(german.map((member) => member.slug)).toEqual(
-      STARTER_TEAM.map((member) => member.slug),
+      starterTeamFor("en").map((member) => member.slug),
     );
     expect(german[0].prompt).toContain("Du führst das Protokoll");
-    expect(starterTeamFor("en")).toBe(STARTER_TEAM);
+    // The default bundle is the science team, which is a subset of the catalogue.
+    expect(starterTeamFor("en").map((member) => member.slug)).toEqual(
+      german.map((member) => member.slug),
+    );
   });
 
   it("teaches the craft roles their artifacts and fences", () => {
@@ -68,6 +71,33 @@ describe("starter team", () => {
     expect(writer.prompt).toContain("[offen:");
     // The artifacts render in the chat; the team still never writes the workspace.
     expect(designer.prompt).toContain("You cannot write files");
+  });
+
+  it("offers three bundles that share the catalogue", () => {
+    const language = (bundle) =>
+      starterTeamFor("en", bundle).map((member) => member.slug);
+
+    expect(language("science")).toHaveLength(8);
+    expect(language("teaching")).toEqual([
+      "tutor",
+      "note-taker",
+      "librarian",
+      "writer",
+      "designer",
+    ]);
+    expect(language("data")).toEqual([
+      "analyst",
+      "visualizer",
+      "reviewer",
+      "librarian",
+      "writer",
+    ]);
+    // Every bundle draws from the same catalogue, so the files are shared.
+    for (const bundle of ["science", "teaching", "data"]) {
+      for (const member of starterTeamFor("de", bundle)) {
+        expect(STARTER_TEAM.map((entry) => entry.slug)).toContain(member.slug);
+      }
+    }
   });
 
   it("offers only read tools", () => {
