@@ -332,6 +332,15 @@ changed-chat sync (`hooks/useFeedbackConversationSync.ts`) is gated the same way
 delivery at a time. `back` trusts its identity headers, so `GET`/`DELETE /feedback` may only be
 published behind an edge that overwrites them — verify that on the deployment, not in the UI.
 
+Two places name what actually leaves the browser, and both must follow that same condition
+(`isChatFeedbackEnabled()` + `feedback_enabled` + `feedback_send_transcripts` + consent):
+`Conversation/Motto.jsx` drops the "your conversations are never stored on our servers" reassurance
+while transcripts travel, and the comment box's `feedback.data_notice` switches between the transcript
+and the rating-only wording. The **first** rating on a device opens `FeedbackNoticeModal`
+(`feedback_notice_dismissed` in `interface_settings`, device-local) and continues the send only after
+the user confirms; the card names the transcript when it travels and says the chat text stays when it
+does not. A thumb clicked off and a comment box without text raise neither the card nor a request.
+
 `userSettings` maps to `VITE_USER_SETTINGS` (JSON) and seeds the Redux `user_settings` store through
 `Redux/reducers/userSettingsReducer.jsx#getDefaultUserSettings()`, which reuses the validation of a
 settings import. redux-persist rehydrates a profile's stored settings over that initial state, so
@@ -3522,9 +3531,13 @@ hidden still resolves its header, so a search-opened `encryption` tab keeps its 
   Servers sections are visible but **read-only**, and Agents stay hidden. The two suggestion switches default off there.
   Advanced adds Agents, the edit switches, the interface visibility choices, the Agentic toggle,
   temperature/top-p and the "Set title only on first prompt" switch (hidden below Advanced).
-- `manage.{arcanas,mcp_servers,agents}` — one edit switch per area. A switch exists only at Advanced;
-  turning it off makes that area read-only and deletes nothing. At Intermediate `canManage(area)` is
-  always false and the Experience tab shows a “starts at Advanced” note instead of the switches.
+- `manage.{arcanas,mcp_servers,agents}` — the resolved edit capability per area. Only Arcanas and
+  Agents have a switch (`EXPERIENCE_SWITCH_AREAS`), it exists only at Advanced, turning it off makes
+  that area read-only and deletes nothing. **MCP servers have no read-only switch**: adding one is how
+  the user connects a server, so `manage.mcp_servers` follows the level (still narrowed by
+  `restrictions.experience.manage.mcp_servers` and refused for a student) and a stored `false` is
+  ignored. At Intermediate `canManage(area)` is false and the Experience tab shows a “starts at
+  Advanced” note instead of the switches.
 - `ui.{workspaces,arcanas,mcp_servers,agents,tools,model_selector,files,pinned}` — the Advanced-only
   “Visible interface” list. A stored `false` removes a piece that the level, deployment and brand
   already allow; it can never re-enable a module, brand restriction or level gate, and the list only

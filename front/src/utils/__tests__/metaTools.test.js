@@ -368,7 +368,7 @@ describe("Meta chat local tools", () => {
       "Experience level: advanced",
     );
     await expect(run("get_user_settings")).resolves.toContain(
-      "Experience edit switches: Arcanas on, MCP servers on, Agents on",
+      "Experience edit switches: Arcanas on, Agents on",
     );
     await expect(run("list_models")).resolves.toContain("Other Model");
     await expect(run("list_models")).resolves.toContain(

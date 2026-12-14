@@ -47,8 +47,8 @@ import {
   isBrandLocked,
 } from "../../config/brandPolicy";
 import {
-  EXPERIENCE_AREAS,
   EXPERIENCE_LEVELS,
+  EXPERIENCE_SWITCH_AREAS,
   EXPERIENCE_UI_PIECES,
   experienceDefaults,
   experienceRank,
@@ -202,7 +202,7 @@ export function ExperiencePreference({ userData }) {
           <p className="text-[11px] leading-relaxed text-base-content/60">
             {t("user_settings.experience.manage_description")}
           </p>
-          {EXPERIENCE_AREAS.map((area) => {
+          {EXPERIENCE_SWITCH_AREAS.map((area) => {
             const allowed = experience.policy.manage[area] && !roleLocked;
             return (
               <div key={area} data-guide={`experience-manage-${area}`}>

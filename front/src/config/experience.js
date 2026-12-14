@@ -32,6 +32,14 @@ export const DEFAULT_EXPERIENCE_LEVEL = "beginner";
 export const EXPERIENCE_AREAS = ["arcanas", "mcp_servers", "agents"];
 
 /**
+ * The areas with a per-area read-only switch. MCP server management is an
+ * Advanced capability of its own (adding a server is how the user connects one),
+ * so it has no separate switch; `manage.mcp_servers` still follows the level and
+ * the brand policy, and the stored value is ignored.
+ */
+export const EXPERIENCE_SWITCH_AREAS = ["arcanas", "agents"];
+
+/**
  * Optional interface surfaces an Advanced user may hide. A piece is only ever
  * removed, never added: the level, the deployment, the brand and the modules
  * keep their own gates, and a stored `true` cannot bring back a piece they hid.
@@ -202,7 +210,9 @@ export function resolveExperience({ stored, brand = currentBrand(), userData } =
   for (const area of EXPERIENCE_AREAS) {
     manage[area] = Boolean(
       level === "advanced" &&
-        requestedManage[area] &&
+        // MCP servers have no read-only switch: Advanced is the capability, and
+        // a brand can still forbid it through `manage.mcp_servers: false`.
+        (area === "mcp_servers" || requestedManage[area]) &&
         policy.manage[area] &&
         role !== "student",
     );

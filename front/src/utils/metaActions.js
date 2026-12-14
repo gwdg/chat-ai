@@ -11,7 +11,11 @@ import {
 } from "./modules";
 import { isChatFeedbackEnabled } from "../apis/feedback.js";
 import { parseArcanaShareRef } from "./arcanaShareLink";
-import { EXPERIENCE_LEVELS, EXPERIENCE_UI_PIECES } from "../config/experience.js";
+import {
+  EXPERIENCE_LEVELS,
+  EXPERIENCE_SWITCH_AREAS,
+  EXPERIENCE_UI_PIECES,
+} from "../config/experience.js";
 
 const ACTION_TYPES =
   "CREATE_CHAT|RENAME_CHAT|MOVE_CHAT|PIN_CHAT|PIN_TOPIC|PIN_WORKSPACE|PIN_AGENT|SET_SETTING|SET_CONVERSATION_SETTING|WORKSPACE_LINK|AGENT_ACTION|AGENT_SESSION|MCP_SERVER|MEMORY_GROUP|ADD_MEMORY|UPDATE_MEMORY|DELETE_MEMORY|CLEAR_MEMORIES|E2EE_ASSIGN";
@@ -485,7 +489,7 @@ export function getMetaActionProposals(text, userSettings = null) {
           !value ||
           typeof value !== "object" ||
           Array.isArray(value) ||
-          !["arcanas", "mcp_servers", "agents"].includes(value.area) ||
+          !EXPERIENCE_SWITCH_AREAS.includes(value.area) ||
           typeof value.enabled !== "boolean"
         ) {
           continue;

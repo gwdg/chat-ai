@@ -238,7 +238,7 @@ function buildSettingsLines(userSettings = {}, interfaceSettings = {}) {
     ...(isAgentsEnabled() || isFeatureEnabled("mcp_servers") || isArcanasEnabled()
       ? [
           `- Experience level: ${experience.level} (beginner, intermediate or advanced; the brand, deployment and course role may cap it, and this is the effective level)`,
-          `- Experience edit switches: Arcanas ${experience.manage.arcanas ? "on" : "off"}, MCP servers ${experience.manage.mcp_servers ? "on" : "off"}, Agents ${experience.manage.agents ? "on" : "off"} — a switch only changes an already visible area and never grants service permissions`,
+          `- Experience edit switches: Arcanas ${experience.manage.arcanas ? "on" : "off"}, Agents ${experience.manage.agents ? "on" : "off"} — a switch only changes an already visible area and never grants service permissions. MCP server management has no switch: it is available at Advanced and ${experience.manage.mcp_servers ? "is available now" : "is not available at this level or for this account"}`,
           `- Hidden interface pieces: ${EXPERIENCE_UI_PIECES.filter((piece) => experience.ui[piece] === false).join(", ") || "none"} (only an Advanced user can hide a piece, and only if the deployment or brand still offers it)`,
         ]
       : []),

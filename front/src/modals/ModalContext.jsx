@@ -71,6 +71,7 @@ import AddAgentModal from "./Agent/AddAgentModal";
 import AgentToolsModal from "./Agent/AgentToolsModal";
 import RenameAgentSessionModal from "./Agent/RenameAgentSessionModal";
 import BugReportModal from "./Feedback/BugReportModal";
+import FeedbackNoticeModal from "./Feedback/FeedbackNoticeModal";
 import FeedbackHistoryModal from "./UserSettings/FeedbackHistoryModal";
 
 // A consumer can render while no provider is above it. That happens under Fast
@@ -389,6 +390,9 @@ export function ModalProvider({ children }) {
       )}
       {modalType === "feedbackHistory" && (
         <FeedbackHistoryModal isOpen onClose={closeModal} {...modalProps} />
+      )}
+      {modalType === "feedbackNotice" && (
+        <FeedbackNoticeModal isOpen onClose={closeModal} {...modalProps} />
       )}
       {overlays.map((entry, index) => {
         const Overlay = HELP_MODALS[entry.type];

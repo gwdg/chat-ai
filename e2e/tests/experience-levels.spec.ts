@@ -145,7 +145,9 @@ test.describe("experience levels", () => {
     ).toHaveCount(0);
     await expect(page.locator('[data-guide^="experience-ui-"]')).toHaveCount(0);
     await expect(
-      page.getByText(/Editing Arcanas, MCP servers and Agents starts at Advanced/),
+      page.getByText(
+        /Editing Arcanas and Agents, and managing MCP servers, starts at Advanced/,
+      ),
     ).toBeVisible();
 
     await closeSettings(page);
@@ -181,9 +183,11 @@ test.describe("experience levels", () => {
     ).toBeVisible();
 
     await page.locator('[data-guide="settings-tab-advanced"]').click();
+    // Arcanas and Agents have a read-only switch; MCP server management does not
+    // need one, because Advanced is the capability.
     await expect(
       page.locator('[data-guide^="experience-manage-"]'),
-    ).toHaveCount(3);
+    ).toHaveCount(2);
     await expect(
       page.locator(
         '[data-guide^="experience-ui-"]:not([data-guide="experience-ui-reset"])',

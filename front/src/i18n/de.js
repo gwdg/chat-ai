@@ -90,7 +90,21 @@ export default {
     thumbsup:"Die Antwort ist gut.",
     thumbsdown: "Die Antwort ist nicht so gut.",
     send: "Ausführliches Feedback zu Ihrer Beobachtung senden.",
-    data_notice: "Ihre Bewertung und dieser Chat werden zur Auswertung an den Server gesendet.",
+    data_notice:
+      "Ihre Bewertung, Ihr Kommentar und die letzten beiden Nachrichten dieses Chats werden zur Auswertung an den Betrieb gesendet.",
+    data_notice_rating_only:
+      "Ihre Bewertung und Ihr Kommentar werden zur Auswertung an den Betrieb gesendet. Der Chattext wird nicht übertragen.",
+    notice: {
+      title: "Feedback senden",
+      with_transcript:
+        "Eine Daumen-Bewertung überträgt ihren Wert und Ihren Kommentar an den Feedback-Dienst des Betriebs, zusammen mit den letzten beiden Nachrichten dieses Chats, die der Dienst an dem gespeicherten Chat anhängt. Vertrauliche Chats senden niemals Feedback.",
+      rating_only:
+        "Eine Daumen-Bewertung überträgt ihren Wert und Ihren Kommentar an den Feedback-Dienst des Betriebs. Der Chattext wird nicht gesendet.",
+      change_hint:
+        "Bewertungen und Chatverläufe lassen sich unter Profil → Feedback abschalten.",
+      confirm_with_transcript: "Bewertung und Chattext senden",
+      confirm_rating_only: "Bewertung senden",
+    },
     comment_placeholder: "Beschreiben Sie, was falsch war oder geholfen hat…",
     save_and_send: "Speichern und senden",
     send_failed: "Das Feedback konnte nicht gesendet werden: {{error}}",
@@ -1855,7 +1869,7 @@ export default {
       manage_role_restricted: "Ihre Kursrolle hält diesen Bereich schreibgeschützt.",
       manage_brand_restricted: "Ihre Einrichtung erlaubt das Bearbeiten dieses Bereichs nicht.",
       manage_from_advanced:
-        "Das Bearbeiten von Arcanas, MCP-Servern und Agenten beginnt bei Profi. Fortgeschritten ist schreibgeschützt.",
+        "Das Bearbeiten von Arcanas und Agenten sowie das Verwalten von MCP-Servern beginnt bei Profi. Fortgeschritten ist schreibgeschützt.",
       ui_title: "Sichtbare Oberfläche",
       ui_description:
         "Blenden Sie Teile der Oberfläche aus, die Sie nicht verwenden. Das entfernt sie nur aus Ihrer Ansicht; es löscht keine Daten und ändert keine Berechtigungen.",
@@ -1982,9 +1996,9 @@ export default {
           "Zeigt den Schalter für vertrauliche/öffentliche Daten oben in jedem Chat. Deployment oder Brand entscheiden, ob der Schalter existiert und ob er umgestellt werden kann. Ein bereits vertraulicher Chat behält den Schalter immer sichtbar.",
       },
       feedback: {
-        label: "Feedback an den Betrieb senden",
+        label: "Antwort-Feedback an den Betrieb senden",
         description:
-          "Zeigt unter jeder Antwort Daumen hoch/runter. Wenn Sie dies ausschalten, verschwinden die Bewertungsschaltflächen und es werden auch keine Chatverläufe mehr gesendet. Vertrauliche Chats senden niemals Feedback.",
+          "Zeigt unter jeder Antwort Daumen hoch/runter. Der Feedback-Dienst des Betriebs speichert die Bewertung und Ihren Kommentar; solange unten „Chatverläufe senden“ aktiv ist, erhält er zusätzlich die letzten beiden Nachrichten des Chats. Ausgeschaltet verschwinden die Schaltflächen und es werden keine Chatverläufe mehr gesendet. Vertrauliche Chats senden niemals Feedback.",
         transcript: {
           label: "Chatverläufe senden",
           description:

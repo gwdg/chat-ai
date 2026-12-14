@@ -246,13 +246,14 @@ describe("User settings tabs", () => {
     expect(store.getState().user_settings.experience.level).toBe("advanced");
     expect(store.getState().user_settings).not.toHaveProperty("advanced_mode");
     expect(advanced).toHaveAttribute("aria-checked", "true");
-    // Advanced seeds the per-area edit switches on.
+    // Advanced seeds the per-area edit switches on. MCP servers have no switch:
+    // adding them is an Advanced capability of its own.
     expect(
       screen.getByRole("switch", { name: "Allow editing Arcanas" }),
     ).toBeChecked();
     expect(
-      screen.getByRole("switch", { name: "Allow configuring MCP servers" }),
-    ).toBeChecked();
+      screen.queryByRole("switch", { name: "Allow configuring MCP servers" }),
+    ).not.toBeInTheDocument();
     expect(
       screen.getByRole("switch", { name: "Allow adding and editing agents" }),
     ).toBeChecked();
@@ -272,7 +273,7 @@ describe("User settings tabs", () => {
     ).not.toBeInTheDocument();
     expect(
       screen.getByText(
-        /Editing Arcanas, MCP servers and Agents starts at Advanced/,
+        /Editing Arcanas and Agents, and managing MCP servers, starts at Advanced/,
       ),
     ).toBeInTheDocument();
     expect(

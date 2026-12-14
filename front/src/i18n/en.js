@@ -90,7 +90,21 @@ export default {
     thumbsup:"The response is good.",
     thumbsdown: "The response is not so good.",
     send: "Send a detailed feedback describing your observation.",
-    data_notice: "Your rating and this conversation are sent to the server for analysis.",
+    data_notice:
+      "Your rating, your comment and the last two turns of this chat are sent to the operator for analysis.",
+    data_notice_rating_only:
+      "Your rating and your comment are sent to the operator for analysis. This chat's text is not.",
+    notice: {
+      title: "Sending feedback",
+      with_transcript:
+        "A thumbs rating sends its value and your comment to the operator's feedback service, together with the last two turns of this chat, which the service attaches to the conversation it stores. Confidential chats never send feedback.",
+      rating_only:
+        "A thumbs rating sends its value and your comment to the operator's feedback service. This chat's text is not sent.",
+      change_hint:
+        "You can switch ratings and chat transcripts off under Profile → Feedback.",
+      confirm_with_transcript: "Send rating and chat text",
+      confirm_rating_only: "Send rating",
+    },
     comment_placeholder: "Describe what was wrong or what helped…",
     save_and_send: "Save and send",
     send_failed: "The feedback could not be sent: {{error}}",
@@ -1837,7 +1851,7 @@ export default {
       manage_role_restricted: "Your course role keeps this area read-only.",
       manage_brand_restricted: "Your institution does not allow editing this area.",
       manage_from_advanced:
-        "Editing Arcanas, MCP servers and Agents starts at Advanced. Intermediate is read-only.",
+        "Editing Arcanas and Agents, and managing MCP servers, starts at Advanced. Intermediate is read-only.",
       ui_title: "Visible interface",
       ui_description:
         "Hide parts of the interface you do not use. This only removes them from your view; it never removes data or changes permissions.",
@@ -1961,9 +1975,9 @@ export default {
           "Show the confidential/public data switch at the top of every chat. The deployment or brand decides whether the switch exists and whether it can be changed. A chat that is already confidential always keeps its switch visible.",
       },
       feedback: {
-        label: "Send feedback to the operator",
+        label: "Send answer feedback to the operator",
         description:
-          "Show thumbs up/down under each answer. Turning this off removes the rating buttons and stops chat transcripts as well. Confidential chats never send feedback.",
+          "Show thumbs up/down under each answer. The operator's feedback service stores the rating and your comment; while chat transcripts are on below, it also receives the last two turns of the chat. Turning this off removes the buttons and stops transcript sending. Confidential chats never send feedback.",
         transcript: {
           label: "Send chat transcripts",
           description:
