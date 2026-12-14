@@ -1781,10 +1781,18 @@ files may be written in either language without deciding what the user reads. Th
 written in the interface language it is created in (`starterTeamFor(language)`), and the panel's
 per-workspace selector writes `teamLanguage` through `updateWorkspace`.
 
-**The Meta chat manages the team.** `list_team_members` (workspace id or name) lists members and the
-answer language; `TEAM_MEMBER` proposes `add` (name + a complete AGENTS.md, written to
+**The master switch pauses without forgetting.** `workspaces.teamEnabled` (`undefined`/`true` = active)
+is one switch in the Team tab: off, the round starts no members and the panel greys them, but every
+member keeps its own `enabled` flag, so switching it back restores the previous selection. The
+per-chat `Answers after each message` switch is a different thing: it is device-local
+(`localStorage["chatai.team.auto:<conversationId>"]`) and decides whether a round starts after a user
+turn at all; the manual Run ignores it.
+
+**The Meta chat manages the team.** `list_team_members` (workspace id or name) lists members, the
+answer language and whether the team is active; `TEAM_MEMBER` proposes `add` (name + a complete AGENTS.md, written to
 `agents/<slug>/AGENTS.md` and enabled), `update` (name/prompt/enabled, rewriting the file when the
-member has one), `remove` (row only; the file stays, like the panel) and `language`. The card applies
+member has one), `remove` (row only; the file stays, like the panel), `language` and `active` (the
+master switch; members keep their flags). The card applies
 and reverts each of them, refuses below Intermediate (the team is a workspace surface), and resolves
 the workspace by id or name against the live list.
 

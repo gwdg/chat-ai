@@ -5128,6 +5128,13 @@ saia-fs  ->  &lt;root&gt;/tester/notes/a.txt</pre>
           language; the starter team is written in the interface language it was created in.
         </li>
         <li>
+          <b>Pausing is one switch, not a reset.</b> <code>teamEnabled === false</code> on the workspace
+          stops every round and dims the list, while each member keeps its own <code>enabled</code>
+          flag, so turning the team back on restores the selection. The per-chat
+          <code>Answers after each message</code> switch is separate and device-local: it decides
+          whether a round starts after a user turn, and the manual Run ignores it.
+        </li>
+        <li>
           <b>Chatty can manage the team.</b> The Meta chat lists members with
           <code>list_team_members</code> and proposes <code>TEAM_MEMBER</code> add/update/remove/language
           changes through the same confirmable card, so the team is reachable from the assistant that

@@ -363,6 +363,7 @@ export default {
     team_add_summary: "„{{name}}“ zum KI-Team von {{workspace}} hinzufügen",
     team_update_summary: "Teammitglied „{{name}}“ in {{workspace}} ändern",
     team_remove_summary: "„{{name}}“ aus dem KI-Team von {{workspace}} entfernen",
+    team_active_summary: "KI-Team von {{workspace}}: {{state}}",
     team_language_summary: "Das KI-Team von {{workspace}} antwortet auf {{language}}",
     memory_group_add_summary: "Erinnerungsgruppe „{{name}}“ anlegen",
     memory_group_rename_summary:
@@ -3726,6 +3727,8 @@ export default {
     auto: "Antwortet nach jeder Nachricht",
     empty:
       "Noch kein Team. Die Mitglieder teilen sich diesen Chat und den Arbeitsbereich und antworten nacheinander.",
+    active_label: "Team aktiv",
+    paused_hint: "Team pausiert. Die Mitglieder behalten ihre eigenen Schalter.",
     language_label: "Antwortsprache",
     language_auto: "Automatisch ({{language}})",
     language_de: "Deutsch",

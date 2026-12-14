@@ -356,6 +356,7 @@ export default {
     team_add_summary: "Add {{name}} to the AI team of {{workspace}}",
     team_update_summary: "Update team member “{{name}}” in {{workspace}}",
     team_remove_summary: "Remove “{{name}}” from the AI team of {{workspace}}",
+    team_active_summary: "Turn the AI team of {{workspace}} {{state}}",
     team_language_summary: "The AI team of {{workspace}} answers in {{language}}",
     memory_group_add_summary: "Create memory group “{{name}}”",
     memory_group_rename_summary: "Rename memory group “{{from}}” to “{{to}}”",
@@ -3695,6 +3696,8 @@ export default {
     auto: "Answers after each message",
     empty:
       "No team yet. Members share this chat and the workspace, and answer one after another.",
+    active_label: "Team active",
+    paused_hint: "Team paused. Members keep their own switches.",
     language_label: "Answer language",
     language_auto: "Automatic ({{language}})",
     language_de: "German",

@@ -3,22 +3,22 @@ import { describe, expect, it, vi } from "vitest";
 
 import WorkspaceTeamPanel from "../WorkspaceTeamPanel";
 
-const { rows, enable, remove, openModal, addStarterTeam } = vi.hoisted(() => ({
-  rows: [],
-  enable: vi.fn(),
-  remove: vi.fn(),
-  openModal: vi.fn(),
-  addStarterTeam: vi.fn(),
-}));
+const { rows, enable, remove, openModal, addStarterTeam, updateWorkspace } =
+  vi.hoisted(() => ({
+    rows: [],
+    enable: vi.fn(),
+    remove: vi.fn(),
+    openModal: vi.fn(),
+    addStarterTeam: vi.fn(),
+    updateWorkspace: vi.fn(),
+  }));
 
 vi.mock("../../../db/workspaceDb", () => ({
   useTeamParticipantsFor: () => rows,
   setTeamParticipantEnabled: enable,
   deleteTeamParticipant: remove,
-  updateWorkspace: vi.fn(),
-  useWorkspaceList: () => [
-    { id: "w1", name: "Workspace", teamLanguage: "auto" },
-  ],
+  updateWorkspace,
+  useWorkspaceList: () => workspaceRows.rows,
 }));
 
 vi.mock("../../../hooks/useTeamRound", () => ({
@@ -33,6 +33,9 @@ vi.mock("../../../team/actions", () => ({
 }));
 
 const roundSnapshot = { running: false, turn: 0, speaker: null };
+const workspaceRows = {
+  rows: [{ id: "w1", name: "Workspace", teamLanguage: "auto" }],
+};
 
 vi.mock("../../../team/roundStore", () => ({
   getTeamRound: () => roundSnapshot,
@@ -95,6 +98,33 @@ describe("WorkspaceTeamPanel", () => {
       workspaceId: "w1",
       participant: expect.objectContaining({ id: "p1" }),
     });
+  });
+
+  it("pauses the whole team without changing a member's own switch", () => {
+    rows.length = 0;
+    rows.push(member());
+    workspaceRows.rows = [
+      { id: "w1", name: "Workspace", teamLanguage: "auto" },
+    ];
+    render(<WorkspaceTeamPanel workspaceIds={["w1"]} />);
+
+    fireEvent.click(screen.getByRole("checkbox", { name: "Team active" }));
+    expect(updateWorkspace).toHaveBeenCalledWith("w1", {
+      teamEnabled: false,
+    });
+    expect(enable).not.toHaveBeenCalled();
+  });
+
+  it("disables Run while the team is paused", () => {
+    rows.length = 0;
+    rows.push(member());
+    workspaceRows.rows = [
+      { id: "w1", name: "Workspace", teamEnabled: false, teamLanguage: "auto" },
+    ];
+    render(<WorkspaceTeamPanel workspaceIds={["w1"]} />);
+
+    expect(screen.getByRole("button", { name: /^Run$/ })).toBeDisabled();
+    expect(screen.getByText(/Team paused/)).toBeInTheDocument();
   });
 
   it("opens the suggestion dialog for the first workspace", () => {

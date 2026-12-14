@@ -268,6 +268,9 @@ export type WorkspaceRow = {
   // The language the workspace's AI team answers in: `"auto"` follows the
   // interface language, `"en"`/`"de"` pin it. Unindexed, so no schema bump.
   teamLanguage?: "auto" | "en" | "de"
+  // The team's master switch. `false` pauses every member without touching their
+  // own `enabled` flag, so switching it back restores the previous selection.
+  teamEnabled?: boolean
   createdAt: number
   lastModified: number
 }

@@ -85,6 +85,7 @@ import {
   deleteTeamParticipant,
   listTeamParticipants,
   restoreTeamParticipant,
+  updateWorkspace,
 } from "../../../../db/workspaceDb";
 import { addTeamMemberFromPrompt } from "../../../../team/actions";
 import {
@@ -568,6 +569,53 @@ describe("MetaActionCard", () => {
     fireEvent.click(await screen.findByRole("button", { name: /revert changes/i }));
     await waitFor(() =>
       expect(deleteTeamParticipant).toHaveBeenCalledWith("member-1"),
+    );
+  });
+
+  it("pauses the team through the card without touching the members", async () => {
+    workspaceState.rows = [
+      { id: "w1", name: "Research", teamEnabled: true, teamLanguage: "auto" },
+    ];
+
+    render(
+      <MetaActionCard
+        actions={[
+          {
+            type: "team_member",
+            op: "active",
+            workspace: "Research",
+            enabled: false,
+          },
+        ]}
+        localState={localState}
+        setLocalState={vi.fn()}
+        message_index={0}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: /accept changes/i }));
+    await waitFor(() =>
+      expect(updateWorkspace).toHaveBeenCalledWith("w1", {
+        teamEnabled: false,
+      }),
+    );
+
+    workspaceState.rows = [
+      { id: "w1", name: "Research", teamEnabled: false, teamLanguage: "auto" },
+    ];
+    vi.mocked(getWorkspace).mockResolvedValue({
+      id: "w1",
+      name: "Research",
+      teamEnabled: false,
+      teamLanguage: "auto",
+      createdAt: 0,
+      lastModified: 0,
+    });
+    fireEvent.click(await screen.findByRole("button", { name: /revert changes/i }));
+    await waitFor(() =>
+      expect(updateWorkspace).toHaveBeenCalledWith("w1", {
+        teamEnabled: true,
+      }),
     );
   });
 

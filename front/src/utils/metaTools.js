@@ -1690,7 +1690,8 @@ export function createMetaToolRunner({
           getWorkspace(workspace.id),
         ]);
         const language = row?.teamLanguage ?? "auto";
-        const head = `AI team of ${workspace.name} (id: ${workspace.id}); answer language: ${language}`;
+        const active = row?.teamEnabled !== false;
+        const head = `AI team of ${workspace.name} (id: ${workspace.id}); answer language: ${language}; team ${active ? "active" : "paused"}`;
         if (!members.length) return `${head}\n(no members)`;
         return [
           head,

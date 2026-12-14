@@ -73,6 +73,7 @@ const serialize = async (bundle: WorkspaceBundleForSync) => {
       color: bundle.workspace.color ?? null,
       pinned: bundle.workspace.pinned === true,
       teamLanguage: bundle.workspace.teamLanguage ?? "auto",
+      teamEnabled: bundle.workspace.teamEnabled !== false,
       createdAt: bundle.workspace.createdAt,
       lastModified: bundle.workspace.lastModified,
     },

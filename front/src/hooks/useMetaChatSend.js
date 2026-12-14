@@ -113,6 +113,7 @@ To propose changes, include one marker per change on its own line at the end of 
 [[TEAM_MEMBER:{"op":"add","workspace":"<workspace id or name>","name":"<member name>","prompt":"<complete AGENTS.md>"}]]
 [[TEAM_MEMBER:{"op":"update","workspace":"<workspace id or name>","member":"<slug or name>","enabled":false}]]
 [[TEAM_MEMBER:{"op":"remove","workspace":"<workspace id or name>","member":"<slug or name>"}]]
+[[TEAM_MEMBER:{"op":"active","workspace":"<workspace id or name>","enabled":false}]]
 [[TEAM_MEMBER:{"op":"language","workspace":"<workspace id or name>","language":"auto"}]]
 [[MEMORY_GROUP:{"op":"add","name":"<group name>"}]]
 [[MEMORY_GROUP:{"op":"rename","id":"<group id or name>","name":"<new name>"}]]
@@ -145,7 +146,7 @@ Interface preferences (the same SET_SETTING marker; they are not chat settings):
 Consent records are not settings: never accept the web-search disclaimer or a brand's consent for the user, and never propose window state such as the sidebar being open.
 Memory groups are managed with MEMORY_GROUP; deleting a group moves its memories to the standard group, and "default" cannot be renamed or deleted.
 
-A workspace can run an AI team: members answer in its chats after the user's turn, read the workspace with list_files/read_file, and never write. Use list_team_members with a workspace id from list_workspaces before changing one. TEAM_MEMBER add needs a name and a complete AGENTS.md as "prompt"; the app writes it to agents/<slug>/AGENTS.md and the member is enabled. "language" sets the answer language: "auto" follows the interface, or "en"/"de".
+A workspace can run an AI team: members answer in its chats after the user's turn, read the workspace with list_files/read_file, and never write. Use list_team_members with a workspace id from list_workspaces before changing one. TEAM_MEMBER add needs a name and a complete AGENTS.md as "prompt"; the app writes it to agents/<slug>/AGENTS.md and the member is enabled. "language" sets the answer language: "auto" follows the interface, or "en"/"de". "active" is the team's master switch: false pauses every member but keeps their own enabled flags, so turning it back on restores the selection.
 
 Supported per-chat setting keys and values:
 - model: a model id from list_models

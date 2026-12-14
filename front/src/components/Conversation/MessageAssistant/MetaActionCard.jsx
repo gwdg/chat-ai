@@ -789,6 +789,14 @@ export default function MetaActionCard({
     if (action.type === "team_member") {
       const workspace =
         resolveWorkspaceRef(action.workspace)?.name ?? action.workspace;
+      if (action.op === "active") {
+        return t("meta_chat.team_active_summary", {
+          workspace,
+          state: action.enabled
+            ? t("meta_chat.setting_on")
+            : t("meta_chat.setting_off"),
+        });
+      }
       if (action.op === "language") {
         return t("meta_chat.team_language_summary", {
           workspace,
@@ -1307,6 +1315,14 @@ export default function MetaActionCard({
       )) {
         const workspace = resolveWorkspaceRef(action.workspace);
         if (!workspace) throw new Error("Workspace not found");
+        if (action.op === "active") {
+          teamPlan.push({
+            action,
+            workspaceId: workspace.id,
+            previousEnabled: workspace.teamEnabled !== false,
+          });
+          continue;
+        }
         if (action.op === "language") {
           teamPlan.push({
             action,
@@ -1563,6 +1579,11 @@ export default function MetaActionCard({
 
       for (const entry of teamPlan) {
         const { action, workspaceId, previous } = entry;
+        if (action.op === "active") {
+          await updateWorkspace(workspaceId, { teamEnabled: action.enabled });
+          entry.expectedEnabled = action.enabled;
+          continue;
+        }
         if (action.op === "language") {
           await updateWorkspace(workspaceId, {
             teamLanguage: action.language,
@@ -1917,6 +1938,16 @@ export default function MetaActionCard({
 
       for (const entry of snapshot.team || []) {
         const { action, workspaceId, previous } = entry;
+        if (action.op === "active") {
+          const current = await getWorkspace(workspaceId);
+          if (
+            (current?.teamEnabled !== false) !==
+            (entry.expectedEnabled ?? action.enabled)
+          ) {
+            throw new Error("Team state changed");
+          }
+          continue;
+        }
         if (action.op === "language") {
           const current = await getWorkspace(workspaceId);
           if (
@@ -2074,6 +2105,12 @@ export default function MetaActionCard({
       // Undo the team in reverse, so an add followed by an update unwinds cleanly.
       for (const entry of [...(snapshot.team || [])].reverse()) {
         const { action, workspaceId, previous } = entry;
+        if (action.op === "active") {
+          await updateWorkspace(workspaceId, {
+            teamEnabled: entry.previousEnabled,
+          });
+          continue;
+        }
         if (action.op === "language") {
           await updateWorkspace(workspaceId, {
             teamLanguage: entry.previousLanguage,

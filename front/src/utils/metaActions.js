@@ -837,6 +837,16 @@ export function getMetaActionProposals(text, userSettings = null) {
         payload.workspace ?? payload.workspaceId ?? payload.workspace_id ?? "",
       ).trim();
       if (!workspace) continue;
+      if (op === "active") {
+        if (typeof payload.enabled !== "boolean") continue;
+        proposals.set(`team:active:${workspace}`, {
+          type: "team_member",
+          op,
+          workspace,
+          enabled: payload.enabled,
+        });
+        continue;
+      }
       if (op === "language") {
         const language = String(payload.language || "").trim().toLowerCase();
         if (!["auto", "en", "de"].includes(language)) continue;

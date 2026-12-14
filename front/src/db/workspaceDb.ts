@@ -440,7 +440,10 @@ export async function getWorkspace(id: string): Promise<WorkspaceRow | undefined
 export async function updateWorkspace(
   id: string,
   patch: Partial<
-    Pick<WorkspaceRow, "name" | "icon" | "color" | "pinned" | "teamLanguage">
+    Pick<
+      WorkspaceRow,
+      "name" | "icon" | "color" | "pinned" | "teamLanguage" | "teamEnabled"
+    >
   >,
 ): Promise<void> {
   const trimmed = patch.name?.trim();
@@ -468,6 +471,9 @@ export async function updateWorkspace(
     patch.teamLanguage === "en" ||
     patch.teamLanguage === "de"
       ? { teamLanguage: patch.teamLanguage }
+      : {}),
+    ...(typeof patch.teamEnabled === "boolean"
+      ? { teamEnabled: patch.teamEnabled }
       : {}),
     lastModified: now(),
   };
