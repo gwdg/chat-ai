@@ -569,23 +569,16 @@ export default React.memo(({ localState, setLocalState, message_index, modelsDat
                 {isAgentTurn ? (
                   <AgentSteps agentMessages={message.meta.agent} isLoading={loading} renderMode={renderMode} />
                 ) : teamParticipant ? (
-                  // "Timo: answer" — the speaker is part of the reply, so a copied
-                  // snippet or a screenshot still says who answered.
-                  <div className="flex items-start gap-1.5">
-                    <span
-                      className="shrink-0 text-sm font-semibold leading-6 text-accent"
-                      data-guide="team-message-name"
-                    >
-                      {teamParticipant.name}:
-                    </span>
-                    <div className="min-w-0 flex-1">
-                      <MarkdownRenderer isLoading={loading} renderMode={renderMode}>
-                        {stripSpeakerPrefix(
-                          message.content[0]?.text,
-                          teamParticipant.name,
-                        )}
-                      </MarkdownRenderer>
-                    </div>
+                  // "Timo: answer" as one reply: the bold lead-in is part of the
+                  // markdown, so the name and the first sentence share a paragraph
+                  // instead of reading as two messages.
+                  <div data-guide="team-message-name">
+                    <MarkdownRenderer isLoading={loading} renderMode={renderMode}>
+                      {`**${teamParticipant.name}:** ${stripSpeakerPrefix(
+                        message.content[0]?.text,
+                        teamParticipant.name,
+                      )}`}
+                    </MarkdownRenderer>
                   </div>
                 ) : (
                   <MarkdownRenderer isLoading={loading} renderMode={renderMode}>
