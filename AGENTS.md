@@ -1294,7 +1294,9 @@ The media and document tools (`explain_image`, `convert_document`, `transcribe_a
 `WorkspaceAgentVfs` as `read`/`write`, so by default they see the workspace root and its mounts
 only. Each also takes the same `source` id/label/mount-path argument, which
 `createWorkspaceTools(...).files` (`WorkspaceFileAccess`) resolves across the attached workspaces
-through `explicitTarget`/`readTarget`/`writeTarget`; that is how a file in an unmounted saia-fs,
+through `explicitTarget`/`readTarget`/`writeTarget`; a bare conversation id is accepted for the
+chat's own storage (`chat-storage:<conversationId>:<folder>`), because the prompt names its folder as
+`/chats/<conversationId>` and models passed that id as the source; that is how a file in an unmounted saia-fs,
 Arcana or agent source is still convertible or writable. A write into a source is not attached to
 the chat as a file item (`agent/writtenFiles.ts` only observes the VFS), so the tool result says
 where the file landed instead of promising it is shown.

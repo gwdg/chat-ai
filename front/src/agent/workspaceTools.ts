@@ -292,11 +292,20 @@ export async function createWorkspaceTools(
         };
       }
     }
-    const source =
+    let source =
       bundle.sources.find((item) => item.id === reference) ??
       bundle.sources.find(
         (item) => item.label.toLowerCase() === reference.toLowerCase(),
       );
+    if (!source) {
+      // The workspace prompt names the chat's folder as `/chats/<conversationId>`,
+      // so a model may pass the conversation id as the source. The derived chat
+      // source carries that id: `chat-storage:<conversationId>:<folder>`.
+      const prefix = `chat-storage:${reference.toLowerCase()}:`;
+      source = bundle.sources.find((item) =>
+        item.id.toLowerCase().startsWith(prefix),
+      );
+    }
     if (!source) return null;
     const normalizedPath = normalizePath(pathValue || "/");
     // A path expressed in workspace terms can still be read through its mount.

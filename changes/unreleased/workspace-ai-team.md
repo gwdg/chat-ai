@@ -63,15 +63,19 @@ user and answer one after another.
 - **A clearer close on phones.** In the compact right panel the close control moved to the left of the
   tab strip and uses the left sheet's blue arrow (`sidebar.close_sidebar`), so "What's new", Files and
   Team start right after it.
+- **A conversation id is a source.** `create_docx` (and the other media/document tools) failed when
+  the model passed the chat's conversation id as `source`, because the prompt names the chat folder
+  `/chats/<conversationId>`. The source resolver now maps that id onto the derived
+  `chat-storage:<conversationId>:<folder>` source.
 - **No identity drift.** The assistant's roster is explicitly third person ("other participants, not
   you … never adopt their name or voice"), and the entry quotes the role line rather than the
   prompt's "You are <name>, …" opening. Team answers are marked `meta.team` and left out of the chat
   model's payloads (both paths), so the model never sees or continues them; deleting one cannot break
   the history it receives. Members and the chair still see the transcript. Members see only the other
   members in their room rules.
-- **Undo understands team replies.** The chat's undo removes only a trailing team reply: after a
-  chat-model answer that answer stands, and after a direct @mention the user's message becomes the
-  draft again (like undoing a normal exchange). The panel's Undo last round does the same.
+- **Undo understands team replies.** The chat's undo removes **one** trailing team reply per click:
+  after a chat-model answer the answer stands, and after a direct @mention the last reply takes the
+  empty draft with it so the user's message becomes the draft again.
 - **Ask one member, and spot who spoke.** Every member row has a play button that makes just that
   character reply (one turn, no chair). A name has its own mild colour in the panel (a dot) and in the
   chat (the name and a left rule), so a transcript is easy to scan.

@@ -11,10 +11,11 @@ export const isEmptyUserDraft = (message) =>
 /**
  * Undo when the newest content is a team reply.
  *
- * - After the chat model's answer, only the team reply goes; the answer stays and
- *   an empty prompt remains.
- * - Directly after the user's message (a @mention round), the team reply and the
- *   empty prompt go, so the user's message becomes the last one again — the
+ * One click removes exactly one team reply, the newest one.
+ * - After the chat model's answer, only that reply goes; the answer stays and an
+ *   empty prompt remains.
+ * - When it was the last reply directly after the user's message (a @mention), the
+ *   empty prompt goes too, so the user's message becomes the last one again — the
  *   composer shows it, exactly like undoing a normal exchange.
  *
  * Returns null when the newest content is not a team reply, so the caller keeps
@@ -27,9 +28,8 @@ export function planTeamUndo(messages) {
   const end = hasDraft ? list.length - 2 : list.length - 1;
   if (end < 0 || !isTeamMessage(list[end])) return null;
 
-  let start = end;
-  while (start >= 0 && isTeamMessage(list[start])) start -= 1;
-  const kept = list.slice(0, start + 1);
+  // Exactly one reply per click, not the whole round.
+  const kept = list.slice(0, end);
   const before = kept[kept.length - 1];
   if (before?.role === "user" && extractMessageText(before).trim()) {
     return kept;

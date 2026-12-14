@@ -289,6 +289,31 @@ describe("createWorkspaceTools", () => {
     expect(output).toContain("file intro.txt (3 bytes)");
   });
 
+  it("accepts the chat's conversation id as its own storage source", async () => {
+    const chatSource = {
+      id: "chat-storage:chat-1:folder-1",
+      workspaceId: "ws-1",
+      kind: "chat",
+      label: "My chat",
+      config: {},
+      capabilities,
+      status: "connected",
+      createdAt: 1,
+      lastModified: 1,
+    };
+    mocks.sources.mockResolvedValue([browserSource, arcanaSource, chatSource]);
+    const provider = providerWith({
+      list: vi.fn(async () => ({ entries: [] })),
+    });
+    mocks.createProvider.mockReturnValue(provider);
+
+    const files = await tool("workspace_files");
+    await files.run({ source: "chat-1", path: "/" });
+
+    expect(mocks.createProvider).toHaveBeenCalledWith(chatSource);
+    expect(provider.list).toHaveBeenCalledWith("/");
+  });
+
   it("routes a path inside a mount to its source", async () => {
     const provider = providerWith({
       list: vi.fn(async () => ({ entries: [] })),
