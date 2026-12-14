@@ -53,6 +53,9 @@ user and answer one after another.
 - **No role files in the workspace.** A member's prompt lives in its row; the add dialog no longer
   offers workspace files, and Dexie v22 adopts the text of pre-v22 files, clears the path and removes
   the role file the app owned. Removing a member deletes only its row, and a member is unique by name.
+- **One answer per mention.** The direct-mention event and the turn-complete event arrive in the same
+  tick; the round now claims a synchronous start lock, so they cannot both start a round and produce
+  two answers.
 - **No doubled names, no stale round.** A member that mirrors the `[Name]` history label has it
   stripped before streaming and again when an older message is rendered, so a reply never reads
   "Ada Lovelace: [Ada Lovelace] …". Switching chats resets the shared round state instead of leaving
