@@ -31,10 +31,7 @@ import {
   selectUserSettings,
 } from "../Redux/reducers/userSettingsReducer";
 
-import AnnouncementBar from "../components/Header/AnnouncementBar";
-import CollapsibleFooter from "../components/Footer/CollapsibleFooter";
-import Header from "../components/Header/Header";
-import SidebarWrapper from "../components/Sidebar/SidebarWrapper";
+import AppFrame from "../components/Layout/AppFrame";
 import WorkspaceComposer from "../components/Workspace/WorkspaceComposer";
 import WorkspaceRightPanel from "../components/Workspace/WorkspaceRightPanel";
 import PageKindHeader from "../components/Others/PageKindHeader";
@@ -261,27 +258,23 @@ export default function WorkspacePage() {
   };
 
   return (
-    <div className="grid h-dvh grid-rows-[auto_1fr]">
-      <div className="min-w-0 overflow-x-clip">
-        <AnnouncementBar />
-        <Header
-          className="md:hidden"
-          localState={draftState}
-          setLocalState={setDraftState}
-          modelsData={modelsData}
-          userData={userData}
-        />
-      </div>
-
-      <div className="grid grid-cols-1 grid-rows-[1fr_auto] gap-y-1 overflow-hidden bg-base-200 md:grid-cols-[auto_1fr] md:grid-rows-[1fr_auto] md:gap-x-2 md:pt-1">
-        <SidebarWrapper
-          localState={draftState}
-          setLocalState={setDraftState}
-          userData={userData}
-          modelsData={modelsData}
-        />
-
-        <main className="relative flex min-h-0 min-w-0 flex-col overflow-hidden">
+    <AppFrame
+      localState={draftState}
+      setLocalState={setDraftState}
+      userData={userData}
+      modelsData={modelsData}
+      rightPanel={
+        workspace ? (
+          <WorkspaceRightPanel
+            workspaceIds={[workspaceId]}
+            userSettings={userSettings}
+            scope={whatsNewScope}
+            scopeKey={workspaceId}
+          />
+        ) : null
+      }
+    >
+        <main className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
           {workspaceMissing ? (
             <div className="flex flex-1 items-center justify-center p-6">
               <div className="w-full max-w-md rounded-2xl border border-base-300 bg-base-100 p-6 text-center shadow-sm">
@@ -298,8 +291,7 @@ export default function WorkspacePage() {
               </div>
             </div>
           ) : workspace ? (
-            <div className="flex min-h-0 min-w-0 flex-1 gap-2">
-              <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
+            <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
                 {/* Delete floats over the top-right corner, where a chat floats Close Chat. */}
                 <div className="absolute right-2 top-2 z-20">
                   <FloatingTrashButton
@@ -424,20 +416,9 @@ export default function WorkspacePage() {
                     />
                   </div>
                 </div>
-              </div>
-
-              <WorkspaceRightPanel
-                workspaceIds={[workspaceId]}
-                userSettings={userSettings}
-                scope={whatsNewScope}
-                scopeKey={workspaceId}
-              />
             </div>
           ) : null}
         </main>
-
-        <CollapsibleFooter className="row-start-3 col-span-full md:row-start-2 md:col-start-1 md:col-end-3" />
-      </div>
-    </div>
+    </AppFrame>
   );
 }

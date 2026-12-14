@@ -88,12 +88,15 @@ import { SECTION_BOTTOM, SECTION_TOP } from "./sectionSpacing";
 import PinnedSection from "./PinnedSection";
 import { showAdvancedSidebarSections } from "./sidebarVisibility";
 import SidebarUserCard from "./SidebarUserCard";
+import UserContainer from "../Header/UserContainer";
+import { usePanelLayout } from "../../hooks/usePanelLayout";
 import AiServicesMenu from "./AiServicesMenu";
 import { useToast } from "../../hooks/useToast";
 import SidebarUsageSummary from "../../modals/UserSettings/SidebarUsageSummary";
 import ShortcutTooltip from "./ShortcutTooltip";
 import Tooltip from "../Others/Tooltip";
 import ChattyLogo from "../Others/ChattyLogo";
+import BrandLogo from "../Others/BrandLogo";
 import ImportChatButton from "./Buttons/ImportChatButton";
 import ImportPersonaButton from "./Buttons/ImportPersonaButton";
 import NewChatButton from "./Buttons/NewChatButton";
@@ -158,6 +161,7 @@ export default function SidebarContent({
   const chatsCollapsed = collapsedTopicIds.includes("__chats__");
 
   const { isDesktop, windowWidth } = useWindowSize();
+  const { isCompact, isShort } = usePanelLayout();
   // Below this the sidebar is an overlay drawer (see Sidebar.jsx), which leaves
   // an anchored bubble nowhere to go — those widths keep the dialog.
   const sidebarIsDocked = windowWidth >= 1081;
@@ -978,6 +982,76 @@ export default function SidebarContent({
     grouping: conversationGrouping,
   };
 
+  // The landscape sheet keeps the brand, the user and Chatty on the left and
+  // centres the content actions (new chat and the two imports) in the rest of
+  // the bar.
+  const compactUserButton = (
+    <button
+      type="button"
+      onClick={() =>
+        openModal("userSettings", { localState, userData, modelsData })
+      }
+      aria-label={t("user_settings.title")}
+      title={t("user_settings.title")}
+      data-guide="user-settings"
+      className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg transition-colors hover:bg-base-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
+    >
+      <UserContainer
+        localState={localState}
+        userData={userData}
+        modelsData={modelsData}
+        interactive={false}
+      />
+    </button>
+  );
+
+  const compactLeftActions = (
+    <>
+      {compactUserButton}
+      {isFeatureEnabled("meta_chat") && (
+        <Tooltip text={t("meta_chat.help_tooltip")}>
+          <button
+            type="button"
+            onClick={() => navigate("/meta")}
+            data-guide="meta-chat"
+            aria-label={t("meta_chat.help_label")}
+            title={t("meta_chat.help_label")}
+            className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg transition ${
+              location.pathname === "/meta"
+                ? "bg-accent/10 text-accent"
+                : "text-base-content/80 hover:bg-base-200 hover:text-base-content"
+            }`}
+          >
+            <ChattyLogo className="h-5 w-5" />
+          </button>
+        </Tooltip>
+      )}
+    </>
+  );
+
+  const compactActions = (
+    <div
+      data-guide="sidebar-compact-actions"
+      className="flex min-w-0 flex-1 items-center justify-center gap-0.5"
+    >
+      <NewChatButton
+        topicId={localState?.folderId}
+        variant="icon"
+        onNewConversation={handleNewConversation}
+      />
+      <ImportPersonaButton
+        topicId={localState?.folderId}
+        workspaceId={activeWorkspaceId}
+        variant="icon"
+      />
+      <ImportChatButton
+        topicId={localState?.folderId}
+        workspaceId={activeWorkspaceId}
+        variant="icon"
+      />
+    </div>
+  );
+
   return (
     <div
       className="flex flex-col select-none h-full w-full transition-all duration-200 ease-in-out"
@@ -985,12 +1059,29 @@ export default function SidebarContent({
         WebkitTapHighlightColor: "transparent",
       }}
     >
-      {/* Header with close button */}
-      <div className="flex items-center justify-between px-3 pt-3 pb-2 gap-2">
-        {/* The mobile header already carries the brand mark, so the drawer does
-            not repeat it; the close control stays on the right either way. */}
-        <div className="min-w-0 flex-1">
-          {isDesktop && <AiServicesMenu />}
+      {/* Header with close button. A landscape short sheet puts the brand,
+          help, new chat, imports and the user in this same row; the list gets
+          the rest of the height. */}
+      <div
+        className={`flex items-center justify-between gap-1 ${
+          isShort ? "px-1.5 py-1" : "gap-2 px-3 pb-2 pt-3"
+        }`}
+      >
+        <div className="flex min-w-0 flex-1 items-center gap-0.5">
+          {/* The compact top bar no longer carries the brand mark, so the sheet
+              owns it. On desktop the Ai services menu takes the same slot. */}
+          {isDesktop && !isShort ? (
+            <AiServicesMenu />
+          ) : (
+            <BrandLogo
+              variant="mark"
+              className={`w-auto shrink-0 object-contain ${
+                isShort ? "h-6 max-w-[6rem]" : "h-8 max-w-[9rem]"
+              }`}
+            />
+          )}
+          {isCompact && (isShort ? compactLeftActions : compactUserButton)}
+          {isShort && compactActions}
         </div>
         <ShortcutTooltip
           label={t("sidebar.close_sidebar")}
@@ -1000,55 +1091,62 @@ export default function SidebarContent({
           <button
             type="button"
             onClick={onClose}
+            data-guide="close-sidebar"
             aria-label={t("sidebar.close_sidebar")}
-            className="cursor-pointer p-2.5 hover:bg-base-300 rounded-2xl transition-all duration-200 flex items-center justify-center text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
+            className={`cursor-pointer hover:bg-base-300 rounded-2xl transition-all duration-200 flex items-center justify-center text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 ${
+              isShort ? "p-1.5" : "p-2.5"
+            }`}
           >
             <ChevronLeft size={20} />
           </button>
         </ShortcutTooltip>
       </div>
 
-      {isFeatureEnabled("meta_chat") && (
-        <div className="px-1 pb-1">
-          <Tooltip text={t("meta_chat.help_tooltip")}>
-            <button
-              type="button"
-              onClick={() => navigate("/meta")}
-              data-guide="meta-chat"
-              className={`flex min-h-8 w-full items-center gap-1.5 rounded-lg py-1 pl-4 pr-1.5 text-left text-xs transition ${
-                location.pathname === "/meta"
-                  ? "bg-accent/10 text-accent"
-                  : "text-base-content/80 hover:bg-base-200 hover:text-base-content"
-              }`}
-            >
-              <ChattyLogo className="h-4 w-4 shrink-0" />
-              <span className="min-w-0 truncate font-medium">
-                {t("meta_chat.help_label")}
-              </span>
-            </button>
-          </Tooltip>
-        </div>
-      )}
+      {!isShort && (
+        <>
+          {isFeatureEnabled("meta_chat") && (
+            <div className="px-1 pb-1">
+              <Tooltip text={t("meta_chat.help_tooltip")}>
+                <button
+                  type="button"
+                  onClick={() => navigate("/meta")}
+                  data-guide="meta-chat"
+                  className={`flex min-h-8 w-full items-center gap-1.5 rounded-lg py-1 pl-4 pr-1.5 text-left text-xs transition ${
+                    location.pathname === "/meta"
+                      ? "bg-accent/10 text-accent"
+                      : "text-base-content/80 hover:bg-base-200 hover:text-base-content"
+                  }`}
+                >
+                  <ChattyLogo className="h-4 w-4 shrink-0" />
+                  <span className="min-w-0 truncate font-medium">
+                    {t("meta_chat.help_label")}
+                  </span>
+                </button>
+              </Tooltip>
+            </div>
+          )}
 
-      <div className="flex items-center justify-between gap-1 px-3 pb-0">
-        <NewChatButton
-          topicId={localState?.folderId}
-          variant={"sidebar"}
-          onNewConversation={handleNewConversation}
-        />
-        <div className="flex items-center justify-between gap-1">
-          <ImportPersonaButton
-            topicId={localState?.folderId}
-            workspaceId={activeWorkspaceId}
-            variant={"sidebar"}
-          />
-          <ImportChatButton
-            topicId={localState?.folderId}
-            workspaceId={activeWorkspaceId}
-            variant={"sidebar"}
-          />
-        </div>
-      </div>
+          <div className="flex items-center justify-between gap-1 px-3 pb-0">
+            <NewChatButton
+              topicId={localState?.folderId}
+              variant={"sidebar"}
+              onNewConversation={handleNewConversation}
+            />
+            <div className="flex items-center justify-between gap-1">
+              <ImportPersonaButton
+                topicId={localState?.folderId}
+                workspaceId={activeWorkspaceId}
+                variant={"sidebar"}
+              />
+              <ImportChatButton
+                topicId={localState?.folderId}
+                workspaceId={activeWorkspaceId}
+                variant={"sidebar"}
+              />
+            </div>
+          </div>
+        </>
+      )}
 
       <div className="flex-1 flex flex-col overflow-hidden">
         {isFeatureEnabled("tutorials") && (
@@ -1072,6 +1170,7 @@ export default function SidebarContent({
               {isFeatureEnabled("workspaces") && (
                 <WorkspaceList
                   variant="pinned"
+                  onNavigate={onClose}
                   draggingConversationId={draggingConversationId}
                   onChatDragStart={handleWorkspaceChatDragStart}
                   onChatDragEnd={handleConversationDragEnd}
@@ -1341,6 +1440,7 @@ export default function SidebarContent({
               {isFeatureEnabled("workspaces") && (
                 <>
                   <WorkspaceList
+                    onNavigate={onClose}
                     draggingConversationId={draggingConversationId}
                     onChatDragStart={handleWorkspaceChatDragStart}
                     onChatDragEnd={handleConversationDragEnd}
@@ -1361,30 +1461,35 @@ export default function SidebarContent({
           )}
         </div>
 
-        {/* Pinned footer: the user block */}
-        <div className="mx-2 my-1.5 border-t border-base-300" />
-        <div className="bg-base-100 pb-4">
-          <div className="flex flex-col gap-1.5 mx-1">
-            {showUsageInSidebar && userData && (
-              <SidebarUsageSummary
-                data={userData}
-                onOpenUsage={() =>
-                  openModal("userSettings", {
-                    localState,
-                    userData,
-                    modelsData,
-                    initialTab: "usage",
-                  })
-                }
-              />
-            )}
-            <SidebarUserCard
-              localState={localState}
-              userData={userData}
-              modelsData={modelsData}
-            />
-          </div>
-        </div>
+        {/* Pinned footer: the user block. The short layout already shows the
+            avatar in its compact action row, so it does not repeat it here. */}
+        {!isCompact && (
+          <>
+            <div className="mx-2 my-1.5 border-t border-base-300" />
+            <div className="bg-base-100 pb-4">
+              <div className="flex flex-col gap-1.5 mx-1">
+                {showUsageInSidebar && userData && (
+                  <SidebarUsageSummary
+                    data={userData}
+                    onOpenUsage={() =>
+                      openModal("userSettings", {
+                        localState,
+                        userData,
+                        modelsData,
+                        initialTab: "usage",
+                      })
+                    }
+                  />
+                )}
+                <SidebarUserCard
+                  localState={localState}
+                  userData={userData}
+                  modelsData={modelsData}
+                />
+              </div>
+            </div>
+          </>
+        )}
       </div>
 
       <TopicCreateBubble

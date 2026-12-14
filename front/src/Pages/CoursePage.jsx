@@ -4,10 +4,7 @@ import { useSelector } from "react-redux";
 import { useParams } from "react-router";
 import { Bot, GraduationCap, RotateCcw } from "lucide-react";
 
-import AnnouncementBar from "../components/Header/AnnouncementBar";
-import Header from "../components/Header/Header";
-import CollapsibleFooter from "../components/Footer/CollapsibleFooter";
-import SidebarWrapper from "../components/Sidebar/SidebarWrapper";
+import AppFrame from "../components/Layout/AppFrame";
 import InfoLayout from "../components/Others/InfoLayout";
 import ChatFilePreviewPanel from "../components/Conversation/ChatFilePreviewPanel";
 import CourseLernseiten from "../components/Course/CourseLernseiten";
@@ -166,33 +163,16 @@ export default function CoursePage() {
   // The course is a page of the app, not a standalone screen: it keeps the
   // sidebar/rail on the left while its content takes the centre column.
   const renderShell = (content) => (
-    <div className="grid h-dvh grid-rows-[auto_1fr]">
-      <div className="min-w-0 overflow-x-clip">
-        <AnnouncementBar />
-        <Header
-          className="md:hidden"
-          localState={draftState}
-          setLocalState={setDraftState}
-          modelsData={modelsData}
-          userData={userData}
-        />
-      </div>
-
-      <div className="grid grid-cols-1 grid-rows-[1fr_auto] gap-y-1 overflow-hidden bg-base-200 md:grid-cols-[auto_1fr] md:grid-rows-[1fr_auto] md:gap-x-2 md:pt-1">
-        <SidebarWrapper
-          localState={draftState}
-          setLocalState={setDraftState}
-          userData={userData}
-          modelsData={modelsData}
-        />
-
-        <main className="relative flex min-h-0 min-w-0 flex-col overflow-hidden">
-          {content}
-        </main>
-
-        <CollapsibleFooter className="row-start-3 col-span-full md:row-start-2 md:col-start-1 md:col-end-3" />
-      </div>
-    </div>
+    <AppFrame
+      localState={draftState}
+      setLocalState={setDraftState}
+      userData={userData}
+      modelsData={modelsData}
+    >
+      <main className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+        {content}
+      </main>
+    </AppFrame>
   );
 
   if (status === "loading") {

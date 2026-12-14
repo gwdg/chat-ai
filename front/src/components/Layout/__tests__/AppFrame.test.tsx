@@ -1,0 +1,67 @@
+import { render, screen } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+
+const mocks = vi.hoisted(() => ({
+  isCompact: false,
+  rightPanelOpen: false,
+}));
+
+vi.mock("../../../hooks/usePanelLayout", () => ({
+  usePanelLayout: () => ({
+    isCompact: mocks.isCompact,
+    sheetFullWidth: mocks.isCompact,
+  }),
+}));
+vi.mock("../../../hooks/useRightPanelOpen", () => ({
+  useRightPanelOpen: () => mocks.rightPanelOpen,
+}));
+vi.mock("../../Header/Header", () => ({ default: () => null }));
+vi.mock("../../Header/AnnouncementBar", () => ({ default: () => null }));
+vi.mock("../../Sidebar/SidebarWrapper", () => ({ default: () => null }));
+vi.mock("../../Footer/CollapsibleFooter", () => ({ default: () => null }));
+vi.mock("../../SettingsPanel/TourManager", () => ({ default: () => null }));
+vi.mock("../../../config/deployment", () => ({
+  isFeatureEnabled: () => false,
+}));
+
+import AppFrame from "../AppFrame";
+
+describe("AppFrame", () => {
+  it("keeps the content and the panel side by side when not compact", () => {
+    mocks.isCompact = false;
+    mocks.rightPanelOpen = true;
+    render(
+      <AppFrame localState={{}} setLocalState={() => {}} rightPanel={<div>files</div>}>
+        <div>chat</div>
+      </AppFrame>,
+    );
+
+    expect(screen.getByText("chat")).toBeInTheDocument();
+    expect(screen.getByText("files")).toBeInTheDocument();
+  });
+
+  it("gives a compact screen one panel at a time", () => {
+    mocks.isCompact = true;
+    mocks.rightPanelOpen = true;
+    render(
+      <AppFrame localState={{}} setLocalState={() => {}} rightPanel={<div>files</div>}>
+        <div>chat</div>
+      </AppFrame>,
+    );
+
+    expect(screen.queryByText("chat")).toBeNull();
+    expect(screen.getByText("files")).toBeInTheDocument();
+  });
+
+  it("does not hide the content for a stale open state without a panel", () => {
+    mocks.isCompact = true;
+    mocks.rightPanelOpen = true;
+    render(
+      <AppFrame localState={{}} setLocalState={() => {}} rightPanel={null}>
+        <div>chat</div>
+      </AppFrame>,
+    );
+
+    expect(screen.getByText("chat")).toBeInTheDocument();
+  });
+});

@@ -20,6 +20,8 @@ import {
 } from "@carbon/icons-react";
 import { useTranslation } from "react-i18next";
 
+import { usePanelLayout } from "../../hooks/usePanelLayout";
+
 import DescribeImageButton from "../DocumentPanel/DescribeImageButton";
 import FilePreviewContent from "../DocumentPanel/FilePreviewContent";
 import { fileTypeIcon } from "../DocumentPanel/fileTypeIcon";
@@ -55,6 +57,7 @@ export default function WorkspacePreviewTab({
   onBack,
 }) {
   const { t } = useTranslation();
+  const { isCompact } = usePanelLayout();
   const entry = preview.entry;
   // `key` is the request's identity and already drove this component's remount;
   // spreading the request into the preview body would hand React a second one.
@@ -267,7 +270,7 @@ export default function WorkspacePreviewTab({
               />
             )}
           </h2>
-          {subtitle && (
+          {subtitle && !isCompact && (
             <p className="truncate text-[11px] text-base-content/50">
               {subtitle}
             </p>
@@ -297,9 +300,10 @@ export default function WorkspacePreviewTab({
             onClick={() => setRenderTypst((prev) => !prev)}
           >
             {renderTypst ? <Code size={14} /> : <Document size={14} />}
-            {renderTypst
-              ? t("workspace.show_source")
-              : t("workspace.render_typst")}
+            {!isCompact &&
+              (renderTypst
+                ? t("workspace.show_source")
+                : t("workspace.render_typst"))}
           </button>
         )}
         {canEdit && (

@@ -286,10 +286,13 @@ const ReferencesSection = memo(function ReferencesSection({
               )}
             </div>
 
+            {/* Icon-only in every view: the label competed with the reference
+                count and wrapped the header on a phone. The tooltip and the
+                checkmark carry the state. */}
             <button
               onClick={copyAll}
               disabled={!isFullyLoaded || references.length === 0}
-              className={`flex items-center gap-2 px-4 py-2 text-sm font-medium rounded-lg transition-all duration-200 ${
+              className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg transition-all duration-200 ${
                 isFullyLoaded && references.length > 0
                   ? "bg-info hover:bg-info/90 text-info-content shadow-sm hover:shadow-md cursor-pointer"
                   : "bg-base-300 text-base-content/50 cursor-not-allowed"
@@ -297,12 +300,13 @@ const ReferencesSection = memo(function ReferencesSection({
               aria-label="Copy all references"
               title={
                 isFullyLoaded && references.length > 0
-                  ? "Copy all references to clipboard"
+                  ? copiedAll
+                    ? "Copied references"
+                    : "Copy all references to clipboard"
                   : "Wait for references to load"
               }
             >
               {copiedAll ? <Check size={16} /> : <Copy size={16} />}
-              {copiedAll ? "Copied!" : "Copy All"}
             </button>
           </div>
         </div>

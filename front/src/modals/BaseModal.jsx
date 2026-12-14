@@ -2,6 +2,7 @@ import { Fragment, useEffect, useRef } from "react";
 import { Dialog, Transition } from "@headlessui/react";
 import { Trans } from "react-i18next";
 import cross_sm from "../assets/icons/cross_sm.svg";
+import { usePanelLayout } from "../hooks/usePanelLayout";
 
 // The app's double-click window. A dialog opened by a click sees the second
 // click of that double click land on its own overlay, and Headless UI would
@@ -29,10 +30,15 @@ export default function BaseModal({
   maxWidth = "max-w-md",
   isForced = false,
   minimal = false,
+  // On a compact viewport the dialog takes the whole screen and returns to the
+  // page underneath when it closes. Only dialogs with a page-like body opt in.
+  fullScreenOnCompact = false,
   titleValues,
   contentClassName = "p-5 pt-0 flex flex-col gap-0",
 }) {
 
+  const { isCompact } = usePanelLayout();
+  const fullScreen = fullScreenOnCompact && isCompact;
   const openedAtRef = useRef(0);
   useEffect(() => {
     if (isOpen) openedAtRef.current = Date.now();
@@ -67,8 +73,8 @@ export default function BaseModal({
         </Transition.Child>
 
         {/* Centered Modal */}
-        <div className="fixed z-[999] inset-0 overflow-y-auto">
-          <div className="flex min-h-full items-center justify-center p-4">
+        <div className={`fixed z-[999] inset-0 ${fullScreen ? "" : "overflow-y-auto"}`}>
+          <div className={`flex min-h-full items-center justify-center ${fullScreen ? "p-0" : "p-4"}`}>
             <Transition.Child
               as={Fragment}
               enter="ease-out duration-200"
@@ -79,10 +85,19 @@ export default function BaseModal({
               leaveTo="opacity-0 scale-95"
             >
               <Dialog.Panel
-                className={`rounded-box bg-base-100 text-base-content w-full ${maxWidth} shadow-lg`}
+                data-guide="modal-panel"
+                className={
+                  fullScreen
+                    ? "flex h-dvh w-screen max-w-none flex-col overflow-hidden rounded-none bg-base-100 text-base-content shadow-lg"
+                    : `rounded-box bg-base-100 text-base-content w-full ${maxWidth} shadow-lg`
+                }
               >
                 {/* Header */}
-                <div className="flex justify-between items-center p-5 pb-3">
+                <div
+                  className={`flex justify-between items-center ${
+                    fullScreen ? "px-4 pb-2 pt-[max(0.75rem,env(safe-area-inset-top))]" : "p-5 pb-3"
+                  }`}
+                >
                   <Dialog.Title className="font-semibold text-sm text-accent">
                     {titleNode ?? (
                       <Trans i18nKey={titleKey} values={titleValues} />
@@ -106,7 +121,11 @@ export default function BaseModal({
                 </div>
 
                 {/* Content */}
-                <div className={contentClassName}>{children}</div>
+                <div
+                  className={`${contentClassName} ${fullScreen ? "min-h-0 flex-1" : ""}`}
+                >
+                  {children}
+                </div>
               </Dialog.Panel>
             </Transition.Child>
           </div>

@@ -97,6 +97,10 @@ vi.mock("../../components/Arcana/ArcanaEditorPanel", () => ({
   ),
 }));
 
+vi.mock("../../components/Layout/AppFrame", () => ({
+  default: ({ children }) => <div>{children}</div>,
+}));
+
 import ArcanaPage from "../ArcanaPage";
 
 const toggle = () => {

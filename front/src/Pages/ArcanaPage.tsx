@@ -4,10 +4,7 @@ import { useSelector } from "react-redux";
 import { useNavigate, useParams, useSearchParams, useLocation } from "react-router";
 import { Loader2, PanelRightClose, PanelRightOpen } from "lucide-react";
 
-import AnnouncementBar from "../components/Header/AnnouncementBar";
-import Header from "../components/Header/Header";
-import SidebarWrapper from "../components/Sidebar/SidebarWrapper";
-import CollapsibleFooter from "../components/Footer/CollapsibleFooter";
+import AppFrame from "../components/Layout/AppFrame";
 import ArcanaChatPanel from "../components/Arcana/ArcanaChatPanel";
 import ArcanaEditorPanel from "../components/Arcana/ArcanaEditorPanel";
 import ChatFilePreviewPanel from "../components/Conversation/ChatFilePreviewPanel";
@@ -156,37 +153,13 @@ export default function ArcanaPage() {
   );
 
   return (
-    <div className="grid h-dvh grid-rows-[auto_1fr]">
-      <div className="min-w-0 overflow-x-clip">
-        <AnnouncementBar />
-        <Header
-          className="md:hidden"
-          localState={draftState}
-          setLocalState={setDraftState}
-          modelsData={modelsData}
-          userData={userData}
-        />
-      </div>
-
-      <div
-        className="
-          flex-1 min-h-0
-          grid
-          grid-cols-1 grid-rows-[1fr_auto]
-          md:grid-cols-[auto_1fr] md:grid-rows-[1fr_auto]
-          md:gap-x-2 gap-y-1 md:pt-1
-          bg-base-200
-          overflow-hidden
-        "
-      >
-        <SidebarWrapper
-          localState={draftState}
-          setLocalState={setDraftState}
-          userData={userData}
-          modelsData={modelsData}
-        />
-
-        <main className="relative flex min-h-0 min-w-0 flex-col overflow-hidden">
+    <AppFrame
+      localState={draftState}
+      setLocalState={setDraftState}
+      userData={userData}
+      modelsData={modelsData}
+    >
+        <main className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
 
           {access === SAIA_RAG_CHECKING || notReady ? (
             <div className="flex flex-1 items-center justify-center gap-2 text-sm text-base-content/60">
@@ -268,9 +241,6 @@ export default function ArcanaPage() {
             </div>
           ) : null}
         </main>
-
-        <CollapsibleFooter className="row-start-3 col-span-full md:row-start-2 md:col-start-1 md:col-end-3" />
-      </div>
-    </div>
+    </AppFrame>
   );
 }

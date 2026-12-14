@@ -1,8 +1,9 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { MemoryRouter, useLocation } from "react-router";
 
 import { FilePreviewProvider, useFilePreview } from "../../../context/FilePreviewContext";
+import { RIGHT_PANEL_TOGGLE_EVENT } from "../../../utils/rightSidePanel";
 import WorkspaceRightPanel from "../WorkspaceRightPanel";
 
 vi.mock("react-redux", () => ({
@@ -330,5 +331,73 @@ describe("WorkspaceRightPanel opening tab", () => {
       expect(screen.getByTestId("router-state")).toHaveTextContent("false"),
     );
     expect(screen.getByRole("tablist")).toBeInTheDocument();
+  });
+});
+
+describe("WorkspaceRightPanel on a compact screen", () => {
+  const compact = () => {
+    Object.defineProperty(window, "innerWidth", {
+      configurable: true,
+      writable: true,
+      value: 390,
+    });
+    Object.defineProperty(window, "innerHeight", {
+      configurable: true,
+      writable: true,
+      value: 844,
+    });
+  };
+
+  beforeEach(() => {
+    compact();
+    localStorage.clear();
+    workspaceMocks.rows = [{ id: "ws-1", name: "One" }];
+  });
+
+  afterEach(() => {
+    Object.defineProperty(window, "innerWidth", {
+      configurable: true,
+      writable: true,
+      value: 1024,
+    });
+    Object.defineProperty(window, "innerHeight", {
+      configurable: true,
+      writable: true,
+      value: 768,
+    });
+  });
+
+  it("does not unfold on a sidebar arrival, so the chat comes first", () => {
+    renderPanel(
+      ["ws-1"],
+      [{ pathname: "/workspace/ws-1", state: { openWorkspacePanel: true } }],
+    );
+
+    expect(screen.queryByRole("tablist")).toBeNull();
+  });
+
+  it("ignores an expanded preference stored on another device class", () => {
+    localStorage.setItem("chatai.meta.changes-collapsed", "false");
+
+    renderPanel();
+
+    expect(screen.queryByRole("tablist")).toBeNull();
+  });
+
+  it("opens full width with a back control when the top bar asks for it", async () => {
+    renderPanel();
+
+    act(() => {
+      window.dispatchEvent(new CustomEvent(RIGHT_PANEL_TOGGLE_EVENT));
+    });
+
+    expect(await screen.findByRole("tablist")).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Back" }),
+    ).toBeInTheDocument();
+    // The full-width layer is not resizable.
+    expect(
+      screen.queryByRole("button", { name: "Resize right side panel" }),
+    ).toBeNull();
   });
 });

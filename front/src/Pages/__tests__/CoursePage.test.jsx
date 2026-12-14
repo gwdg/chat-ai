@@ -61,6 +61,15 @@ vi.mock("../../utils/courseCatalog", () => ({
   loadCourseDocument: mocks.loadCourseDocument,
 }));
 
+vi.mock("../../components/Layout/AppFrame", () => ({
+  default: ({ children }) => (
+    <div>
+      <div data-testid="app-sidebar" />
+      {children}
+    </div>
+  ),
+}));
+
 import CoursePage from "../CoursePage";
 
 const skillsDoc = parseSkillsDocument({
