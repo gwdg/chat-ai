@@ -1774,6 +1774,20 @@ Synthesizer. Team files travel with the workspace tree in the sync/backup record
 with the workspace bundle (`syncAdapters.WorkspaceBundleForSync.participants`), so a restored
 workspace keeps both.
 
+**Language.** A workspace stores `teamLanguage` (`"auto"` by default, or `"en"`/`"de"`; unindexed,
+carried in the workspace sync record). `"auto"` follows the interface language; the runtime injects
+the answer language into the room rules (`team/language.ts#teamLanguageInstruction`), so the AGENTS.md
+files may be written in either language without deciding what the user reads. The starter team is
+written in the interface language it is created in (`starterTeamFor(language)`), and the panel's
+per-workspace selector writes `teamLanguage` through `updateWorkspace`.
+
+**The Meta chat manages the team.** `list_team_members` (workspace id or name) lists members and the
+answer language; `TEAM_MEMBER` proposes `add` (name + a complete AGENTS.md, written to
+`agents/<slug>/AGENTS.md` and enabled), `update` (name/prompt/enabled, rewriting the file when the
+member has one), `remove` (row only; the file stays, like the panel) and `language`. The card applies
+and reverts each of them, refuses below Intermediate (the team is a workspace surface), and resolves
+the workspace by id or name against the live list.
+
 **Naming.** "Persona" already means the imported chat presets and "agent" means an OpenCode server.
 This feature is **AI team / KI-Team** in the UI; the code says participant.
 

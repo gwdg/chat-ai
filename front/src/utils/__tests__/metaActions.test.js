@@ -586,6 +586,46 @@ describe("Meta chat action markers", () => {
     ).toEqual([]);
   });
 
+  it("parses team member proposals for a workspace", () => {
+    const text = [
+      '[[TEAM_MEMBER:{"op":"add","workspace":"Research","name":"Reviewer","prompt":"# Reviewer\\n\\nChecks."}]]',
+      '[[TEAM_MEMBER:{"op":"update","workspace":"Research","member":"reviewer","enabled":false}]]',
+      '[[TEAM_MEMBER:{"op":"remove","workspace":"Research","member":"reviewer"}]]',
+      '[[TEAM_MEMBER:{"op":"language","workspace":"Research","language":"de"}]]',
+    ].join("\n");
+    const parsed = proposalsAt(text);
+    expect(parsed).toHaveLength(4);
+    expect(parsed[0]).toMatchObject({
+      type: "team_member",
+      op: "add",
+      workspace: "Research",
+      name: "Reviewer",
+    });
+    expect(parsed[1]).toMatchObject({
+      type: "team_member",
+      op: "update",
+      member: "reviewer",
+      enabled: false,
+    });
+    expect(parsed[2]).toMatchObject({ op: "remove", member: "reviewer" });
+    expect(parsed[3]).toMatchObject({ op: "language", language: "de" });
+
+    // An add needs a prompt, an update needs something to change, and the team
+    // is a workspace surface, so Beginner cannot reach it.
+    expect(
+      proposalsAt(
+        [
+          '[[TEAM_MEMBER:{"op":"add","workspace":"Research","name":"X"}]]',
+          '[[TEAM_MEMBER:{"op":"update","workspace":"Research","member":"x"}]]',
+          '[[TEAM_MEMBER:{"op":"language","workspace":"Research","language":"fr"}]]',
+        ].join("\n"),
+      ),
+    ).toEqual([]);
+    expect(
+      proposalsAt(text, { experience: { level: "beginner" } }),
+    ).toEqual([]);
+  });
+
   it("parses interface settings and drops values the interface cannot show", () => {
     const parsed = proposalsAt(
       [

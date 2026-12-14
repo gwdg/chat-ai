@@ -63,6 +63,8 @@ import { fetchAgentSessions } from "../agents/agentSessions";
 import { filterSessionTree } from "../agents/workspaceAgentSessions";
 import {
   getConversationWorkspaceIds,
+  getWorkspace,
+  listTeamParticipants,
   listWorkspaceMounts,
   listWorkspaceSources,
   listWorkspaceSummaries,
@@ -914,6 +916,17 @@ export const META_TOOL_DEFINITIONS = [
     ["server"],
   ),
   tool(
+    "list_team_members",
+    "List a workspace's AI team: each member's name, slug, enabled state, source file and answer language. Team members answer in the workspace's chats.",
+    {
+      workspace: {
+        type: "string",
+        description: "Workspace id or name",
+      },
+    },
+    ["workspace"],
+  ),
+  tool(
     "list_workspaces",
     "List the user's workspaces with ids, names, pinned state, creation and modification times, attached agent and chat ids, file sources (kind, label, status), and mounts. Workspace file contents are not readable with this tool.",
   ),
@@ -1660,6 +1673,32 @@ export function createMetaToolRunner({
             error instanceof Error ? error.message : String(error)
           }`;
         }
+      }
+
+      case "list_team_members": {
+        if (!isFeatureEnabled("workspaces")) {
+          return "Workspaces are not available.";
+        }
+        const summaries = await listWorkspaceSummaries();
+        const needle = String(args?.workspace || "").trim().toLowerCase();
+        const workspace =
+          summaries.find((entry) => entry.id === args?.workspace) ||
+          summaries.find((entry) => entry.name.toLowerCase() === needle);
+        if (!workspace) return "Workspace not found.";
+        const [members, row] = await Promise.all([
+          listTeamParticipants(workspace.id),
+          getWorkspace(workspace.id),
+        ]);
+        const language = row?.teamLanguage ?? "auto";
+        const head = `AI team of ${workspace.name} (id: ${workspace.id}); answer language: ${language}`;
+        if (!members.length) return `${head}\n(no members)`;
+        return [
+          head,
+          ...members.map(
+            (member) =>
+              `- ${member.name} (slug: ${member.slug}, ${member.enabled ? "enabled" : "disabled"})${member.sourcePath ? `, file: ${member.sourcePath}` : ", inline prompt"}`,
+          ),
+        ].join("\n");
       }
 
       case "list_workspaces": {

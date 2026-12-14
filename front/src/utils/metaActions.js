@@ -18,7 +18,7 @@ import {
 } from "../config/experience.js";
 
 const ACTION_TYPES =
-  "CREATE_CHAT|RENAME_CHAT|MOVE_CHAT|PIN_CHAT|PIN_TOPIC|PIN_WORKSPACE|PIN_AGENT|SET_SETTING|SET_CONVERSATION_SETTING|WORKSPACE_LINK|AGENT_ACTION|AGENT_SESSION|MCP_SERVER|MEMORY_GROUP|ADD_MEMORY|UPDATE_MEMORY|DELETE_MEMORY|CLEAR_MEMORIES|E2EE_ASSIGN";
+  "CREATE_CHAT|RENAME_CHAT|MOVE_CHAT|PIN_CHAT|PIN_TOPIC|PIN_WORKSPACE|PIN_AGENT|SET_SETTING|SET_CONVERSATION_SETTING|WORKSPACE_LINK|AGENT_ACTION|AGENT_SESSION|MCP_SERVER|TEAM_MEMBER|MEMORY_GROUP|ADD_MEMORY|UPDATE_MEMORY|DELETE_MEMORY|CLEAR_MEMORIES|E2EE_ASSIGN";
 const ACTION_SOURCE = `\\[\\[(${ACTION_TYPES}):\\s*(\\{[\\s\\S]*?\\})\\]\\]`;
 
 const BARE_CLEAR_SOURCE =
@@ -825,6 +825,56 @@ export function getMetaActionProposals(text, userSettings = null) {
           ...(authMode ? { authMode } : {}),
         },
       );
+      continue;
+    }
+
+    if (type === "TEAM_MEMBER") {
+      // The team belongs to a workspace, which is an Intermediate surface, so the
+      // Meta chat may not reach it below that level.
+      if (!isFeatureEnabled("workspaces") || !intermediateLevel) continue;
+      const op = String(payload.op || "").trim().toLowerCase();
+      const workspace = String(
+        payload.workspace ?? payload.workspaceId ?? payload.workspace_id ?? "",
+      ).trim();
+      if (!workspace) continue;
+      if (op === "language") {
+        const language = String(payload.language || "").trim().toLowerCase();
+        if (!["auto", "en", "de"].includes(language)) continue;
+        proposals.set(`team:language:${workspace}`, {
+          type: "team_member",
+          op,
+          workspace,
+          language,
+        });
+        continue;
+      }
+      if (!["add", "update", "remove"].includes(op)) continue;
+      const member = String(
+        payload.member ?? payload.id ?? payload.slug ?? payload.member_name ?? "",
+      ).trim();
+      const name = String(payload.name || "").trim();
+      const prompt = String(payload.prompt || "").trim();
+      if (op === "add" && (!name || !prompt)) continue;
+      if (op !== "add" && !member) continue;
+      if (
+        op === "update" &&
+        !name &&
+        !prompt &&
+        typeof payload.enabled !== "boolean"
+      ) {
+        continue;
+      }
+      proposals.set(`team:${op}:${workspace}:${member || name}`, {
+        type: "team_member",
+        op,
+        workspace,
+        ...(member ? { member } : {}),
+        ...(name ? { name } : {}),
+        ...(prompt ? { prompt } : {}),
+        ...(typeof payload.enabled === "boolean"
+          ? { enabled: payload.enabled }
+          : {}),
+      });
       continue;
     }
 

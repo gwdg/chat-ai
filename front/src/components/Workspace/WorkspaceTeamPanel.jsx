@@ -13,10 +13,13 @@ import {
 import {
   deleteTeamParticipant,
   setTeamParticipantEnabled,
+  updateWorkspace,
   useTeamParticipantsFor,
+  useWorkspaceList,
 } from "../../db/workspaceDb";
 import { useModal } from "../../modals/ModalContext";
 import { participantRole, STARTER_TEAM } from "../../team/starterTeam";
+import { normalizeTeamLanguage } from "../../team/language";
 import { addStarterTeam } from "../../team/actions";
 import {
   getTeamRound,
@@ -105,7 +108,7 @@ function MemberRow({ member, onEdit }) {
  * the place the workspace's files and agents already live.
  */
 export default function WorkspaceTeamPanel({ workspaceIds = [], conversationId, names }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { openModal } = useModal();
   const ids = useMemo(
     () => [...new Set(workspaceIds.filter(Boolean))],
@@ -113,6 +116,11 @@ export default function WorkspaceTeamPanel({ workspaceIds = [], conversationId, 
   );
   // One live query over every attached workspace; the rows are grouped below.
   const allMembers = useTeamParticipantsFor(ids);
+  const workspaces = useWorkspaceList() ?? [];
+  const workspaceById = new Map(workspaces.map((row) => [row.id, row]));
+  const interfaceLanguage = String(i18n.language ?? "").toLowerCase().startsWith("de")
+    ? "de"
+    : "en";
   const perWorkspace = ids.map((id) => ({
     id,
     members: allMembers.filter((member) => member.workspaceId === id),
@@ -220,27 +228,36 @@ export default function WorkspaceTeamPanel({ workspaceIds = [], conversationId, 
       )}
 
       <div className="min-h-0 flex-1 overflow-y-auto">
-        {total === 0 ? (
-          <div className="flex flex-col gap-2 px-1 py-2">
-            <p className="text-[11px] leading-relaxed text-base-content/60">
-              {t("team.empty")}
-            </p>
-            <button
-              type="button"
-              data-guide="team-starter"
-              onClick={() => void addStarterTeam(ids[0])}
-              className="flex items-center justify-center gap-1.5 rounded-md border border-dashed border-base-300 px-2 py-1.5 text-[11px] font-medium text-base-content/70 hover:border-accent hover:text-accent"
-            >
-              <Users className="h-3.5 w-3.5" aria-hidden="true" />
-              {t("team.add_starter", { count: STARTER_TEAM.length })}
-            </button>
-          </div>
-        ) : (
-          perWorkspace.map(({ id, members }) => (
-            <section key={id} className="mb-2 min-w-0">
-              {ids.length > 1 && (
-                <h3 className={heading}>{names?.get(id) ?? ""}</h3>
-              )}
+        {perWorkspace.map(({ id, members }) => (
+          <section key={id} className="mb-2 min-w-0">
+            {ids.length > 1 && (
+              <h3 className={heading}>{names?.get(id) ?? ""}</h3>
+            )}
+            <label className="mb-1 flex items-center justify-between gap-2 px-1 text-[10px] text-base-content/60">
+              <span className="min-w-0 truncate">{t("team.language_label")}</span>
+              <select
+                className="select select-xs"
+                value={normalizeTeamLanguage(workspaceById.get(id)?.teamLanguage)}
+                onChange={(event) =>
+                  void updateWorkspace(id, {
+                    teamLanguage: normalizeTeamLanguage(event.target.value),
+                  })
+                }
+                aria-label={t("team.language_label")}
+                data-guide={`team-language-${id}`}
+              >
+                <option value="auto">
+                  {t("team.language_auto", {
+                    language: t(
+                      `team.language_${interfaceLanguage}`,
+                    ),
+                  })}
+                </option>
+                <option value="de">{t("team.language_de")}</option>
+                <option value="en">{t("team.language_en")}</option>
+              </select>
+            </label>
+            {members.length > 0 ? (
               <ul className="flex flex-col">
                 {members.map((member) => (
                   <MemberRow
@@ -252,9 +269,24 @@ export default function WorkspaceTeamPanel({ workspaceIds = [], conversationId, 
                   />
                 ))}
               </ul>
-            </section>
-          ))
-        )}
+            ) : total === 0 && id === ids[0] ? (
+              <div className="flex flex-col gap-2 px-1 py-2">
+                <p className="text-[11px] leading-relaxed text-base-content/60">
+                  {t("team.empty")}
+                </p>
+                <button
+                  type="button"
+                  data-guide="team-starter"
+                  onClick={() => void addStarterTeam(ids[0], interfaceLanguage)}
+                  className="flex items-center justify-center gap-1.5 rounded-md border border-dashed border-base-300 px-2 py-1.5 text-[11px] font-medium text-base-content/70 hover:border-accent hover:text-accent"
+                >
+                  <Users className="h-3.5 w-3.5" aria-hidden="true" />
+                  {t("team.add_starter", { count: STARTER_TEAM.length })}
+                </button>
+              </div>
+            ) : null}
+          </section>
+        ))}
       </div>
 
       {total > 0 && (

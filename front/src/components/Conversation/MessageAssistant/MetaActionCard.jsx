@@ -46,14 +46,20 @@ import {
 import {
   attachWorkspaceAgent,
   attachWorkspaceChat,
+  deleteTeamParticipant,
   detachWorkspaceAgent,
   detachWorkspaceChat,
   getWorkspace,
   hasWorkspaceAgentLink,
   hasWorkspaceChatLink,
+  listTeamParticipants,
+  restoreTeamParticipant,
+  saveTeamParticipant,
   setWorkspacePinned,
+  updateWorkspace,
   useWorkspaceList,
 } from "../../../db/workspaceDb";
+import { addTeamMemberFromPrompt, writeTeamMemberFile } from "../../../team/actions";
 import { getDefaultSettings } from "../../../utils/conversationUtils";
 import { isConversationSettingLocked, isInterfaceSettingKey } from "../../../utils/metaActions";
 import { parseArcanaShareRef } from "../../../utils/arcanaShareLink";
@@ -331,6 +337,16 @@ export default function MetaActionCard({
   const conversations = useConversationList() || [];
   const folders = useFolderList() || [];
   const workspaces = useWorkspaceList() || [];
+  const resolveWorkspaceRef = (ref) => {
+    const value = String(ref || "").trim();
+    if (!value) return null;
+    const needle = value.toLowerCase();
+    return (
+      workspaces.find((workspace) => workspace.id === value) ||
+      workspaces.find((workspace) => workspace.name.toLowerCase() === needle) ||
+      null
+    );
+  };
   const agents = useAgents() || [];
   const userSettings = useSelector(selectUserSettings);
   const interfaceSettings = useSelector(
@@ -769,6 +785,20 @@ export default function MetaActionCard({
             : titleFor(action.conversationId);
       const name = action.name || action.url;
       return t(`meta_chat.mcp_${action.op}_summary`, { name, target });
+    }
+    if (action.type === "team_member") {
+      const workspace =
+        resolveWorkspaceRef(action.workspace)?.name ?? action.workspace;
+      if (action.op === "language") {
+        return t("meta_chat.team_language_summary", {
+          workspace,
+          language: t(`team.language_${action.language}`),
+        });
+      }
+      return t(`meta_chat.team_${action.op}_summary`, {
+        name: action.name || action.member || "",
+        workspace,
+      });
     }
     if (action.type === "memory_group") {
       const group = memoryGroups.find((item) => item.id === action.id);
@@ -1269,6 +1299,43 @@ export default function MetaActionCard({
         globalMcpSnapshot = { previous, expected };
       }
 
+      // The workspace's AI team: resolve every target before writing anything, so
+      // a stale member reference fails the card instead of half-applying it.
+      const teamPlan = [];
+      for (const action of actions.filter(
+        (item) => item.type === "team_member",
+      )) {
+        const workspace = resolveWorkspaceRef(action.workspace);
+        if (!workspace) throw new Error("Workspace not found");
+        if (action.op === "language") {
+          teamPlan.push({
+            action,
+            workspaceId: workspace.id,
+            previousLanguage: workspace.teamLanguage ?? "auto",
+          });
+          continue;
+        }
+        if (action.op === "add") {
+          if (!action.name || !action.prompt) {
+            throw new Error("A team member needs a name and a prompt");
+          }
+          teamPlan.push({ action, workspaceId: workspace.id, previous: null });
+          continue;
+        }
+        const members = await listTeamParticipants(workspace.id);
+        const needle = String(action.member || "").toLowerCase();
+        const member =
+          members.find((entry) => entry.id === action.member) ||
+          members.find((entry) => entry.slug === needle) ||
+          members.find((entry) => entry.name.toLowerCase() === needle);
+        if (!member) throw new Error("Team member not found");
+        teamPlan.push({
+          action,
+          workspaceId: workspace.id,
+          previous: { ...member },
+        });
+      }
+
       const workspaceLinks = [];
       for (const action of actions.filter(
         (item) => item.type === "workspace_link",
@@ -1417,6 +1484,9 @@ export default function MetaActionCard({
         workspaceLinks: workspaceLinks.map((link) => ({ ...link })),
         agentSessions: [],
         e2eeModels: e2eeModelsSnapshot,
+        // The plan objects are mutated below with the ids and values the apply
+        // produced, so the revert compares against what actually landed.
+        team: teamPlan,
       };
 
       for (const action of prepared) {
@@ -1489,6 +1559,47 @@ export default function MetaActionCard({
         setLocalState?.((previous) =>
           previous?.id === entry.id ? { ...previous, settings } : previous,
         );
+      }
+
+      for (const entry of teamPlan) {
+        const { action, workspaceId, previous } = entry;
+        if (action.op === "language") {
+          await updateWorkspace(workspaceId, {
+            teamLanguage: action.language,
+          });
+          entry.expectedLanguage = action.language;
+          continue;
+        }
+        if (action.op === "add") {
+          entry.createdId = await addTeamMemberFromPrompt(
+            workspaceId,
+            action.name,
+            action.prompt,
+          );
+          continue;
+        }
+        if (action.op === "remove") {
+          await deleteTeamParticipant(previous.id);
+          continue;
+        }
+        const prompt = action.prompt ?? previous.prompt;
+        const name = action.name ?? previous.name;
+        const enabled =
+          typeof action.enabled === "boolean"
+            ? action.enabled
+            : previous.enabled;
+        if (previous.sourcePath) {
+          await writeTeamMemberFile(workspaceId, previous.sourcePath, prompt);
+        }
+        await saveTeamParticipant({
+          id: previous.id,
+          workspaceId,
+          name,
+          prompt,
+          sourcePath: previous.sourcePath ?? null,
+          enabled,
+        });
+        entry.expected = { name, prompt, enabled };
       }
 
       const createChatActions = actions.filter(
@@ -1804,6 +1915,41 @@ export default function MetaActionCard({
         }
       }
 
+      for (const entry of snapshot.team || []) {
+        const { action, workspaceId, previous } = entry;
+        if (action.op === "language") {
+          const current = await getWorkspace(workspaceId);
+          if (
+            (current?.teamLanguage ?? "auto") !==
+            (entry.expectedLanguage ?? action.language)
+          ) {
+            throw new Error("Team language changed");
+          }
+          continue;
+        }
+        const members = await listTeamParticipants(workspaceId);
+        if (action.op === "add") {
+          if (!members.some((member) => member.id === entry.createdId)) {
+            throw new Error("Team member changed");
+          }
+          continue;
+        }
+        const current = members.find((member) => member.id === previous.id);
+        if (action.op === "remove") {
+          if (current) throw new Error("Team member changed");
+          continue;
+        }
+        const expected = entry.expected ?? {};
+        if (
+          !current ||
+          current.name !== expected.name ||
+          current.prompt !== expected.prompt ||
+          current.enabled !== expected.enabled
+        ) {
+          throw new Error("Team member changed");
+        }
+      }
+
       for (const chat of snapshot.createdChats || []) {
         const current = await getConversation(chat.id);
         if (!current) throw new Error("Created chat no longer exists");
@@ -1923,6 +2069,41 @@ export default function MetaActionCard({
         } else {
           await detachWorkspaceChat(link.workspaceId, link.targetId);
         }
+      }
+
+      // Undo the team in reverse, so an add followed by an update unwinds cleanly.
+      for (const entry of [...(snapshot.team || [])].reverse()) {
+        const { action, workspaceId, previous } = entry;
+        if (action.op === "language") {
+          await updateWorkspace(workspaceId, {
+            teamLanguage: entry.previousLanguage,
+          });
+          continue;
+        }
+        if (action.op === "add") {
+          if (entry.createdId) await deleteTeamParticipant(entry.createdId);
+          continue;
+        }
+        if (action.op === "remove") {
+          if (previous) await restoreTeamParticipant(previous);
+          continue;
+        }
+        if (!previous) continue;
+        if (previous.sourcePath) {
+          await writeTeamMemberFile(
+            workspaceId,
+            previous.sourcePath,
+            previous.prompt,
+          );
+        }
+        await saveTeamParticipant({
+          id: previous.id,
+          workspaceId,
+          name: previous.name,
+          prompt: previous.prompt,
+          sourcePath: previous.sourcePath ?? null,
+          enabled: previous.enabled,
+        });
       }
 
       for (const chat of snapshot.createdChats || []) {

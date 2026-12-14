@@ -353,6 +353,10 @@ export default {
     update_memory_group_summary: "Update memory “{{from}}” to “{{to}}” in group “{{group}}”",
     delete_memory_summary: "Delete memory “{{text}}”",
     clear_memories_summary: "Delete all saved memories",
+    team_add_summary: "Add {{name}} to the AI team of {{workspace}}",
+    team_update_summary: "Update team member “{{name}}” in {{workspace}}",
+    team_remove_summary: "Remove “{{name}}” from the AI team of {{workspace}}",
+    team_language_summary: "The AI team of {{workspace}} answers in {{language}}",
     memory_group_add_summary: "Create memory group “{{name}}”",
     memory_group_rename_summary: "Rename memory group “{{from}}” to “{{to}}”",
     memory_group_delete_summary:
@@ -3691,6 +3695,10 @@ export default {
     auto: "Answers after each message",
     empty:
       "No team yet. Members share this chat and the workspace, and answer one after another.",
+    language_label: "Answer language",
+    language_auto: "Automatic ({{language}})",
+    language_de: "German",
+    language_en: "English",
     add_starter: "Add the starter team ({{count}})",
     hint: "Members read the workspace; they never change it.",
     speaking: "{{name}} is answering ({{turn}})",

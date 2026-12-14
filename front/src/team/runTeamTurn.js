@@ -49,6 +49,7 @@ export async function runParticipantTurn({
   settings = {},
   timeout = 300_000,
   vfs,
+  language = "en",
   isCancelled = () => false,
   onText,
 }) {
@@ -60,6 +61,7 @@ export async function runParticipantTurn({
     fileIndex,
     model,
     settings,
+    language,
   });
 
   let accumulated = "";

@@ -84,6 +84,24 @@ describe("team prompts", () => {
     ]);
   });
 
+  it("tells the member which language to answer in", () => {
+    const english = buildParticipantPayload({
+      participant: team[0],
+      team,
+      messages,
+      language: "en",
+    });
+    expect(english.messages[0].content).toContain("Answer in English");
+
+    const german = buildParticipantPayload({
+      participant: team[0],
+      team,
+      messages,
+      language: "de",
+    });
+    expect(german.messages[0].content).toContain("Antworte auf Deutsch");
+  });
+
   it("gives the chair the members and the round so far", () => {
     const payload = buildChairPayload({
       team,

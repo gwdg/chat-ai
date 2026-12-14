@@ -360,6 +360,10 @@ export default {
     update_memory_group_summary: "Erinnerung „{{from}}“ in „{{to}}“ in Gruppe „{{group}}“ ändern",
     delete_memory_summary: "Erinnerung „{{text}}“ löschen",
     clear_memories_summary: "Alle gespeicherten Erinnerungen löschen",
+    team_add_summary: "„{{name}}“ zum KI-Team von {{workspace}} hinzufügen",
+    team_update_summary: "Teammitglied „{{name}}“ in {{workspace}} ändern",
+    team_remove_summary: "„{{name}}“ aus dem KI-Team von {{workspace}} entfernen",
+    team_language_summary: "Das KI-Team von {{workspace}} antwortet auf {{language}}",
     memory_group_add_summary: "Erinnerungsgruppe „{{name}}“ anlegen",
     memory_group_rename_summary:
       "Erinnerungsgruppe „{{from}}“ in „{{to}}“ umbenennen",
@@ -3722,6 +3726,10 @@ export default {
     auto: "Antwortet nach jeder Nachricht",
     empty:
       "Noch kein Team. Die Mitglieder teilen sich diesen Chat und den Arbeitsbereich und antworten nacheinander.",
+    language_label: "Antwortsprache",
+    language_auto: "Automatisch ({{language}})",
+    language_de: "Deutsch",
+    language_en: "Englisch",
     add_starter: "Startteam hinzufügen ({{count}})",
     hint: "Die Mitglieder lesen den Arbeitsbereich; sie ändern ihn nie.",
     speaking: "{{name}} antwortet ({{turn}})",

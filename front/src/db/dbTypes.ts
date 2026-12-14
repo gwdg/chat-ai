@@ -265,6 +265,9 @@ export type WorkspaceRow = {
   // pinned chats, topics and agents. Unset means "not pinned"; no backfill or
   // schema bump is needed because the field is never indexed.
   pinned?: boolean
+  // The language the workspace's AI team answers in: `"auto"` follows the
+  // interface language, `"en"`/`"de"` pin it. Unindexed, so no schema bump.
+  teamLanguage?: "auto" | "en" | "de"
   createdAt: number
   lastModified: number
 }

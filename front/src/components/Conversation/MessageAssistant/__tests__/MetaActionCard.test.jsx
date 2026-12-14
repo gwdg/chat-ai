@@ -33,13 +33,23 @@ vi.mock("react-redux", () => ({
 vi.mock("../../../../db/workspaceDb", () => ({
   attachWorkspaceAgent: vi.fn(async () => {}),
   attachWorkspaceChat: vi.fn(async () => {}),
+  deleteTeamParticipant: vi.fn(async () => {}),
   detachWorkspaceAgent: vi.fn(async () => {}),
   detachWorkspaceChat: vi.fn(async () => {}),
   getWorkspace: vi.fn(async () => null),
   hasWorkspaceAgentLink: vi.fn(async () => false),
   hasWorkspaceChatLink: vi.fn(async () => false),
+  listTeamParticipants: vi.fn(async () => []),
+  restoreTeamParticipant: vi.fn(async () => {}),
+  saveTeamParticipant: vi.fn(async () => "member-1"),
   setWorkspacePinned: vi.fn(async () => {}),
+  updateWorkspace: vi.fn(async () => {}),
   useWorkspaceList: () => workspaceState.rows,
+}));
+
+vi.mock("../../../../team/actions", () => ({
+  addTeamMemberFromPrompt: vi.fn(async () => "member-1"),
+  writeTeamMemberFile: vi.fn(async () => {}),
 }));
 
 vi.mock("../../../../agents/agentStore", () => ({
@@ -71,6 +81,12 @@ import {
   getConversationMeta,
   updateConversationMeta,
 } from "../../../../db";
+import {
+  deleteTeamParticipant,
+  listTeamParticipants,
+  restoreTeamParticipant,
+} from "../../../../db/workspaceDb";
+import { addTeamMemberFromPrompt } from "../../../../team/actions";
 import {
   getWorkspace,
   setWorkspacePinned,
@@ -514,6 +530,89 @@ describe("MetaActionCard", () => {
         expect.objectContaining({ id: "m1", groupId: "default" }),
       ]);
     });
+  });
+
+  it("adds a team member through the confirmed card", async () => {
+    workspaceState.rows = [{ id: "w1", name: "Research", teamLanguage: "auto" }];
+
+    render(
+      <MetaActionCard
+        actions={[
+          {
+            type: "team_member",
+            op: "add",
+            workspace: "Research",
+            name: "Reviewer",
+            prompt: "# Reviewer\n\nChecks.",
+          },
+        ]}
+        localState={localState}
+        setLocalState={vi.fn()}
+        message_index={0}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: /accept changes/i }));
+    await waitFor(() =>
+      expect(addTeamMemberFromPrompt).toHaveBeenCalledWith(
+        "w1",
+        "Reviewer",
+        "# Reviewer\n\nChecks.",
+      ),
+    );
+
+    // The revert removes the member it created.
+    vi.mocked(listTeamParticipants).mockResolvedValue([
+      { id: "member-1", slug: "reviewer", name: "Reviewer", enabled: true },
+    ]);
+    fireEvent.click(await screen.findByRole("button", { name: /revert changes/i }));
+    await waitFor(() =>
+      expect(deleteTeamParticipant).toHaveBeenCalledWith("member-1"),
+    );
+  });
+
+  it("removes a team member through the confirmed card and restores it on revert", async () => {
+    workspaceState.rows = [{ id: "w1", name: "Research" }];
+    const member = {
+      id: "member-1",
+      workspaceId: "w1",
+      slug: "reviewer",
+      name: "Reviewer",
+      prompt: "# Reviewer",
+      enabled: true,
+      createdAt: 1,
+      lastModified: 1,
+    };
+    vi.mocked(listTeamParticipants).mockResolvedValue([member]);
+
+    render(
+      <MetaActionCard
+        actions={[
+          {
+            type: "team_member",
+            op: "remove",
+            workspace: "Research",
+            member: "reviewer",
+          },
+        ]}
+        localState={localState}
+        setLocalState={vi.fn()}
+        message_index={0}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: /accept changes/i }));
+    await waitFor(() =>
+      expect(deleteTeamParticipant).toHaveBeenCalledWith("member-1"),
+    );
+
+    vi.mocked(listTeamParticipants).mockResolvedValue([]);
+    fireEvent.click(await screen.findByRole("button", { name: /revert changes/i }));
+    await waitFor(() =>
+      expect(restoreTeamParticipant).toHaveBeenCalledWith(
+        expect.objectContaining({ id: "member-1" }),
+      ),
+    );
   });
 
   it("adds a proposed memory to the named group", async () => {
