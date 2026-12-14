@@ -532,6 +532,15 @@ export default {
       start_chat:
         "Starten Sie in der Seitenleiste einen neuen Chat (oder öffnen Sie einen vorhandenen) und arbeiten Sie dort.",
     },
+    workspace_team: {
+      title: "Ein KI-Team in einem Arbeitsbereich",
+      step1:
+        "Öffnen Sie im rechten Bereich des Arbeitsbereichs den Tab Team. Der Bereich gehört zum Arbeitsbereich, daher sieht ihn jeder angehängte Chat.",
+      step2:
+        "Fügen Sie das Startteam hinzu (Note-taker, Analyst, Reviewer, Librarian, Synthesizer) oder ein eigenes Mitglied. Ein Mitglied ist eine AGENTS.md-Datei im Arbeitsbereich oder ein reiner Prompt.",
+      step3:
+        "Nach jeder Ihrer Nachrichten antwortet das Team der Reihe nach; „Vorschlagen“ schlägt Mitglieder aus diesem Chat und dem Dateibaum vor. „Stopp“ beendet eine Runde, bevor das nächste Mitglied spricht.",
+    },
     workspace_overview: {
       title: "Arbeitsbereiche",
       step1:
@@ -3702,6 +3711,54 @@ export default {
     permission_reject: "Ablehnen",
     commands: "Befehle",
     compact_command: "Unterhaltung komprimieren",
+  },
+  team: {
+    tab: "Team",
+    title: "KI-Team",
+    run: "Starten",
+    stop: "Stopp",
+    add: "Mitglied hinzufügen",
+    suggest: "Mitglieder vorschlagen",
+    auto: "Antwortet nach jeder Nachricht",
+    empty:
+      "Noch kein Team. Die Mitglieder teilen sich diesen Chat und den Arbeitsbereich und antworten nacheinander.",
+    add_starter: "Startteam hinzufügen ({{count}})",
+    hint: "Die Mitglieder lesen den Arbeitsbereich; sie ändern ihn nie.",
+    speaking: "{{name}} antwortet ({{turn}})",
+    choosing: "Nächste Sprecherin wird gewählt …",
+    toggle_member: "{{name}} aktivieren",
+    edit_member: "{{name}} bearbeiten",
+    remove_member: "{{name}} entfernen",
+    remove_confirm:
+      "{{name}} aus dem Team entfernen? Die AGENTS.md-Datei bleibt im Arbeitsbereich.",
+    add_title: "Mitglied hinzufügen",
+    edit_title: "Mitglied bearbeiten",
+    name_label: "Name",
+    name_placeholder: "z. B. Datenprüfung",
+    source_label: "Verhalten",
+    source_prompt: "Prompt",
+    source_or_file: "oder",
+    source_file_label: "AGENTS.md-Datei",
+    source_file_none: "Keine Datei gewählt",
+    source_no_files: "Noch keine Datei agents/*/AGENTS.md in diesem Arbeitsbereich.",
+    prompt_label: "AGENTS.md",
+    file_content_label: "Inhalt der AGENTS.md",
+    prompt_placeholder:
+      "# Name\n\nWas dieses Mitglied liefert …\n\n## Regeln\n- …",
+    prompt_hint: "Wird als agents/<Name>/AGENTS.md im Arbeitsbereich gespeichert.",
+    file_hint: "Wird nach {{path}} gespeichert.",
+    file_read_failed: "Die Datei konnte nicht gelesen werden.",
+    save_failed: "Das Mitglied konnte nicht gespeichert werden.",
+    save: "Speichern",
+    suggest_title: "Vorgeschlagenes Team",
+    suggest_intro:
+      "Liest diesen Chat und den Dateibaum des Arbeitsbereichs und schlägt Mitglieder mit einer vollständigen AGENTS.md vor.",
+    suggest_loading: "Chat und Arbeitsbereich werden gelesen …",
+    suggest_empty: "Noch kein passender Vorschlag für diesen Chat.",
+    suggest_failed: "Der Vorschlag konnte nicht erzeugt werden.",
+    suggest_preview: "AGENTS.md anzeigen",
+    suggest_accept: "Auswahl hinzufügen ({{count}})",
+    suggest_added: "{{count}} Mitglieder hinzugefügt.",
   },
   workspace: {
     new_folder: "Neuer Ordner",

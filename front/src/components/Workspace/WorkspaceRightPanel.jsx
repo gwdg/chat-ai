@@ -19,6 +19,7 @@ import { useWorkspaceList } from "../../db/workspaceDb";
 import { usePanelLayout } from "../../hooks/usePanelLayout";
 import WorkspacePreviewTab from "./WorkspacePreviewTab";
 import WorkspaceStorageTree from "./WorkspaceStorageTree";
+import WorkspaceTeamPanel from "./WorkspaceTeamPanel";
 
 const sectionHeading =
   "mb-1 truncate px-1 text-[10px] font-semibold uppercase tracking-wider text-base-content/45";
@@ -274,6 +275,22 @@ export default function WorkspaceRightPanel({
             : undefined,
       },
     ];
+    // The team belongs to the workspace, so it appears exactly where the
+    // workspace's files do — and not for a chat that owns only its own OPFS tree.
+    if (ids.length > 0) {
+      list.push({
+        id: "team",
+        label: t("team.tab"),
+        content: (
+          <WorkspaceTeamPanel
+            workspaceIds={ids}
+            names={names}
+            conversationId={conversationId}
+          />
+        ),
+        contentClassName: "flex flex-col",
+      });
+    }
     // The tab only exists while there is a file in it.
     if (filePreview) {
       list.push({

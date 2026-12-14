@@ -11,7 +11,7 @@ import Typing from "./Typing";
 import CopyButton from "./CopyButton";
 import Attachment from "../../Prompt/Attachment";
 import EditButton from "./EditButton";
-import { RotateCw } from "lucide-react";
+import { Bot, RotateCw } from "lucide-react";
 import { useSendMessage } from "../../../hooks/useSendMessage";
 import { useForkConversation } from "../../../hooks/useForkConversation";
 import { useModal } from "../../../modals/ModalContext";
@@ -68,6 +68,9 @@ export default React.memo(({ localState, setLocalState, message_index, modelsDat
   const feedbackBox = useRef(null);
   const textareaRefs = useRef([]);
   const message = localState.messages[message_index];
+  // An answer written by an AI-team member is a normal assistant message with its
+  // speaker attached, so the transcript shows who said what.
+  const teamParticipant = message?.meta?.teamParticipant;
   const loading = message?.loading || false;
   // The value a fence reads must stay stable while its own card updates the
   // message: a changing context value would re-render the whole message (and
@@ -437,6 +440,15 @@ export default React.memo(({ localState, setLocalState, message_index, modelsDat
       className={`text-base-content overflow-hidden
           ${editMode ? "px-1 pt-1" : "px-3 pt-3"}`}
     >
+      {teamParticipant && (
+        <div
+          className="mb-1 flex items-center gap-1.5 text-[11px] font-semibold text-accent"
+          data-guide="team-message-name"
+        >
+          <Bot className="h-3.5 w-3.5" aria-hidden="true" />
+          {teamParticipant.name}
+        </div>
+      )}
       {isContentEmpty ? (
         <div
           className={`flex flex-col

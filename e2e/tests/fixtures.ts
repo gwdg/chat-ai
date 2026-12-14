@@ -268,10 +268,30 @@ export async function dismissWelcome(page: Page): Promise<void> {
   }
 }
 
+/**
+ * The first-run experience chooser appears once per browser, after the welcome
+ * tour, for a profile still on Beginner. Staying at Beginner is what every
+ * scenario that does not set a level expects; a test that seeds a level never
+ * sees the dialog at all.
+ */
+export async function dismissExperienceChooser(page: Page): Promise<void> {
+  const stay = page.getByRole("button", {
+    name: /^(Stay at Beginner|Bei Einfach bleiben)$/,
+  });
+  try {
+    await stay.waitFor({ state: "visible", timeout: 5_000 });
+    await stay.click();
+    await expect(stay).toBeHidden();
+  } catch {
+    // No chooser on this profile.
+  }
+}
+
 /** Navigate to an app path and dismiss the welcome dialog if it appears. */
 export async function openApp(page: Page, path = "/"): Promise<void> {
   await page.goto(path);
   await dismissWelcome(page);
+  await dismissExperienceChooser(page);
 }
 
 /**

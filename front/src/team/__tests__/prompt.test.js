@@ -1,0 +1,141 @@
+import { describe, expect, it } from "vitest";
+
+import {
+  buildChairPayload,
+  buildParticipantPayload,
+  isPassAnswer,
+  parseChairDecision,
+  parseTeamSuggestions,
+  participantSummary,
+} from "../prompt";
+
+const member = (slug, name, prompt = `# ${name}\n\nDoes ${name} things.`) => ({
+  id: slug,
+  workspaceId: "w1",
+  slug,
+  name,
+  prompt,
+  enabled: true,
+  createdAt: 0,
+  lastModified: 0,
+});
+
+const team = [
+  member("note-taker", "Note-taker"),
+  member("analyst", "Analyst"),
+];
+
+const messages = [
+  { role: "user", content: [{ type: "text", text: "What does run 3 show?" }] },
+  {
+    role: "assistant",
+    content: [{ type: "text", text: "It shows an effect." }],
+    meta: { teamParticipant: { name: "Analyst", slug: "analyst" } },
+  },
+  { role: "assistant", content: [{ type: "text", text: "Protocol." }] },
+  { role: "user", content: [{ type: "text", text: "" }] },
+];
+
+describe("team prompts", () => {
+  it("treats an empty or PASS answer as silence", () => {
+    expect(isPassAnswer("PASS")).toBe(true);
+    expect(isPassAnswer("pass.")).toBe(true);
+    expect(isPassAnswer("  ")).toBe(true);
+    expect(isPassAnswer("Yes, but the control is missing.")).toBe(false);
+  });
+
+  it("summarises a member by its first prose line", () => {
+    expect(participantSummary(member("analyst", "Analyst"))).toBe(
+      "Analyst (Does Analyst things.)",
+    );
+  });
+
+  it("builds a participant request with the shared rules and speaker labels", () => {
+    const payload = buildParticipantPayload({
+      participant: team[0],
+      team,
+      messages,
+      answered: ["Analyst"],
+      fileIndex: ["/data/run3.csv"],
+      model: "m1",
+      settings: { temperature: 0.2 },
+    });
+
+    const system = payload.messages[0];
+    expect(system.role).toBe("system");
+    expect(system.content).toContain("# Note-taker");
+    expect(system.content).toContain("Analyst (Does Analyst things.)");
+    // A PASS is the explicit way to decline.
+    expect(system.content).toContain("answer exactly PASS");
+    expect(system.content).toContain("Analyst already answered in this round");
+    expect(system.content).toContain("/data/run3.csv");
+
+    // Teammates' answers carry their name, the empty user placeholder is dropped.
+    const history = payload.messages.slice(1);
+    expect(history).toHaveLength(3);
+    expect(history.map((message) => message.content)).toEqual([
+      "What does run 3 show?",
+      "[Analyst] It shows an effect.",
+      "Protocol.",
+    ]);
+    expect(payload.settings.function_tools.map((tool) => tool.function.name)).toEqual([
+      "list_files",
+      "read_file",
+    ]);
+  });
+
+  it("gives the chair the members and the round so far", () => {
+    const payload = buildChairPayload({
+      team,
+      messages,
+      answered: ["Note-taker"],
+      model: "m1",
+    });
+    const text = payload.messages.map((message) => message.content).join("\n");
+    expect(text).toContain("note-taker, analyst");
+    expect(text).toContain("Already answered in this round: Note-taker");
+    expect(text).toContain('"next":"<slug>"');
+  });
+
+  it("reads the chair's decision from plain, fenced or noisy JSON", () => {
+    expect(parseChairDecision('{"next":"analyst"}', ["note-taker", "analyst"]))
+      .toEqual({ next: "analyst", reason: undefined });
+    expect(
+      parseChairDecision(
+        'Sure.\n```json\n{"next":"note-taker","reason":"records"}\n```',
+        ["note-taker", "analyst"],
+      ),
+    ).toEqual({ next: "note-taker", reason: "records" });
+    expect(parseChairDecision("next: analyst", ["analyst"])).toEqual({
+      next: "stop",
+    });
+    expect(parseChairDecision('{"next":"user"}', ["analyst"])).toEqual({
+      next: "user",
+    });
+    expect(parseChairDecision('{"next":"ghost"}', ["analyst"])).toEqual({
+      next: "stop",
+    });
+  });
+
+  it("reads suggestions from an object, an array or a fence", () => {
+    const candidate = {
+      name: "Data reviewer",
+      why: "run3.csv is unreviewed",
+      prompt: "# Data reviewer\n\nChecks data.",
+    };
+    expect(
+      parseTeamSuggestions(JSON.stringify({ candidates: [candidate] })),
+    ).toEqual([candidate]);
+    expect(parseTeamSuggestions(JSON.stringify([candidate]))).toEqual([candidate]);
+    expect(
+      parseTeamSuggestions(`\`\`\`json\n{"candidates":[${JSON.stringify(candidate)}]}\n\`\`\``),
+    ).toEqual([candidate]);
+    // Incomplete candidates are dropped rather than written as empty files.
+    expect(
+      parseTeamSuggestions(
+        JSON.stringify({ candidates: [{ name: "No prompt" }, candidate] }),
+      ),
+    ).toEqual([candidate]);
+    expect(parseTeamSuggestions("not json")).toEqual([]);
+  });
+});

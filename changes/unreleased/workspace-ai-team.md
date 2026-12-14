@@ -1,0 +1,27 @@
+# AI team in a workspace
+
+A workspace's right panel has a new **Team** tab (`KI-Team`): AI members that share a chat with the
+user and answer one after another.
+
+- **A member is a file or a prompt.** Each member is an `agents/<slug>/AGENTS.md` in the workspace, or
+  a plain prompt. A file member is read on every round, so editing the markdown changes the behaviour,
+  and saving the editor writes it back. The rows are workspace-scoped: every chat attached to the
+  workspace sees the same team.
+- **An invisible chair runs the round.** After a finished user answer the chair sees the transcript and
+  picks the next speaker, or ends the round; at most six member answers follow one user turn. A member
+  may answer `PASS` to skip a round. The chat's Stop button and the panel's Stop both end the round,
+  and a new user message always pre-empts.
+- **Members read, never write.** Each turn gets two tools, `list_files` and `read_file`, resolved
+  against the workspace the browser agent uses. Paths cannot escape the workspace, reads stop at
+  60 KiB, and there is no write, shell or MCP.
+- **The starter team ships five scientific roles** — Note-taker (protocol with evidence and open
+  questions), Analyst (comparison, magnitude, uncertainty, counter-reading), Reviewer (method,
+  statistics, claim-versus-file consistency), Librarian (which file answers the question, and what is
+  stale) and Synthesizer (the one answer a round should end on). One click writes all five files.
+- **Suggest** reads the chat digest and a bounded file index — never file contents — and proposes up
+  to three members with complete AGENTS.md drafts; accepting writes the files.
+- **Team answers are normal assistant messages** with the member's name above them, so they persist,
+  export and sync like any other turn. The rows and the files travel with the workspace in the
+  encrypted sync and the backup.
+- The team is available from Intermediate with workspaces, and a `workspace_team` feature guide walks
+  the panel.

@@ -60,6 +60,7 @@ const reset = async () => {
   await db.workspace_nodes.clear();
   await db.workspace_blobs.clear();
   await db.workspace_file_references.clear();
+  await db.workspace_participants.clear();
 };
 
 describe("workspace database", () => {

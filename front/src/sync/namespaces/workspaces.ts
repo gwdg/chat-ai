@@ -103,6 +103,19 @@ const serialize = async (bundle: WorkspaceBundleForSync) => {
     chats: bundle.chats,
     agents: bundle.agents,
     sessions: bundle.sessions,
+    // The team rows carry their own `enabled` flag and the AGENTS.md path; the
+    // file itself travels in `tree`, so a restored workspace keeps both.
+    participants: bundle.participants.map((participant) => ({
+      id: participant.id,
+      workspaceId: participant.workspaceId,
+      slug: participant.slug,
+      name: participant.name,
+      prompt: participant.prompt,
+      sourcePath: participant.sourcePath ?? null,
+      enabled: participant.enabled,
+      createdAt: participant.createdAt,
+      lastModified: participant.lastModified,
+    })),
     tree,
   };
   return { payload, assets: collector.take(), skipped };
@@ -138,6 +151,7 @@ const bundleOf = async (
     chats: payload.chats ?? [],
     agents: payload.agents ?? [],
     sessions: payload.sessions ?? [],
+    participants: payload.participants ?? [],
     tree,
   };
 };

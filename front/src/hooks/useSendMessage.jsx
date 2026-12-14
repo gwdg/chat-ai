@@ -42,6 +42,9 @@ export function useSendMessage() {
 
   // Make this async
   return async ({localState, setLocalState, formSubmission, speechMode = false}) => {
+    // A user turn pre-empts a running AI-team round; the round belongs to the
+    // previous answer and must not talk over the new question.
+    window.dispatchEvent(new Event("chatai:message-sending"));
     const override = localState?.settings?.memory_mode_override;
     const effectiveMemoryMode =
       override === undefined || override === null || override === "default"

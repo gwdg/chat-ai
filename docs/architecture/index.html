@@ -5027,6 +5027,170 @@ saia-fs  ->  &lt;root&gt;/tester/notes/a.txt</pre>
         where a filesystem is exactly what it claims to be.
       </div>
     </section>
+    <section class="feature-page" id="workspace-ai-team"
+             data-title="AI team in a workspace"
+             data-category="Workspace"
+             data-summary="Chair-led AI members that read the chat and the workspace"
+             data-added="2026-12">
+      <div class="eyebrow">
+        <span>Workspace</span>
+        <span class="chip">team/ · hooks/useTeamRound.ts · workspace_participants</span>
+      </div>
+      <h1>AI team in a workspace</h1>
+      <p class="lead">
+        A workspace can carry a small team of AI members that answer in its chats. Each member is an
+        <code>agents/&lt;slug&gt;/AGENTS.md</code> file or a plain prompt, reads the shared transcript and
+        the workspace's files, and answers one after another. An invisible chair decides who speaks
+        next, and a Stop control ends the round. The team belongs to the workspace, not to one chat:
+        every chat attached to it sees the same members.
+      </p>
+
+      <h2>The 100-foot view</h2>
+      <div class="flow">
+        <div class="node kind-edge">
+          <span class="node-kicker">user turn</span>
+          <span class="node-title">Finished chat answer</span>
+          <span class="node-sub">chatai:message-complete</span>
+        </div>
+        <span class="flow-arrow">→</span>
+        <div class="node">
+          <span class="node-kicker">chair</span>
+          <span class="node-title">next speaker?</span>
+          <span class="node-sub">slug · user · stop</span>
+        </div>
+        <span class="flow-arrow">→</span>
+        <div class="node kind-secret">
+          <span class="node-kicker">member</span>
+          <span class="node-title">answer + read tools</span>
+          <span class="node-sub">list_files, read_file</span>
+        </div>
+        <span class="flow-arrow">→</span>
+        <div class="node kind-edge">
+          <span class="node-kicker">transcript</span>
+          <span class="node-title">named assistant message</span>
+          <span class="node-sub">meta.teamParticipant</span>
+        </div>
+        <div class="flow-legend">
+          <span class="swatch green"></span> reads the workspace
+          <span class="swatch grey"></span> never writes
+        </div>
+      </div>
+
+      <h2>How it works</h2>
+      <ol class="steps">
+        <li>
+          <b>Rows live with the workspace.</b> <code>workspace_participants</code> (Dexie v21) holds one
+          row per member: slug, name, prompt snapshot, an optional <code>sourcePath</code> and an
+          <code>enabled</code> flag. A file member is read from the workspace on every round, so editing
+          the markdown changes the behaviour without re-importing it; saving the editor writes the file
+          back.
+        </li>
+        <li>
+          <b>The round is owned by the chat page.</b> <code>hooks/useTeamRound.ts</code> is mounted by
+          <code>ChatPage</code>, so folding the right panel does not stop a round. It waits for the
+          user's answer to leave <code>loading</code>, refuses an aborted, failed or team-produced
+          answer, and starts only when the chat has an attached workspace with enabled members.
+        </li>
+        <li>
+          <b>The chair is a model call, not a rule.</b> <code>buildChairPayload</code> shows the chair
+          the transcript and who already answered; it returns a slug, <code>user</code> or
+          <code>stop</code>. Anything unreadable stops the round. A member that answers
+          <code>PASS</code> leaves no bubble and sits that round out, so the chair cannot pick it again.
+          At most six member answers follow one user turn.
+        </li>
+        <li>
+          <b>Members read, never write.</b> Each turn is a streaming <code>chatCompletions</code> call
+          with two function tools, <code>list_files</code> and <code>read_file</code>, resolved against
+          the same <code>WorkspaceAgentVfs</code> the browser agent uses. Paths may not escape the
+          workspace and reads stop at 60 KiB. There is no write tool, no shell and no MCP.
+        </li>
+        <li>
+          <b>Stop is two paths to one flag.</b> The panel's Stop dispatches
+          <code>chatai:team-stop</code>; the chat's own abort button reaches the hook through
+          <code>onAbortRequest</code>. Both set the round's cancelled flag and abort the stream, and
+          the hook commits the partial answer of the interrupted member rather than losing it.
+        </li>
+        <li>
+          <b>Suggestions and the starter team write files.</b> The suggestion call sees the chat digest
+          and a bounded path index — never file contents — and must return complete AGENTS.md drafts.
+          Accepting one writes <code>agents/&lt;slug&gt;/AGENTS.md</code> and records the row. The
+          starter team is the same mechanism with five fixed scientific roles.
+        </li>
+        <li>
+          <b>The team travels with the workspace.</b> The sync/backup record carries the member rows
+          and the workspace tree, so the AGENTS.md files and the rows arrive together on another
+          device. A conflict copy rewrites the row ids with the workspace id.
+        </li>
+      </ol>
+
+      <h2>Components</h2>
+      <table class="table">
+        <tr><th>Piece</th><th>What it holds</th></tr>
+        <tr><td><span class="mono">components/Workspace/WorkspaceTeamPanel.jsx</span></td>
+            <td>The Team tab: members, on/off, edit, remove, Run, Stop, the per-chat auto switch,
+                starter team and the suggestion entry point</td></tr>
+        <tr><td><span class="mono">hooks/useTeamRound.ts</span></td>
+            <td>The auto-start, the chair loop, the turn cap, the stop flag and the message insertion</td></tr>
+        <tr><td><span class="mono">team/prompt.ts</span></td>
+            <td>Room rules, the member payload, the chair payload and the two tolerant parsers</td></tr>
+        <tr><td><span class="mono">team/runTeamTurn.js</span></td>
+            <td>One member's streaming turn with the read-only tool loop</td></tr>
+        <tr><td><span class="mono">team/workspaceAccess.ts</span></td>
+            <td>The workspace VFS, the bounded path index and the text read</td></tr>
+        <tr><td><span class="mono">team/starterTeam.ts</span></td>
+            <td>The five starter AGENTS.md files and the path convention</td></tr>
+        <tr><td><span class="mono">team/suggestTeam.ts</span></td>
+            <td>The suggestion prompt and the candidate parser</td></tr>
+        <tr><td><span class="mono">modals/Workspace/TeamMemberModal.jsx</span>,
+                <span class="mono">TeamSuggestModal.jsx</span></td>
+            <td>Add/edit a member; review and accept suggestions</td></tr>
+        <tr><td><span class="mono">db/workspaceDb.ts</span></td>
+            <td>Participant CRUD, unique slugs per workspace, the live list</td></tr>
+        <tr><td><span class="mono">team/roundStore.ts</span></td>
+            <td>The round state the panel observes while the hook runs elsewhere</td></tr>
+      </table>
+
+      <h2>Invariants worth keeping</h2>
+      <ul class="checks">
+        <li>The member's system prompt starts with its AGENTS.md and appends the room rules; the file
+            owns the role, the runtime owns the protocol.</li>
+        <li>An answer is a normal assistant message with <code>meta.teamParticipant</code> and
+            <code>meta.teamTurnId</code>, and it is inserted before the trailing empty user
+            placeholder. Without that, a team answer appears after the slot the next prompt reuses.</li>
+        <li>A <code>PASS</code> answer is deleted from the transcript; an empty bubble would read as a
+            member that had nothing to say but spoke anyway.</li>
+        <li>The chair never sees file contents, and a member sees only the bounded index plus the files
+            it asks for.</li>
+        <li>Team rows are workspace-scoped. A chat with several workspaces lists each workspace's
+            members under its name, and a round opens one VFS per workspace.</li>
+        <li>The same model as the chat is used for both the chair and the members; the chair runs at
+            temperature 0.</li>
+      </ul>
+      <h3>Limits</h3>
+      <ul class="checks limits">
+        <li>No write tools, no shell, no MCP: a member that needs a change names the file to edit.</li>
+        <li>Six member answers per user turn, four tool rounds per member turn, 40 history messages and
+            48 000 characters per prompt.</li>
+        <li>The chair is a full model call per turn, so a five-member round costs six extra requests
+            beyond the user's own answer.</li>
+        <li>A chat attached to no workspace has no team, because the panel and the members belong to a
+            workspace.</li>
+        <li>Auto-answer is a per-chat device setting; the manual Run button ignores it.</li>
+      </ul>
+
+      <h2>Where to look</h2>
+      <ul class="paths">
+        <li><span class="mono">front/src/components/Workspace/WorkspaceRightPanel.jsx</span> - the Team
+            tab next to Files and Preview</li>
+        <li><span class="mono">front/src/hooks/useTeamRound.ts</span> - the loop and every guard</li>
+        <li><span class="mono">front/src/team/prompt.ts</span> - the text a member and the chair see</li>
+        <li><span class="mono">front/src/team/starterTeam.ts</span> - the five roles and their rules</li>
+        <li><span class="mono">front/src/db/workspaceDb.ts</span> - participant rows and slugs</li>
+        <li><span class="mono">front/src/db/syncAdapters.ts</span> - the bundle that carries the rows</li>
+        <li><span class="mono">front/src/config/featureGuides.js</span> - the
+            <code>workspace_team</code> tour</li>
+      </ul>
+    </section>
     <section class="feature-page" id="local-testing"
              data-title="Local SAIA stack"
              data-category="Platform"

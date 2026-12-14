@@ -13,6 +13,7 @@ import { useUpdateUserData } from "../hooks/useUpdateUserData";
 import { useExperience } from "../hooks/useExperience";
 import { useSettingsDeepLink } from "../hooks/useSettingsDeepLink";
 import { useSyncEngine } from "../hooks/useSyncEngine";
+import { useTeamRound } from "../hooks/useTeamRound";
 
 import AppFrame from "../components/Layout/AppFrame";
 import Conversation from "../components/Conversation/Conversation";
@@ -65,6 +66,10 @@ export default function ChatPage() {
     setLocalState,
     conversationId,
   });
+
+  // The workspace's AI team answers after a finished user turn. The round lives here,
+  // not in the right panel, so folding the panel does not stop it.
+  useTeamRound({ conversationId, localState, setLocalState });
 
   // Connect to the conversation's MCP servers before the first message, so a turn does not
   // wait for it. Debounced, as the list changes with every keystroke while a URL is typed.

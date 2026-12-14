@@ -21,6 +21,7 @@ import {
   openWorkspaceMenu,
   openWorkspaceAgents,
   openWorkspaceFiles,
+  openWorkspaceTeam,
   openUserSettings,
   searchHasQuery,
   selectDataSection,
@@ -69,6 +70,41 @@ export const featureGuides = {
         target: '[data-guide="workspace-files"]',
         textKey: "feature_guide.workspace_overview.step3",
         prepare: openWorkspaceFiles,
+      },
+    ],
+  },
+  workspace_team: {
+    titleKey: "feature_guide.workspace_team.title",
+    prompt:
+      "Open the Team tab of the workspace's right-hand panel to add AI team members. A member is an AGENTS.md file or a plain prompt; it reads this chat and the workspace, answers after your message, and an invisible chair decides who speaks next (at most six answers per message). Stop ends the round. Suggest proposes members from the chat and the file tree.",
+    keywords: [
+      "ai team",
+      "ki-team",
+      "team",
+      "team member",
+      "mitglieder",
+      "note taker",
+      "reviewer",
+      "analyst",
+      "chair",
+      "agents.md",
+    ],
+    steps: [
+      {
+        target: '[data-guide="meta-tab-team"]',
+        textKey: "feature_guide.workspace_team.step1",
+        completeOnTargetClick: true,
+        prepare: openWorkspaceTeam,
+      },
+      {
+        target: '[data-guide="team-starter"]',
+        textKey: "feature_guide.workspace_team.step2",
+        prepare: openWorkspaceTeam,
+      },
+      {
+        target: '[data-guide="team-suggest"]',
+        textKey: "feature_guide.workspace_team.step3",
+        prepare: openWorkspaceTeam,
       },
     ],
   },
@@ -2551,6 +2587,7 @@ const metaChatAvailable = () => isFeatureEnabled("meta_chat");
 // guide's first target lives behind a module or feature switch.
 export const FEATURE_GUIDE_AVAILABILITY = {
   workspace_overview: () => isFeatureEnabled("workspaces"),
+  workspace_team: () => isFeatureEnabled("workspaces"),
   manage_chat_data: () => isFeatureEnabled("workspaces"),
   workspace_edit_storage: () => isFeatureEnabled("workspaces"),
   workspace_clone: () => isFeatureEnabled("workspaces"),
@@ -2748,7 +2785,7 @@ export const FEATURE_CATEGORIES = {
     "summarize_conversation",
     "close_chat",
   ],
-  workspace: ["workspace_overview", "manage_chat_data", "pin_workspace", "pin_agent", "workspace_edit_storage", "workspace_clone", "workspace_git", "workspace_upload", "workspace_edit_file", "workspace_typst_preview", "workspace_multiselect", "arcana_filesystem", "workspace_saia_fs", "attach_from_workspace", "remote_agents", "agent_recovery", "close_group_sessions", "session_workspaces", "agent_workspace_access", "workspace_saia_rag"],
+  workspace: ["workspace_overview", "workspace_team", "manage_chat_data", "pin_workspace", "pin_agent", "workspace_edit_storage", "workspace_clone", "workspace_git", "workspace_upload", "workspace_edit_file", "workspace_typst_preview", "workspace_multiselect", "arcana_filesystem", "workspace_saia_fs", "attach_from_workspace", "remote_agents", "agent_recovery", "close_group_sessions", "session_workspaces", "agent_workspace_access", "workspace_saia_rag"],
   personas: [
     "chat_with_persona",
     "courses_sidebar",

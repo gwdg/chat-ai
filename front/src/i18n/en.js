@@ -520,6 +520,15 @@ export default {
       start_chat:
         "Start a new chat from the sidebar (or open a chat you already have), and work there.",
     },
+    workspace_team: {
+      title: "Run an AI team in a workspace",
+      step1:
+        "Open the Team tab of the workspace's right-hand panel. The panel belongs to the workspace, so every chat attached to it sees the same team.",
+      step2:
+        "Add the starter team (Note-taker, Analyst, Reviewer, Librarian, Synthesizer) or a member of your own. A member is an AGENTS.md file in the workspace or a plain prompt.",
+      step3:
+        "After each of your messages the team answers in turn; Suggest proposes members from this chat and the file tree. Stop ends a round before the next member speaks.",
+    },
     workspace_overview: {
       title: "Workspaces",
       step1:
@@ -3671,6 +3680,54 @@ export default {
     permission_reject: "Reject",
     commands: "Commands",
     compact_command: "Compact the conversation",
+  },
+  team: {
+    tab: "Team",
+    title: "AI team",
+    run: "Run",
+    stop: "Stop",
+    add: "Add a team member",
+    suggest: "Suggest team members",
+    auto: "Answers after each message",
+    empty:
+      "No team yet. Members share this chat and the workspace, and answer one after another.",
+    add_starter: "Add the starter team ({{count}})",
+    hint: "Members read the workspace; they never change it.",
+    speaking: "{{name}} is answering ({{turn}})",
+    choosing: "Choosing the next speaker…",
+    toggle_member: "Enable {{name}}",
+    edit_member: "Edit {{name}}",
+    remove_member: "Remove {{name}}",
+    remove_confirm:
+      "Remove {{name}} from the team? The AGENTS.md file stays in the workspace.",
+    add_title: "Add a team member",
+    edit_title: "Edit team member",
+    name_label: "Name",
+    name_placeholder: "e.g. Data reviewer",
+    source_label: "Behaviour",
+    source_prompt: "Prompt",
+    source_or_file: "or",
+    source_file_label: "AGENTS.md file",
+    source_file_none: "No file selected",
+    source_no_files: "No agents/*/AGENTS.md file in this workspace yet.",
+    prompt_label: "AGENTS.md",
+    file_content_label: "AGENTS.md content",
+    prompt_placeholder:
+      "# Name\n\nWhat this member produces ...\n\n## Rules\n- ...",
+    prompt_hint: "Stored in the workspace as agents/<name>/AGENTS.md.",
+    file_hint: "Saved to {{path}}.",
+    file_read_failed: "The file could not be read.",
+    save_failed: "The team member could not be saved.",
+    save: "Save",
+    suggest_title: "Suggested team",
+    suggest_intro:
+      "Reads this chat and the workspace's file tree, then proposes members with a complete AGENTS.md.",
+    suggest_loading: "Reading the chat and the workspace…",
+    suggest_empty: "No suggestion fits this chat yet.",
+    suggest_failed: "The suggestion could not be generated.",
+    suggest_preview: "Show AGENTS.md",
+    suggest_accept: "Add selected ({{count}})",
+    suggest_added: "{{count}} team members added.",
   },
   workspace: {
     new_folder: "New folder",

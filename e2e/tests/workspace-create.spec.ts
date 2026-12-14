@@ -1,4 +1,20 @@
-import { expect, openApp, openSidebar, test } from "./fixtures";
+import {
+  expect,
+  openApp,
+  openSidebar,
+  seedUserSettings,
+  test,
+} from "./fixtures";
+
+// Workspaces are hidden at Beginner (the simplest preset) and appear from
+// Intermediate, so the scenario seeds that level before the app boots.
+const intermediate = {
+  experience: {
+    level: "intermediate",
+    manage: { arcanas: false, mcp_servers: false, agents: false },
+    ui: {},
+  },
+};
 
 const WORKSPACE_NAME = "Deterministic workspace";
 
@@ -26,6 +42,14 @@ test.describe("workspace", () => {
           "the Chat AI page with the sidebar visible and a New workspace action",
       },
       async () => {
+        await seedUserSettings(page, intermediate, {
+          show_tour: false,
+          experience_onboarding_dismissed: true,
+          // A partial interface seed replaces the slice, so the docked sidebar
+          // has to be named as well or the rail renders instead.
+          show_sidebar: true,
+          show_settings: false,
+        });
         await openApp(page);
         await openSidebar(page);
       },

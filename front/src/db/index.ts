@@ -33,6 +33,7 @@ import type {
   WorkspaceChatRow,
   WorkspaceAgentRow,
   WorkspaceAgentSessionRow,
+  TeamParticipantRow,
   AgentSessionRow,
   AgentSessionMessageRow,
   WorkspaceNodeRow,
@@ -59,6 +60,7 @@ export class AppDB extends Dexie {
   workspace_chats!: Table<WorkspaceChatRow, string>
   workspace_agents!: Table<WorkspaceAgentRow, string>
   workspace_agent_sessions!: Table<WorkspaceAgentSessionRow, string>
+  workspace_participants!: Table<TeamParticipantRow, string>
   agent_sessions!: Table<AgentSessionRow, string>
   agent_session_messages!: Table<AgentSessionMessageRow, string>
   workspace_nodes!: Table<WorkspaceNodeRow, string>
@@ -390,6 +392,14 @@ export class AppDB extends Dexie {
     // service, never in this database; only the source rows and their mounts are
     // left over, and a source without a provider would break the workspace page.
     this.version(20).stores({}).upgrade(removeLegacyArcanaSourcesUpgrade);
+
+    // AI team members of a workspace (the right panel's "Team" tab). The rows are
+    // workspace-scoped, never indexed by conversation: a participant answers in
+    // every chat attached to its workspace.
+    this.version(21).stores({
+      workspace_participants:
+        'id, workspaceId, slug, [workspaceId+slug], [workspaceId+enabled]',
+    });
   }
 }
 

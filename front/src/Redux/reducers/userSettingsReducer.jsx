@@ -778,7 +778,12 @@ export const {
 } = userSettingsSlice.actions;
 
 // Selectors
-export const selectAllMemories = (state) => state.user_settings.memories;
+// A persisted slice replaces the reducer default wholesale (§4.1), so a profile
+// written by an older build can miss a key. The read selectors fall back instead
+// of handing `undefined` to the call sites that iterate.
+const NO_MEMORIES = [];
+export const selectAllMemories = (state) =>
+  state.user_settings.memories ?? NO_MEMORIES;
 // `.filter()` allocates, so memoize: react-redux compares the result by
 // reference and otherwise warns about a selector that "returned a different
 // result when called with the same parameters". The input is the stored array

@@ -1733,6 +1733,50 @@ it); credentials are refused through the public proxy (`PROXY_CREDENTIALS`) and 
 never in storage. The author identity is in `localStorage["chatai.git.identity"]`.
 
 
+### 4.24.1 The workspace can run an AI team
+
+A workspace's right panel has a **Team** tab (`Workspace/WorkspaceTeamPanel.jsx`). A team member is a
+workspace row in `workspace_participants` (Dexie v21) with a `slug`, a display `name`, an `enabled`
+flag, and either `sourcePath` — an `agents/<slug>/AGENTS.md` file the runner re-reads on every round,
+so editing the file changes the behaviour — or an inline `prompt`. Rows are workspace-scoped, never
+per chat: every chat attached to the workspace sees the same team, which is why the panel is rendered
+by `WorkspaceRightPanel` next to Files and not by the conversation.
+
+**The round.** `hooks/useTeamRound.ts` is mounted by `ChatPage`, not by the panel, so folding the
+panel does not stop a round. `useSendMessage` fires `chatai:message-complete` after a plain turn; the
+hook waits for the answer to leave `loading`, refuses anything but a finished non-team answer, and
+starts a round only when the chat has an attached workspace with enabled members. An invisible chair
+(`buildChairPayload`) sees the transcript and who already answered and returns `{next}` — a member
+slug, `user`, or `stop`; `parseChairDecision` tolerates fences and stray prose, and anything
+unreadable stops the round. Then the member answers through `runTeamTurn`, is streamed into its own
+assistant message, and the chair is asked again. At most `MAX_TEAM_TURNS` (6) member answers per user
+turn; a member that answers `PASS` leaves no bubble and sits the round out. The **Stop** control in the
+panel dispatches `chatai:team-stop`, the chat's own abort button ends the round through
+`onAbortRequest`, and a user message always pre-empts. A team answer is a normal assistant message with
+`meta.teamParticipant` (id, slug, name) and `meta.teamTurnId`; `MessageAssistant` renders the name
+above it. Insertion keeps the trailing empty user placeholder last, because that is where the next
+prompt lands.
+
+**Read-only by construction.** Both model calls go through `chatCompletions`, which uses the module
+abort controller. Members get two function tools, `list_files` and `read_file`, resolved against the
+same `WorkspaceAgentVfs` the browser agent uses (`team/workspaceAccess.ts`), with `..` refused and
+reads capped at 60 KiB. There is no write, no shell and no MCP: the panel says so, and a member that
+needs a change says which file to edit. A workspace that cannot be opened still lets its members answer
+from the transcript, without files.
+
+**Suggestions and the starter team.** `team/suggestTeam.ts` sends the chat digest (last 12 messages)
+and a bounded path index — never file contents — to the proposal model
+(`VITE_PROPOSAL_GENERATION_MODEL`, falling back to the chat's model) and expects complete AGENTS.md
+drafts; `parseTeamSuggestions` drops incomplete candidates. Accepting writes
+`agents/<slug>/AGENTS.md` and records the row. The one-click starter team (`team/starterTeam.ts`) is
+the same mechanism with five fixed scientific roles: Note-taker, Analyst, Reviewer, Librarian,
+Synthesizer. Team files travel with the workspace tree in the sync/backup record, and the rows travel
+with the workspace bundle (`syncAdapters.WorkspaceBundleForSync.participants`), so a restored
+workspace keeps both.
+
+**Naming.** "Persona" already means the imported chat presets and "agent" means an OpenCode server.
+This feature is **AI team / KI-Team** in the UI; the code says participant.
+
 ### 4.25 MCP servers are configured globally and selected per chat
 
 `user_settings.mcp_servers` holds the global definitions (`{id, name?, url, headers?}`), managed by

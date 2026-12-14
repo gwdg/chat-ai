@@ -1,0 +1,34 @@
+/**
+ * The live state of a team round, shared between the hook that runs it (mounted by
+ * `ChatPage`) and the right panel's Team tab, which may be folded away and
+ * remounted while the round continues.
+ */
+export type TeamRoundSnapshot = {
+  running: boolean;
+  turn: number;
+  speaker: string | null;
+  round: number;
+};
+
+let snapshot: TeamRoundSnapshot = {
+  running: false,
+  turn: 0,
+  speaker: null,
+  round: 0,
+};
+
+const listeners = new Set<() => void>();
+
+export const getTeamRound = () => snapshot;
+
+export function updateTeamRound(patch: Partial<TeamRoundSnapshot>) {
+  snapshot = { ...snapshot, ...patch };
+  for (const listener of listeners) listener();
+}
+
+export function subscribeTeamRound(listener: () => void) {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+}

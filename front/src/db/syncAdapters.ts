@@ -3,6 +3,7 @@ import type {
   FolderRow,
   WorkspaceAgentRow,
   WorkspaceAgentSessionRow,
+  TeamParticipantRow,
   WorkspaceChatRow,
   WorkspaceMountRow,
   WorkspaceNodeRow,
@@ -76,6 +77,8 @@ export type WorkspaceBundleForSync = {
   chats: WorkspaceChatRow[];
   agents: WorkspaceAgentRow[];
   sessions: WorkspaceAgentSessionRow[];
+  /** The workspace's AI team; its AGENTS.md files travel with the tree. */
+  participants: TeamParticipantRow[];
   tree: WorkspaceTreeEntryForSync[];
 };
 
@@ -86,12 +89,16 @@ export async function listWorkspaceBundlesForSync(): Promise<
   const workspaces = await db.workspaces.toArray();
   const bundles: WorkspaceBundleForSync[] = [];
   for (const workspace of workspaces) {
-    const [sources, mounts, chats, agents, sessions] = await Promise.all([
+    const [sources, mounts, chats, agents, sessions, participants] = await Promise.all([
       db.workspace_sources.where("workspaceId").equals(workspace.id).toArray(),
       db.workspace_mounts.where("workspaceId").equals(workspace.id).toArray(),
       db.workspace_chats.where("workspaceId").equals(workspace.id).toArray(),
       db.workspace_agents.where("workspaceId").equals(workspace.id).toArray(),
       db.workspace_agent_sessions
+        .where("workspaceId")
+        .equals(workspace.id)
+        .toArray(),
+      db.workspace_participants
         .where("workspaceId")
         .equals(workspace.id)
         .toArray(),
@@ -108,6 +115,7 @@ export async function listWorkspaceBundlesForSync(): Promise<
       chats: chats.map((row) => ({ ...row })),
       agents: agents.map((row) => ({ ...row })),
       sessions: sessions.map((row) => ({ ...row })),
+      participants: participants.map((row) => ({ ...row })),
       tree: nodes.map((node) => ({
         path: node.path,
         kind: node.kind,
@@ -195,6 +203,13 @@ export async function applyWorkspaceBundle(
     await db.workspace_agent_sessions.put({
       ...session,
       id: idOf(session.id),
+      workspaceId,
+    });
+  }
+  for (const participant of bundle.participants ?? []) {
+    await db.workspace_participants.put({
+      ...participant,
+      id: idOf(participant.id),
       workspaceId,
     });
   }
