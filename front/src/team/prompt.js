@@ -1,5 +1,6 @@
 import { extractMessageText } from "../utils/conversationSummary";
 import { participantRole } from "./starterTeam";
+import { teamLanguageInstruction } from "./language";
 
 /** How many turns of the chat a member reads, and how much text in total. */
 const MAX_HISTORY_MESSAGES = 40;
@@ -73,7 +74,13 @@ function teamLine(team) {
  * The instructions shared by every member. They carry the room protocol, so a
  * member's AGENTS.md only states its role.
  */
-export function buildRoomRules({ participant, team, fileIndex, answered }) {
+export function buildRoomRules({
+  participant,
+  team,
+  fileIndex,
+  answered,
+  language = "en",
+}) {
   const others = team.filter((member) => member.slug !== participant.slug);
   const answeredNames = answered
     .map((name) => `- ${name} already answered in this round; do not repeat it.`)
@@ -90,7 +97,7 @@ How this room works:
 - Every member sees the same chat. Prefix nothing; the interface shows your name.
 - The user owns this workspace. You may read it with list_files and read_file. You cannot write, run commands or change anything.
 - Cite a file as \`path\` when it carries the evidence. Never invent a path, a number or a source.
-- Answer in the user's language. Be concrete and short: at most 180 words unless the user asks for more.
+- ${teamLanguageInstruction(language)} Be concrete and short: at most 180 words unless the user asks for more.
 ${answeredNames ? `\nThis round so far:\n${answeredNames}\n` : ""}
 ${fileIndex?.length ? `Workspace index (paths only, bounded):\n${fileIndex.join("\n")}\n` : "The workspace is empty or could not be listed.\n"}`;
 }
@@ -128,6 +135,7 @@ export function buildParticipantPayload({
   fileIndex = [],
   model,
   settings = {},
+  language = "en",
 }) {
   const history = historyFor(messages, {
     maxMessages: MAX_HISTORY_MESSAGES,
@@ -150,7 +158,7 @@ export function buildParticipantPayload({
           "",
           "---",
           "",
-          buildRoomRules({ participant, team, fileIndex, answered }),
+          buildRoomRules({ participant, team, fileIndex, answered, language }),
         ].join("\n"),
       },
       ...history,

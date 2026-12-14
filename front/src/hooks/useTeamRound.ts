@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef } from "react";
 import { useSelector } from "react-redux";
+import { useTranslation } from "react-i18next";
 
 import {
   abortRequest,
@@ -7,6 +8,7 @@ import {
   onAbortRequest,
 } from "../apis/chatCompletions";
 import {
+  getWorkspace,
   listEnabledTeamParticipants,
   useChatWorkspaces,
 } from "../db/workspaceDb";
@@ -24,6 +26,7 @@ import {
   openTeamWorkspace,
 } from "../team/workspaceAccess";
 import { updateTeamRound } from "../team/roundStore";
+import { resolveTeamLanguage } from "../team/language";
 
 export const TEAM_RUN_EVENT = "chatai:team-run";
 export const TEAM_STOP_EVENT = "chatai:team-stop";
@@ -58,6 +61,7 @@ export function useTeamRound({
   setLocalState: (updater: any) => void;
 }) {
   const timeout = useSelector(selectTimeout);
+  const { i18n } = useTranslation();
   const chatLinks = useChatWorkspaces(conversationId);
   const workspaceIds = [
     ...new Set((chatLinks || []).map((link: any) => link.workspaceId)),
@@ -179,6 +183,16 @@ export function useTeamRound({
 
     const open = new Map<string, Awaited<ReturnType<typeof openTeamWorkspace>>>();
     const indexes = new Map<string, string[]>();
+    // Each workspace pins its own answer language; `"auto"` follows the interface
+    // language as it was when the round started.
+    const languages = new Map<string, "en" | "de">();
+    for (const workspaceId of ids) {
+      const row = await getWorkspace(workspaceId).catch(() => undefined);
+      languages.set(
+        workspaceId,
+        resolveTeamLanguage(row?.teamLanguage, i18n.language),
+      );
+    }
 
     try {
       for (const workspaceId of ids) {
@@ -245,6 +259,7 @@ export function useTeamRound({
           model,
           settings,
           timeout,
+          language: languages.get(member.workspaceId) ?? "en",
           vfs: workspace?.vfs,
           isCancelled: () => cancelledRef.current,
           onText: (text) => patchTurn(turnId, text),
@@ -283,6 +298,7 @@ export function useTeamRound({
     }
   }, [
     addTurnMessage,
+    i18n.language,
     patchTurn,
     setLocalState,
     timeout,

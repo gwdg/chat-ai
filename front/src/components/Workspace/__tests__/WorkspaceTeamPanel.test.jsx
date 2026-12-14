@@ -15,6 +15,10 @@ vi.mock("../../../db/workspaceDb", () => ({
   useTeamParticipantsFor: () => rows,
   setTeamParticipantEnabled: enable,
   deleteTeamParticipant: remove,
+  updateWorkspace: vi.fn(),
+  useWorkspaceList: () => [
+    { id: "w1", name: "Workspace", teamLanguage: "auto" },
+  ],
 }));
 
 vi.mock("../../../hooks/useTeamRound", () => ({
@@ -59,7 +63,7 @@ describe("WorkspaceTeamPanel", () => {
 
     expect(screen.getByText(/No team yet/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /starter team/i }));
-    expect(addStarterTeam).toHaveBeenCalledWith("w1");
+    expect(addStarterTeam).toHaveBeenCalledWith("w1", "en");
     expect(screen.getByRole("button", { name: /^Run$/ })).toBeDisabled();
   });
 

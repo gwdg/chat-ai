@@ -180,6 +180,7 @@ describe("Meta chat local tools", () => {
       "test_mcp_server",
       "agent_health",
       "list_mcp_tools",
+      "list_team_members",
       "list_workspaces",
       "list_agents",
       "check_agents",

@@ -5121,6 +5121,18 @@ saia-fs  ->  &lt;root&gt;/tester/notes/a.txt</pre>
           and the workspace tree, so the AGENTS.md files and the rows arrive together on another
           device. A conflict copy rewrites the row ids with the workspace id.
         </li>
+        <li>
+          <b>The answer language is a workspace setting.</b> <code>teamLanguage</code> is
+          <code>"auto"</code> (the interface language) or pinned to <code>"en"</code>/<code>"de"</code>.
+          The runtime puts the instruction into the room rules, so a file may be written in either
+          language; the starter team is written in the interface language it was created in.
+        </li>
+        <li>
+          <b>Chatty can manage the team.</b> The Meta chat lists members with
+          <code>list_team_members</code> and proposes <code>TEAM_MEMBER</code> add/update/remove/language
+          changes through the same confirmable card, so the team is reachable from the assistant that
+          manages workspaces as well as from the panel.
+        </li>
       </ol>
 
       <h2>Components</h2>

@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import { STARTER_TEAM, participantRole, starterPromptPath } from "../starterTeam";
+import {
+  STARTER_TEAM,
+  participantRole,
+  starterPromptPath,
+  starterTeamFor,
+} from "../starterTeam";
 import { TEAM_TOOLS } from "../prompt";
 
 describe("starter team", () => {
@@ -26,6 +31,24 @@ describe("starter team", () => {
     );
     expect(role).toBe("You keep the protocol.");
     expect(participantRole("")).toBe("");
+  });
+
+  it("writes the starter files in the interface language", () => {
+    const german = starterTeamFor("de");
+    expect(german).toHaveLength(5);
+    expect(german.map((member) => member.name)).toEqual([
+      "Protokoll",
+      "Analyse",
+      "Review",
+      "Bibliothek",
+      "Synthese",
+    ]);
+    // Same slugs, so the two languages describe the same roles.
+    expect(german.map((member) => member.slug)).toEqual(
+      STARTER_TEAM.map((member) => member.slug),
+    );
+    expect(german[0].prompt).toContain("Du führst das Protokoll");
+    expect(starterTeamFor("en")).toBe(STARTER_TEAM);
   });
 
   it("offers only read tools", () => {

@@ -280,6 +280,9 @@ export type WorkspaceRow = {
   // chats created in this workspace inherit them. Unindexed, no Dexie bump.
   settings?: Partial<ConversationSettings> | null
   systemPrompt?: string | null
+  // The language the workspace's AI team answers in: `"auto"` follows the
+  // interface language, `"en"`/`"de"` pin it. Unindexed, so no schema bump.
+  teamLanguage?: "auto" | "en" | "de"
   createdAt: number
   lastModified: number
 }

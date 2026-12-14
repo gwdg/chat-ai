@@ -458,7 +458,10 @@ export async function getWorkspace(id: string): Promise<WorkspaceRow | undefined
 export async function updateWorkspace(
   id: string,
   patch: Partial<
-    Pick<WorkspaceRow, "name" | "icon" | "color" | "pinned" | "memoryGroupId">
+    Pick<
+      WorkspaceRow,
+      "name" | "icon" | "color" | "pinned" | "memoryGroupId" | "teamLanguage"
+    >
   >,
 ): Promise<void> {
   const trimmed = patch.name?.trim();
@@ -491,6 +494,11 @@ export async function updateWorkspace(
     ...(typeof patch.pinned === "boolean" ? { pinned: patch.pinned } : {}),
     ...(patchedMemoryGroupId !== null
       ? { memoryGroupId: patchedMemoryGroupId }
+      : {}),
+    ...(patch.teamLanguage === "auto" ||
+    patch.teamLanguage === "en" ||
+    patch.teamLanguage === "de"
+      ? { teamLanguage: patch.teamLanguage }
       : {}),
     lastModified: now(),
   };
@@ -1493,7 +1501,9 @@ export async function listTeamParticipants(
     .where("workspaceId")
     .equals(workspaceId)
     .toArray();
-  return rows.sort((a, b) => a.createdAt - b.createdAt);
+  return rows.sort(
+    (a, b) => a.createdAt - b.createdAt || a.slug.localeCompare(b.slug),
+  );
 }
 
 /** Every workspace's members that are switched on, for the round that runs in a chat. */
@@ -1507,7 +1517,7 @@ export async function listEnabledTeamParticipants(
     .toArray();
   return rows
     .filter((row) => row.enabled)
-    .sort((a, b) => a.createdAt - b.createdAt);
+    .sort((a, b) => a.createdAt - b.createdAt || a.slug.localeCompare(b.slug));
 }
 
 export async function getTeamParticipant(
@@ -1616,4 +1626,15 @@ export function useTeamParticipantsFor(
       EMPTY_PARTICIPANTS,
     ) ?? EMPTY_PARTICIPANTS
   );
+}
+
+/**
+ * Puts a removed member back exactly as it was, for a reverted proposal. The
+ * AGENTS.md file was never deleted, so the row is all that has to return.
+ */
+export async function restoreTeamParticipant(
+  row: TeamParticipantRow,
+): Promise<void> {
+  if (!row?.id || !row.workspaceId) return;
+  await db.workspace_participants.put({ ...row });
 }

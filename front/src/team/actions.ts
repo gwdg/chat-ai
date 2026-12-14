@@ -1,7 +1,7 @@
 import { saveTeamParticipant } from "../db/workspaceDb";
 import { createWorkspaceRootProvider } from "../workspace/workspaceRoot";
 import { streamOf } from "../workspace/bytes";
-import { STARTER_TEAM, starterPromptPath } from "./starterTeam";
+import { starterPromptPath, starterTeamFor } from "./starterTeam";
 
 const teamFileSlug = (name) =>
   String(name || "")
@@ -10,6 +10,21 @@ const teamFileSlug = (name) =>
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "")
     .slice(0, 48) || "member";
+
+/** Writes one member's AGENTS.md into the workspace. */
+export async function writeTeamMemberFile(
+  workspaceId: string,
+  path: string,
+  prompt: string,
+) {
+  const root = createWorkspaceRootProvider(workspaceId);
+  await root.connect().catch(() => {});
+  try {
+    await root.write(path, streamOf(prompt), { overwrite: true });
+  } finally {
+    root.close?.();
+  }
+}
 
 /**
  * Writes a participant's AGENTS.md into the workspace and records the row. The
@@ -39,12 +54,18 @@ export async function addTeamMemberFromPrompt(
   });
 }
 
-/** Adds the five starter members, skipping names the workspace already uses. */
-export async function addStarterTeam(workspaceId: string) {
+/**
+ * Adds the five starter members. The files are written in the interface language
+ * they are created in; the runtime still enforces the workspace's answer language.
+ */
+export async function addStarterTeam(
+  workspaceId: string,
+  language: "en" | "de" = "en",
+) {
   const root = createWorkspaceRootProvider(workspaceId);
   await root.connect().catch(() => {});
   try {
-    for (const seed of STARTER_TEAM) {
+    for (const seed of starterTeamFor(language)) {
       const path = `/${starterPromptPath(seed.slug)}`;
       await root.write(path, streamOf(seed.prompt), { overwrite: true });
       await saveTeamParticipant({
