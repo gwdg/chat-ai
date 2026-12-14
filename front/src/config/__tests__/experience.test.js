@@ -129,6 +129,7 @@ describe("experience levels", () => {
       followUpSuggestions: true,
       messageTimestamps: true,
       memoryGroup: "default",
+      autoSync: false,
       samplingControls: false,
       titleOnce: false,
     });
@@ -137,6 +138,7 @@ describe("experience levels", () => {
       followUpSuggestions: false,
       messageTimestamps: false,
       memoryGroup: null,
+      autoSync: true,
       samplingControls: false,
       titleOnce: false,
     });
@@ -145,6 +147,7 @@ describe("experience levels", () => {
       followUpSuggestions: false,
       messageTimestamps: false,
       memoryGroup: null,
+      autoSync: true,
       samplingControls: true,
       titleOnce: true,
     });
