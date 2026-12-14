@@ -72,13 +72,6 @@ export default function SidebarUserCard({ localState, userData, modelsData }) {
             {org}
           </p>
         )}
-        <span
-          data-guide="experience-level"
-          className="mt-0.5 inline-flex rounded-full bg-base-200 px-1.5 py-0.5 text-[10px] font-semibold text-base-content/60"
-          title={t("user_settings.experience.title")}
-        >
-          {t(`user_settings.experience.levels.${experience.level}.label`)}
-        </span>
       </div>
       <SyncStatusButton
         onOpenSettings={() =>
