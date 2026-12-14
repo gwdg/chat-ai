@@ -7033,8 +7033,8 @@ x-saia-bridge-depth: 2
         <li><b>Content first on compact.</b> A navigation arrival must not unfold the right panel. The
             stored fold state is a desktop preference, not a phone one.</li>
         <li><b>The compact sheet header owns the small actions.</b> The brand, the user avatar and the
-            right-panel/close controls sit there; a short landscape sheet also puts Chatty and the
-            centred new-chat/import actions on that row and omits the bottom profile card.</li>
+            right-panel/close controls sit there; a compact sheet also puts Chatty and the centred
+            new-chat/import actions on that row and omits the bottom profile card.</li>
         <li><b>The sheet is in the content area.</b> Never reintroduce a hard-coded 56 px top offset:
             the header and announcement can change height, and the drawer must not overlap them.</li>
         <li><b>One layout source.</b> New responsive panel behavior reads <code>usePanelLayout</code>,
@@ -7044,6 +7044,16 @@ x-saia-bridge-depth: 2
             hides the panel toggle instead of leaving it dead.</li>
         <li><b>The four layers never stack by accident.</b> On compact, opening a file shows the preview,
             not the preview plus an open Files panel underneath.</li>
+      </ul>
+
+      <h3>File manager and create dialog</h3>
+      <ul class="checks">
+        <li><b>Toolbar is icon-only.</b> Git, upload, new folder/file, trash, rename, download,
+            delete, detach and refresh are square buttons; the label and hint live in the tooltip and
+            <code>aria-label</code>, so the row stays usable on a phone.</li>
+        <li><b>Create workspace is full screen on compact.</b> The storage picker and the workspace
+            files stack instead of sharing a narrow two-column row, and the footer actions stay
+            reachable.</li>
       </ul>
 
       <h3>User settings dialog</h3>

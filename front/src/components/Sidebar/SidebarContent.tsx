@@ -1092,8 +1092,8 @@ export default function SidebarContent({
               }`}
             />
           )}
-          {isCompact && (isShort ? compactLeftActions : compactUserButton)}
-          {isShort && compactActions}
+          {isCompact && compactLeftActions}
+          {isCompact && compactActions}
         </div>
         <ShortcutTooltip
           label={t("sidebar.close_sidebar")}
@@ -1114,7 +1114,7 @@ export default function SidebarContent({
         </ShortcutTooltip>
       </div>
 
-      {!isShort && (
+      {!isCompact && (
         <>
           {isFeatureEnabled("meta_chat") && (
             <div className="px-1 pb-1">

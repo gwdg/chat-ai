@@ -18,14 +18,17 @@ content, the right side panel and the file preview above it.
   sheet) underneath when closed; above the compact tier it stays the centered card. Its tabs, Data
   sections and German title are checked in every tier. The deep-link ids and supported views are
   documented in AGENTS.md §4.39.
-- The compact left sheet keeps the brand and the user avatar in its header; a landscape phone puts
-  Chatty and the centered new-chat/import actions in that same row and drops the large bottom profile
-  card, leaving the chat list the height.
+- The compact left sheet keeps the brand and the user avatar in its header; portrait and landscape
+  both put Chatty and the centered new-chat/import actions in that same row and drop the large bottom
+  profile card, leaving the chat list the height.
 - The footer controls are 24 px on compact screens and sit on one line with the legal links; the
   separate icon row and its border are gone there.
 - The reference panel's "Copy all" is an icon-only button in every view.
 - The file preview hides its subtitle and the textual Typst toggle on compact screens, and the
   right-panel and lock buttons no longer draw a border.
+- The file browser toolbar is icon-only in every view (Git, upload, new folder, new file, trash,
+  rename, download, delete, detach, refresh) with its label and hint in the tooltip; the mobile
+  create-workspace dialog is full screen and stacks its storage picker above the workspace files.
 
 - Pages without a right panel (topic, course, agent, workspace files) no longer show a dead header
   toggle. The student and trainer course views were checked on phone, landscape and tablet: the role

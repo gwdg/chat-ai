@@ -3387,10 +3387,15 @@ toggle. Topic, course, agent and workspace-files pages pass none and therefore s
 The bar has no brand logo. The brand mark is in the left sheet header
 (`SidebarContent`), so a phone still shows it when the menu opens. That header also owns the compact
 user avatar (`data-guide="user-settings"`); the bottom profile card is not rendered on a compact
-screen. A short (landscape) sheet additionally puts Chatty beside the avatar and centres the New
-Chat/import actions in the same row, so the list keeps the height the three stacked blocks used to
-take. The prompt box hides its own model button and data-safety indicator while compact, otherwise a
+screen. A compact sheet also puts Chatty beside the avatar and centres the New Chat/import actions in
+that same row, so the list keeps the height the three stacked blocks used to take (the portrait and
+landscape headers are identical). The prompt box hides its own model button and data-safety indicator while compact, otherwise a
 landscape phone would show two of each.
+
+The workspace file toolbar and the Create workspace dialog follow the compact rules too: the toolbar
+actions are icon-only square buttons with the label/hint in `title` and `aria-label` (including
+Git and "Papierkorb"), and the create dialog uses `fullScreenOnCompact` with the storage picker
+stacked above the workspace files.
 
 The student and trainer course views (`/course/:id`) are ordinary `AppFrame` pages: the role switch
 and the tab strip wrap on a phone, the analytics tables scroll inside their cards, and the progress

@@ -107,9 +107,10 @@ test.describe("panel layout", () => {
         await expect(page.locator(".user-profile-block:visible")).toHaveCount(0);
       }
 
-      if (viewport.height <= 520) {
-        // A landscape sheet folds the help/meta, new-chat, import and user
-        // actions into one row and spends the rest of the height on the list.
+      if (compact) {
+        // A compact sheet folds the help/meta, new-chat, import and user
+        // actions into the brand row and spends the rest of the height on the
+        // list.
         const actions = page.locator('[data-guide="sidebar-compact-actions"]');
         await expect(actions).toBeVisible();
         const actionBoxes = await actions
