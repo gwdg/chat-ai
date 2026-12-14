@@ -88,7 +88,7 @@ describe("CourseMaterial", () => {
     });
     expect(
       screen.getByRole("link", { name: /open collection/i }),
-    ).toHaveAttribute("href", "/arcana/alice%2Fc-programmierung");
+    ).toHaveAttribute("href", "/arcana/alice__c-programmierung");
   });
 
   it("opens a file in the shared preview", async () => {

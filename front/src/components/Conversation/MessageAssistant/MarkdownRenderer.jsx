@@ -483,7 +483,7 @@ export const rendererComponents = {
     <li className="text-base-content text-sm">{children}</li>
   ),
   blockquote: ({ children }) => (
-    <blockquote className="border-l-4 border-info pl-4 py-2 my-4 italic text-base-content bg-base-200/50 rounded-r text-sm">
+    <blockquote className="border border-info/30 pl-4 py-2 my-4 italic text-base-content bg-base-200/50 rounded-xl text-sm">
       {children}
     </blockquote>
   ),
@@ -978,7 +978,7 @@ export const SafeMarkdown = ({
         {
           output: "htmlAndMathml",
           throwOnError: false,
-          trust: true,
+          trust: false,
           strict: false,
         },
       ]);

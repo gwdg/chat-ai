@@ -107,7 +107,7 @@ export default function MountFolderButton({ localState, setLocalState }) {
       <Tooltip text={t("conversation.local_tools")}>
         <PopoverButton
           data-guide="local-tools"
-          className="h-[30px] w-[30px] flex items-center justify-center cursor-pointer focus:outline-none"
+          className="h-[30px] w-[30px] flex items-center justify-center cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
           aria-label={t("conversation.local_tools")}
         >
           <ToolBox size={24} className="text-accent" />

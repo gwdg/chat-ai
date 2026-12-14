@@ -9,8 +9,26 @@ const mocks = vi.hoisted(() => ({
   unsubscribe: vi.fn(),
   subscriptions: [],
   notifySuccess: vi.fn(),
+  deleteConversation: vi.fn(),
+  listConversationMetas: vi.fn(),
+  navigate: vi.fn(),
+  pathname: "/chat",
 }));
 
+vi.mock("react-router", () => ({
+  useNavigate: () => mocks.navigate,
+  useLocation: () => ({ pathname: mocks.pathname }),
+}));
+vi.mock("../../../../db", () => ({
+  deleteConversation: mocks.deleteConversation,
+  listConversationMetas: mocks.listConversationMetas,
+}));
+vi.mock("../../../../hooks/useToast", () => ({
+  useToast: () => ({
+    notifySuccess: vi.fn(),
+    notifyError: vi.fn(),
+  }),
+}));
 vi.mock("../../../../utils/courseCatalog", () => ({
   listCourses: mocks.listCourses,
 }));
@@ -34,6 +52,15 @@ beforeEach(() => {
   mocks.subscribe.mockReset();
   mocks.unsubscribe.mockReset();
   mocks.notifySuccess.mockReset();
+  mocks.deleteConversation.mockReset();
+  mocks.listConversationMetas.mockReset();
+  mocks.navigate.mockReset();
+  mocks.pathname = "/chat";
+  mocks.listConversationMetas.mockResolvedValue([
+    { id: "chat-1", persona: { courseId: "c-programmierung" } },
+    { id: "chat-2", persona: { courseId: "c-algebra" } },
+  ]);
+  mocks.deleteConversation.mockResolvedValue(undefined);
   mocks.subscriptions = [];
   mocks.listCourses.mockResolvedValue(courses);
 });
@@ -57,14 +84,50 @@ describe("CourseSubscribeModal", () => {
     );
   });
 
-  it("marks subscribed courses and lets the user unsubscribe", async () => {
+  it("warns before unsubscribing and deletes the course chats", async () => {
+    mocks.subscriptions = [courses[0]];
+    render(
+      <CourseSubscribeModal
+        isOpen
+        onClose={vi.fn()}
+        notifySuccess={mocks.notifySuccess}
+      />,
+    );
+
+    expect(await screen.findByText("Programmierung")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Subscribed" }));
+
+    expect(screen.getByRole("alertdialog")).toHaveTextContent(
+      "Unsubscribing from “Programmierung” deletes",
+    );
+    expect(mocks.unsubscribe).not.toHaveBeenCalled();
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Unsubscribe and delete chats" }),
+    );
+
+    await waitFor(() =>
+      expect(mocks.deleteConversation).toHaveBeenCalledWith("chat-1"),
+    );
+    expect(mocks.deleteConversation).not.toHaveBeenCalledWith("chat-2");
+    expect(mocks.unsubscribe).toHaveBeenCalledWith("c-programmierung");
+    expect(mocks.notifySuccess).toHaveBeenCalledWith(
+      "Unsubscribed from “Programmierung”.",
+    );
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+  });
+
+  it("keeps the subscription when the warning is cancelled", async () => {
     mocks.subscriptions = [courses[0]];
     render(<CourseSubscribeModal isOpen onClose={vi.fn()} />);
 
     expect(await screen.findByText("Programmierung")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Subscribed" }));
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
 
-    expect(mocks.unsubscribe).toHaveBeenCalledWith("c-programmierung");
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+    expect(mocks.unsubscribe).not.toHaveBeenCalled();
+    expect(mocks.deleteConversation).not.toHaveBeenCalled();
   });
 
   it("filters the list", async () => {

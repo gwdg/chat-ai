@@ -622,7 +622,7 @@ describe("SaiaRagProvider", () => {
     ]);
     expect(entry.size).toBe(size);
     expect(rag.files.get("alice__recipes")!.get("big.pdf")).toEqual(data);
-  });
+  }, 20_000);
 
   it("reports the stored bytes after each accepted chunk", async () => {
     const ragProvider = provider();

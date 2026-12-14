@@ -1,5 +1,29 @@
 # Changelog 
 
+## Version: v2.0.2-beta (14.12.2026)
+Highlights:
+- Agents now run through the SAIA engine's control plane (`/engine/agents`), with each session's OpenCode API version (`/v1` or `/v2`) taken from its service row, transient 502/503/504 retries and an `/info` to `/health` fallback
+- Added an HPC project files panel to agents: project tree, downloads and previews, folder creation, move and delete, project quota, and 4 MiB chunked uploads with progress and cancellation
+- Added the Slurm job expiry ("Slurm ends in …") and session status dots to the agent view, refreshed only while the tab is visible, with stable numbering for unnamed sessions
+- The agent service (`saia-agent`) is no longer listed as a chat model, and agent access is checked against the engine's control route
+- The backend now listens on loopback by default (127.0.0.1), refuses a non-loopback bind without `BACK_AUTH_TOKEN`, and restricts browser access with a `BACK_CORS_ORIGIN` allowlist
+- Encrypted responses fail closed: an unexpected content type now raises an error instead of returning ciphertext
+- Added GAIA course roles for learner and trainer views, with a Student/Trainer test switch and a role read from the signed-in profile
+- Added a learner learning path, topic range bars, a progressive skill tree with a list view, adaptive practice sessions and a local mistake notebook
+- Added teaching views for quiz question statistics and review, learning-page views and completions, and a materials-to-outcome analytics table with CSV export (aggregates only, withheld below five participants)
+- Added a Course Meta chat across followed courses and a browser-local planner for exams, next steps and notes, plus a learning plan card and a session length selector
+- Courses load from their own local `courseDirectory`, and unsubscribing a course now asks first and deletes its chats
+- GAIA now allows the Agents section, enables external references and starts with the prescribed HTML rendering defaults under a new `html_rendering` brand lock; the GAIA sample enables sync and advanced mode
+- HTML blocks and previews keep `<head>` scripts in their original order before body scripts, and the relaxed-mode warning sits next to the Strict/Relaxed switch
+- The file preview can show Markdown and HTML source read-only with a Show source / Show preview toggle
+- Arcana chats now require retrieval and citations for "explain X" questions, and Arcana collection links use `owner__name` so reloading a page no longer 404s behind Apache (old links still resolve)
+- Mobile pass: pages share one `AppFrame` panel stack, one panel at a time on compact screens, a compact one-line footer, icon-only file browser actions, and full-screen settings and brand consent dialogs
+- Restored focus rings and labels across the shell and darkened the light/dark accent, success and warning colours for contrast
+- Added CI-aware performance budgets: the shared-runner profile allows 4000 ms load / 20 ms dispatch, `PERF_DEDICATED=1` keeps the 2000 ms / 8 ms limits, and every `PERF_*` variable still overrides its row
+- `secrets/front.json.sample` now lists every supported option with its default (dropping two dead keys), and both the Chat AI and GAIA samples carry the display names SAIA reports for their model ids
+- Added a Bubblewrap Trusted Web Activity setup under `twa/` for packaging the PWA as an Android app
+- DeepSeek V4.1 Flash 1214 and Qwen4 35B A3B now offer their documented reasoning levels (none/low/high/max and off/low/high/xhigh) and default to reasoning effort 0
+
 ## Version: v2.0.1 (11.12.2026)
 Highlights:
 - Added per-chat data classification: a chat can be marked Confidential, which keeps external models, web search and MCP off, and a Privacy tab controls whether the switch is shown; a confidential chat always keeps it visible

@@ -7,8 +7,10 @@ const source = readFileSync(
   "utf8",
 );
 
+// The compact landscape bar has its own icon-only Chatty button; this test is
+// about the expanded row, which starts at its `px-1 pb-1` wrapper.
 const metaRow = () => {
-  const start = source.indexOf('isFeatureEnabled("meta_chat")');
+  const start = source.indexOf('className="px-1 pb-1"');
   const anchor = source.indexOf('data-guide="meta-chat"', start);
   expect(start).toBeGreaterThan(-1);
   expect(anchor).toBeGreaterThan(start);

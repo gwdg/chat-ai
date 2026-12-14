@@ -5,6 +5,7 @@ import {
   SaiaRagProvider,
 } from "./providers/saiaRag";
 import type { RagCollection, RagFile } from "./providers/saiaRag";
+import { arcanaPageSegment, parseArcanaShareRef } from "../utils/arcanaShareLink";
 
 /**
  * The Arcanas sidebar section and its manager dialog share one connection and
@@ -254,8 +255,11 @@ export const ARCANA_FILES_CHANGED_EVENT = "chatai:arcana-files-changed";
 /**
  * The page that opens a collection.
  *
- * The route carries the reference (`owner/name`, `/` percent-encoded), because
- * a plain name is ambiguous between two people's collections.
+ * The route carries the reference (`owner/name`) with its slash written as
+ * `__`, because a plain name is ambiguous between two people's collections and
+ * an encoded slash (`%2F`) is refused by web servers that keep
+ * `AllowEncodedSlashes off` (Apache's default): such a reload answered a bare
+ * 404 instead of loading the app.
  */
 export function arcanaPagePath(
   collection: RagCollection,
@@ -265,7 +269,36 @@ export function arcanaPagePath(
   if (options.upload) params.set("upload", "1");
   if (options.tab && options.tab !== "files") params.set("tab", options.tab);
   const query = params.toString();
-  return `/arcana/${encodeURIComponent(collection.collection)}${
-    query ? `?${query}` : ""
-  }`;
+  const segment =
+    arcanaPageSegment(collection.collection) ||
+    encodeURIComponent(arcanaDisplayName(collection));
+  return `/arcana/${segment}${query ? `?${query}` : ""}`;
+}
+
+/**
+ * The collection a `/arcana/:collection` segment names.
+ *
+ * A page link writes the reference as `owner__name` (`arcanaPagePath`), but a
+ * link from before that change carries the percent-encoded slash, and a row
+ * whose reference the service does not report is addressed by its display
+ * name, so all three spellings resolve here.
+ */
+export function findArcanaCollection(
+  collections: RagCollection[],
+  segment: string,
+): RagCollection | undefined {
+  let decoded = segment;
+  try {
+    decoded = decodeURIComponent(segment);
+  } catch {
+    // A malformed escape stays as-is and simply matches nothing.
+  }
+  const direct =
+    collections.find((item) => item.collection === decoded) ??
+    collections.find((item) => ragCollectionDisplayName(item) === decoded);
+  if (direct) return direct;
+  const ref = parseArcanaShareRef(decoded);
+  return ref
+    ? collections.find((item) => item.collection === ref.collection)
+    : undefined;
 }

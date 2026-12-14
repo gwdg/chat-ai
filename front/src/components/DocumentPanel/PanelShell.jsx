@@ -2,6 +2,8 @@ import { useRef } from "react";
 import { ArrowLeft, Close, Document } from "@carbon/icons-react";
 import { useTranslation } from "react-i18next";
 
+import { usePanelLayout } from "../../hooks/usePanelLayout";
+
 const WIDTH_KEY = "documentPanelWidth";
 const KEYBOARD_STEP = 32;
 
@@ -31,6 +33,7 @@ export default function PanelShell({
   children,
 }) {
   const { t } = useTranslation();
+  const { isCompact } = usePanelLayout();
   const panelRef = useRef(null);
   const Icon = icon ?? Document;
 
@@ -81,7 +84,11 @@ export default function PanelShell({
       ref={panelRef}
       aria-label={title}
       style={storedWidth ? { "--doc-w": storedWidth } : undefined}
-      className="group/doc fixed inset-0 z-50 flex min-h-0 flex-col bg-base-100 md:relative md:inset-auto md:z-auto md:w-[clamp(18rem,var(--doc-w,45%),calc(100%-20rem))] md:shrink-0 md:border-l md:border-base-300 data-[resizing]:select-none"
+      className={`group/doc flex min-h-0 flex-col bg-base-100 data-[resizing]:select-none ${
+        isCompact
+          ? "fixed inset-0 z-50"
+          : "relative inset-auto z-auto w-[clamp(18rem,var(--doc-w,45%),calc(100%-20rem))] shrink-0 border-l border-base-300"
+      }`}
     >
       <div
         role="separator"
@@ -90,22 +97,30 @@ export default function PanelShell({
         tabIndex={0}
         onPointerDown={handlePointerDown}
         onKeyDown={handleKeyDown}
-        className="absolute inset-y-0 -left-1.5 z-10 hidden w-3 cursor-col-resize touch-none md:block after:absolute after:inset-y-0 after:left-1/2 after:w-0.5 after:-translate-x-1/2 after:bg-primary after:opacity-0 after:transition-opacity hover:after:opacity-60 focus-visible:outline-none focus-visible:after:opacity-100 group-data-[resizing]/doc:after:opacity-100"
+        className={`${isCompact ? "hidden" : "absolute inset-y-0 -left-1.5 z-10 block w-3 cursor-col-resize touch-none"} after:absolute after:inset-y-0 after:left-1/2 after:w-0.5 after:-translate-x-1/2 after:bg-primary after:opacity-0 after:transition-opacity hover:after:opacity-60 focus-visible:outline-none focus-visible:after:opacity-100 group-data-[resizing]/doc:after:opacity-100`}
       />
 
-      <header className="relative flex items-center gap-2 border-b border-base-300 px-3 py-2.5 pt-[max(0.625rem,env(safe-area-inset-top))] md:pt-2.5">
-        <button
-          type="button"
-          className="btn btn-ghost btn-sm btn-square md:hidden"
-          onClick={onClose}
-          aria-label={t("document_panel.back_to_chat")}
-          title={t("document_panel.back_to_chat")}
-        >
-          <ArrowLeft size={20} />
-        </button>
+      <header
+        className={`relative flex items-center gap-2 border-b border-base-300 px-3 py-2.5 ${
+          isCompact ? "pt-[max(0.625rem,env(safe-area-inset-top))]" : "pt-2.5"
+        }`}
+      >
+        {isCompact && (
+          <button
+            type="button"
+            className="btn btn-ghost btn-sm btn-square"
+            onClick={onClose}
+            aria-label={t("document_panel.back_to_chat")}
+            title={t("document_panel.back_to_chat")}
+          >
+            <ArrowLeft size={20} />
+          </button>
+        )}
         <span
           data-file-type={iconType}
-          className="hidden h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-base-200 text-accent md:flex"
+          className={`h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-base-200 text-accent ${
+            isCompact ? "hidden" : "flex"
+          }`}
         >
           <Icon size={17} />
         </span>
@@ -118,15 +133,17 @@ export default function PanelShell({
             {actions}
           </div>
         )}
-        <button
-          type="button"
-          className="btn btn-ghost btn-sm btn-square hidden md:inline-flex"
-          onClick={onClose}
-          aria-label={t("common.close")}
-          title={t("common.close")}
-        >
-          <Close size={18} />
-        </button>
+        {!isCompact && (
+          <button
+            type="button"
+            className="btn btn-ghost btn-sm btn-square"
+            onClick={onClose}
+            aria-label={t("common.close")}
+            title={t("common.close")}
+          >
+            <Close size={18} />
+          </button>
+        )}
       </header>
 
       {children}

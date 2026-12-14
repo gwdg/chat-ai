@@ -402,7 +402,7 @@ export default function Attachment({
           {/* Agent mode: converting or transcribing in the background */}
           {prepareStatus && (
             <span className="text-[11px] text-tertiary flex items-center gap-1">
-              <span className="h-2 w-2 rounded-full bg-tertiary animate-pulse flex-shrink-0" />
+              <span className="h-2 w-2 rounded-full bg-tertiary animate-pulse motion-reduce:animate-none flex-shrink-0" />
               <Trans i18nKey={`conversation.attachment.${prepareStatus}`} />
             </span>
           )}

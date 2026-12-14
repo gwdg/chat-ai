@@ -20,6 +20,7 @@ import {
 import { useModal } from "../../modals/ModalContext";
 import { useSaiaFsAccess, SAIA_FS_AVAILABLE } from "../../hooks/useSaiaFsAccess";
 import { useSaiaRagAccess, SAIA_RAG_AVAILABLE } from "../../hooks/useSaiaRagAccess";
+import { usePanelLayout } from "../../hooks/usePanelLayout";
 import { addSelectionToWorkspace } from "../../workspace/addSelectionToWorkspace";
 import {
   addLocalSourceToWorkspace,
@@ -33,6 +34,7 @@ export default function WorkspaceStorageManager({
   allowDetach = false,
 }) {
   const { t } = useTranslation();
+  const { isCompact } = usePanelLayout();
   const { openModal } = useModal();
   // Both dialogs open on Your Device: it is where a folder is picked from, so the
   // browser pane starts on the device drive instead of an empty prompt.
@@ -213,13 +215,25 @@ export default function WorkspaceStorageManager({
   return (
     <div
       data-testid="workspace-storage-manager"
-      className="flex min-h-0 flex-1 flex-col gap-2 md:flex-row"
+      className={`flex min-h-0 flex-1 flex-col gap-2 ${
+        isCompact ? "" : "md:flex-row"
+      }`}
     >
       <section
         data-testid="create-workspace-sources"
-        className="flex min-h-[60vh] min-w-0 flex-[3] flex-col overflow-hidden rounded-xl border border-base-300 bg-base-100 md:min-h-0 md:flex-row"
+        className={`flex min-w-0 flex-[3] flex-col overflow-hidden rounded-xl border border-base-300 bg-base-100 ${
+          isCompact
+            ? "min-h-[52vh]"
+            : "min-h-[60vh] md:min-h-0 md:flex-row"
+        }`}
       >
-        <aside className="w-full shrink-0 px-1.5 md:w-64 md:overflow-y-auto md:border-r md:border-base-300 md:[&>section]:rounded-none md:[&>section]:border-0 md:[&>section]:bg-transparent">
+        <aside
+          className={`w-full shrink-0 px-1.5 ${
+            isCompact
+              ? "border-b border-base-300 [&>section]:rounded-none [&>section]:border-0 [&>section]:bg-transparent"
+              : "md:w-64 md:overflow-y-auto md:border-r md:border-base-300 md:[&>section]:rounded-none md:[&>section]:border-0 md:[&>section]:bg-transparent"
+          }`}
+        >
           <WorkspaceSourcesPanel
             sources={sources}
             activeTarget={target}
@@ -254,7 +268,9 @@ export default function WorkspaceStorageManager({
         workspaceId={workspaceId}
         allowDetach={allowDetach}
         onCreateEntry={onCreateEntry}
-        className="min-h-[60vh] min-w-0 flex-[2] rounded-xl border border-base-300 bg-base-100 md:min-h-0"
+        className={`min-w-0 flex-[2] rounded-xl border border-base-300 bg-base-100 ${
+          isCompact ? "min-h-[45vh]" : "min-h-[60vh] md:min-h-0"
+        }`}
       />
     </div>
   );

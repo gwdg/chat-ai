@@ -35,6 +35,7 @@ import {
   saveAgentShellHistory,
 } from "../../agents/agentShellHistory";
 import { getAgent, updateAgent } from "../../agents/agentStore";
+import { getServiceAgent } from "../../apis/agentService";
 import {
   inspectAgentRecovery,
   restoreCachedSessions,
@@ -117,6 +118,15 @@ const toModelInfo = (model) => ({
 
 const formHistoryTime = (entry) => entry?.time?.created ?? 0;
 
+const slurmExpiryLabel = (expiresAt, now) => {
+  const minutes = Math.ceil((expiresAt - now) / 60000);
+  if (minutes <= 0) return "";
+  if (minutes < 60) return `${minutes}m`;
+  const hours = Math.floor(minutes / 60);
+  const rest = minutes % 60;
+  return rest ? `${hours}h ${rest}m` : `${hours}h`;
+};
+
 const messageParts = (message) =>
   Array.isArray(message.content)
     ? message.content
@@ -184,6 +194,7 @@ export default function AgentConversation({
   const [messages, setMessages] = useState([]);
   const [commands, setCommands] = useState([]);
   const [models, setModels] = useState([]);
+  const [clock, setClock] = useState(Date.now());
   const [opencodeAgents, setOpencodeAgents] = useState([]);
   const [selectedAgentId, setSelectedAgentId] = useState("");
   const [lastNonPlanAgentId, setLastNonPlanAgentId] = useState("");
@@ -900,6 +911,45 @@ export default function AgentConversation({
     }, 2500);
     return () => window.clearTimeout(timer);
   }, [agent?.id, agent?.sessionId, messages, summariesEnabled]);
+
+  useEffect(() => {
+    if (!agent?.serviceAgentId) return undefined;
+    let cancelled = false;
+    const load = async () => {
+      if (document.visibilityState === "hidden") return;
+      try {
+        const row = await getServiceAgent(agent.serviceAgentId);
+        if (cancelled || !row?.id) return;
+        const current = getAgent(agent.id);
+        const serviceExpiresAt = row.slurm_expires_at || null;
+        if (
+          current?.serviceStatus === row.status &&
+          (current?.serviceExpiresAt ?? null) === serviceExpiresAt
+        ) {
+          return;
+        }
+        updateAgent(agent.id, {
+          serviceStatus: row.status,
+          serviceExpiresAt,
+        });
+      } catch {}
+    };
+    void load();
+    const timer = window.setInterval(load, 30000);
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+    };
+  }, [agent?.id, agent?.serviceAgentId]);
+
+  const expiresAt = agent?.serviceExpiresAt
+    ? Date.parse(agent.serviceExpiresAt)
+    : 0;
+  useEffect(() => {
+    if (!expiresAt) return undefined;
+    const timer = window.setInterval(() => setClock(Date.now()), 60000);
+    return () => window.clearInterval(timer);
+  }, [expiresAt]);
 
   useEffect(() => {
     const currentAgent = agentRef.current;
@@ -2149,6 +2199,20 @@ export default function AgentConversation({
                 wrappedMcpFailed={wrappedMcpFailed}
               />
             )}
+            {expiresAt ? (
+              <span
+                className={`shrink-0 text-[10px] tabular-nums ${
+                  expiresAt <= clock ? "text-error" : "text-base-content/55"
+                }`}
+                title={new Date(expiresAt).toLocaleString()}
+              >
+                {expiresAt > clock
+                  ? t("agents.slurm_expires_in", {
+                      time: slurmExpiryLabel(expiresAt, clock),
+                    })
+                  : t("agents.slurm_expired")}
+              </span>
+            ) : null}
             <button
               type="button"
               data-guide="agent-tools-button"

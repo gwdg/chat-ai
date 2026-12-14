@@ -124,18 +124,24 @@ export const brandFixedModel = (brand = currentBrand()) =>
   brandModelPolicy(brand).fixed;
 
 /**
- * Controls a brand keeps fixed for the user: the model, GWDG Tools and the
+ * Controls a brand keeps fixed for the user: the model, GWDG Tools, the
  * per-conversation settings (temperature, top_p, reasoning effort, memory mode,
- * the system prompt). `restrictions.locks[key] === true` removes the control,
- * so the value comes from the deployment's defaults instead of whoever is signed
- * in. Only `true` locks, which is what lets a sub-brand (`extends`) unlock one
- * of its parent's settings with `false`; a lock narrows the user's options and
- * never enables anything.
+ * the system prompt) and the HTML rendering preferences (`html_render_mode`,
+ * `html_load_external`, `html_sanitization`). `restrictions.locks[key] === true`
+ * removes the control, so the value comes from the deployment's defaults instead
+ * of whoever is signed in. Only `true` locks, which is what lets a sub-brand
+ * (`extends`) unlock one of its parent's settings with `false`; a lock narrows
+ * the user's options and never enables anything.
  *
  * A pinned model (`models.fixed`) is locked by definition: a list with one entry
  * has nothing to choose.
  */
-export const BRAND_LOCK_KEYS = ["model", "tools", "chat_settings"];
+export const BRAND_LOCK_KEYS = [
+  "model",
+  "tools",
+  "chat_settings",
+  "html_rendering",
+];
 
 export const isBrandLocked = (key, brand = currentBrand()) => {
   if (brandRestrictions(brand).locks?.[key] === true) return true;

@@ -15,6 +15,8 @@ import {
   OverflowMenuVertical,
   Pin,
   PinFilled,
+  Play,
+  Stop,
   TrashCan,
 } from "@carbon/icons-react";
 
@@ -26,6 +28,7 @@ import {
   deleteOpencodeSession,
   DIRECT_AGENT_BLOCKED,
   getOpencodeInfo,
+  getOpencodeLastUserAt,
   getOpencodeSessionStatus,
   interruptOpencodeSession,
   isAgentServerUnavailable,
@@ -33,14 +36,18 @@ import {
 import {
   deleteServiceAgent,
   listServiceAgents,
+  startServiceAgent,
+  stopServiceAgent,
 } from "../../apis/agentService";
 import {
   addAgent,
   mergeServiceAgents,
   removeAgent,
   setAgentPinned,
+  updateAgent,
   useAgents,
 } from "../../agents/agentStore";
+import { loadLastUserMessageAt } from "../../db/agentSessionCache";
 import {
   createAgentSession,
   fetchAgentSessions,
@@ -148,6 +155,7 @@ export default function AgentList({
     [agents, variant],
   );
   const [removing, setRemoving] = useState<string | null>(null);
+  const [lifecycleBusy, setLifecycleBusy] = useState<string | null>(null);
   const [sessionsByAgent, setSessionsByAgent] = useState<Record<string, any>>(
     {},
   );
@@ -155,11 +163,17 @@ export default function AgentList({
   const [statuses, setStatuses] = useState<
     Record<string, "ready" | "working" | "error" | "checking">
   >({});
+  const [lastUserAt, setLastUserAt] = useState<
+    Record<string, Record<string, number | null>>
+  >({});
+  const lastUserLookupRef = useRef<Map<string, string>>(new Map());
+  const [sessionStatuses, setSessionStatuses] = useState<
+    Record<string, Record<string, "ready" | "working" | "error">>
+  >({});
   const statusPollingRef = useRef<Promise<void> | null>(null);
   const workspaceLinks = useWorkspaceAgentLinks();
   const sessionLinks = useWorkspaceAgentSessionLinks();
   const workspaces = useWorkspaceList();
-  const seededRef = useRef<Set<string>>(new Set());
   const collapsedTopicIds = useSelector(selectCollapsedTopics) ?? [];
   const expandedAgentIds = useSelector(selectExpandedAgents) ?? [];
   const collapsed = collapsedTopicIds.includes("__agents__");
@@ -250,9 +264,8 @@ export default function AgentList({
     if (variant === "pinned") return;
     for (const agent of agents) {
       for (const workspaceId of agentWorkspaceIds(workspaceLinks, agent.id)) {
-        const key = `${workspaceId}:${agent.id}`;
-        if (seededRef.current.has(key)) continue;
-        seededRef.current.add(key);
+        // The database marks each link seeded, so repeating this is cheap and
+        // lets a detached-then-reattached agent get its active session back.
         void seedWorkspaceAgentSessions(workspaceId, [agent]);
       }
     }
@@ -352,16 +365,46 @@ export default function AgentList({
     const load = async () => {
       if (document.visibilityState === "hidden") return;
       const next: Record<string, any[]> = {};
+      const lastUser: Record<string, Record<string, number | null>> = {};
       await Promise.all(
         listedAgents.map(async (agent) => {
           try {
-            next[agent.id] = await fetchAgentSessions(agent);
+            const tree = await fetchAgentSessions(agent);
+            next[agent.id] = tree;
+            const times = await Promise.all(
+              (tree?.all || []).map(async (session: any) => {
+                let value = await loadLastUserMessageAt(
+                  agent.id,
+                  session.id,
+                ).catch(() => null);
+                const lookupKey = `${agent.id}:${session.id}`;
+                const stamp = String(
+                  session.time?.updated ?? session.time?.created ?? 0,
+                );
+                if (
+                  value == null &&
+                  lastUserLookupRef.current.get(lookupKey) !== stamp
+                ) {
+                  lastUserLookupRef.current.set(lookupKey, stamp);
+                  value = await getOpencodeLastUserAt(
+                    agent,
+                    session.id,
+                  ).catch(() => null);
+                }
+                return [session.id, value] as const;
+              }),
+            );
+            lastUser[agent.id] = Object.fromEntries(times);
           } catch {
             next[agent.id] = [];
+            lastUser[agent.id] = {};
           }
         }),
       );
-      if (!cancelled) setSessionsByAgent(next);
+      if (!cancelled) {
+        setSessionsByAgent(next);
+        setLastUserAt(lastUser);
+      }
     };
     void load();
     const timer = window.setInterval(load, 10000);
@@ -389,6 +432,12 @@ export default function AgentList({
     return () =>
       window.removeEventListener("chatai:agent-sessions-changed", refresh);
   }, [listedAgents]);
+
+  const fallbackStatus = (agentId: string) => {
+    const status = statuses[agentId];
+    if (!status) return "checking";
+    return status === "error" ? "error" : "ready";
+  };
 
   const spawn = () =>
     openModal("agentAdd", {
@@ -434,6 +483,34 @@ export default function AgentList({
     const key = expandId(agentId);
     if (!expandedAgentIds.includes(key)) {
       dispatch(toggleExpandedAgent(key));
+    }
+  };
+
+  const closeAgent = async (agent) => {
+    if (lifecycleBusy || !agent.serviceAgentId) return;
+    setLifecycleBusy(agent.id);
+    try {
+      await stopServiceAgent(agent.serviceAgentId);
+      updateAgent(agent.id, { serviceStatus: "terminated" });
+    } catch (reason) {
+      notifyError(reason instanceof Error ? reason.message : String(reason));
+    } finally {
+      setLifecycleBusy(null);
+    }
+  };
+
+  const resumeAgent = async (agent) => {
+    if (lifecycleBusy || !agent.serviceAgentId) return;
+    setLifecycleBusy(agent.id);
+    try {
+      const started = await startServiceAgent(agent.serviceAgentId);
+      updateAgent(agent.id, {
+        serviceStatus: started?.status || "starting",
+      });
+    } catch (reason) {
+      notifyError(reason instanceof Error ? reason.message : String(reason));
+    } finally {
+      setLifecycleBusy(null);
     }
   };
 
@@ -496,7 +573,7 @@ export default function AgentList({
       <button
         type="button"
         onClick={() => dispatch(toggleTopic("__agents__"))}
-        className="flex min-w-0 flex-1 cursor-pointer items-center gap-1 rounded-md text-left text-[11px] font-semibold uppercase tracking-wide text-base-content/70 transition hover:text-base-content"
+        className="flex min-h-6 min-w-0 flex-1 cursor-pointer items-center gap-1 rounded-md text-left text-[11px] font-semibold uppercase tracking-wide text-base-content/70 transition hover:text-base-content"
         aria-expanded={!collapsed}
       >
         <ChevronDown
@@ -543,7 +620,7 @@ export default function AgentList({
           status === "ready"
             ? "bg-success"
             : status === "working"
-              ? "bg-warning animate-pulse"
+              ? "bg-warning animate-pulse motion-reduce:animate-none"
               : status === "error"
                 ? "bg-error"
                 : "bg-base-content/20";
@@ -649,6 +726,35 @@ export default function AgentList({
                               : "agents.pin_action",
                           )}
                         </button>
+                        {agent.serviceAgentId ? (
+                          agent.serviceStatus === "terminated" ? (
+                            <button
+                              type="button"
+                              disabled={lifecycleBusy === agent.id}
+                              onClick={() => {
+                                close();
+                                void resumeAgent(agent);
+                              }}
+                              className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-xs text-base-content/80 transition hover:bg-base-200 disabled:opacity-50"
+                            >
+                              <Play size={14} />
+                              {t("agents.start_action")}
+                            </button>
+                          ) : (
+                            <button
+                              type="button"
+                              disabled={lifecycleBusy === agent.id}
+                              onClick={() => {
+                                close();
+                                void closeAgent(agent);
+                              }}
+                              className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-xs text-base-content/80 transition hover:bg-base-200 disabled:opacity-50"
+                            >
+                              <Stop size={14} />
+                              {t("agents.close_action")}
+                            </button>
+                          )
+                        ) : null}
                         <button
                           type="button"
                           onClick={() => {
@@ -712,6 +818,9 @@ export default function AgentList({
                     agent={agent}
                     tree={sessionTree}
                     activeSessionId={activeSessionIdFor(openAgent, agent)}
+                    statuses={sessionStatuses[agent.id]}
+                    fallbackStatus={fallbackStatus(agent.id)}
+                    lastUserAt={lastUserAt[agent.id]}
                     summaries={sessionSummariesFor(agent)}
                     workspaces={[]}
                     onSelect={(session) => switchSession(agent, session)}
@@ -834,6 +943,9 @@ export default function AgentList({
                               openAgent,
                               agent,
                             )}
+                            statuses={sessionStatuses[agent.id]}
+                            fallbackStatus={fallbackStatus(agent.id)}
+                            lastUserAt={lastUserAt[agent.id]}
                             summaries={sessionSummariesFor(agent)}
                             workspaces={agentWorkspaces}
                             sessionWorkspaceIds={assignedWorkspaces}
@@ -899,6 +1011,9 @@ export default function AgentList({
                             openAgent,
                             agent,
                           )}
+                          statuses={sessionStatuses[agent.id]}
+                          fallbackStatus={fallbackStatus(agent.id)}
+                          lastUserAt={lastUserAt[agent.id]}
                           summaries={sessionSummariesFor(agent)}
                           workspaces={agentWorkspaces}
                           sessionWorkspaceIds={assignedWorkspaces}

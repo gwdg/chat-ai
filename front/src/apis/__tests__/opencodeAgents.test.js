@@ -224,7 +224,7 @@ describe("opencodeAgents direct access guard", () => {
     // The service path is fixed on the app origin; a stored URL from an older
     // local config cannot point the browser at another host.
     expect(fetch).toHaveBeenCalledWith(
-      "/agents/service-1/opencode/api/info",
+      "/agents/service-1/opencode/v1/api/info",
       expect.anything(),
     );
   });
@@ -242,7 +242,7 @@ describe("opencodeAgents direct access guard", () => {
       }),
     ).resolves.toBeDefined();
     expect(fetch).toHaveBeenCalledWith(
-      "/agents/service-1/opencode/api/info",
+      "/agents/service-1/opencode/v1/api/info",
       expect.anything(),
     );
   });
@@ -257,6 +257,24 @@ describe("opencodeAgents direct access guard", () => {
 });
 
 describe("opencodeAgents unavailable server", () => {
+  it("retries a transient 502 before giving up", async () => {
+    let calls = 0;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => {
+        calls += 1;
+        return calls === 1
+          ? new Response("bad gateway", { status: 502 })
+          : jsonResponse({ version: "2" });
+      }),
+    );
+
+    await expect(
+      getOpencodeInfo({ id: "direct", serverUrl: "http://127.0.0.1:9000" }),
+    ).resolves.toEqual({ version: "2" });
+    expect(calls).toBe(2);
+  });
+
   const directAgent = { id: "direct", serverUrl: "http://127.0.0.1:9000" };
 
   it("reports an HTML answer as unavailable instead of a JSON syntax error", async () => {
@@ -357,7 +375,7 @@ describe("opencodeAgents tunnel mode", () => {
     expect(url).toBe("http://backend.test/v1/chat/completions");
     expect(JSON.parse(init.body).chat_ai_http).toMatchObject({
       method: "GET",
-      path: "/agents/service-1/opencode/api/info",
+      path: "/agents/service-1/opencode/v1/api/info",
     });
   });
 
@@ -394,7 +412,7 @@ describe("opencodeAgents tunnel mode", () => {
 
     expect(events).toEqual([{ type: "idle" }]);
     expect(JSON.parse(fetch.mock.calls[0][1].body).chat_ai_http).toMatchObject({
-      path: "/agents/service-1/opencode/api/event",
+      path: "/agents/service-1/opencode/v1/api/event",
       stream: true,
     });
   });

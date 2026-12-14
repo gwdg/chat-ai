@@ -85,6 +85,13 @@ const CONFIG_LOCATION = process.env.CONFIG_LOCATION || "../secrets/front.json";
 // GitHub library without leaving the deployment.
 const PERSONA_URL_PREFIX = "/persona-source/";
 const PERSONA_ASSET_DIR = "persona-source";
+
+// A deployment may also keep its courses in a directory of their own
+// (`courseDirectory` in front.json), e.g. the `gaia-teaching-courses`
+// repository. Courses are served/copied the same way, under their own prefix,
+// so `utils/courseCatalog.js` does not need the persona library for them.
+const COURSE_URL_PREFIX = "/course-source/";
+const COURSE_ASSET_DIR = "course-source";
 const PERSONA_IGNORED_DIRS = new Set([".git", ".github", "node_modules"]);
 const COURSE_ASSET_PATTERN = /^courses\/[^/]+\/.+\.json$/i;
 
@@ -108,6 +115,16 @@ const personaJsonPaths = (directory) =>
     .filter((rel) => /\.json$/i.test(rel) && !COURSE_ASSET_PATTERN.test(rel))
     .sort((a, b) => a.localeCompare(b));
 
+/**
+ * Course JSON files. A course repository keeps one definition per course at
+ * its root (`<course-id>.json`); the JSON files below `<course-id>/` are the
+ * course's datasets and are loaded by the course, not listed as courses.
+ */
+const courseJsonPaths = (directory) =>
+  walkPersonaFiles(directory)
+    .filter((rel) => /^[^/]+\.json$/i.test(rel))
+    .sort((a, b) => a.localeCompare(b));
+
 const PERSONA_CONTENT_TYPES = {
   ".css": "text/css; charset=utf-8",
   ".html": "text/html; charset=utf-8",
@@ -129,7 +146,12 @@ const personaContentType = (file) =>
   PERSONA_CONTENT_TYPES[path.extname(file).toLowerCase()] ||
   "application/octet-stream";
 
-const personaDirectoryPlugin = ({ directory, urlPrefix }) => {
+const assetDirectoryPlugin = ({
+  directory,
+  urlPrefix,
+  assetDir = PERSONA_ASSET_DIR,
+  name = "persona-directory",
+}) => {
   const prefix = urlPrefix.replace(/\/+$/, "");
   const serve = (req, res, next) => {
     if (!req.url) return next();
@@ -147,8 +169,8 @@ const personaDirectoryPlugin = ({ directory, urlPrefix }) => {
       return;
     }
     fs.stat(file, (error, stat) => {
-      // A missing local persona is a real 404; the SPA fallback would answer
-      // with index.html and the catalog would try to parse that as JSON.
+      // A missing local file is a real 404; the SPA fallback would answer with
+      // index.html and the catalog would try to parse that as JSON.
       if (error || !stat.isFile()) {
         res.statusCode = 404;
         res.end("Not found");
@@ -160,7 +182,7 @@ const personaDirectoryPlugin = ({ directory, urlPrefix }) => {
     });
   };
   return {
-    name: "persona-directory",
+    name,
     configureServer(server) {
       server.middlewares.use(serve);
     },
@@ -168,7 +190,7 @@ const personaDirectoryPlugin = ({ directory, urlPrefix }) => {
       for (const rel of walkPersonaFiles(directory)) {
         this.emitFile({
           type: "asset",
-          fileName: `${PERSONA_ASSET_DIR}/${rel}`,
+          fileName: `${assetDir}/${rel}`,
           source: fs.readFileSync(path.join(directory, rel)),
         });
       }
@@ -177,10 +199,12 @@ const personaDirectoryPlugin = ({ directory, urlPrefix }) => {
 };
 
 let personaDirectory = null;
+let courseDirectory = null;
 
 
 // Default port if config file is missing or invalid
 let port = 8080;
+let engineApiKey = "";
 
 try {
   // Read and parse the JSON file
@@ -227,6 +251,7 @@ try {
       // Optional bearer token for endpoints without the OIDC proxy. Never log
       // the value: config output ends up in logs and terminals.
       process.env["VITE_API_KEY"] = value;
+      engineApiKey = value || "";
       console.log("API key configured:", Boolean(value));
     } else if (key == "fakeAuthHeaders") {
       // Fixed identity headers for a direct endpoint, e.g. the oidc_claim_*
@@ -286,6 +311,12 @@ try {
       const allowed = value === true || value === "true";
       process.env["VITE_ALLOW_DIRECT_AGENTS"] = allowed ? "true" : "false";
       console.log("Allow direct agents:", allowed);
+    } else if (key == "courseRoleSwitch") {
+      // Temporary test switch between the student and teaching views. Set it
+      // to false once the teaching role comes from the account's profile.
+      const enabled = value !== false && value !== "false";
+      process.env["VITE_COURSE_ROLE_SWITCH"] = enabled ? "true" : "false";
+      console.log("Course role switch:", enabled);
     } else if (key == "personaDirectory") {
       // Serve/copy a local persona library instead of fetching the GitHub one.
       // Relative paths are tried against the working directory (front/) and
@@ -317,6 +348,39 @@ try {
         } else {
           console.warn(
             `Persona directory not found: ${configured} (using the web catalog)`
+          );
+        }
+      }
+    } else if (key == "courseDirectory") {
+      // Serve/copy a course repository instead of reading course personas from
+      // the persona library. Same path resolution as `personaDirectory`, so
+      // `../gaia-teaching-courses` works natively and in a container.
+      const configured = String(value || "").trim();
+      if (configured) {
+        const candidates = path.isAbsolute(configured)
+          ? [configured]
+          : [
+              path.resolve(process.cwd(), configured),
+              path.resolve(path.dirname(CONFIG_LOCATION), configured),
+            ];
+        courseDirectory =
+          candidates.find((candidate) => {
+            try {
+              return fs.statSync(candidate).isDirectory();
+            } catch {
+              return false;
+            }
+          }) || null;
+        if (courseDirectory) {
+          const paths = courseJsonPaths(courseDirectory);
+          process.env["VITE_COURSE_BASE_PATH"] = COURSE_URL_PREFIX;
+          process.env["VITE_COURSE_PATHS"] = JSON.stringify(paths);
+          console.log(
+            `Courses: ${configured} (${paths.length} from ${courseDirectory})`
+          );
+        } else {
+          console.warn(
+            `Course directory not found: ${configured} (using persona courses)`
           );
         }
       }
@@ -387,20 +451,17 @@ try {
 
 // The engine's Chat AI compatibility app lives under /assumes_behind_oidc and is
 // same-origin with the front in a deployment (Apache routes both). In local
-// development the front is on :8080 and the engine on :10000, so proxy that path
-// to the configured backend origin. A relative backendPath is already
-// same-origin and needs no proxy.
-let oidcProxy;
-try {
-  oidcProxy = {
-    "/assumes_behind_oidc": {
-      target: new URL(process.env["VITE_BACKEND_ENDPOINT"]).origin,
-      changeOrigin: true,
-    },
-  };
-} catch {
-  oidcProxy = undefined;
-}
+// development the front and the engine are separate origins, so proxy both the
+// OIDC path and /engine (the frontend's relative backendPath) to the engine.
+// This keeps remote browser access working: the browser only talks to the Vite
+// origin, never to the browser's own localhost.
+const ENGINE_ORIGIN = (process.env.SAIA_ENGINE_ORIGIN || "http://localhost:10000").replace(/\/+$/, "");
+const oidcProxy = {
+  "/assumes_behind_oidc": {
+    target: ENGINE_ORIGIN,
+    changeOrigin: true,
+  },
+};
 
 // The agent service is addressed on the app's own origin (`/agents`), exactly as
 // the SAIA gateway serves it in a deployment, so the browser never needs a
@@ -410,6 +471,9 @@ try {
 // service is listening on a fixed local port. Preview/production builds get the
 // prefix from the gateway, never from this proxy.
 const AGENT_SERVICE_DEV_TARGET = (process.env.AGENT_SERVICE_DEV_PROXY || "").trim();
+const AGENT_SERVICE_DEV_USER = (process.env.AGENT_SERVICE_DEV_USER || "tester").trim();
+const AGENT_SERVICE_DEV_VIA_ENGINE =
+  (process.env.AGENT_SERVICE_DEV_VIA_ENGINE || "").trim().toLowerCase() === "true";
 
 // pi's tool modules, and some of their dependencies, import Node built-ins at load time even
 // though the agent replaces their file access (see src/agent/tools.ts). Map them to browser
@@ -487,13 +551,42 @@ export default defineConfig(({ mode }) => {
   // when it was named explicitly (see AGENT_SERVICE_DEV_TARGET).
   const proxy = {
     ...(oidcProxy ?? {}),
+    ...(mode === "development"
+      ? {
+          "/engine/agents": {
+            target: ENGINE_ORIGIN,
+            changeOrigin: true,
+            rewrite: (path) => path.replace(/^\/engine\/agents/, "/public/agents"),
+          },
+          "/engine": {
+            target: ENGINE_ORIGIN,
+            changeOrigin: true,
+            rewrite: (path) => path.replace(/^\/engine/, "/public/v1"),
+          },
+          "/fs": {
+            target: ENGINE_ORIGIN,
+            changeOrigin: true,
+            rewrite: (path) => path.replace(/^\/fs/, "/public/fs"),
+            headers: { Authorization: `Bearer ${engineApiKey}` },
+          },
+        }
+      : {}),
     ...(mode === "development" && AGENT_SERVICE_DEV_TARGET
       ? {
           "/agents": {
             target: AGENT_SERVICE_DEV_TARGET,
             changeOrigin: true,
-            // The browser bridge keeps a WebSocket open under this prefix.
-            ws: true,
+            rewrite: AGENT_SERVICE_DEV_VIA_ENGINE
+              ? (path) => path.replace(/^\/agents/, "/public/agents")
+              : undefined,
+            // The engine route authenticates with the user's API key and
+            // forwards the Basic OpenCode credential. The direct service route
+            // stands in for the gateway and needs the resolved owner.
+            headers: AGENT_SERVICE_DEV_VIA_ENGINE
+              ? { Authorization: `Bearer ${engineApiKey}` }
+              : { "x-auth-claim-uid": AGENT_SERVICE_DEV_USER },
+            // The engine data route is HTTP/SSE only in v0.2.
+            ws: !AGENT_SERVICE_DEV_VIA_ENGINE,
           },
         }
       : {}),
@@ -507,9 +600,19 @@ export default defineConfig(({ mode }) => {
       codemodeWithoutIsolation(),
       ...(personaDirectory
         ? [
-            personaDirectoryPlugin({
+            assetDirectoryPlugin({
               directory: personaDirectory,
               urlPrefix: PERSONA_URL_PREFIX,
+            }),
+          ]
+        : []),
+      ...(courseDirectory
+        ? [
+            assetDirectoryPlugin({
+              directory: courseDirectory,
+              urlPrefix: COURSE_URL_PREFIX,
+              assetDir: COURSE_ASSET_DIR,
+              name: "course-directory",
             }),
           ]
         : []),
@@ -538,6 +641,7 @@ export default defineConfig(({ mode }) => {
     worker: { format: "es", plugins: () => [nodeShimsPlugin(), codemodeWithoutIsolation()] },
     base: "/",
     server: {
+      allowedHosts: true,
       port: port,
       open: false,
       ...(Object.keys(proxy).length ? { proxy } : {}),
@@ -549,4 +653,3 @@ export default defineConfig(({ mode }) => {
     },
   };
 });
-

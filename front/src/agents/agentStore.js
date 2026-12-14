@@ -10,9 +10,14 @@ import { clearAgentShellHistory } from "./agentShellHistory";
 
 const STORAGE_KEY = "chatai.agents";
 
-// Patches that only track which OpenCode session the agent shows are not a
-// modification of the agent itself, so they must not move its timestamp.
-const SESSION_ONLY_FIELDS = new Set(["sessionId", "sessionSummaries"]);
+// Patches that mirror runtime/session state are not modifications of the
+// agent itself, so they must not move its timestamp.
+const SESSION_ONLY_FIELDS = new Set([
+  "sessionId",
+  "sessionSummaries",
+  "serviceStatus",
+  "serviceExpiresAt",
+]);
 
 const canStore = () => typeof localStorage !== "undefined";
 
@@ -204,24 +209,38 @@ const HIDDEN_SERVICE_STATUSES = new Set(["stopped", "terminated"]);
  * and by id, and a new entry uses the service id as its local id, so two
  * browsers converge on one row instead of importing the same agent twice.
  *
- * Only additions are made: existing local entries keep their session, name and
- * pinning, and agents the user removed locally are not resurrected unless the
- * service still lists a running row (removal deletes the service row too).
+ * Existing entries keep their session, name and pinning; the service-owned
+ * status and Slurm expiry are refreshed from the row.
  *
  * Returns the number of rows added.
  */
 export const mergeServiceAgents = (rows) => {
   if (!Array.isArray(rows)) return 0;
-  const known = new Set();
-  for (const agent of agents) {
-    known.add(agent.id);
-    if (agent.serviceAgentId) known.add(agent.serviceAgentId);
-  }
   const added = [];
+  const updates = new Map();
+  const existing = new Map();
+  for (const agent of agents) {
+    existing.set(agent.id, agent);
+    if (agent.serviceAgentId) existing.set(agent.serviceAgentId, agent);
+  }
   for (const row of rows) {
-    if (!row?.id || known.has(row.id)) continue;
+    if (!row?.id) continue;
+    const current = existing.get(row.id);
+    if (current) {
+      const serviceExpiresAt = row.slurm_expires_at || null;
+      if (
+        current.serviceStatus !== row.status ||
+        (current.serviceExpiresAt ?? null) !== serviceExpiresAt
+      ) {
+        updates.set(current.id, {
+          serviceStatus: row.status,
+          serviceExpiresAt,
+        });
+      }
+      continue;
+    }
     if (HIDDEN_SERVICE_STATUSES.has(row.status)) continue;
-    known.add(row.id);
+    existing.set(row.id, { id: row.id });
     added.push(
       hydrate({
         id: row.id,
@@ -229,6 +248,7 @@ export const mergeServiceAgents = (rows) => {
         serviceAgentId: row.id,
         serviceManaged: true,
         serviceStatus: row.status,
+        serviceExpiresAt: row.slurm_expires_at || null,
         serverUrl: serviceOpencodeUrl(row.id),
         projectId: row.project_id || undefined,
         local: true,
@@ -239,8 +259,11 @@ export const mergeServiceAgents = (rows) => {
       }),
     );
   }
-  if (!added.length) return 0;
-  agents = [...agents, ...added];
+  if (!added.length && !updates.size) return 0;
+  agents = [
+    ...agents.map((agent) => (updates.has(agent.id) ? { ...agent, ...updates.get(agent.id) } : agent)),
+    ...added,
+  ];
   persist();
   emit();
   return added.length;

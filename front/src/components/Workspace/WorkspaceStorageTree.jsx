@@ -20,6 +20,7 @@ import {
   Locked,
   Renew,
   TrashCan,
+  Unlink,
   Upload,
   WarningAlt,
 } from "@carbon/icons-react";
@@ -1941,49 +1942,51 @@ export default function WorkspaceStorageTree({
           <button
             type="button"
             data-guide="workspace-upload"
-            className="btn btn-ghost btn-xs"
+            className="btn btn-ghost btn-xs btn-square"
             onClick={() => uploadInputRef.current?.click()}
             disabled={uploading}
+            title={t("workspace.add_file")}
+            aria-label={t("workspace.add_file")}
           >
             <Upload size={14} />
-            {t("workspace.add_file")}
           </button>
           <button
             type="button"
-            className="btn btn-ghost btn-xs"
+            className="btn btn-ghost btn-xs btn-square"
             onClick={() => createEntry("dir")}
             hidden={targetCapabilities.mkdir !== true}
+            title={t("workspace.new_folder")}
+            aria-label={t("workspace.new_folder")}
           >
             <FolderAdd size={14} />
-            {t("workspace.new_folder")}
           </button>
           <button
             type="button"
-            className="btn btn-ghost btn-xs"
+            className="btn btn-ghost btn-xs btn-square"
             onClick={() => createEntry("file")}
             hidden={
               targetCapabilities.write !== true ||
               targetCapabilities.delete !== true
             }
+            title={t("workspace.new_file")}
+            aria-label={t("workspace.new_file")}
           >
             <DocumentAdd size={14} />
-            {t("workspace.new_file")}
           </button>
           <div
             data-guide="workspace-trash"
-            title={t("workspace.trash_hint")}
+            title={t("workspace.trash")}
             aria-label={t("workspace.trash")}
             onDragOver={dragOverTrash}
             onDragLeave={dragLeaveTrash}
             onDrop={dropOnTrash}
-            className={`btn btn-ghost btn-xs shrink-0 gap-1 ${
+            className={`btn btn-ghost btn-xs btn-square shrink-0 ${
               dropKey === TRASH_DROP_KEY
                 ? "bg-error/10 text-error ring-1 ring-inset ring-error"
                 : "text-error"
             }`}
           >
             <TrashCan size={14} />
-            <span className="truncate">{t("workspace.trash")}</span>
           </div>
           <div className="ml-auto flex items-center gap-1">
             {selection.length > 1 && (
@@ -2012,10 +2015,10 @@ export default function WorkspaceStorageTree({
                 data-guide="workspace-rename"
                 onClick={renameSelection}
                 title={t("workspace.rename_entry")}
-                className="btn btn-ghost btn-xs shrink-0 gap-1"
+                aria-label={t("workspace.rename_entry")}
+                className="btn btn-ghost btn-xs btn-square shrink-0"
               >
                 <Edit size={14} />
-                <span className="truncate">{t("common.rename")}</span>
               </button>
             )}
             {selection.some((item) => item.downloadable) && (
@@ -2024,10 +2027,10 @@ export default function WorkspaceStorageTree({
                 data-guide="workspace-download"
                 onClick={() => void downloadSelection()}
                 title={t("workspace.download")}
-                className="btn btn-ghost btn-xs shrink-0 gap-1"
+                aria-label={t("workspace.download")}
+                className="btn btn-ghost btn-xs btn-square shrink-0"
               >
                 <Download size={14} />
-                <span className="truncate">{t("workspace.download")}</span>
               </button>
             )}
             {selection.length > 0 &&
@@ -2037,10 +2040,10 @@ export default function WorkspaceStorageTree({
                 data-guide="workspace-delete"
                 onClick={deleteSelection}
                 title={t("common.delete")}
-                className="btn btn-ghost btn-xs shrink-0 gap-1 text-error"
+                aria-label={t("common.delete")}
+                className="btn btn-ghost btn-xs btn-square shrink-0 text-error"
               >
                 <TrashCan size={14} />
-                <span className="truncate">{t("common.delete")}</span>
               </button>
             )}
             {allowDetach && selected && (
@@ -2054,12 +2057,14 @@ export default function WorkspaceStorageTree({
                     ? t("workspace.detach_hint")
                     : t("workspace.detach_mount_only")
                 }
-                className="btn btn-secondary btn-xs shrink-0 gap-1"
+                aria-label={t("workspace.detach")}
+                className="btn btn-secondary btn-xs btn-square shrink-0"
               >
-                {detaching && (
+                {detaching ? (
                   <span className="loading loading-spinner loading-xs" />
+                ) : (
+                  <Unlink size={14} />
                 )}
-                <span className="truncate">{t("workspace.detach")}</span>
               </button>
             )}
             <button

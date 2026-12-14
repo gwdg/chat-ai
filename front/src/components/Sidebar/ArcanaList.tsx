@@ -27,7 +27,14 @@ import {
   selectCollapsedTopics,
   toggleTopic,
 } from "../../Redux/reducers/interfaceSettingsSlice";
-import { arcanasProvider, arcanaDisplayName, arcanaPagePath, retryArcanas, useArcanas } from "../../workspace/arcanas";
+import {
+  arcanasProvider,
+  arcanaDisplayName,
+  arcanaPagePath,
+  findArcanaCollection,
+  retryArcanas,
+  useArcanas,
+} from "../../workspace/arcanas";
 import type { RagCollection } from "../../workspace/providers/saiaRag";
 
 /**
@@ -69,15 +76,14 @@ export default function ArcanaList() {
       }),
     );
 
-  const activeCollection = (() => {
-    if (!location.pathname.startsWith("/arcana/")) return null;
-    const encoded = location.pathname.slice("/arcana/".length);
-    try {
-      return decodeURIComponent(encoded);
-    } catch {
-      return encoded;
-    }
-  })();
+  // The page segment is `owner__name`; a tab opened from an older link still
+  // carries `owner%2Fname`, so both spellings resolve here.
+  const activeCollection = location.pathname.startsWith("/arcana/")
+    ? findArcanaCollection(
+        collections,
+        location.pathname.slice("/arcana/".length),
+      )
+    : undefined;
 
   const remove = (collection: RagCollection) => {
     openModal("confirmAction", {
@@ -199,7 +205,7 @@ export default function ArcanaList() {
                   : indexStatus === "partial"
                     ? "bg-warning"
                     : "bg-base-content/20";
-            const active = activeCollection === collection.collection;
+            const active = activeCollection?.collection === collection.collection;
             return (
               <div
                 key={collection.collection}

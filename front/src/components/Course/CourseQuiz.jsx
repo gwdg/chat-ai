@@ -9,6 +9,8 @@ import {
 } from "../../utils/gaiaContent";
 import { newQuizAttemptId, useQuizFeedback } from "../../hooks/useQuizFeedback";
 import { shuffleQuizOptions } from "../../utils/quizOptions";
+import { useCourseMistakes } from "../../hooks/useCourseMistakes";
+import { useCourseProgress } from "./CourseProgressContext";
 import CourseQuizQuestion from "./CourseQuizQuestion";
 import {
   emptyAnswer,
@@ -28,6 +30,8 @@ export default function CourseQuiz({ course, initialSkill = "" }) {
   const [answers, setAnswers] = useState({});
   const optionOrders = useRef(new Map());
   const { submit: submitFeedback } = useQuizFeedback(course);
+  const { refresh: refreshProgress } = useCourseProgress();
+  const mistakes = useCourseMistakes(course);
 
   useEffect(() => {
     setSkillFilter(initialSkill);
@@ -67,11 +71,20 @@ export default function CourseQuiz({ course, initialSkill = "" }) {
       isChoiceQuestion(question) &&
       next.selection.length > 0
     ) {
-      void submitFeedback({
-        question,
-        answer: next,
-        graded: evaluateQuestion(question, next.selection),
-        attemptId: newQuizAttemptId(),
+      const gradedNow = evaluateQuestion(question, next.selection);
+      if (gradedNow.correct) mistakes.markCorrect(question.id);
+      else mistakes.record(question.id);
+      void Promise.resolve(
+        submitFeedback({
+          question,
+          answer: next,
+          graded: evaluateQuestion(question, next.selection),
+          attemptId: newQuizAttemptId(),
+        }),
+      ).then((recorded) => {
+        // A recorded attempt changes the level, so the sidebar and the next
+        // learning-path recommendation should follow it immediately.
+        if (recorded) refreshProgress();
       });
     }
   };
