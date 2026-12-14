@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   buildChairPayload,
   buildParticipantPayload,
+  buildRoomRules,
   clampTeamMaxTurns,
   isPassAnswer,
   parseChairDecision,
@@ -67,7 +68,7 @@ describe("team prompts", () => {
     const system = payload.messages[0];
     expect(system.role).toBe("system");
     expect(system.content).toContain("# Note-taker");
-    expect(system.content).toContain("Analyst (Does Analyst things.)");
+    expect(system.content).toContain("Analyst — Does Analyst things.");
     // A PASS is the explicit way to decline.
     expect(system.content).toContain("answer exactly PASS");
     expect(system.content).toContain("Analyst already answered in this round");
@@ -139,11 +140,24 @@ describe("team prompts", () => {
     ).not.toContain("react to the state");
   });
 
+  it("lists only the other members in a member's room rules", () => {
+    const rules = buildRoomRules({
+      participant: team[0],
+      team,
+      language: "en",
+    });
+    expect(rules).toContain("Other members in this room:");
+    expect(rules).toContain("Analyst");
+    // The speaker is never listed in their own team, which read like a second self.
+    expect(rules).not.toContain(`- ${team[0].name} —`);
+  });
+
   it("tells the assistant who else is in the room", () => {
     const line = teamRosterLine(team);
-    expect(line).toContain("The workspace's AI team:");
+    expect(line).toContain("The workspace's AI team — other participants, not you:");
     expect(line).toContain("Note-taker");
-    expect(line).toContain("do not speak for them");
+    expect(line).toContain("You are the chat assistant");
+    expect(line).toContain("never adopt their name or voice");
     expect(teamRosterLine([])).toBe("");
   });
 

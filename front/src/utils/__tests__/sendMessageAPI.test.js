@@ -205,6 +205,22 @@ describe("buildConversationForAPI", () => {
     expect(result.messages[0].content).toBe("spoken words");
   });
 
+  it("names a team member's answer so it is not read as the model's own", async () => {
+    const localState = {
+      settings: { model: { id: "m" }, enable_tools: false },
+      messages: [
+        { role: "user", content: [{ type: "text", text: "hi" }] },
+        {
+          role: "assistant",
+          content: [{ type: "text", text: "The answer." }],
+          meta: { teamParticipant: { name: "Master Yoda" } },
+        },
+      ],
+    };
+    const result = await buildConversationForAPI(localState);
+    expect(result.messages[1].content).toBe("[Master Yoda] The answer.");
+  });
+
   it("marks earlier empty voice messages when forcing audio input", async () => {
     const localState = {
       settings: { model: { id: "m" }, enable_tools: false },

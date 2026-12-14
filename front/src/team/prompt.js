@@ -103,7 +103,7 @@ export function participantSummary(participant) {
 }
 
 function teamLine(team) {
-  return team.map((member) => `- ${participantSummary(member)}`).join("\n");
+  return team.map(rosterEntry).join("\n");
 }
 
 /**
@@ -112,7 +112,9 @@ function teamLine(team) {
  * them or reacts to their answers as if a new person had joined.
  */
 function rosterEntry(member) {
-  const summary = participantSummary(member)
+  // The raw role line, not participantSummary: that one already carries the name,
+  // and quoting its "You are Master Yoda, …" made the assistant think it was him.
+  const summary = participantRole(member.prompt)
     .replace(/^You are [^,]+,?\s*/i, "")
     .replace(/^Du bist [^,]+,?\s*/i, "");
   const sentence = summary.split(/(?<=[.!?])\s+/)[0] || summary;
@@ -123,9 +125,11 @@ function rosterEntry(member) {
 
 export function teamRosterLine(team = []) {
   if (!team.length) return "";
-  return `The workspace's AI team:\n${team
+  return `The workspace's AI team — other participants, not you:\n${team
     .map(rosterEntry)
-    .join("\n")}\nThey may answer after you; do not speak for them.`;
+    .join(
+      "\n",
+    )}\nYou are the chat assistant. Never answer as them, never write their lines, and never adopt their name or voice. They may answer after you.`;
 }
 
 /**
@@ -135,8 +139,8 @@ export function teamRosterLine(team = []) {
 export function buildRoomRules({
   participant,
   team,
-  fileIndex,
-  answered,
+  fileIndex = [],
+  answered = [],
   language = "en",
 }) {
   const others = team.filter((member) => member.slug !== participant.slug);
@@ -145,8 +149,8 @@ export function buildRoomRules({
     .join("\n");
   return `You are ${participant.name}, one member of an AI team that shares a single chat with a human user.
 
-Your team:
-${teamLine(team)}
+Other members in this room:
+${others.length ? teamLine(others) : "(none — you are the only member)"}
 
 How this room works:
 - The user's messages are the goal. Answer to them, not to the other members.

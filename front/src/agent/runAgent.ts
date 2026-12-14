@@ -263,9 +263,11 @@ async function toAgentMessages(
       }
       const answer = stripThink(String(stripArcanaDocumentMarkers(text) ?? ""));
       if (!answer) continue;
+      // Name a team member's answer: the model must not read it as its own turn.
+      const speaker = message.meta?.teamParticipant?.name;
       out.push({
         role: "assistant",
-        content: [{ type: "text", text: answer }],
+        content: [{ type: "text", text: speaker ? `[${speaker}] ${answer}` : answer }],
         api: "openai-completions",
         provider: PROVIDER,
         model: spec.id,

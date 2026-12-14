@@ -1843,10 +1843,14 @@ active. The workspace's `teamMaxTurns` (1-6, default 6) is the round's cap, read
 `clampTeamMaxTurns`; with several attached workspaces the strictest cap wins, and the panel prints it
 as the round's cost.
 
-**The room is named in the prompt.** `runAgent` loads the enabled members of every
-active team the chat is attached to and appends `teamRosterLine(team)` — "The workspace's AI team: …
-They may answer after you; do not speak for them" — so the chat model knows who else is present. The
-members themselves already see the roster in `buildRoomRules`.
+**The room is named in the prompt.** `runAgent` loads the enabled members of every active team the
+chat is attached to and appends `teamRosterLine(team)`: the roster is explicitly **third person** ("The
+workspace's AI team — other participants, not you … You are the chat assistant. Never answer as them,
+never write their lines, and never adopt their name or voice"), and each entry is the member's role
+line, never the `You are <name>, …` opening of its prompt. Past team answers are tagged `[Name]` in
+both histories (`sendMessage`'s `buildConversationForAPI` and `runAgent`'s `toAgentMessages`), so the
+chat model does not read them as its own turns. Members see only the **other** members in
+`buildRoomRules`.
 
 **The appended prompt is inspectable.** `utils/promptTrace.js` keeps the blocks of the **last**
 request per chat, labelled with the feature that added each (`prompt_trace.base`, `.agent`,

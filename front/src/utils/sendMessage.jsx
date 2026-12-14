@@ -235,6 +235,21 @@ export async function buildConversationForAPI(localState, { forceAudioInput = fa
         const ignoreAudioForMessage =
           ignoreAudio ||
           (forceAudioInput && (message.role !== "user" || index !== lastUserIndex));
+        // A team answer is an assistant message, but it was said by a participant,
+        // not by the chat model; the name keeps the model from continuing in their
+        // voice or believing it wrote the line itself.
+        const speaker = message.meta?.teamParticipant?.name;
+        if (speaker) {
+          const textIndex = itemsForApi.findIndex(
+            (item) => item?.type === "text" && typeof item?.text === "string",
+          );
+          if (textIndex >= 0) {
+            itemsForApi[textIndex] = {
+              ...itemsForApi[textIndex],
+              text: `[${speaker}] ${itemsForApi[textIndex].text}`,
+            };
+          }
+        }
         return {
           role: message.role,
           content: await processContentItems({

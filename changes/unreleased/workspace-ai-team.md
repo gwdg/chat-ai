@@ -53,6 +53,10 @@ user and answer one after another.
 - **No role files in the workspace.** A member's prompt lives in its row; the add dialog no longer
   offers workspace files, and Dexie v22 adopts the text of pre-v22 files, clears the path and removes
   the role file the app owned. Removing a member deletes only its row, and a member is unique by name.
+- **No identity drift.** The assistant's roster is explicitly third person ("other participants, not
+  you … never adopt their name or voice"), the entry quotes the role line rather than the prompt's
+  "You are <name>, …" opening, and past team answers are tagged `[Name]` in both the plain and agent
+  histories. Members see only the other members in their room rules.
 - **@mentions route the prompt.** A message naming a member with @ skips the chat model and is
   answered by that member, whose name now appears in front of the reply. The composer autocompletes
   @ against the active team with the arrow keys and Enter/Tab.
