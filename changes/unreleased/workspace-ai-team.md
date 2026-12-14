@@ -30,6 +30,10 @@ user and answer one after another.
 - **Language.** The team answers in the workspace's language: `Automatic` follows the interface
   language, or it is pinned to German or English in the Team tab. The starter team's files are written
   in the interface language they are created in; the runtime enforces the answer language either way.
+- **React.** A button starts a round on the conversation as it stands, without a new prompt and even
+  when a teammate answered last. The request carries one user-role stimulus line; the stored transcript
+  gets no synthetic question. The round also keeps its own transcript, so the chair sees an answer as
+  soon as it was produced.
 - **One master switch.** Turning the team off pauses every member without touching their own
   switches, so switching it back on restores the selection; the per-chat "answers after each message"
   switch still decides whether a round starts at all. The workspace-level state (members, flags,

@@ -23,6 +23,7 @@ vi.mock("../../../db/workspaceDb", () => ({
 
 vi.mock("../../../hooks/useTeamRound", () => ({
   TEAM_RUN_EVENT: "chatai:team-run",
+  TEAM_STIMULUS_EVENT: "chatai:team-stimulus",
   TEAM_STOP_EVENT: "chatai:team-stop",
   teamAutoEnabled: () => true,
   setTeamAutoEnabled: vi.fn(),
@@ -125,6 +126,24 @@ describe("WorkspaceTeamPanel", () => {
 
     expect(screen.getByRole("button", { name: /^Run$/ })).toBeDisabled();
     expect(screen.getByText(/Team paused/)).toBeInTheDocument();
+  });
+
+  it("asks the team to react to the conversation as it stands", () => {
+    rows.length = 0;
+    rows.push(member());
+    workspaceRows.rows = [
+      { id: "w1", name: "Workspace", teamLanguage: "auto" },
+    ];
+    const received = [];
+    const listener = () => received.push("stimulus");
+    window.addEventListener("chatai:team-stimulus", listener);
+    try {
+      render(<WorkspaceTeamPanel workspaceIds={["w1"]} />);
+      fireEvent.click(screen.getByRole("button", { name: /^React$/ }));
+      expect(received).toHaveLength(1);
+    } finally {
+      window.removeEventListener("chatai:team-stimulus", listener);
+    }
   });
 
   it("opens the suggestion dialog for the first workspace", () => {

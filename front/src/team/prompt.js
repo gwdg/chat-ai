@@ -52,6 +52,14 @@ export const TEAM_TOOLS = [
 
 export const PASS = "PASS";
 
+/**
+ * The stimulus the "React" button sends. It is never stored in the transcript and
+ * never rendered: it is a user-role line appended to the request, so the team answers
+ * the conversation as it stands instead of waiting for a new question.
+ */
+export const STIMULUS_MESSAGE =
+  "The user has not written a new message. They ask the team to respond to the conversation as it stands: continue, correct, add what is missing, or say explicitly that nothing needs to be added.";
+
 /** True when a member declined to add anything. */
 export function isPassAnswer(text) {
   const value = String(text || "")
@@ -136,11 +144,13 @@ export function buildParticipantPayload({
   model,
   settings = {},
   language = "en",
+  stimulus = false,
 }) {
   const history = historyFor(messages, {
     maxMessages: MAX_HISTORY_MESSAGES,
     maxChars: MAX_HISTORY_CHARS,
   });
+  if (stimulus) history.push({ role: "user", content: STIMULUS_MESSAGE });
   return {
     settings: {
       model,
@@ -170,7 +180,13 @@ export function buildParticipantPayload({
  * The chair: an invisible call that decides who speaks next, or that the round is
  * over. It never produces user-visible text.
  */
-export function buildChairPayload({ team, messages, answered = [], model }) {
+export function buildChairPayload({
+  team,
+  messages,
+  answered = [],
+  model,
+  stimulus = false,
+}) {
   const history = historyFor(messages, {
     maxMessages: MAX_CHAIR_MESSAGES,
     maxChars: MAX_CHAIR_CHARS,
@@ -194,6 +210,11 @@ Members: ${slugs.join(", ")}.`,
         content: [
           `Already answered in this round: ${answered.length ? answered.join(", ") : "nobody"}.`,
           `Maximum turns in a round: ${MAX_TEAM_TURNS}.`,
+          ...(stimulus
+            ? [
+                "The user did not write a new message: they asked the team to react to the state of the conversation. Someone should speak unless it is already answered.",
+              ]
+            : []),
           "",
           "Transcript:",
           ...history.map(

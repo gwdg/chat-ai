@@ -102,6 +102,40 @@ describe("team prompts", () => {
     expect(german.messages[0].content).toContain("Antworte auf Deutsch");
   });
 
+  it("adds the stimulus as a user line without touching the transcript", () => {
+    const stimulus = buildParticipantPayload({
+      participant: team[0],
+      team,
+      messages,
+      language: "en",
+      stimulus: true,
+    });
+    expect(stimulus.messages.at(-1)).toEqual({
+      role: "user",
+      content: expect.stringContaining("They ask the team to respond"),
+    });
+    // Four transcript messages in, seven out with the stimulus; nothing else changed.
+    const plain = buildParticipantPayload({
+      participant: team[0],
+      team,
+      messages,
+      language: "en",
+    });
+    expect(stimulus.messages.length).toBe(plain.messages.length + 1);
+    expect(messages.some((message) => message.role === "user" && message.content[0].text === "")).toBe(true);
+
+    const chair = buildChairPayload({
+      team,
+      messages,
+      model: "m1",
+      stimulus: true,
+    });
+    expect(chair.messages[1].content).toContain("react to the state of the conversation");
+    expect(
+      buildChairPayload({ team, messages, model: "m1" }).messages[1].content,
+    ).not.toContain("react to the state");
+  });
+
   it("gives the chair the members and the round so far", () => {
     const payload = buildChairPayload({
       team,
