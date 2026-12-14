@@ -14,10 +14,14 @@ user and answer one after another.
 - **Members read, never write.** Each turn gets two tools, `list_files` and `read_file`, resolved
   against the workspace the browser agent uses. Paths cannot escape the workspace, reads stop at
   60 KiB, and there is no write, shell or MCP.
-- **The starter team ships five scientific roles** — Note-taker (protocol with evidence and open
-  questions), Analyst (comparison, magnitude, uncertainty, counter-reading), Reviewer (method,
+- **The starter team ships eight roles.** The scientific core: Note-taker (protocol with evidence and
+  open questions), Analyst (comparison, magnitude, uncertainty, counter-reading), Reviewer (method,
   statistics, claim-versus-file consistency), Librarian (which file answers the question, and what is
-  stale) and Synthesizer (the one answer a round should end on). One click writes all five files.
+  stale) and Synthesizer (the one answer a round should end on). The craft roles: Designer (one
+  self-contained HTML document or Mermaid diagram, accessible and offline), Visualizer (a Chart.js,
+  Graphviz or Vega-Lite chart from a workspace file, with the mapping and the reading) and Writer (a
+  readable Markdown section, summary or report). Artifacts live in the chat and render there; the team
+  still never writes the workspace. One click writes all eight files.
 - **Suggest** reads the chat digest and a bounded file index — never file contents — and proposes up
   to three members with complete AGENTS.md drafts; accepting writes the files.
 - **Team answers are normal assistant messages** with the member's name above them, so they persist,
