@@ -32,4 +32,28 @@ describe("reasoningParams", () => {
   it("returns no parameters for unknown models", () => {
     expect(reasoningParams("not-a-configured-model", {})).toEqual({});
   });
+
+  it("defaults DeepSeek V4.1 1214 and Qwen4 to reasoning off", () => {
+    // deepseek-v4.1-flash-1214 options: ["none", "low", "high", "max"]
+    expect(reasoningParams("deepseek-v4.1-flash-1214", {})).toEqual({
+      chat_template_kwargs: { enable_thinking: false },
+    });
+    expect(reasoningParams("deepseek-v4.1-flash-1214", { reasoning_effort: 1 })).toEqual({
+      chat_template_kwargs: { enable_thinking: true, reasoning_effort: "low" },
+    });
+    expect(reasoningParams("deepseek-v4.1-flash-1214", { reasoning_effort: 3 })).toEqual({
+      chat_template_kwargs: { enable_thinking: true, reasoning_effort: "max" },
+    });
+
+    // qwen4-35b-a3b options: ["off", "low", "high", "xhigh"]
+    expect(reasoningParams("qwen4-35b-a3b", {})).toEqual({
+      chat_template_kwargs: { reasoning_effort: "off" },
+    });
+    expect(reasoningParams("qwen4-35b-a3b", { reasoning_effort: 1 })).toEqual({
+      chat_template_kwargs: { enable_thinking: true, reasoning_effort: "low" },
+    });
+    expect(reasoningParams("qwen4-35b-a3b", { reasoning_effort: 3 })).toEqual({
+      chat_template_kwargs: { enable_thinking: true, reasoning_effort: "xhigh" },
+    });
+  });
 });
