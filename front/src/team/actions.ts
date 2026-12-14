@@ -5,6 +5,7 @@ import {
   saveTeamParticipant,
 } from "../db/workspaceDb";
 import type { TeamParticipantRow } from "../db/dbTypes";
+import type { TeamPersonality } from "./personalities";
 import { createWorkspaceRootProvider } from "../workspace/workspaceRoot";
 import { streamOf } from "../workspace/bytes";
 import { starterPromptPath, starterTeamFor } from "./starterTeam";
@@ -80,29 +81,50 @@ export async function addStarterTeam(
   bundle: StarterBundle = "science",
 ): Promise<{ added: number; skipped: number }> {
   const existing = await listTeamParticipants(workspaceId);
-  const known = new Set(existing.map((member) => member.slug));
+  // A role counts as present by slug or by name: a member added by hand may hold
+  // the name while its slug carries a suffix, and adding its file again would
+  // either overwrite it or fail the row insert.
+  const known = new Set(
+    existing.flatMap((member) => [
+      member.slug,
+      String(member.name || "")
+        .trim()
+        .toLowerCase(),
+    ]),
+  );
   const seeds = starterTeamFor(language, bundle);
-  const missing = seeds.filter((seed) => !known.has(seed.slug));
+  const missing = seeds.filter(
+    (seed) =>
+      !known.has(seed.slug) &&
+      !known.has(seed.name.trim().toLowerCase()),
+  );
   if (!missing.length) return { added: 0, skipped: seeds.length };
 
   const root = createWorkspaceRootProvider(workspaceId);
   await root.connect().catch(() => {});
+  let added = 0;
   try {
     for (const seed of missing) {
       const path = `/${starterPromptPath(seed.slug)}`;
-      await root.write(path, streamOf(seed.prompt), { overwrite: true });
-      await saveTeamParticipant({
-        workspaceId,
-        name: seed.name,
-        prompt: seed.prompt,
-        sourcePath: path,
-        enabled: true,
-      });
+      try {
+        await root.write(path, streamOf(seed.prompt), { overwrite: true });
+        await saveTeamParticipant({
+          workspaceId,
+          name: seed.name,
+          prompt: seed.prompt,
+          sourcePath: path,
+          enabled: true,
+        });
+        added += 1;
+      } catch (reason) {
+        // One colliding role must not abort the rest of the bundle.
+        if (reason?.code !== "DUPLICATE_MEMBER") throw reason;
+      }
     }
   } finally {
     root.close?.();
   }
-  return { added: missing.length, skipped: seeds.length - missing.length };
+  return { added, skipped: seeds.length - added };
 }
 
 /**
@@ -170,23 +192,78 @@ export async function addSuggestedTeam(
 
   const root = createWorkspaceRootProvider(workspaceId);
   await root.connect().catch(() => {});
+  let added = 0;
   try {
     for (const candidate of missing) {
       const slug = teamFileSlug(candidate.name);
       const path = `/agents/${slug}/AGENTS.md`;
-      await root.write(path, streamOf(candidate.prompt), { overwrite: true });
-      await saveTeamParticipant({
-        workspaceId,
-        name: candidate.name,
-        prompt: candidate.prompt,
-        sourcePath: path,
-        enabled: true,
-      });
+      try {
+        await root.write(path, streamOf(candidate.prompt), { overwrite: true });
+        await saveTeamParticipant({
+          workspaceId,
+          name: candidate.name,
+          prompt: candidate.prompt,
+          sourcePath: path,
+          enabled: true,
+        });
+        added += 1;
+      } catch (reason) {
+        if (reason?.code !== "DUPLICATE_MEMBER") throw reason;
+      }
     }
   } finally {
     root.close?.();
   }
-  return { added: missing.length, skipped: candidates.length - missing.length };
+  return { added, skipped: candidates.length - added };
+}
+
+/**
+ * Adds the named teammates the user picked. A name the team already has is skipped,
+ * and one refused role never aborts the batch, like the starter bundles.
+ */
+export async function addPersonalityTeam(
+  workspaceId: string,
+  persons: TeamPersonality[],
+): Promise<{ added: number; skipped: number }> {
+  const existing = await listTeamParticipants(workspaceId);
+  const keys = new Set(
+    existing.flatMap((member) => [
+      member.slug,
+      String(member.name || "")
+        .trim()
+        .toLowerCase(),
+    ]),
+  );
+  const missing = persons.filter(
+    (person) =>
+      !keys.has(person.slug) && !keys.has(person.name.trim().toLowerCase()),
+  );
+  if (!missing.length) return { added: 0, skipped: persons.length };
+
+  const root = createWorkspaceRootProvider(workspaceId);
+  await root.connect().catch(() => {});
+  let added = 0;
+  try {
+    for (const person of missing) {
+      const path = `/agents/${person.slug}/AGENTS.md`;
+      try {
+        await root.write(path, streamOf(person.prompt), { overwrite: true });
+        await saveTeamParticipant({
+          workspaceId,
+          name: person.name,
+          prompt: person.prompt,
+          sourcePath: path,
+          enabled: true,
+        });
+        added += 1;
+      } catch (reason) {
+        if (reason?.code !== "DUPLICATE_MEMBER") throw reason;
+      }
+    }
+  } finally {
+    root.close?.();
+  }
+  return { added, skipped: persons.length - added };
 }
 
 /**

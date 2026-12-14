@@ -5117,6 +5117,9 @@ saia-fs  ->  &lt;root&gt;/tester/notes/a.txt</pre>
           starter team is the same mechanism with nine roles in three bundles: science (the
           scientific core plus Designer, Visualizer and Writer), teaching (Tutor, Note-taker,
           Librarian, Writer, Designer) and data (Analyst, Visualizer, Reviewer, Librarian, Writer).
+          A named picker below the bundles adds colleagues with a first name and a personality by
+          need (Timo the proposal reviewer, Aylin the data analyst, Clara the tutor, …); each becomes
+          the same ordinary member with its own <code>agents/&lt;first name&gt;/AGENTS.md</code>.
           The craft roles return artifacts **in the chat** — a self-contained ```html document or a
           ```mermaid diagram, a ```chart/```graphviz/```vega chart built from a workspace file, or a
           Markdown section. The app renders those fences, so the team still never writes the
@@ -5186,6 +5189,9 @@ saia-fs  ->  &lt;root&gt;/tester/notes/a.txt</pre>
         <tr><td><span class="mono">team/starterTeam.ts</span></td>
             <td>The nine-role catalogue, the three bundles (<code>starterTeamFor(language, bundle)</code>)
                 and the path convention</td></tr>
+        <tr><td><span class="mono">team/personalities.ts</span></td>
+            <td>The eight named teammates (two per need) with a role and a complete AGENTS.md in
+                both languages</td></tr>
         <tr><td><span class="mono">team/actions.ts</span></td>
             <td>The starter and suggestion writes, plus the removal that takes the member's
                 <code>AGENTS.md</code> with it; a bundle adds only the roles the team does not have</td></tr>
@@ -5197,8 +5203,9 @@ saia-fs  ->  &lt;root&gt;/tester/notes/a.txt</pre>
         <tr><td><span class="mono">modals/Workspace/TeamMemberModal.jsx</span>,
                 <span class="mono">TeamSuggestModal.jsx</span>,
                 <span class="mono">TeamSaveArtefactModal.jsx</span></td>
-            <td>Add/edit a member and its model; review and accept suggestions; confirm the
-                artifact's name before it is written under <code>design/</code></td></tr>
+            <td>Add/edit a member and its model; review and accept suggestions; pick named
+                teammates by need; confirm the artifact's name before it is written under
+                <code>design/</code></td></tr>
         <tr><td><span class="mono">db/workspaceDb.ts</span></td>
             <td>Participant CRUD, unique slugs per workspace, the live list</td></tr>
         <tr><td><span class="mono">team/roundStore.ts</span></td>

@@ -76,7 +76,7 @@ export const featureGuides = {
   workspace_team: {
     titleKey: "feature_guide.workspace_team.title",
     prompt:
-      "Open the Team tab of the workspace's right-hand panel to run AI team members. A member is an AGENTS.md file or a plain prompt; it reads this chat and the workspace, answers after your message, and an invisible chair decides who speaks next (at most six answers per message, tunable to one to six). @Name in a prompt forces the first speaker, the chair's reason shows under the current speaker, Undo last round removes the trailing round, and Save to workspace on a team message writes its HTML or diagram artifact under design/. The starter picker offers the Science, Teaching and Data bundles and stays available after the first one, adding only the roles the team does not have yet. Suggest proposes members from the chat and the file tree. Stop ends the round; Run now answers the conversation as it stands when the auto switch is off.",
+      "Open the Team tab of the workspace's right-hand panel to run AI team members. A member is an AGENTS.md file or a plain prompt; it reads this chat and the workspace, answers after your message, and an invisible chair decides who speaks next (at most six answers per message, tunable to one to six). @Name in a prompt forces the first speaker, the chair's reason shows under the current speaker, Undo last round removes the trailing round, and Save to workspace on a team message writes its HTML or diagram artifact under design/. The starter picker offers the Science, Teaching and Data bundles and stays available after the first one, adding only the roles the team does not have yet. Suggest proposes members from the chat and the file tree; a named picker below the bundles offers real names and personalities by need (Timo reviews research proposals, Aylin analyses data, Clara teaches), each with its own AGENTS.md. Stop ends the round; Run now answers the conversation as it stands when the auto switch is off.",
     keywords: [
       "ai team",
       "ki-team",
@@ -122,8 +122,13 @@ export const featureGuides = {
         prepare: openWorkspaceTeam,
       },
       {
-        target: '[data-guide="team-run"]',
+        target: '[data-guide="team-personalities"]',
         textKey: "feature_guide.workspace_team.step6",
+        prepare: openWorkspaceTeam,
+      },
+      {
+        target: '[data-guide="team-run"]',
+        textKey: "feature_guide.workspace_team.step7",
         prepare: openWorkspaceTeam,
       },
     ],

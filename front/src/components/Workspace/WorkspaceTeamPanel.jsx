@@ -8,6 +8,7 @@ import {
   Sparkles,
   Square,
   Trash2,
+  UserRound,
   Users,
 } from "lucide-react";
 
@@ -189,15 +190,22 @@ export default function WorkspaceTeamPanel({
 
   // A bundle counts only the roles this workspace does not have yet, and it stops
   // being offered once it has none: the picker must not promise members it would skip.
-  const existingSlugs = new Set(
+  const existingKeys = new Set(
     allMembers
       .filter((member) => member.workspaceId === ids[0])
-      .map((member) => member.slug),
+      .flatMap((member) => [
+        member.slug,
+        String(member.name || "")
+          .trim()
+          .toLowerCase(),
+      ]),
   );
   const bundles = STARTER_BUNDLES.map((bundle) => ({
     bundle,
     missing: starterTeamFor(interfaceLanguage, bundle).filter(
-      (seed) => !existingSlugs.has(seed.slug),
+      (seed) =>
+        !existingKeys.has(seed.slug) &&
+        !existingKeys.has(seed.name.trim().toLowerCase()),
     ),
   })).filter((entry) => entry.missing.length > 0);
 
@@ -440,6 +448,25 @@ export default function WorkspaceTeamPanel({
               </p>
             ) : null}
             {id === ids[0] && bundlePicker}
+            {id === ids[0] && (
+              <div className="mt-1 px-1">
+                <button
+                  type="button"
+                  data-guide="team-personalities"
+                  onClick={() =>
+                    openModal("teamPersonalities", {
+                      workspaceId: ids[0],
+                      taken: [...existingKeys],
+                    })
+                  }
+                  title={t("team.personalities_hint")}
+                  className="flex w-full items-center justify-center gap-1.5 rounded-md border border-dashed border-base-300 px-2 py-1.5 text-[11px] font-medium text-base-content/70 hover:border-accent hover:text-accent"
+                >
+                  <UserRound className="h-3.5 w-3.5" aria-hidden="true" />
+                  {t("team.personalities")}
+                </button>
+              </div>
+            )}
           </section>
         ))}
       </div>

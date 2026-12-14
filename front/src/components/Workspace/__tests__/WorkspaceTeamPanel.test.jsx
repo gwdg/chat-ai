@@ -212,7 +212,7 @@ describe("WorkspaceTeamPanel", () => {
       "writer",
       "designer",
     ]) {
-      rows.push(member({ id: slug, slug }));
+      rows.push(member({ id: slug, slug, name: slug }));
     }
     render(<WorkspaceTeamPanel workspaceIds={["w1"]} />);
 
