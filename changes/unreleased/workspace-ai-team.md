@@ -50,9 +50,12 @@ user and answer one after another.
   blocks the last request appended to the system prompt — workspace, team, Arcana, connected agents,
   mounts, write access, date, and the plain path's memories and voice mode — each labelled with the
   feature that added it. It covers the screen on a phone.
-- **No duplicates, no orphan files.** A member is unique by name and by AGENTS.md; the add dialog
-  hides files another member uses. Removing a member asks nothing and deletes its AGENTS.md unless a
-  sibling still points at it.
+- **No role files in the workspace.** A member's prompt lives in its row; the add dialog no longer
+  offers workspace files, and Dexie v22 adopts the text of pre-v22 files, clears the path and removes
+  the role file the app owned. Removing a member deletes only its row, and a member is unique by name.
+- **@mentions route the prompt.** A message naming a member with @ skips the chat model and is
+  answered by that member, whose name now appears in front of the reply. The composer autocompletes
+  @ against the active team with the arrow keys and Enter/Tab.
 - **Save an artifact.** A team message with an HTML/diagram fence gets a "Save to workspace" action
   that writes it under `design/` — on the user's confirmation, so the model still never writes.
 - **Run now.** One button starts a round on the conversation as it stands, without a new prompt and

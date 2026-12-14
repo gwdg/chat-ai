@@ -400,6 +400,61 @@ export class AppDB extends Dexie {
       workspace_participants:
         'id, workspaceId, slug, [workspaceId+slug], [workspaceId+enabled]',
     });
+
+    // The team's prompts used to live as `agents/<slug>/AGENTS.md` files inside the
+    // workspace, which put app data next to the user's own work. Adopt the file text
+    // into the row, clear the path, and remove the role file the app owned (only the
+    // exact `agents/<slug>/AGENTS.md` of that member; anything else stays).
+    this.version(22).upgrade(async () => {
+      const participants = await this.table("workspace_participants").toArray();
+      for (const member of participants) {
+        if (!member.sourcePath) continue;
+        const path = String(member.sourcePath).startsWith("/")
+          ? member.sourcePath
+          : `/${member.sourcePath}`;
+        const sourceId = `workspace-browser:${member.workspaceId}`;
+        const nodes = await this.table("workspace_nodes")
+          .where("[sourceId+path]")
+          .equals([sourceId, path])
+          .toArray();
+        const node = nodes.sort((a, b) => (a.id < b.id ? -1 : 1))[0];
+        let prompt = member.prompt;
+        if (node) {
+          const blob = await this.table("workspace_blobs").get(node.id);
+          if (blob?.data) {
+            const text = new TextDecoder().decode(blob.data);
+            if (text.trim()) prompt = text;
+          }
+        }
+        await this.table("workspace_participants").update(member.id, {
+          prompt,
+          sourcePath: null,
+        });
+        if (!node) continue;
+        if (
+          path.toLowerCase() !==
+          `/agents/${member.slug}/AGENTS.md`.toLowerCase()
+        ) {
+          continue;
+        }
+        await this.table("workspace_blobs").delete(node.id).catch(() => {});
+        await this.table("workspace_nodes").delete(node.id).catch(() => {});
+        for (const dir of [`/agents/${member.slug}`, "/agents"]) {
+          const children = await this.table("workspace_nodes")
+            .where("[sourceId+parentPath]")
+            .equals([sourceId, dir])
+            .count();
+          if (children) break;
+          const rows = await this.table("workspace_nodes")
+            .where("[sourceId+path]")
+            .equals([sourceId, dir])
+            .toArray();
+          for (const row of rows) {
+            await this.table("workspace_nodes").delete(row.id);
+          }
+        }
+      }
+    });
   }
 }
 

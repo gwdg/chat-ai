@@ -456,6 +456,7 @@ export type TeamParticipantRow = {
   slug: string
   name: string
   prompt: string
+  /** Legacy only: prompts live in this row now; Dexie v22 clears the column. */
   sourcePath?: string | null
   /** A model id; unset means "the chat's model". */
   model?: string | null

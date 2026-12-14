@@ -22,6 +22,11 @@ import SpeechModePanel from "./SpeechModePanel";
 import { useSendMessage } from "../../hooks/useSendMessage";
 import { useSpeechSession } from "../../hooks/useSpeechSession";
 import { loadFileMeta } from "../../db";
+import {
+  useChatWorkspaces,
+  useTeamParticipantsFor,
+  useWorkspaceList,
+} from "../../db/workspaceDb";
 import { getFileType } from "../../utils/attachments";
 import { modelSupportsFileType } from "../../utils/modelCapabilities";
 import { getSpeechModule } from "../../utils/speechAudio";
@@ -56,6 +61,25 @@ export default function Prompt({
   // pair in the prompt there.
   const { isCompact, isShort } = usePanelLayout();
   const experience = useExperience(userData);
+  // The @mention autocomplete only offers members of an active team in a
+  // workspace this chat is attached to.
+  const chatWorkspaces = useChatWorkspaces(localState?.id);
+  const teamWorkspaceIds = [
+    ...new Set(chatWorkspaces.map((link) => link?.workspaceId).filter(Boolean)),
+  ];
+  const teamParticipants = useTeamParticipantsFor(teamWorkspaceIds);
+  const workspaceRows = useWorkspaceList() ?? [];
+  const pausedTeams = new Set(
+    workspaceRows
+      .filter((row) => row.teamEnabled === false)
+      .map((row) => row.id),
+  );
+  const teamMembers = teamParticipants.filter(
+    (member) =>
+      member.enabled !== false &&
+      teamWorkspaceIds.includes(member.workspaceId) &&
+      !pausedTeams.has(member.workspaceId),
+  );
   const canChooseModel = experience.ui.model_selector;
   const modelName =
     localState?.settings?.model?.name || localState?.settings?.model?.id || "";
@@ -197,6 +221,7 @@ export default function Prompt({
         <div className={`flex w-full flex-col ${isShort ? "gap-1" : "gap-4"} relative select-none rounded-2xl shadow-lg text-base-content bg-base-100`} >
         {/* Prompt Text Area */}
         <PromptTextArea
+          teamMembers={teamMembers}
           localState={localState}
           setLocalState={setLocalState}
           handleSend={handleSend}

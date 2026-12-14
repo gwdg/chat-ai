@@ -440,15 +440,7 @@ export default React.memo(({ localState, setLocalState, message_index, modelsDat
       className={`text-base-content overflow-hidden
           ${editMode ? "px-1 pt-1" : "px-3 pt-3"}`}
     >
-      {teamParticipant && (
-        <div
-          className="mb-1 flex items-center gap-1.5 text-[11px] font-semibold text-accent"
-          data-guide="team-message-name"
-        >
-          <Bot className="h-3.5 w-3.5" aria-hidden="true" />
-          {teamParticipant.name}
-        </div>
-      )}
+
       {isContentEmpty ? (
         <div
           className={`flex flex-col
@@ -575,6 +567,22 @@ export default React.memo(({ localState, setLocalState, message_index, modelsDat
               >
                 {isAgentTurn ? (
                   <AgentSteps agentMessages={message.meta.agent} isLoading={loading} renderMode={renderMode} />
+                ) : teamParticipant ? (
+                  // "Timo: answer" — the speaker is part of the reply, so a copied
+                  // snippet or a screenshot still says who answered.
+                  <div className="flex items-start gap-1.5">
+                    <span
+                      className="shrink-0 text-sm font-semibold leading-6 text-accent"
+                      data-guide="team-message-name"
+                    >
+                      {teamParticipant.name}:
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <MarkdownRenderer isLoading={loading} renderMode={renderMode}>
+                        {message.content[0]?.text}
+                      </MarkdownRenderer>
+                    </div>
+                  </div>
                 ) : (
                   <MarkdownRenderer isLoading={loading} renderMode={renderMode}>
                     {message.content[0]?.text}

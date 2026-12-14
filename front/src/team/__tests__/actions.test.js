@@ -14,21 +14,6 @@ vi.mock("../../db/workspaceDb", () => ({
   DuplicateTeamMemberError: class DuplicateTeamMemberError extends Error {},
 }));
 
-const write = vi.fn(async () => {});
-const remove = vi.fn(async () => {});
-
-vi.mock("../../workspace/workspaceRoot", () => ({
-  createWorkspaceRootProvider: () => ({
-    connect: async () => {},
-    close: () => {},
-    write,
-    remove,
-  }),
-}));
-
-vi.mock("../../workspace/bytes", () => ({
-  streamOf: (text) => text,
-}));
 
 import {
   addCatalogueEntries,
@@ -37,8 +22,6 @@ import {
 } from "../actions";
 
 beforeEach(() => {
-  write.mockClear();
-  remove.mockClear();
   saveTeamParticipant.mockReset();
   saveTeamParticipant.mockResolvedValue("member-id");
   deleteTeamParticipant.mockClear();
@@ -47,9 +30,7 @@ beforeEach(() => {
 
 describe("addSuggestedTeam", () => {
   it("skips a suggestion the team already has, by name or by file", async () => {
-    listTeamParticipants.mockResolvedValue([
-      { name: "Reviewer", sourcePath: "/agents/reviewer/AGENTS.md" },
-    ]);
+    listTeamParticipants.mockResolvedValue([{ name: "Reviewer" }]);
 
     await expect(
       addSuggestedTeam("w1", [
@@ -63,14 +44,12 @@ describe("addSuggestedTeam", () => {
   });
 
   it("does not touch a file when every candidate is already there", async () => {
-    listTeamParticipants.mockResolvedValue([
-      { name: "Reviewer", sourcePath: "/agents/reviewer/AGENTS.md" },
-    ]);
+    listTeamParticipants.mockResolvedValue([{ name: "Reviewer" }]);
 
     await expect(
       addSuggestedTeam("w1", [{ name: "Reviewer", prompt: "# Reviewer" }]),
     ).resolves.toEqual({ added: 0, skipped: 1 });
-    expect(write).not.toHaveBeenCalled();
+    expect(saveTeamParticipant).not.toHaveBeenCalled();
   });
 });
 
@@ -99,50 +78,14 @@ describe("addCatalogueEntries", () => {
       ]),
     ).resolves.toEqual({ added: 1, skipped: 1 });
     expect(saveTeamParticipant.mock.calls[0][0].name).toBe("Master Yoda");
-    expect(write).toHaveBeenCalledWith(
-      "/agents/yoda/AGENTS.md",
-      "# Master Yoda",
-      { overwrite: true },
-    );
   });
 });
 
 describe("removeTeamMember", () => {
-  it("removes the row and the AGENTS.md file", async () => {
-    listTeamParticipants.mockResolvedValue([]);
-
-    await removeTeamMember({
-      id: "p1",
-      workspaceId: "w1",
-      sourcePath: "/agents/reviewer/AGENTS.md",
-    });
-
-    expect(deleteTeamParticipant).toHaveBeenCalledWith("p1");
-    expect(remove).toHaveBeenCalledWith("/agents/reviewer/AGENTS.md", {
-      recursive: false,
-    });
-  });
-
-  it("keeps a file another member still points at", async () => {
-    listTeamParticipants.mockResolvedValue([
-      { id: "p2", sourcePath: "/agents/reviewer/AGENTS.md" },
-    ]);
-
-    await removeTeamMember({
-      id: "p1",
-      workspaceId: "w1",
-      sourcePath: "/agents/reviewer/AGENTS.md",
-    });
-
-    expect(deleteTeamParticipant).toHaveBeenCalledWith("p1");
-    expect(remove).not.toHaveBeenCalled();
-  });
-
-  it("deletes no file for an inline member", async () => {
-    await removeTeamMember({ id: "p1", workspaceId: "w1", sourcePath: null });
+  it("deletes the row and nothing else", async () => {
+    await removeTeamMember({ id: "p1", workspaceId: "w1" });
 
     expect(deleteTeamParticipant).toHaveBeenCalledWith("p1");
     expect(listTeamParticipants).not.toHaveBeenCalled();
-    expect(remove).not.toHaveBeenCalled();
   });
 });

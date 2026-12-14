@@ -62,7 +62,6 @@ import {
 import {
   addTeamMemberFromPrompt,
   removeTeamMember,
-  writeTeamMemberFile,
 } from "../../../team/actions";
 import { getDefaultSettings } from "../../../utils/conversationUtils";
 import { isConversationSettingLocked, isInterfaceSettingKey } from "../../../utils/metaActions";
@@ -1613,15 +1612,12 @@ export default function MetaActionCard({
           typeof action.enabled === "boolean"
             ? action.enabled
             : previous.enabled;
-        if (previous.sourcePath) {
-          await writeTeamMemberFile(workspaceId, previous.sourcePath, prompt);
-        }
         await saveTeamParticipant({
           id: previous.id,
           workspaceId,
           name,
           prompt,
-          sourcePath: previous.sourcePath ?? null,
+          sourcePath: null,
           enabled,
         });
         entry.expected = { name, prompt, enabled };
@@ -2133,19 +2129,12 @@ export default function MetaActionCard({
           continue;
         }
         if (!previous) continue;
-        if (previous.sourcePath) {
-          await writeTeamMemberFile(
-            workspaceId,
-            previous.sourcePath,
-            previous.prompt,
-          );
-        }
         await saveTeamParticipant({
           id: previous.id,
           workspaceId,
           name: previous.name,
           prompt: previous.prompt,
-          sourcePath: previous.sourcePath ?? null,
+          sourcePath: null,
           enabled: previous.enabled,
         });
       }

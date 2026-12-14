@@ -1737,10 +1737,13 @@ never in storage. The author identity is in `localStorage["chatai.git.identity"]
 
 A workspace's right panel has a **Team** tab (`Workspace/WorkspaceTeamPanel.jsx`). A team member is a
 workspace row in `workspace_participants` (Dexie v21) with a `slug`, a display `name`, an `enabled`
-flag, and either `sourcePath` — an `agents/<slug>/AGENTS.md` file the runner re-reads on every round,
-so editing the file changes the behaviour — or an inline `prompt`. Rows are workspace-scoped, never
-per chat: every chat attached to the workspace sees the same team, which is why the panel is rendered
-by `WorkspaceRightPanel` next to Files and not by the conversation.
+flag, an optional `model` and the role `prompt` itself. The prompt lives in the row: there is
+deliberately **no** `agents/` folder of role files in the workspace, which put app data next to the
+user's own work. Dexie v22 adopts the text of pre-v22 files into the row, clears `sourcePath` and
+removes the role file the app owned (only the exact `agents/<slug>/AGENTS.md` of that member; any
+other file at that path stays). Rows are workspace-scoped, never per chat: every chat attached to the
+workspace sees the same team, which is why the panel is rendered by `WorkspaceRightPanel` next to
+Files and not by the conversation.
 
 **The round.** `hooks/useTeamRound.ts` is mounted by `ChatPage`, not by the panel, so folding the
 panel does not stop a round. `useSendMessage` fires `chatai:message-complete` after a plain turn; the
@@ -1761,7 +1764,11 @@ user-role line to the request, never to the stored transcript. It is drawn as th
 play/stop pair; the chat's `Answers after each message` switch is the automatic path into the same
 round.
 `@Name` / `@slug` in the user's message (`parseTeamMention`) forces the first speaker and skips the
-chair for turn 0; the mention stays in the transcript. The round cap is `workspaces.teamMaxTurns`
+chair for turn 0; the mention stays in the transcript. A mention in the outgoing message is also a
+**direct route**: `useSendMessage` then does not call the chat model at all, it flushes the user
+message and dispatches `chatai:team-direct`, and `useTeamRound` starts the round (same first-speaker
+rule). `PromptTextArea` autocompletes `@` against the active team (arrows, Enter/Tab, Escape), and
+`MessageAssistant` renders the speaker's name in front of the answer (`Timo: …`). The round cap is `workspaces.teamMaxTurns`
 (1-6, default 6) and the chair is told the same number. The store also carries `reason` (why the chair
 picked that member, or "mentioned by the user"), `auto` and `canUndoRound`, so the panel renders all
 three without seeing `localState`.
@@ -1786,8 +1793,7 @@ from the transcript, without files.
 **Suggestions and the starter team.** `team/suggestTeam.ts` sends the chat digest (last 12 messages)
 and a bounded path index — never file contents — to the proposal model
 (`VITE_PROPOSAL_GENERATION_MODEL`, falling back to the chat's model) and expects complete AGENTS.md
-drafts; `parseTeamSuggestions` drops incomplete candidates. Accepting writes
-`agents/<slug>/AGENTS.md` and records the row. The one-click starter team (`team/starterTeam.ts`) is
+drafts; `parseTeamSuggestions` drops incomplete candidates. Accepting records the member row. The one-click starter team (`team/starterTeam.ts`) is
 the same mechanism with a catalogue of nine roles and three bundles: **science** (Note-taker, Analyst,
 Reviewer, Librarian, Synthesizer, Designer, Visualizer, Writer), **teaching** (Tutor, Note-taker,
 Librarian, Writer, Designer) and **data** (Analyst, Visualizer, Reviewer, Librarian, Writer). The
@@ -1798,7 +1804,7 @@ Visualizer, Writer; Tutor teaches.
 the eight named colleagues (`team/personalities.ts`: Timo, Lena, Aylin, Marco, Clara, Emre, Yusuf,
 Mira) and six characters — Master Yoda, Sherlock Holmes, Gerald the grumpy reviewer, Marie Curie, Ada
 Lovelace, Sun Tzu — each with `types` (science, teaching, data, writing, advisory, characters), search
-tags and a complete AGENTS.md in both languages under the same ids. `TeamCatalogueModal`
+tags and a complete role prompt in both languages under the same ids. `TeamCatalogueModal`
 (`data-guide` `team-catalogue`) filters by type, switches between **named** characters (a persona
 with a manner) and plain **role** drafts with `CatalogKind`, searches names, roles and tags, marks a
 name the team already has, and adds the selection through `addCatalogueEntries`, which skips existing
@@ -1813,20 +1819,16 @@ document or a `mermaid` diagram, the Visualizer a `chart`, `graphviz` or `vega` 
 workspace's data, the Writer a Markdown section. The app renders those fences, so the team stays
 read-only while still producing deliverables — and a team message's artifact is written into the
 workspace only when the user clicks **Save to workspace** (`modals/Workspace/TeamSaveArtefactModal`,
-`design/<member>-<stamp>.<ext>`), never by the model. A member is unique by name and by
-`AGENTS.md` (`DuplicateTeamMemberError`, code `DUPLICATE_MEMBER`), and the add dialog hides a file
-another member already uses. Removing a member needs no confirmation and deletes its `AGENTS.md`
-unless another member still points at the file (`team/actions.ts#removeTeamMember`). Team files travel
-with the workspace tree in the
-sync/backup record, and the rows travel
-with the workspace bundle (`syncAdapters.WorkspaceBundleForSync.participants`), so a restored
-workspace keeps both.
+`design/<member>-<stamp>.<ext>`), never by the model. A member is unique by name
+(`DuplicateTeamMemberError`, code `DUPLICATE_MEMBER`). Removing a member needs no confirmation and
+deletes only its row (`team/actions.ts#removeTeamMember`). The member rows travel with the workspace
+bundle (`syncAdapters.WorkspaceBundleForSync.participants`), so a restored workspace keeps its team.
 
 **Language.** A workspace stores `teamLanguage` (`"auto"` by default, or `"en"`/`"de"`; unindexed,
 carried in the workspace sync record). `"auto"` follows the interface language; the runtime injects
-the answer language into the room rules (`team/language.ts#teamLanguageInstruction`), so the AGENTS.md
-files may be written in either language without deciding what the user reads. The starter team is
-written in the interface language it is created in, and the panel's
+the answer language into the room rules (`team/language.ts#teamLanguageInstruction`), so a role prompt
+may be written in either language without deciding what the user reads. The catalogue's prompts are
+written in the interface language it is opened in, and the panel's
 per-workspace selector writes `teamLanguage` through `updateWorkspace`.
 
 **The master switch pauses without forgetting.** `workspaces.teamEnabled` (`undefined`/`true` = active)
@@ -1855,9 +1857,9 @@ button in the prompt bar (`data-guide="prompt-trace"`, Intermediate and up) open
 recorded there**, or the inspector silently lies; the guide is `prompt_trace`.
 
 **The Meta chat manages the team.** `list_team_members` (workspace id or name) lists members, the
-answer language and whether the team is active; `TEAM_MEMBER` proposes `add` (name + a complete AGENTS.md, written to
-`agents/<slug>/AGENTS.md` and enabled), `update` (name/prompt/enabled, rewriting the file when the
-member has one), `remove` (the row and its file, like the panel), `language` and `active` (the
+answer language and whether the team is active; `TEAM_MEMBER` proposes `add` (name + a complete
+prompt, enabled), `update` (name/prompt/enabled, rewriting the row), `remove` (the row, like the
+panel), `language` and `active` (the
 master switch; members keep their flags). The card applies
 and reverts each of them, refuses below Intermediate (the team is a workspace surface), and resolves
 the workspace by id or name against the live list.

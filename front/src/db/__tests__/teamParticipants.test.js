@@ -120,7 +120,7 @@ describe("team participants", () => {
     expect((await getWorkspace("w1"))?.teamMaxTurns).toBe(3);
   });
 
-  it("refuses a second member with the same name or AGENTS.md", async () => {
+  it("refuses a second member with the same name", async () => {
     await saveTeamParticipant({
       workspaceId: "w1",
       name: "Reviewer",
@@ -133,15 +133,6 @@ describe("team participants", () => {
         workspaceId: "w1",
         name: "reviewer",
         prompt: "# Reviewer again",
-      }),
-    ).rejects.toMatchObject({ code: "DUPLICATE_MEMBER" });
-
-    await expect(
-      saveTeamParticipant({
-        workspaceId: "w1",
-        name: "Second reviewer",
-        prompt: "# Second",
-        sourcePath: "/agents/reviewer/AGENTS.md",
       }),
     ).rejects.toMatchObject({ code: "DUPLICATE_MEMBER" });
 

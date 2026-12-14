@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 import BaseModal from "../BaseModal";
 import { useChatWorkspaces } from "../../db/workspaceDb";
 import { useToast } from "../../hooks/useToast";
-import { writeTeamMemberFile } from "../../team/actions";
+import { writeWorkspaceText } from "../../team/actions";
 import { extractArtefact } from "../../team/artefacts";
 
 const slugify = (value) =>
@@ -49,7 +49,7 @@ export default function TeamSaveArtefactModal({
     const path = name.trim().startsWith("/") ? name.trim() : `/${name.trim()}`;
     setBusy(true);
     try {
-      await writeTeamMemberFile(workspaceId, path, artefact.content);
+      await writeWorkspaceText(workspaceId, path, artefact.content);
       notifySuccess(t("team.save_done", { path }));
       onClose?.();
     } catch (reason) {

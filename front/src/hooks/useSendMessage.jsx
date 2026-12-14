@@ -19,6 +19,39 @@ import {
 import { isFeatureEnabled } from "../config/deployment";
 import { useExperience } from "./useExperience";
 import { experienceDefaults } from "../config/experience";
+import {
+  getConversationWorkspaceIds,
+  getWorkspace,
+  listEnabledTeamParticipants,
+} from "../db/workspaceDb";
+import { extractMessageText } from "../utils/conversationSummary";
+import { parseTeamMention } from "../team/prompt";
+import { TEAM_DIRECT_EVENT } from "./useTeamRound";
+
+/**
+ * The member named with @ in this prompt, when the chat has an active team. A
+ * direct mention bypasses the chat model: the prompt is that member's input.
+ */
+async function mentionedTeamMember(localState) {
+  const conversationId = localState?.id;
+  if (!conversationId || !isFeatureEnabled("workspaces")) return null;
+  const lastUser = [...(localState.messages || [])]
+    .reverse()
+    .find((message) => message?.role === "user");
+  const text = lastUser ? extractMessageText(lastUser) : "";
+  if (!text || !text.includes("@")) return null;
+
+  const ids = await getConversationWorkspaceIds(conversationId).catch(() => []);
+  if (!ids.length) return null;
+  const activeIds = [];
+  for (const id of ids) {
+    const row = await getWorkspace(id).catch(() => undefined);
+    if (row?.teamEnabled !== false) activeIds.push(id);
+  }
+  if (!activeIds.length) return null;
+  const members = await listEnabledTeamParticipants(activeIds).catch(() => []);
+  return parseTeamMention(text, members);
+}
 
 export function useSendMessage() {
   const dispatch = useDispatch();
@@ -75,6 +108,39 @@ export function useSendMessage() {
     );
 
     try {
+      const directMember = await mentionedTeamMember(localState);
+      if (directMember) {
+        // Keep the user's message, persist it, and let the team answer it: the
+        // chat model is not called at all for a direct @mention. The empty user
+        // placeholder that a normal send leaves behind is added here, because it is
+        // what the composer treats as the draft and where a team answer is spliced in.
+        setLocalState((prev) => {
+          const messages = [...(prev.messages || [])];
+          const last = messages[messages.length - 1];
+          const emptyUser =
+            last?.role === "user" &&
+            !extractMessageText(last).trim() &&
+            !last.loading;
+          if (!emptyUser) {
+            messages.push({
+              role: "user",
+              content: [{ type: "text", text: "" }],
+            });
+          }
+          return {
+            ...prev,
+            messages,
+            flush: true,
+            hasFirstPrompt: true,
+          };
+        });
+        window.dispatchEvent(
+          new CustomEvent(TEAM_DIRECT_EVENT, {
+            detail: { slug: directMember.slug },
+          }),
+        );
+        return;
+      }
       await sendMessage({
         localState,
         setLocalState,

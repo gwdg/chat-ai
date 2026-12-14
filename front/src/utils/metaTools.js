@@ -1697,7 +1697,7 @@ export function createMetaToolRunner({
           head,
           ...members.map(
             (member) =>
-              `- ${member.name} (slug: ${member.slug}, ${member.enabled ? "enabled" : "disabled"})${member.sourcePath ? `, file: ${member.sourcePath}` : ", inline prompt"}`,
+              `- ${member.name} (slug: ${member.slug}, ${member.enabled ? "enabled" : "disabled"})`,
           ),
         ].join("\n");
       }

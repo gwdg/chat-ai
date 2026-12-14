@@ -73,11 +73,6 @@ function MemberRow({ member, onEdit, onRemove, modelsData = [] }) {
             {role}
           </p>
         )}
-        {member.sourcePath && (
-          <p className="truncate font-mono text-[9px] text-base-content/40">
-            {member.sourcePath}
-          </p>
-        )}
         {modelName && (
           <p className="truncate text-[9px] text-base-content/40">
             {t("team.model_badge", { model: modelName })}

@@ -537,9 +537,9 @@ export default {
       step2:
         "Open the catalogue below the members: switch between named characters and plain roles, filter by type — science, teaching, data, writing, advisory, characters — search by name, and pick teammates. The Science, Teaching and Data presets tick a whole team at once, and the characters bring their own manner (Master Yoda teaches, Gerald grumbles).",
       step3:
-        "Answers per round caps how many members reply to one message (one to six); the chair is told the same number. Put @ and a member's name in your prompt (for example @Analyst) to have that member speak first.",
+        "Answers per round caps how many members reply to one message (one to six); the chair is told the same number. Type @ and a member's name (for example @Analyst) to send the prompt straight to that member instead of the chat model — the composer suggests names as you type.",
       step4:
-        "Suggest proposes members from this chat and the file tree. Accepting one writes agents/<slug>/AGENTS.md, so the role lives in the workspace.",
+        "Suggest proposes members from this chat and the file tree. Accepting one records the member in this workspace's team.",
       step5:
         "Undo last round removes the whole trailing round in one step, so a round you did not want is gone without deleting members.",
       step6:
@@ -3749,7 +3749,7 @@ export default {
       "Search the catalogue by type and add teammates",
     catalogue_title: "Add teammates",
     catalogue_intro:
-      "Filter by type, search, and pick the teammates you want. The presets tick a whole team at once; each person becomes its own agents/<name>/AGENTS.md.",
+      "Filter by type, search, and pick the teammates you want. The presets tick a whole team at once; each person becomes its own team member with its own prompt.",
     catalogue_search: "Search by name, role or keyword",
     catalogue_kind_all: "All",
     catalogue_kind_named: "Named",
@@ -3789,26 +3789,17 @@ export default {
     remove_member: "Remove {{name}}",
     member_removed: "{{name}} removed.",
     duplicate_member: "{{name}} is already in this team.",
+    mention_hint: "Mention a team member",
     members_partial: "{{added}} added; {{skipped}} already in the team.",
     members_none: "Every suggested member is already in the team.",
     add_title: "Add a team member",
     edit_title: "Edit team member",
     name_label: "Name",
     name_placeholder: "e.g. Data reviewer",
-    source_label: "Behaviour",
-    source_prompt: "Prompt",
-    source_or_file: "or",
-    source_file_label: "AGENTS.md file",
-    source_file_none: "No file selected",
-    source_no_files: "No agents/*/AGENTS.md file in this workspace yet.",
-    source_all_used: "Every agents/*/AGENTS.md file already belongs to a member.",
     prompt_label: "AGENTS.md",
-    file_content_label: "AGENTS.md content",
     prompt_placeholder:
       "# Name\n\nWhat this member produces ...\n\n## Rules\n- ...",
-    prompt_hint: "Stored in the workspace as agents/<name>/AGENTS.md.",
-    file_hint: "Saved to {{path}}.",
-    file_read_failed: "The file could not be read.",
+    prompt_hint: "Saved with this workspace's team, not as a file in the workspace.",
     save_failed: "The team member could not be saved.",
     save: "Save",
     suggest_title: "Suggested team",

@@ -549,9 +549,9 @@ export default {
       step2:
         "Öffnen Sie unter den Mitgliedern den Katalog: zwischen benannten Charakteren und reinen Rollen wechseln, nach Typ filtern — Wissenschaft, Lehre, Daten, Text, Beratung, Charaktere —, nach Namen suchen und Mitglieder auswählen. Die Voreinstellungen Wissenschaft, Lehre und Daten wählen ein ganzes Team; die Charaktere bringen ihre eigene Art mit (Meister Yoda lehrt, Gerald grantelt).",
       step3:
-        "„Antworten pro Runde“ begrenzt, wie viele Mitglieder auf eine Nachricht antworten (eins bis sechs); der Vorsitz erhält dieselbe Zahl. Nennen Sie @ und den Namen eines Mitglieds in Ihrem Prompt (zum Beispiel @Analyst), damit es zuerst spricht.",
+        "„Antworten pro Runde“ begrenzt, wie viele Mitglieder auf eine Nachricht antworten (eins bis sechs); der Vorsitz erhält dieselbe Zahl. Tippen Sie @ und den Namen eines Mitglieds (zum Beispiel @Analyst), um den Prompt direkt an dieses Mitglied statt an das Chat-Modell zu schicken — der Composer schlägt Namen beim Tippen vor.",
       step4:
-        "„Vorschlagen“ schlägt Mitglieder aus diesem Chat und dem Dateibaum vor. Übernehmen schreibt agents/<slug>/AGENTS.md, die Rolle liegt also im Arbeitsbereich.",
+        "„Vorschlagen“ schlägt Mitglieder aus diesem Chat und dem Dateibaum vor. Übernehmen legt das Mitglied im Team dieses Arbeitsbereichs an.",
       step5:
         "„Letzte Runde zurücknehmen“ entfernt die ganze letzte Runde in einem Schritt, ohne Mitglieder zu löschen.",
       step6:
@@ -3780,7 +3780,7 @@ export default {
       "Katalog nach Typ durchsuchen und Mitglieder hinzufügen",
     catalogue_title: "Mitglieder hinzufügen",
     catalogue_intro:
-      "Nach Typ filtern, suchen und die Mitglieder auswählen. Die Voreinstellungen wählen ein ganzes Team; jede Person wird eine eigene agents/<Name>/AGENTS.md-Datei.",
+      "Nach Typ filtern, suchen und die Mitglieder auswählen. Die Voreinstellungen wählen ein ganzes Team; jede Person wird ein eigenes Teammitglied mit eigenem Prompt.",
     catalogue_search: "Nach Name, Rolle oder Stichwort suchen",
     catalogue_kind_all: "Alle",
     catalogue_kind_named: "Benannt",
@@ -3820,26 +3820,17 @@ export default {
     remove_member: "{{name}} entfernen",
     member_removed: "{{name}} entfernt.",
     duplicate_member: "{{name}} ist bereits in diesem Team.",
+    mention_hint: "Teammitglied erwähnen",
     members_partial: "{{added}} hinzugefügt; {{skipped}} waren schon im Team.",
     members_none: "Alle vorgeschlagenen Mitglieder sind schon im Team.",
     add_title: "Mitglied hinzufügen",
     edit_title: "Mitglied bearbeiten",
     name_label: "Name",
     name_placeholder: "z. B. Datenprüfung",
-    source_label: "Verhalten",
-    source_prompt: "Prompt",
-    source_or_file: "oder",
-    source_file_label: "AGENTS.md-Datei",
-    source_file_none: "Keine Datei gewählt",
-    source_no_files: "Noch keine Datei agents/*/AGENTS.md in diesem Arbeitsbereich.",
-    source_all_used: "Jede agents/*/AGENTS.md-Datei gehört bereits zu einem Mitglied.",
     prompt_label: "AGENTS.md",
-    file_content_label: "Inhalt der AGENTS.md",
     prompt_placeholder:
       "# Name\n\nWas dieses Mitglied liefert …\n\n## Regeln\n- …",
-    prompt_hint: "Wird als agents/<Name>/AGENTS.md im Arbeitsbereich gespeichert.",
-    file_hint: "Wird nach {{path}} gespeichert.",
-    file_read_failed: "Die Datei konnte nicht gelesen werden.",
+    prompt_hint: "Wird beim Team dieses Arbeitsbereichs gespeichert, nicht als Datei im Arbeitsbereich.",
     save_failed: "Das Mitglied konnte nicht gespeichert werden.",
     save: "Speichern",
     suggest_title: "Vorgeschlagenes Team",
