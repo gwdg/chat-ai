@@ -29,7 +29,6 @@ import {
   TEAM_MEMBER_RUN_EVENT,
   TEAM_STIMULUS_EVENT,
   TEAM_STOP_EVENT,
-  TEAM_UNDO_EVENT,
 } from "../../hooks/useTeamRound";
 
 const heading =
@@ -413,17 +412,6 @@ export default function WorkspaceTeamPanel({
             {anyActive ? t("team.hint") : t("team.paused_hint")}
           </p>
         )}
-        <div className="flex flex-wrap items-center gap-1 text-[9px]">
-          <button
-            type="button"
-            data-guide="team-undo"
-            disabled={!round.canUndoRound || round.running}
-            onClick={() => window.dispatchEvent(new Event(TEAM_UNDO_EVENT))}
-            className="rounded px-1 py-0.5 font-medium text-accent hover:bg-accent/10 disabled:opacity-40"
-          >
-            {t("team.undo")}
-          </button>
-        </div>
         <p className="text-[9px] text-base-content/40">
           {t("team.round_cost", {
             count: Math.min(

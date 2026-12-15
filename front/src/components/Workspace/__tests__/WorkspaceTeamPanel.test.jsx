@@ -28,7 +28,6 @@ vi.mock("../../../hooks/useTeamRound", () => ({
   TEAM_STIMULUS_EVENT: "chatai:team-stimulus",
   TEAM_MEMBER_RUN_EVENT: "chatai:team-member-run",
   TEAM_STOP_EVENT: "chatai:team-stop",
-  TEAM_UNDO_EVENT: "chatai:team-undo",
 }));
 
 vi.mock("../../../team/actions", () => ({
@@ -45,7 +44,6 @@ const roundSnapshot = {
   speaker: null,
   round: 0,
   reason: null,
-  canUndoRound: true,
 };
 const workspaceRows = {
   rows: [{ id: "w1", name: "Workspace", teamLanguage: "auto" }],
@@ -218,21 +216,6 @@ describe("WorkspaceTeamPanel", () => {
     expect(
       screen.queryByRole("checkbox", { name: /Answers after each message/i }),
     ).not.toBeInTheDocument();
-  });
-
-  it("offers undo", () => {
-    rows.length = 0;
-    rows.push(member());
-    const received = [];
-    const listener = () => received.push("undo");
-    window.addEventListener("chatai:team-undo", listener);
-    try {
-      render(<WorkspaceTeamPanel workspaceIds={["w1"]} />);
-      fireEvent.click(screen.getByRole("button", { name: /Undo last round/i }));
-      expect(received).toEqual(["undo"]);
-    } finally {
-      window.removeEventListener("chatai:team-undo", listener);
-    }
   });
 
   it("opens the catalogue with the names already taken", () => {

@@ -5170,8 +5170,7 @@ saia-fs  ->  &lt;root&gt;/tester/notes/a.txt</pre>
         <li>
           <b>The round is tunable and reversible.</b> `@Member` forces the first speaker, the
           workspace's "answers per round" (1–6) caps the loop, the chair's reason is printed under the
-          current speaker, and "Undo last round" removes the whole trailing round in one step. A
-          member may carry its own model; the chat's model is the fallback.
+          current speaker. A member may carry its own model; the chat's model is the fallback.
         </li>
         <li>
           <b>Pausing is one switch, not a reset.</b> <code>teamEnabled === false</code> on the workspace
@@ -5216,8 +5215,8 @@ saia-fs  ->  &lt;root&gt;/tester/notes/a.txt</pre>
         <tr><th>Piece</th><th>What it holds</th></tr>
         <tr><td><span class="mono">components/Workspace/WorkspaceTeamPanel.jsx</span></td>
             <td>The Team tab: Team active, members with their on/off and model, the language, the
-                round cap, Run now / Stop, Undo last round, import and export, the three starter
-                bundles and the suggestion entry point</td></tr>
+                round cap, Run now / Stop, import and export, the three starter bundles and the
+                suggestion entry point</td></tr>
         <tr><td><span class="mono">hooks/useTeamRound.ts</span></td>
             <td>The auto-start, the mention and the chair loop, the workspace's turn cap, undo,
                 the stop flag and the message insertion</td></tr>

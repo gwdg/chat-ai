@@ -39,7 +39,6 @@ export const TEAM_STOP_EVENT = "chatai:team-stop";
 export const TEAM_DIRECT_EVENT = "chatai:team-direct";
 /** The panel's play button next to a member: that member answers on its own. */
 export const TEAM_MEMBER_RUN_EVENT = "chatai:team-member-run";
-export const TEAM_UNDO_EVENT = "chatai:team-undo";
 
 /**
  * Runs a team round on one chat: an invisible chair picks a member, the member
@@ -86,7 +85,6 @@ export function useTeamRound({
       turn: 0,
       speaker: null,
       reason: null,
-      canUndoRound: false,
     });
   }, [conversationId]);
 
@@ -574,72 +572,6 @@ export function useTeamRound({
     return () => window.removeEventListener("chatai:message-complete", onComplete);
   }, [conversationId, startRound]);
 
-  // Undo removes the trailing team round in one step. A user message after it
-  // means the round is history, so the store stops offering it.
-  const removeLastRound = useCallback(() => {
-    setLocalState((prev: any) => {
-      const messages = [...(prev?.messages || [])];
-      const emptyUser = (message: any) =>
-        message?.role === "user" &&
-        !extractMessageText(message).trim() &&
-        !message.loading;
-      let end = messages.length - 1;
-      if (emptyUser(messages[end])) end -= 1;
-      const roundId = messages[end]?.meta?.teamRoundId;
-      if (!roundId) return prev;
-      const dropped = new Set<number>();
-      let firstDropped = end;
-      for (let index = end; index >= 0; index -= 1) {
-        if (messages[index]?.meta?.teamRoundId !== roundId) break;
-        dropped.add(index);
-        firstDropped = index;
-      }
-      if (!dropped.size) return prev;
-      // The round answered a direct @mention: drop the empty prompt too, so the
-      // user's message is last again and the composer shows it (like normal undo).
-      const before = messages[firstDropped - 1];
-      const placeholder = emptyUser(messages[messages.length - 1])
-        ? messages.length - 1
-        : -1;
-      if (
-        before?.role === "user" &&
-        extractMessageText(before).trim() &&
-        placeholder > 0
-      ) {
-        dropped.add(placeholder);
-      }
-      return {
-        ...prev,
-        messages: messages.filter((_, index) => !dropped.has(index)),
-        flush: true,
-      };
-    });
-  }, [setLocalState]);
-
-  useEffect(() => {
-    const onUndo = () => {
-      if (runningRef.current) return;
-      removeLastRound();
-    };
-    window.addEventListener(TEAM_UNDO_EVENT, onUndo);
-    return () => window.removeEventListener(TEAM_UNDO_EVENT, onUndo);
-  }, [removeLastRound]);
-
-  // Publish whether the newest content is a team round, so the panel (which has
-  // no localState) can offer Undo.
-  useEffect(() => {
-    const messages = localState?.messages || [];
-    const emptyUser = (message: any) =>
-      message?.role === "user" &&
-      !extractMessageText(message).trim() &&
-      !message.loading;
-    let end = messages.length - 1;
-    if (emptyUser(messages[end])) end -= 1;
-    updateTeamRound({
-      canUndoRound: Boolean(messages[end]?.meta?.teamRoundId),
-    });
-  }, [localState]);
-
   // The panel's two buttons: run a round now, or stop the running one. Running now
   // uses the conversation as it stands, so it also works after a Stop or a teammate.
   useEffect(() => {
@@ -706,7 +638,6 @@ export function useTeamRound({
 
   return {
     runNow: () => startRound({ force: true, stimulus: true }),
-    undoLastRound: removeLastRound,
     stop,
   };
 }
