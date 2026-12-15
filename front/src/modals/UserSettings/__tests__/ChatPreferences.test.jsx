@@ -10,6 +10,13 @@ import userSettingsReducer, {
 import interfaceSettingsReducer from "../../../Redux/reducers/interfaceSettingsSlice";
 import UserSettingsModal from "../UserSettingsModal";
 
+const feedbackMock = vi.hoisted(() => ({ enabled: false }));
+
+vi.mock("../../../apis/feedback", async (importOriginal) => ({
+  ...(await importOriginal()),
+  isChatFeedbackEnabled: () => feedbackMock.enabled,
+}));
+
 vi.mock("../../ModalContext", () => ({
   useModal: () => ({ openModal: vi.fn() }),
 }));
@@ -23,6 +30,7 @@ vi.mock("../../../utils/modules", async (importOriginal) => ({
   ...(await importOriginal()),
   isChoicesEnabled: () => true,
   isToolsEnabled: () => true,
+  isFeedbackEnabled: () => feedbackMock.enabled,
 }));
 // The model list is unrelated to the preferences under test.
 vi.mock("../DefaultModelSelector", () => ({
@@ -443,5 +451,20 @@ describe("User settings tabs", () => {
     expect(
       screen.getByText("No setting matches “no such setting”."),
     ).toBeInTheDocument();
+  });
+
+  it("lets Advanced users turn answer feedback off when the feedback module is enabled", () => {
+    feedbackMock.enabled = true;
+    try {
+      const store = renderTab("advanced", undefined, "advanced");
+      const preference = screen.getByRole("switch", {
+        name: "Send answer feedback to the operator",
+      });
+      expect(preference).toBeChecked();
+      fireEvent.click(preference);
+      expect(store.getState().user_settings.feedback_enabled).toBe(false);
+    } finally {
+      feedbackMock.enabled = false;
+    }
   });
 });
