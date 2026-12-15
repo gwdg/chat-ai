@@ -1,0 +1,62 @@
+import { render, screen } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+
+import MessageAssistant from "../MessageAssistant";
+
+vi.mock("../../../../modals/ModalContext", () => ({
+  useModal: () => ({ openModal: vi.fn(), confirmAction: vi.fn() }),
+}));
+vi.mock("../../../../context/FilePreviewContext", () => ({
+  useFilePreview: () => ({ toggleFilePreview: vi.fn(), closeFilePreview: vi.fn() }),
+}));
+vi.mock("../../../../hooks/useSendMessage", () => ({
+  useSendMessage: () => vi.fn(),
+}));
+vi.mock("../../../../hooks/useForkConversation", () => ({
+  useForkConversation: () => ({ forkConversation: vi.fn() }),
+}));
+vi.mock("../../../../hooks/useToast", () => ({
+  useToast: () => ({ notifySuccess: vi.fn(), notifyError: vi.fn() }),
+}));
+vi.mock("react-redux", () => ({
+  useSelector: (selector) => selector({ user_settings: {}, interface_settings: {} }),
+  useDispatch: () => () => {},
+}));
+
+describe("streaming team message", () => {
+  it("shows the speaker name and left rule before the first token arrives", () => {
+    render(
+      <MessageAssistant
+        localState={{
+          id: "c1",
+          settings: { model: { id: "m" }, tools: {} },
+          messages: [
+            {
+              role: "assistant",
+              loading: true,
+              content: [{ type: "text", text: "" }],
+              meta: {
+                team: true,
+                teamParticipant: {
+                  id: "p1",
+                  workspaceId: "w1",
+                  slug: "analyst",
+                  name: "Analyst",
+                },
+              },
+            },
+          ],
+        }}
+        setLocalState={vi.fn()}
+        message_index={0}
+        modelsData={[]}
+      />,
+    );
+
+    expect(screen.getByText("Analyst:")).toBeInTheDocument();
+    const block = document.querySelector('[data-guide="team-message-name"]');
+    expect(block).not.toBeNull();
+    expect(block.className).toContain("border-l-2");
+    expect(document.querySelector(".typing")).toBeNull();
+  });
+});
