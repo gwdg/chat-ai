@@ -5,7 +5,6 @@ import {
   buildFollowUpPayload,
   buildParticipantPayload,
   buildReplySuggestionPayload,
-  buildRoomRules,
   clampTeamMaxTurns,
   isPassAnswer,
   parseChairDecision,
@@ -59,7 +58,7 @@ describe("team prompts", () => {
     );
   });
 
-  it("builds a participant request with the shared rules and speaker labels", () => {
+  it("uses the member profile as the system prompt without shared room rules", () => {
     const payload = buildParticipantPayload({
       participant: team[0],
       team,
@@ -73,11 +72,15 @@ describe("team prompts", () => {
     const system = payload.messages[0];
     expect(system.role).toBe("system");
     expect(system.content).toContain("# Note-taker");
-    expect(system.content).toContain("Analyst — Does Analyst things.");
-    // A PASS is the explicit way to decline.
+    // The shared room-rules block is gone, including other-member summaries,
+    // round notes, speaker-label instructions and the workspace index.
+    expect(system.content).not.toContain("Other members in this room:");
+    expect(system.content).not.toContain("Analyst already answered in this round");
+    expect(system.content).not.toContain("The transcript labels speakers");
+    expect(system.content).not.toContain("/data/run3.csv");
+    // Minimal protocol survives: a single PASS line and the language.
     expect(system.content).toContain("answer exactly PASS");
-    expect(system.content).toContain("Analyst already answered in this round");
-    expect(system.content).toContain("/data/run3.csv");
+    expect(system.content).toContain("Answer in English");
 
     // Teammates' answers carry their name, the empty user placeholder is dropped.
     const history = payload.messages.slice(1);
@@ -92,9 +95,6 @@ describe("team prompts", () => {
       "read_file",
       "search_files",
     ]);
-    expect(system.content).toContain("The transcript labels speakers as [Name]");
-    expect(system.content).toContain("your own earlier answers appear as [Note-taker]");
-    expect(system.content).toContain("search_files");
   });
 
   it("tells the member which language to answer in", () => {
@@ -147,18 +147,6 @@ describe("team prompts", () => {
     expect(
       buildChairPayload({ team, messages, model: "m1" }).messages[1].content,
     ).not.toContain("react to the state");
-  });
-
-  it("lists only the other members in a member's room rules", () => {
-    const rules = buildRoomRules({
-      participant: team[0],
-      team,
-      language: "en",
-    });
-    expect(rules).toContain("Other members in this room:");
-    expect(rules).toContain("Analyst");
-    // The speaker is never listed in their own team, which read like a second self.
-    expect(rules).not.toContain(`- ${team[0].name} —`);
   });
 
   it("formats a team answer as labeled context for the chat model", () => {
@@ -253,12 +241,13 @@ describe("team prompts", () => {
     });
     const text = payload.messages.map((message) => message.content).join("\n");
     expect(text).toContain("note-taker, analyst");
-    expect(text).toContain("- note-taker: Note-taker (Does Note-taker things.)");
+    expect(text).toContain("- note-taker: Note-taker — Does Note-taker things.");
     expect(text).toContain("Already answered in this round: Note-taker");
     expect(text).toContain("Round notes:");
     expect(text).toContain("Note-taker: Protocol recorded.");
     expect(text).toContain('"next":"<slug>"');
-    expect(text).toContain('"suggestions"');
+    // Follow-up prompts are generated from the last speaker's profile, not the chair.
+    expect(text).not.toContain('"suggestions"');
   });
 
   it("reads the chair's decision from plain, fenced or noisy JSON", () => {

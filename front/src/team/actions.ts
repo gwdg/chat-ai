@@ -7,6 +7,7 @@ import {
 import type { TeamParticipantRow } from "../db/dbTypes";
 import type { TeamCatalogEntry } from "./catalogue";
 import { profileSayingFor } from "./sayings";
+import { hashProfileText } from "./profileRefresh";
 import { createWorkspaceRootProvider } from "../workspace/workspaceRoot";
 import { streamOf } from "../workspace/bytes";
 
@@ -85,6 +86,7 @@ export async function addSuggestedTeam(
 export async function addCatalogueEntries(
   workspaceId: string,
   entries: TeamCatalogEntry[],
+  language: "en" | "de" = "en",
 ): Promise<{ added: number; skipped: number }> {
   const existing = await listTeamParticipants(workspaceId);
   const keys = new Set(
@@ -109,6 +111,9 @@ export async function addCatalogueEntries(
         name: entry.name,
         prompt: entry.prompt,
         saying: entry.saying,
+        catalogueId: entry.id,
+        catalogueLanguage: language,
+        cataloguePromptHash: hashProfileText(entry.prompt),
         enabled: true,
       });
       added += 1;

@@ -165,7 +165,8 @@ function suggestionLens(participant, team = []) {
       : `Your profile defines who ${name} is and how ${name} thinks.`,
     `Speak from ${name}'s own profile, speciality and voice — not as a generic assistant.`,
     `Every suggestion must grow out of the concerns, method and standards described in your profile above. Do not offer generic follow-ups that any assistant could make (for example "tell me more" or "what should I do next"); make each one a question or request that clearly belongs to ${name}'s specialty.`,
-    "Vary the angles inside your specialty: for example, probe the assumption your profile would challenge, ask for the evidence, artifact or check your profile would demand, or ask for the next decision your profile would own.",
+    `Use your speciality as a constraint, not decoration: each suggestion must name or clearly imply a concern, method, check or artifact from your profile; if a suggestion could be made by any generic assistant, replace it.`,
+    "Vary the angles inside your specialty: for example, probe the assumption your profile would challenge, ask for the evidence, artifact or check your profile would demand, or ask for the next decision your profile would own. Keep your character's word choice and question style in the suggestions themselves, not only in a decorative opening.",
     peers
       ? `Other teammates have different specialities:\n${peers}\nDo not repeat their angle or write a suggestion one of them would make; yours must sound like ${name}.`
       : "",
@@ -247,44 +248,6 @@ function answeredEntry(entry) {
   };
 }
 
-export function buildRoomRules({
-  participant,
-  team,
-  fileIndex = [],
-  answered = [],
-  language = "en",
-  toolNames = [],
-}) {
-  const others = team.filter((member) => member.slug !== participant.slug);
-  const answeredLines = (answered || [])
-    .map(answeredEntry)
-    .filter((entry) => entry.name)
-    .map(
-      ({ name, excerpt }) =>
-        `- ${name} already answered in this round; do not repeat it.${
-          excerpt ? ` Key point: ${excerpt}` : ""
-        }`,
-    )
-    .join("\n");
-  return `You are ${participant.name}, one member of an AI team that shares a single chat with a human user.
-
-Other members in this room:
-${others.length ? teamLine(others) : "(none — you are the only member)"}
-
-How this room works:
-- The user's messages are the goal. Answer to them, not to the other members.
-- Stay in the role of your prompt above. Build on the round so far: add a new point, a correction, a check or a concrete next step. Another member may speak after you; do not repeat what they said.
-- If you have nothing new to add, answer exactly ${PASS} and nothing else. Silence is a valid answer.
-- Every member sees the same chat. The transcript labels speakers as [Name]; your own earlier answers appear as [${participant.name}]. Prefix nothing; the interface shows your name.
-- Never begin with your own name, a [name] tag or a speaker label; the interface prints who speaks.
-- You have the same tools as this chat itself for this workspace (files, workspace sources, media/document tools, connected agentic coding agents and Arcana where enabled${
-    toolNames.length ? `: ${toolNames.join(", ")}` : ""
-  }). Use them to read inputs and produce the deliverable the task needs; never claim a file exists without checking it.
-- Cite a file as \`path\` when it carries the evidence. Separate what a file or message says from what you infer, and state uncertainty instead of inventing a path, a number or a source.
-- ${teamLanguageInstruction(language)} Be concrete and short: at most 180 words unless the user asks for more.
-${answeredLines ? `\nThis round so far:\n${answeredLines}\n` : ""}
-${fileIndex?.length ? `Workspace index (paths only, bounded):\n${fileIndex.join("\n")}\n` : "The workspace is empty or could not be listed.\n"}`;
-}
 
 function historyFor(messages, { maxMessages, maxChars }) {
   const selected = [];
@@ -330,9 +293,6 @@ export function buildParticipantPayload({
   if (stimulus) history.push({ role: "user", content: STIMULUS_MESSAGE });
   const toolDefinitions =
     Array.isArray(tools) && tools.length ? tools : TEAM_TOOLS;
-  const toolNames = toolDefinitions
-    .map((tool) => tool?.function?.name)
-    .filter(Boolean);
   return {
     settings: {
       model,
@@ -345,19 +305,13 @@ export function buildParticipantPayload({
     messages: [
       {
         role: "system",
+        // No shared room-rules block: the member's own profile is its system
+        // prompt, so characters do not collapse into one common voice.
         content: [
           participant.prompt.trim(),
           "",
-          "---",
-          "",
-          buildRoomRules({
-            participant,
-            team,
-            fileIndex,
-            answered,
-            language,
-            toolNames,
-          }),
+          teamLanguageInstruction(language),
+          `If you have nothing new to add, answer exactly ${PASS}.`,
         ].join("\n"),
       },
       ...history,
@@ -386,7 +340,12 @@ export function buildChairPayload({
     .map(answeredEntry)
     .filter((entry) => entry.name);
   const roleLines = team
-    .map((member) => `- ${member.slug}: ${participantSummary(member)}`)
+    .map(
+      (member) =>
+        `- ${member.slug}: ${member.name} — ${
+          participantSpecialty(member) || participantSummary(member)
+        }`,
+    )
     .join("\n");
   const roundNotes = answeredEntries
     .filter((entry) => entry.excerpt)
@@ -410,7 +369,6 @@ How to choose:
 - Choose "user" when a decision, missing input or clarification is needed before more team answers would help.
 - Choose "stop" when the answer is complete, all useful angles are covered, members agree on the same point, or the team is repeating itself.
 - A member may answer PASS; a PASS is not an answer and must not be counted as progress.
-- When "next" is "stop" or "user", also include "suggestions": up to three short follow-up prompts the USER could send next, in the user's voice, concrete, ready to send and at most 120 characters each. Base them on the last substantive answer and the specialty of the member who gave it, so they follow that profile's distinctive concerns rather than generic "tell me more" prompts. When "next" is a member slug, omit suggestions. Write suggestions in the answer language.
 
 Members: ${slugs.join(", ")}.${
             roleLines ? `\nMember roles:\n${roleLines}` : ""

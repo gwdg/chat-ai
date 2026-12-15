@@ -85,9 +85,11 @@ describe("TeamCatalogueModal", () => {
     );
 
     await waitFor(() =>
-      expect(addCatalogueEntries).toHaveBeenCalledWith("w1", [
-        expect.objectContaining({ id: "yoda", name: "Master Yoda" }),
-      ]),
+      expect(addCatalogueEntries).toHaveBeenCalledWith(
+        "w1",
+        [expect.objectContaining({ id: "yoda", name: "Master Yoda" })],
+        "en",
+      ),
     );
     expect(notifySuccess).toHaveBeenCalled();
   });

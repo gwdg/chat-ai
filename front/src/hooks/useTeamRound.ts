@@ -32,6 +32,7 @@ import {
 } from "../team/workspaceAccess";
 import { updateTeamRound } from "../team/roundStore";
 import { resolveTeamLanguage } from "../team/language";
+import { refreshCatalogueProfiles } from "../team/profileRefresh";
 
 /** The panel's Run now button: answer the conversation as it stands, without a new prompt. */
 export const TEAM_STIMULUS_EVENT = "chatai:team-stimulus";
@@ -79,6 +80,12 @@ export function useTeamRound({
   workspaceKeyRef.current = workspaceKey;
   const conversationRef = useRef(conversationId);
   conversationRef.current = conversationId;
+
+  useEffect(() => {
+    for (const id of workspaceKey ? workspaceKey.split(",") : []) {
+      void refreshCatalogueProfiles(id).catch(() => {});
+    }
+  }, [workspaceKey]);
 
   // The store is module state shared by every chat; opening another chat must not
   // leave the previous one's "speaking" line (or its undo offer) in the panel.
@@ -384,9 +391,6 @@ export function useTeamRound({
             speaking.map((m) => m.slug),
           );
           if (decision.next === "stop" || decision.next === "user") {
-            if (allowsReplySuggestions && Array.isArray(decision.suggestions)) {
-              suggestions = decision.suggestions;
-            }
             break;
           }
           next = decision.next;
@@ -485,7 +489,6 @@ export function useTeamRound({
       if (
         allowsReplySuggestions &&
         !cancelledRef.current &&
-        !suggestions.length &&
         answered.length > 0 &&
         localStateRef.current?.id === conversation
       ) {
