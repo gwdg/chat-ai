@@ -40,7 +40,10 @@ import {
   resetExperienceUi,
   selectMcpToolPolicy,
   setMcpToolPolicy,
+  selectFeedbackEnabled,
+  setFeedbackEnabled,
 } from "../../Redux/reducers/userSettingsReducer";
+import { isChatFeedbackEnabled } from "../../apis/feedback";
 import { isToolsEnabled } from "../../utils/modules";
 import {
   isBrandExternalAllowed,
@@ -94,6 +97,7 @@ export function ExperiencePreference({ userData }) {
   const { t } = useTranslation();
   const { openModal } = useModal();
   const experience = useExperience(userData);
+  const feedbackEnabled = useSelector(selectFeedbackEnabled);
   const level = experience.requestedLevel;
   const effective = experience.level;
   const ceiling = experience.ceiling;
@@ -202,6 +206,24 @@ export function ExperiencePreference({ userData }) {
           <p className="text-[11px] leading-relaxed text-base-content/60">
             {t("user_settings.experience.manage_description")}
           </p>
+          {isChatFeedbackEnabled() && (
+            <div
+              className="mt-2"
+              data-guide="experience-feedback-preference"
+              data-settings-anchor="experience-feedback"
+            >
+              <ProfilePreferenceSwitch
+                label={t("user_settings.chat_preferences.feedback.label")}
+                description={t(
+                  "user_settings.chat_preferences.feedback.description",
+                )}
+                checked={feedbackEnabled}
+                onChange={(checked) =>
+                  dispatch(setFeedbackEnabled(checked))
+                }
+              />
+            </div>
+          )}
           {EXPERIENCE_SWITCH_AREAS.map((area) => {
             const allowed = experience.policy.manage[area] && !roleLocked;
             return (
