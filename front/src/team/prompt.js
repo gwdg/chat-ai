@@ -177,7 +177,7 @@ function rosterEntry(member) {
 
 export function teamRosterLine(team = []) {
   if (!team.length) return "";
-  return `The workspace's AI team — other participants, not you:\n${team
+  return `The workspace's AI team — agents as participants, not you:\n${team
     .map(rosterEntry)
     .join(
       "\n",
@@ -226,7 +226,7 @@ How this room works:
 - If you have nothing new to add, answer exactly ${PASS} and nothing else. Silence is a valid answer.
 - Every member sees the same chat. The transcript labels speakers as [Name]; your own earlier answers appear as [${participant.name}]. Prefix nothing; the interface shows your name.
 - Never begin with your own name, a [name] tag or a speaker label; the interface prints who speaks.
-- You have the same tools as this chat itself for this workspace (files, workspace sources, media/document tools, connected agents and Arcana where enabled${
+- You have the same tools as this chat itself for this workspace (files, workspace sources, media/document tools, connected agentic coding agents and Arcana where enabled${
     toolNames.length ? `: ${toolNames.join(", ")}` : ""
   }). Use them to read inputs and produce the deliverable the task needs; never claim a file exists without checking it.
 - Cite a file as \`path\` when it carries the evidence. Separate what a file or message says from what you infer, and state uncertainty instead of inventing a path, a number or a source.

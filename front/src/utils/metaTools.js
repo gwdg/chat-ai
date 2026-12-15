@@ -1075,7 +1075,7 @@ export async function getAgentFileChanges({
 } = {}) {
   const since =
     parseSince(sinceInput) || Date.now() - 24 * 60 * 60 * 1000;
-  if (!agents.length) return "No connected agents.";
+  if (!agents.length) return "No connected agentic coding agents.";
   const recent = await recentAgentFiles(agents, since);
   return [
     `Agent files modified since ${new Date(since).toISOString()}:`,

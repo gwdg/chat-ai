@@ -54,7 +54,7 @@ describe("createTeamToolset", () => {
       files: { enabled: true },
     });
     mocks.createConnectedAgentTools.mockResolvedValue({
-      tools: [fakeTool("connected_agent_list_sessions")],
+      tools: [fakeTool("connected_agentic_coding_list_sessions")],
     });
     mocks.createArcanaChatTools.mockReturnValue({
       tools: [fakeTool("search_arcana")],
@@ -77,7 +77,7 @@ describe("createTeamToolset", () => {
         "read",
         "write",
         "workspace_list",
-        "connected_agent_list_sessions",
+        "connected_agentic_coding_list_sessions",
         "search_arcana",
         "list_files",
         "read_file",
