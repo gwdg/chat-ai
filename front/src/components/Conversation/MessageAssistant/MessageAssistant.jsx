@@ -422,8 +422,14 @@ export default React.memo(({ localState, setLocalState, message_index, modelsDat
   const plainToolCalls = Array.isArray(message?.meta?.plainToolCalls)
     ? message.meta.plainToolCalls
     : [];
+  // A team member's speaker label and left rule must show as soon as the
+  // message is created, before its first token arrives; the generic typing
+  // placeholder is only for an anonymous chat answer.
   const isContentEmpty =
-    !content.trim() && !hasForms && plainToolCalls.length === 0;
+    !content.trim() &&
+    !hasForms &&
+    plainToolCalls.length === 0 &&
+    !(teamParticipant && loading);
   const errorMessage = message?.meta?.error || "Unknown Error";
 
   // Update the submitted/values of a form content item on this message
