@@ -3792,6 +3792,8 @@ export default {
     model_same_as_chat: "Same as the chat",
     model_hint: "A member with its own model does not follow the chat's model.",
     model_badge: "model: {{model}}",
+    external_model_warning:
+      "This member uses an external model; replies and prompts may leave GWDG.",
     reason_mentioned: "mentioned by the user",
     reason_assistant: "asked by the assistant",
     reason_teammate: "mentioned by a teammate",

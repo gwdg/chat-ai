@@ -1804,7 +1804,10 @@ without the claim both would start a round and the chat would get two answers.
 
 **Settings and follow-ups.** A member may
 carry its own `model` (`TeamParticipantRow.model`), which replaces the chat's model for that member's
-turn only. A team answer is a normal assistant message with `meta.teamParticipant` (id, slug, name),
+turn only. When such a model is external, the member row shows the yellow warning triangle and
+`utils/dataSafety.js#teamHasExternalModel` marks the whole chat unsafe (the prompt's/header's
+data-safety indicator and SendButton turn yellow, and a confidential chat cannot send) through the
+active team members shared by `hooks/useActiveTeamMembers`. A team answer is a normal assistant message with `meta.teamParticipant` (id, slug, name),
 `meta.teamTurnId` and `meta.teamRoundId`; `MessageAssistant` renders the name above it. Insertion
 keeps the trailing empty user placeholder last, because that is where the next prompt lands. After a
 round the chair returns up to three follow-up prompts (`suggestions`) when it stops; a round that ends

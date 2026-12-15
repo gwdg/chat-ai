@@ -102,6 +102,26 @@ describe("WorkspaceTeamPanel", () => {
     expect(screen.getByRole("button", { name: /^Run now$/ })).toBeEnabled();
   });
 
+  it("marks a member that uses an external model with a warning triangle", () => {
+    rows.length = 0;
+    rows.push(member({ model: "external-model" }));
+    render(
+      <WorkspaceTeamPanel
+        workspaceIds={["w1"]}
+        modelsData={[
+          { id: "external-model", name: "External Model", external: true },
+        ]}
+      />,
+    );
+
+    expect(
+      screen.getByLabelText(/uses an external model/i),
+    ).toBeInTheDocument();
+    expect(
+      document.querySelector('[data-guide="team-member-external-note-taker"]'),
+    ).toBeInTheDocument();
+  });
+
   it("toggles a member and opens the edit dialog", () => {
     rows.length = 0;
     rows.push(member());

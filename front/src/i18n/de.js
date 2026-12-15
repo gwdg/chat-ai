@@ -3823,6 +3823,8 @@ export default {
     model_same_as_chat: "Wie im Chat",
     model_hint: "Ein Mitglied mit eigenem Modell folgt nicht dem Modell des Chats.",
     model_badge: "Modell: {{model}}",
+    external_model_warning:
+      "Dieses Mitglied nutzt ein externes Modell; Antworten und Prompts können GWDG verlassen.",
     reason_mentioned: "vom Nutzer genannt",
     reason_assistant: "vom Assistenten beauftragt",
     reason_teammate: "von einem Teammitglied genannt",

@@ -21,11 +21,6 @@ import SpeechModePanel from "./SpeechModePanel";
 import { useSendMessage } from "../../hooks/useSendMessage";
 import { useSpeechSession } from "../../hooks/useSpeechSession";
 import { loadFileMeta } from "../../db";
-import {
-  useChatWorkspaces,
-  useTeamParticipantsFor,
-  useWorkspaceList,
-} from "../../db/workspaceDb";
 import { getFileType } from "../../utils/attachments";
 import { modelSupportsFileType } from "../../utils/modelCapabilities";
 import { getSpeechModule } from "../../utils/speechAudio";
@@ -33,6 +28,7 @@ import { useModal } from "../../modals/ModalContext";
 import { useDebounce } from "../../hooks/useDebounce";
 import { useToast } from "../../hooks/useToast";
 import { usePanelLayout } from "../../hooks/usePanelLayout";
+import { useActiveTeamMembers } from "../../hooks/useActiveTeamMembers";
 import { useExperience } from "../../hooks/useExperience";
 import { isDataClassificationBlocked } from "../../utils/dataSafety";
 import UndoButton from "../Conversation/UndoButton";
@@ -64,25 +60,9 @@ export default function Prompt({
   // pair in the prompt there.
   const { isCompact, isShort } = usePanelLayout();
   const experience = useExperience(userData);
-  // The @mention autocomplete only offers members of an active team in a
-  // workspace this chat is attached to.
-  const chatWorkspaces = useChatWorkspaces(localState?.id);
-  const teamWorkspaceIds = [
-    ...new Set(chatWorkspaces.map((link) => link?.workspaceId).filter(Boolean)),
-  ];
-  const teamParticipants = useTeamParticipantsFor(teamWorkspaceIds);
-  const workspaceRows = useWorkspaceList() ?? [];
-  const pausedTeams = new Set(
-    workspaceRows
-      .filter((row) => row.teamEnabled === false)
-      .map((row) => row.id),
-  );
-  const teamMembers = teamParticipants.filter(
-    (member) =>
-      member.enabled !== false &&
-      teamWorkspaceIds.includes(member.workspaceId) &&
-      !pausedTeams.has(member.workspaceId),
-  );
+  // The @mention autocomplete offers members of an active team in a workspace
+  // this chat is attached to; the same list drives external-model safety.
+  const teamMembers = useActiveTeamMembers(localState?.id);
   const canChooseModel = experience.ui.model_selector;
   const modelName =
     localState?.settings?.model?.name || localState?.settings?.model?.id || "";
@@ -192,7 +172,9 @@ export default function Prompt({
       event.preventDefault();
       const promptToSend = typeof nextPrompt === "string" ? nextPrompt : prompt;
       if (promptToSend?.trim() === "" && attachments.length === 0) return;
-      if (isDataClassificationBlocked(localState)) {
+      if (
+        isDataClassificationBlocked(localState, { teamMembers, modelsData })
+      ) {
         notifyError(
           t("conversation.data_classification.send_blocked"),
           { autoClose: 5000 },
@@ -329,6 +311,8 @@ export default function Prompt({
               <WarningExternalModel
                 localState={localState}
                 userData={userData}
+                teamMembers={teamMembers}
+                modelsData={modelsData}
                 portalPanel
                 compact
               />
@@ -347,6 +331,8 @@ export default function Prompt({
               setLocalState={setLocalState}
               handleSend={handleSend}
               prompt={prompt}
+              teamMembers={teamMembers}
+              modelsData={modelsData}
             />
           </div>
         </div>

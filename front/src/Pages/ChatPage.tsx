@@ -14,6 +14,7 @@ import { useExperience } from "../hooks/useExperience";
 import { useSettingsDeepLink } from "../hooks/useSettingsDeepLink";
 import { useSyncEngine } from "../hooks/useSyncEngine";
 import { useTeamRound } from "../hooks/useTeamRound";
+import { useActiveTeamMembers } from "../hooks/useActiveTeamMembers";
 
 import AppFrame from "../components/Layout/AppFrame";
 import Conversation from "../components/Conversation/Conversation";
@@ -51,6 +52,7 @@ export default function ChatPage() {
   const modelsData = useUpdateModelsData();
   const userData = useUpdateUserData();
   const experience = useExperience(userData);
+  const teamMembers = useActiveTeamMembers(localState?.id);
   const sendMessage = useSendMessage();
   const globalMcpServers = useSelector(selectGlobalMcpServers);
   const mcpToolPolicy = useSelector(selectMcpToolPolicy);
@@ -155,6 +157,7 @@ export default function ChatPage() {
       setLocalState={setLocalState}
       userData={userData}
       modelsData={modelsData}
+      teamMembers={teamMembers}
       rightPanel={
         rightPanelAvailable ? (
           <ChatAgentSidebar
