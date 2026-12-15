@@ -39,7 +39,7 @@ export function buildCharacterProfilePayload({ name, language = "en", model }) {
   const system = `You create one AI teammate profile for the Chat AI workspace team.
 The user gives you the name of a famous person, historical figure or fictional character.
 Answer with a single JSON object and nothing else:
-{"name":"<display name>","role":"<one line role, at most 150 characters>","prompt":"<complete system prompt>","saying":{"en":"<short opening>","de":"<short opening>"}}
+{"name":"<display name>","role":"<short punchy description of the character, at most 90 characters>","prompt":"<complete system prompt>","saying":{"en":"<short opening>","de":"<short opening>"}}
 
 Rules:
 - The system prompt is the teammate's complete operating prompt, written in ${targetLanguage}.
@@ -51,7 +51,7 @@ Rules:
   - Proposing replies: questions the user could ask next that only this character's speciality would raise.
 - Ground the profile in the figure's well-known public work, domain, methods, preoccupations and manner. If you do not recognise the name, still create a credible, clearly original specialist archetype under that name without inventing biographical claims.
 - Make the character genuinely useful for a real workspace: their speciality must shape how they analyse, critique, teach, write or decide.
-- The "role" line summarises the persona for the team panel and the chair.
+- The "role" line is a short, punchy description of the figure's character for the catalogue row (at most 90 characters); make it about personality and speciality, not a job ad.
 - "saying" is a short in-character opening shown above reply suggestions, written in English and German.
 - Do not describe app tool mechanics; the app provides the tools.`;
   const user = [
@@ -108,8 +108,13 @@ export function parseCharacterProfile(text, { name, language = "en" } = {}) {
         const withoutHeading = prompt.replace(/^#\s+[^\n]+\n+/, "");
         prompt = `# ${displayName}\n\n${withoutHeading}`;
       }
-      const role = String(parsed?.role ?? "").trim() || participantRole(prompt);
-      if (!role) continue;
+      const roleText =
+        String(parsed?.role ?? "").trim() || participantRole(prompt);
+      if (!roleText) continue;
+      const role =
+        roleText.length > 90
+          ? `${roleText.slice(0, 87).trimEnd()}…`
+          : roleText;
       return {
         id: characterSlug(displayName),
         name: displayName,
