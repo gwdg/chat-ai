@@ -366,6 +366,7 @@ export default {
     team_active_summary: "KI-Team von {{workspace}}: {{state}}",
     team_language_summary: "Das KI-Team von {{workspace}} antwortet auf {{language}}",
     team_share_summary: "KI-Team-Ausgaben von {{workspace}} für das Chat-Modell freigeben: {{state}}",
+    team_suggest_summary: "Antwortvorschläge für Charaktere in {{workspace}}: {{state}}",
     memory_group_add_summary: "Erinnerungsgruppe „{{name}}“ anlegen",
     memory_group_rename_summary:
       "Erinnerungsgruppe „{{from}}“ in „{{to}}“ umbenennen",
@@ -546,7 +547,7 @@ export default {
     workspace_team: {
       title: "Ein KI-Team in einem Arbeitsbereich",
       step1:
-        "Öffnen Sie im rechten Bereich des Arbeitsbereichs den Tab Team. Der Bereich gehört zum Arbeitsbereich, daher sieht ihn jeder angehängte Chat. „Team aktiv“ schaltet das Team ein; „Team-Ausgaben für das Chat-Modell freigeben“ (standardmäßig an) nimmt die Antworten der Mitglieder in den Kontext des Chat-Modells für spätere Runden auf.",
+        "Öffnen Sie im rechten Bereich des Arbeitsbereichs den Tab Team. Der Bereich gehört zum Arbeitsbereich, daher sieht ihn jeder angehängte Chat. „Team aktiv“ schaltet das Team ein; „Team-Ausgaben für das Chat-Modell freigeben“ (standardmäßig an) nimmt die Antworten der Mitglieder in den Kontext des Chat-Modells für spätere Runden auf, und „Antwortvorschläge für Charaktere“ (standardmäßig an) lässt Charaktere anklickbare Antwortvorschläge machen.",
       step2:
         "Öffnen Sie unter den Mitgliedern den Katalog: zwischen benannten Charakteren und reinen Rollen wechseln, nach Typ filtern — Wissenschaft, Lehre, Daten, Text, Beratung, Charaktere —, nach Namen suchen und Mitglieder auswählen. Die Voreinstellungen Wissenschaft, Lehre und Daten wählen ein ganzes Team; die Charaktere bringen ihre eigene Art mit (Meister Yoda lehrt, Gerald grantelt).",
       step3:
@@ -3766,6 +3767,9 @@ export default {
     share_output_label: "Team-Ausgaben für das Chat-Modell freigeben",
     share_output_hint:
       "An: Frühere Antworten der Mitglieder stehen dem Chat-Modell in späteren Runden als Kontext zur Verfügung.",
+    suggest_replies_label: "Antwortvorschläge für Charaktere",
+    suggest_replies_hint:
+      "An: Charaktere schlagen nach ihren Antworten anklickbare Antworten vor, und die Glühbirne bittet einen Charakter um einen Antwortvorschlag.",
     paused_hint: "Team pausiert. Die Mitglieder behalten ihre eigenen Schalter.",
     language_label: "Antwortsprache",
     language_auto: "Automatisch ({{language}})",
@@ -3808,6 +3812,7 @@ export default {
     reason_mentioned: "vom Nutzer genannt",
     reason_assistant: "vom Assistenten beauftragt",
     reason_teammate: "von einem Teammitglied genannt",
+    reason_suggest_reply: "schlägt eine Antwort vor",
     reason_direct: "um eine Antwort gebeten",
     save_to_workspace: "Im Arbeitsbereich speichern",
     save_title: "Artefakt speichern",
@@ -3827,6 +3832,7 @@ export default {
     member_removed: "{{name}} entfernt.",
     duplicate_member: "{{name}} ist bereits in diesem Team.",
     member_run: "{{name}} um eine Antwort bitten",
+    member_suggest: "{{name}} um einen Antwortvorschlag bitten",
     mention_hint: "Teammitglied erwähnen",
     members_partial: "{{added}} hinzugefügt; {{skipped}} waren schon im Team.",
     members_none: "Alle vorgeschlagenen Mitglieder sind schon im Team.",

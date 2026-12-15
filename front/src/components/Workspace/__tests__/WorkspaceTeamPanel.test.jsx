@@ -27,6 +27,7 @@ vi.mock("../../../db/workspaceDb", () => ({
 vi.mock("../../../hooks/useTeamRound", () => ({
   TEAM_STIMULUS_EVENT: "chatai:team-stimulus",
   TEAM_MEMBER_RUN_EVENT: "chatai:team-member-run",
+  TEAM_MEMBER_SUGGEST_EVENT: "chatai:team-member-suggest",
   TEAM_STOP_EVENT: "chatai:team-stop",
 }));
 
@@ -147,6 +148,25 @@ describe("WorkspaceTeamPanel", () => {
     }
   });
 
+  it("asks a character to suggest a reply from its lightbulb button", () => {
+    rows.length = 0;
+    rows.push(member());
+    const received = [];
+    const listener = (event) => received.push(event.detail.slug);
+    window.addEventListener("chatai:team-member-suggest", listener);
+    try {
+      render(<WorkspaceTeamPanel workspaceIds={["w1"]} />);
+      fireEvent.click(
+        screen.getByRole("button", {
+          name: "Ask Note-taker to suggest a reply",
+        }),
+      );
+      expect(received).toEqual(["note-taker"]);
+    } finally {
+      window.removeEventListener("chatai:team-member-suggest", listener);
+    }
+  });
+
   it("pauses the whole team without changing a member's own switch", () => {
     rows.length = 0;
     rows.push(member());
@@ -202,6 +222,29 @@ describe("WorkspaceTeamPanel", () => {
       }).at(-1),
     ).not.toBeChecked();
     unmount();
+  });
+
+  it("puts the suggest-replies toggle below sharing and can turn it off", () => {
+    rows.length = 0;
+    workspaceRows.rows = [
+      { id: "w1", name: "Workspace", teamLanguage: "auto" },
+    ];
+    render(<WorkspaceTeamPanel workspaceIds={["w1"]} conversationId="c1" />);
+
+    const share = screen.getByRole("checkbox", {
+      name: /Share team output with the chat model/i,
+    });
+    const suggest = screen.getByRole("checkbox", {
+      name: /Suggest replies for characters/i,
+    });
+    expect(suggest).toBeChecked();
+    expect(
+      share.compareDocumentPosition(suggest) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    fireEvent.click(suggest);
+    expect(updateWorkspace).toHaveBeenCalledWith("w1", {
+      teamSuggestReplies: false,
+    });
   });
 
   it("uses Team active as the only switch and has no per-chat auto toggle", () => {

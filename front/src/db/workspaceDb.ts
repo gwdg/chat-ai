@@ -450,6 +450,7 @@ export async function updateWorkspace(
       | "teamEnabled"
       | "teamMaxTurns"
       | "teamShareOutput"
+      | "teamSuggestReplies"
     >
   >,
 ): Promise<void> {
@@ -484,6 +485,9 @@ export async function updateWorkspace(
       : {}),
     ...(typeof patch.teamShareOutput === "boolean"
       ? { teamShareOutput: patch.teamShareOutput }
+      : {}),
+    ...(typeof patch.teamSuggestReplies === "boolean"
+      ? { teamSuggestReplies: patch.teamSuggestReplies }
       : {}),
     ...(Number.isFinite(patch.teamMaxTurns)
       ? {

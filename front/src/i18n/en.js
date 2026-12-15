@@ -359,6 +359,7 @@ export default {
     team_active_summary: "Turn the AI team of {{workspace}} {{state}}",
     team_language_summary: "The AI team of {{workspace}} answers in {{language}}",
     team_share_summary: "Share the AI team output of {{workspace}} with the chat model: {{state}}",
+    team_suggest_summary: "Suggest replies for characters in {{workspace}}: {{state}}",
     memory_group_add_summary: "Create memory group “{{name}}”",
     memory_group_rename_summary: "Rename memory group “{{from}}” to “{{to}}”",
     memory_group_delete_summary:
@@ -534,7 +535,7 @@ export default {
     workspace_team: {
       title: "Run an AI team in a workspace",
       step1:
-        "Open the Team tab of the workspace's right-hand panel. The panel belongs to the workspace, so every chat attached to it sees the same team. Team active turns the team on; Share team output with the chat model (default on) makes teammates' answers part of the chat model's context for later turns.",
+        "Open the Team tab of the workspace's right-hand panel. The panel belongs to the workspace, so every chat attached to it sees the same team. Team active turns the team on; Share team output with the chat model (default on) makes teammates' answers part of the chat model's context for later turns, and Suggest replies for characters (default on) lets characters propose clickable reply suggestions.",
       step2:
         "Open the catalogue below the members: switch between named characters and plain roles, filter by type — science, teaching, data, writing, advisory, characters — search by name, and pick teammates. The Science, Teaching and Data presets tick a whole team at once, and the characters bring their own manner (Master Yoda teaches, Gerald grumbles).",
       step3:
@@ -3735,6 +3736,9 @@ export default {
     share_output_label: "Share team output with the chat model",
     share_output_hint:
       "When on, teammates' earlier answers are included in the chat model's context for later turns.",
+    suggest_replies_label: "Suggest replies for characters",
+    suggest_replies_hint:
+      "When on, characters propose clickable replies after their answers, and the lightbulb asks one character for a reply suggestion.",
     paused_hint: "Team paused. Members keep their own switches.",
     language_label: "Answer language",
     language_auto: "Automatic ({{language}})",
@@ -3777,6 +3781,7 @@ export default {
     reason_mentioned: "mentioned by the user",
     reason_assistant: "asked by the assistant",
     reason_teammate: "mentioned by a teammate",
+    reason_suggest_reply: "suggesting a reply",
     reason_direct: "asked to reply",
     save_to_workspace: "Save to workspace",
     save_title: "Save the artifact",
@@ -3796,6 +3801,7 @@ export default {
     member_removed: "{{name}} removed.",
     duplicate_member: "{{name}} is already in this team.",
     member_run: "Ask {{name}} to reply",
+    member_suggest: "Ask {{name}} to suggest a reply",
     mention_hint: "Mention a team member",
     members_partial: "{{added}} added; {{skipped}} already in the team.",
     members_none: "Every suggested member is already in the team.",

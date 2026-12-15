@@ -50,6 +50,7 @@ vi.mock("../../team/workspaceAccess", () => ({
 import {
   TEAM_DIRECT_EVENT,
   TEAM_MEMBER_RUN_EVENT,
+  TEAM_MEMBER_SUGGEST_EVENT,
   useTeamRound,
 } from "../useTeamRound";
 
@@ -88,7 +89,12 @@ const makeSetter = (initial) => {
 let testMaxTurns = 6;
 let testWorkspaceEnabled = true;
 
-const scriptChat = ({ chair = [], answers = {}, followUps = [] }) => {
+const scriptChat = ({
+  chair = [],
+  answers = {},
+  followUps = [],
+  replySuggestions = [],
+}) => {
   const calls = [];
   mocks.chatCompletions.mockImplementation((payload) => {
     calls.push(payload);
@@ -108,6 +114,19 @@ const scriptChat = ({ chair = [], answers = {}, followUps = [] }) => {
       })();
     }
     const system = String(payload.messages?.[0]?.content || "");
+    if (system.includes("Do not write the next assistant answer")) {
+      return (async function* () {
+        yield {
+          choices: [
+            {
+              delta: {
+                content: JSON.stringify({ suggestions: replySuggestions }),
+              },
+            },
+          ],
+        };
+      })();
+    }
     if (system.includes("You just answered a question")) {
       return (async function* () {
         yield {
@@ -515,5 +534,41 @@ describe("useTeamRound dynamics in virtual groups", () => {
       Array.isArray(call.settings?.function_tools),
     );
     expect(memberCalls).toHaveLength(2);
+  });
+
+  it("asks one character for reply suggestions and stores them as clickable prompts", async () => {
+    const members = [member("analyst", "Analyst"), member("writer", "Writer")];
+    const calls = scriptChat({
+      replySuggestions: ["Check run 4", "Plot the residuals"],
+      answers: {},
+    });
+    const state = makeState();
+    const { getState } = setup(members, state);
+
+    await act(async () => {
+      window.dispatchEvent(
+        new CustomEvent(TEAM_MEMBER_SUGGEST_EVENT, {
+          detail: { slug: "writer" },
+        }),
+      );
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    });
+    await waitFor(() =>
+      expect(
+        getState().messages.find((message) => message?.role === "assistant")
+          ?.meta?.teamSuggestions,
+      ).toEqual(["Check run 4", "Plot the residuals"]),
+    );
+    expect(memberTexts(getState())).toEqual([]);
+    const suggestionCall = calls.find((call) =>
+      String(call.messages?.[0]?.content || "").includes(
+        "Do not write the next assistant answer",
+      ),
+    );
+    expect(suggestionCall.messages[0].content).toContain("# Writer");
+    expect(suggestionCall.messages[0].content).not.toContain(
+      "function_tools",
+    );
+    expect(suggestionCall.settings.function_tools).toBeUndefined();
   });
 });

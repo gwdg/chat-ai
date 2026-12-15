@@ -611,7 +611,6 @@ export default React.memo(({ localState, setLocalState, message_index, modelsDat
                 )}
               </AssistantMessageContext.Provider>
               {!loading &&
-                teamParticipant &&
                 Array.isArray(message?.meta?.teamSuggestions) &&
                 message.meta.teamSuggestions.length > 0 && (
                   <TeamFollowUps suggestions={message.meta.teamSuggestions} />

@@ -276,6 +276,8 @@ export type WorkspaceRow = {
   teamMaxTurns?: number
   // Whether team answers are included in the chat model's context (default on).
   teamShareOutput?: boolean
+  // Whether team characters may suggest replies the user can send next (default on).
+  teamSuggestReplies?: boolean
   createdAt: number
   lastModified: number
 }

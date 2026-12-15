@@ -814,6 +814,14 @@ export default function MetaActionCard({
             : t("meta_chat.setting_off"),
         });
       }
+      if (action.op === "suggest") {
+        return t("meta_chat.team_suggest_summary", {
+          workspace,
+          state: action.enabled
+            ? t("meta_chat.setting_on")
+            : t("meta_chat.setting_off"),
+        });
+      }
       return t(`meta_chat.team_${action.op}_summary`, {
         name: action.name || action.member || "",
         workspace,
@@ -1350,6 +1358,14 @@ export default function MetaActionCard({
           });
           continue;
         }
+        if (action.op === "suggest") {
+          teamPlan.push({
+            action,
+            workspaceId: workspace.id,
+            previousSuggestReplies: workspace.teamSuggestReplies !== false,
+          });
+          continue;
+        }
         if (action.op === "add") {
           if (!action.name || !action.prompt) {
             throw new Error("A team member needs a name and a prompt");
@@ -1615,6 +1631,13 @@ export default function MetaActionCard({
             teamShareOutput: action.enabled,
           });
           entry.expectedShareOutput = action.enabled;
+          continue;
+        }
+        if (action.op === "suggest") {
+          await updateWorkspace(workspaceId, {
+            teamSuggestReplies: action.enabled,
+          });
+          entry.expectedSuggestReplies = action.enabled;
           continue;
         }
         if (action.op === "add") {
@@ -1991,6 +2014,16 @@ export default function MetaActionCard({
           }
           continue;
         }
+        if (action.op === "suggest") {
+          const current = await getWorkspace(workspaceId);
+          if (
+            (current?.teamSuggestReplies !== false) !==
+            (entry.expectedSuggestReplies ?? action.enabled)
+          ) {
+            throw new Error("Team reply suggestions changed");
+          }
+          continue;
+        }
         const members = await listTeamParticipants(workspaceId);
         if (action.op === "add") {
           if (!members.some((member) => member.id === entry.createdId)) {
@@ -2153,6 +2186,12 @@ export default function MetaActionCard({
         if (action.op === "share") {
           await updateWorkspace(workspaceId, {
             teamShareOutput: entry.previousShareOutput,
+          });
+          continue;
+        }
+        if (action.op === "suggest") {
+          await updateWorkspace(workspaceId, {
+            teamSuggestReplies: entry.previousSuggestReplies,
           });
           continue;
         }

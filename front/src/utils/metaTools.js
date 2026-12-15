@@ -1692,7 +1692,8 @@ export function createMetaToolRunner({
         const language = row?.teamLanguage ?? "auto";
         const active = row?.teamEnabled !== false;
         const shareOutput = row?.teamShareOutput !== false;
-        const head = `AI team of ${workspace.name} (id: ${workspace.id}); answer language: ${language}; team ${active ? "active" : "paused"}; team output shared with the chat model: ${shareOutput ? "on" : "off"}`;
+        const suggestReplies = row?.teamSuggestReplies !== false;
+        const head = `AI team of ${workspace.name} (id: ${workspace.id}); answer language: ${language}; team ${active ? "active" : "paused"}; team output shared with the chat model: ${shareOutput ? "on" : "off"}; reply suggestions for characters: ${suggestReplies ? "on" : "off"}`;
         if (!members.length) return `${head}\n(no members)`;
         return [
           head,

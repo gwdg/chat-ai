@@ -1813,7 +1813,10 @@ before a chair stop (single-member play-button click, cap of one, forced mention
 `meta.teamSuggestions` on the last team message of the round. `MessageAssistant/TeamFollowUps.jsx`
 renders them as clickable buttons that dispatch `chatai:insert-prompt`; `Prompt` listens and fills the
 trailing draft through `utils/promptSend.js#buildPromptDraft` without sending, so the user can edit it
-first.
+first. The lightbulb button in a member row (`chatai:team-member-suggest`) asks that character for
+up to three replies the user could send next (`buildReplySuggestionPayload`), attaches them as
+`meta.teamSuggestions` on the latest assistant message, and is hidden/refused when the workspace's
+`teamSuggestReplies` is false; while true, rounds also generate their usual follow-up suggestions.
 
 **Tools.** Both model calls go through `chatCompletions`, which uses the module abort controller.
 Each member turn gets `team/toolset.ts#createTeamToolset`, built from the same constructors as
@@ -1875,7 +1878,10 @@ There is no per-chat `team_auto` setting any more; old conversation rows carryin
 `teamShareOutput` (`undefined`/`true` = on, synced in the workspace record) controls whether team
 answers are visible to the chat model; the panel's "Share team output with the chat model" toggle
 writes it through `updateWorkspace`, and the Meta chat reads it in `list_team_members` and proposes
-`TEAM_MEMBER` op `share`. The workspace's `teamMaxTurns` (1-6, default 6) is the round's cap, read
+`TEAM_MEMBER` op `share`. `teamSuggestReplies` (`undefined`/`true` = on, synced) is the toggle right
+below it: "Suggest replies for characters" controls whether characters propose clickable reply
+suggestions after rounds and show/permit the per-member lightbulb action (Meta chat reads it and
+proposes `TEAM_MEMBER` op `suggest`). The workspace's `teamMaxTurns` (1-6, default 6) is the round's cap, read
 through `clampTeamMaxTurns`; with several attached workspaces the strictest cap wins, and the panel
 prints it as the round's cost.
 

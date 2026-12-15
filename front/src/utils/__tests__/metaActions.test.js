@@ -594,9 +594,10 @@ describe("Meta chat action markers", () => {
       '[[TEAM_MEMBER:{"op":"language","workspace":"Research","language":"de"}]]',
       '[[TEAM_MEMBER:{"op":"active","workspace":"Research","enabled":false}]]',
       '[[TEAM_MEMBER:{"op":"share","workspace":"Research","enabled":false}]]',
+      '[[TEAM_MEMBER:{"op":"suggest","workspace":"Research","enabled":false}]]',
     ].join("\n");
     const parsed = proposalsAt(text);
-    expect(parsed).toHaveLength(6);
+    expect(parsed).toHaveLength(7);
     expect(parsed[0]).toMatchObject({
       type: "team_member",
       op: "add",
@@ -618,6 +619,11 @@ describe("Meta chat action markers", () => {
     });
     expect(parsed[5]).toMatchObject({
       op: "share",
+      workspace: "Research",
+      enabled: false,
+    });
+    expect(parsed[6]).toMatchObject({
+      op: "suggest",
       workspace: "Research",
       enabled: false,
     });
