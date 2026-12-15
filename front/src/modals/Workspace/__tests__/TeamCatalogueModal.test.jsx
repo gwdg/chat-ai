@@ -1,5 +1,9 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { configureStore } from "@reduxjs/toolkit";
+import { Provider } from "react-redux";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import userSettingsReducer from "../../../Redux/reducers/userSettingsReducer";
 
 const { addCatalogueEntries, notifySuccess } = vi.hoisted(() => ({
   addCatalogueEntries: vi.fn(async () => ({ added: 1, skipped: 0 })),
@@ -20,6 +24,12 @@ vi.mock("../TeamSuggestPanel", () => ({
 
 import TeamCatalogueModal from "../TeamCatalogueModal";
 
+const store = configureStore({
+  reducer: { user_settings: userSettingsReducer },
+});
+
+const renderModal = (ui) => render(<Provider store={store}>{ui}</Provider>);
+
 describe("TeamCatalogueModal", () => {
   beforeEach(() => {
     addCatalogueEntries.mockClear();
@@ -27,7 +37,7 @@ describe("TeamCatalogueModal", () => {
   });
 
   it("marks taken names and filters by type", () => {
-    render(
+    renderModal(
       <TeamCatalogueModal
         isOpen
         onClose={() => {}}
@@ -45,7 +55,7 @@ describe("TeamCatalogueModal", () => {
   });
 
   it("switches between named characters and plain roles", () => {
-    render(
+    renderModal(
       <TeamCatalogueModal isOpen onClose={() => {}} workspaceId="w1" />,
     );
 
@@ -59,7 +69,7 @@ describe("TeamCatalogueModal", () => {
   });
 
   it("searches names and tags, then adds the selection", async () => {
-    render(
+    renderModal(
       <TeamCatalogueModal isOpen onClose={() => {}} workspaceId="w1" />,
     );
 
@@ -83,7 +93,7 @@ describe("TeamCatalogueModal", () => {
   });
 
   it("switches between the catalogue, free-text form and suggestion tabs", () => {
-    render(
+    renderModal(
       <TeamCatalogueModal isOpen onClose={() => {}} workspaceId="w1" />,
     );
 
@@ -97,12 +107,18 @@ describe("TeamCatalogueModal", () => {
     expect(screen.getByText("Suggest panel")).toBeInTheDocument();
     expect(screen.queryByRole("searchbox")).not.toBeInTheDocument();
 
+    fireEvent.click(screen.getByRole("tab", { name: "Famous character" }));
+    expect(
+      screen.getByPlaceholderText("e.g. Albert Einstein, Hypatia, Gandalf"),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("searchbox")).not.toBeInTheDocument();
+
     fireEvent.click(screen.getByRole("tab", { name: "Catalogue" }));
     expect(screen.getByRole("searchbox")).toBeInTheDocument();
   });
 
   it("opens directly on a requested tab", () => {
-    render(
+    renderModal(
       <TeamCatalogueModal
         isOpen
         onClose={() => {}}
@@ -121,7 +137,7 @@ describe("TeamCatalogueModal", () => {
   });
 
   it("ticks a preset's whole team at once", () => {
-    render(
+    renderModal(
       <TeamCatalogueModal isOpen onClose={() => {}} workspaceId="w1" />,
     );
 

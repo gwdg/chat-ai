@@ -1855,7 +1855,15 @@ name the team already has, and adds the selection through `addCatalogueEntries`,
 names and never aborts the batch on one refused entry. The modal is `fullScreenOnCompact`, like the
 user settings, because the list is unusable in a 240 px sheet on a phone. The Science/Teaching/Data presets are **selections
 of catalogue entries**, not a second catalogue: a preset chip ticks its roles that the team does not
-have yet and shows how many that is. There is no separate starter picker or named list.
+have yet and shows how many that is. There is no separate starter picker or named list. The same modal
+has a **Famous character** tab (`TeamCharacterPanel`): a typed name goes through
+`team/characterProfile.js` to the proposal model (conversation model, then
+`VITE_PROPOSAL_GENERATION_MODEL`, then the default model), which writes a complete named entry with a
+role, a full differentiated system prompt and an EN/DE reply-suggestion saying; the user can edit the
+name and prompt before `addCatalogueEntries` stores it. Every catalogue prompt carries a
+speciality/instincts section and a "proposing replies" section, and the reply/follow-up suggestion
+builders pass the member's specialty (and the other teammates' specialties) through
+`participantSpecialty`/`suggestionLens` so characters do not produce one generic set of prompts.
 
 The craft roles prefer producing artifacts **in the chat**: the Designer returns one self-contained
 `html` document or a `mermaid` diagram, the Visualizer a `chart`, `graphviz` or `vega` block built
@@ -1884,9 +1892,9 @@ There is no per-chat `team_auto` setting any more; old conversation rows carryin
 answers are visible to the chat model; the panel's "Share team output with the chat model" toggle
 writes it through `updateWorkspace`, and the Meta chat reads it in `list_team_members` and proposes
 `TEAM_MEMBER` op `share`. `teamSuggestReplies` (`undefined`/`true` = on, synced) is the toggle right
-below it: "Suggest replies for characters" controls whether characters propose clickable reply
-suggestions after rounds and show/permit the per-member lightbulb action (Meta chat reads it and
-proposes `TEAM_MEMBER` op `suggest`). The workspace's `teamMaxTurns` (1-6, default 6) is the round's cap, read
+below it: "Suggest replies for characters" controls whether characters automatically propose clickable
+reply suggestions after rounds. The per-member lightbulb is manual and still asks that character even
+when the toggle is off (Meta chat reads the toggle and proposes `TEAM_MEMBER` op `suggest`). The workspace's `teamMaxTurns` (1-6, default 6) is the round's cap, read
 through `clampTeamMaxTurns`; with several attached workspaces the strictest cap wins, and the panel
 prints it as the round's cost.
 

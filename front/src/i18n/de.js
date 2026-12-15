@@ -549,7 +549,7 @@ export default {
       step1:
         "Öffnen Sie im rechten Bereich des Arbeitsbereichs den Tab Team. Der Bereich gehört zum Arbeitsbereich, daher sieht ihn jeder angehängte Chat. „Team aktiv“ schaltet das Team ein; „Team-Ausgaben für das Chat-Modell freigeben“ (standardmäßig an) nimmt die Antworten der Mitglieder in den Kontext des Chat-Modells für spätere Runden auf, und „Antwortvorschläge für Charaktere“ (standardmäßig an) lässt Charaktere anklickbare Antwortvorschläge machen.",
       step2:
-        "Öffnen Sie unter den Mitgliedern den Katalog: zwischen benannten Charakteren und reinen Rollen wechseln, nach Typ filtern — Wissenschaft, Lehre, Daten, Text, Beratung, Charaktere —, nach Namen suchen und Mitglieder auswählen. Die Voreinstellungen Wissenschaft, Lehre und Daten wählen ein ganzes Team; die Charaktere bringen ihre eigene Art mit (Meister Yoda lehrt, Gerald grantelt).",
+        "Öffnen Sie unter den Mitgliedern den Katalog: zwischen benannten Charakteren und reinen Rollen wechseln, nach Typ filtern — Wissenschaft, Lehre, Daten, Text, Beratung, Charaktere —, nach Namen suchen und Mitglieder auswählen. Die Voreinstellungen Wissenschaft, Lehre und Daten wählen ein ganzes Team; die Charaktere bringen ihre eigene Art mit (Meister Yoda lehrt, Gerald grantelt). Der Reiter „Berühmte Figur“ macht aus einem Namen einen vollständigen, bearbeitbaren System-Prompt, den Sie direkt hinzufügen können.",
       step3:
         "„Antworten pro Runde“ begrenzt, wie viele Mitglieder auf eine Nachricht antworten (eins bis sechs); der Vorsitz erhält dieselbe Zahl. Tippen Sie @ und den Namen eines Mitglieds (zum Beispiel @Analyst), um den Prompt direkt an dieses Mitglied statt an das Chat-Modell zu schicken — der Composer schlägt Namen beim Tippen vor.",
       step4:
@@ -3769,7 +3769,7 @@ export default {
       "An: Frühere Antworten der Mitglieder stehen dem Chat-Modell in späteren Runden als Kontext zur Verfügung.",
     suggest_replies_label: "Antwortvorschläge für Charaktere",
     suggest_replies_hint:
-      "An: Charaktere schlagen nach ihren Antworten anklickbare Antworten vor, und die Glühbirne bittet einen Charakter um einen Antwortvorschlag.",
+      "An: Charaktere schlagen nach ihren Antworten automatisch anklickbare Antworten vor. Die Glühbirne bittet auch bei ausgeschalteter Option manuell einen Charakter um einen Antwortvorschlag.",
     paused_hint: "Team pausiert. Die Mitglieder behalten ihre eigenen Schalter.",
     language_label: "Antwortsprache",
     language_auto: "Automatisch ({{language}})",
@@ -3796,6 +3796,20 @@ export default {
     catalogue_tab_catalogue: "Katalog",
     catalogue_tab_free: "Freitext",
     catalogue_tab_suggest: "Vorschlag",
+    catalogue_tab_character: "Berühmte Figur",
+    famous_title: "Berühmte Figur erstellen",
+    famous_intro:
+      "Gib den Namen einer berühmten Person, historischen Figur oder fiktiven Figur ein. Das Vorschlagsmodell schreibt einen vollständigen System-Prompt, eine Rolle und einen Antwortvorschlags-Stil, den du vor dem Hinzufügen prüfen und bearbeiten kannst.",
+    famous_name_label: "Name der Figur",
+    famous_name_placeholder: "z. B. Albert Einstein, Hypatia, Gandalf",
+    famous_name_hint:
+      "Nutzt das Vorschlagsmodell, sonst das Chat- oder Standardmodell.",
+    famous_generate: "Profil erstellen",
+    famous_generating: "Profil wird geschrieben …",
+    famous_failed: "Das Charakterprofil konnte nicht erstellt werden.",
+    famous_preview_label: "System-Prompt",
+    famous_another: "Anderen Namen versuchen",
+    famous_add: "Zum Team hinzufügen",
     catalogue_added: "{{count}} Mitglieder hinzugefügt.",
     catalogue_empty: "Kein Eintrag passt zu diesem Filter.",
     catalogue_preset: "{{name}} ({{count}})",

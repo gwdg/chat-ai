@@ -41,6 +41,20 @@ describe("teammate catalogue", () => {
     }
   });
 
+  it("gives every profile a distinct speciality and suggestion lens", () => {
+    for (const catalog of [CATALOG_EN, CATALOG_DE]) {
+      const prompts = catalog.map((entry) => entry.prompt);
+      expect(new Set(prompts).size).toBe(prompts.length);
+      for (const entry of catalog) {
+        expect(entry.prompt).toMatch(/## (Speciality|Spezialität)/);
+        expect(entry.prompt).toMatch(
+          /## (Proposing replies|Antwortvorschläge)/,
+        );
+        expect(entry.prompt.length).toBeGreaterThan(900);
+      }
+    }
+  });
+
   it("offers characters, including a grumpy one and Master Yoda", () => {
     const characters = CATALOG_EN.filter((entry) =>
       entry.types.includes("characters"),

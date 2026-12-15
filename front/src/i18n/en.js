@@ -537,7 +537,7 @@ export default {
       step1:
         "Open the Team tab of the workspace's right-hand panel. The panel belongs to the workspace, so every chat attached to it sees the same team. Team active turns the team on; Share team output with the chat model (default on) makes teammates' answers part of the chat model's context for later turns, and Suggest replies for characters (default on) lets characters propose clickable reply suggestions.",
       step2:
-        "Open the catalogue below the members: switch between named characters and plain roles, filter by type — science, teaching, data, writing, advisory, characters — search by name, and pick teammates. The Science, Teaching and Data presets tick a whole team at once, and the characters bring their own manner (Master Yoda teaches, Gerald grumbles).",
+        "Open the catalogue below the members: switch between named characters and plain roles, filter by type — science, teaching, data, writing, advisory, characters — search by name, and pick teammates. The Science, Teaching and Data presets tick a whole team at once, and the characters bring their own manner (Master Yoda teaches, Gerald grumbles). The Famous character tab turns a typed name into a complete editable system prompt you can add on the fly.",
       step3:
         "Answers per round caps how many members reply to one message (one to six); the chair is told the same number. Type @ and a member's name (for example @Analyst) to send the prompt straight to that member instead of the chat model — the composer suggests names as you type.",
       step4:
@@ -3738,7 +3738,7 @@ export default {
       "When on, teammates' earlier answers are included in the chat model's context for later turns.",
     suggest_replies_label: "Suggest replies for characters",
     suggest_replies_hint:
-      "When on, characters propose clickable replies after their answers, and the lightbulb asks one character for a reply suggestion.",
+      "When on, characters propose clickable replies automatically after their answers. The lightbulb still asks one character for a reply suggestion manually while this is off.",
     paused_hint: "Team paused. Members keep their own switches.",
     language_label: "Answer language",
     language_auto: "Automatic ({{language}})",
@@ -3765,6 +3765,20 @@ export default {
     catalogue_tab_catalogue: "Catalogue",
     catalogue_tab_free: "Free text",
     catalogue_tab_suggest: "Suggestion",
+    catalogue_tab_character: "Famous character",
+    famous_title: "Create a famous character",
+    famous_intro:
+      "Type the name of a famous person, historical figure or fictional character. The proposal model writes a complete system prompt, role and reply style that you can review and edit before adding.",
+    famous_name_label: "Character name",
+    famous_name_placeholder: "e.g. Albert Einstein, Hypatia, Gandalf",
+    famous_name_hint:
+      "Uses the proposal model, falling back to the chat or default model.",
+    famous_generate: "Create profile",
+    famous_generating: "Writing profile…",
+    famous_failed: "The character profile could not be generated.",
+    famous_preview_label: "System prompt",
+    famous_another: "Try another name",
+    famous_add: "Add to team",
     catalogue_added: "{{count}} teammates added.",
     catalogue_empty: "No entry matches this filter.",
     catalogue_preset: "{{name}} ({{count}})",

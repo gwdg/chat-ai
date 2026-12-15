@@ -5141,7 +5141,11 @@ saia-fs  ->  &lt;root&gt;/tester/notes/a.txt</pre>
           Clara the tutor) and characters with their own manner (Master Yoda, Sherlock, Gerald the
           grumpy reviewer); a preset is only a selection of its entries. Each pick becomes the same
           ordinary member whose prompt lives in its row (the team is app data, so no
-          <code>agents/</code> folder appears next to the user's own files).
+          <code>agents/</code> folder appears next to the user's own files). The catalogue's
+          Famous character tab sends a typed name through <code>team/characterProfile.js</code> to
+          the proposal model for a complete, editable system prompt; reply and follow-up suggestions
+          pass each member's own speciality and the other members' roles into the request so
+          characters do not all propose the same generic follow-ups.
           The craft roles return artifacts **in the chat** — a self-contained ```html document or a
           ```mermaid diagram, a ```chart/```graphviz/```vega chart built from a workspace file, or a
           Markdown section. The app renders those fences, so the team still produces deliverables
@@ -7909,7 +7913,7 @@ x-saia-bridge-depth: 2
       <p>
         Sources: the repository at <span class="mono">gwdg/chat-ai</span>, its developer notes and the
         feature documents under <span class="mono">docs/</span>. Facts are checked against the code on
-        14 December 2026; this page is a reading aid, not a specification.
+        15 December 2026; this page is a reading aid, not a specification.
       </p>
       <p>
         Not covered here on purpose: visual polish and cosmetic sidebar work, tutorial copy, and internal
