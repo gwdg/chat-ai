@@ -87,4 +87,17 @@ describe("chatCompletions request shaping", () => {
       usage: { total_tokens: 11 },
     });
   });
+
+  it("ends quietly when aborted before the response headers arrive", async () => {
+    // `fetchClient` names this error APIUserAbortError; treating it as a real
+    // failure escaped the caller's cancellation path and left a team message loading.
+    create.mockRejectedValueOnce(
+      Object.assign(new Error("Request was aborted."), {
+        name: "APIUserAbortError",
+      }),
+    );
+
+    const iterator = chatCompletions(conversation({}), 5000, true);
+    await expect(iterator.next()).resolves.toMatchObject({ done: true });
+  });
 });

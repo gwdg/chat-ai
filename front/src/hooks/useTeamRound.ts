@@ -78,6 +78,7 @@ export function useTeamRound({
   // both pass the check and start two rounds. Claim the start synchronously.
   const startingRef = useRef(false);
   const cancelledRef = useRef(false);
+  const turnAbortRef = useRef<AbortController | null>(null);
   const workspaceKeyRef = useRef(workspaceKey);
   workspaceKeyRef.current = workspaceKey;
   const conversationRef = useRef(conversationId);
@@ -102,6 +103,7 @@ export function useTeamRound({
 
   const stop = useCallback(() => {
     cancelledRef.current = true;
+    turnAbortRef.current?.abort();
     abortRequest();
   }, []);
 
@@ -173,6 +175,10 @@ export function useTeamRound({
   ) => {
     if (runningRef.current || startingRef.current) return;
     startingRef.current = true;
+    // Clear a previous stop only once, before the first await: a Stop pressed
+    // while the workspaces are still being prepared must survive into the loop,
+    // not be overwritten when the round finally marks itself running.
+    cancelledRef.current = false;
     try {
     const conversation = conversationRef.current;
     const snapshot = localStateRef.current;
@@ -204,6 +210,7 @@ export function useTeamRound({
       }
     }
     if (!activeIds.length) return;
+    if (cancelledRef.current) return;
     const allowsReplySuggestions = activeIds.some(
       (id) => suggestRepliesByWorkspace.get(id) !== false,
     );
@@ -212,6 +219,7 @@ export function useTeamRound({
 
     const members = await listEnabledTeamParticipants(activeIds);
     if (!members.length) return;
+    if (cancelledRef.current) return;
 
     // Only answer to a finished user turn. An aborted or failed turn leaves an
     // empty/erroring answer, and a round on top of it would answer nothing. The
@@ -270,8 +278,10 @@ export function useTeamRound({
           ? i18n.t("team.reason_assistant")
           : null;
 
+    if (cancelledRef.current) return;
     runningRef.current = true;
-    cancelledRef.current = false;
+    const turnAbort = new AbortController();
+    turnAbortRef.current = turnAbort;
     updateTeamRound({
       running: true,
       turn: 0,
@@ -308,6 +318,7 @@ export function useTeamRound({
 
     try {
       for (const workspaceId of activeIds) {
+        if (cancelledRef.current) break;
         try {
           const workspace = await openTeamWorkspace(workspaceId, conversation);
           open.set(workspaceId, workspace);
@@ -426,7 +437,9 @@ export function useTeamRound({
           stimulus,
           vfs: workspace?.vfs,
           toolset: toolsets.get(member.workspaceId) ?? null,
-          isCancelled: () => cancelledRef.current,
+          signal: turnAbort.signal,
+          isCancelled: () =>
+            cancelledRef.current || turnAbort.signal.aborted,
           onText: (text) => patchTurn(turnId, text),
         });
 
@@ -564,6 +577,7 @@ export function useTeamRound({
       }
       runningRef.current = false;
       cancelledRef.current = false;
+      if (turnAbortRef.current === turnAbort) turnAbortRef.current = null;
       updateTeamRound({ running: false, turn: 0, speaker: null });
     }
     } finally {
@@ -584,6 +598,7 @@ export function useTeamRound({
     async (slug: string) => {
       if (!slug || runningRef.current || startingRef.current) return;
       startingRef.current = true;
+      cancelledRef.current = false;
       try {
         const conversation = conversationRef.current;
         const snapshot = localStateRef.current;
@@ -610,8 +625,8 @@ export function useTeamRound({
         const member = members.find((item) => item.slug === slug);
         if (!member) return;
 
+        if (cancelledRef.current) return;
         runningRef.current = true;
-        cancelledRef.current = false;
         updateTeamRound({
           running: true,
           turn: 0,
@@ -778,7 +793,10 @@ export function useTeamRound({
   useEffect(
     () =>
       onAbortRequest(() => {
-        if (runningRef.current) cancelledRef.current = true;
+        if (runningRef.current || startingRef.current) {
+          cancelledRef.current = true;
+          turnAbortRef.current?.abort();
+        }
       }),
     [],
   );

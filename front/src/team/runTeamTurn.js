@@ -145,6 +145,7 @@ export async function runParticipantTurn({
   language = "en",
   stimulus = false,
   toolset = null,
+  signal,
   isCancelled = () => false,
   onText,
 }) {
@@ -163,13 +164,22 @@ export async function runParticipantTurn({
 
   let accumulated = "";
   let cancelled = false;
+  const stopped = () => cancelled || isCancelled() || !!signal?.aborted;
 
   for (let round = 0; round < MAX_TOOL_ROUNDS; round += 1) {
+    // Stop must not start another model request after a tool round ended.
+    if (stopped()) {
+      return {
+        text: stripSpeakerPrefix(accumulated, participant.name),
+        passed: false,
+        cancelled: true,
+      };
+    }
     const toolCalls = [];
     let roundText = "";
 
     for await (const chunk of chatCompletions(payload, timeout, true)) {
-      if (isCancelled()) {
+      if (stopped()) {
         cancelled = true;
         break;
       }
@@ -196,7 +206,7 @@ export async function runParticipantTurn({
       }
     }
 
-    if (cancelled || isCancelled()) {
+    if (stopped()) {
       return {
         text: stripSpeakerPrefix(accumulated, participant.name),
         passed: false,
@@ -217,23 +227,35 @@ export async function runParticipantTurn({
     });
 
     for (const call of calls) {
+      if (stopped()) break;
       let result;
       try {
         const args = call.function.arguments
           ? JSON.parse(call.function.arguments)
           : {};
-        result =
-          toolset?.handles?.(call.function.name)
-            ? await toolset.execute(call.function.name, args)
-            : await runTool(vfs, call.function.name, args);
+        if (toolset?.handles?.(call.function.name)) {
+          result = signal
+            ? await toolset.execute(call.function.name, args, signal)
+            : await toolset.execute(call.function.name, args);
+        } else {
+          result = await runTool(vfs, call.function.name, args);
+        }
       } catch (error) {
         result = `Tool error: ${error?.message || String(error)}`;
       }
+      if (stopped()) break;
       payload.messages.push({
         role: "tool",
         tool_call_id: call.id,
         content: typeof result === "string" ? result : JSON.stringify(result),
       });
+    }
+    if (stopped()) {
+      return {
+        text: stripSpeakerPrefix(accumulated, participant.name),
+        passed: false,
+        cancelled: true,
+      };
     }
   }
 
@@ -241,6 +263,6 @@ export async function runParticipantTurn({
   return {
     text: finalText,
     passed: isPassAnswer(finalText),
-    cancelled: isCancelled(),
+    cancelled: stopped(),
   };
 }
