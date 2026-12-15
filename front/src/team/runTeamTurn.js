@@ -237,9 +237,10 @@ export async function runParticipantTurn({
     }
   }
 
+  const finalText = stripSpeakerPrefix(accumulated, participant.name);
   return {
-    text: stripSpeakerPrefix(accumulated, participant.name),
-    passed: isPassAnswer(accumulated),
+    text: finalText,
+    passed: isPassAnswer(finalText),
     cancelled: isCancelled(),
   };
 }

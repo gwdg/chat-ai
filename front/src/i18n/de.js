@@ -3871,6 +3871,8 @@ export default {
     suggest_preview: "System-Prompt anzeigen",
     suggest_accept: "Auswahl hinzufügen ({{count}})",
     suggest_added: "{{count}} Mitglieder hinzugefügt.",
+    skipped_pass: "{{name}} hatte nichts Neues beizutragen (PASS) und wurde übersprungen.",
+    skipped_empty: "{{name}} lieferte eine leere Antwort und wurde übersprungen.",
     follow_up_title: "Vorgeschlagene Anschlussfragen",
     follow_up_hint: "Anklicken, um dies in den Prompt zu übernehmen",
   },

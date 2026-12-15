@@ -57,7 +57,8 @@ describe("streaming team message", () => {
     const block = document.querySelector('[data-guide="team-message-name"]');
     expect(block).not.toBeNull();
     expect(block.className).toContain("border-l-2");
-    expect(document.querySelector(".typing")).toBeNull();
+    expect(document.querySelector('[data-guide="team-typing"]')).not.toBeNull();
+    expect(document.querySelector(".typing")).not.toBeNull();
   });
 
   it("renders suggested replies on a core assistant message too", () => {

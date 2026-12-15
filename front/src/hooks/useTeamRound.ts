@@ -33,6 +33,7 @@ import {
 import { updateTeamRound } from "../team/roundStore";
 import { resolveTeamLanguage } from "../team/language";
 import { refreshCatalogueProfiles } from "../team/profileRefresh";
+import { useToast } from "./useToast";
 
 /** The panel's Run now button: answer the conversation as it stands, without a new prompt. */
 export const TEAM_STIMULUS_EVENT = "chatai:team-stimulus";
@@ -61,7 +62,8 @@ export function useTeamRound({
   setLocalState: (updater: any) => void;
 }) {
   const timeout = useSelector(selectTimeout);
-  const { i18n } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const { notifySuccess } = useToast();
   const chatLinks = useChatWorkspaces(conversationId);
   const workspaceIds = [
     ...new Set((chatLinks || []).map((link: any) => link.workspaceId)),
@@ -434,6 +436,15 @@ export function useTeamRound({
         }
         if (result.passed) {
           // A PASS leaves no bubble behind: the member declined this round.
+          // Tell the user briefly why the bubble disappeared.
+          const answer = String(result.text ?? "").trim();
+          notifySuccess(
+            t(
+              answer ? "team.skipped_pass" : "team.skipped_empty",
+              { name: member.name },
+            ),
+            5000,
+          );
           declined.add(member.slug);
           setLocalState((prev: any) => {
             const messages = (prev?.messages || []).filter(
@@ -561,8 +572,10 @@ export function useTeamRound({
   }, [
     addTurnMessage,
     i18n.language,
+    notifySuccess,
     patchTurn,
     setLocalState,
+    t,
     timeout,
   ]);
 

@@ -3840,6 +3840,8 @@ export default {
     suggest_preview: "Show system prompt",
     suggest_accept: "Add selected ({{count}})",
     suggest_added: "{{count}} team members added.",
+    skipped_pass: "{{name}} had nothing new to add (PASS) and was skipped.",
+    skipped_empty: "{{name}} returned an empty reply and was skipped.",
     follow_up_title: "Suggested follow-ups",
     follow_up_hint: "Click to put this in the prompt",
   },

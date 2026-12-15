@@ -608,12 +608,21 @@ export default React.memo(({ localState, setLocalState, message_index, modelsDat
                     >
                       {teamParticipant.name}:
                     </span>
-                    <MarkdownRenderer isLoading={loading} renderMode={renderMode}>
-                      {stripSpeakerPrefix(
-                        message.content[0]?.text,
-                        teamParticipant.name,
-                      )}
-                    </MarkdownRenderer>
+                    {loading && !String(content || "").trim() ? (
+                      <span
+                        className="inline-flex items-center"
+                        data-guide="team-typing"
+                      >
+                        <Typing />
+                      </span>
+                    ) : (
+                      <MarkdownRenderer isLoading={loading} renderMode={renderMode}>
+                        {stripSpeakerPrefix(
+                          message.content[0]?.text,
+                          teamParticipant.name,
+                        )}
+                      </MarkdownRenderer>
+                    )}
                     {!loading && teamSuggestions.length > 0 && (
                       <TeamFollowUps
                         suggestions={teamSuggestions}
