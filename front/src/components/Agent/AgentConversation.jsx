@@ -180,6 +180,8 @@ export default function AgentConversation({
   agent,
   modelsData = [],
   userData = null,
+  modelState: controlledModelState,
+  setModelState: controlledSetModelState,
   onOpenFile,
   bridgeStatus = "off",
   bridgeError = "",
@@ -204,13 +206,15 @@ export default function AgentConversation({
   const [changingAgent, setChangingAgent] = useState(false);
   const [shellMode, setShellMode] = useState(false);
   const [pendingShell, setPendingShell] = useState(null);
-  const [modelState, setModelState] = useState({
+  const [internalModelState, setInternalModelState] = useState({
     id: agent?.id ?? "",
     settings: {
       model: null,
       data_classification: agent?.dataClassification,
     },
   });
+  const modelState = controlledModelState ?? internalModelState;
+  const setModelState = controlledSetModelState ?? setInternalModelState;
   const [permissions, setPermissions] = useState([]);
   const [forms, setForms] = useState([]);
   const [formHistory, setFormHistory] = useState([]);
@@ -1142,27 +1146,43 @@ export default function AgentConversation({
                 nextAgents.find((item) => item.id !== planId)?.id ??
                 "",
         );
-        // Keep the main chat's model metadata (extended picker, external flags,
-        // E2EE caps and brand policy) and only borrow the OpenCode provider ids
-        // needed to select the model on the agent session.
+        // Use the main chat's model list and metadata verbatim (same order,
+        // extended picker, external flags, E2EE locks and brand policy), and only
+        // borrow the OpenCode provider ids when the server knows that model.
         const chatModels = Array.isArray(modelsData) ? modelsData : [];
-        const nextModels = [];
-        const seenModels = new Set();
-        for (const raw of rawModels ?? []) {
-          if (raw?.enabled === false) continue;
-          const info = toModelInfo(raw);
-          const chatModel = chatModels.find(
-            (model) => model.id === info.id || model.id === info.modelID,
-          );
-          if (!chatModel || seenModels.has(chatModel.id)) continue;
-          seenModels.add(chatModel.id);
-          nextModels.push({
-            ...chatModel,
-            providerID: info.providerID,
-            modelID: info.modelID,
-            opencodeModelId: info.id,
+        const opencodeModels = (rawModels ?? [])
+          .filter((raw) => raw?.enabled !== false)
+          .map(toModelInfo);
+        const matchOpencodeModel = (chatModel) => {
+          const id = String(chatModel?.id ?? "");
+          const name = String(chatModel?.name ?? "");
+          return opencodeModels.find((info) => {
+            const candidates = [info.id, info.modelID].filter(Boolean);
+            return candidates.some(
+              (candidate) =>
+                candidate === id ||
+                candidate === name ||
+                candidate.endsWith(`/${id}`),
+            );
           });
-        }
+        };
+        const nextModels = chatModels
+          .filter((model) => model?.id)
+          .filter(
+            (model, index, list) =>
+              list.findIndex((other) => other.id === model.id) === index,
+          )
+          .map((chatModel) => {
+            const info = matchOpencodeModel(chatModel);
+            return info
+              ? {
+                  ...chatModel,
+                  providerID: info.providerID,
+                  modelID: info.modelID,
+                  opencodeModelId: info.id,
+                }
+              : { ...chatModel, opencodeModelId: chatModel.id };
+          });
         setModels(nextModels);
         const current = session?.model ?? defaultModel;
         const currentModel = current
@@ -1196,9 +1216,13 @@ export default function AgentConversation({
   }, [agent?.id, agent?.sessionId, chatAIModelKey]);
 
   useEffect(() => {
-    const model = modelState.settings.model;
+    const selected = modelState.settings.model;
     const currentAgent = agentRef.current;
-    if (!model || !currentAgent?.sessionId) return;
+    if (!selected || !currentAgent?.sessionId) return;
+    // The header and the composer share the main chat's raw model objects; map
+    // the selection back to the OpenCode-enriched entry before setting it.
+    const model =
+      models.find((entry) => entry.id === selected.id) ?? selected;
     const key = `${model.providerID ?? ""}:${model.opencodeModelId ?? model.id}`;
     if (modelKeyRef.current === key) return;
     modelKeyRef.current = key;
@@ -1213,6 +1237,7 @@ export default function AgentConversation({
     agent?.id,
     agent?.sessionId,
     modelState.settings.model,
+    models,
   ]);
 
   useEffect(() => {
