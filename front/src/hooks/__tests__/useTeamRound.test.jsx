@@ -60,6 +60,7 @@ import {
   TEAM_DIRECT_EVENT,
   TEAM_MEMBER_RUN_EVENT,
   TEAM_MEMBER_SUGGEST_EVENT,
+  TEAM_STOP_EVENT,
   useTeamRound,
 } from "../useTeamRound";
 
@@ -594,6 +595,83 @@ describe("useTeamRound dynamics in virtual groups", () => {
       "function_tools",
     );
     expect(suggestionCall.settings.function_tools).toBeUndefined();
+  });
+
+  it("honours Stop pressed while the round is still preparing", async () => {
+    mocks.chatCompletions.mockReset();
+    let release;
+    const gate = new Promise((resolve) => {
+      release = resolve;
+    });
+    const members = [member("analyst", "Analyst")];
+    const { result, getState } = setup(members);
+    mocks.getWorkspace.mockImplementation(async (id) => {
+      await gate;
+      return { id, teamEnabled: true, teamSuggestReplies: true };
+    });
+
+    const run = result.current.runNow();
+    result.current.stop();
+    release();
+    await run;
+
+    expect(mocks.chatCompletions).not.toHaveBeenCalled();
+    expect(memberTexts(getState())).toEqual([]);
+  });
+
+  it("stops a streaming member when Stop is clicked and clears loading", async () => {
+    mocks.chatCompletions.mockReset();
+    let releaseAbort;
+    const aborted = new Promise((resolve) => {
+      releaseAbort = resolve;
+    });
+    mocks.abortRequest.mockImplementationOnce(() => releaseAbort());
+    const calls = [];
+    mocks.chatCompletions.mockImplementation((payload) => {
+      calls.push(payload);
+      if (Array.isArray(payload.settings?.function_tools)) {
+        return (async function* () {
+          yield { choices: [{ delta: { content: "Partial answer" } }] };
+          await aborted;
+        })();
+      }
+      return (async function* () {
+        yield {
+          choices: [
+            {
+              delta: {
+                content: JSON.stringify({ next: "analyst", reason: "picked" }),
+              },
+            },
+          ],
+        };
+      })();
+    });
+    const members = [member("analyst", "Analyst"), member("reviewer", "Reviewer")];
+    const { result, getState } = setup(members);
+
+    let run;
+    await act(async () => {
+      run = result.current.runNow();
+    });
+    await waitFor(() => expect(memberTexts(getState())).toEqual(["Analyst"]));
+    await act(async () => {
+      window.dispatchEvent(new Event(TEAM_STOP_EVENT));
+      await run;
+    });
+
+    const teamMessage = getState().messages.find(
+      (message) => message?.meta?.teamParticipant,
+    );
+    expect(teamMessage.content[0].text).toBe("Partial answer");
+    expect(teamMessage.loading).toBe(false);
+    const chairCalls = calls.filter((call) =>
+      String(call.messages?.[0]?.content || "").startsWith(
+        "You chair a small AI team",
+      ),
+    );
+    expect(chairCalls).toHaveLength(1);
+    expect(memberTexts(getState())).toEqual(["Analyst"]);
   });
 
   it("still lets the manual lightbulb suggest a reply when automatic suggestions are off", async () => {

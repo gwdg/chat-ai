@@ -187,4 +187,36 @@ describe("runParticipantTurn", () => {
       "Paths may not leave the workspace.",
     );
   });
+
+  it("stops after a tool call instead of starting another model round", async () => {
+    chatCompletions.mockImplementationOnce(
+      toolCall({
+        name: "write",
+        arguments: { path: "/reports/weekly.md", content: "# Report" },
+      }),
+    );
+    const controller = new AbortController();
+    const execute = vi.fn(async (...args) => {
+      // The Stop button aborts the round signal while a tool is running.
+      controller.abort();
+      return "Wrote /reports/weekly.md";
+    });
+    const result = await runParticipantTurn({
+      participant: member("writer", "Writer"),
+      team: [member("writer", "Writer")],
+      messages: [{ role: "user", content: [{ type: "text", text: "Write it." }] }],
+      model: "m1",
+      vfs: fakeVfs,
+      signal: controller.signal,
+      toolset: {
+        definitions: [],
+        handles: (name) => name === "write",
+        execute,
+      },
+    });
+
+    expect(chatCompletions).toHaveBeenCalledTimes(1);
+    expect(execute.mock.calls[0][2]).toBe(controller.signal);
+    expect(result.cancelled).toBe(true);
+  });
 });
