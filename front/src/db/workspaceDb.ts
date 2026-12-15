@@ -1559,6 +1559,7 @@ export type SaveTeamParticipantInput = {
   prompt: string;
   sourcePath?: string | null;
   model?: string | null;
+  saying?: { en: string; de: string } | null;
   enabled?: boolean;
 };
 
@@ -1624,6 +1625,7 @@ export async function saveTeamParticipant(
       prompt: input.prompt,
       sourcePath: null,
       model: input.model ?? null,
+      ...(input.saying ? { saying: input.saying } : {}),
       enabled: input.enabled !== false,
       createdAt: timestamp,
       lastModified: timestamp,
@@ -1642,6 +1644,7 @@ export async function saveTeamParticipant(
     prompt: input.prompt,
     sourcePath: null,
     ...(input.model !== undefined ? { model: input.model ?? null } : {}),
+    ...(input.saying !== undefined ? { saying: input.saying ?? undefined } : {}),
     ...(typeof input.enabled === "boolean" ? { enabled: input.enabled } : {}),
     lastModified: now(),
   });

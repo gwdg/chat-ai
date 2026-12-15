@@ -119,6 +119,10 @@ describe("streaming team message", () => {
     const block = document.querySelector('[data-guide="team-message-name"]');
     expect(block).not.toBeNull();
     expect(block.className).toContain("border-l-2");
+    expect(screen.getByText("To move the text on, ask:")).toBeInTheDocument();
+    expect(
+      screen.queryByText("Suggested follow-ups"),
+    ).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Check run 4" })).toBeInTheDocument();
   });
 });

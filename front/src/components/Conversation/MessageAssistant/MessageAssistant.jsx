@@ -17,6 +17,7 @@ import { useForkConversation } from "../../../hooks/useForkConversation";
 import { useModal } from "../../../modals/ModalContext";
 import { stripSpeakerPrefix } from "../../../team/prompt";
 import { teamColor } from "../../../team/colors";
+import { sayingForParticipant } from "../../../team/sayings";
 import TeamFollowUps from "./TeamFollowUps";
 import MetaBox from "./MetaBox";
 import PersonaCard from "../../Others/PersonaCard";
@@ -194,6 +195,13 @@ export default React.memo(({ localState, setLocalState, message_index, modelsDat
     sendTranscripts && transcriptConsent && !confidential;
   const { notifyError } = useToast();
   const { i18n, t } = useTranslation();
+  const teamSuggestions = Array.isArray(message?.meta?.teamSuggestions)
+    ? message.meta.teamSuggestions
+    : [];
+  const teamSuggestionTitle =
+    teamParticipant && teamSuggestions.length > 0
+      ? sayingForParticipant(teamParticipant, i18n.language)
+      : null;
   const { brand } = useBrand();
   // The brand's AI marker (GAIA's "AI" label) beside every assistant message,
   // and the sentence appended to copied text. Both are brand data, so a brand
@@ -422,9 +430,6 @@ export default React.memo(({ localState, setLocalState, message_index, modelsDat
   const plainToolCalls = Array.isArray(message?.meta?.plainToolCalls)
     ? message.meta.plainToolCalls
     : [];
-  const teamSuggestions = Array.isArray(message?.meta?.teamSuggestions)
-    ? message.meta.teamSuggestions
-    : [];
   // A team member's speaker label and left rule must show as soon as the
   // message is created, before its first token arrives or when it carries only
   // suggested replies; the generic typing placeholder is only for an anonymous
@@ -618,7 +623,10 @@ export default React.memo(({ localState, setLocalState, message_index, modelsDat
                       )}
                     </MarkdownRenderer>
                     {!loading && teamSuggestions.length > 0 && (
-                      <TeamFollowUps suggestions={teamSuggestions} />
+                      <TeamFollowUps
+                        suggestions={teamSuggestions}
+                        title={teamSuggestionTitle}
+                      />
                     )}
                   </div>
                 ) : (

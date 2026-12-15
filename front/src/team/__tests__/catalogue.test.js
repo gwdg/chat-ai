@@ -36,6 +36,8 @@ describe("teammate catalogue", () => {
       expect(entry.role.length).toBeGreaterThan(8);
       expect(entry.prompt.startsWith(`# ${entry.name}`)).toBe(true);
       expect(entry.prompt.length).toBeGreaterThan(150);
+      expect(entry.saying.en.length).toBeGreaterThan(3);
+      expect(entry.saying.de.length).toBeGreaterThan(3);
     }
   });
 
