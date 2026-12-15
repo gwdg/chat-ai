@@ -774,6 +774,44 @@ describe("AgentConversation model selector", () => {
     fireEvent.click(screen.getByRole("button", { name: "Change model" }));
     expect(screen.queryByText("Model B")).not.toBeInTheDocument();
   });
+
+  it("uses the main chat metadata and marks an external model as unsafe", async () => {
+    apiMocks.models.mockResolvedValue([
+      {
+        id: "model-a",
+        modelID: "model-a",
+        providerID: "gwdg",
+        name: "OpenCode A",
+        capabilities: { input: ["text"], output: ["text"] },
+        time: { released: 0 },
+        enabled: true,
+      },
+    ]);
+    apiMocks.sessionInfo.mockResolvedValue({
+      model: { id: "model-a", providerID: "gwdg" },
+    });
+
+    render(
+      <AgentConversation
+        agent={agent}
+        modelsData={[
+          {
+            id: "model-a",
+            name: "Model A",
+            description: "External model",
+            external: true,
+          },
+        ]}
+      />,
+    );
+
+    expect(await screen.findByText("Model A")).toBeInTheDocument();
+    expect(
+      screen.getAllByRole("button", {
+        name: /You are using an external model/,
+      }).length,
+    ).toBeGreaterThan(0);
+  });
 });
 
 describe("AgentConversation command dropdown", () => {

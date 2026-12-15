@@ -2148,13 +2148,17 @@ new session under the key `chat-ai-restored-history`; messages are never replaye
 The Composer's shell output can be copied and a running shell command can be aborted from its card.
 `subscribeOpencodeEvents`
 refreshes messages and permissions from the `/api/event` stream. The composer reuses `SendButton` and
-`ModelButton`; the model list is the intersection of `GET /api/model` (falling back to
-`/api/model/default`) with the app's ChatAI models, the selector is centred in the composer, and a
-selection is sent to `POST /api/session/:id/model`. A second dropdown lists `GET /api/agent`
+`ModelButton`; the picker uses the main chat's `modelsData` (full metadata, external flags,
+brand policy and E2EE locks), matched against `GET /api/model` (falling back to `/api/model/default`)
+to borrow each OpenCode `providerID`/`modelID`; the selector is centred in the composer, and a
+selection is sent to `POST /api/session/:id/model` (using `opencodeModelId` when it differs). A second dropdown lists `GET /api/agent`
 (non-hidden primary agents) and switches with `POST /api/session/:id/agent`. The server URL and
 HTTP-basic credentials default from `opencodeServerUrl` / `opencodeServerUsername` /
 `opencodeServerPassword` in `front.json` (mapped to `VITE_OPENCODE_SERVER_*`) and stay editable per
-agent. The browser talks to the server directly (opencode allows the app origin via CORS), so the
+agent. The agent conversation reuses the main chat's `DataClassificationToggle` (stored as
+`agent.dataClassification` in localStorage) and `WarningExternalModel`, so choosing an external
+model shows the yellow triangle and confidential/private mode filters external models out through
+the shared `ModelSelectorWrapper`. The browser talks to the server directly (opencode allows the app origin via CORS), so the
 back service is not involved.
 
 **A local OpenCode server is always reached directly; everything else follows the deployment.**
