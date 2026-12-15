@@ -42,6 +42,15 @@ vi.mock("../../db/workspaceDb", () => ({
   useChatWorkspaces: () => mocks.chatLinks,
 }));
 
+const toastMocks = vi.hoisted(() => ({
+  notifySuccess: vi.fn(),
+  notifyError: vi.fn(),
+}));
+
+vi.mock("../../hooks/useToast", () => ({
+  useToast: () => toastMocks,
+}));
+
 vi.mock("../../team/workspaceAccess", () => ({
   openTeamWorkspace: (...args) => mocks.openTeamWorkspace(...args),
   listWorkspaceIndex: (...args) => mocks.listWorkspaceIndex(...args),
@@ -193,6 +202,7 @@ const memberTexts = (state) =>
 describe("useTeamRound dynamics in virtual groups", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    toastMocks.notifySuccess.mockClear();
     testMaxTurns = 6;
     testWorkspaceEnabled = true;
     testWorkspaceSuggestReplies = true;
@@ -301,6 +311,10 @@ describe("useTeamRound dynamics in virtual groups", () => {
     const state = getState();
     expect(memberTexts(state)).toEqual(["Designer"]);
     expect(state.messages.some((message) => /PASS/.test(JSON.stringify(message)))).toBe(false);
+    expect(toastMocks.notifySuccess).toHaveBeenCalledWith(
+      "team.skipped_pass",
+      5000,
+    );
 
     const chairCalls = calls.filter((call) =>
       String(call.messages?.[0]?.content || "").startsWith(

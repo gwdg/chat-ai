@@ -8,7 +8,7 @@ export const useToast = () => {
   const toastIdRef = useRef(null);
 
   const notifySuccess = useCallback(
-    (message) => {
+    (message, options) => {
       // If there's an active toast, don't create a new one
       if (toast.isActive(toastIdRef.current)) {
         return;
@@ -20,11 +20,13 @@ export const useToast = () => {
       // Generate a unique ID for this toast
       const newToastId = `success-${Date.now()}`;
       toastIdRef.current = newToastId;
+      const autoClose =
+        typeof options === "number" ? options : (options?.autoClose ?? 1000);
 
       toast.success(message, {
         className: toastClass,
         toastId: newToastId,
-        autoClose: 1000,
+        autoClose,
         position: "top-right",
         hideProgressBar: false,
         closeOnClick: true,
