@@ -1,4 +1,4 @@
-import { useMemo, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useSyncExternalStore } from "react";
 import { useTranslation } from "react-i18next";
 import {
   Bot,
@@ -24,6 +24,7 @@ import { teamColor } from "../../team/colors";
 import { normalizeTeamLanguage } from "../../team/language";
 import { removeTeamMember } from "../../team/actions";
 import { isExternalModel } from "../../utils/modelExternality";
+import { refreshCatalogueProfiles } from "../../team/profileRefresh";
 import {
   getTeamRound,
   subscribeTeamRound,
@@ -166,6 +167,11 @@ export default function WorkspaceTeamPanel({
     () => [...new Set(workspaceIds.filter(Boolean))],
     [workspaceIds],
   );
+  useEffect(() => {
+    for (const id of ids) {
+      void refreshCatalogueProfiles(id).catch(() => {});
+    }
+  }, [ids]);
   // One live query over every attached workspace; the rows are grouped below.
   const allMembers = useTeamParticipantsFor(ids);
   const workspaces = useWorkspaceList() ?? [];

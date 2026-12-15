@@ -103,7 +103,7 @@ export default function TeamCatalogueModal({
     if (!chosen.length || !workspaceId) return;
     setBusy(true);
     try {
-      const result = await addCatalogueEntries(workspaceId, chosen);
+      const result = await addCatalogueEntries(workspaceId, chosen, language);
       const added = result?.added ?? 0;
       if (!added) {
         notifySuccess(t("team.members_none"));

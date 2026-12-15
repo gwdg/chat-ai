@@ -1867,6 +1867,10 @@ name and prompt before `addCatalogueEntries` stores it. Every catalogue prompt c
 speciality/instincts section and a "proposing replies" section, and the reply/follow-up suggestion
 builders pass the member's specialty (and the other teammates' specialties) through
 `participantSpecialty`/`suggestionLens` so characters do not produce one generic set of prompts.
+Catalogue rows record `catalogueId`/`catalogueLanguage`/`cataloguePromptHash`; on load
+`team/profileRefresh.ts` updates untouched catalogue members (including the exact legacy prompt
+hashes shipped before the enrichment) to the current profiles while leaving any user-edited or custom
+prompt alone.
 
 The craft roles prefer producing artifacts **in the chat**: the Designer returns one self-contained
 `html` document or a `mermaid` diagram, the Visualizer a `chart`, `graphviz` or `vega` block built
@@ -1881,7 +1885,7 @@ bundle (`syncAdapters.WorkspaceBundleForSync.participants`), so a restored works
 
 **Language.** A workspace stores `teamLanguage` (`"auto"` by default, or `"en"`/`"de"`; unindexed,
 carried in the workspace sync record). `"auto"` follows the interface language; the runtime injects
-the answer language into the room rules (`team/language.ts#teamLanguageInstruction`), so a role prompt
+the answer language into the member payload (`team/language.ts#teamLanguageInstruction`), so a role prompt
 may be written in either language without deciding what the user reads. The catalogue's prompts are
 written in the interface language it is opened in, and the panel's
 per-workspace selector writes `teamLanguage` through `updateWorkspace`.
@@ -1915,7 +1919,10 @@ plain path adds a `team` prompt-trace block explaining that these are teammates'
 model's own words; `team/outputVisibility.ts` resolves the setting per workspace (older messages without
 `workspaceId` fall back to the attached workspaces). With sharing off, they are filtered out exactly
 as before. Members and the chair still see the transcript (with `[Name]` labels in `historyFor`).
-Members see only the **other** members in `buildRoomRules`.
+The shared room-rules block was removed: a member's system prompt is its own profile plus the
+answer-language line and PASS protocol, so characters do not collapse into one voice. Automatic
+follow-ups are always generated from the last speaker's profile (`buildFollowUpPayload` with
+`participant`), not by the chair.
 
 **The appended prompt is inspectable.** `utils/promptTrace.js` keeps the blocks of the **last**
 request per chat, labelled with the feature that added each (`prompt_trace.base`, `.agent`,

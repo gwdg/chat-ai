@@ -465,6 +465,11 @@ export type TeamParticipantRow = {
   model?: string | null
   /** Typical opening when proposing reply suggestions (English / German). */
   saying?: { en: string; de: string } | null
+  /** Catalogue entry this member came from, when added from the catalogue. */
+  catalogueId?: string | null
+  catalogueLanguage?: "en" | "de" | null
+  /** Hash of the catalogue prompt at add time; edits stop automatic refresh. */
+  cataloguePromptHash?: string | null
   enabled: boolean
   createdAt: number
   lastModified: number

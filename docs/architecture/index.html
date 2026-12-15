@@ -5159,7 +5159,7 @@ saia-fs  ->  &lt;root&gt;/tester/notes/a.txt</pre>
         <li>
           <b>The answer language is a workspace setting.</b> <code>teamLanguage</code> is
           <code>"auto"</code> (the interface language) or pinned to <code>"en"</code>/<code>"de"</code>.
-          The runtime puts the instruction into the room rules, so a file may be written in either
+          The runtime appends the instruction to each member's profile, so a file may be written in either
           language; the starter team is written in the interface language it was created in.
         </li>
         <li>
@@ -5225,7 +5225,7 @@ saia-fs  ->  &lt;root&gt;/tester/notes/a.txt</pre>
             <td>The auto-start, the mention and the chair loop, the workspace's turn cap, undo,
                 the stop flag and the message insertion</td></tr>
         <tr><td><span class="mono">team/prompt.ts</span></td>
-            <td>Room rules, member/chair/follow-up payloads, the cap clamp, the mention parser and
+            <td>Member/chair/follow-up payloads (profile-driven, no shared room rules), the cap clamp, the mention parser and
                 the tolerant chair/suggestion/follow-up parsers</td></tr>
         <tr><td><span class="mono">team/runTeamTurn.js</span></td>
             <td>One member's streaming turn with its tool loop and team read helpers</td></tr>
@@ -5269,8 +5269,8 @@ saia-fs  ->  &lt;root&gt;/tester/notes/a.txt</pre>
 
       <h2>Invariants worth keeping</h2>
       <ul class="checks">
-        <li>The member's system prompt starts with its role prompt and appends the room rules; the
-            row owns the role, the runtime owns the protocol.</li>
+        <li>The member's system prompt is its own profile (plus language and PASS protocol); no shared
+            room-rules block is inserted, so each character answers from its own prompt.</li>
         <li>An answer is a normal assistant message with <code>meta.teamParticipant</code>,
             <code>meta.teamTurnId</code> and <code>meta.teamRoundId</code>, and it is inserted before
             the trailing empty user placeholder. Without that, a team answer appears after the slot
@@ -5278,8 +5278,8 @@ saia-fs  ->  &lt;root&gt;/tester/notes/a.txt</pre>
             team message of the round.</li>
         <li>A <code>PASS</code> answer is deleted from the transcript; an empty bubble would read as a
             member that had nothing to say but spoke anyway.</li>
-        <li>The chair never sees file contents, and a member sees only the bounded index plus the files
-            it asks for.</li>
+        <li>The chair never sees file contents, and a member sees only the transcript plus the files it
+            asks for through its tools.</li>
         <li>Team rows are workspace-scoped. A chat with several workspaces lists each workspace's
             members under its name, and a round opens one VFS per workspace.</li>
         <li>The chair runs on the chat's model at temperature 0. A member uses its own
@@ -7913,7 +7913,7 @@ x-saia-bridge-depth: 2
       <p>
         Sources: the repository at <span class="mono">gwdg/chat-ai</span>, its developer notes and the
         feature documents under <span class="mono">docs/</span>. Facts are checked against the code on
-        15 December 2026; this page is a reading aid, not a specification.
+        16 December 2026; this page is a reading aid, not a specification.
       </p>
       <p>
         Not covered here on purpose: visual polish and cosmetic sidebar work, tutorial copy, and internal

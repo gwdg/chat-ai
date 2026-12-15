@@ -1491,6 +1491,9 @@ export type SaveTeamParticipantInput = {
   sourcePath?: string | null;
   model?: string | null;
   saying?: { en: string; de: string } | null;
+  catalogueId?: string | null;
+  catalogueLanguage?: "en" | "de" | null;
+  cataloguePromptHash?: string | null;
   enabled?: boolean;
 };
 
@@ -1557,6 +1560,13 @@ export async function saveTeamParticipant(
       sourcePath: null,
       model: input.model ?? null,
       ...(input.saying ? { saying: input.saying } : {}),
+      ...(input.catalogueId ? { catalogueId: input.catalogueId } : {}),
+      ...(input.catalogueLanguage
+        ? { catalogueLanguage: input.catalogueLanguage }
+        : {}),
+      ...(input.cataloguePromptHash
+        ? { cataloguePromptHash: input.cataloguePromptHash }
+        : {}),
       enabled: input.enabled !== false,
       createdAt: timestamp,
       lastModified: timestamp,
@@ -1576,6 +1586,15 @@ export async function saveTeamParticipant(
     sourcePath: null,
     ...(input.model !== undefined ? { model: input.model ?? null } : {}),
     ...(input.saying !== undefined ? { saying: input.saying ?? undefined } : {}),
+    ...(input.catalogueId !== undefined
+      ? { catalogueId: input.catalogueId ?? undefined }
+      : {}),
+    ...(input.catalogueLanguage !== undefined
+      ? { catalogueLanguage: input.catalogueLanguage ?? undefined }
+      : {}),
+    ...(input.cataloguePromptHash !== undefined
+      ? { cataloguePromptHash: input.cataloguePromptHash ?? undefined }
+      : {}),
     ...(typeof input.enabled === "boolean" ? { enabled: input.enabled } : {}),
     lastModified: now(),
   });

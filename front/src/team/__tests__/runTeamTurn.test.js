@@ -156,7 +156,10 @@ describe("runParticipantTurn", () => {
     expect(result.text).toBe("Wrote /reports/weekly.md.");
     const firstPayload = chatCompletions.mock.calls[0][0];
     expect(firstPayload.settings.function_tools).toEqual(definitions);
-    expect(firstPayload.messages[0].content).toContain("write");
+    expect(firstPayload.messages[0].content).toContain("# Writer");
+    expect(firstPayload.messages[0].content).not.toContain(
+      "Other members in this room",
+    );
   });
 
   it("treats PASS as silence and refuses path traversal", async () => {

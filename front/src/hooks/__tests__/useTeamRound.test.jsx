@@ -101,7 +101,7 @@ const scriptChat = ({
     calls.push(payload);
     if (Array.isArray(payload.settings?.function_tools)) {
       const system = String(payload.messages?.[0]?.content || "");
-      const name = /^You are (.*?), one member/.exec(system)?.[1];
+      const name = /^#\s+(.+)/.exec(system)?.[1];
       const match = Object.entries(answers).find(
         ([key]) => key === name || system.includes(`You are ${key},`),
       );
@@ -209,16 +209,13 @@ describe("useTeamRound dynamics in virtual groups", () => {
       chair: [
         { next: "analyst", reason: "reads the data" },
         { next: "reviewer", reason: "checks the claim" },
-        {
-          next: "stop",
-          reason: "answered",
-          suggestions: ["Run a control", "Plot the residuals"],
-        },
+        { next: "stop", reason: "answered" },
       ],
       answers: {
         Analyst: "The effect is medium.",
         Reviewer: "The control is missing.",
       },
+      followUps: ["Run a control", "Plot the residuals"],
     });
     const { result, getState } = setup(members);
 
@@ -241,12 +238,14 @@ describe("useTeamRound dynamics in virtual groups", () => {
       teamMessages[1].meta.teamRoundId,
     );
 
-    const chairCalls = calls.filter(
-      (call) => !Array.isArray(call.settings?.function_tools),
+    const chairCalls = calls.filter((call) =>
+      String(call.messages?.[0]?.content || "").startsWith(
+        "You chair a small AI team",
+      ),
     );
     expect(chairCalls).toHaveLength(3);
     expect(chairCalls[0].messages[0].content).toContain(
-      "- analyst: Analyst (Analyst looks at the workspace.)",
+      "- analyst: Analyst — Analyst looks at the workspace.",
     );
 
     const memberCalls = calls.filter((call) =>
@@ -261,10 +260,10 @@ describe("useTeamRound dynamics in virtual groups", () => {
     );
     expect(() => JSON.stringify(memberCalls[0])).not.toThrow();
     const second = memberCalls[1].messages;
-    expect(second[0].content).toContain(
+    expect(second[0].content).not.toContain(
       "Analyst already answered in this round",
     );
-    expect(second[0].content).toContain("Key point: The effect is medium.");
+    expect(second[0].content).not.toContain("Other members in this room:");
     expect(second.map((message) => message.content).join("\n")).toContain(
       "[Analyst] The effect is medium.",
     );
@@ -303,8 +302,10 @@ describe("useTeamRound dynamics in virtual groups", () => {
     expect(memberTexts(state)).toEqual(["Designer"]);
     expect(state.messages.some((message) => /PASS/.test(JSON.stringify(message)))).toBe(false);
 
-    const chairCalls = calls.filter(
-      (call) => !Array.isArray(call.settings?.function_tools),
+    const chairCalls = calls.filter((call) =>
+      String(call.messages?.[0]?.content || "").startsWith(
+        "You chair a small AI team",
+      ),
     );
     expect(chairCalls).toHaveLength(3);
     expect(chairCalls[1].messages[0].content).toContain("designer");
@@ -387,7 +388,7 @@ describe("useTeamRound dynamics in virtual groups", () => {
       Array.isArray(call.settings?.function_tools),
     );
     expect(memberCalls).toHaveLength(1);
-    expect(memberCalls[0].messages[0].content).toContain("You are Designer,");
+    expect(memberCalls[0].messages[0].content).toContain("# Designer");
     expect(
       calls.some((call) =>
         String(call.messages?.[0]?.content || "").startsWith(
@@ -428,7 +429,7 @@ describe("useTeamRound dynamics in virtual groups", () => {
     );
     expect(answers.at(-1).meta.teamSuggestions).toEqual(["Add the control"]);
     expect(
-      calls.some((call) => String(call.messages?.[0]?.content || "").startsWith("You are Note-taker")),
+      calls.some((call) => String(call.messages?.[0]?.content || "").startsWith("# Note-taker")),
     ).toBe(false);
   });
 
@@ -529,8 +530,10 @@ describe("useTeamRound dynamics in virtual groups", () => {
     });
 
     expect(memberTexts(getState())).toEqual(["Analyst", "Writer"]);
-    const chairCalls = calls.filter(
-      (call) => !Array.isArray(call.settings?.function_tools),
+    const chairCalls = calls.filter((call) =>
+      String(call.messages?.[0]?.content || "").startsWith(
+        "You chair a small AI team",
+      ),
     );
     expect(chairCalls).toHaveLength(2);
     const memberCalls = calls.filter((call) =>

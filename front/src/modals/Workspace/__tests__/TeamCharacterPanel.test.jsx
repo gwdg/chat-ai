@@ -92,7 +92,11 @@ describe("TeamCharacterPanel", () => {
     fireEvent.click(screen.getByRole("button", { name: "team.famous_add" }));
 
     await waitFor(() =>
-      expect(mocks.addCatalogueEntries).toHaveBeenCalledWith("w1", [draft]),
+      expect(mocks.addCatalogueEntries).toHaveBeenCalledWith(
+        "w1",
+        [draft],
+        "en",
+      ),
     );
     expect(onDone).toHaveBeenCalled();
   });

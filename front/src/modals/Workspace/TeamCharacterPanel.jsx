@@ -76,7 +76,7 @@ export default function TeamCharacterPanel({
     setSaving(true);
     setError("");
     try {
-      const result = await addCatalogueEntries(workspaceId, [draft]);
+      const result = await addCatalogueEntries(workspaceId, [draft], language);
       const added = result?.added ?? 0;
       if (!added) {
         setError(t("team.duplicate_member", { name: draft.name }));

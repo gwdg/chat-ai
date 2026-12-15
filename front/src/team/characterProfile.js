@@ -53,7 +53,7 @@ Rules:
 - Make the character genuinely useful for a real workspace: their speciality must shape how they analyse, critique, teach, write or decide.
 - The "role" line summarises the persona for the team panel and the chair.
 - "saying" is a short in-character opening shown above reply suggestions, written in English and German.
-- Do not describe app tool mechanics; the app provides the tools and room rules.`;
+- Do not describe app tool mechanics; the app provides the tools.`;
   const user = [
     `Character name: ${cleanName}`,
     `System prompt language: ${targetLanguage}`,

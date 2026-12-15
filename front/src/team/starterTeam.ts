@@ -3,7 +3,7 @@
  *
  * They live in the workspace (`agents/<slug>/AGENTS.md`) so they can be edited,
  * diffed and carried with the project. The text is deliberately role-first and
- * short on machinery: the room rules, the file tools and the turn order are added
+ * short on machinery: the answer language and minimum PASS protocol are added
  * by the runtime, so a team file only has to say what that member is for.
  */
 export type StarterParticipant = {
@@ -374,7 +374,7 @@ export function participantRole(prompt: string): string {
 
 // ---------- German starter team ----------
 // The same five roles, written in the interface language they are created in.
-// The runtime adds the room rules and the answer language either way.
+// The runtime adds the PASS protocol and the answer language either way.
 
 const protokoll = `# Protokoll
 
