@@ -84,4 +84,41 @@ describe("streaming team message", () => {
       screen.getByRole("button", { name: "Do the next thing" }),
     ).toBeInTheDocument();
   });
+
+  it("shows a character suggestion message with name, color rule and clickable replies", () => {
+    render(
+      <MessageAssistant
+        localState={{
+          id: "c1",
+          settings: { model: { id: "m" }, tools: {} },
+          messages: [
+            {
+              role: "assistant",
+              content: [{ type: "text", text: "" }],
+              meta: {
+                team: true,
+                teamParticipant: {
+                  id: "p1",
+                  workspaceId: "w1",
+                  slug: "writer",
+                  name: "Writer",
+                },
+                teamSuggestions: ["Check run 4"],
+                teamSuggestion: true,
+              },
+            },
+          ],
+        }}
+        setLocalState={vi.fn()}
+        message_index={0}
+        modelsData={[]}
+      />,
+    );
+
+    expect(screen.getByText("Writer:")).toBeInTheDocument();
+    const block = document.querySelector('[data-guide="team-message-name"]');
+    expect(block).not.toBeNull();
+    expect(block.className).toContain("border-l-2");
+    expect(screen.getByRole("button", { name: "Check run 4" })).toBeInTheDocument();
+  });
 });

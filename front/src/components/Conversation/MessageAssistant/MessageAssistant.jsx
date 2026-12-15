@@ -418,11 +418,17 @@ export default React.memo(({ localState, setLocalState, message_index, modelsDat
   const isAgentTurn = Array.isArray(message?.meta?.agent) && message.meta.agent.length > 0;
   
   const hasForms = Array.isArray(message?.content) && message.content.some((i) => i?.type === "form");
+  const teamSuggestions = Array.isArray(message?.meta?.teamSuggestions)
+    ? message.meta.teamSuggestions
+    : [];
   // A team member's speaker label and left rule must show as soon as the
-  // message is created, before its first token arrives; the generic typing
-  // placeholder is only for an anonymous chat answer.
+  // message is created, before its first token arrives or when it carries only
+  // suggested replies; the generic typing placeholder is only for an anonymous
+  // chat answer.
   const isContentEmpty =
-    !content.trim() && !hasForms && !(teamParticipant && loading);
+    !content.trim() &&
+    !hasForms &&
+    !(teamParticipant && (loading || teamSuggestions.length > 0));
   const errorMessage = message?.meta?.error || "Unknown Error";
 
   // Update the submitted/values of a form content item on this message
@@ -603,18 +609,21 @@ export default React.memo(({ localState, setLocalState, message_index, modelsDat
                         teamParticipant.name,
                       )}
                     </MarkdownRenderer>
+                    {!loading && teamSuggestions.length > 0 && (
+                      <TeamFollowUps suggestions={teamSuggestions} />
+                    )}
                   </div>
                 ) : (
-                  <MarkdownRenderer isLoading={loading} renderMode={renderMode}>
-                    {message.content[0]?.text}
-                  </MarkdownRenderer>
+                  <>
+                    <MarkdownRenderer isLoading={loading} renderMode={renderMode}>
+                      {message.content[0]?.text}
+                    </MarkdownRenderer>
+                    {!loading && teamSuggestions.length > 0 && (
+                      <TeamFollowUps suggestions={teamSuggestions} />
+                    )}
+                  </>
                 )}
               </AssistantMessageContext.Provider>
-              {!loading &&
-                Array.isArray(message?.meta?.teamSuggestions) &&
-                message.meta.teamSuggestions.length > 0 && (
-                  <TeamFollowUps suggestions={message.meta.teamSuggestions} />
-                )}
               {guideFeatureId && (
                 <FeatureGuideCard featureId={guideFeatureId} />
               )}

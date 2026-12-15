@@ -50,9 +50,11 @@ function MemberRow({
   const modelName = member.model
     ? modelsData.find((model) => model.id === member.model)?.name || member.model
     : null;
+  const color = teamColor(member.slug);
   return (
     <li
-      className="group flex min-w-0 items-start gap-1 rounded-lg px-1.5 py-1 hover:bg-base-200/70"
+      className="group flex min-w-0 items-start gap-1 rounded-lg px-1.5 py-1 transition-colors"
+      style={{ backgroundColor: `${color}1c` }}
       data-guide={`team-member-${member.slug}`}
     >
       {/* The play button is the one action a row always shows: it asks this
@@ -67,6 +69,18 @@ function MemberRow({
       >
         <Play className="h-3.5 w-3.5 fill-current" aria-hidden="true" />
       </button>
+      {suggestReplies && (
+        <button
+          type="button"
+          onClick={() => onSuggest?.(member)}
+          aria-label={t("team.member_suggest", { name: member.name })}
+          title={t("team.member_suggest", { name: member.name })}
+          data-guide={`team-member-suggest-${member.slug}`}
+          className="mt-0.5 shrink-0 rounded p-0.5 text-base-content/55 transition hover:bg-info/10 hover:text-info"
+        >
+          <Lightbulb className="h-3.5 w-3.5" aria-hidden="true" />
+        </button>
+      )}
       <button
         type="button"
         role="switch"
@@ -84,11 +98,6 @@ function MemberRow({
           }`}
         />
       </button>
-      <span
-        className="mt-1.5 h-2 w-2 shrink-0 rounded-full"
-        style={{ backgroundColor: teamColor(member.slug) }}
-        aria-hidden="true"
-      />
       <div className="min-w-0 flex-1">
         <p className="truncate text-xs font-medium text-base-content">
           {member.name}
@@ -104,18 +113,6 @@ function MemberRow({
           </p>
         )}
       </div>
-      {suggestReplies && (
-        <button
-          type="button"
-          onClick={() => onSuggest?.(member)}
-          aria-label={t("team.member_suggest", { name: member.name })}
-          title={t("team.member_suggest", { name: member.name })}
-          data-guide={`team-member-suggest-${member.slug}`}
-          className="mt-0.5 shrink-0 rounded p-0.5 text-base-content/55 transition hover:bg-info/10 hover:text-info"
-        >
-          <Lightbulb className="h-3.5 w-3.5" aria-hidden="true" />
-        </button>
-      )}
       <div className="flex shrink-0 flex-col gap-0.5 opacity-0 transition group-hover:opacity-100 group-focus-within:opacity-100">
         <button
           type="button"

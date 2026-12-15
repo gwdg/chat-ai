@@ -140,7 +140,16 @@ function teamLine(team) {
 /** Formats one team answer as labeled context for the chat model. */
 export function teamMessageForModel(message) {
   const name = message?.meta?.teamParticipant?.name || "Team";
-  const raw = extractMessageText(message).trim();
+  let raw = extractMessageText(message).trim();
+  if (
+    !raw &&
+    Array.isArray(message?.meta?.teamSuggestions) &&
+    message.meta.teamSuggestions.length
+  ) {
+    raw = `Suggested replies:\n${message.meta.teamSuggestions
+      .map((reply) => `- ${reply}`)
+      .join("\n")}`;
+  }
   if (!raw) return "";
   return `[Team member: ${name}]\n${stripSpeakerPrefix(raw, name)}`;
 }

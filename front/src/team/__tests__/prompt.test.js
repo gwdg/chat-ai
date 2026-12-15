@@ -170,6 +170,17 @@ describe("team prompts", () => {
       }),
     ).toBe("[Team member: Analyst]\nThe effect is medium.");
     expect(
+      teamMessageForModel({
+        content: [{ type: "text", text: "" }],
+        meta: {
+          teamParticipant: { name: "Writer" },
+          teamSuggestions: ["Check run 4", "Plot residuals"],
+        },
+      }),
+    ).toBe(
+      "[Team member: Writer]\nSuggested replies:\n- Check run 4\n- Plot residuals",
+    );
+    expect(
       teamMessageForModel({ content: [{ type: "text", text: "" }] }),
     ).toBe("");
   });

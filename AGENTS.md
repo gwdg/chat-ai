@@ -1814,8 +1814,10 @@ before a chair stop (single-member play-button click, cap of one, forced mention
 renders them as clickable buttons that dispatch `chatai:insert-prompt`; `Prompt` listens and fills the
 trailing draft through `utils/promptSend.js#buildPromptDraft` without sending, so the user can edit it
 first. The lightbulb button in a member row (`chatai:team-member-suggest`) asks that character for
-up to three replies the user could send next (`buildReplySuggestionPayload`), attaches them as
-`meta.teamSuggestions` on the latest assistant message, and is hidden/refused when the workspace's
+up to three replies the user could send next (`buildReplySuggestionPayload`) and inserts a separate
+assistant message carrying that character's `meta.teamParticipant` (so the colored speaker label and
+rule render), `meta.teamSuggestion` and `meta.teamSuggestions`. The normal team undo removes that
+message like any other team reply. The button is hidden/refused when the workspace's
 `teamSuggestReplies` is false; while true, rounds also generate their usual follow-up suggestions.
 
 **Tools.** Both model calls go through `chatCompletions`, which uses the module abort controller.

@@ -633,17 +633,30 @@ export function useTeamRound({
           if (!suggestions.length) return;
           setLocalState((prev: any) => {
             const messages = [...(prev?.messages || [])];
-            for (let index = messages.length - 1; index >= 0; index -= 1) {
-              if (messages[index]?.role !== "assistant") continue;
-              messages[index] = {
-                ...messages[index],
-                meta: {
-                  ...(messages[index].meta || {}),
-                  teamSuggestions: suggestions,
+            const last = messages[messages.length - 1];
+            const emptyUser =
+              last?.role === "user" &&
+              !extractMessageText(last).trim() &&
+              !last.loading;
+            const message = {
+              role: "assistant",
+              content: [{ type: "text", text: "" }],
+              createdAt: Date.now(),
+              meta: {
+                team: true,
+                teamParticipant: {
+                  id: member.id,
+                  workspaceId: member.workspaceId,
+                  slug: member.slug,
+                  name: member.name,
                 },
-              };
-              break;
-            }
+                teamSuggestions: suggestions,
+                teamSuggestion: true,
+                teamTurnId: `team-suggest-${Date.now()}`,
+              },
+            };
+            const index = emptyUser ? messages.length - 1 : messages.length;
+            messages.splice(index, 0, message);
             return { ...prev, messages, flush: true };
           });
         } finally {
