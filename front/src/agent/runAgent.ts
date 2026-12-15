@@ -21,7 +21,11 @@ import i18n from "../i18n";
 import { activeMcpServers, connectMcpServers, McpUnavailableError, type McpServer, type McpToolPolicy, type McpTools } from "./mcp";
 import { beginMcpConfirmationSession } from "./mcpConfirmation";
 import { createTools } from "./tools";
-import { teamRosterLine } from "../team/prompt";
+import { teamMessageForModel, teamRosterLine } from "../team/prompt";
+import {
+  isTeamMessage,
+  loadTeamOutputVisibility,
+} from "../team/outputVisibility";
 import { recordPromptTrace } from "../utils/promptTrace";
 import { createArcanaChatTools } from "./arcanaChatTools";
 import { arcanaRefId, arcanaSharesFromSettings } from "../utils/arcanaShareLink";
@@ -241,9 +245,27 @@ async function toAgentMessages(
   fileAccess: boolean,
 ) {
   const out: AgentMessage[] = [];
+  const teamVisibility = await loadTeamOutputVisibility(
+    conversationId,
+    uiMessages,
+  );
   for (const message of uiMessages) {
-    // Team answers are marked and not sent to the chat model (see meta.team).
-    if (message.meta?.team || message.meta?.teamParticipant) continue;
+    if (isTeamMessage(message)) {
+      if (!teamVisibility.visible(message)) continue;
+      const teamText = teamMessageForModel(message);
+      if (!teamText) continue;
+      out.push({
+        role: "assistant",
+        content: [{ type: "text", text: teamText }],
+        api: "openai-completions",
+        provider: PROVIDER,
+        model: spec.id,
+        usage: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, totalTokens: 0, cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 } },
+        stopReason: "stop",
+        timestamp: message.createdAt ?? Date.now(),
+      } as AgentMessage);
+      continue;
+    }
     const items = Array.isArray(message.content) ? message.content : [{ type: "text", text: String(message.content ?? "") }];
     const text = items.filter((item) => item.type === "text").map((item) => item.text ?? "").join("\n");
     if (message.role === "user") {

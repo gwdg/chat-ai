@@ -806,6 +806,14 @@ export default function MetaActionCard({
           language: t(`team.language_${action.language}`),
         });
       }
+      if (action.op === "share") {
+        return t("meta_chat.team_share_summary", {
+          workspace,
+          state: action.enabled
+            ? t("meta_chat.setting_on")
+            : t("meta_chat.setting_off"),
+        });
+      }
       return t(`meta_chat.team_${action.op}_summary`, {
         name: action.name || action.member || "",
         workspace,
@@ -1334,6 +1342,14 @@ export default function MetaActionCard({
           });
           continue;
         }
+        if (action.op === "share") {
+          teamPlan.push({
+            action,
+            workspaceId: workspace.id,
+            previousShareOutput: workspace.teamShareOutput !== false,
+          });
+          continue;
+        }
         if (action.op === "add") {
           if (!action.name || !action.prompt) {
             throw new Error("A team member needs a name and a prompt");
@@ -1592,6 +1608,13 @@ export default function MetaActionCard({
             teamLanguage: action.language,
           });
           entry.expectedLanguage = action.language;
+          continue;
+        }
+        if (action.op === "share") {
+          await updateWorkspace(workspaceId, {
+            teamShareOutput: action.enabled,
+          });
+          entry.expectedShareOutput = action.enabled;
           continue;
         }
         if (action.op === "add") {
@@ -1958,6 +1981,16 @@ export default function MetaActionCard({
           }
           continue;
         }
+        if (action.op === "share") {
+          const current = await getWorkspace(workspaceId);
+          if (
+            (current?.teamShareOutput !== false) !==
+            (entry.expectedShareOutput ?? action.enabled)
+          ) {
+            throw new Error("Team output sharing changed");
+          }
+          continue;
+        }
         const members = await listTeamParticipants(workspaceId);
         if (action.op === "add") {
           if (!members.some((member) => member.id === entry.createdId)) {
@@ -2114,6 +2147,12 @@ export default function MetaActionCard({
         if (action.op === "language") {
           await updateWorkspace(workspaceId, {
             teamLanguage: entry.previousLanguage,
+          });
+          continue;
+        }
+        if (action.op === "share") {
+          await updateWorkspace(workspaceId, {
+            teamShareOutput: entry.previousShareOutput,
           });
           continue;
         }

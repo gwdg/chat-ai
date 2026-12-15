@@ -917,7 +917,7 @@ export const META_TOOL_DEFINITIONS = [
   ),
   tool(
     "list_team_members",
-    "List a workspace's AI team: each member's name, slug, enabled state, source file and answer language. Team members answer in the workspace's chats.",
+    "List a workspace's AI team: each member's name, slug, enabled state, source file, answer language and whether its output is shared with the chat model. Team members answer in the workspace's chats.",
     {
       workspace: {
         type: "string",
@@ -1691,7 +1691,8 @@ export function createMetaToolRunner({
         ]);
         const language = row?.teamLanguage ?? "auto";
         const active = row?.teamEnabled !== false;
-        const head = `AI team of ${workspace.name} (id: ${workspace.id}); answer language: ${language}; team ${active ? "active" : "paused"}`;
+        const shareOutput = row?.teamShareOutput !== false;
+        const head = `AI team of ${workspace.name} (id: ${workspace.id}); answer language: ${language}; team ${active ? "active" : "paused"}; team output shared with the chat model: ${shareOutput ? "on" : "off"}`;
         if (!members.length) return `${head}\n(no members)`;
         return [
           head,

@@ -1,6 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { buildPromptState, sendPrompt } from "../promptSend";
+import {
+  buildPromptDraft,
+  buildPromptState,
+  sendPrompt,
+} from "../promptSend";
 
 const state = (messages) => ({ id: "chat-1", messages });
 
@@ -57,6 +61,19 @@ describe("buildPromptState", () => {
       ),
     ).toBeNull();
     expect(buildPromptState({}, "prompt")).toBeNull();
+  });
+});
+
+describe("buildPromptDraft", () => {
+  it("prepares the draft without sending and keeps attachments", () => {
+    const localState = state([
+      draft([{ type: "text", text: "" }, { type: "file", fileId: "f1" }]),
+    ]);
+    const next = buildPromptDraft(localState, "Explain run 4");
+    expect(next.messages.at(-1).content).toEqual([
+      { type: "text", text: "Explain run 4" },
+      { type: "file", fileId: "f1" },
+    ]);
   });
 });
 

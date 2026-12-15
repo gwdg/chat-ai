@@ -858,6 +858,16 @@ export function getMetaActionProposals(text, userSettings = null) {
         });
         continue;
       }
+      if (op === "share" || op === "output") {
+        if (typeof payload.enabled !== "boolean") continue;
+        proposals.set(`team:share:${workspace}`, {
+          type: "team_member",
+          op: "share",
+          workspace,
+          enabled: payload.enabled,
+        });
+        continue;
+      }
       if (!["add", "update", "remove"].includes(op)) continue;
       const member = String(
         payload.member ?? payload.id ?? payload.slug ?? payload.member_name ?? "",

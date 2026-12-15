@@ -51,7 +51,6 @@ export const getDefaultSettings = (userSettings = {}) => {
     // runs it, and only Advanced can switch it off for a chat.
     agentic_mode: true,
     // The workspace team answers after this chat's turn unless it is switched off.
-    team_auto: true,
     enable_tools: false,
     reasoning_effort: null,
     data_classification: dataClassificationDefault(),

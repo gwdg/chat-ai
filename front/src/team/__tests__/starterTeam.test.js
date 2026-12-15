@@ -59,14 +59,15 @@ describe("starter team", () => {
     expect(visualizer.prompt).toContain("graphviz");
     expect(visualizer.prompt).toContain("vega");
     expect(writer.prompt).toContain("[offen:");
-    // The artifacts render in the chat; the team still never writes the workspace.
-    expect(designer.prompt).toContain("You cannot write files");
+    // The artifacts prefer the chat block; saving is a tool call when explicitly asked.
+    expect(designer.prompt).toContain("use the tools this chat has");
   });
 
-  it("offers only read tools", () => {
+  it("offers the team read helpers", () => {
     expect(TEAM_TOOLS.map((tool) => tool.function.name)).toEqual([
       "list_files",
       "read_file",
+      "search_files",
     ]);
   });
 });

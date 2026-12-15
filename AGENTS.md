@@ -1758,26 +1758,33 @@ Files and not by the conversation.
 **The round.** `hooks/useTeamRound.ts` is mounted by `ChatPage`, not by the panel, so folding the
 panel does not stop a round. `useSendMessage` fires `chatai:message-complete` after a plain turn; the
 hook waits for the answer to leave `loading`, refuses anything but a finished non-team answer, and
-starts a round only when the chat has an attached workspace with enabled members. An invisible chair
-(`buildChairPayload`) sees the transcript and who already answered and returns `{next}` — a member
-slug, `user`, or `stop`; `parseChairDecision` tolerates fences and stray prose, and anything
-unreadable stops the round. Then the member answers through `runTeamTurn`, is streamed into its own
-assistant message, and the chair is asked again. At most `MAX_TEAM_TURNS` (6) member answers per user
-turn; a member that answers `PASS` leaves no bubble and sits the round out. The round keeps its own
-transcript (`roundMessages`) so the chair sees an answer the moment it was produced, not on a later
-render. The **Stop** control in the panel dispatches `chatai:team-stop`, the chat's own abort button
-ends the round through
-`onAbortRequest`, and a user message always pre-empts. **Run now** (`chatai:team-stimulus`) is the
-panel's only manual trigger and starts a round on the conversation as it stands — no new user turn,
-even when a teammate spoke last or the previous round was stopped — and adds `STIMULUS_MESSAGE` as a
-user-role line to the request, never to the stored transcript. It is drawn as the play half of the
-play/stop pair; the chat's `Answers after each message` switch is the automatic path into the same
-round.
+starts a round only when the chat has an attached workspace with an active team (`teamEnabled !==
+false`) and enabled members. There is no per-chat auto switch any more: while the workspace's
+**Team active** switch is on, the chair decides after every turn whether a member should answer. An
+invisible chair (`buildChairPayload`) sees the transcript, member roles, who already answered with a
+short round note, and returns `{next, reason, suggestions?}` — a member slug, `user`, or `stop`;
+`parseChairDecision` tolerates fences and stray prose, and anything unreadable stops the round. The
+chair is told to default to `stop` on greetings, thanks, small talk or a complete chat answer, and to
+pick a member only when a mention, a role's work, a file/deliverable or a needed check justifies it.
+Then the member answers through `runTeamTurn`, is streamed into its own assistant message, and the
+chair is asked again. At most `MAX_TEAM_TURNS` (6) member answers per user turn; a member that
+answers `PASS` leaves no bubble and sits the round out. The round keeps its own transcript
+(`roundMessages`) so the chair sees an answer the moment it was produced, not on a later render. The
+**Stop** control in the panel dispatches `chatai:team-stop`, the chat's own abort button ends the
+round through `onAbortRequest`, and a user message always pre-empts. **Run now**
+(`chatai:team-stimulus`) is the panel's manual trigger and starts a round on the conversation as it
+stands — no new user turn, even when a teammate spoke last or the previous round was stopped — and
+adds `STIMULUS_MESSAGE` as a user-role line to the request, never to the stored transcript. It is
+drawn as the play half of the play/stop pair; while **Team active** is on, the message-complete path
+is the automatic one.
 `@Name` / `@slug` in the user's message (`parseTeamMention`) forces the first speaker and skips the
 chair for turn 0; the mention stays in the transcript. A mention in the outgoing message is also a
 **direct route**: `useSendMessage` then does not call the chat model at all, it flushes the user
 message and dispatches `chatai:team-direct`, and `useTeamRound` starts the round (same first-speaker
-rule). Undo removes a trailing team block on its own (`utils/undoPlan.js#planTeamUndo`): after a
+rule). The chat model can ask a teammate to act by writing `@Name` in its own reply: an automatic
+round parses the last assistant answer and forces that member first (`team.reason_assistant`). A
+member's answer can mention another teammate the same way; that member is taken next without a chair
+call (`team.reason_teammate`). Undo removes a trailing team block on its own (`utils/undoPlan.js#planTeamUndo`): after a
 chat-model answer the answer stays and the prompt is empty; when the team answered the user's message
 directly, the empty draft goes too and that user message becomes the last one again, so the composer
 shows it like a normal undo. The panel's Undo last round does the same. Each member row also carries a play button (`data-guide` `team-member-run-<slug>`,
@@ -1787,8 +1794,8 @@ chair is not consulted and no second answer appears. `PromptTextArea` autocomple
 own mild colour (`team/colors.ts#teamColor(slug)`, the same value as the dot in the panel), with a
 matching left rule. The round cap is `workspaces.teamMaxTurns`
 (1-6, default 6) and the chair is told the same number. The store also carries `reason` (why the chair
-picked that member, or "mentioned by the user"), `auto` and `canUndoRound`, so the panel renders all
-three without seeing `localState`. A member that mirrors the `[Name]` history label is stripped
+picked that member, a mention or delegation) and `canUndoRound`, so the panel renders them without
+seeing `localState`. A member that mirrors the `[Name]` history label is stripped
 before its text is streamed (`stripSpeakerPrefix` in `runTeamTurn`) and again when a stored message is
 rendered, so a reply never reads "Ada Lovelace: [Ada Lovelace] …". The round store is module state, so
 `useTeamRound` resets it when the conversation changes; opening another chat must not show the previous
@@ -1796,22 +1803,30 @@ chat's speaker or undo offer. `startRound` claims a synchronous `startingRef` be
 direct mention dispatches `chatai:team-direct` and `chatai:message-complete` in the same tick, and
 without the claim both would start a round and the chat would get two answers.
 
-**Settings, per chat and per workspace.** `team_auto` is a **conversation setting**
-(`settings.team_auto`, default on), so it is saved with the chat and travels in exports and the sync
-archive; the panel toggles it through `chatai:team-auto`, which the hook writes into `localState`.
-Undo (`chatai:team-undo`) removes the trailing contiguous block of the last `teamRoundId` in one step
-and is only offered while that round is the newest content. A member may carry its own `model`
-(`TeamParticipantRow.model`), which replaces the chat's model for that member's turn only. A team answer is a normal assistant message with
-`meta.teamParticipant` (id, slug, name) and `meta.teamTurnId`; `MessageAssistant` renders the name
-above it. Insertion keeps the trailing empty user placeholder last, because that is where the next
-prompt lands.
+**Settings and follow-ups.** Undo (`chatai:team-undo`) removes the trailing contiguous block of the
+last `teamRoundId` in one step and is only offered while that round is the newest content. A member may
+carry its own `model` (`TeamParticipantRow.model`), which replaces the chat's model for that member's
+turn only. A team answer is a normal assistant message with `meta.teamParticipant` (id, slug, name),
+`meta.teamTurnId` and `meta.teamRoundId`; `MessageAssistant` renders the name above it. Insertion
+keeps the trailing empty user placeholder last, because that is where the next prompt lands. After a
+round the chair returns up to three follow-up prompts (`suggestions`) when it stops; a round that ends
+before a chair stop (single-member play-button click, cap of one, forced mention) gets them from
+`buildFollowUpPayload`/`parseFollowUpSuggestions` instead. The app writes them to
+`meta.teamSuggestions` on the last team message of the round. `MessageAssistant/TeamFollowUps.jsx`
+renders them as clickable buttons that dispatch `chatai:insert-prompt`; `Prompt` listens and fills the
+trailing draft through `utils/promptSend.js#buildPromptDraft` without sending, so the user can edit it
+first.
 
-**Read-only by construction.** Both model calls go through `chatCompletions`, which uses the module
-abort controller. Members get two function tools, `list_files` and `read_file`, resolved against the
-same `WorkspaceAgentVfs` the browser agent uses (`team/workspaceAccess.ts`), with `..` refused and
-reads capped at 60 KiB. There is no write, no shell and no MCP: the panel says so, and a member that
-needs a change says which file to edit. A workspace that cannot be opened still lets its members answer
-from the transcript, without files.
+**Tools.** Both model calls go through `chatCompletions`, which uses the module abort controller.
+Each member turn gets `team/toolset.ts#createTeamToolset`, built from the same constructors as
+`runAgent`: `createTools` (file/edit/ls/find/media/document/web tools, honouring `tools.browser_storage`
+and `write_access`), `createWorkspaceTools` (workspace sources, writable per
+`workspace_write_access`), `createConnectedAgentTools` and Arcana chat tools when enabled, over the
+same `WorkspaceAgentVfs` the browser agent uses (`team/workspaceAccess.ts`). The team's own
+`list_files`, `read_file` (60 KiB cap) and `search_files` helpers are appended for compatibility with
+role prompts; `..` is refused. MCP tools are not attached to team turns: their per-call confirmation
+card only exists in `AgentSteps`, so a policy of `ask` would wait forever. A workspace that cannot be
+opened still lets its members answer from the transcript, without tools.
 
 **Suggestions and the starter team.** `team/suggestTeam.ts` sends the chat digest (last 12 messages)
 and a bounded path index — never file contents — to the proposal model
@@ -1836,13 +1851,13 @@ user settings, because the list is unusable in a 240 px sheet on a phone. The Sc
 of catalogue entries**, not a second catalogue: a preset chip ticks its roles that the team does not
 have yet and shows how many that is. There is no separate starter picker or named list.
 
-The craft roles produce
-artifacts **in the chat**, not in the workspace: the Designer returns one self-contained `html`
-document or a `mermaid` diagram, the Visualizer a `chart`, `graphviz` or `vega` block built from the
-workspace's data, the Writer a Markdown section. The app renders those fences, so the team stays
-read-only while still producing deliverables — and a team message's artifact is written into the
-workspace only when the user clicks **Save to workspace** (`modals/Workspace/TeamSaveArtefactModal`,
-`design/<member>-<stamp>.<ext>`), never by the model. A member is unique by name
+The craft roles prefer producing artifacts **in the chat**: the Designer returns one self-contained
+`html` document or a `mermaid` diagram, the Visualizer a `chart`, `graphviz` or `vega` block built
+from the workspace's data, the Writer a Markdown section. The app renders those fences, so the team
+still produces deliverables visibly, and a team message's artifact can also be written into the
+workspace when the user clicks **Save to workspace** (`modals/Workspace/TeamSaveArtefactModal`,
+`design/<member>-<stamp>.<ext>`). Since members share the chat's tools, they can also write or edit
+files when the task asks for it (the chat's write switch still applies). A member is unique by name
 (`DuplicateTeamMemberError`, code `DUPLICATE_MEMBER`). Removing a member needs no confirmation and
 deletes only its row (`team/actions.ts#removeTeamMember`). The member rows travel with the workspace
 bundle (`syncAdapters.WorkspaceBundleForSync.participants`), so a restored workspace keeps its team.
@@ -1855,27 +1870,32 @@ written in the interface language it is opened in, and the panel's
 per-workspace selector writes `teamLanguage` through `updateWorkspace`.
 
 **The master switch pauses without forgetting.** `workspaces.teamEnabled` (`undefined`/`true` = active)
-is one switch in the Team tab: off, the round starts no members and the panel greys them, but every
-member keeps its own `enabled` flag, so switching it back restores the previous selection. The
-per-chat `Answers after each message` switch is a different thing: it is the conversation setting
-`settings.team_auto` (default on, so it is saved with the chat and travels in exports and the sync
-archive), decides whether a round starts after a user turn at all, and Run now and Undo ignore it.
-The panel puts the workspace's master switch above that switch, because with the team off every other
-control in the tab is inert, and it disables the chat switch visually while no attached team is
-active. The workspace's `teamMaxTurns` (1-6, default 6) is the round's cap, read through
-`clampTeamMaxTurns`; with several attached workspaces the strictest cap wins, and the panel prints it
-as the round's cost.
+is the one switch in the Team tab: off, no automatic round starts and the panel greys the members, but
+every member keeps its own `enabled` flag, so switching it back restores the previous selection. On,
+automatic rounds run after plain chat answers (the chair still decides whether a member makes sense).
+There is no per-chat `team_auto` setting any more; old conversation rows carrying it are ignored.
+`teamShareOutput` (`undefined`/`true` = on, synced in the workspace record) controls whether team
+answers are visible to the chat model; the panel's "Share team output with the chat model" toggle
+writes it through `updateWorkspace`, and the Meta chat reads it in `list_team_members` and proposes
+`TEAM_MEMBER` op `share`. The workspace's `teamMaxTurns` (1-6, default 6) is the round's cap, read
+through `clampTeamMaxTurns`; with several attached workspaces the strictest cap wins, and the panel
+prints it as the round's cost.
 
 **The room is named in the prompt.** `runAgent` loads the enabled members of every active team the
 chat is attached to and appends `teamRosterLine(team)`: the roster is explicitly **third person** ("The
 workspace's AI team — other participants, not you … You are the chat assistant. Never answer as them,
 never write their lines, and never adopt their name or voice"), and each entry is the member's role
-line, never the `You are <name>, …` opening of its prompt. A team answer is marked `meta.team` (next
-to `meta.teamParticipant`) and is **excluded** from the chat model's payloads by both
-`buildConversationForAPI` and `runAgent`'s `toAgentMessages`, so the model never continues in a
-member's voice and deleting a team message cannot break the history it receives. Members and the
-chair still see the transcript (with `[Name]` labels in `historyFor`). Members see only the
-**other** members in `buildRoomRules`.
+line, never the `You are <name>, …` opening of its prompt. It tells the chat assistant that teammates
+answer only when it makes sense or when mentioned, and that writing `@Name` in its reply asks that
+member to work on something (for example a report). A team answer is marked `meta.team` (next
+to `meta.teamParticipant`, which carries its `workspaceId`). While the workspace's `teamShareOutput`
+is not `false` (default on), both `buildConversationForAPI` and `runAgent`'s `toAgentMessages` include
+it as a labeled `assistant` context entry `[Team member: Name]\n…` (`teamMessageForModel`), and the
+plain path adds a `team` prompt-trace block explaining that these are teammates' notes, not the
+model's own words; `team/outputVisibility.ts` resolves the setting per workspace (older messages without
+`workspaceId` fall back to the attached workspaces). With sharing off, they are filtered out exactly
+as before. Members and the chair still see the transcript (with `[Name]` labels in `historyFor`).
+Members see only the **other** members in `buildRoomRules`.
 
 **The appended prompt is inspectable.** `utils/promptTrace.js` keeps the blocks of the **last**
 request per chat, labelled with the feature that added each (`prompt_trace.base`, `.agent`,

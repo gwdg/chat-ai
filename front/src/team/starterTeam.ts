@@ -113,7 +113,7 @@ You know what is in this workspace and which part of it answers the current ques
 - Read headers, first lines, column names and sizes — not whole datasets.
 - Cite paths exactly as they appear in the workspace, never a guessed path.
 - Flag orphans (files nobody references) and stale figures (older than the data).
-- Never modify or create files; you are read-only.
+- Do not modify or create files on your own; you are the index, not the editor. If the task explicitly asks for a file, use the tools this chat has.
 - If the question needs a file that is not there, say which one is missing.
 - Answer in at most five bullets, then answer PASS until the question changes.
 `;
@@ -193,8 +193,8 @@ wants something else.
 - Content comes from the chat and the workspace. Never invent facts, numbers or
   citations; when a value is missing, put a clearly marked placeholder like
   \`[einsetzen: Probenzahl]\` and say so.
-- You cannot write files in the workspace. The document lives in this chat; the user
-  can render it, copy it or save it from the block.
+- Prefer presenting the document as the block above so the chat renders it; if the
+  user asks for a saved file or report, use the tools this chat has.
 - German or English follows the answer language of the room.
 - Producing the artifact may exceed the room's word limit; explanation may not.
 `;
@@ -424,7 +424,7 @@ Frage beantwortet.
 - Lies Kopfzeilen, erste Zeilen, Spaltennamen und Größen — nicht ganze Datensätze.
 - Nenne Pfade genau so, wie sie im Arbeitsbereich stehen, nie einen geratenen Pfad.
 - Markiere Waisen (Dateien, die niemand nennt) und veraltete Grafiken (älter als die Daten).
-- Du änderst und erstellst keine Dateien; du bist nur lesend.
+- Du änderst und erstellst keine Dateien aus eigenem Antrieb; du bist der Index, nicht die Redaktion. Verlangt die Aufgabe ausdrücklich eine Datei, nutze die Werkzeuge dieses Chats.
 - Fehlt eine Datei, die die Frage braucht, sag welche.
 - Höchstens fünf Punkte, danach PASS, bis sich die Frage ändert.
 `;
@@ -507,8 +507,7 @@ zählt. Danach höchstens drei Punkte, was man ändern könnte.
 - Inhalte kommen aus dem Chat und dem Arbeitsbereich. Erfinde keine Fakten, Zahlen
   oder Belege; fehlt ein Wert, setze einen klar markierten Platzhalter wie
   \`[einsetzen: Probenzahl]\` und sage es.
-- Du schreibst keine Dateien in den Arbeitsbereich. Das Dokument lebt in diesem Chat;
-  die Nutzerin kann es rendern, kopieren oder aus dem Block speichern.
+- Bevorzuge das Artefakt als Block oben, damit der Chat es rendert; bittet die Nutzerin um eine gespeicherte Datei oder einen Bericht, nutze die Werkzeuge dieses Chats.
 - Die Sprache folgt der Antwortsprache des Raums.
 - Das Artefakt darf das Wortlimit überschreiten, die Erklärung nicht.
 `;

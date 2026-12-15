@@ -17,6 +17,7 @@ import { useForkConversation } from "../../../hooks/useForkConversation";
 import { useModal } from "../../../modals/ModalContext";
 import { stripSpeakerPrefix } from "../../../team/prompt";
 import { teamColor } from "../../../team/colors";
+import TeamFollowUps from "./TeamFollowUps";
 import MetaBox from "./MetaBox";
 import PersonaCard from "../../Others/PersonaCard";
 import MetaActionCard from "./MetaActionCard";
@@ -605,6 +606,12 @@ export default React.memo(({ localState, setLocalState, message_index, modelsDat
                   </MarkdownRenderer>
                 )}
               </AssistantMessageContext.Provider>
+              {!loading &&
+                teamParticipant &&
+                Array.isArray(message?.meta?.teamSuggestions) &&
+                message.meta.teamSuggestions.length > 0 && (
+                  <TeamFollowUps suggestions={message.meta.teamSuggestions} />
+                )}
               {guideFeatureId && (
                 <FeatureGuideCard featureId={guideFeatureId} />
               )}

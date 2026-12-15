@@ -626,6 +626,53 @@ describe("MetaActionCard", () => {
     );
   });
 
+  it("shares team output through the card and restores it on revert", async () => {
+    workspaceState.rows = [
+      { id: "w1", name: "Research", teamShareOutput: true, teamLanguage: "auto" },
+    ];
+
+    render(
+      <MetaActionCard
+        actions={[
+          {
+            type: "team_member",
+            op: "share",
+            workspace: "Research",
+            enabled: false,
+          },
+        ]}
+        localState={localState}
+        setLocalState={vi.fn()}
+        message_index={0}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: /accept changes/i }));
+    await waitFor(() =>
+      expect(updateWorkspace).toHaveBeenCalledWith("w1", {
+        teamShareOutput: false,
+      }),
+    );
+
+    workspaceState.rows = [
+      { id: "w1", name: "Research", teamShareOutput: false, teamLanguage: "auto" },
+    ];
+    vi.mocked(getWorkspace).mockResolvedValue({
+      id: "w1",
+      name: "Research",
+      teamShareOutput: false,
+      teamLanguage: "auto",
+      createdAt: 0,
+      lastModified: 0,
+    });
+    fireEvent.click(await screen.findByRole("button", { name: /revert changes/i }));
+    await waitFor(() =>
+      expect(updateWorkspace).toHaveBeenCalledWith("w1", {
+        teamShareOutput: true,
+      }),
+    );
+  });
+
   it("removes a team member through the confirmed card and restores it on revert", async () => {
     workspaceState.rows = [{ id: "w1", name: "Research" }];
     const member = {

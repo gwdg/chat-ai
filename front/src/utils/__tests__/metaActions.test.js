@@ -593,9 +593,10 @@ describe("Meta chat action markers", () => {
       '[[TEAM_MEMBER:{"op":"remove","workspace":"Research","member":"reviewer"}]]',
       '[[TEAM_MEMBER:{"op":"language","workspace":"Research","language":"de"}]]',
       '[[TEAM_MEMBER:{"op":"active","workspace":"Research","enabled":false}]]',
+      '[[TEAM_MEMBER:{"op":"share","workspace":"Research","enabled":false}]]',
     ].join("\n");
     const parsed = proposalsAt(text);
-    expect(parsed).toHaveLength(5);
+    expect(parsed).toHaveLength(6);
     expect(parsed[0]).toMatchObject({
       type: "team_member",
       op: "add",
@@ -615,6 +616,11 @@ describe("Meta chat action markers", () => {
       workspace: "Research",
       enabled: false,
     });
+    expect(parsed[5]).toMatchObject({
+      op: "share",
+      workspace: "Research",
+      enabled: false,
+    });
 
     // An add needs a prompt, an update needs something to change, and the team
     // is a workspace surface, so Beginner cannot reach it.
@@ -625,6 +631,7 @@ describe("Meta chat action markers", () => {
           '[[TEAM_MEMBER:{"op":"update","workspace":"Research","member":"x"}]]',
           '[[TEAM_MEMBER:{"op":"language","workspace":"Research","language":"fr"}]]',
           '[[TEAM_MEMBER:{"op":"active","workspace":"Research","enabled":"yes"}]]',
+          '[[TEAM_MEMBER:{"op":"share","workspace":"Research","enabled":"yes"}]]',
         ].join("\n"),
       ),
     ).toEqual([]);

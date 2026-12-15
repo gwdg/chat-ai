@@ -38,6 +38,10 @@ import { isDataClassificationBlocked } from "../../utils/dataSafety";
 import UndoButton from "../Conversation/UndoButton";
 import { MetaChatSendContext } from "../../context/MetaChatContext";
 import { ArcanaChatSendContext } from "../../context/ArcanaChatContext";
+import {
+  buildPromptDraft,
+  PROMPT_INSERT_EVENT,
+} from "../../utils/promptSend";
 
 export default function Prompt({
   localState,
@@ -145,6 +149,27 @@ export default function Prompt({
     setPrompt(e.target.value);
     debouncedSave();
   };
+
+  // A clickable suggestion (team follow-up, hint) fills the prompt without sending.
+  useEffect(() => {
+    const insert = (event) => {
+      const text = String(event?.detail?.text ?? "").trim();
+      if (!text) return;
+      const next = buildPromptDraft(localState, text);
+      if (!next) return;
+      const nextText =
+        next.messages[next.messages.length - 1]?.content?.[0]?.text || text;
+      debouncedSave.cancel();
+      setIgnoreChanges(true);
+      setPrompt(nextText);
+      setLocalState(next);
+      window.requestAnimationFrame?.(() => {
+        document.querySelector('textarea[name="prompt"]')?.focus?.();
+      });
+    };
+    window.addEventListener(PROMPT_INSERT_EVENT, insert);
+    return () => window.removeEventListener(PROMPT_INSERT_EVENT, insert);
+  }, [debouncedSave, localState, setLocalState]);
   
   const hasUnprocessedFile = async () => {
     for (const attachment of attachments) {

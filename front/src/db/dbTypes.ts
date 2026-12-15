@@ -28,7 +28,6 @@ export type ConversationSettings = {
   /** Browser agent (true, default) or the plain chat path (false). */
   agentic_mode?: boolean
   /** Whether the workspace's AI team answers automatically after this chat's turn. */
-  team_auto?: boolean
   enable_tools: boolean
   enable_web_search: boolean
   tools: Record<string, any>
@@ -275,6 +274,8 @@ export type WorkspaceRow = {
   teamEnabled?: boolean
   // How many member answers one round may produce (1-6, default 6).
   teamMaxTurns?: number
+  // Whether team answers are included in the chat model's context (default on).
+  teamShareOutput?: boolean
   createdAt: number
   lastModified: number
 }
