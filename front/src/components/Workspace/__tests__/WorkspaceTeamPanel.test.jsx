@@ -28,7 +28,6 @@ vi.mock("../../../hooks/useTeamRound", () => ({
   TEAM_STIMULUS_EVENT: "chatai:team-stimulus",
   TEAM_MEMBER_RUN_EVENT: "chatai:team-member-run",
   TEAM_STOP_EVENT: "chatai:team-stop",
-  TEAM_AUTO_EVENT: "chatai:team-auto",
   TEAM_UNDO_EVENT: "chatai:team-undo",
 }));
 
@@ -46,7 +45,6 @@ const roundSnapshot = {
   speaker: null,
   round: 0,
   reason: null,
-  auto: true,
   canUndoRound: true,
 };
 const workspaceRows = {
@@ -87,7 +85,10 @@ describe("WorkspaceTeamPanel", () => {
     fireEvent.click(screen.getByRole("button", { name: /Add teammates/i }));
     expect(openModal).toHaveBeenCalledWith("teamCatalogue", {
       workspaceId: "w1",
+      conversationId: "c1",
+      modelsData: [],
       taken: [],
+      initialTab: "catalogue",
     });
     expect(screen.getByRole("button", { name: /^Run now$/ })).toBeDisabled();
   });
@@ -139,9 +140,9 @@ describe("WorkspaceTeamPanel", () => {
     window.addEventListener("chatai:team-member-run", listener);
     try {
       render(<WorkspaceTeamPanel workspaceIds={["w1"]} />);
-      fireEvent.click(
-        screen.getByRole("button", { name: "Ask Note-taker to reply" }),
-      );
+      const button = screen.getByRole("button", { name: "Ask Note-taker to reply" });
+      expect(button.className).toContain("text-info");
+      fireEvent.click(button);
       expect(received).toEqual(["note-taker"]);
     } finally {
       window.removeEventListener("chatai:team-member-run", listener);
@@ -175,25 +176,48 @@ describe("WorkspaceTeamPanel", () => {
     expect(screen.getByText(/Team paused/)).toBeInTheDocument();
   });
 
-  it("writes the auto switch to the conversation, not to this device", () => {
+  it("shares team output with the chat model by default and can turn it off", () => {
+    rows.length = 0;
+    workspaceRows.rows = [
+      { id: "w1", name: "Workspace", teamLanguage: "auto" },
+    ];
+    render(<WorkspaceTeamPanel workspaceIds={["w1"]} conversationId="c1" />);
+
+    const share = screen.getByRole("checkbox", {
+      name: /Share team output with the chat model/i,
+    });
+    expect(share).toBeChecked();
+    fireEvent.click(share);
+    expect(updateWorkspace).toHaveBeenCalledWith("w1", {
+      teamShareOutput: false,
+    });
+
+    workspaceRows.rows = [
+      { id: "w1", name: "Workspace", teamLanguage: "auto", teamShareOutput: false },
+    ];
+    const { unmount } = render(
+      <WorkspaceTeamPanel workspaceIds={["w1"]} conversationId="c1" />,
+    );
+    expect(
+      screen.getAllByRole("checkbox", {
+        name: /Share team output with the chat model/i,
+      }).at(-1),
+    ).not.toBeChecked();
+    unmount();
+  });
+
+  it("uses Team active as the only switch and has no per-chat auto toggle", () => {
     rows.length = 0;
     rows.push(member());
     workspaceRows.rows = [
       { id: "w1", name: "Workspace", teamLanguage: "auto" },
     ];
-    const received = [];
-    const listener = (event) => received.push(event.detail.enabled);
-    window.addEventListener("chatai:team-auto", listener);
-    try {
-      render(<WorkspaceTeamPanel workspaceIds={["w1"]} conversationId="c1" />);
-      fireEvent.click(screen.getByRole("checkbox", { name: /Answers after each message/i }));
-      // A controlled checkbox reports the new checked state; the value itself is
-      // asserted by the hook's settings update, here only the event matters.
-      expect(received).toHaveLength(1);
-      expect(typeof received[0]).toBe("boolean");
-    } finally {
-      window.removeEventListener("chatai:team-auto", listener);
-    }
+    render(<WorkspaceTeamPanel workspaceIds={["w1"]} conversationId="c1" />);
+
+    expect(screen.getByRole("checkbox", { name: "Team active" })).toBeChecked();
+    expect(
+      screen.queryByRole("checkbox", { name: /Answers after each message/i }),
+    ).not.toBeInTheDocument();
   });
 
   it("offers undo", () => {
@@ -219,7 +243,10 @@ describe("WorkspaceTeamPanel", () => {
     fireEvent.click(screen.getByRole("button", { name: /Add teammates/i }));
     expect(openModal).toHaveBeenCalledWith("teamCatalogue", {
       workspaceId: "w1",
+      conversationId: undefined,
+      modelsData: [],
       taken: expect.arrayContaining(["note-taker", "Note-taker".toLowerCase()]),
+      initialTab: "catalogue",
     });
   });
 
@@ -254,17 +281,27 @@ describe("WorkspaceTeamPanel", () => {
     }
   });
 
-  it("opens the suggestion dialog for the first workspace", () => {
+  it("keeps Add teammates as the only entry point to the add dialog", () => {
     rows.length = 0;
     rows.push(member());
     render(<WorkspaceTeamPanel workspaceIds={["w1"]} conversationId="c1" />);
 
-    fireEvent.click(
-      screen.getByRole("button", { name: /Suggest team members/i }),
-    );
-    expect(openModal).toHaveBeenCalledWith("teamSuggest", {
+    expect(
+      screen.queryByRole("button", { name: /Suggest team members/i }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: /Add a team member/i }),
+    ).not.toBeInTheDocument();
+    expect(document.querySelector('[data-guide="team-suggest"]')).toBeNull();
+    expect(document.querySelector('[data-guide="team-add"]')).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: /Add teammates/i }));
+    expect(openModal).toHaveBeenCalledWith("teamCatalogue", {
       workspaceId: "w1",
       conversationId: "c1",
+      modelsData: [],
+      taken: expect.arrayContaining(["note-taker", "Note-taker".toLowerCase()]),
+      initialTab: "catalogue",
     });
   });
 });

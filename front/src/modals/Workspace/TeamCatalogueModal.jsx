@@ -3,6 +3,8 @@ import { useTranslation } from "react-i18next";
 import { Search } from "lucide-react";
 
 import BaseModal from "../BaseModal";
+import TeamMemberForm from "./TeamMemberForm";
+import TeamSuggestPanel from "./TeamSuggestPanel";
 import { useToast } from "../../hooks/useToast";
 import { addCatalogueEntries } from "../../team/actions";
 import {
@@ -25,10 +27,14 @@ export default function TeamCatalogueModal({
   isOpen,
   onClose,
   workspaceId,
+  conversationId,
+  modelsData = [],
   taken = [],
+  initialTab = "catalogue",
 }) {
   const { t, i18n } = useTranslation();
   const { notifySuccess, notifyError } = useToast();
+  const [tab, setTab] = useState(initialTab);
   const [query, setQuery] = useState("");
   const [kind, setKind] = useState("all");
   const [type, setType] = useState("all");
@@ -49,13 +55,14 @@ export default function TeamCatalogueModal({
 
   useEffect(() => {
     if (isOpen) {
+      setTab(initialTab);
       setQuery("");
       setKind("all");
       setType("all");
       setSelected([]);
       setBusy(false);
     }
-  }, [isOpen]);
+  }, [isOpen, initialTab]);
 
   const visible = useMemo(
     () => filterCatalogue(entries, { query, kind, type }),
@@ -116,10 +123,54 @@ export default function TeamCatalogueModal({
     <BaseModal
       isOpen={isOpen}
       onClose={onClose}
-      titleKey="team.catalogue_title"
+      titleKey={
+        initialTab === "free"
+          ? "team.add_title"
+          : initialTab === "suggest"
+            ? "team.suggest_title"
+            : "team.catalogue_title"
+      }
       maxWidth="max-w-2xl"
       fullScreenOnCompact
     >
+      <div className="mb-3 flex flex-wrap gap-1 border-b border-base-300 pb-2">
+        {["catalogue", "free", "suggest"].map((value) => (
+          <button
+            key={value}
+            type="button"
+            role="tab"
+            aria-selected={tab === value}
+            data-guide={`team-catalogue-tab-${value}`}
+            onClick={() => setTab(value)}
+            className={`rounded px-2 py-1 text-xs font-medium transition ${
+              tab === value
+                ? "bg-base-200 text-accent"
+                : "text-base-content/60 hover:text-accent"
+            }`}
+          >
+            {t(`team.catalogue_tab_${value}`)}
+          </button>
+        ))}
+      </div>
+
+      {tab === "free" && (
+        <TeamMemberForm
+          workspaceId={workspaceId}
+          modelsData={modelsData}
+          onSaved={onClose}
+          onCancel={onClose}
+        />
+      )}
+      {tab === "suggest" && (
+        <TeamSuggestPanel
+          workspaceId={workspaceId}
+          conversationId={conversationId}
+          onDone={onClose}
+          onCancel={onClose}
+        />
+      )}
+      {tab === "catalogue" && (
+        <>
       <p className="text-xs leading-relaxed text-base-content/70">
         {t("team.catalogue_intro")}
       </p>
@@ -268,6 +319,8 @@ export default function TeamCatalogueModal({
           {t("team.catalogue_add", { count: selected.length })}
         </button>
       </div>
+        </>
+      )}
     </BaseModal>
   );
 }

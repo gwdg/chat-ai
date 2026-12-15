@@ -14,6 +14,10 @@ vi.mock("../../../hooks/useToast", () => ({
   useToast: () => ({ notifySuccess, notifyError: vi.fn() }),
 }));
 
+vi.mock("../TeamSuggestPanel", () => ({
+  default: () => <p>Suggest panel</p>,
+}));
+
 import TeamCatalogueModal from "../TeamCatalogueModal";
 
 describe("TeamCatalogueModal", () => {
@@ -76,6 +80,44 @@ describe("TeamCatalogueModal", () => {
       ]),
     );
     expect(notifySuccess).toHaveBeenCalled();
+  });
+
+  it("switches between the catalogue, free-text form and suggestion tabs", () => {
+    render(
+      <TeamCatalogueModal isOpen onClose={() => {}} workspaceId="w1" />,
+    );
+
+    fireEvent.click(screen.getByRole("tab", { name: "Free text" }));
+    expect(
+      screen.getByPlaceholderText("e.g. Data reviewer"),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("searchbox")).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("tab", { name: "Suggestion" }));
+    expect(screen.getByText("Suggest panel")).toBeInTheDocument();
+    expect(screen.queryByRole("searchbox")).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("tab", { name: "Catalogue" }));
+    expect(screen.getByRole("searchbox")).toBeInTheDocument();
+  });
+
+  it("opens directly on a requested tab", () => {
+    render(
+      <TeamCatalogueModal
+        isOpen
+        onClose={() => {}}
+        workspaceId="w1"
+        initialTab="free"
+      />,
+    );
+
+    expect(screen.getByRole("tab", { name: "Free text" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+    expect(
+      screen.getByPlaceholderText("e.g. Data reviewer"),
+    ).toBeInTheDocument();
   });
 
   it("ticks a preset's whole team at once", () => {
