@@ -257,6 +257,40 @@ describe("WorkspaceAgentVfs", () => {
     expect(chat.calls.write).toEqual(["/f"]);
   });
 
+  it("treats a mount root as a directory even when its provider cannot stat /", async () => {
+    const { root } = makeRoot();
+    const chat = makeMountProvider();
+    (chat.provider as any).stat = async () => {
+      throw new Error("NOT_FOUND");
+    };
+    const vfs = new WorkspaceAgentVfs(emptyConversation, "workspace-1", root, [
+      { mount: mountAt("/chats/conv-1"), provider: chat.provider },
+    ]);
+
+    await expect(vfs.stat("/chats/conv-1")).resolves.toEqual({ dir: true });
+    await expect(vfs.readdir("/chats/conv-1")).resolves.toEqual([]);
+  });
+
+  it("reaches a chat folder by conversation id when its mount uses the title", async () => {
+    const { root } = makeRoot();
+    const chat = makeMountProvider();
+    const vfs = new WorkspaceAgentVfs(emptyConversation, "workspace-1", root, [
+      {
+        mount: {
+          ...mountAt("/chats/Trip planning"),
+          sourceId: "chat-storage:workspace-1:conv-uuid-1",
+        },
+        provider: chat.provider,
+      },
+    ]);
+
+    await vfs.readdir("/chats/conv-uuid-1");
+    await vfs.writeFile("/chats/conv-uuid-1/a.txt", "hello");
+
+    expect(chat.calls.list).toEqual(["/"]);
+    expect(chat.calls.write).toEqual(["/a.txt"]);
+  });
+
   it("keeps the uploads namespace ahead of a read-only mount there", async () => {
     const { root } = makeRoot();
     const mounted = makeMountProvider();

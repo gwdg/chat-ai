@@ -972,6 +972,26 @@ export async function getConversationMeta(conversationId: string): Promise<Conve
   return await db.conversations.get(conversationId);
 }
 
+/**
+ * Resolves the segment after `/chats/` in the agent VFS to a conversation id.
+ * `/chats/<conversation id>` is the canonical path; the workspace tree labels
+ * that folder with the chat title, so a title is accepted as an alias too
+ * (case-insensitive, only when exactly one chat carries it).
+ */
+export async function resolveChatFolderConversationId(
+  reference: string,
+): Promise<string | null> {
+  const wanted = String(reference ?? "").trim();
+  if (!wanted) return null;
+  const direct = await db.conversations.get(wanted);
+  if (direct) return direct.id;
+  const lower = wanted.toLowerCase();
+  const matches = (await db.conversations.toArray()).filter(
+    (row) => String(row.title ?? "").trim().toLowerCase() === lower,
+  );
+  return matches.length === 1 ? matches[0].id : null;
+}
+
 // Get list of conversation Metas
 export async function listConversationMetas(): Promise<
   Array<Pick<ConversationRow, 'id' | 'title' | 'createdAt' | 'lastModified' | 'lastOpenedAt' | 'messageCount' | 'folderId' | 'pinned' | 'summary'>>

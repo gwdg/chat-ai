@@ -1,7 +1,9 @@
 import type { Entry, Vfs } from "../agent/vfs";
 import { enoent } from "../agent/vfs";
 import type { WorkspaceMountRow } from "../db/dbTypes";
+import { resolveChatFolderConversationId } from "../db";
 import type { BrowserProvider } from "./providers/browser";
+import { ConversationStorageProvider } from "./providers/conversation";
 import type { FileProvider } from "./providers/types";
 import { appendToProvider, renameProviderEntry } from "./entries";
 import { baseName, joinPath, normalizePath, parentPath } from "./paths";
@@ -33,13 +35,98 @@ const assertWritable = (binding: MountBinding) => {
   }
 };
 
+type ChatTarget = {
+  provider: FileProvider;
+  inner: string;
+  binding?: MountBinding;
+};
+
 export class WorkspaceAgentVfs implements Vfs {
+  /** Chat folders opened on demand by `/chats/<id>` when no mount names them. */
+  private readonly chatProviders = new Map<string, ConversationStorageProvider>();
+
   constructor(
     private readonly conversation: Vfs,
     readonly workspaceId: string,
     private readonly root: BrowserProvider,
     private readonly mounts: MountBinding[],
   ) {}
+
+  /**
+   * A chat folder is `/chats/<segment>`. The canonical segment is the
+   * conversation id, but the workspace tree labels the folder with the chat
+   * title, so a title is accepted as an alias (resolved through the conversation
+   * row). A chat that is not attached to this workspace has no mount; its own
+   * OPFS tree is opened lazily so `/chats/<id>` still resolves.
+   */
+  private chatPath(path: string) {
+    const match = /^\/chats\/([^/]+)(\/.*)?$/.exec(normalizePath(path));
+    if (!match) return null;
+    return {
+      segment: match[1],
+      inner: normalizePath(match[2] || "/"),
+    };
+  }
+
+  private chatMountFor(segment: string, inner: string): ChatTarget | null {
+    for (const binding of this.mounts) {
+      const mountPath = normalizePath(binding.mount.path);
+      if (!mountPath.startsWith("/chats/")) continue;
+      const name = mountPath.slice("/chats/".length);
+      if (!name || name.includes("/")) continue;
+      const sourceId = String(binding.mount.sourceId || "");
+      const conversationId = sourceId.startsWith("chat-storage:")
+        ? sourceId.split(":").pop() || ""
+        : "";
+      if (name !== segment && conversationId !== segment) continue;
+      return {
+        provider: binding.provider,
+        inner: joinPath(binding.mount.sourcePath || "/", inner),
+        binding,
+      };
+    }
+    return null;
+  }
+
+  private async chatProvider(conversationId: string) {
+    let provider = this.chatProviders.get(conversationId);
+    if (!provider) {
+      provider = new ConversationStorageProvider(
+        `chat-storage:${this.workspaceId}:${conversationId}`,
+        conversationId,
+      );
+      await provider.connect();
+      this.chatProviders.set(conversationId, provider);
+    }
+    return provider;
+  }
+
+  private async chatTarget(path: string): Promise<ChatTarget | null> {
+    const chat = this.chatPath(path);
+    if (!chat) return null;
+    const direct = this.chatMountFor(chat.segment, chat.inner);
+    if (direct) return direct;
+    const conversationId = await resolveChatFolderConversationId(chat.segment);
+    if (!conversationId) return null;
+    if (conversationId !== chat.segment) {
+      const viaId = this.chatMountFor(conversationId, chat.inner);
+      if (viaId) return viaId;
+    }
+    return {
+      provider: await this.chatProvider(conversationId),
+      inner: chat.inner,
+    };
+  }
+
+  private assertChatWritable(target: ChatTarget) {
+    if (target.binding) {
+      assertWritable(target.binding);
+      return;
+    }
+    if (target.provider.capabilities.write === false) {
+      throw new Error(READ_ONLY_MESSAGE);
+    }
+  }
 
   /** The sidebar tree listens for this: a write here is a row that has to appear. */
   private changed(path?: string, kind?: WorkspaceFileChangeKind) {
@@ -95,6 +182,10 @@ export class WorkspaceAgentVfs implements Vfs {
     if (routed) {
       return toBytes(await routed.binding.provider.read(routed.inner));
     }
+    const chat = await this.chatTarget(normalized);
+    if (chat) {
+      return toBytes(await chat.provider.read(chat.inner));
+    }
     try {
       return toBytes(await this.root.read(normalized));
     } catch {
@@ -109,12 +200,21 @@ export class WorkspaceAgentVfs implements Vfs {
       return;
     }
     const routed = this.binding(normalized);
+    const chat = routed ? null : await this.chatTarget(normalized);
     // Whether this write creates a row or changes one is the difference between the
     // sidebar's green and amber dots, so ask before the write replaces the evidence.
     const existed = await this.exists(normalized);
     if (routed) {
       assertWritable(routed.binding);
       await routed.binding.provider.write(routed.inner, streamOf(data), {
+        overwrite: true,
+      });
+      this.changed(normalized, existed ? "modify" : "create");
+      return;
+    }
+    if (chat) {
+      this.assertChatWritable(chat);
+      await chat.provider.write(chat.inner, streamOf(data), {
         overwrite: true,
       });
       this.changed(normalized, existed ? "modify" : "create");
@@ -146,10 +246,17 @@ export class WorkspaceAgentVfs implements Vfs {
       return;
     }
     const routed = this.binding(normalized);
+    const chat = routed ? null : await this.chatTarget(normalized);
     const existed = await this.exists(normalized);
     if (routed) {
       assertWritable(routed.binding);
       await appendToProvider(routed.binding.provider, routed.inner, data);
+      this.changed(normalized, existed ? "modify" : "create");
+      return;
+    }
+    if (chat) {
+      this.assertChatWritable(chat);
+      await appendToProvider(chat.provider, chat.inner, data);
       this.changed(normalized, existed ? "modify" : "create");
       return;
     }
@@ -185,6 +292,18 @@ export class WorkspaceAgentVfs implements Vfs {
       this.changed(target, "create");
       return target;
     }
+    const chat = await this.chatTarget(normalized);
+    if (chat) {
+      this.assertChatWritable(chat);
+      if (chat.inner === "/") {
+        throw new Error(`Cannot rename the mount point ${normalized}`);
+      }
+      const inner = await renameProviderEntry(chat.provider, chat.inner, newName);
+      const target = joinPath(parentPath(normalized), baseName(inner));
+      this.changed(normalized, "remove");
+      this.changed(target, "create");
+      return target;
+    }
     if (normalized === "/") {
       throw new Error("The workspace root cannot be renamed");
     }
@@ -210,6 +329,13 @@ export class WorkspaceAgentVfs implements Vfs {
       this.changed(normalized, "create");
       return;
     }
+    const chat = await this.chatTarget(normalized);
+    if (chat) {
+      this.assertChatWritable(chat);
+      await chat.provider.mkdir(chat.inner);
+      this.changed(normalized, "create");
+      return;
+    }
     if (this.root.capabilities.write === false) {
       throw new Error(READ_ONLY_MESSAGE);
     }
@@ -221,15 +347,21 @@ export class WorkspaceAgentVfs implements Vfs {
     const normalized = normalizePath(path);
     if (isUploads(normalized)) return this.conversation.readdir(normalized);
     const routed = this.binding(normalized);
+    const chat = routed ? null : await this.chatTarget(normalized);
     const entries: Entry[] = routed
       ? (await routed.binding.provider.list(routed.inner)).entries.map((entry) => ({
           name: entry.name,
           dir: entry.kind === "dir",
         }))
-      : (await this.root.list(normalized)).entries.map((entry) => ({
-          name: entry.name,
-          dir: entry.kind === "dir",
-        }));
+      : chat
+        ? (await chat.provider.list(chat.inner)).entries.map((entry) => ({
+            name: entry.name,
+            dir: entry.kind === "dir",
+          }))
+        : (await this.root.list(normalized)).entries.map((entry) => ({
+            name: entry.name,
+            dir: entry.kind === "dir",
+          }));
     const seen = new Set(entries.map((entry) => entry.name));
     for (const name of this.virtualMounts(normalized)) {
       if (!seen.has(name)) entries.push({ name, dir: true });
@@ -243,8 +375,21 @@ export class WorkspaceAgentVfs implements Vfs {
     if (normalized === "/") return { dir: true };
     const routed = this.binding(normalized);
     if (routed) {
+      // A mount root is the source root (`/`), which some providers (the chat
+      // provider, for one) cannot stat because it has no entry of its own.
+      if (routed.inner === "/") return { dir: true };
       try {
         const entry = await routed.binding.provider.stat(routed.inner);
+        return { dir: entry.kind === "dir" };
+      } catch {
+        return null;
+      }
+    }
+    const chat = await this.chatTarget(normalized);
+    if (chat) {
+      if (chat.inner === "/") return { dir: true };
+      try {
+        const entry = await chat.provider.stat(chat.inner);
         return { dir: entry.kind === "dir" };
       } catch {
         return null;
@@ -280,6 +425,16 @@ export class WorkspaceAgentVfs implements Vfs {
       this.changed(normalized, "remove");
       return;
     }
+    const chat = await this.chatTarget(normalized);
+    if (chat) {
+      this.assertChatWritable(chat);
+      if (chat.inner === "/") {
+        throw new Error(`Cannot remove the mount point ${normalized}`);
+      }
+      await chat.provider.remove(chat.inner, { recursive: true });
+      this.changed(normalized, "remove");
+      return;
+    }
     if (this.root.capabilities.write === false) {
       throw new Error(READ_ONLY_MESSAGE);
     }
@@ -294,6 +449,12 @@ export class WorkspaceAgentVfs implements Vfs {
     try {
       if (routed) {
         const entry = await routed.binding.provider.stat(routed.inner);
+        return `${entry.mtime ?? ""}:${entry.size ?? ""}`;
+      }
+      const chat = await this.chatTarget(normalized);
+      if (chat) {
+        if (chat.inner === "/") return "";
+        const entry = await chat.provider.stat(chat.inner);
         return `${entry.mtime ?? ""}:${entry.size ?? ""}`;
       }
       const entry = await this.root.stat(normalized);
