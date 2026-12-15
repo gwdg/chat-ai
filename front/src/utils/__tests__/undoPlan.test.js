@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { planTeamUndo } from "../undoPlan";
+import { canUndo, planTeamUndo, planUndo } from "../undoPlan";
 
 const user = (text) => ({ role: "user", content: [{ type: "text", text }] });
 const assistant = (text) => ({
@@ -13,6 +13,12 @@ const team = (name, text = "team answer") => ({
   meta: { team: true, teamParticipant: { name, slug: name.toLowerCase() } },
 });
 const draft = () => user("");
+const system = () => ({ role: "system", content: [{ type: "text", text: "sys" }] });
+const agent = (text) => ({
+  role: "assistant",
+  content: [{ type: "text", text }],
+  meta: { agent: [{ role: "assistant", content: [{ type: "text", text }] }] },
+});
 
 describe("planTeamUndo", () => {
   it("removes only the team reply that followed the chat model", () => {
@@ -95,8 +101,96 @@ describe("planTeamUndo", () => {
     expect(plan[plan.length - 1].content[0].text).toBe("");
   });
 
+  it("keeps a non-empty draft while removing one team reply", () => {
+    const messages = [
+      user("hi"),
+      assistant("hello"),
+      team("Ada"),
+      user("next question"),
+    ];
+    const plan = planTeamUndo(messages);
+    expect(plan.map((message) => message.role)).toEqual([
+      "user",
+      "assistant",
+      "user",
+    ]);
+    expect(plan.at(-1).content[0].text).toBe("next question");
+  });
+
   it("ignores a conversation that does not end in a team reply", () => {
     expect(planTeamUndo([user("hi"), assistant("hello"), draft()])).toBeNull();
     expect(planTeamUndo([])).toBeNull();
+  });
+});
+
+
+describe("planUndo and canUndo", () => {
+  it("removes the LLM reply and keeps the previous user message as the draft", () => {
+    const messages = [system(), user("hello"), assistant("hi"), draft()];
+    const plan = planUndo(messages);
+    expect(plan.map((message) => message.role)).toEqual(["system", "user"]);
+    expect(plan[1].content[0].text).toBe("hello");
+    expect(canUndo(messages)).toBe(true);
+  });
+
+  it("removes only the LLM reply when there is no trailing draft", () => {
+    const messages = [system(), user("hello"), assistant("hi")];
+    const plan = planUndo(messages);
+    expect(plan.map((message) => message.role)).toEqual(["system", "user"]);
+    expect(plan[1].content[0].text).toBe("hello");
+    expect(canUndo(messages)).toBe(true);
+  });
+
+  it("handles an agent reply the same way", () => {
+    const messages = [system(), user("make file"), agent("created"), draft()];
+    const plan = planUndo(messages);
+    expect(plan.map((message) => message.role)).toEqual(["system", "user"]);
+    expect(plan[1].content[0].text).toBe("make file");
+  });
+
+  it("keeps draft attachments on the restored user message", () => {
+    const messages = [
+      system(),
+      user("hello"),
+      assistant("hi"),
+      { role: "user", content: [{ type: "text", text: "" }, { type: "file", fileId: "f1" }] },
+    ];
+    const plan = planUndo(messages);
+    expect(plan.at(-1).content).toEqual([
+      { type: "text", text: "hello" },
+      { type: "file", fileId: "f1" },
+    ]);
+  });
+
+  it("undoes team replies one at a time, then restores the user prompt after the LLM reply", () => {
+    let messages = [
+      system(),
+      user("hello"),
+      assistant("hi"),
+      team("Ada"),
+      team("Timo"),
+      draft(),
+    ];
+    messages = planUndo(messages);
+    expect(messages.filter((m) => m.meta?.teamParticipant)).toHaveLength(1);
+    messages = planUndo(messages);
+    expect(messages.filter((m) => m.meta?.teamParticipant)).toHaveLength(0);
+    expect(messages.map((m) => m.role)).toEqual([
+      "system",
+      "user",
+      "assistant",
+      "user",
+    ]);
+    expect(messages.at(-1).content[0].text).toBe("");
+
+    messages = planUndo(messages);
+    expect(messages.map((m) => m.role)).toEqual(["system", "user"]);
+    expect(messages.at(-1).content[0].text).toBe("hello");
+  });
+
+  it("does not undo an empty conversation or a draft without a reply", () => {
+    expect(planUndo([])).toBeNull();
+    expect(planUndo([system(), user("hello")])).toBeNull();
+    expect(canUndo([system(), user("hello")])).toBe(false);
   });
 });
