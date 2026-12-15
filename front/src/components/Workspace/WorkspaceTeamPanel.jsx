@@ -2,6 +2,7 @@ import { useMemo, useSyncExternalStore } from "react";
 import { useTranslation } from "react-i18next";
 import {
   Bot,
+  Lightbulb,
   Pencil,
   Play,
   Square,
@@ -27,6 +28,7 @@ import {
 } from "../../team/roundStore";
 import {
   TEAM_MEMBER_RUN_EVENT,
+  TEAM_MEMBER_SUGGEST_EVENT,
   TEAM_STIMULUS_EVENT,
   TEAM_STOP_EVENT,
 } from "../../hooks/useTeamRound";
@@ -34,7 +36,15 @@ import {
 const heading =
   "mb-1 px-1 text-[10px] font-semibold uppercase tracking-wider text-base-content/45";
 
-function MemberRow({ member, onEdit, onRemove, onRun, modelsData = [] }) {
+function MemberRow({
+  member,
+  onEdit,
+  onRemove,
+  onRun,
+  onSuggest,
+  suggestReplies = true,
+  modelsData = [],
+}) {
   const { t } = useTranslation();
   const role = participantRole(member.prompt);
   const modelName = member.model
@@ -45,6 +55,18 @@ function MemberRow({ member, onEdit, onRemove, onRun, modelsData = [] }) {
       className="group flex min-w-0 items-start gap-1 rounded-lg px-1.5 py-1 hover:bg-base-200/70"
       data-guide={`team-member-${member.slug}`}
     >
+      {/* The play button is the one action a row always shows: it asks this
+          character for a reply. Edit and remove stay on hover. */}
+      <button
+        type="button"
+        onClick={() => onRun(member)}
+        aria-label={t("team.member_run", { name: member.name })}
+        title={t("team.member_run", { name: member.name })}
+        data-guide={`team-member-run-${member.slug}`}
+        className="mt-0.5 shrink-0 rounded p-0.5 text-info transition hover:bg-info/10 hover:text-info"
+      >
+        <Play className="h-3.5 w-3.5 fill-current" aria-hidden="true" />
+      </button>
       <button
         type="button"
         role="switch"
@@ -82,18 +104,18 @@ function MemberRow({ member, onEdit, onRemove, onRun, modelsData = [] }) {
           </p>
         )}
       </div>
-      {/* The play button is the one action a row always shows: it asks this
-          character for a reply. Edit and remove stay on hover. */}
-      <button
-        type="button"
-        onClick={() => onRun(member)}
-        aria-label={t("team.member_run", { name: member.name })}
-        title={t("team.member_run", { name: member.name })}
-        data-guide={`team-member-run-${member.slug}`}
-        className="mt-0.5 shrink-0 rounded p-0.5 text-info transition hover:bg-info/10 hover:text-info"
-      >
-        <Play className="h-3.5 w-3.5 fill-current" aria-hidden="true" />
-      </button>
+      {suggestReplies && (
+        <button
+          type="button"
+          onClick={() => onSuggest?.(member)}
+          aria-label={t("team.member_suggest", { name: member.name })}
+          title={t("team.member_suggest", { name: member.name })}
+          data-guide={`team-member-suggest-${member.slug}`}
+          className="mt-0.5 shrink-0 rounded p-0.5 text-base-content/55 transition hover:bg-info/10 hover:text-info"
+        >
+          <Lightbulb className="h-3.5 w-3.5" aria-hidden="true" />
+        </button>
+      )}
       <div className="flex shrink-0 flex-col gap-0.5 opacity-0 transition group-hover:opacity-100 group-focus-within:opacity-100">
         <button
           type="button"
@@ -144,6 +166,8 @@ export default function WorkspaceTeamPanel({
   const isActive = (id) => workspaceById.get(id)?.teamEnabled !== false;
   const sharesOutput = (id) =>
     workspaceById.get(id)?.teamShareOutput !== false;
+  const suggestsReplies = (id) =>
+    workspaceById.get(id)?.teamSuggestReplies !== false;
   const anyActive = ids.some(isActive);
   const perWorkspace = ids.map((id) => ({
     id,
@@ -158,6 +182,14 @@ export default function WorkspaceTeamPanel({
   const runMember = (member) => {
     window.dispatchEvent(
       new CustomEvent(TEAM_MEMBER_RUN_EVENT, {
+        detail: { slug: member.slug },
+      }),
+    );
+  };
+
+  const suggestForMember = (member) => {
+    window.dispatchEvent(
+      new CustomEvent(TEAM_MEMBER_SUGGEST_EVENT, {
         detail: { slug: member.slug },
       }),
     );
@@ -246,6 +278,28 @@ export default function WorkspaceTeamPanel({
     </label>
   );
 
+  const suggestRepliesRow = (id) => (
+    <label
+      key={`suggest-replies-${id}`}
+      className="mb-1 flex items-center justify-between gap-2 px-1 text-[10px] text-base-content/60"
+      title={t("team.suggest_replies_hint")}
+    >
+      <span className="min-w-0 truncate">{t("team.suggest_replies_label")}</span>
+      <input
+        type="checkbox"
+        className="toggle toggle-xs"
+        checked={suggestsReplies(id)}
+        onChange={(event) =>
+          void updateWorkspace(id, {
+            teamSuggestReplies: event.target.checked,
+          })
+        }
+        aria-label={t("team.suggest_replies_label")}
+        data-guide={`team-suggest-replies-${id}`}
+      />
+    </label>
+  );
+
   return (
     <div className="flex min-h-0 flex-col gap-2" data-guide="workspace-team">
       <div className="flex items-center justify-between gap-2 px-1">
@@ -301,6 +355,7 @@ export default function WorkspaceTeamPanel({
         <>
           {activeRow(ids[0])}
           {shareRow(ids[0])}
+          {suggestRepliesRow(ids[0])}
         </>
       )}
 
@@ -312,6 +367,7 @@ export default function WorkspaceTeamPanel({
             )}
             {ids.length > 1 && activeRow(id)}
             {ids.length > 1 && shareRow(id)}
+            {ids.length > 1 && suggestRepliesRow(id)}
             <label className="mb-1 flex items-center justify-between gap-2 px-1 text-[10px] text-base-content/60">
               <span className="min-w-0 truncate">{t("team.language_label")}</span>
               <select
@@ -379,6 +435,8 @@ export default function WorkspaceTeamPanel({
                     }
                     onRemove={removeMember}
                     onRun={runMember}
+                    onSuggest={suggestForMember}
+                    suggestReplies={suggestsReplies(member.workspaceId)}
                   />
                 ))}
               </ul>

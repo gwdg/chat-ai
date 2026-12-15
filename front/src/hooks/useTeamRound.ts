@@ -18,6 +18,7 @@ import type { TeamParticipantRow } from "../db/dbTypes";
 import {
   buildChairPayload,
   buildFollowUpPayload,
+  buildReplySuggestionPayload,
   clampTeamMaxTurns,
   parseChairDecision,
   parseFollowUpSuggestions,
@@ -39,6 +40,8 @@ export const TEAM_STOP_EVENT = "chatai:team-stop";
 export const TEAM_DIRECT_EVENT = "chatai:team-direct";
 /** The panel's play button next to a member: that member answers on its own. */
 export const TEAM_MEMBER_RUN_EVENT = "chatai:team-member-run";
+/** The panel's suggest-reply button: that character proposes replies for the user. */
+export const TEAM_MEMBER_SUGGEST_EVENT = "chatai:team-member-suggest";
 
 /**
  * Runs a team round on one chat: an invisible chair picks a member, the member
@@ -172,6 +175,7 @@ export function useTeamRound({
     // workspace contributes no members, but their own `enabled` flags stay as they
     // are, so switching the team back on restores the selection.
     const languages = new Map<string, "en" | "de">();
+    const suggestRepliesByWorkspace = new Map<string, boolean>();
     const activeIds: string[] = [];
     const caps: number[] = [];
     for (const workspaceId of ids) {
@@ -180,12 +184,19 @@ export function useTeamRound({
         workspaceId,
         resolveTeamLanguage(row?.teamLanguage, i18n.language),
       );
+      suggestRepliesByWorkspace.set(
+        workspaceId,
+        row?.teamSuggestReplies !== false,
+      );
       if (row?.teamEnabled !== false) {
         activeIds.push(workspaceId);
         caps.push(clampTeamMaxTurns(row?.teamMaxTurns));
       }
     }
     if (!activeIds.length) return;
+    const allowsReplySuggestions = activeIds.some(
+      (id) => suggestRepliesByWorkspace.get(id) !== false,
+    );
     // One loop answers for every attached workspace, so the strictest cap wins.
     const maxTurns = Math.min(...caps);
 
@@ -371,7 +382,7 @@ export function useTeamRound({
             speaking.map((m) => m.slug),
           );
           if (decision.next === "stop" || decision.next === "user") {
-            if (Array.isArray(decision.suggestions)) {
+            if (allowsReplySuggestions && Array.isArray(decision.suggestions)) {
               suggestions = decision.suggestions;
             }
             break;
@@ -468,6 +479,7 @@ export function useTeamRound({
       }
 
       if (
+        allowsReplySuggestions &&
         !cancelledRef.current &&
         !suggestions.length &&
         answered.length > 0 &&
@@ -545,6 +557,110 @@ export function useTeamRound({
     timeout,
   ]);
 
+  /** Asks one character to propose clickable replies the user could send next. */
+  const suggestReplyForMember = useCallback(
+    async (slug: string) => {
+      if (!slug || runningRef.current || startingRef.current) return;
+      startingRef.current = true;
+      try {
+        const conversation = conversationRef.current;
+        const snapshot = localStateRef.current;
+        if (!conversation || !snapshot) return;
+        const ids = workspaceKeyRef.current
+          ? workspaceKeyRef.current.split(",")
+          : [];
+        if (!ids.length) return;
+
+        const languages = new Map<string, "en" | "de">();
+        const suggestAllowed = new Map<string, boolean>();
+        const activeIds: string[] = [];
+        for (const workspaceId of ids) {
+          const row = await getWorkspace(workspaceId).catch(() => undefined);
+          languages.set(
+            workspaceId,
+            resolveTeamLanguage(row?.teamLanguage, i18n.language),
+          );
+          suggestAllowed.set(
+            workspaceId,
+            row?.teamSuggestReplies !== false,
+          );
+          if (row?.teamEnabled !== false) activeIds.push(workspaceId);
+        }
+        if (!activeIds.length) return;
+        const members = await listEnabledTeamParticipants(activeIds);
+        const member = members.find((item) => item.slug === slug);
+        if (!member || suggestAllowed.get(member.workspaceId) === false) return;
+
+        runningRef.current = true;
+        cancelledRef.current = false;
+        updateTeamRound({
+          running: true,
+          turn: 0,
+          speaker: member.name,
+          reason: i18n.t("team.reason_suggest_reply"),
+        });
+        const model =
+          (typeof snapshot.settings?.model === "string"
+            ? snapshot.settings.model
+            : snapshot.settings?.model?.id) || undefined;
+        let workspace: Awaited<ReturnType<typeof openTeamWorkspace>> | null =
+          null;
+        try {
+          workspace = await openTeamWorkspace(
+            member.workspaceId,
+            conversation,
+          ).catch(() => null);
+          const fileIndex = workspace
+            ? await listWorkspaceIndex(workspace.vfs).catch(() => [])
+            : [];
+          const payload = buildReplySuggestionPayload({
+            participant: member,
+            team: members,
+            messages: snapshot.messages || [],
+            fileIndex,
+            model: member.model || model,
+            settings: snapshot.settings || {},
+            language: languages.get(member.workspaceId) ?? "en",
+          });
+          let text = "";
+          for await (const chunk of chatCompletions(payload, timeout, true)) {
+            if (cancelledRef.current) break;
+            const delta = chunk?.choices?.[0]?.delta;
+            if (typeof delta?.content === "string") text += delta.content;
+          }
+          if (cancelledRef.current) return;
+          const suggestions = parseFollowUpSuggestions(text);
+          if (!suggestions.length) return;
+          setLocalState((prev: any) => {
+            const messages = [...(prev?.messages || [])];
+            for (let index = messages.length - 1; index >= 0; index -= 1) {
+              if (messages[index]?.role !== "assistant") continue;
+              messages[index] = {
+                ...messages[index],
+                meta: {
+                  ...(messages[index].meta || {}),
+                  teamSuggestions: suggestions,
+                },
+              };
+              break;
+            }
+            return { ...prev, messages, flush: true };
+          });
+        } finally {
+          try {
+            workspace?.close();
+          } catch {}
+        }
+      } finally {
+        runningRef.current = false;
+        cancelledRef.current = false;
+        startingRef.current = false;
+        updateTeamRound({ running: false, turn: 0, speaker: null, reason: null });
+      }
+    },
+    [i18n.language, setLocalState, timeout],
+  );
+
   // Auto-start after a finished user turn. `useSendMessage` announces the end of
   // every plain turn; the guard above rejects anything but a real answer.
   useEffect(() => {
@@ -586,6 +702,12 @@ export function useTeamRound({
         void startRound({ force: true, member: slug });
       }
     };
+    const onMemberSuggest = (event: Event) => {
+      const slug = (event as CustomEvent)?.detail?.slug;
+      if (!runningRef.current && slug) {
+        void suggestReplyForMember(slug);
+      }
+    };
     const onDirect = () => {
       if (!runningRef.current) {
         // No stimulus: the user's own message is the prompt, and its @mention
@@ -597,14 +719,16 @@ export function useTeamRound({
     window.addEventListener(TEAM_STIMULUS_EVENT, onRun);
     window.addEventListener(TEAM_DIRECT_EVENT, onDirect);
     window.addEventListener(TEAM_MEMBER_RUN_EVENT, onMember);
+    window.addEventListener(TEAM_MEMBER_SUGGEST_EVENT, onMemberSuggest);
     window.addEventListener(TEAM_STOP_EVENT, onStop);
     return () => {
       window.removeEventListener(TEAM_STIMULUS_EVENT, onRun);
       window.removeEventListener(TEAM_DIRECT_EVENT, onDirect);
       window.removeEventListener(TEAM_MEMBER_RUN_EVENT, onMember);
+      window.removeEventListener(TEAM_MEMBER_SUGGEST_EVENT, onMemberSuggest);
       window.removeEventListener(TEAM_STOP_EVENT, onStop);
     };
-  }, [startRound, stop]);
+  }, [startRound, stop, suggestReplyForMember]);
 
   // Leaving the chat stops its round, but only a round that is actually running:
   // the first message of a new chat navigates from `/chat` to `/chat/<id>` and

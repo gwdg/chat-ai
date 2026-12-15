@@ -59,4 +59,29 @@ describe("streaming team message", () => {
     expect(block.className).toContain("border-l-2");
     expect(document.querySelector(".typing")).toBeNull();
   });
+
+  it("renders suggested replies on a core assistant message too", () => {
+    render(
+      <MessageAssistant
+        localState={{
+          id: "c1",
+          settings: { model: { id: "m" }, tools: {} },
+          messages: [
+            {
+              role: "assistant",
+              content: [{ type: "text", text: "Done." }],
+              meta: { teamSuggestions: ["Do the next thing"] },
+            },
+          ],
+        }}
+        setLocalState={vi.fn()}
+        message_index={0}
+        modelsData={[]}
+      />,
+    );
+
+    expect(
+      screen.getByRole("button", { name: "Do the next thing" }),
+    ).toBeInTheDocument();
+  });
 });

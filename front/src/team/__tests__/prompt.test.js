@@ -4,6 +4,7 @@ import {
   buildChairPayload,
   buildFollowUpPayload,
   buildParticipantPayload,
+  buildReplySuggestionPayload,
   buildRoomRules,
   clampTeamMaxTurns,
   isPassAnswer,
@@ -276,6 +277,24 @@ describe("team prompts", () => {
     expect(parseChairDecision('{"next":"ghost"}', ["analyst"])).toEqual({
       next: "stop",
     });
+  });
+
+  it("builds a character-specific reply suggestion request", () => {
+    const payload = buildReplySuggestionPayload({
+      participant: team[1],
+      team,
+      messages,
+      fileIndex: ["/data/run3.csv"],
+      model: "m1",
+      language: "de",
+    });
+    const system = payload.messages[0].content;
+    expect(system).toContain("# Analyst");
+    expect(system).toContain("Do not write the next assistant answer");
+    expect(system).toContain('"suggestions"');
+    expect(system).toContain("Antworte auf Deutsch");
+    expect(system).toContain("/data/run3.csv");
+    expect(payload.messages[1].content).toContain("What does run 3 show?");
   });
 
   it("builds and parses follow-up prompts the user can click", () => {

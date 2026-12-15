@@ -475,6 +475,63 @@ export function parseFollowUpSuggestions(text, limit = 3) {
 }
 
 /**
+ * Ask one team character to suggest replies the USER could send next. The
+ * character keeps its own role/voice but does not answer the user itself.
+ */
+export function buildReplySuggestionPayload({
+  participant,
+  team = [],
+  messages = [],
+  fileIndex = [],
+  model,
+  settings = {},
+  language = "en",
+}) {
+  const history = historyFor(messages, {
+    maxMessages: 20,
+    maxChars: 12_000,
+  });
+  return {
+    settings: {
+      model,
+      temperature: settings.temperature,
+      top_p: settings.top_p,
+      reasoning_effort: settings.reasoning_effort,
+    },
+    messages: [
+      {
+        role: "system",
+        content: [
+          participant.prompt.trim(),
+          "",
+          "---",
+          "",
+          `You are ${participant.name}, one member of an AI team in a shared chat. The user wants an option for what to send next. Do not write the next assistant answer. Suggest up to three short replies the USER could send next, in the user's voice, concrete and ready to type, at most 120 characters each, based only on the conversation and your role.`,
+          'Answer with a single JSON object and nothing else:',
+          '{"suggestions":["...","..."]}',
+          teamLanguageInstruction(language),
+          ...(fileIndex.length
+            ? ["", `Workspace index (paths only, bounded):\n${fileIndex.join("\n")}`]
+            : []),
+        ].join("\n"),
+      },
+      {
+        role: "user",
+        content: [
+          "Transcript:",
+          ...history.map(
+            (message) =>
+              `${message.role === "user" ? "user" : "assistant"}: ${message.content.slice(0, 1600)}`,
+          ),
+          "",
+          "Which replies could the user send next?",
+        ].join("\n"),
+      },
+    ],
+  };
+}
+
+/**
  * The fallback follow-up call: when a round ended before the chair could return
  * suggestions (a one-member click, a cap of one, a direct mention), ask for one
  * or two prompts the user could send next. Never part of the transcript.
