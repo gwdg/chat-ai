@@ -214,6 +214,7 @@ export default function AgentPage() {
               <AgentConversation
                 agent={agent}
                 modelsData={modelsData}
+                userData={userData}
                 onOpenFile={openConversationFile}
                 bridgeStatus={bridge.status}
                 bridgeError={bridge.error}
