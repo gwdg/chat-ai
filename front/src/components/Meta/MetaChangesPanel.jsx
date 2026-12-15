@@ -352,21 +352,19 @@ export default function MetaChangesPanel({
         />
       )}
       <div className="flex items-center gap-1.5 border-b border-base-300 px-2 py-2">
-        {isCompact && (
-          // The open panel covers the content, so closing it is the panel's own
-          // control: the blue arrow the left sidebar uses, left of the first tab.
-          <Tooltip text={t("sidebar.close_sidebar")}>
-            <button
-              type="button"
-              onClick={toggleCollapsed}
-              data-guide="close-right-panel"
-              aria-label={t("sidebar.close_sidebar")}
-              className="flex h-6 w-6 shrink-0 items-center justify-center rounded-2xl text-accent transition hover:bg-base-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
-            >
-              <ChevronLeft size={20} />
-            </button>
-          </Tooltip>
-        )}
+        {/* The collapse control is the blue arrow the left sidebar uses, left
+            of the first tab on every layout. */}
+        <Tooltip text={t("sidebar.close_sidebar")}>
+          <button
+            type="button"
+            onClick={toggleCollapsed}
+            data-guide="close-right-panel"
+            aria-label={t("sidebar.close_sidebar")}
+            className="flex h-6 w-6 shrink-0 items-center justify-center rounded-2xl text-accent transition hover:bg-base-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
+          >
+            <ChevronRight size={20} />
+          </button>
+        </Tooltip>
         {tabs.length > 0 ? (
           <div
             role="tablist"
@@ -416,17 +414,6 @@ export default function MetaChangesPanel({
           >
             <RefreshCw size={13} className={checking ? "animate-spin" : ""} />
             {t("meta_chat.check_now")}
-          </button>
-        )}
-        {!isCompact && (
-          <button
-            type="button"
-            onClick={toggleCollapsed}
-            className="flex h-5 w-5 shrink-0 items-center justify-center rounded text-base-content/45 hover:bg-base-200 hover:text-base-content"
-            title={t("meta_chat.collapse_changes")}
-            aria-label={t("meta_chat.collapse_changes")}
-          >
-            <ChevronRight size={14} />
           </button>
         )}
       </div>

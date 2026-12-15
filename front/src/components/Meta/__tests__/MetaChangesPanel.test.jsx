@@ -206,11 +206,12 @@ describe("MetaChangesPanel", () => {
     expect(
       header.nextElementSibling.querySelector('[data-guide="meta-check-now"]'),
     ).toBeNull();
-    // A trailing action: still before the collapse control.
-    expect(header.lastElementChild).toHaveAttribute(
-      "aria-label",
-      "Collapse right side panel",
+    // The collapse arrow sits before the first tab, not after Check now.
+    expect(screen.getByRole("button", { name: "Close Sidebar" })).toHaveAttribute(
+      "data-guide",
+      "close-right-panel",
     );
+    expect(header.lastElementChild).toBe(button);
 
     fireEvent.click(screen.getByRole("tab", { name: "Workspace" }));
     expect(checkNow()).toBeNull();
@@ -348,6 +349,53 @@ describe("MetaChangesPanel", () => {
 
     expect(screen.queryByRole("tablist")).toBeNull();
     expect(localStorage.getItem("chatai.meta.changes-collapsed")).toBe("true");
+  });
+
+  it("renders the blue collapse arrow before the first tab and toggles the panel", () => {
+    render(
+      <MemoryRouter>
+        <MetaChangesPanel
+          userSettings={{}}
+          tabs={[
+            { id: "files", label: "Files", content: <div>Files content</div> },
+          ]}
+        />
+      </MemoryRouter>,
+    );
+
+    const firstTab = screen.getByRole("tab", { name: "What's New" });
+    const collapse = screen.getByRole("button", { name: "Close Sidebar" });
+    expect(collapse).toHaveAttribute("data-guide", "close-right-panel");
+    expect(collapse.className).toContain("text-accent");
+    expect(collapse.className).toContain("rounded-2xl");
+    expect(collapse.querySelector("svg")?.getAttribute("class")).toContain(
+      "lucide-chevron-right",
+    );
+    expect(
+      collapse.compareDocumentPosition(firstTab) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(
+      screen.getByRole("tablist").parentElement.firstElementChild,
+    ).toContainElement(collapse);
+
+    fireEvent.click(collapse);
+
+    expect(screen.queryByRole("tablist")).toBeNull();
+    expect(localStorage.getItem("chatai.meta.changes-collapsed")).toBe("true");
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Expand right side panel" }),
+    );
+
+    expect(screen.getByRole("tablist")).toBeInTheDocument();
+    expect(localStorage.getItem("chatai.meta.changes-collapsed")).toBe("false");
+
+    fireEvent.click(screen.getByRole("tab", { name: "Files" }));
+    expect(screen.getByRole("tab", { name: "Files" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+    expect(screen.getByText("Files content")).toBeInTheDocument();
   });
 
   it("starts expanded on desktop when the user has never chosen", () => {
