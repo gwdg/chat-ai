@@ -10,8 +10,6 @@ export type TeamRoundSnapshot = {
   round: number;
   /** Why the chair picked the current speaker, when it said so. */
   reason: string | null;
-  /** Whether the chat's auto-answer switch is on (from the conversation settings). */
-  auto: boolean;
   /** The newest content is a team round, so "Undo last round" applies. */
   canUndoRound: boolean;
 };
@@ -22,7 +20,6 @@ let snapshot: TeamRoundSnapshot = {
   speaker: null,
   round: 0,
   reason: null,
-  auto: true,
   canUndoRound: false,
 };
 

@@ -1,12 +1,14 @@
+export const PROMPT_INSERT_EVENT = "chatai:insert-prompt";
+
 /**
- * Writes a prompt into the chat's trailing draft message and sends it.
+ * Writes a prompt into the chat's trailing draft message without sending it.
  *
  * The chat keeps exactly one user message at the end as its draft. That message
  * also holds attachments, which stay attached: only its text is replaced. Text
  * the user already typed is kept and the prompt is appended after it, and
  * nothing happens while a turn is still running.
  */
-export function buildPromptState(localState, prompt) {
+export function buildPromptDraft(localState, prompt) {
   const value = String(prompt ?? "").trim();
   const messages = localState?.messages;
   if (!value || !Array.isArray(messages) || messages.length === 0) return null;
@@ -32,6 +34,9 @@ export function buildPromptState(localState, prompt) {
   };
   return { ...localState, messages: next };
 }
+
+/** Kept as the send-path name for callers that fill the draft and send it. */
+export const buildPromptState = buildPromptDraft;
 
 /**
  * Sends a prompt that a UI control (a hint button, a suggestion) supplies.

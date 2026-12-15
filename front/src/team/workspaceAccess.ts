@@ -11,11 +11,9 @@ export type TeamWorkspace = {
 };
 
 /**
- * The read/write view a team member sees: the workspace root with its mounts, plus
- * the chat's own storage under `/uploads` (the same layering the browser agent uses).
- *
- * The team is read-only by policy, but the VFS is the same object so a file the
- * member reads is the file the user and the agent see.
+ * The view a team member sees: the workspace root with its mounts, plus the chat's
+ * own storage — the same layering the browser agent uses, so a team member works on
+ * the files the user and the agent see.
  */
 /**
  * The chat's own storage is only reached through `/uploads`. The workspace page has

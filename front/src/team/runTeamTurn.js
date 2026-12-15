@@ -6,8 +6,19 @@ import {
 } from "./prompt";
 import { readWorkspaceText } from "./workspaceAccess";
 
-const MAX_TOOL_ROUNDS = 4;
+const MAX_TOOL_ROUNDS = 6;
 const MAX_TOOL_LIST = 200;
+const MAX_SEARCH_FILES = 200;
+const MAX_SEARCH_DEPTH = 6;
+const MAX_SEARCH_RESULTS = 50;
+const SEARCH_SKIP = new Set([
+  ".git",
+  "node_modules",
+  ".DS_Store",
+  "__pycache__",
+  ".venv",
+  "dist",
+]);
 
 const normalizeToolPath = (value) => {
   const path = String(value || "/").trim() || "/";
@@ -18,7 +29,78 @@ const normalizeToolPath = (value) => {
   return withSlash.replace(/\/{2,}/g, "/");
 };
 
+async function searchWorkspace(vfs, { query, path, maxResults }) {
+  const needle = String(query ?? "").trim();
+  if (!needle) throw new Error("A search query is required.");
+  const wanted = needle.toLowerCase();
+  const limit = Math.min(
+    MAX_SEARCH_RESULTS,
+    Math.max(1, Math.round(Number(maxResults) || 20)),
+  );
+  const root = normalizeToolPath(path);
+  const files = [];
+  const queue = [{ path: root, depth: 0 }];
+  while (queue.length && files.length < MAX_SEARCH_FILES) {
+    const current = queue.shift();
+    if (current.depth > MAX_SEARCH_DEPTH) continue;
+    let entries = [];
+    try {
+      entries = await vfs.readdir(current.path);
+    } catch {
+      continue;
+    }
+    for (const entry of entries) {
+      if (files.length >= MAX_SEARCH_FILES) break;
+      if (SEARCH_SKIP.has(entry.name)) continue;
+      const child =
+        current.path === "/"
+          ? `/${entry.name}`
+          : `${current.path}/${entry.name}`;
+      if (entry.dir) {
+        queue.push({ path: child, depth: current.depth + 1 });
+      } else {
+        files.push(child);
+      }
+    }
+  }
+  const matches = [];
+  let truncated = false;
+  for (const file of files) {
+    if (matches.length >= limit) {
+      truncated = true;
+      break;
+    }
+    let text = "";
+    try {
+      text = await readWorkspaceText(vfs, file);
+    } catch {
+      // Binary or unreadable files are skipped rather than failing the search.
+      continue;
+    }
+    const lines = text.split(/\r?\n/);
+    for (let index = 0; index < lines.length; index += 1) {
+      const line = lines[index];
+      if (!line.toLowerCase().includes(wanted)) continue;
+      if (matches.length >= limit) {
+        truncated = true;
+        break;
+      }
+      const snippet =
+        line.trim().length > 220 ? `${line.trim().slice(0, 217)}…` : line.trim();
+      matches.push(`${file}:${index + 1}: ${snippet}`);
+    }
+  }
+  if (!matches.length) return "(no matches)";
+  return [
+    ...matches,
+    truncated ? `(stopped after ${limit} matches or ${MAX_SEARCH_FILES} files)` : "",
+  ]
+    .filter(Boolean)
+    .join("\n");
+}
+
 async function runTool(vfs, name, args) {
+  if (!vfs) throw new Error("The workspace is not available.");
   const path = normalizeToolPath(args?.path);
   if (name === "list_files") {
     const entries = await vfs.readdir(path);
@@ -32,6 +114,13 @@ async function runTool(vfs, name, args) {
   if (name === "read_file") {
     const text = await readWorkspaceText(vfs, path);
     return text;
+  }
+  if (name === "search_files") {
+    return searchWorkspace(vfs, {
+      query: args?.query,
+      path,
+      maxResults: args?.max_results,
+    });
   }
   throw new Error(`Unknown tool: ${name}`);
 }
@@ -55,6 +144,7 @@ export async function runParticipantTurn({
   vfs,
   language = "en",
   stimulus = false,
+  toolset = null,
   isCancelled = () => false,
   onText,
 }) {
@@ -68,6 +158,7 @@ export async function runParticipantTurn({
     settings,
     language,
     stimulus,
+    tools: toolset?.definitions ?? null,
   });
 
   let accumulated = "";
@@ -131,7 +222,10 @@ export async function runParticipantTurn({
         const args = call.function.arguments
           ? JSON.parse(call.function.arguments)
           : {};
-        result = await runTool(vfs, call.function.name, args);
+        result =
+          toolset?.handles?.(call.function.name)
+            ? await toolset.execute(call.function.name, args)
+            : await runTool(vfs, call.function.name, args);
       } catch (error) {
         result = `Tool error: ${error?.message || String(error)}`;
       }

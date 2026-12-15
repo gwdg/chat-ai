@@ -17,11 +17,14 @@ import { selectTimeout } from "../Redux/reducers/userSettingsReducer";
 import type { TeamParticipantRow } from "../db/dbTypes";
 import {
   buildChairPayload,
+  buildFollowUpPayload,
   clampTeamMaxTurns,
   parseChairDecision,
+  parseFollowUpSuggestions,
   parseTeamMention,
 } from "../team/prompt";
 import { runParticipantTurn } from "../team/runTeamTurn";
+import type { TeamToolset } from "../team/toolset";
 import {
   listWorkspaceIndex,
   openTeamWorkspace,
@@ -36,16 +39,7 @@ export const TEAM_STOP_EVENT = "chatai:team-stop";
 export const TEAM_DIRECT_EVENT = "chatai:team-direct";
 /** The panel's play button next to a member: that member answers on its own. */
 export const TEAM_MEMBER_RUN_EVENT = "chatai:team-member-run";
-/** The panel's auto-answer switch; handled here so the value lands in the conversation settings. */
-export const TEAM_AUTO_EVENT = "chatai:team-auto";
 export const TEAM_UNDO_EVENT = "chatai:team-undo";
-
-/**
- * The auto-answer switch is a conversation setting (synced with the chat), not
- * device state. Unset means on, so an older chat keeps answering.
- */
-export const teamAutoEnabled = (settings: any): boolean =>
-  settings?.team_auto !== false;
 
 /**
  * Runs a team round on one chat: an invisible chair picks a member, the member
@@ -141,6 +135,7 @@ export function useTeamRound({
             team: true,
             teamParticipant: {
               id: member.id,
+              workspaceId: member.workspaceId,
               slug: member.slug,
               name: member.name,
             },
@@ -206,6 +201,9 @@ export function useTeamRound({
     const conversational = (snapshot.messages || []).filter(
       (message: any) => message?.role === "user" || message?.role === "assistant",
     );
+    const lastAnswer = [...conversational]
+      .reverse()
+      .find((message: any) => message?.role === "assistant");
     if (force) {
       const hasUser = conversational.some(
         (message: any) =>
@@ -213,9 +211,6 @@ export function useTeamRound({
       );
       if (!hasUser) return;
     } else {
-      const lastAnswer = [...conversational]
-        .reverse()
-        .find((message: any) => message?.role === "assistant");
       if (
         !lastAnswer ||
         lastAnswer.loading ||
@@ -240,8 +235,21 @@ export function useTeamRound({
       !stimulus && lastUser
         ? parseTeamMention(extractMessageText(lastUser), members)
         : null;
+    // The chat model can ask a teammate to act by mentioning @Name in its reply.
+    const assistantMention =
+      !force && !stimulus && !mentioned && !onlyMember
+        ? parseTeamMention(extractMessageText(lastAnswer), members)
+        : null;
     // The panel's play button names the only speaker of this round.
-    const forcedFirst = onlyMember || mentioned?.slug || null;
+    const forcedFirst =
+      onlyMember || mentioned?.slug || assistantMention?.slug || null;
+    const forcedReason = onlyMember
+      ? i18n.t("team.reason_direct")
+      : mentioned
+        ? i18n.t("team.reason_mentioned")
+        : assistantMention
+          ? i18n.t("team.reason_assistant")
+          : null;
 
     runningRef.current = true;
     cancelledRef.current = false;
@@ -264,6 +272,20 @@ export function useTeamRound({
 
     const open = new Map<string, Awaited<ReturnType<typeof openTeamWorkspace>>>();
     const indexes = new Map<string, string[]>();
+    const toolsets = new Map<string, TeamToolset>();
+    const vision =
+      Array.isArray(snapshot.settings?.model?.input) &&
+      snapshot.settings.model.input.includes("image");
+    // Load the chat tool builder (and pi's tool modules) only when a round
+    // actually needs it, not in the application's initial bundle.
+    let createToolset:
+      | typeof import("../team/toolset").createTeamToolset
+      | null = null;
+    try {
+      ({ createTeamToolset: createToolset } = await import("../team/toolset"));
+    } catch {
+      // The team read helpers remain available without the chat toolset.
+    }
 
     try {
       for (const workspaceId of activeIds) {
@@ -274,13 +296,29 @@ export function useTeamRound({
             workspaceId,
             await listWorkspaceIndex(workspace.vfs).catch(() => []),
           );
+          if (createToolset) {
+            try {
+              toolsets.set(
+                workspaceId,
+                await createToolset({
+                  conversationId: conversation,
+                  workspaceId,
+                  vfs: workspace.vfs,
+                  settings: snapshot.settings || {},
+                  vision,
+                }),
+              );
+            } catch {
+              // The team read helpers remain available even if the chat tool list fails.
+            }
+          }
         } catch {
           // A workspace that cannot be opened still lets its members answer from
           // the transcript alone; no file access, no index.
         }
       }
 
-      const answered: string[] = [];
+      const answered: { name: string; excerpt: string }[] = [];
       const declined = new Set<string>();
       // The round keeps its own transcript: a committed answer reaches
       // `localStateRef` only on the next render, and a fast model would otherwise
@@ -288,6 +326,9 @@ export function useTeamRound({
       // produced. Passive updates are pushed here after every completed turn.
       const roundMessages = [...(snapshot.messages || [])];
       const roundId = `team-round-${Date.now()}`;
+      let suggestions: string[] = [];
+      let pendingMentionSlug: string | null = null;
+      let pendingMentionReason: string | null = null;
       for (let turn = 0; turn < maxTurns; turn += 1) {
         if (cancelledRef.current) break;
         const latest = localStateRef.current;
@@ -305,9 +346,12 @@ export function useTeamRound({
         let reason = null;
         if (turn === 0 && forcedFirst) {
           next = forcedFirst;
-          reason = onlyMember
-            ? i18n.t("team.reason_direct")
-            : i18n.t("team.reason_mentioned");
+          reason = forcedReason;
+        } else if (pendingMentionSlug) {
+          next = pendingMentionSlug;
+          reason = pendingMentionReason;
+          pendingMentionSlug = null;
+          pendingMentionReason = null;
         } else {
           const chairPayload = buildChairPayload({
             team: speaking,
@@ -328,7 +372,12 @@ export function useTeamRound({
             chairText,
             speaking.map((m) => m.slug),
           );
-          if (decision.next === "stop" || decision.next === "user") break;
+          if (decision.next === "stop" || decision.next === "user") {
+            if (Array.isArray(decision.suggestions)) {
+              suggestions = decision.suggestions;
+            }
+            break;
+          }
           next = decision.next;
           reason = decision.reason ?? null;
         }
@@ -359,6 +408,7 @@ export function useTeamRound({
           language: languages.get(member.workspaceId) ?? "en",
           stimulus,
           vfs: workspace?.vfs,
+          toolset: toolsets.get(member.workspaceId) ?? null,
           isCancelled: () => cancelledRef.current,
           onText: (text) => patchTurn(turnId, text),
         });
@@ -380,17 +430,99 @@ export function useTeamRound({
         }
         // A file path in the answer is a citation; keep it as written.
         patchTurn(turnId, result.text, true);
-        answered.push(member.name);
+        const excerpt = String(result.text ?? "")
+          .replace(/\s+/g, " ")
+          .trim();
+        answered.push({
+          name: member.name,
+          excerpt:
+            excerpt.length > 160 ? `${excerpt.slice(0, 157)}…` : excerpt,
+        });
         roundMessages.push({
           role: "assistant",
           content: [{ type: "text", text: result.text }],
           meta: {
             team: true,
-            teamParticipant: { name: member.name, slug: member.slug },
+            teamParticipant: {
+              name: member.name,
+              slug: member.slug,
+              workspaceId: member.workspaceId,
+            },
+            teamTurnId: turnId,
+            teamRoundId: roundId,
           },
         });
         // The play button asks that one character to answer; the round ends here.
         if (onlyMember) break;
+        const mentionedNext = parseTeamMention(
+          result.text,
+          members.filter(
+            (item) =>
+              item.slug !== member.slug &&
+              !declined.has(item.slug) &&
+              !answered.some((entry) => entry.name === item.name),
+          ),
+        );
+        if (mentionedNext) {
+          pendingMentionSlug = mentionedNext.slug;
+          pendingMentionReason = i18n.t("team.reason_teammate");
+        }
+      }
+
+      if (
+        !cancelledRef.current &&
+        !suggestions.length &&
+        answered.length > 0 &&
+        localStateRef.current?.id === conversation
+      ) {
+        const language = languages.get(activeIds[0]) ?? "en";
+        const followUpPayload = buildFollowUpPayload({
+          messages: roundMessages,
+          model,
+          language,
+          stimulus,
+        });
+        let followUpText = "";
+        try {
+          for await (const chunk of chatCompletions(
+            followUpPayload,
+            timeout,
+            true,
+          )) {
+            if (cancelledRef.current) break;
+            const delta = chunk?.choices?.[0]?.delta;
+            if (typeof delta?.content === "string") {
+              followUpText += delta.content;
+            }
+          }
+        } catch {
+          // A failed suggestion call must not discard the answers that were produced.
+        }
+        if (!cancelledRef.current) {
+          suggestions = parseFollowUpSuggestions(followUpText);
+        }
+      }
+
+      if (
+        suggestions.length &&
+        !cancelledRef.current &&
+        localStateRef.current?.id === conversation
+      ) {
+        setLocalState((prev: any) => {
+          const messages = [...(prev?.messages || [])];
+          for (let index = messages.length - 1; index >= 0; index -= 1) {
+            if (messages[index]?.meta?.teamRoundId !== roundId) continue;
+            messages[index] = {
+              ...messages[index],
+              meta: {
+                ...(messages[index].meta || {}),
+                teamSuggestions: suggestions,
+              },
+            };
+            break;
+          }
+          return { ...prev, messages, flush: true };
+        });
       }
     } catch (error) {
       console.error("Team round failed", error);
@@ -421,7 +553,6 @@ export function useTeamRound({
     if (!conversationId) return undefined;
     const onComplete = () => {
       if (runningRef.current) return;
-      if (!teamAutoEnabled(localStateRef.current?.settings)) return;
       // The answer is committed a moment after the event; wait for it instead of
       // rejecting the round because the last message still says `loading`.
       let tries = 0;
@@ -442,21 +573,6 @@ export function useTeamRound({
     window.addEventListener("chatai:message-complete", onComplete);
     return () => window.removeEventListener("chatai:message-complete", onComplete);
   }, [conversationId, startRound]);
-
-  // The panel's auto-answer switch writes the conversation setting, which the
-  // save path persists and the sync/export carry with the chat.
-  useEffect(() => {
-    const onAuto = (event: Event) => {
-      const enabled = (event as CustomEvent)?.detail?.enabled !== false;
-      setLocalState((prev: any) => ({
-        ...prev,
-        settings: { ...(prev?.settings || {}), team_auto: enabled },
-        flush: true,
-      }));
-    };
-    window.addEventListener(TEAM_AUTO_EVENT, onAuto);
-    return () => window.removeEventListener(TEAM_AUTO_EVENT, onAuto);
-  }, [setLocalState]);
 
   // Undo removes the trailing team round in one step. A user message after it
   // means the round is history, so the store stops offering it.
@@ -509,8 +625,8 @@ export function useTeamRound({
     return () => window.removeEventListener(TEAM_UNDO_EVENT, onUndo);
   }, [removeLastRound]);
 
-  // Publish the switch and whether the newest content is a team round, so the
-  // panel (which has no localState) can render both.
+  // Publish whether the newest content is a team round, so the panel (which has
+  // no localState) can offer Undo.
   useEffect(() => {
     const messages = localState?.messages || [];
     const emptyUser = (message: any) =>
@@ -520,7 +636,6 @@ export function useTeamRound({
     let end = messages.length - 1;
     if (emptyUser(messages[end])) end -= 1;
     updateTeamRound({
-      auto: teamAutoEnabled(localState?.settings),
       canUndoRound: Boolean(messages[end]?.meta?.teamRoundId),
     });
   }, [localState]);

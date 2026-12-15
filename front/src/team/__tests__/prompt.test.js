@@ -2,13 +2,16 @@ import { describe, expect, it } from "vitest";
 
 import {
   buildChairPayload,
+  buildFollowUpPayload,
   buildParticipantPayload,
   buildRoomRules,
   clampTeamMaxTurns,
   isPassAnswer,
   parseChairDecision,
+  parseFollowUpSuggestions,
   parseTeamMention,
   parseTeamSuggestions,
+  teamMessageForModel,
   participantSummary,
   stripSpeakerPrefix,
   teamRosterLine,
@@ -86,7 +89,11 @@ describe("team prompts", () => {
     expect(payload.settings.function_tools.map((tool) => tool.function.name)).toEqual([
       "list_files",
       "read_file",
+      "search_files",
     ]);
+    expect(system.content).toContain("The transcript labels speakers as [Name]");
+    expect(system.content).toContain("your own earlier answers appear as [Note-taker]");
+    expect(system.content).toContain("search_files");
   });
 
   it("tells the member which language to answer in", () => {
@@ -153,6 +160,19 @@ describe("team prompts", () => {
     expect(rules).not.toContain(`- ${team[0].name} —`);
   });
 
+  it("formats a team answer as labeled context for the chat model", () => {
+    expect(
+      teamMessageForModel({
+        role: "assistant",
+        content: [{ type: "text", text: "[Analyst] The effect is medium." }],
+        meta: { teamParticipant: { name: "Analyst" } },
+      }),
+    ).toBe("[Team member: Analyst]\nThe effect is medium.");
+    expect(
+      teamMessageForModel({ content: [{ type: "text", text: "" }] }),
+    ).toBe("");
+  });
+
   it("strips a speaker label the model mirrored from the history", () => {
     expect(stripSpeakerPrefix("[Ada Lovelace] Guten Tag.", "Ada Lovelace")).toBe(
       "Guten Tag.",
@@ -216,18 +236,31 @@ describe("team prompts", () => {
     const payload = buildChairPayload({
       team,
       messages,
-      answered: ["Note-taker"],
+      answered: [{ name: "Note-taker", excerpt: "Protocol recorded." }],
       model: "m1",
     });
     const text = payload.messages.map((message) => message.content).join("\n");
     expect(text).toContain("note-taker, analyst");
+    expect(text).toContain("- note-taker: Note-taker (Does Note-taker things.)");
     expect(text).toContain("Already answered in this round: Note-taker");
+    expect(text).toContain("Round notes:");
+    expect(text).toContain("Note-taker: Protocol recorded.");
     expect(text).toContain('"next":"<slug>"');
+    expect(text).toContain('"suggestions"');
   });
 
   it("reads the chair's decision from plain, fenced or noisy JSON", () => {
     expect(parseChairDecision('{"next":"analyst"}', ["note-taker", "analyst"]))
       .toEqual({ next: "analyst", reason: undefined });
+    expect(
+      parseChairDecision(
+        '{"next":"stop","suggestions":["Check run 4","Plot the residuals"]}',
+        ["analyst"],
+      ),
+    ).toEqual({
+      next: "stop",
+      suggestions: ["Check run 4", "Plot the residuals"],
+    });
     expect(
       parseChairDecision(
         'Sure.\n```json\n{"next":"note-taker","reason":"records"}\n```',
@@ -243,6 +276,29 @@ describe("team prompts", () => {
     expect(parseChairDecision('{"next":"ghost"}', ["analyst"])).toEqual({
       next: "stop",
     });
+  });
+
+  it("builds and parses follow-up prompts the user can click", () => {
+    const payload = buildFollowUpPayload({
+      messages,
+      model: "m1",
+      language: "de",
+    });
+    expect(payload.messages[0].content).toContain('"suggestions"');
+    expect(payload.messages[0].content).toContain("Antworte auf Deutsch");
+    expect(payload.messages[1].content).toContain("What does run 3 show?");
+
+    expect(
+      parseFollowUpSuggestions(
+        '```json\n{"suggestions":["Check run 4","Check run 4"," Plot the residuals "]}\n```',
+      ),
+    ).toEqual(["Check run 4", "Plot the residuals"]);
+    expect(parseFollowUpSuggestions('["One", "Two", "Three", "Four"]')).toEqual([
+      "One",
+      "Two",
+      "Three",
+    ]);
+    expect(parseFollowUpSuggestions("not json")).toEqual([]);
   });
 
   it("reads suggestions from an object, an array or a fence", () => {

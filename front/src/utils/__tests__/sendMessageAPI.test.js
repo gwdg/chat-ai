@@ -205,15 +205,19 @@ describe("buildConversationForAPI", () => {
     expect(result.messages[0].content).toBe("spoken words");
   });
 
-  it("leaves a team member's answer out of the chat model's history", async () => {
+  it("includes a team member's answer as labeled context for the chat model by default", async () => {
     const localState = {
+      id: "chat-team-on",
       settings: { model: { id: "m" }, enable_tools: false },
       messages: [
         { role: "user", content: [{ type: "text", text: "hi" }] },
         {
           role: "assistant",
-          content: [{ type: "text", text: "The answer." }],
-          meta: { team: true, teamParticipant: { name: "Master Yoda" } },
+          content: [{ type: "text", text: "[Master Yoda] The answer." }],
+          meta: {
+            team: true,
+            teamParticipant: { name: "Master Yoda", workspaceId: "w-team-on" },
+          },
         },
         { role: "user", content: [{ type: "text", text: "again" }] },
       ],
@@ -221,12 +225,53 @@ describe("buildConversationForAPI", () => {
     const result = await buildConversationForAPI(localState);
     expect(result.messages.map((message) => message.role)).toEqual([
       "user",
+      "assistant",
       "user",
     ]);
     expect(result.messages.map((message) => message.content)).toEqual([
       "hi",
+      "[Team member: Master Yoda]\nThe answer.",
       "again",
     ]);
+  });
+
+  it("hides team output from the chat model when the workspace turns sharing off", async () => {
+    await db.workspaces.put({
+      id: "w-team-off",
+      name: "No sharing",
+      teamShareOutput: false,
+      createdAt: 1,
+      lastModified: 1,
+    });
+    try {
+      const localState = {
+        id: "chat-team-off",
+        settings: { model: { id: "m" }, enable_tools: false },
+        messages: [
+          { role: "user", content: [{ type: "text", text: "hi" }] },
+          {
+            role: "assistant",
+            content: [{ type: "text", text: "The answer." }],
+            meta: {
+              team: true,
+              teamParticipant: { name: "Master Yoda", workspaceId: "w-team-off" },
+            },
+          },
+          { role: "user", content: [{ type: "text", text: "again" }] },
+        ],
+      };
+      const result = await buildConversationForAPI(localState);
+      expect(result.messages.map((message) => message.role)).toEqual([
+        "user",
+        "user",
+      ]);
+      expect(result.messages.map((message) => message.content)).toEqual([
+        "hi",
+        "again",
+      ]);
+    } finally {
+      await db.workspaces.delete("w-team-off");
+    }
   });
 
   it("marks earlier empty voice messages when forcing audio input", async () => {

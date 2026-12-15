@@ -1,6 +1,9 @@
 // The agent's tools. pi's own file tools are pointed at the conversation's virtual filesystem
 // through their `operations` hooks; the media tools call the chat-ai endpoints from the browser
 // and keep every input and output as a file, so the model refers to media by path.
+//
+// pi's tool modules evaluate `process` / `Buffer` at module load; keep the shim first.
+import "./shims/globals";
 import type { AgentTool, AgentToolResult } from "@earendil-works/pi-agent-core";
 import { minimatch } from "minimatch";
 import { createEditTool } from "pi-coding-agent/core/tools/edit.js";
