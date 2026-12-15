@@ -6,6 +6,7 @@ import {
 } from "../db/workspaceDb";
 import type { TeamParticipantRow } from "../db/dbTypes";
 import type { TeamCatalogEntry } from "./catalogue";
+import { profileSayingFor } from "./sayings";
 import { createWorkspaceRootProvider } from "../workspace/workspaceRoot";
 import { streamOf } from "../workspace/bytes";
 
@@ -65,6 +66,7 @@ export async function addSuggestedTeam(
         workspaceId,
         name: candidate.name,
         prompt: candidate.prompt,
+        saying: profileSayingFor("", candidate.name),
         enabled: true,
       });
       added += 1;
@@ -106,6 +108,7 @@ export async function addCatalogueEntries(
         workspaceId,
         name: entry.name,
         prompt: entry.prompt,
+        saying: entry.saying,
         enabled: true,
       });
       added += 1;

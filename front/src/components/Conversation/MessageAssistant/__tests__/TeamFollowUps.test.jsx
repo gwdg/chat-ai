@@ -23,6 +23,17 @@ describe("TeamFollowUps", () => {
     }
   });
 
+  it("uses a supplied character saying as the title", () => {
+    render(
+      <TeamFollowUps
+        suggestions={["Check run 4"]}
+        title="Mein Vorschlag"
+      />,
+    );
+    expect(screen.getByText("Mein Vorschlag")).toBeInTheDocument();
+    expect(screen.queryByText("Suggested follow-ups")).not.toBeInTheDocument();
+  });
+
   it("renders nothing without suggestions", () => {
     const { container } = render(<TeamFollowUps suggestions={[]} />);
     expect(container).toBeEmptyDOMElement();

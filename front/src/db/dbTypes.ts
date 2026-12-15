@@ -463,6 +463,8 @@ export type TeamParticipantRow = {
   sourcePath?: string | null
   /** A model id; unset means "the chat's model". */
   model?: string | null
+  /** Typical opening when proposing reply suggestions (English / German). */
+  saying?: { en: string; de: string } | null
   enabled: boolean
   createdAt: number
   lastModified: number

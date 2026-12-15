@@ -9,6 +9,7 @@ import {
   PERSONALITIES_EN,
   type TeamPersonality,
 } from "./personalities";
+import { profileSayingFor, DEFAULT_TEAM_SAYING, type TeamSaying } from "./sayings";
 
 /**
  * The teammate catalogue: one searchable list for everything the team tab can add.
@@ -50,6 +51,8 @@ export type TeamCatalogEntry = {
   role: string;
   tags: string[];
   prompt: string;
+  /** Typical opening when this character proposes a reply (English / German). */
+  saying: TeamSaying;
 };
 
 const STARTER_TYPES: Record<string, CatalogType[]> = {
@@ -307,6 +310,7 @@ const starters = (
     role: participantRole(seed.prompt),
     tags: STARTER_TAGS[seed.slug] ?? [],
     prompt: seed.prompt,
+    saying: profileSayingFor(seed.slug, seed.name) ?? DEFAULT_TEAM_SAYING,
   }));
 
 const named = (persons: TeamPersonality[]): TeamCatalogEntry[] =>
@@ -318,9 +322,10 @@ const named = (persons: TeamPersonality[]): TeamCatalogEntry[] =>
     role: person.role,
     tags: PERSONALITY_TAGS[person.slug] ?? [],
     prompt: person.prompt,
+    saying: profileSayingFor(person.slug, person.name) ?? DEFAULT_TEAM_SAYING,
   }));
 
-const CHARACTERS_EN: TeamCatalogEntry[] = [
+const CHARACTERS_EN_BASE: Omit<TeamCatalogEntry, "saying">[] = [
   {
     id: "yoda",
     name: "Master Yoda",
@@ -377,7 +382,7 @@ const CHARACTERS_EN: TeamCatalogEntry[] = [
   },
 ];
 
-const CHARACTERS_DE: TeamCatalogEntry[] = [
+const CHARACTERS_DE_BASE: Omit<TeamCatalogEntry, "saying">[] = [
   {
     id: "yoda",
     name: "Meister Yoda",
@@ -432,6 +437,16 @@ const CHARACTERS_DE: TeamCatalogEntry[] = [
     prompt: sunTzuDe,
   },
 ];
+
+const CHARACTERS_EN: TeamCatalogEntry[] = CHARACTERS_EN_BASE.map((entry) => ({
+  ...entry,
+  saying: profileSayingFor(entry.id, entry.name) ?? DEFAULT_TEAM_SAYING,
+}));
+
+const CHARACTERS_DE: TeamCatalogEntry[] = CHARACTERS_DE_BASE.map((entry) => ({
+  ...entry,
+  saying: profileSayingFor(entry.id, entry.name) ?? DEFAULT_TEAM_SAYING,
+}));
 
 export const CATALOG_EN: TeamCatalogEntry[] = [
   ...starters(STARTER_TEAM),

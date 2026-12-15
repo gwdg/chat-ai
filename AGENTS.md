@@ -1813,7 +1813,10 @@ before a chair stop (single-member play-button click, cap of one, forced mention
 `meta.teamSuggestions` on the last team message of the round. `MessageAssistant/TeamFollowUps.jsx`
 renders them as clickable buttons that dispatch `chatai:insert-prompt`; `Prompt` listens and fills the
 trailing draft through `utils/promptSend.js#buildPromptDraft` without sending, so the user can edit it
-first. The lightbulb button in a member row (`chatai:team-member-suggest`) asks that character for
+first. A team member's suggestion heading is its profile saying (`team/sayings.ts`, English/German,
+carried on catalogue entries and saved on the participant row when added; fallback "My suggestion" /
+"Mein Vorschlag") rather than the generic follow-up label. The lightbulb button in a member row
+(`chatai:team-member-suggest`) asks that character for
 up to three replies the user could send next (`buildReplySuggestionPayload`) and inserts a separate
 assistant message carrying that character's `meta.teamParticipant` (so the colored speaker label and
 rule render), `meta.teamSuggestion` and `meta.teamSuggestions`. The normal team undo removes that
