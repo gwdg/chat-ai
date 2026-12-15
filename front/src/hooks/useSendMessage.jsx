@@ -26,6 +26,11 @@ import {
 } from "../db/workspaceDb";
 import { extractMessageText } from "../utils/conversationSummary";
 import { parseTeamMention } from "../team/prompt";
+import {
+  getPromptTrace,
+  subscribePromptTrace,
+  withPromptTrace,
+} from "../utils/promptTrace";
 import { TEAM_DIRECT_EVENT } from "./useTeamRound";
 
 /**
@@ -107,6 +112,29 @@ export function useSendMessage() {
       (memory) => (memory.groupId ?? "default") === effectiveMemoryGroup,
     );
 
+    const traceBefore = getPromptTrace()?.at ?? 0;
+    // Attach the trace as soon as the send path records it (before the request
+    // streams), so the user's message shows its document button immediately.
+    let attachedTrace = null;
+    const attachTrace = (candidate) => {
+      if (
+        !candidate ||
+        candidate === attachedTrace ||
+        candidate.conversationId !== localState?.id ||
+        candidate.at <= traceBefore
+      ) {
+        return;
+      }
+      attachedTrace = candidate;
+      setLocalState((prev) => ({
+        ...prev,
+        messages: withPromptTrace(prev?.messages, candidate),
+        flush: true,
+      }));
+    };
+    const unsubscribeTrace = subscribePromptTrace(() =>
+      attachTrace(getPromptTrace()),
+    );
     try {
       const directMember = await mentionedTeamMember(localState);
       if (directMember) {
@@ -161,6 +189,10 @@ export function useSendMessage() {
         experienceLevel: experience.level,
       });
     } finally {
+      unsubscribeTrace();
+      // Catch a trace recorded before the subscription was active, without
+      // re-attaching one that the listener already wrote.
+      attachTrace(getPromptTrace());
       window.dispatchEvent(new Event("chatai:message-complete"));
     }
   };

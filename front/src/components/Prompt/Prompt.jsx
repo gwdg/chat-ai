@@ -9,7 +9,6 @@ import SettingsButton from "../Header/SettingsButton";
 import WarningExternalModel from "../Header/WarningExternalModel";
 import ModelButton from "./ModelButton";
 import ToolsButton from "./ToolsButton";
-import PromptTraceButton from "./PromptTraceButton";
 import AttachButton from "./AttachButton";
 import WorkspaceAttachButton from "./WorkspaceAttachButton";
 import { isFeatureEnabled } from "../../config/deployment";
@@ -272,9 +271,6 @@ export default function Prompt({
                     localState={localState}
                     setLocalState={setLocalState}
                   />
-                )}
-                {experience.level !== "beginner" && (
-                  <PromptTraceButton conversationId={localState?.id} />
                 )}
               </>
             )}

@@ -12,15 +12,21 @@ import {
  * its last request. The labels come from the same i18n keys the send paths use, so
  * the dialog names the feature, not a generic section.
  */
-export default function PromptTraceModal({ isOpen, onClose, conversationId }) {
+export default function PromptTraceModal({
+  isOpen,
+  onClose,
+  conversationId,
+  trace: given = null,
+}) {
   const { t } = useTranslation();
   const trace = useSyncExternalStore(
     subscribePromptTrace,
     getPromptTrace,
     getPromptTrace,
   );
-  const mine =
-    trace && (!conversationId || trace.conversationId === conversationId)
+  const mine = given
+    ? given
+    : trace && (!conversationId || trace.conversationId === conversationId)
       ? trace
       : null;
 

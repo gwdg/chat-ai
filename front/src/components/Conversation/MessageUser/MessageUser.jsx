@@ -1,5 +1,7 @@
 import React from "react";
 import { useState, useRef, useEffect } from "react";
+import { useTranslation } from "react-i18next";
+import { Document } from "@carbon/icons-react";
 import RetryButton from "./RetryButton";
 import ForkButton from "./ForkButton";
 import EditButton from "./EditButton";
@@ -8,6 +10,7 @@ import MessageTextContainer from "./MessageTextContainer";
 import Attachment from "../../Prompt/Attachment"
 import CopyButton from "../MessageAssistant/CopyButton";
 import MessageTimestamp from "../MessageTimestamp";
+import { useModal } from "../../../modals/ModalContext";
 
 export default React.memo(({
     localState,
@@ -18,7 +21,10 @@ export default React.memo(({
     //Refs
     const userMessage = useRef(null);
     const [editMode, setEditMode] = useState(false);
+    const { t } = useTranslation();
+    const { openModal } = useModal();
     const message = localState.messages[message_index];
+    const promptTrace = message?.meta?.promptTrace;
 
     // Detect outside clicks
     useEffect(() => {
@@ -92,6 +98,21 @@ export default React.memo(({
                     <EditButton
                         setEditMode={setEditMode}
                     />
+                    {Array.isArray(promptTrace?.blocks) &&
+                        promptTrace.blocks.length > 0 && (
+                          <button
+                            type="button"
+                            data-guide="prompt-trace-message"
+                            aria-label={t("prompt_trace.button")}
+                            title={t("prompt_trace.button")}
+                            onClick={() =>
+                              openModal("promptTrace", { trace: promptTrace })
+                            }
+                            className="flex items-center text-base-content/70 transition hover:text-accent"
+                          >
+                            <Document size={18} />
+                          </button>
+                        )}
                     <CopyButton
                         message={message}
                     />
