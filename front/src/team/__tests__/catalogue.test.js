@@ -41,6 +41,15 @@ describe("teammate catalogue", () => {
     }
   });
 
+  it("keeps the catalogue row descriptions short and about the character", () => {
+    for (const catalog of [CATALOG_EN, CATALOG_DE]) {
+      for (const entry of catalog) {
+        expect(entry.role.length).toBeLessThanOrEqual(90);
+        expect(entry.role.split(/[.!?]/).filter((part) => part.trim())).toHaveLength(1);
+      }
+    }
+  });
+
   it("gives every profile a distinct speciality and suggestion lens", () => {
     for (const catalog of [CATALOG_EN, CATALOG_DE]) {
       const prompts = catalog.map((entry) => entry.prompt);

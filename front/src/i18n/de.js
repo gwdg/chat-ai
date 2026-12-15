@@ -3856,7 +3856,7 @@ export default {
     edit_title: "Mitglied bearbeiten",
     name_label: "Name",
     name_placeholder: "z. B. Datenprüfung",
-    prompt_label: "AGENTS.md",
+    prompt_label: "System-Prompt",
     prompt_placeholder:
       "# Name\n\nWas dieses Mitglied liefert …\n\n## Regeln\n- …",
     prompt_hint: "Wird beim Team dieses Arbeitsbereichs gespeichert, nicht als Datei im Arbeitsbereich.",
@@ -3864,11 +3864,11 @@ export default {
     save: "Speichern",
     suggest_title: "Vorgeschlagenes Team",
     suggest_intro:
-      "Liest diesen Chat und den Dateibaum des Arbeitsbereichs und schlägt Mitglieder mit einer vollständigen AGENTS.md vor.",
+      "Liest diesen Chat und den Dateibaum des Arbeitsbereichs und schlägt Mitglieder mit einem vollständigen System-Prompt vor.",
     suggest_loading: "Chat und Arbeitsbereich werden gelesen …",
     suggest_empty: "Noch kein passender Vorschlag für diesen Chat.",
     suggest_failed: "Der Vorschlag konnte nicht erzeugt werden.",
-    suggest_preview: "AGENTS.md anzeigen",
+    suggest_preview: "System-Prompt anzeigen",
     suggest_accept: "Auswahl hinzufügen ({{count}})",
     suggest_added: "{{count}} Mitglieder hinzugefügt.",
     follow_up_title: "Vorgeschlagene Anschlussfragen",

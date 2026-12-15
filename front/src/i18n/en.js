@@ -3825,7 +3825,7 @@ export default {
     edit_title: "Edit team member",
     name_label: "Name",
     name_placeholder: "e.g. Data reviewer",
-    prompt_label: "AGENTS.md",
+    prompt_label: "System prompt",
     prompt_placeholder:
       "# Name\n\nWhat this member produces ...\n\n## Rules\n- ...",
     prompt_hint: "Saved with this workspace's team, not as a file in the workspace.",
@@ -3833,11 +3833,11 @@ export default {
     save: "Save",
     suggest_title: "Suggested team",
     suggest_intro:
-      "Reads this chat and the workspace's file tree, then proposes members with a complete AGENTS.md.",
+      "Reads this chat and the workspace's file tree, then proposes members with a complete system prompt.",
     suggest_loading: "Reading the chat and the workspace…",
     suggest_empty: "No suggestion fits this chat yet.",
     suggest_failed: "The suggestion could not be generated.",
-    suggest_preview: "Show AGENTS.md",
+    suggest_preview: "Show system prompt",
     suggest_accept: "Add selected ({{count}})",
     suggest_added: "{{count}} team members added.",
     follow_up_title: "Suggested follow-ups",
