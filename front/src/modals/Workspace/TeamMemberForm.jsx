@@ -1,7 +1,12 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { saveTeamParticipant } from "../../db/workspaceDb";
+import ModelButton from "../../components/Prompt/ModelButton";
+import WarningExternalModel from "../../components/Header/WarningExternalModel";
+import { useBrand } from "../../config/BrandProvider";
+import { isDataClassificationConfidential } from "../../config/dataClassification";
+import { isExternalModel } from "../../utils/modelExternality";
 
 /**
  * The free-text member form: name, optional model and the role prompt. Used by the
@@ -12,10 +17,13 @@ export default function TeamMemberForm({
   workspaceId,
   participant = null,
   modelsData = [],
+  localState = null,
+  userData = null,
   onSaved,
   onCancel,
 }) {
   const { t } = useTranslation();
+  const { brand } = useBrand();
   const [name, setName] = useState("");
   const [prompt, setPrompt] = useState("");
   const [model, setModel] = useState("");
@@ -29,6 +37,44 @@ export default function TeamMemberForm({
     setError("");
   }, [workspaceId, participant]);
 
+  // Only the classification (never a chat model) is passed to the shared
+  // selector: the member keeps its own model, and the picker only needs to know
+  // whether external models may be offered here.
+  const classificationState = useMemo(
+    () => ({
+      id: localState?.id,
+      isMetaChat: localState?.isMetaChat,
+      settings: {
+        data_classification: localState?.settings?.data_classification,
+      },
+    }),
+    [
+      localState?.id,
+      localState?.isMetaChat,
+      localState?.settings?.data_classification,
+    ],
+  );
+  const confidential = isDataClassificationConfidential(
+    classificationState,
+    brand,
+  );
+  const availableModels = useMemo(() => {
+    const list = Array.isArray(modelsData) ? modelsData : [];
+    return confidential
+      ? list.filter((entry) => !isExternalModel(entry))
+      : list;
+  }, [modelsData, confidential]);
+  const selectedModel = useMemo(() => {
+    const id = model.trim();
+    if (!id) return null;
+    const found = availableModels.find((entry) => entry.id === id);
+    if (found) return found;
+    // Keep showing a stored id the deployment no longer lists, except in a
+    // confidential context where an unknown model cannot be assumed internal.
+    if (confidential) return null;
+    return { id, name: id, input: [], output: [] };
+  }, [model, availableModels, confidential]);
+
   const save = async () => {
     if (!name.trim() || !prompt.trim()) return;
     setBusy(true);
@@ -40,7 +86,7 @@ export default function TeamMemberForm({
         name: name.trim(),
         prompt,
         sourcePath: null,
-        model: model.trim() || null,
+        model: selectedModel?.id || null,
       });
       onSaved?.();
     } catch (reason) {
@@ -69,27 +115,36 @@ export default function TeamMemberForm({
         />
       </label>
 
-      <label className="flex flex-col gap-1">
+      <div className="flex flex-col gap-1">
         <span className="text-xs font-medium text-base-content">
           {t("team.model_label")}
         </span>
-        <select
-          className="select select-sm w-full"
-          value={model}
-          onChange={(event) => setModel(event.target.value)}
-          data-guide="team-member-model"
-        >
-          <option value="">{t("team.model_same_as_chat")}</option>
-          {modelsData.map((entry) => (
-            <option key={entry.id} value={entry.id}>
-              {entry.name || entry.id}
-            </option>
-          ))}
-        </select>
+        <div className="flex min-w-0 items-center gap-2">
+          <div className="min-w-0 flex-1">
+            <ModelButton
+              localState={classificationState}
+              modelsData={modelsData}
+              selectedModel={selectedModel}
+              onChange={(entry) => setModel(entry?.id || "")}
+              allowClear
+              clearLabel={t("team.model_same_as_chat")}
+              onClear={() => setModel("")}
+              dataGuide="team-member-model"
+            />
+          </div>
+          {selectedModel && isExternalModel(selectedModel) && (
+            <WarningExternalModel
+              localState={{ settings: { model: selectedModel } }}
+              userData={userData}
+              compact
+              portalPanel
+            />
+          )}
+        </div>
         <span className="text-[10px] text-base-content/50">
           {t("team.model_hint")}
         </span>
-      </label>
+      </div>
 
       <label className="flex flex-col gap-1">
         <span className="text-xs font-medium text-base-content">

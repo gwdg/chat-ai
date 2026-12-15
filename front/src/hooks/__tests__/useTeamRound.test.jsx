@@ -88,6 +88,7 @@ const makeSetter = (initial) => {
 
 let testMaxTurns = 6;
 let testWorkspaceEnabled = true;
+let testWorkspaceSuggestReplies = true;
 
 const scriptChat = ({
   chair = [],
@@ -127,7 +128,7 @@ const scriptChat = ({
         };
       })();
     }
-    if (system.includes("You just answered a question")) {
+    if (system.includes("You just answered")) {
       return (async function* () {
         yield {
           choices: [
@@ -159,6 +160,7 @@ const setup = (members, state = makeState()) => {
   mocks.getWorkspace.mockImplementation(async (id) => ({
     id,
     teamEnabled: testWorkspaceEnabled,
+    teamSuggestReplies: testWorkspaceSuggestReplies,
     teamLanguage: "en",
     teamMaxTurns: testMaxTurns,
   }));
@@ -193,6 +195,7 @@ describe("useTeamRound dynamics in virtual groups", () => {
     vi.clearAllMocks();
     testMaxTurns = 6;
     testWorkspaceEnabled = true;
+    testWorkspaceSuggestReplies = true;
     mocks.chatLinks.length = 0;
   });
 
@@ -574,5 +577,33 @@ describe("useTeamRound dynamics in virtual groups", () => {
       "function_tools",
     );
     expect(suggestionCall.settings.function_tools).toBeUndefined();
+  });
+
+  it("still lets the manual lightbulb suggest a reply when automatic suggestions are off", async () => {
+    testWorkspaceSuggestReplies = false;
+    try {
+      const members = [member("analyst", "Analyst"), member("writer", "Writer")];
+      scriptChat({ replySuggestions: ["Tighten the abstract"], answers: {} });
+      const { getState } = setup(members, makeState());
+
+      await act(async () => {
+        window.dispatchEvent(
+          new CustomEvent(TEAM_MEMBER_SUGGEST_EVENT, {
+            detail: { slug: "writer" },
+          }),
+        );
+        await new Promise((resolve) => setTimeout(resolve, 20));
+      });
+      await waitFor(() => {
+        const suggestion = getState().messages.find(
+          (message) => message?.meta?.teamSuggestion,
+        );
+        expect(suggestion?.meta?.teamSuggestions).toEqual([
+          "Tighten the abstract",
+        ]);
+      });
+    } finally {
+      testWorkspaceSuggestReplies = true;
+    }
   });
 });

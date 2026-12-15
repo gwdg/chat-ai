@@ -337,6 +337,7 @@ export function useTeamRound({
       const roundMessages = [...(snapshot.messages || [])];
       const roundId = `team-round-${Date.now()}`;
       let suggestions: string[] = [];
+      let lastSpeaker: (typeof members)[number] | null = null;
       let pendingMentionSlug: string | null = null;
       let pendingMentionReason: string | null = null;
       for (let turn = 0; turn < maxTurns; turn += 1) {
@@ -448,6 +449,7 @@ export function useTeamRound({
           excerpt:
             excerpt.length > 160 ? `${excerpt.slice(0, 157)}…` : excerpt,
         });
+        lastSpeaker = member;
         roundMessages.push({
           role: "assistant",
           content: [{ type: "text", text: result.text }],
@@ -493,6 +495,8 @@ export function useTeamRound({
           model,
           language,
           stimulus,
+          participant: lastSpeaker,
+          team: members,
         });
         let followUpText = "";
         try {
@@ -574,7 +578,6 @@ export function useTeamRound({
         if (!ids.length) return;
 
         const languages = new Map<string, "en" | "de">();
-        const suggestAllowed = new Map<string, boolean>();
         const activeIds: string[] = [];
         for (const workspaceId of ids) {
           const row = await getWorkspace(workspaceId).catch(() => undefined);
@@ -582,16 +585,14 @@ export function useTeamRound({
             workspaceId,
             resolveTeamLanguage(row?.teamLanguage, i18n.language),
           );
-          suggestAllowed.set(
-            workspaceId,
-            row?.teamSuggestReplies !== false,
-          );
           if (row?.teamEnabled !== false) activeIds.push(workspaceId);
         }
         if (!activeIds.length) return;
         const members = await listEnabledTeamParticipants(activeIds);
+        // The lightbulb is an explicit manual action: it still asks one
+        // character even while automatic reply suggestions are switched off.
         const member = members.find((item) => item.slug === slug);
-        if (!member || suggestAllowed.get(member.workspaceId) === false) return;
+        if (!member) return;
 
         runningRef.current = true;
         cancelledRef.current = false;

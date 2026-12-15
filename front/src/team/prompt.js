@@ -133,6 +133,48 @@ function teamLine(team) {
 }
 
 /**
+ * The one-line specialty a member's profile gives it. Used to steer reply
+ * suggestions so two characters do not return the same generic prompts.
+ */
+export function participantSpecialty(participant) {
+  const prompt = String(participant?.prompt || "");
+  const role = participantRole(prompt);
+  const section = prompt.match(
+    /^##\s+(?:Speciality|Specialty|Spezialität)[^\n]*\n+([^\n]+)/im,
+  );
+  const detail = section?.[1]?.replace(/^[-*]\s*/, "").trim() || "";
+  if (role && detail && detail.toLowerCase() !== role.toLowerCase()) {
+    return `${role} ${detail}`;
+  }
+  return role || detail;
+}
+
+function suggestionLens(participant, team = []) {
+  const name = participant?.name || "this character";
+  const specialty = participantSpecialty(participant);
+  const peers = (team || [])
+    .filter((member) => member?.slug !== participant?.slug && member?.name)
+    .map((member) => {
+      const role = participantRole(member.prompt);
+      return `- ${member.name}${role ? `: ${role}` : ""}`;
+    })
+    .join("\n");
+  return [
+    specialty
+      ? `Your profile's specialty: ${specialty}`
+      : `Your profile defines who ${name} is and how ${name} thinks.`,
+    `Speak from ${name}'s own profile, speciality and voice — not as a generic assistant.`,
+    `Every suggestion must grow out of the concerns, method and standards described in your profile above. Do not offer generic follow-ups that any assistant could make (for example "tell me more" or "what should I do next"); make each one a question or request that clearly belongs to ${name}'s specialty.`,
+    "Vary the angles inside your specialty: for example, probe the assumption your profile would challenge, ask for the evidence, artifact or check your profile would demand, or ask for the next decision your profile would own.",
+    peers
+      ? `Other teammates have different specialities:\n${peers}\nDo not repeat their angle or write a suggestion one of them would make; yours must sound like ${name}.`
+      : "",
+  ]
+    .filter(Boolean)
+    .join("\n");
+}
+
+/**
  * The history labels teammates' answers with `[Name]`, and a model sometimes
  * mirrors that label at the start of its own answer. The interface already prints
  * the speaker, so the label is stripped before the text is shown or stored.
@@ -368,7 +410,7 @@ How to choose:
 - Choose "user" when a decision, missing input or clarification is needed before more team answers would help.
 - Choose "stop" when the answer is complete, all useful angles are covered, members agree on the same point, or the team is repeating itself.
 - A member may answer PASS; a PASS is not an answer and must not be counted as progress.
-- When "next" is "stop" or "user", also include "suggestions": up to three short follow-up prompts the USER could send next, in the user's voice, concrete and ready to send, at most 120 characters each. When "next" is a member slug, omit suggestions. Write suggestions in the answer language.
+- When "next" is "stop" or "user", also include "suggestions": up to three short follow-up prompts the USER could send next, in the user's voice, concrete, ready to send and at most 120 characters each. Base them on the last substantive answer and the specialty of the member who gave it, so they follow that profile's distinctive concerns rather than generic "tell me more" prompts. When "next" is a member slug, omit suggestions. Write suggestions in the answer language.
 
 Members: ${slugs.join(", ")}.${
             roleLines ? `\nMember roles:\n${roleLines}` : ""
@@ -515,7 +557,10 @@ export function buildReplySuggestionPayload({
           "",
           "---",
           "",
-          `You are ${participant.name}, one member of an AI team in a shared chat. The user wants an option for what to send next. Do not write the next assistant answer. Suggest up to three short replies the USER could send next, in the user's voice, concrete and ready to type, at most 120 characters each, based only on the conversation and your role.`,
+          `You are ${participant.name}, one member of an AI team in a shared chat. The user wants an option for what to send next. Do not write the next assistant answer. Suggest up to three short replies the USER could send next, in the user's voice, concrete and ready to type, at most 120 characters each, based only on the conversation and your profile.`,
+          "",
+          suggestionLens(participant, team),
+          "",
           'Answer with a single JSON object and nothing else:',
           '{"suggestions":["...","..."]}',
           teamLanguageInstruction(language),
@@ -550,22 +595,42 @@ export function buildFollowUpPayload({
   model,
   language = "en",
   stimulus = false,
+  participant = null,
+  team = [],
 }) {
   const history = historyFor(messages, {
     maxMessages: 20,
     maxChars: 12_000,
   });
   if (stimulus) history.push({ role: "user", content: STIMULUS_MESSAGE });
+  const system = participant
+    ? [
+        (participant.prompt || "").trim(),
+        "",
+        "---",
+        "",
+        `You are ${participant.name}, one member of an AI team in a shared chat. You just answered.`,
+        "Suggest up to three short follow-up prompts the USER could send next. They must be concrete, ready to send, in the user's voice, based only on the conversation, and at most 120 characters each.",
+        "",
+        suggestionLens(participant, team),
+        "",
+        'Answer with a single JSON object and nothing else:',
+        '{"suggestions":["...","..."]}',
+        teamLanguageInstruction(language),
+      ]
+        .filter(Boolean)
+        .join("\n")
+    : `You just answered a question in a shared chat with a team of AI assistants.
+Suggest up to three short follow-up prompts the USER could send next. They must be concrete, ready to send, in the user's voice, based only on the conversation, and at most 120 characters each.
+Answer with a single JSON object and nothing else:
+{"suggestions":["...","..."]}
+${teamLanguageInstruction(language)}`;
   return {
     settings: { model, temperature: 0.3, top_p: 0.8 },
     messages: [
       {
         role: "system",
-        content: `You just answered a question in a shared chat with a team of AI assistants.
-Suggest up to three short follow-up prompts the USER could send next. They must be concrete, ready to send, in the user's voice, based only on the conversation, and at most 120 characters each.
-Answer with a single JSON object and nothing else:
-{"suggestions":["...","..."]}
-${teamLanguageInstruction(language)}`,
+        content: system,
       },
       {
         role: "user",

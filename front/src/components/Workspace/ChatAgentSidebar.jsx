@@ -15,7 +15,12 @@ import { selectUserSettings } from "../../Redux/reducers/userSettingsReducer";
 
 // The right-hand panel of an attached chat: a What's new report scoped to the chat's
 // workspaces. Connected agents are listed in the sidebar, so the panel does not repeat them.
-export default function ChatAgentSidebar({ conversationId, modelsData = [] }) {
+export default function ChatAgentSidebar({
+  conversationId,
+  modelsData = [],
+  localState = null,
+  userData = null,
+}) {
   const userSettings = useSelector(selectUserSettings);
   const agents = useAgents();
   const chatLinks = useChatWorkspaces(conversationId);
@@ -106,6 +111,8 @@ export default function ChatAgentSidebar({ conversationId, modelsData = [] }) {
         scope={whatsNewScope}
         scopeKey={`chat:${conversationId}`}
         modelsData={modelsData}
+        localState={localState}
+        userData={userData}
       />
     ) : null;
   }
@@ -118,6 +125,8 @@ export default function ChatAgentSidebar({ conversationId, modelsData = [] }) {
       scope={whatsNewScope}
       scopeKey={workspaceIds.join(",")}
       modelsData={modelsData}
+      localState={localState}
+      userData={userData}
     />
   );
 }

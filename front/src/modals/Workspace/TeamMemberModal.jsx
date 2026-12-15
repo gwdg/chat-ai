@@ -8,6 +8,8 @@ export default function TeamMemberModal({
   workspaceId,
   participant = null,
   modelsData = [],
+  localState = null,
+  userData = null,
 }) {
   return (
     <BaseModal
@@ -20,6 +22,8 @@ export default function TeamMemberModal({
         workspaceId={workspaceId}
         participant={participant}
         modelsData={modelsData}
+        localState={localState}
+        userData={userData}
         onSaved={onClose}
         onCancel={onClose}
       />

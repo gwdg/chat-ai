@@ -305,7 +305,24 @@ describe("team prompts", () => {
     expect(system).toContain('"suggestions"');
     expect(system).toContain("Antworte auf Deutsch");
     expect(system).toContain("/data/run3.csv");
+    expect(system).toContain("specialty");
+    expect(system).toContain("Your profile's specialty:");
+    expect(system).toContain("Do not offer generic follow-ups");
+    expect(system).toContain("Other teammates have different specialities:");
+    expect(system).toContain("- Note-taker: Does Note-taker things.");
     expect(payload.messages[1].content).toContain("What does run 3 show?");
+
+    const otherPayload = buildReplySuggestionPayload({
+      participant: team[0],
+      team,
+      messages,
+      model: "m1",
+      language: "de",
+    });
+    const otherSystem = otherPayload.messages[0].content;
+    expect(otherSystem).toContain("# Note-taker");
+    expect(otherSystem).toContain("Your profile's specialty: Does Note-taker things.");
+    expect(otherSystem).not.toEqual(system);
   });
 
   it("builds and parses follow-up prompts the user can click", () => {
@@ -317,6 +334,21 @@ describe("team prompts", () => {
     expect(payload.messages[0].content).toContain('"suggestions"');
     expect(payload.messages[0].content).toContain("Antworte auf Deutsch");
     expect(payload.messages[1].content).toContain("What does run 3 show?");
+
+    const characterPayload = buildFollowUpPayload({
+      messages,
+      model: "m1",
+      language: "de",
+      participant: team[1],
+      team,
+    });
+    expect(characterPayload.messages[0].content).toContain("# Analyst");
+    expect(characterPayload.messages[0].content).toContain(
+      "Your profile's specialty:",
+    );
+    expect(characterPayload.messages[0].content).toContain(
+      "Do not offer generic follow-ups",
+    );
 
     expect(
       parseFollowUpSuggestions(

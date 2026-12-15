@@ -5,6 +5,7 @@ import { Search } from "lucide-react";
 import BaseModal from "../BaseModal";
 import TeamMemberForm from "./TeamMemberForm";
 import TeamSuggestPanel from "./TeamSuggestPanel";
+import TeamCharacterPanel from "./TeamCharacterPanel";
 import { useToast } from "../../hooks/useToast";
 import { addCatalogueEntries } from "../../team/actions";
 import {
@@ -29,6 +30,8 @@ export default function TeamCatalogueModal({
   workspaceId,
   conversationId,
   modelsData = [],
+  localState = null,
+  userData = null,
   taken = [],
   initialTab = "catalogue",
 }) {
@@ -128,13 +131,15 @@ export default function TeamCatalogueModal({
           ? "team.add_title"
           : initialTab === "suggest"
             ? "team.suggest_title"
-            : "team.catalogue_title"
+            : initialTab === "character"
+              ? "team.famous_title"
+              : "team.catalogue_title"
       }
       maxWidth="max-w-2xl"
       fullScreenOnCompact
     >
       <div className="mb-3 flex flex-wrap gap-1 border-b border-base-300 pb-2">
-        {["catalogue", "free", "suggest"].map((value) => (
+        {["catalogue", "character", "free", "suggest"].map((value) => (
           <button
             key={value}
             type="button"
@@ -157,7 +162,18 @@ export default function TeamCatalogueModal({
         <TeamMemberForm
           workspaceId={workspaceId}
           modelsData={modelsData}
+          localState={localState}
+          userData={userData}
           onSaved={onClose}
+          onCancel={onClose}
+        />
+      )}
+      {tab === "character" && (
+        <TeamCharacterPanel
+          workspaceId={workspaceId}
+          conversationId={conversationId}
+          language={language}
+          onDone={onClose}
           onCancel={onClose}
         />
       )}

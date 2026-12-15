@@ -163,6 +163,8 @@ export default function WorkspaceRightPanel({
   scope,
   scopeKey,
   modelsData = [],
+  localState = null,
+  userData = null,
 }) {
   const { t } = useTranslation();
   const location = useLocation();
@@ -290,6 +292,8 @@ export default function WorkspaceRightPanel({
             names={names}
             conversationId={conversationId}
             modelsData={modelsData}
+            localState={localState}
+            userData={userData}
           />
         ),
         contentClassName: "flex flex-col",
@@ -320,6 +324,8 @@ export default function WorkspaceRightPanel({
     filePreview,
     backToOrigin,
     closePreview,
+    localState,
+    userData,
   ]);
 
   if (!ids.length && !conversationId) return null;

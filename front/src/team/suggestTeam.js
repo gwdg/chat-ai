@@ -38,9 +38,14 @@ Answer with a single JSON object and nothing else:
 {"candidates":[{"name":"...","why":"...","prompt":"..."}]}
 Rules:
 - At most 3 candidates. Quality over quantity; one good member beats three generic ones.
+- Give each candidate a genuinely different speciality, method and point of view. The candidates must
+  complement each other; never propose two variants of the same reviewer, analyst or writer.
 - Base each candidate on the transcript and the file tree you are given. Name the evidence in "why".
-- "prompt" is a complete AGENTS.md in Markdown: a "# Name" heading, what the member produces as a
-  concrete output shape, and 3-6 rules. Do not describe tool mechanics; the app provides the tools.
+- "prompt" is a complete, specific AGENTS.md in Markdown: a "# Name" heading, a role line, a
+  "## Speciality and instincts" section saying what this member notices and how they think, a
+  "## What you produce" section with a concrete output shape, a "## Rules" section (3-6 points), a
+  "## Voice" section and a "## Proposing replies from your seat" section. Do not describe tool
+  mechanics; the app provides the tools.
 - Do not repeat an existing member. Do not propose a member that only restates the user.
 - Write the file in English. The member answers in the user's language at runtime.`;
 

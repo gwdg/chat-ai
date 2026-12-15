@@ -42,7 +42,6 @@ function MemberRow({
   onRemove,
   onRun,
   onSuggest,
-  suggestReplies = true,
   modelsData = [],
 }) {
   const { t } = useTranslation();
@@ -69,18 +68,16 @@ function MemberRow({
       >
         <Play className="h-3.5 w-3.5 fill-current" aria-hidden="true" />
       </button>
-      {suggestReplies && (
-        <button
-          type="button"
-          onClick={() => onSuggest?.(member)}
-          aria-label={t("team.member_suggest", { name: member.name })}
-          title={t("team.member_suggest", { name: member.name })}
-          data-guide={`team-member-suggest-${member.slug}`}
-          className="mt-0.5 shrink-0 rounded p-0.5 text-base-content/55 transition hover:bg-info/10 hover:text-info"
-        >
-          <Lightbulb className="h-3.5 w-3.5" aria-hidden="true" />
-        </button>
-      )}
+      <button
+        type="button"
+        onClick={() => onSuggest?.(member)}
+        aria-label={t("team.member_suggest", { name: member.name })}
+        title={t("team.member_suggest", { name: member.name })}
+        data-guide={`team-member-suggest-${member.slug}`}
+        className="mt-0.5 shrink-0 rounded p-0.5 text-base-content/55 transition hover:bg-info/10 hover:text-info"
+      >
+        <Lightbulb className="h-3.5 w-3.5" aria-hidden="true" />
+      </button>
       <button
         type="button"
         role="switch"
@@ -146,6 +143,8 @@ export default function WorkspaceTeamPanel({
   conversationId,
   names,
   modelsData = [],
+  localState = null,
+  userData = null,
 }) {
   const { t, i18n } = useTranslation();
   const { openModal } = useModal();
@@ -219,6 +218,8 @@ export default function WorkspaceTeamPanel({
       workspaceId: participant?.workspaceId ?? ids[0],
       participant,
       modelsData,
+      ...(localState ? { localState } : {}),
+      ...(userData ? { userData } : {}),
     });
 
   // One add dialog with three tabs: catalogue, free text and suggestion. It is
@@ -228,6 +229,8 @@ export default function WorkspaceTeamPanel({
       workspaceId: ids[0],
       conversationId,
       modelsData,
+      ...(localState ? { localState } : {}),
+      ...(userData ? { userData } : {}),
       taken: [...existingKeys],
       initialTab: "catalogue",
     });

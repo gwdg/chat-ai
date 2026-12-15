@@ -161,6 +161,8 @@ export default function ChatPage() {
           <ChatAgentSidebar
             conversationId={localState?.id}
             modelsData={modelsData}
+            localState={localState}
+            userData={userData}
           />
         ) : null
       }

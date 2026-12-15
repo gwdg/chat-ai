@@ -179,6 +179,26 @@ describe("WorkspaceTeamPanel", () => {
     }
   });
 
+  it("keeps the manual lightbulb even when automatic suggestions are off", () => {
+    rows.length = 0;
+    rows.push(member());
+    workspaceRows.rows = [
+      {
+        id: "w1",
+        name: "Workspace",
+        teamLanguage: "auto",
+        teamSuggestReplies: false,
+      },
+    ];
+    render(<WorkspaceTeamPanel workspaceIds={["w1"]} />);
+    expect(
+      screen.getByRole("button", {
+        name: "Ask Note-taker to suggest a reply",
+      }),
+    ).toBeInTheDocument();
+    workspaceRows.rows = [{ id: "w1", name: "Workspace", teamLanguage: "auto" }];
+  });
+
   it("pauses the whole team without changing a member's own switch", () => {
     rows.length = 0;
     rows.push(member());
