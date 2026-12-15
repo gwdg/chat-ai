@@ -33,7 +33,7 @@ afterEach(() => {
   setCurrentBrand(null);
 });
 
-const renderButton = (localState, send = handleSend) =>
+const renderButton = (localState, send = handleSend, extra = {}) =>
   render(
     <Provider
       store={configureStore({
@@ -45,6 +45,7 @@ const renderButton = (localState, send = handleSend) =>
         setLocalState={vi.fn()}
         handleSend={send}
         prompt="hello"
+        {...extra}
       />
     </Provider>,
   );
@@ -64,6 +65,39 @@ describe("SendButton", () => {
       vi.fn(),
     );
     expect(container.querySelector('[data-guide="send"]')).toHaveClass("text-warning");
+  });
+
+  it("turns yellow when an active teammate uses an external model", () => {
+    const { container } = renderButton(makeState({}), vi.fn(), {
+      teamMembers: [
+        { slug: "ada", enabled: true, model: "external-model" },
+      ],
+      modelsData: [
+        { id: "external-model", name: "External Model", external: true },
+      ],
+    });
+    expect(container.querySelector('[data-guide="send"]')).toHaveClass(
+      "text-warning",
+    );
+  });
+
+  it("blocks a confidential chat when an active teammate uses an external model", () => {
+    setCurrentBrand(getBrandProfile("mpg-test"));
+    const send = vi.fn();
+    const { container } = renderButton(
+      makeState({ data_classification: "confidential" }),
+      send,
+      {
+        teamMembers: [{ slug: "ada", enabled: true, model: "external-model" }],
+        modelsData: [
+          { id: "external-model", name: "External Model", external: true },
+        ],
+      },
+    );
+    const icon = container.querySelector('[data-guide="send"]');
+    expect(icon).toHaveAttribute("aria-disabled", "true");
+    fireEvent.click(icon);
+    expect(send).not.toHaveBeenCalled();
   });
 
   it("blocks a confidential chat while its settings are unsafe", () => {

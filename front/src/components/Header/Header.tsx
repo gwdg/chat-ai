@@ -22,6 +22,7 @@ function Header({
   setLocalState,
   modelsData,
   userData,
+  teamMembers = [],
   // A page without a right side panel must not offer a dead toggle.
   showRightPanelToggle = true,
 }) {
@@ -97,7 +98,12 @@ function Header({
               <LevelIcon size={16} aria-hidden="true" />
             </button>
             {/* External Model Warning */}
-            <WarningExternalModel localState={localState} userData={userData} />
+            <WarningExternalModel
+              localState={localState}
+              userData={userData}
+              teamMembers={teamMembers}
+              modelsData={modelsData}
+            />
             {showRightPanelToggle && isFeatureEnabled("workspaces") && (
               <button
                 type="button"

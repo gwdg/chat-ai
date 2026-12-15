@@ -7,6 +7,7 @@ import {
   Play,
   Square,
   Trash2,
+  TriangleAlert,
   Users,
 } from "lucide-react";
 
@@ -22,6 +23,7 @@ import { participantRole } from "../../team/starterTeam";
 import { teamColor } from "../../team/colors";
 import { normalizeTeamLanguage } from "../../team/language";
 import { removeTeamMember } from "../../team/actions";
+import { isExternalModel } from "../../utils/modelExternality";
 import {
   getTeamRound,
   subscribeTeamRound,
@@ -46,9 +48,11 @@ function MemberRow({
 }) {
   const { t } = useTranslation();
   const role = participantRole(member.prompt);
-  const modelName = member.model
-    ? modelsData.find((model) => model.id === member.model)?.name || member.model
+  const modelInfo = member.model
+    ? modelsData.find((model) => model.id === member.model)
     : null;
+  const modelName = member.model ? modelInfo?.name || member.model : null;
+  const externalModel = isExternalModel(modelInfo);
   const color = teamColor(member.slug);
   return (
     <li
@@ -96,8 +100,18 @@ function MemberRow({
         />
       </button>
       <div className="min-w-0 flex-1">
-        <p className="truncate text-xs font-medium text-base-content">
-          {member.name}
+        <p className="flex min-w-0 items-center gap-1 text-xs font-medium text-base-content">
+          <span className="truncate">{member.name}</span>
+          {externalModel && (
+            <span
+              className="inline-flex shrink-0 text-warning"
+              title={t("team.external_model_warning")}
+              aria-label={t("team.external_model_warning")}
+              data-guide={`team-member-external-${member.slug}`}
+            >
+              <TriangleAlert className="h-3 w-3" aria-hidden="true" />
+            </span>
+          )}
         </p>
         {role && (
           <p className="line-clamp-2 text-[10px] leading-snug text-base-content/55">
