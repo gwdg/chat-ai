@@ -188,6 +188,33 @@ describe("planUndo and canUndo", () => {
     expect(messages.at(-1).content[0].text).toBe("hello");
   });
 
+  it("undoes a character reply-suggestion message like any team message", () => {
+    const messages = [
+      system(),
+      user("hello"),
+      assistant("hi"),
+      {
+        role: "assistant",
+        content: [{ type: "text", text: "" }],
+        meta: {
+          team: true,
+          teamSuggestion: true,
+          teamParticipant: { name: "Writer", slug: "writer" },
+          teamSuggestions: ["Check run 4"],
+        },
+      },
+      draft(),
+    ];
+    const plan = planUndo(messages);
+    expect(plan.map((message) => message.role)).toEqual([
+      "system",
+      "user",
+      "assistant",
+      "user",
+    ]);
+    expect(plan.at(-1).content[0].text).toBe("");
+  });
+
   it("does not undo an empty conversation or a draft without a reply", () => {
     expect(planUndo([])).toBeNull();
     expect(planUndo([system(), user("hello")])).toBeNull();

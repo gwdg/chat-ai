@@ -141,6 +141,18 @@ describe("WorkspaceTeamPanel", () => {
       render(<WorkspaceTeamPanel workspaceIds={["w1"]} />);
       const button = screen.getByRole("button", { name: "Ask Note-taker to reply" });
       expect(button.className).toContain("text-info");
+      const suggest = screen.getByRole("button", {
+        name: "Ask Note-taker to suggest a reply",
+      });
+      const toggle = screen.getByRole("switch", { name: "Enable Note-taker" });
+      expect(
+        button.compareDocumentPosition(suggest) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+      expect(
+        suggest.compareDocumentPosition(toggle) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+      const row = document.querySelector('[data-guide="team-member-note-taker"]');
+      expect(row.style.backgroundColor).not.toBe("");
       fireEvent.click(button);
       expect(received).toEqual(["note-taker"]);
     } finally {

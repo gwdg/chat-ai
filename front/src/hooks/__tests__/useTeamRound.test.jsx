@@ -553,13 +553,17 @@ describe("useTeamRound dynamics in virtual groups", () => {
       );
       await new Promise((resolve) => setTimeout(resolve, 20));
     });
-    await waitFor(() =>
-      expect(
-        getState().messages.find((message) => message?.role === "assistant")
-          ?.meta?.teamSuggestions,
-      ).toEqual(["Check run 4", "Plot the residuals"]),
-    );
-    expect(memberTexts(getState())).toEqual([]);
+    await waitFor(() => {
+      const suggestion = getState().messages.find(
+        (message) => message?.meta?.teamSuggestion,
+      );
+      expect(suggestion?.meta?.teamSuggestions).toEqual([
+        "Check run 4",
+        "Plot the residuals",
+      ]);
+      expect(suggestion?.meta?.teamParticipant?.name).toBe("Writer");
+    });
+    expect(memberTexts(getState())).toEqual(["Writer"]);
     const suggestionCall = calls.find((call) =>
       String(call.messages?.[0]?.content || "").includes(
         "Do not write the next assistant answer",

@@ -13,7 +13,7 @@ export default function TeamFollowUps({ suggestions = [] }) {
     .filter(Boolean);
   if (!items.length) return null;
   return (
-    <div className="flex flex-col gap-1" data-guide="team-follow-ups">
+    <div className="clear-both flex flex-col gap-1" data-guide="team-follow-ups">
       <span className="text-[10px] font-semibold uppercase tracking-wider text-base-content/50">
         {t("team.follow_up_title")}
       </span>
