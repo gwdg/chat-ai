@@ -192,7 +192,7 @@ describe("team prompts", () => {
 
   it("tells the assistant who else is in the room", () => {
     const line = teamRosterLine(team);
-    expect(line).toContain("The workspace's AI team — other participants, not you:");
+    expect(line).toContain("The workspace's AI team — agents as participants, not you:");
     expect(line).toContain("Note-taker");
     expect(line).toContain("You are the chat assistant");
     expect(line).toContain("never adopt their name or voice");

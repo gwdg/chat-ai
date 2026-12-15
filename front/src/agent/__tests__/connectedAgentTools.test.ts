@@ -102,7 +102,7 @@ beforeEach(() => {
 
 describe("connected agent tools workspace scope", () => {
   it("lists only the sessions attached to the chat's workspace", async () => {
-    const sessions = await tool("connected_agent_list_sessions");
+    const sessions = await tool("connected_agentic_coding_list_sessions");
     const output = textOf(await sessions.run({ agent: "agent-1" }));
 
     expect(output).toContain("session-shared");
@@ -113,7 +113,7 @@ describe("connected agent tools workspace scope", () => {
   });
 
   it("reads the history of an attached session but not of another one", async () => {
-    const history = await tool("connected_agent_history");
+    const history = await tool("connected_agentic_coding_history");
 
     const allowed = await history.run({
       agent: "agent-1",
@@ -135,7 +135,7 @@ describe("connected agent tools workspace scope", () => {
     mocks.getAgents.mockReturnValue([
       { ...agent, sessionId: "session-other-workspace" },
     ]);
-    const history = await tool("connected_agent_history");
+    const history = await tool("connected_agentic_coding_history");
 
     const result = await history.run({ agent: "agent-1" });
 
@@ -144,7 +144,7 @@ describe("connected agent tools workspace scope", () => {
   });
 
   it("refuses to switch to a session of another workspace", async () => {
-    const switchTo = await tool("connected_agent_switch_session");
+    const switchTo = await tool("connected_agentic_coding_switch_session");
 
     const result = await switchTo.run({
       agent: "agent-1",
@@ -157,7 +157,7 @@ describe("connected agent tools workspace scope", () => {
   });
 
   it("switches to an attached session", async () => {
-    const switchTo = await tool("connected_agent_switch_session");
+    const switchTo = await tool("connected_agentic_coding_switch_session");
 
     const result = await switchTo.run({
       agent: "agent-1",
@@ -173,7 +173,7 @@ describe("connected agent tools workspace scope", () => {
     mocks.getAgents.mockReturnValue([
       { ...agent, sessionId: "", bridgeWorkspaceId: "ws-1" },
     ]);
-    const sessions = await tool("connected_agent_list_sessions");
+    const sessions = await tool("connected_agentic_coding_list_sessions");
 
     const output = textOf(await sessions.run({ agent: "agent-1" }));
 
@@ -200,16 +200,16 @@ describe("connected agent tools workspace scope", () => {
     );
 
     expect(tools.map((item) => item.name)).toContain(
-      "connected_agents_status",
+      "connected_agentic_coding_status",
     );
     expect(context.workspaceIds).toEqual(["ws-1"]);
     expect(context.agents).toHaveLength(0);
 
     const status = tools.find(
-      (item) => item.name === "connected_agents_status",
+      (item) => item.name === "connected_agentic_coding_status",
     );
     expect(textOf(await status!.execute("call", {}))).toBe(
-      "No agents are attached to this chat's workspace.",
+      "No agentic coding agents are attached to this chat's workspace.",
     );
   });
 
@@ -227,7 +227,7 @@ describe("connected agent tools workspace scope", () => {
       { type: "file", path: "notes.txt", size: 5 },
     ]);
 
-    const files = await tool("connected_agent_files");
+    const files = await tool("connected_agentic_coding_files");
     const output = textOf(await files.run({ agent: "agent-1" }));
 
     expect(mocks.files).toHaveBeenCalledWith(
@@ -243,7 +243,7 @@ describe("connected agent tools workspace scope", () => {
       type: "text/plain",
     });
 
-    const read = await tool("connected_agent_read_file");
+    const read = await tool("connected_agentic_coding_read_file");
     const output = textOf(await read.run({ agent: "agent-1", path: "notes.txt" }));
 
     expect(mocks.readFile).toHaveBeenCalledWith(agent, "notes.txt");
@@ -269,7 +269,7 @@ describe("connected agent tools workspace scope", () => {
       workspace as any,
     );
     const fetch = tools.find(
-      (item) => item.name === "connected_agent_fetch_file",
+      (item) => item.name === "connected_agentic_coding_fetch_file",
     )!;
 
     const output = textOf(
@@ -300,6 +300,6 @@ describe("connectedAgentsPrompt", () => {
 
     expect(prompt).toContain("Alpha (agent-1)");
     expect(prompt).toContain("agent-2 (agent-2)");
-    expect(prompt).toContain("connected_agents_status");
+    expect(prompt).toContain("connected_agentic_coding_status");
   });
 });

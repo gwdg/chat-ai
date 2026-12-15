@@ -836,17 +836,17 @@ returns top-level and subagent sessions with the active one marked; `get_agent_h
 optional session id or title. The `AGENT_SESSION` proposal creates, switches, or deletes sessions;
 creating is revertible by returning to the previous session and deleting the created one, while
 deleting is not revertible. Normal chats expose the same access only for workspace-connected
-agents through `connected_agent_list_sessions`, `connected_agent_switch_session`,
-`connected_agent_remove_session`, and the `session` argument of `connected_agent_history`.
+agents through `connected_agentic_coding_list_sessions`, `connected_agentic_coding_switch_session`,
+`connected_agentic_coding_remove_session`, and the `session` argument of `connected_agentic_coding_history`.
 Those chat tools are scoped to the workspace: `connectedAgentTools.ts` resolves the chat's
 workspaces, then filters each agent's session tree with the `workspace_agent_sessions` links of the
 workspaces that link that agent (`filterSessionTree`), so a chat can only list, read, switch to or
-delete sessions attached to its own workspace. `connected_agent_history` uses the active session by
+delete sessions attached to its own workspace. `connected_agentic_coding_history` uses the active session by
 default and refuses when that session is not itself attached, instead of reading it anyway, while the
 names lookup resolves titles inside the filtered tree. An agent attached only through
 `bridgeWorkspaceId` (whole-workspace bridge, no session links) keeps access to all of its sessions.
-A chat attached to a workspace always receives the `connected_agent_*` tools, even when no agent is
-attached: `connected_agents_status` then answers "no agents attached", and the system prompt lists
+A chat attached to a workspace always receives the `connected_agentic_coding_*` tools, even when no agent is
+attached: `connected_agentic_coding_status` then answers "no agents attached", and the system prompt lists
 the attached agents by name so the model does not have to guess from a generic tool description.
 The tools' file operations read the agent's own (possibly remote) OpenCode filesystem over HTTP, so
 they work without a bridge or an attached workspace mount.
@@ -1881,7 +1881,7 @@ prints it as the round's cost.
 
 **The room is named in the prompt.** `runAgent` loads the enabled members of every active team the
 chat is attached to and appends `teamRosterLine(team)`: the roster is explicitly **third person** ("The
-workspace's AI team — other participants, not you … You are the chat assistant. Never answer as them,
+workspace's AI team — agents as participants, not you … You are the chat assistant. Never answer as them,
 never write their lines, and never adopt their name or voice"), and each entry is the member's role
 line, never the `You are <name>, …` opening of its prompt. It tells the chat assistant that teammates
 answer only when it makes sense or when mentioned, and that writing `@Name` in its reply asks that
