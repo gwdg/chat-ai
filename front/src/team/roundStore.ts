@@ -10,8 +10,6 @@ export type TeamRoundSnapshot = {
   round: number;
   /** Why the chair picked the current speaker, when it said so. */
   reason: string | null;
-  /** The newest content is a team round, so "Undo last round" applies. */
-  canUndoRound: boolean;
 };
 
 let snapshot: TeamRoundSnapshot = {
@@ -20,7 +18,6 @@ let snapshot: TeamRoundSnapshot = {
   speaker: null,
   round: 0,
   reason: null,
-  canUndoRound: false,
 };
 
 const listeners = new Set<() => void>();

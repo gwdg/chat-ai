@@ -542,8 +542,6 @@ export default {
       step4:
         "Open Add teammates again and switch to the Suggestion tab: it proposes members from this chat and the file tree. Accepting one records the member in this workspace's team.",
       step5:
-        "Undo last round removes the whole trailing round in one step, so a round you did not want is gone without deleting members.",
-      step6:
         "While Team active is on, the team decides after every chat reply whether a member should answer (the chair stays silent unless someone is mentioned or a teammate clearly adds value); Run now starts a round on the conversation as it stands — no new message, even when a teammate spoke last — and Stop ends it. After a round, the team proposes follow-up prompts under its answer — click one to fill the prompt without sending. A team message with an HTML or diagram block also offers Save to workspace, which writes it under design/.",
     },
     workspace_overview: {
@@ -3772,7 +3770,6 @@ export default {
     type_writing: "Writing",
     type_advisory: "Advisory",
     type_characters: "Characters",
-    undo: "Undo last round",
     model_label: "Model",
     model_same_as_chat: "Same as the chat",
     model_hint: "A member with its own model does not follow the chat's model.",

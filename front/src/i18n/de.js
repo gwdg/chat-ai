@@ -554,8 +554,6 @@ export default {
       step4:
         "Öffnen Sie erneut „Mitglieder hinzufügen“ und wechseln Sie zum Reiter „Vorschlag“: Er schlägt Mitglieder aus diesem Chat und dem Dateibaum vor. Übernehmen legt das Mitglied im Team dieses Arbeitsbereichs an.",
       step5:
-        "„Letzte Runde zurücknehmen“ entfernt die ganze letzte Runde in einem Schritt, ohne Mitglieder zu löschen.",
-      step6:
         "Solange „Team aktiv“ an ist, entscheidet das Team nach jeder Chat-Antwort, ob ein Mitglied antworten sollte (der Vorsitz bleibt still, außer jemand wird genannt oder ein Teammitglied bringt klar Mehrwert); „Jetzt starten“ beginnt eine Runde zum aktuellen Gesprächsstand — ohne neue Nachricht, auch wenn zuletzt ein Mitglied geantwortet hat — und „Stopp“ beendet sie. Nach einer Runde schlägt das Team unter seiner Antwort Anschlussfragen vor — ein Klick übernimmt sie in den Prompt, ohne sie zu senden. Eine Team-Nachricht mit HTML- oder Diagrammblock bietet zusätzlich „Im Arbeitsbereich speichern“ und legt sie unter design/ ab.",
     },
     workspace_overview: {
@@ -3803,7 +3801,6 @@ export default {
     type_writing: "Text",
     type_advisory: "Beratung",
     type_characters: "Charaktere",
-    undo: "Letzte Runde zurücknehmen",
     model_label: "Modell",
     model_same_as_chat: "Wie im Chat",
     model_hint: "Ein Mitglied mit eigenem Modell folgt nicht dem Modell des Chats.",

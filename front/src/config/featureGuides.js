@@ -76,7 +76,7 @@ export const featureGuides = {
   workspace_team: {
     titleKey: "feature_guide.workspace_team.title",
     prompt:
-      "Open the Team tab of the workspace's right-hand panel to run AI team members. Team active turns the team on; 'Share team output with the chat model' (also on by default) decides whether teammates' answers are included in the chat model's context for later turns. A member is a plain prompt; it reads this chat and the workspace, answers after your message, and an invisible chair decides who speaks next (at most six answers per message, tunable to one to six). @Name in a prompt forces the first speaker, the chair's reason shows under the current speaker, Undo last round removes the trailing round, and Save to workspace on a team message writes its HTML or diagram artifact under design/. The catalogue button below the members opens one list with a named/role switch, a type filter (science, teaching, data, writing, advisory, characters), a search, the Science/Teaching/Data presets and named characters with their own behaviour (Timo reviews proposals, Master Yoda teaches). Suggest proposes members from the chat and the file tree; a named picker below the bundles offers real names and personalities by need (Timo reviews research proposals, Aylin analyses data, Clara teaches), each with its own AGENTS.md. Members have the same tools as the chat itself (files, workspace sources, media/document tools where enabled) plus list_files, read_file and search_files, see who already spoke and build on it, and the room rules keep each answer in its role. After a round, the team proposes clickable follow-up prompts under its answer that fill the chat prompt without sending; Stop ends the round. While Team active is on, the chair decides after each chat reply whether a member should answer (silent on greetings or complete answers); a user or assistant @mention asks a member directly, and one member can mention the next. Run now answers the conversation as it stands.",
+      "Open the Team tab of the workspace's right-hand panel to run AI team members. Team active turns the team on; 'Share team output with the chat model' (also on by default) decides whether teammates' answers are included in the chat model's context for later turns. A member is a plain prompt; it reads this chat and the workspace, answers after your message, and an invisible chair decides who speaks next (at most six answers per message, tunable to one to six). @Name in a prompt forces the first speaker, the chair's reason shows under the current speaker, and Save to workspace on a team message writes its HTML or diagram artifact under design/. The catalogue button below the members opens one list with a named/role switch, a type filter (science, teaching, data, writing, advisory, characters), a search, the Science/Teaching/Data presets and named characters with their own behaviour (Timo reviews proposals, Master Yoda teaches). Suggest proposes members from the chat and the file tree; a named picker below the bundles offers real names and personalities by need (Timo reviews research proposals, Aylin analyses data, Clara teaches), each with its own AGENTS.md. Members have the same tools as the chat itself (files, workspace sources, media/document tools where enabled) plus list_files, read_file and search_files, see who already spoke and build on it, and the room rules keep each answer in its role. After a round, the team proposes clickable follow-up prompts under its answer that fill the chat prompt without sending; Stop ends the round. While Team active is on, the chair decides after each chat reply whether a member should answer (silent on greetings or complete answers); a user or assistant @mention asks a member directly, and one member can mention the next. Run now answers the conversation as it stands.",
     keywords: [
       "ai team",
       "ki-team",
@@ -90,7 +90,6 @@ export const featureGuides = {
       "agents.md",
       "@mention",
       "answers per round",
-      "undo round",
       "save artifact",
       "starter team",
     ],
@@ -117,13 +116,8 @@ export const featureGuides = {
         prepare: openWorkspaceTeam,
       },
       {
-        target: '[data-guide="team-undo"]',
-        textKey: "feature_guide.workspace_team.step5",
-        prepare: openWorkspaceTeam,
-      },
-      {
         target: '[data-guide="team-run"]',
-        textKey: "feature_guide.workspace_team.step6",
+        textKey: "feature_guide.workspace_team.step5",
         prepare: openWorkspaceTeam,
       },
     ],
