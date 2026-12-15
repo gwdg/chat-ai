@@ -358,6 +358,7 @@ export default {
     team_remove_summary: "Remove “{{name}}” from the AI team of {{workspace}}",
     team_active_summary: "Turn the AI team of {{workspace}} {{state}}",
     team_language_summary: "The AI team of {{workspace}} answers in {{language}}",
+    team_share_summary: "Share the AI team output of {{workspace}} with the chat model: {{state}}",
     memory_group_add_summary: "Create memory group “{{name}}”",
     memory_group_rename_summary: "Rename memory group “{{from}}” to “{{to}}”",
     memory_group_delete_summary:
@@ -533,17 +534,17 @@ export default {
     workspace_team: {
       title: "Run an AI team in a workspace",
       step1:
-        "Open the Team tab of the workspace's right-hand panel. The panel belongs to the workspace, so every chat attached to it sees the same team.",
+        "Open the Team tab of the workspace's right-hand panel. The panel belongs to the workspace, so every chat attached to it sees the same team. Team active turns the team on; Share team output with the chat model (default on) makes teammates' answers part of the chat model's context for later turns.",
       step2:
         "Open the catalogue below the members: switch between named characters and plain roles, filter by type — science, teaching, data, writing, advisory, characters — search by name, and pick teammates. The Science, Teaching and Data presets tick a whole team at once, and the characters bring their own manner (Master Yoda teaches, Gerald grumbles).",
       step3:
         "Answers per round caps how many members reply to one message (one to six); the chair is told the same number. Type @ and a member's name (for example @Analyst) to send the prompt straight to that member instead of the chat model — the composer suggests names as you type.",
       step4:
-        "Suggest proposes members from this chat and the file tree. Accepting one records the member in this workspace's team.",
+        "Open Add teammates again and switch to the Suggestion tab: it proposes members from this chat and the file tree. Accepting one records the member in this workspace's team.",
       step5:
         "Undo last round removes the whole trailing round in one step, so a round you did not want is gone without deleting members.",
       step6:
-        "With Answers after each message on, the team already runs after every turn; Run now starts a round on the conversation as it stands — no new message, even when a teammate spoke last — and Stop ends it. A team message with an HTML or diagram block also offers Save to workspace, which writes it under design/.",
+        "While Team active is on, the team decides after every chat reply whether a member should answer (the chair stays silent unless someone is mentioned or a teammate clearly adds value); Run now starts a round on the conversation as it stands — no new message, even when a teammate spoke last — and Stop ends it. After a round, the team proposes follow-up prompts under its answer — click one to fill the prompt without sending. A team message with an HTML or diagram block also offers Save to workspace, which writes it under design/.",
     },
     workspace_overview: {
       title: "Workspaces",
@@ -3730,10 +3731,12 @@ export default {
     stop: "Stop",
     add: "Add a team member",
     suggest: "Suggest team members",
-    auto: "Answers after each message",
     empty:
       "No team yet. Members share this chat and the workspace, and answer one after another.",
     active_label: "Team active",
+    share_output_label: "Share team output with the chat model",
+    share_output_hint:
+      "When on, teammates' earlier answers are included in the chat model's context for later turns.",
     paused_hint: "Team paused. Members keep their own switches.",
     language_label: "Answer language",
     language_auto: "Automatic ({{language}})",
@@ -3757,6 +3760,9 @@ export default {
     catalogue_all: "All",
     catalogue_in_team: "In team",
     catalogue_add: "Add selected ({{count}})",
+    catalogue_tab_catalogue: "Catalogue",
+    catalogue_tab_free: "Free text",
+    catalogue_tab_suggest: "Suggestion",
     catalogue_added: "{{count}} teammates added.",
     catalogue_empty: "No entry matches this filter.",
     catalogue_preset: "{{name}} ({{count}})",
@@ -3772,6 +3778,8 @@ export default {
     model_hint: "A member with its own model does not follow the chat's model.",
     model_badge: "model: {{model}}",
     reason_mentioned: "mentioned by the user",
+    reason_assistant: "asked by the assistant",
+    reason_teammate: "mentioned by a teammate",
     reason_direct: "asked to reply",
     save_to_workspace: "Save to workspace",
     save_title: "Save the artifact",
@@ -3782,7 +3790,7 @@ export default {
     save_failed: "The file could not be saved.",
     save_no_workspace: "This chat has no workspace to save into.",
     add_starter: "Add the starter team ({{count}})",
-    hint: "Members read the workspace; they never change it.",
+    hint: "Members share this chat's tools and work in this workspace.",
     speaking: "{{name}} is answering ({{turn}})",
     choosing: "Choosing the next speaker…",
     toggle_member: "Enable {{name}}",
@@ -3813,6 +3821,8 @@ export default {
     suggest_preview: "Show AGENTS.md",
     suggest_accept: "Add selected ({{count}})",
     suggest_added: "{{count}} team members added.",
+    follow_up_title: "Suggested follow-ups",
+    follow_up_hint: "Click to put this in the prompt",
   },
   workspace: {
     new_folder: "New folder",

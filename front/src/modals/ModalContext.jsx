@@ -59,7 +59,6 @@ import AttachAgentModal from "./Workspace/AttachAgentModal";
 import AttachAgentSessionModal from "./Workspace/AttachAgentSessionModal";
 import CreateEntryModal from "./Workspace/CreateEntryModal";
 import TeamMemberModal from "./Workspace/TeamMemberModal";
-import TeamSuggestModal from "./Workspace/TeamSuggestModal";
 import TeamCatalogueModal from "./Workspace/TeamCatalogueModal";
 import PromptTraceModal from "./Chat/PromptTraceModal";
 import TeamSaveArtefactModal from "./Workspace/TeamSaveArtefactModal";
@@ -318,9 +317,6 @@ export function ModalProvider({ children }) {
       )}
       {modalType === "teamMember" && (
         <TeamMemberModal isOpen onClose={closeModal} {...modalProps} />
-      )}
-      {modalType === "teamSuggest" && (
-        <TeamSuggestModal isOpen onClose={closeModal} {...modalProps} />
       )}
       {modalType === "promptTrace" && (
         <PromptTraceModal isOpen onClose={closeModal} {...modalProps} />

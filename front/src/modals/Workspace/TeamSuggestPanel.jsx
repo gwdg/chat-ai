@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import BaseModal from "../BaseModal";
 import { getConversation } from "../../db";
 import { useToast } from "../../hooks/useToast";
 import { addSuggestedTeam } from "../../team/actions";
@@ -12,14 +11,14 @@ import {
 } from "../../team/workspaceAccess";
 
 /**
- * "Suggest team": proposes members from the chat and the file tree, then writes
- * the accepted ones as `agents/<slug>/AGENTS.md` so they stay editable.
+ * "Suggest": proposes members from the chat and the file tree. Mounted only while
+ * its tab is open, so the proposal call runs when the user asks for it.
  */
-export default function TeamSuggestModal({
-  isOpen,
-  onClose,
+export default function TeamSuggestPanel({
   workspaceId,
   conversationId,
+  onDone,
+  onCancel,
 }) {
   const { t } = useTranslation();
   const { notifySuccess, notifyError } = useToast();
@@ -29,7 +28,7 @@ export default function TeamSuggestModal({
   const [selected, setSelected] = useState([]);
 
   useEffect(() => {
-    if (!isOpen || !workspaceId) return undefined;
+    if (!workspaceId) return undefined;
     let cancelled = false;
     setLoading(true);
     setError("");
@@ -82,7 +81,7 @@ export default function TeamSuggestModal({
     return () => {
       cancelled = true;
     };
-  }, [isOpen, workspaceId, conversationId, t]);
+  }, [workspaceId, conversationId, t]);
 
   const toggle = (index) =>
     setSelected((previous) =>
@@ -112,19 +111,14 @@ export default function TeamSuggestModal({
       } else {
         notifySuccess(t("team.suggest_added", { count: added }));
       }
-      onClose?.();
+      onDone?.();
     } catch (reason) {
       notifyError(reason?.message || t("team.save_failed"));
     }
   };
 
   return (
-    <BaseModal
-      isOpen={isOpen}
-      onClose={onClose}
-      titleKey="team.suggest_title"
-      maxWidth="max-w-2xl"
-    >
+    <div>
       <p className="text-xs leading-relaxed text-base-content/70">
         {t("team.suggest_intro")}
       </p>
@@ -141,7 +135,7 @@ export default function TeamSuggestModal({
         </p>
       )}
 
-      <div className="mt-3 flex max-h-[50vh] flex-col gap-2 overflow-y-auto">
+      <div className="mt-3 flex max-h-[45vh] flex-col gap-2 overflow-y-auto">
         {candidates.map((candidate, index) => (
           <label
             key={`${candidate.name}-${index}`}
@@ -177,7 +171,7 @@ export default function TeamSuggestModal({
       </div>
 
       <div className="mt-4 flex justify-end gap-2">
-        <button type="button" className="btn btn-ghost btn-sm" onClick={onClose}>
+        <button type="button" className="btn btn-ghost btn-sm" onClick={onCancel}>
           {t("common.cancel")}
         </button>
         <button
@@ -190,6 +184,6 @@ export default function TeamSuggestModal({
           {t("team.suggest_accept", { count: selected.length })}
         </button>
       </div>
-    </BaseModal>
+    </div>
   );
 }

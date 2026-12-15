@@ -4,8 +4,6 @@ import {
   Bot,
   Pencil,
   Play,
-  Plus,
-  Sparkles,
   Square,
   Trash2,
   Users,
@@ -28,7 +26,6 @@ import {
   subscribeTeamRound,
 } from "../../team/roundStore";
 import {
-  TEAM_AUTO_EVENT,
   TEAM_MEMBER_RUN_EVENT,
   TEAM_STIMULUS_EVENT,
   TEAM_STOP_EVENT,
@@ -94,7 +91,7 @@ function MemberRow({ member, onEdit, onRemove, onRun, modelsData = [] }) {
         aria-label={t("team.member_run", { name: member.name })}
         title={t("team.member_run", { name: member.name })}
         data-guide={`team-member-run-${member.slug}`}
-        className="mt-0.5 shrink-0 rounded p-0.5 text-base-content/60 transition hover:bg-base-200 hover:text-accent"
+        className="mt-0.5 shrink-0 rounded p-0.5 text-info transition hover:bg-info/10 hover:text-info"
       >
         <Play className="h-3.5 w-3.5 fill-current" aria-hidden="true" />
       </button>
@@ -146,6 +143,8 @@ export default function WorkspaceTeamPanel({
     ? "de"
     : "en";
   const isActive = (id) => workspaceById.get(id)?.teamEnabled !== false;
+  const sharesOutput = (id) =>
+    workspaceById.get(id)?.teamShareOutput !== false;
   const anyActive = ids.some(isActive);
   const perWorkspace = ids.map((id) => ({
     id,
@@ -153,23 +152,9 @@ export default function WorkspaceTeamPanel({
   }));
   const total = allMembers.length;
   const round = useSyncExternalStore(subscribeTeamRound, getTeamRound, getTeamRound);
-  const auto = round.auto;
   const { notifySuccess, notifyError } = useToast();
 
   if (!ids.length) return null;
-
-  const openAdd = (participant = null) =>
-    openModal("teamMember", {
-      workspaceId: participant?.workspaceId ?? ids[0],
-      participant,
-      modelsData,
-    });
-
-  const suggest = () =>
-    openModal("teamSuggest", {
-      workspaceId: ids[0],
-      conversationId,
-    });
 
   const runMember = (member) => {
     window.dispatchEvent(
@@ -201,6 +186,24 @@ export default function WorkspaceTeamPanel({
       ]),
   );
 
+  const openEdit = (participant) =>
+    openModal("teamMember", {
+      workspaceId: participant?.workspaceId ?? ids[0],
+      participant,
+      modelsData,
+    });
+
+  // One add dialog with three tabs: catalogue, free text and suggestion. It is
+  // the only entry point for adding teammates.
+  const openCatalogue = () =>
+    openModal("teamCatalogue", {
+      workspaceId: ids[0],
+      conversationId,
+      modelsData,
+      taken: [...existingKeys],
+      initialTab: "catalogue",
+    });
+
   // The workspace's master switch. It comes before everything that depends on
   // it: off, no round starts and the chat's own switch does nothing.
   const activeRow = (id) => (
@@ -218,6 +221,28 @@ export default function WorkspaceTeamPanel({
         }
         aria-label={t("team.active_label")}
         data-guide={`team-active-${id}`}
+      />
+    </label>
+  );
+
+  const shareRow = (id) => (
+    <label
+      key={`share-${id}`}
+      className="mb-1 flex items-center justify-between gap-2 px-1 text-[10px] text-base-content/60"
+      title={t("team.share_output_hint")}
+    >
+      <span className="min-w-0 truncate">{t("team.share_output_label")}</span>
+      <input
+        type="checkbox"
+        className="toggle toggle-xs"
+        checked={sharesOutput(id)}
+        onChange={(event) =>
+          void updateWorkspace(id, {
+            teamShareOutput: event.target.checked,
+          })
+        }
+        aria-label={t("team.share_output_label")}
+        data-guide={`team-share-output-${id}`}
       />
     </label>
   );
@@ -254,26 +279,6 @@ export default function WorkspaceTeamPanel({
               {t("team.run")}
             </button>
           )}
-          <button
-            type="button"
-            data-guide="team-add"
-            onClick={() => openAdd()}
-            aria-label={t("team.add")}
-            title={t("team.add")}
-            className="rounded p-1 text-base-content/60 hover:bg-base-200 hover:text-accent"
-          >
-            <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-          </button>
-          <button
-            type="button"
-            data-guide="team-suggest"
-            onClick={suggest}
-            aria-label={t("team.suggest")}
-            title={t("team.suggest")}
-            className="rounded p-1 text-base-content/60 hover:bg-base-200 hover:text-accent"
-          >
-            <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-          </button>
         </div>
       </div>
 
@@ -293,34 +298,10 @@ export default function WorkspaceTeamPanel({
         </p>
       )}
 
-      {ids.length === 1 && activeRow(ids[0])}
-
-      {conversationId && (
+      {ids.length === 1 && (
         <>
-          {ids.length > 1 && (
-            <p className={`${heading} mb-0`}>{t("team.this_chat")}</p>
-          )}
-          <label
-            className={`flex items-center justify-between gap-2 px-1 text-[10px] text-base-content/60 ${
-              anyActive ? "" : "opacity-45"
-            }`}
-          >
-            <span className="min-w-0 truncate">{t("team.auto")}</span>
-            <input
-              type="checkbox"
-              className="toggle toggle-xs"
-              checked={auto}
-              disabled={!anyActive}
-              data-guide="team-auto"
-              onChange={(event) =>
-                window.dispatchEvent(
-                  new CustomEvent(TEAM_AUTO_EVENT, {
-                    detail: { enabled: event.target.checked },
-                  }),
-                )
-              }
-            />
-          </label>
+          {activeRow(ids[0])}
+          {shareRow(ids[0])}
         </>
       )}
 
@@ -331,6 +312,7 @@ export default function WorkspaceTeamPanel({
               <h3 className={heading}>{names?.get(id) ?? ""}</h3>
             )}
             {ids.length > 1 && activeRow(id)}
+            {ids.length > 1 && shareRow(id)}
             <label className="mb-1 flex items-center justify-between gap-2 px-1 text-[10px] text-base-content/60">
               <span className="min-w-0 truncate">{t("team.language_label")}</span>
               <select
@@ -394,7 +376,7 @@ export default function WorkspaceTeamPanel({
                     member={member}
                     modelsData={modelsData}
                     onEdit={(entry) =>
-                      openAdd({ ...entry, workspaceId: member.workspaceId })
+                      openEdit({ ...entry, workspaceId: member.workspaceId })
                     }
                     onRemove={removeMember}
                     onRun={runMember}
@@ -411,12 +393,7 @@ export default function WorkspaceTeamPanel({
                 <button
                   type="button"
                   data-guide="team-catalogue"
-                  onClick={() =>
-                    openModal("teamCatalogue", {
-                      workspaceId: ids[0],
-                      taken: [...existingKeys],
-                    })
-                  }
+                  onClick={openCatalogue}
                   title={t("team.catalogue_hint")}
                   className="flex w-full items-center justify-center gap-1.5 rounded-md border border-dashed border-base-300 px-2 py-1.5 text-[11px] font-medium text-base-content/70 hover:border-accent hover:text-accent"
                 >

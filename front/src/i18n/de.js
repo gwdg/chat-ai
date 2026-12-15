@@ -365,6 +365,7 @@ export default {
     team_remove_summary: "„{{name}}“ aus dem KI-Team von {{workspace}} entfernen",
     team_active_summary: "KI-Team von {{workspace}}: {{state}}",
     team_language_summary: "Das KI-Team von {{workspace}} antwortet auf {{language}}",
+    team_share_summary: "KI-Team-Ausgaben von {{workspace}} für das Chat-Modell freigeben: {{state}}",
     memory_group_add_summary: "Erinnerungsgruppe „{{name}}“ anlegen",
     memory_group_rename_summary:
       "Erinnerungsgruppe „{{from}}“ in „{{to}}“ umbenennen",
@@ -545,17 +546,17 @@ export default {
     workspace_team: {
       title: "Ein KI-Team in einem Arbeitsbereich",
       step1:
-        "Öffnen Sie im rechten Bereich des Arbeitsbereichs den Tab Team. Der Bereich gehört zum Arbeitsbereich, daher sieht ihn jeder angehängte Chat.",
+        "Öffnen Sie im rechten Bereich des Arbeitsbereichs den Tab Team. Der Bereich gehört zum Arbeitsbereich, daher sieht ihn jeder angehängte Chat. „Team aktiv“ schaltet das Team ein; „Team-Ausgaben für das Chat-Modell freigeben“ (standardmäßig an) nimmt die Antworten der Mitglieder in den Kontext des Chat-Modells für spätere Runden auf.",
       step2:
         "Öffnen Sie unter den Mitgliedern den Katalog: zwischen benannten Charakteren und reinen Rollen wechseln, nach Typ filtern — Wissenschaft, Lehre, Daten, Text, Beratung, Charaktere —, nach Namen suchen und Mitglieder auswählen. Die Voreinstellungen Wissenschaft, Lehre und Daten wählen ein ganzes Team; die Charaktere bringen ihre eigene Art mit (Meister Yoda lehrt, Gerald grantelt).",
       step3:
         "„Antworten pro Runde“ begrenzt, wie viele Mitglieder auf eine Nachricht antworten (eins bis sechs); der Vorsitz erhält dieselbe Zahl. Tippen Sie @ und den Namen eines Mitglieds (zum Beispiel @Analyst), um den Prompt direkt an dieses Mitglied statt an das Chat-Modell zu schicken — der Composer schlägt Namen beim Tippen vor.",
       step4:
-        "„Vorschlagen“ schlägt Mitglieder aus diesem Chat und dem Dateibaum vor. Übernehmen legt das Mitglied im Team dieses Arbeitsbereichs an.",
+        "Öffnen Sie erneut „Mitglieder hinzufügen“ und wechseln Sie zum Reiter „Vorschlag“: Er schlägt Mitglieder aus diesem Chat und dem Dateibaum vor. Übernehmen legt das Mitglied im Team dieses Arbeitsbereichs an.",
       step5:
         "„Letzte Runde zurücknehmen“ entfernt die ganze letzte Runde in einem Schritt, ohne Mitglieder zu löschen.",
       step6:
-        "Mit „Antwortet nach jeder Nachricht“ läuft das Team schon nach jedem Beitrag; „Jetzt starten“ beginnt eine Runde zum aktuellen Gesprächsstand — ohne neue Nachricht, auch wenn zuletzt ein Mitglied geantwortet hat — und „Stopp“ beendet sie. Eine Team-Nachricht mit HTML- oder Diagrammblock bietet zusätzlich „Im Arbeitsbereich speichern“ und legt sie unter design/ ab.",
+        "Solange „Team aktiv“ an ist, entscheidet das Team nach jeder Chat-Antwort, ob ein Mitglied antworten sollte (der Vorsitz bleibt still, außer jemand wird genannt oder ein Teammitglied bringt klar Mehrwert); „Jetzt starten“ beginnt eine Runde zum aktuellen Gesprächsstand — ohne neue Nachricht, auch wenn zuletzt ein Mitglied geantwortet hat — und „Stopp“ beendet sie. Nach einer Runde schlägt das Team unter seiner Antwort Anschlussfragen vor — ein Klick übernimmt sie in den Prompt, ohne sie zu senden. Eine Team-Nachricht mit HTML- oder Diagrammblock bietet zusätzlich „Im Arbeitsbereich speichern“ und legt sie unter design/ ab.",
     },
     workspace_overview: {
       title: "Arbeitsbereiche",
@@ -3761,10 +3762,12 @@ export default {
     stop: "Stopp",
     add: "Mitglied hinzufügen",
     suggest: "Mitglieder vorschlagen",
-    auto: "Antwortet nach jeder Nachricht",
     empty:
       "Noch kein Team. Die Mitglieder teilen sich diesen Chat und den Arbeitsbereich und antworten nacheinander.",
     active_label: "Team aktiv",
+    share_output_label: "Team-Ausgaben für das Chat-Modell freigeben",
+    share_output_hint:
+      "An: Frühere Antworten der Mitglieder stehen dem Chat-Modell in späteren Runden als Kontext zur Verfügung.",
     paused_hint: "Team pausiert. Die Mitglieder behalten ihre eigenen Schalter.",
     language_label: "Antwortsprache",
     language_auto: "Automatisch ({{language}})",
@@ -3788,6 +3791,9 @@ export default {
     catalogue_all: "Alle",
     catalogue_in_team: "Im Team",
     catalogue_add: "Auswahl hinzufügen ({{count}})",
+    catalogue_tab_catalogue: "Katalog",
+    catalogue_tab_free: "Freitext",
+    catalogue_tab_suggest: "Vorschlag",
     catalogue_added: "{{count}} Mitglieder hinzugefügt.",
     catalogue_empty: "Kein Eintrag passt zu diesem Filter.",
     catalogue_preset: "{{name}} ({{count}})",
@@ -3803,6 +3809,8 @@ export default {
     model_hint: "Ein Mitglied mit eigenem Modell folgt nicht dem Modell des Chats.",
     model_badge: "Modell: {{model}}",
     reason_mentioned: "vom Nutzer genannt",
+    reason_assistant: "vom Assistenten beauftragt",
+    reason_teammate: "von einem Teammitglied genannt",
     reason_direct: "um eine Antwort gebeten",
     save_to_workspace: "Im Arbeitsbereich speichern",
     save_title: "Artefakt speichern",
@@ -3813,7 +3821,7 @@ export default {
     save_failed: "Die Datei konnte nicht gespeichert werden.",
     save_no_workspace: "Dieser Chat hat keinen Arbeitsbereich zum Speichern.",
     add_starter: "Startteam hinzufügen ({{count}})",
-    hint: "Die Mitglieder lesen den Arbeitsbereich; sie ändern ihn nie.",
+    hint: "Die Mitglieder nutzen die Werkzeuge dieses Chats und arbeiten in diesem Arbeitsbereich.",
     speaking: "{{name}} antwortet ({{turn}})",
     choosing: "Nächste Sprecherin wird gewählt …",
     toggle_member: "{{name}} aktivieren",
@@ -3844,6 +3852,8 @@ export default {
     suggest_preview: "AGENTS.md anzeigen",
     suggest_accept: "Auswahl hinzufügen ({{count}})",
     suggest_added: "{{count}} Mitglieder hinzugefügt.",
+    follow_up_title: "Vorgeschlagene Anschlussfragen",
+    follow_up_hint: "Anklicken, um dies in den Prompt zu übernehmen",
   },
   workspace: {
     new_folder: "Neuer Ordner",
