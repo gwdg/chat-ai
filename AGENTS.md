@@ -1792,8 +1792,9 @@ shows it like a normal undo. The panel has no separate undo-last-round button. E
 chair is not consulted and no second answer appears. `PromptTextArea` autocompletes `@` against the active team (arrows, Enter/Tab, Escape), and
 `MessageAssistant` renders the speaker's name as a block header above the answer, in that member's
 own mild colour (`team/colors.ts#teamColor(slug)`, the same value as the dot in the panel), with a
-consultation badge beside it when the message is one. The answer itself uses the full width: no
-left rule and no `pl-*` indent, because the label already names who spoke. The round cap is `workspaces.teamMaxTurns`
+consultation badge beside it when the message is one. The whole block keeps a `border-l-2` clamp in
+that colour, but the old floated label and its `pl-2` indent are gone: the answer runs at full width
+just inside the clamp, so a long reply does not lose space to a second speaker line. The round cap is `workspaces.teamMaxTurns`
 (1-6, default 6) and the chair is told the same number. The store also carries `reason` (why the chair
 picked that member, a mention or delegation), so the panel renders it without seeing `localState`. A member that mirrors the `[Name]` history label is stripped
 before its text is streamed (`stripSpeakerPrefix` in `runTeamTurn`) and again when a stored message is

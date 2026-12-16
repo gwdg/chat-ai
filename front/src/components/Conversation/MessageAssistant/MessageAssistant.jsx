@@ -602,12 +602,17 @@ export default React.memo(({ localState, setLocalState, message_index, modelsDat
                 {isAgentTurn ? (
                   <AgentSteps agentMessages={message.meta.agent} isLoading={loading} renderMode={renderMode} />
                 ) : teamParticipant ? (
-                  // "Timo: answer" as one reply: the name floats at the start of
-                  // the first line, and its colour is the member's own, so a
-                  // transcript is easy to scan without opening the Team tab.
+                  // A team reply is clamped in the member's own colour: the name
+                  // heads the block, the answer keeps the full width below it, so
+                  // a transcript is easy to scan without opening the Team tab.
                   <div
                     data-guide="team-message-name"
-                    className="min-w-0 overflow-hidden rounded-md"
+                    className="min-w-0 overflow-hidden rounded-md border-l-2 pl-1"
+                    style={{
+                      borderColor: teamColor(
+                        teamParticipant.slug || teamParticipant.name,
+                      ),
+                    }}
                   >
                     <div className="mb-1 flex flex-wrap items-center gap-1.5">
                       <span
