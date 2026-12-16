@@ -89,6 +89,15 @@ describe("teammate catalogue", () => {
     ).toEqual(expect.arrayContaining(["student", "medical-student"]));
   });
 
+  it("gives the characters tiny AI-flavoured names while keeping search aliases", () => {
+    expect(CATALOG_EN.find((entry) => entry.id === "yoda")?.name).toBe("Master YodAI");
+    expect(CATALOG_DE.find((entry) => entry.id === "yoda")?.name).toBe("Meister YodAI");
+    expect(CATALOG_EN.find((entry) => entry.id === "gerald")?.name).toBe("GerAId");
+    expect(
+      filterCatalogue(CATALOG_EN, { query: "Sherlock Holmes" }).map((entry) => entry.id),
+    ).toContain("sherlock");
+  });
+
   it("requires the catalogue characters to keep their unmistakable voice", () => {
     for (const catalog of [CATALOG_EN, CATALOG_DE]) {
       for (const entry of catalog.filter((item) => item.types.includes("characters"))) {

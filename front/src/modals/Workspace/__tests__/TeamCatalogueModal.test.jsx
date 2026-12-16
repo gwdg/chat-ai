@@ -50,7 +50,7 @@ describe("TeamCatalogueModal", () => {
     expect(screen.getByRole("checkbox", { name: /Timo/ })).toBeDisabled();
 
     fireEvent.click(screen.getByRole("button", { name: "Characters" }));
-    expect(screen.getByText("Master Yoda")).toBeInTheDocument();
+    expect(screen.getByText("Master YodAI")).toBeInTheDocument();
     expect(screen.queryByText("Timo")).not.toBeInTheDocument();
   });
 
@@ -60,12 +60,12 @@ describe("TeamCatalogueModal", () => {
     );
 
     fireEvent.click(screen.getByRole("button", { name: "Named" }));
-    expect(screen.getByText("Master Yoda")).toBeInTheDocument();
+    expect(screen.getByText("Master YodAI")).toBeInTheDocument();
     expect(screen.queryByText("Note-taker")).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Roles" }));
     expect(screen.getByText("Note-taker")).toBeInTheDocument();
-    expect(screen.queryByText("Master Yoda")).not.toBeInTheDocument();
+    expect(screen.queryByText("Master YodAI")).not.toBeInTheDocument();
   });
 
   it("searches names and tags, then adds the selection", async () => {
@@ -76,10 +76,10 @@ describe("TeamCatalogueModal", () => {
     fireEvent.change(screen.getByRole("searchbox"), {
       target: { value: "yoda" },
     });
-    expect(screen.getByText("Master Yoda")).toBeInTheDocument();
-    expect(screen.queryByText("Gerald")).not.toBeInTheDocument();
+    expect(screen.getByText("Master YodAI")).toBeInTheDocument();
+    expect(screen.queryByText("GerAId")).not.toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("checkbox", { name: /Master Yoda/ }));
+    fireEvent.click(screen.getByRole("checkbox", { name: /Master YodAI/ }));
     fireEvent.click(
       screen.getByRole("button", { name: /Add selected \(1\)/ }),
     );
@@ -87,7 +87,7 @@ describe("TeamCatalogueModal", () => {
     await waitFor(() =>
       expect(addCatalogueEntries).toHaveBeenCalledWith(
         "w1",
-        [expect.objectContaining({ id: "yoda", name: "Master Yoda" })],
+        [expect.objectContaining({ id: "yoda", name: "Master YodAI" })],
         "en",
       ),
     );

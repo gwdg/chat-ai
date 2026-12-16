@@ -58,6 +58,7 @@ describe("catalogue profile refresh", () => {
       }),
     );
     expect(update).toEqual({
+      name: yoda.name,
       prompt: yoda.prompt,
       saying: yoda.saying,
       catalogueId: "yoda",
@@ -87,6 +88,7 @@ cryptic, and a good question pleases you more than a quick answer.
       row({ slug: "meister-yoda", name: "Master Yoda", prompt: legacyYoda }),
     );
     expect(update).toEqual({
+      name: yoda.name,
       prompt: yoda.prompt,
       saying: yoda.saying,
       catalogueId: "yoda",
@@ -130,6 +132,7 @@ cryptic, and a good question pleases you more than a quick answer.
       expect.objectContaining({
         id: "p1",
         workspaceId: "w1",
+        name: yoda.name,
         prompt: yoda.prompt,
         saying: yoda.saying,
         catalogueId: "yoda",
