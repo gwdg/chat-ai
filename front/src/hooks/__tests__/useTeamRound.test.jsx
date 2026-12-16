@@ -240,6 +240,9 @@ describe("useTeamRound dynamics in virtual groups", () => {
       (message) => message?.meta?.teamParticipant,
     );
     expect(teamMessages[0].content[0].text).toBe("The effect is medium.");
+    expect(
+      teamMessages[0].meta.agent?.[0]?.content?.[0]?.text,
+    ).toBe("The effect is medium.");
     expect(teamMessages[1].content[0].text).toBe("The control is missing.");
     expect(teamMessages[1].meta.teamSuggestions).toEqual([
       "Run a control",

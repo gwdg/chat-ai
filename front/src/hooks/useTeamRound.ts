@@ -108,7 +108,12 @@ export function useTeamRound({
   }, []);
 
   const patchTurn = useCallback(
-    (turnId: string, text: string, done = false) => {
+    (
+      turnId: string,
+      text: string,
+      done = false,
+      agentMessages: any[] | null = null,
+    ) => {
       setLocalState((prev: any) => {
         if (!prev?.messages) return prev;
         let changed = false;
@@ -119,6 +124,14 @@ export function useTeamRound({
             ...message,
             content: [{ type: "text", text }],
             loading: !done,
+            ...(agentMessages
+              ? {
+                  meta: {
+                    ...(message.meta || {}),
+                    agent: agentMessages,
+                  },
+                }
+              : {}),
           };
         });
         return changed ? { ...prev, messages, flush: done } : prev;
@@ -440,11 +453,12 @@ export function useTeamRound({
           signal: turnAbort.signal,
           isCancelled: () =>
             cancelledRef.current || turnAbort.signal.aborted,
-          onText: (text) => patchTurn(turnId, text),
+          onUpdate: ({ text, agentMessages }) =>
+            patchTurn(turnId, text, false, agentMessages),
         });
 
         if (result.cancelled || cancelledRef.current) {
-          patchTurn(turnId, result.text, true);
+          patchTurn(turnId, result.text, true, result.agentMessages ?? []);
           break;
         }
         if (result.passed) {
@@ -468,7 +482,7 @@ export function useTeamRound({
           continue;
         }
         // A file path in the answer is a citation; keep it as written.
-        patchTurn(turnId, result.text, true);
+        patchTurn(turnId, result.text, true, result.agentMessages ?? []);
         const excerpt = String(result.text ?? "")
           .replace(/\s+/g, " ")
           .trim();

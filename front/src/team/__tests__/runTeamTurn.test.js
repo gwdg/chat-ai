@@ -162,6 +162,110 @@ describe("runParticipantTurn", () => {
     );
   });
 
+  it("streams thinking blocks and tool steps through onUpdate", async () => {
+    chatCompletions
+      .mockImplementationOnce(async function* () {
+        yield {
+          choices: [
+            { delta: { reasoning: "Need to inspect the notes. " } },
+          ],
+        };
+        yield {
+          choices: [{ delta: { content: "Let me read it. " } }],
+        };
+        yield {
+          choices: [
+            {
+              delta: {
+                tool_calls: [
+                  {
+                    index: 0,
+                    id: "call-1",
+                    function: {
+                      name: "search_files",
+                      arguments: JSON.stringify({
+                        query: "effect",
+                        path: "/notes",
+                        max_results: 5,
+                      }),
+                    },
+                  },
+                ],
+              },
+            },
+          ],
+        };
+      })
+      .mockImplementationOnce(async function* () {
+        yield { choices: [{ delta: { reasoning: "Found the line." } }] };
+        yield { choices: [{ delta: { content: "The answer is on line 2." } }] };
+      });
+
+    const updates = [];
+    const participant = member("analyst", "Analyst");
+    const result = await runParticipantTurn({
+      participant,
+      team: [participant],
+      messages: [
+        { role: "user", content: [{ type: "text", text: "Where is the effect?" }] },
+      ],
+      model: "m1",
+      vfs: fakeVfs,
+      onUpdate: (update) => updates.push(update),
+    });
+
+    expect(result.text).toBe("Let me read it. The answer is on line 2.");
+    expect(result.agentMessages).toHaveLength(3);
+    expect(result.agentMessages[0].content.map((block) => block.type)).toEqual([
+      "thinking",
+      "text",
+      "toolCall",
+    ]);
+    expect(result.agentMessages[0].content[0].thinking).toContain(
+      "Need to inspect the notes.",
+    );
+    expect(result.agentMessages[0].content[2].name).toBe("search_files");
+    expect(result.agentMessages[1].role).toBe("toolResult");
+    expect(result.agentMessages[1].content[0].text).toContain(
+      "/notes/a.md:2:",
+    );
+    expect(result.agentMessages[2].content.map((block) => block.type)).toEqual([
+      "thinking",
+      "text",
+    ]);
+
+    expect(
+      updates.some((update) =>
+        update.agentMessages.some((message) =>
+          (message.content ?? []).some(
+            (block) =>
+              block.type === "thinking" &&
+              block.thinking.includes("Need to inspect the notes."),
+          ),
+        ),
+      ),
+    ).toBe(true);
+    expect(
+      updates.some((update) =>
+        update.agentMessages.some((message) =>
+          (message.content ?? []).some(
+            (block) =>
+              block.type === "toolCall" && block.name === "search_files",
+          ),
+        ),
+      ),
+    ).toBe(true);
+    expect(
+      updates.some((update) =>
+        update.agentMessages.some(
+          (message) =>
+            message.role === "toolResult" &&
+            message.content[0].text.includes("/notes/a.md:2:"),
+        ),
+      ),
+    ).toBe(true);
+  });
+
   it("treats PASS as silence and refuses path traversal", async () => {
     chatCompletions
       .mockImplementationOnce(
