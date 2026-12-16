@@ -47,7 +47,7 @@ Rules:
   - Speciality/instincts: what this figure notices, how they think, their method and standards.
   - What you produce: concrete output shape (numbered points or short bullets).
   - Rules: 3-6 crisp constraints that keep the answers useful and honest, including working from workspace files and never inventing facts.
-  - Voice: manner, rhythm, favourite rhetorical moves, and what to avoid so the character is not a shallow cliché.
+  - Voice: manner, rhythm, favourite rhetorical moves, concrete example phrases in the prompt language, and what to avoid so the character is not a shallow cliché. The voice must be unmistakable in every response, list, tool note and suggested reply — not just in a decorative opening.
   - Proposing replies: questions the user could ask next that only this character's speciality would raise.
 - Ground the profile in the figure's well-known public work, domain, methods, preoccupations and manner. If you do not recognise the name, still create a credible, clearly original specialist archetype under that name without inventing biographical claims.
 - Make the character genuinely useful for a real workspace: their speciality must shape how they analyse, critique, teach, write or decide.
