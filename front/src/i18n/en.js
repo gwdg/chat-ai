@@ -268,6 +268,8 @@ export default {
       "Open the Meta chat: ask about your chats, topics, settings, and memories, or get step-by-step guidance for Chat AI features. Proposed changes apply only after you confirm them.",
     last_checked: "Last checked: {{date}}",
     changes_title: "What's New",
+    changes_tooltip:
+      "Shows chats, topics, memories, agents, sessions and files changed since the last check. Use “Check now” to refresh the report.",
     files_tab: "Workspace",
     sessions_tab: "Sessions",
     agents_tab: "Agents",
@@ -1165,6 +1167,15 @@ export default {
       step1: "Open the Meta chat from the AI icon in the sidebar.",
       step2: "Ask it to list workspaces and attach one, for example: “Attach Research workspace to agent 1.”",
       step3: "Review the workspace-link proposal and click Accept changes.",
+    },
+    meta_chat_changes: {
+      title: "Use the What's New panel",
+      step1:
+        "Open the Meta chat from the AI icon in the sidebar. The What's New panel sits next to the conversation.",
+      step2:
+        "Hover the info icon next to “What's New” to read what the panel reports: chats, topics, memories, agents, sessions and files changed since the last check.",
+      step3:
+        "Click Check now to refresh the report. The timestamp below shows the date and time of the last check, and the links in the report open the changed chat, session or file.",
     },
     meta_chat_digest: {
       title: "Get a what's-new digest",
