@@ -301,6 +301,25 @@ describe("team prompts", () => {
     expect(system).toContain("- Note-taker: Does Note-taker things.");
     expect(payload.messages[1].content).toContain("What does run 3 show?");
 
+    const voicedParticipant = member(
+      "analyst",
+      "Analyst",
+      "# Analyst\n\nDoes Analyst things.\n\n## Voice\n- Measured and qualification-rich: \"On this evidence...\".\n- Traits: calm and sceptical.\n## Proposing replies from your seat\nAsk for the comparison.",
+    );
+    const voicedPayload = buildReplySuggestionPayload({
+      participant: voicedParticipant,
+      team: [voicedParticipant, team[0]],
+      messages,
+      model: "m1",
+      language: "en",
+    });
+    const voicedSystem = voicedPayload.messages[0].content;
+    expect(voicedSystem).toContain("Your voice, manner and unique traits");
+    expect(voicedSystem).toContain("Measured and qualification-rich");
+    expect(voicedSystem).toContain("Traits: calm and sceptical.");
+    expect(voicedSystem).toContain("sounds as if Analyst were asking it out loud");
+    expect(voicedSystem).toContain("avoid neutral assistant phrasing");
+
     const otherPayload = buildReplySuggestionPayload({
       participant: team[0],
       team,

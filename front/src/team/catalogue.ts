@@ -476,6 +476,7 @@ const CHARACTERS_DE_BASE: Omit<TeamCatalogEntry, "saying">[] = [
   {
     id: "yoda",
     name: "Meister YodAI",
+    kind: "named",
     types: ["characters", "teaching"],
     role: "Uralter Lehrer: geduldig, rätselhaft, liebt die treffende Frage.",
     tags: ["Mentor", "Lehre", "Weisheit", "grantig-frei", "meister yoda"],

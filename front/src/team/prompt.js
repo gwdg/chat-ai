@@ -149,9 +149,19 @@ export function participantSpecialty(participant) {
   return role || detail;
 }
 
+/** The voice/traits section of a member profile, for suggestion prompts. */
+export function participantVoice(participant) {
+  const prompt = String(participant?.prompt || "");
+  const match = prompt.match(
+    /(?:^|\n)##\s+(?:Voice|Stimme)\b[^\n]*\n+([\s\S]*?)(?=\n##\s|$)/i,
+  );
+  return match?.[1]?.trim() || "";
+}
+
 function suggestionLens(participant, team = []) {
   const name = participant?.name || "this character";
   const specialty = participantSpecialty(participant);
+  const voice = participantVoice(participant);
   const peers = (team || [])
     .filter((member) => member?.slug !== participant?.slug && member?.name)
     .map((member) => {
@@ -167,6 +177,10 @@ function suggestionLens(participant, team = []) {
     `Every suggestion must grow out of the concerns, method and standards described in your profile above. Do not offer generic follow-ups that any assistant could make (for example "tell me more" or "what should I do next"); make each one a question or request that clearly belongs to ${name}'s specialty.`,
     `Use your speciality as a constraint, not decoration: each suggestion must name or clearly imply a concern, method, check or artifact from your profile; if a suggestion could be made by any generic assistant, replace it.`,
     "Vary the angles inside your specialty: for example, probe the assumption your profile would challenge, ask for the evidence, artifact or check your profile would demand, or ask for the next decision your profile would own. Keep your character's word choice and question style in the suggestions themselves, not only in a decorative opening.",
+    voice
+      ? `Your voice, manner and unique traits (apply them to the wording and syntax of the suggested questions themselves):\n${voice}`
+      : "",
+    `Write every suggestion so it sounds as if ${name} were asking it out loud: match ${name}'s cadence, favourite rhetorical moves and characteristic phrasing, and avoid neutral assistant phrasing.`,
     peers
       ? `Other teammates have different specialities:\n${peers}\nDo not repeat their angle or write a suggestion one of them would make; yours must sound like ${name}.`
       : "",
