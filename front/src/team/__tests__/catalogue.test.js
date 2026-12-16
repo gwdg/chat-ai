@@ -64,6 +64,31 @@ describe("teammate catalogue", () => {
     }
   });
 
+  it("offers real-world professions alongside the roles and characters", () => {
+    for (const id of [
+      "physician",
+      "nurse",
+      "medical-student",
+      "student",
+      "lawyer",
+      "software-engineer",
+      "teacher",
+      "social-worker",
+      "architect",
+      "accountant",
+      "product-manager",
+    ]) {
+      expect(CATALOG_EN.find((entry) => entry.id === id)?.kind).toBe("role");
+      expect(CATALOG_DE.find((entry) => entry.id === id)?.kind).toBe("role");
+    }
+    expect(
+      filterCatalogue(CATALOG_EN, { query: "doctor" }).map((entry) => entry.id),
+    ).toContain("physician");
+    expect(
+      filterCatalogue(CATALOG_EN, { query: "student" }).map((entry) => entry.id),
+    ).toEqual(expect.arrayContaining(["student", "medical-student"]));
+  });
+
   it("offers characters, including a grumpy one and Master Yoda", () => {
     const characters = CATALOG_EN.filter((entry) =>
       entry.types.includes("characters"),

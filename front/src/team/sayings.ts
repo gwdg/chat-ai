@@ -150,6 +150,72 @@ const SAYINGS: SayingEntry[] = [
     en: "Choose your next move:",
     de: "Wähle deinen nächsten Zug:",
   },
+  {
+    ids: ["physician"],
+    names: ["Physician", "Ärztin"],
+    en: "From a clinical eye, ask:",
+    de: "Mit klinischem Blick gefragt:",
+  },
+  {
+    ids: ["nurse"],
+    names: ["Nurse", "Pflegefachkraft"],
+    en: "At the bedside, I would ask:",
+    de: "Am Bett würde ich fragen:",
+  },
+  {
+    ids: ["medical-student"],
+    names: ["Medical student", "Medizinstudent"],
+    en: "For exam practice, ask:",
+    de: "Für die Prüfung frag:",
+  },
+  {
+    ids: ["student"],
+    names: ["Student", "Studentin"],
+    en: "From one student to another:",
+    de: "Von Studentin zu Studentin:",
+  },
+  {
+    ids: ["lawyer"],
+    names: ["Lawyer", "Anwältin"],
+    en: "To close the legal gap, ask:",
+    de: "Um die rechtliche Lücke zu schließen, frag:",
+  },
+  {
+    ids: ["software-engineer"],
+    names: ["Software engineer", "Softwareentwickler"],
+    en: "The next debugging question:",
+    de: "Die nächste Debugging-Frage:",
+  },
+  {
+    ids: ["teacher"],
+    names: ["Teacher", "Lehrkraft"],
+    en: "For the next lesson step, ask:",
+    de: "Für den nächsten Unterrichtsschritt frag:",
+  },
+  {
+    ids: ["social-worker"],
+    names: ["Social worker", "Sozialarbeiterin"],
+    en: "To open the next door, ask:",
+    de: "Um die nächste Tür zu öffnen, frag:",
+  },
+  {
+    ids: ["architect"],
+    names: ["Architect", "Architektin"],
+    en: "Before drawing the form, ask:",
+    de: "Bevor die Form entsteht, frag:",
+  },
+  {
+    ids: ["accountant"],
+    names: ["Accountant", "Buchhalterin"],
+    en: "To reconcile the figure, ask:",
+    de: "Um die Zahl abzustimmen, frag:",
+  },
+  {
+    ids: ["product-manager"],
+    names: ["Product manager", "Produktmanagerin"],
+    en: "The next product question:",
+    de: "Die nächste Produktfrage:",
+  },
 ];
 
 const normalize = (value: unknown) =>
