@@ -544,6 +544,8 @@ export default {
         "Open Add teammates again and switch to the Suggestion tab: it proposes members from this chat and the file tree. Accepting one records the member in this workspace's team.",
       step5:
         "While Team active is on, the team decides after every chat reply whether a member should answer (the chair stays silent unless someone is mentioned or a teammate clearly adds value); Run now starts a round on the conversation as it stands — no new message, even when a teammate spoke last — and Stop ends it. After a round, the team proposes follow-up prompts under its answer — click one to fill the prompt without sending. A team message with an HTML or diagram block also offers Save to workspace, which writes it under design/.",
+      step6:
+        "Use the Consultation section for advice on demand: Challenge asks for the strongest objection (a devil's advocate), Second opinion asks another character for an independent view, and Decision brief produces a recommendation with options, trade-offs, assumptions, uncertainty, open questions and a next step. These never start automatically, so the team stays quiet until you ask.",
     },
     workspace_overview: {
       title: "Workspaces",
@@ -3728,6 +3730,24 @@ export default {
       "Start a round on the conversation as it stands, without a new message",
     this_chat: "This chat",
     stop: "Stop",
+    consultation_title: "Consultation",
+    challenge: "Challenge",
+    challenge_hint: "Ask for the strongest objection to the current answer",
+    second_opinion: "Second opinion",
+    second_opinion_hint: "Ask another active character for an independent second opinion",
+    consultation_brief: "Decision brief",
+    consultation_brief_hint:
+      "Turn the conversation into a recommendation, options, assumptions and open questions",
+    consultation_hint:
+      "On demand only — the team will not run these automatically.",
+    devil_advocate_name: "Devil's Advocate",
+    consultation_lead_name: "Consultation Lead",
+    reason_dissent: "asked to challenge the current answer",
+    "reason_second-opinion": "asked for a second opinion",
+    reason_brief: "asked for a decision brief",
+    consultation_badge_dissent: "challenge",
+    "consultation_badge_second-opinion": "second opinion",
+    consultation_badge_brief: "decision brief",
     add: "Add a team member",
     suggest: "Suggest team members",
     empty:

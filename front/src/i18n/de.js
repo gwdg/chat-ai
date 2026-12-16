@@ -556,6 +556,8 @@ export default {
         "Öffnen Sie erneut „Mitglieder hinzufügen“ und wechseln Sie zum Reiter „Vorschlag“: Er schlägt Mitglieder aus diesem Chat und dem Dateibaum vor. Übernehmen legt das Mitglied im Team dieses Arbeitsbereichs an.",
       step5:
         "Solange „Team aktiv“ an ist, entscheidet das Team nach jeder Chat-Antwort, ob ein Mitglied antworten sollte (der Vorsitz bleibt still, außer jemand wird genannt oder ein Teammitglied bringt klar Mehrwert); „Jetzt starten“ beginnt eine Runde zum aktuellen Gesprächsstand — ohne neue Nachricht, auch wenn zuletzt ein Mitglied geantwortet hat — und „Stopp“ beendet sie. Nach einer Runde schlägt das Team unter seiner Antwort Anschlussfragen vor — ein Klick übernimmt sie in den Prompt, ohne sie zu senden. Eine Team-Nachricht mit HTML- oder Diagrammblock bietet zusätzlich „Im Arbeitsbereich speichern“ und legt sie unter design/ ab.",
+      step6:
+        "Der Bereich „Beratung“ liefert Unterstützung auf Abruf: „Hinterfragen“ fordert den stärksten Einwand (eine kritische Gegenstimme), „Zweitmeinung“ bittet ein anderes Mitglied um eine unabhängige Sicht, und „Beratungsmemo“ erstellt eine Empfehlung mit Optionen, Zielkonflikten, Annahmen, Unsicherheit, offenen Fragen und nächstem Schritt. Diese Schritte starten nie automatisch — das Team bleibt still, bis Sie es fragen.",
     },
     workspace_overview: {
       title: "Arbeitsbereiche",
@@ -3759,6 +3761,25 @@ export default {
       "Startet eine Runde zum aktuellen Gesprächsstand, ohne neue Nachricht",
     this_chat: "Dieser Chat",
     stop: "Stopp",
+    consultation_title: "Beratung",
+    challenge: "Hinterfragen",
+    challenge_hint: "Nach dem stärksten Einwand gegen die aktuelle Antwort fragen",
+    second_opinion: "Zweitmeinung",
+    second_opinion_hint:
+      "Ein anderes aktives Mitglied um eine unabhängige Zweitmeinung bitten",
+    consultation_brief: "Beratungsmemo",
+    consultation_brief_hint:
+      "Das Gespräch in Empfehlung, Optionen, Annahmen und offene Fragen verdichten",
+    consultation_hint:
+      "Nur auf Abruf — das Team startet diese Schritte nicht automatisch.",
+    devil_advocate_name: "Kritische Gegenstimme",
+    consultation_lead_name: "Beratungsleitung",
+    reason_dissent: "wurde gebeten, die aktuelle Antwort zu hinterfragen",
+    "reason_second-opinion": "wurde um eine Zweitmeinung gebeten",
+    reason_brief: "wurde um ein Beratungsmemo gebeten",
+    consultation_badge_dissent: "Gegencheck",
+    "consultation_badge_second-opinion": "Zweitmeinung",
+    consultation_badge_brief: "Beratungsmemo",
     add: "Mitglied hinzufügen",
     suggest: "Mitglieder vorschlagen",
     empty:

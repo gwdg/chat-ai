@@ -33,6 +33,12 @@ import {
 import { updateTeamRound } from "../team/roundStore";
 import { resolveTeamLanguage } from "../team/language";
 import { refreshCatalogueProfiles } from "../team/profileRefresh";
+import {
+  CONSULTATION_LEAD_PROMPT,
+  DEVILS_ADVOCATE_PROMPT,
+  secondOpinionProfile,
+  type TeamConsultationMode,
+} from "../team/consultation";
 import { useToast } from "./useToast";
 
 /** The panel's Run now button: answer the conversation as it stands, without a new prompt. */
@@ -44,6 +50,8 @@ export const TEAM_DIRECT_EVENT = "chatai:team-direct";
 export const TEAM_MEMBER_RUN_EVENT = "chatai:team-member-run";
 /** The panel's suggest-reply button: that character proposes replies for the user. */
 export const TEAM_MEMBER_SUGGEST_EVENT = "chatai:team-member-suggest";
+/** On-demand consultation: one focused dissent, second opinion or decision brief. */
+export const TEAM_CONSULTATION_EVENT = "chatai:team-consultation";
 
 /**
  * Runs a team round on one chat: an invisible chair picks a member, the member
@@ -141,7 +149,12 @@ export function useTeamRound({
   );
 
   const addTurnMessage = useCallback(
-    (member: TeamParticipantRow, turnId: string, roundId: string) => {
+    (
+      member: TeamParticipantRow,
+      turnId: string,
+      roundId: string,
+      extraMeta: Record<string, unknown> = {},
+    ) => {
       setLocalState((prev: any) => {
         const messages = [...prev.messages];
         const last = messages[messages.length - 1];
@@ -167,6 +180,7 @@ export function useTeamRound({
             },
             teamTurnId: turnId,
             teamRoundId: roundId,
+            ...extraMeta,
           },
         };
         // Keep the trailing empty user placeholder last: it is where the next
@@ -723,6 +737,189 @@ export function useTeamRound({
     [i18n.language, setLocalState, timeout],
   );
 
+  /** One focused consultation turn, requested from the Team panel. */
+  const runConsultation = useCallback(
+    async (mode: TeamConsultationMode) => {
+      if (runningRef.current || startingRef.current) return;
+      startingRef.current = true;
+      try {
+        const conversation = conversationRef.current;
+        const snapshot = localStateRef.current;
+        if (!conversation || !snapshot) return;
+        const ids = workspaceKeyRef.current
+          ? workspaceKeyRef.current.split(",")
+          : [];
+        if (!ids.length) return;
+
+        const languages = new Map<string, "en" | "de">();
+        const activeIds: string[] = [];
+        for (const workspaceId of ids) {
+          const row = await getWorkspace(workspaceId).catch(() => undefined);
+          languages.set(
+            workspaceId,
+            resolveTeamLanguage(row?.teamLanguage, i18n.language),
+          );
+          if (row?.teamEnabled !== false) activeIds.push(workspaceId);
+        }
+        if (!activeIds.length) return;
+        const members = await listEnabledTeamParticipants(activeIds);
+        if (!members.length) return;
+
+        const lastTeam = [...(snapshot.messages || [])]
+          .reverse()
+          .find((message: any) => message?.meta?.teamParticipant?.slug);
+        const lastSlug = lastTeam?.meta?.teamParticipant?.slug;
+        const chatModel =
+          (typeof snapshot.settings?.model === "string"
+            ? snapshot.settings.model
+            : snapshot.settings?.model?.id) || undefined;
+
+        let participant;
+        let model = chatModel;
+        if (mode === "second-opinion") {
+          const selected =
+            members.find((member) => member.slug !== lastSlug) ?? members[0];
+          participant = {
+            ...selected,
+            prompt: secondOpinionProfile(selected),
+          };
+          model = selected.model || chatModel;
+        } else {
+          const workspaceId = activeIds[0];
+          const host = members.find((member) => member.workspaceId === workspaceId) ?? members[0];
+          participant = {
+            id: `team-${mode}`,
+            workspaceId,
+            slug: mode,
+            name:
+              mode === "dissent"
+                ? t("team.devil_advocate_name")
+                : t("team.consultation_lead_name"),
+            prompt:
+              mode === "dissent"
+                ? DEVILS_ADVOCATE_PROMPT
+                : CONSULTATION_LEAD_PROMPT,
+            saying: null,
+            enabled: true,
+            model: null,
+            createdAt: Date.now(),
+            lastModified: Date.now(),
+          };
+          model = host?.model || chatModel;
+        }
+
+        runningRef.current = true;
+        cancelledRef.current = false;
+        updateTeamRound({
+          running: true,
+          turn: 1,
+          speaker: participant.name,
+          reason: t(`team.reason_${mode}`),
+        });
+        const turnAbort = new AbortController();
+        turnAbortRef.current = turnAbort;
+        const turnId = `team-${mode}-${Date.now()}`;
+        const roundId = `team-consult-${Date.now()}`;
+        addTurnMessage(participant, turnId, roundId, {
+          teamConsultation: mode,
+        });
+        let workspace: Awaited<ReturnType<typeof openTeamWorkspace>> | null =
+          null;
+        try {
+          workspace = await openTeamWorkspace(
+            participant.workspaceId,
+            conversation,
+          ).catch(() => null);
+          const fileIndex = workspace
+            ? await listWorkspaceIndex(workspace.vfs).catch(() => [])
+            : [];
+          let toolset = null;
+          if (workspace) {
+            try {
+              const { createTeamToolset } = await import("../team/toolset");
+              toolset = await createTeamToolset({
+                conversationId: conversation,
+                workspaceId: participant.workspaceId,
+                vfs: workspace.vfs,
+                settings: snapshot.settings || {},
+                vision:
+                  Array.isArray(snapshot.settings?.model?.input) &&
+                  snapshot.settings.model.input.includes("image"),
+              });
+            } catch {
+              // The consultation can still use the transcript without tools.
+            }
+          }
+          const result = await runParticipantTurn({
+            participant,
+            team: members,
+            messages: snapshot.messages || [],
+            answered: [],
+            fileIndex,
+            model: model || participant.model || undefined,
+            settings: snapshot.settings || {},
+            timeout,
+            vfs: workspace?.vfs,
+            toolset,
+            signal: turnAbort.signal,
+            isCancelled: () =>
+              cancelledRef.current || turnAbort.signal.aborted,
+            onUpdate: ({ text, agentMessages }) =>
+              patchTurn(turnId, text, false, agentMessages),
+            language: languages.get(participant.workspaceId) ?? "en",
+            stimulus: false,
+          });
+          if (result.cancelled || cancelledRef.current) {
+            patchTurn(turnId, result.text, true, result.agentMessages ?? []);
+            return;
+          }
+          if (result.passed) {
+            const answer = String(result.text ?? "").trim();
+            notifySuccess(
+              t(answer ? "team.skipped_pass" : "team.skipped_empty", {
+                name: participant.name,
+              }),
+              5000,
+            );
+            setLocalState((prev: any) => ({
+              ...prev,
+              messages: (prev?.messages || []).filter(
+                (message: any) => message?.meta?.teamTurnId !== turnId,
+              ),
+              flush: true,
+            }));
+            return;
+          }
+          patchTurn(turnId, result.text, true, result.agentMessages ?? []);
+        } finally {
+          try {
+            workspace?.close();
+          } catch {}
+          if (turnAbortRef.current === turnAbort) turnAbortRef.current = null;
+        }
+      } finally {
+        runningRef.current = false;
+        cancelledRef.current = false;
+        startingRef.current = false;
+        updateTeamRound({
+          running: false,
+          turn: 0,
+          speaker: null,
+          reason: null,
+        });
+      }
+    },
+    [
+      addTurnMessage,
+      i18n.language,
+      notifySuccess,
+      patchTurn,
+      setLocalState,
+      t,
+      timeout,
+    ],
+  );
+
   // Auto-start after a finished user turn. `useSendMessage` announces the end of
   // every plain turn; the guard above rejects anything but a real answer.
   useEffect(() => {
@@ -770,6 +967,12 @@ export function useTeamRound({
         void suggestReplyForMember(slug);
       }
     };
+    const onConsultation = (event: Event) => {
+      const mode = (event as CustomEvent)?.detail?.mode;
+      if (!runningRef.current && mode) {
+        void runConsultation(mode);
+      }
+    };
     const onDirect = () => {
       if (!runningRef.current) {
         // No stimulus: the user's own message is the prompt, and its @mention
@@ -782,15 +985,17 @@ export function useTeamRound({
     window.addEventListener(TEAM_DIRECT_EVENT, onDirect);
     window.addEventListener(TEAM_MEMBER_RUN_EVENT, onMember);
     window.addEventListener(TEAM_MEMBER_SUGGEST_EVENT, onMemberSuggest);
+    window.addEventListener(TEAM_CONSULTATION_EVENT, onConsultation);
     window.addEventListener(TEAM_STOP_EVENT, onStop);
     return () => {
       window.removeEventListener(TEAM_STIMULUS_EVENT, onRun);
       window.removeEventListener(TEAM_DIRECT_EVENT, onDirect);
       window.removeEventListener(TEAM_MEMBER_RUN_EVENT, onMember);
       window.removeEventListener(TEAM_MEMBER_SUGGEST_EVENT, onMemberSuggest);
+      window.removeEventListener(TEAM_CONSULTATION_EVENT, onConsultation);
       window.removeEventListener(TEAM_STOP_EVENT, onStop);
     };
-  }, [startRound, stop, suggestReplyForMember]);
+  }, [runConsultation, startRound, stop, suggestReplyForMember]);
 
   // Leaving the chat stops its round, but only a round that is actually running:
   // the first message of a new chat navigates from `/chat` to `/chat/<id>` and

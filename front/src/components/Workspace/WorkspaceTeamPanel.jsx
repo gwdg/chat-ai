@@ -2,9 +2,11 @@ import { useEffect, useMemo, useSyncExternalStore } from "react";
 import { useTranslation } from "react-i18next";
 import {
   Bot,
+  FileText,
   Lightbulb,
   Pencil,
   Play,
+  ShieldAlert,
   Square,
   Trash2,
   TriangleAlert,
@@ -30,6 +32,7 @@ import {
   subscribeTeamRound,
 } from "../../team/roundStore";
 import {
+  TEAM_CONSULTATION_EVENT,
   TEAM_MEMBER_RUN_EVENT,
   TEAM_MEMBER_SUGGEST_EVENT,
   TEAM_STIMULUS_EVENT,
@@ -211,6 +214,12 @@ export default function WorkspaceTeamPanel({
     );
   };
 
+  const requestConsultation = (mode) => {
+    window.dispatchEvent(
+      new CustomEvent(TEAM_CONSULTATION_EVENT, { detail: { mode } }),
+    );
+  };
+
   const removeMember = async (member) => {
     try {
       await removeTeamMember(member);
@@ -378,6 +387,50 @@ export default function WorkspaceTeamPanel({
           {suggestRepliesRow(ids[0])}
         </>
       )}
+
+      <div className="mt-1 border-t border-base-300 pt-2" data-guide="team-consultation">
+        <p className="mb-1 px-1 text-[10px] font-semibold uppercase tracking-wider text-base-content/45">
+          {t("team.consultation_title")}
+        </p>
+        <div className="flex flex-wrap gap-1 px-1">
+          <button
+            type="button"
+            data-guide="team-challenge"
+            disabled={!total || !anyActive || round.running}
+            onClick={() => requestConsultation("dissent")}
+            title={t("team.challenge_hint")}
+            className="flex items-center gap-1 rounded border border-base-300 px-1.5 py-1 text-[10px] font-medium text-base-content/70 transition hover:border-warning hover:text-warning disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            <ShieldAlert className="h-3 w-3" aria-hidden="true" />
+            {t("team.challenge")}
+          </button>
+          <button
+            type="button"
+            data-guide="team-second-opinion"
+            disabled={!total || !anyActive || round.running}
+            onClick={() => requestConsultation("second-opinion")}
+            title={t("team.second_opinion_hint")}
+            className="flex items-center gap-1 rounded border border-base-300 px-1.5 py-1 text-[10px] font-medium text-base-content/70 transition hover:border-accent hover:text-accent disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            <Lightbulb className="h-3 w-3" aria-hidden="true" />
+            {t("team.second_opinion")}
+          </button>
+          <button
+            type="button"
+            data-guide="team-consultation-brief"
+            disabled={!total || !anyActive || round.running}
+            onClick={() => requestConsultation("brief")}
+            title={t("team.consultation_brief_hint")}
+            className="flex items-center gap-1 rounded border border-base-300 px-1.5 py-1 text-[10px] font-medium text-base-content/70 transition hover:border-accent hover:text-accent disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            <FileText className="h-3 w-3" aria-hidden="true" />
+            {t("team.consultation_brief")}
+          </button>
+        </div>
+        <p className="mt-1 px-1 text-[9px] leading-relaxed text-base-content/45">
+          {t("team.consultation_hint")}
+        </p>
+      </div>
 
       <div className="min-h-0 flex-1 overflow-y-auto">
         {perWorkspace.map(({ id, members }) => (

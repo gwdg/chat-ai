@@ -75,6 +75,7 @@ export default React.memo(({ localState, setLocalState, message_index, modelsDat
   // An answer written by an AI-team member is a normal assistant message with its
   // speaker attached, so the transcript shows who said what.
   const teamParticipant = message?.meta?.teamParticipant;
+  const teamConsultation = message?.meta?.teamConsultation;
   const loading = message?.loading || false;
   // The value a fence reads must stay stable while its own card updates the
   // message: a changing context value would re-render the whole message (and
@@ -201,6 +202,9 @@ export default React.memo(({ localState, setLocalState, message_index, modelsDat
     teamParticipant && teamSuggestions.length > 0
       ? sayingForParticipant(teamParticipant, i18n.language)
       : null;
+  const teamConsultationLabel = teamConsultation
+    ? t(`team.consultation_badge_${teamConsultation}`)
+    : null;
   const { brand } = useBrand();
   // The brand's AI marker (GAIA's "AI" label) beside every assistant message,
   // and the sentence appended to copied text. Both are brand data, so a brand
@@ -619,6 +623,11 @@ export default React.memo(({ localState, setLocalState, message_index, modelsDat
                       }}
                     >
                       {teamParticipant.name}:
+                      {teamConsultationLabel && (
+                        <span className="ml-1 rounded bg-base-200 px-1 py-0.5 align-middle text-[9px] font-normal uppercase tracking-wide text-base-content/50">
+                          {teamConsultationLabel}
+                        </span>
+                      )}
                     </span>
                     {hasTeamAgentContent ? (
                       <AgentSteps

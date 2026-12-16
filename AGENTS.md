@@ -1800,7 +1800,11 @@ rendered, so a reply never reads "Ada LovelacAI: [Ada LovelacAI] …". The round
 `useTeamRound` resets it when the conversation changes; opening another chat must not show the previous
 chat's speaker or undo offer. `startRound` claims a synchronous `startingRef` before its first await: a
 direct mention dispatches `chatai:team-direct` and `chatai:message-complete` in the same tick, and
-without the claim both would start a round and the chat would get two answers.
+without the claim both would start a round and the chat would get two answers. The Team tab's
+**Consultation** section is on-demand only: `TEAM_CONSULTATION_EVENT` runs one extra turn for dissent
+(`team/consultation.ts#DEVILS_ADVOCATE_PROMPT`), a second opinion based on another member's profile, or
+a structured decision brief (`CONSULTATION_LEAD_PROMPT`) and inserts it as a normal team message with
+`meta.teamConsultation`; none of these start a chair round or automatic follow-ups.
 
 **Settings and follow-ups.** A member may
 carry its own `model` (`TeamParticipantRow.model`), which replaces the chat's model for that member's

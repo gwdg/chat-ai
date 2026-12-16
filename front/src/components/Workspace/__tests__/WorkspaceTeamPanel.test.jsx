@@ -28,6 +28,7 @@ vi.mock("../../../hooks/useTeamRound", () => ({
   TEAM_STIMULUS_EVENT: "chatai:team-stimulus",
   TEAM_MEMBER_RUN_EVENT: "chatai:team-member-run",
   TEAM_MEMBER_SUGGEST_EVENT: "chatai:team-member-suggest",
+  TEAM_CONSULTATION_EVENT: "chatai:team-consultation",
   TEAM_STOP_EVENT: "chatai:team-stop",
 }));
 
@@ -196,6 +197,23 @@ describe("WorkspaceTeamPanel", () => {
       expect(received).toEqual(["note-taker"]);
     } finally {
       window.removeEventListener("chatai:team-member-suggest", listener);
+    }
+  });
+
+  it("requests on-demand consultation modes from the team panel", () => {
+    rows.length = 0;
+    rows.push(member());
+    const received = [];
+    const listener = (event) => received.push(event.detail.mode);
+    window.addEventListener("chatai:team-consultation", listener);
+    try {
+      render(<WorkspaceTeamPanel workspaceIds={["w1"]} />);
+      fireEvent.click(screen.getByRole("button", { name: /Challenge/i }));
+      fireEvent.click(screen.getByRole("button", { name: /Second opinion/i }));
+      fireEvent.click(screen.getByRole("button", { name: /Decision brief/i }));
+      expect(received).toEqual(["dissent", "second-opinion", "brief"]);
+    } finally {
+      window.removeEventListener("chatai:team-consultation", listener);
     }
   });
 
