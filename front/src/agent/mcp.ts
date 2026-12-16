@@ -169,6 +169,36 @@ export class McpUnavailableError extends Error {
 const MAX_NAME = 64;
 const toName = (value: string) => value.replace(/[^a-zA-Z0-9_-]+/g, "_").replace(/^_+|_+$/g, "") || "mcp";
 
+function structuredContentText(result: any): string {
+  const structured = result?.structuredContent;
+  if (structured === undefined) return "";
+  return typeof structured === "string" ? structured : JSON.stringify(structured);
+}
+
+function structuredContentAlreadyInText(content: any, structuredText: string): boolean {
+  return (
+    Array.isArray(content) &&
+    content.some(
+      (part) =>
+        part?.type === "text" &&
+        typeof part.text === "string" &&
+        part.text.includes(structuredText),
+    )
+  );
+}
+
+/** Adds the structured payload as a text block when the server only summarised it in content. */
+function withStructuredContentFallback(result: any) {
+  const structuredText = structuredContentText(result);
+  if (!structuredText) return result;
+  const content = Array.isArray(result?.content) ? result.content : [];
+  if (structuredContentAlreadyInText(content, structuredText)) return result;
+  return {
+    ...result,
+    content: [...content, { type: "text", text: structuredText }],
+  };
+}
+
 function toResult(result: any): AgentToolResult<any> {
   const content: AgentToolResult<any>["content"] = [];
   for (const block of result?.content ?? []) {
@@ -179,7 +209,21 @@ function toResult(result: any): AgentToolResult<any> {
     else content.push({ type: "text", text: `[Unsupported ${block.type} content]` });
   }
   if (!result?.content && result?.toolResult !== undefined) content.push({ type: "text", text: JSON.stringify(result.toolResult) });
-  if (result?.structuredContent && !content.length) content.push({ type: "text", text: JSON.stringify(result.structuredContent) });
+  // A server may put the full data in structuredContent and only a summary in
+  // content. Many clients/models forward only the text blocks, so include the
+  // structured payload as text unless the server already sent it there.
+  const structuredText = structuredContentText(result);
+  if (
+    structuredText &&
+    !content.some(
+      (part) =>
+        part.type === "text" &&
+        typeof part.text === "string" &&
+        part.text.includes(structuredText),
+    )
+  ) {
+    content.push({ type: "text", text: structuredText });
+  }
   if (!content.length) content.push({ type: "text", text: "(no output)" });
   // pi reports a thrown error to the model as a failed tool result
   if (result?.isError) throw new Error(content.map((part) => (part.type === "text" ? part.text : "")).join("\n"));
@@ -389,7 +433,12 @@ const mcpResultText = (result: any) => {
     else if (block.type === "resource_link") lines.push(`[resource ${block.uri}]`);
     else lines.push(`[${block.type ?? "unsupported"} content]`);
   }
-  return lines.filter(Boolean).join("\n") || "(no output)";
+  let text = lines.filter(Boolean).join("\n");
+  const structuredText = structuredContentText(result);
+  if (structuredText && !text.includes(structuredText)) {
+    text = text ? `${text}\n\n${structuredText}` : structuredText;
+  }
+  return text || "(no output)";
 };
 
 export async function listMcpServerTools(server: McpServer) {
@@ -430,10 +479,14 @@ export async function callMcpServerToolResult(
   args: unknown,
 ) {
   const { client } = await connect(server);
-  return client.callTool({
+  const result = await client.callTool({
     name: toolName,
     arguments: (args as Record<string, unknown>) ?? {},
   });
+  // Keep the raw structuredContent/isError answer for the bridge proxy, but
+  // also put the payload into content text so MCP clients that ignore
+  // structuredContent still see the full result.
+  return withStructuredContentFallback(result);
 }
 
 export interface McpTools {

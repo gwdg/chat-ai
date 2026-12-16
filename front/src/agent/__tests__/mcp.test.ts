@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 import {
   activeMcpServers,
+  callMcpServerTool,
+  callMcpServerToolResult,
   connectMcpServers,
   describeMcpServer,
   getMcpServerStatus,
@@ -15,6 +17,7 @@ const sdk = vi.hoisted(() => ({
   names: new Map<string, string>(),
   failing: new Set<string>(),
   fetchFailures: new Set<string>(),
+  callResult: undefined as unknown,
 }));
 
 vi.mock("@modelcontextprotocol/sdk/client/index.js", () => ({
@@ -57,7 +60,7 @@ vi.mock("@modelcontextprotocol/sdk/client/index.js", () => ({
       };
     }
     async callTool() {
-      return { content: [{ type: "text", text: "ok" }] };
+      return sdk.callResult ?? { content: [{ type: "text", text: "ok" }] };
     }
     async close() {}
   },
@@ -307,6 +310,53 @@ describe("MCP tool confirmation", () => {
       expect.objectContaining({ server: "http://ask.test/mcp", tool: "echo" }),
       undefined,
     );
+  });
+});
+
+describe("MCP structured content", () => {
+  it("forwards structuredContent when the text content is only a summary", async () => {
+    sdk.callResult = {
+      content: [{ type: "text", text: "2 workflows listed." }],
+      structuredContent: {
+        workflows: [{ id: "wf-1", title: "Review" }, { id: "wf-2", title: "Publish" }],
+      },
+    };
+    try {
+      sdk.names.set("http://structured.test/mcp", "Structured Server");
+      const { tools } = await connectMcpServers(
+        [{ url: "http://structured.test/mcp", enabled: true }],
+        new Set(),
+        { confirm: false },
+      );
+
+      const result = await tools[0].execute("call-structured", {}, undefined);
+      const text = result.content
+        .filter((part: any) => part.type === "text")
+        .map((part: any) => part.text)
+        .join("\n");
+      expect(text).toContain("2 workflows listed.");
+      expect(text).toContain('"workflows":[{"id":"wf-1","title":"Review"},{"id":"wf-2","title":"Publish"}]');
+
+      const called = await callMcpServerTool(
+        { url: "http://structured.test/mcp", enabled: true },
+        "echo",
+        {},
+      );
+      expect(called).toContain("2 workflows listed.");
+      expect(called).toContain('"id":"wf-1"');
+
+      const raw = (await callMcpServerToolResult(
+        { url: "http://structured.test/mcp", enabled: true },
+        "echo",
+        {},
+      )) as any;
+      expect(raw.structuredContent.workflows).toHaveLength(2);
+      expect(raw.content.map((part: any) => part.text).join("\n")).toContain(
+        '"id":"wf-1"',
+      );
+    } finally {
+      sdk.callResult = undefined;
+    }
   });
 });
 
