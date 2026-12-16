@@ -89,6 +89,23 @@ describe("teammate catalogue", () => {
     ).toEqual(expect.arrayContaining(["student", "medical-student"]));
   });
 
+  it("requires the catalogue characters to keep their unmistakable voice", () => {
+    for (const catalog of [CATALOG_EN, CATALOG_DE]) {
+      for (const entry of catalog.filter((item) => item.types.includes("characters"))) {
+        expect(entry.prompt).toMatch(/## (Voice — unmistakable|Stimme — unverwechselbar)/);
+      }
+    }
+    expect(CATALOG_EN.find((entry) => entry.id === "yoda")?.prompt).toContain(
+      "Rearrange or invert",
+    );
+    expect(CATALOG_EN.find((entry) => entry.id === "sherlock")?.prompt).toContain(
+      "Data first.",
+    );
+    expect(CATALOG_EN.find((entry) => entry.id === "gerald")?.prompt).toContain(
+      "Acceptable.",
+    );
+  });
+
   it("offers characters, including a grumpy one and Master Yoda", () => {
     const characters = CATALOG_EN.filter((entry) =>
       entry.types.includes("characters"),
