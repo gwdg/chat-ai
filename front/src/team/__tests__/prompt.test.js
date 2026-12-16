@@ -114,6 +114,10 @@ describe("team prompts", () => {
           ? "## Stimme — unverwechselbar"
           : "## Voice — unmistakable",
       );
+      expect(system).toContain("Voice and traits — final check");
+      expect(system).toContain(
+        language === "de" ? "JEDER Satz folgt YodAs Syntax" : "EVERY sentence must use Yoda's syntax",
+      );
       expect(system).not.toContain("Other members in this room");
       expect(system).not.toContain("How this room works");
     }

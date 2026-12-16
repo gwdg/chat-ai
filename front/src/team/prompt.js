@@ -307,6 +307,7 @@ export function buildParticipantPayload({
   if (stimulus) history.push({ role: "user", content: STIMULUS_MESSAGE });
   const toolDefinitions =
     Array.isArray(tools) && tools.length ? tools : TEAM_TOOLS;
+  const voice = participantVoice(participant);
   return {
     settings: {
       model,
@@ -320,12 +321,23 @@ export function buildParticipantPayload({
       {
         role: "system",
         // No shared room-rules block: the member's own profile is its system
-        // prompt, so characters do not collapse into one common voice.
+        // prompt, so characters do not collapse into one common voice. The
+        // voice section is repeated at the end so the model does not drop it
+        // behind the task instructions.
         content: [
           participant.prompt.trim(),
           "",
           teamLanguageInstruction(language),
           `If you have nothing new to add, answer exactly ${PASS}.`,
+          ...(voice
+            ? [
+                "",
+                "---",
+                "",
+                "Voice and traits — final check. Apply this to every sentence, list, tool note and suggested question:",
+                voice,
+              ]
+            : []),
         ].join("\n"),
       },
       ...history,
