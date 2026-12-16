@@ -607,28 +607,25 @@ export default React.memo(({ localState, setLocalState, message_index, modelsDat
                   // transcript is easy to scan without opening the Team tab.
                   <div
                     data-guide="team-message-name"
-                    className="overflow-hidden rounded-md border-l-2 pl-2"
-                    style={{
-                      borderColor: teamColor(
-                        teamParticipant.slug || teamParticipant.name,
-                      ),
-                    }}
+                    className="min-w-0 overflow-hidden rounded-md"
                   >
-                    <span
-                      className="float-left mr-1 font-semibold"
-                      style={{
-                        color: teamColor(
-                          teamParticipant.slug || teamParticipant.name,
-                        ),
-                      }}
-                    >
-                      {teamParticipant.name}:
+                    <div className="mb-1 flex flex-wrap items-center gap-1.5">
+                      <span
+                        className="text-sm font-semibold"
+                        style={{
+                          color: teamColor(
+                            teamParticipant.slug || teamParticipant.name,
+                          ),
+                        }}
+                      >
+                        {teamParticipant.name}
+                      </span>
                       {teamConsultationLabel && (
-                        <span className="ml-1 rounded bg-base-200 px-1 py-0.5 align-middle text-[9px] font-normal uppercase tracking-wide text-base-content/50">
+                        <span className="rounded bg-base-200 px-1 py-0.5 text-[9px] font-normal uppercase tracking-wide text-base-content/50">
                           {teamConsultationLabel}
                         </span>
                       )}
-                    </span>
+                    </div>
                     {hasTeamAgentContent ? (
                       <AgentSteps
                         agentMessages={teamAgentMessages}

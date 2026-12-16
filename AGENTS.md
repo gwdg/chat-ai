@@ -1790,9 +1790,10 @@ directly, the empty draft goes too and that user message becomes the last one ag
 shows it like a normal undo. The panel has no separate undo-last-round button. Each member row also carries a play button (`data-guide` `team-member-run-<slug>`,
 `chatai:team-member-run`): the hook runs exactly that member's turn (`onlyMember`) and breaks, so the
 chair is not consulted and no second answer appears. `PromptTextArea` autocompletes `@` against the active team (arrows, Enter/Tab, Escape), and
-`MessageAssistant` renders the speaker's name in front of the answer (`Timo: …`) in that member's
+`MessageAssistant` renders the speaker's name as a block header above the answer, in that member's
 own mild colour (`team/colors.ts#teamColor(slug)`, the same value as the dot in the panel), with a
-matching left rule. The round cap is `workspaces.teamMaxTurns`
+consultation badge beside it when the message is one. The answer itself uses the full width: no
+left rule and no `pl-*` indent, because the label already names who spoke. The round cap is `workspaces.teamMaxTurns`
 (1-6, default 6) and the chair is told the same number. The store also carries `reason` (why the chair
 picked that member, a mention or delegation), so the panel renders it without seeing `localState`. A member that mirrors the `[Name]` history label is stripped
 before its text is streamed (`stripSpeakerPrefix` in `runTeamTurn`) and again when a stored message is

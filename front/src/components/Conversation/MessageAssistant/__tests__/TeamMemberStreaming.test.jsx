@@ -53,10 +53,11 @@ describe("streaming team message", () => {
       />,
     );
 
-    expect(screen.getByText("Analyst:")).toBeInTheDocument();
+    expect(screen.getByText("Analyst")).toBeInTheDocument();
     const block = document.querySelector('[data-guide="team-message-name"]');
     expect(block).not.toBeNull();
-    expect(block.className).toContain("border-l-2");
+    expect(block.className).not.toContain("border-l-2");
+    expect(block.className).toContain("overflow-hidden");
     expect(document.querySelector('[data-guide="team-typing"]')).not.toBeNull();
     expect(document.querySelector(".typing")).not.toBeNull();
   });
@@ -117,7 +118,7 @@ describe("streaming team message", () => {
       />,
     );
 
-    expect(screen.getByText("Analyst:")).toBeInTheDocument();
+    expect(screen.getByText("Analyst")).toBeInTheDocument();
     expect(screen.getByText(/Reasoning Process/)).toBeInTheDocument();
     expect(screen.getByText("search_files")).toBeInTheDocument();
     expect(screen.getByText("Final answer.")).toBeInTheDocument();
@@ -178,10 +179,11 @@ describe("streaming team message", () => {
       />,
     );
 
-    expect(screen.getByText("Writer:")).toBeInTheDocument();
+    expect(screen.getByText("Writer")).toBeInTheDocument();
     const block = document.querySelector('[data-guide="team-message-name"]');
     expect(block).not.toBeNull();
-    expect(block.className).toContain("border-l-2");
+    expect(block.className).not.toContain("border-l-2");
+    expect(block.className).toContain("overflow-hidden");
     expect(screen.getByText("To move the text on, ask:")).toBeInTheDocument();
     expect(
       screen.queryByText("Suggested follow-ups"),
