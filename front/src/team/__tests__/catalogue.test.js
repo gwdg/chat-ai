@@ -115,7 +115,7 @@ describe("teammate catalogue", () => {
       }
     }
     expect(CATALOG_EN.find((entry) => entry.id === "yoda")?.prompt).toContain(
-      "Rearrange or invert",
+      "EVERY sentence must use Yoda's syntax",
     );
     expect(CATALOG_EN.find((entry) => entry.id === "sherlock")?.prompt).toContain(
       "Data first.",
@@ -136,7 +136,7 @@ describe("teammate catalogue", () => {
       "grumpy",
     );
     expect(CATALOG_EN.find((entry) => entry.id === "yoda")?.prompt).toMatch(
-      /Rearrange|inverted/,
+      /EVERY sentence must use Yoda's syntax|front the object/,
     );
   });
 

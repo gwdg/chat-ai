@@ -47,6 +47,10 @@ describe("catalogue profile refresh", () => {
       id: "yoda",
       language: "en",
     });
+    expect(LEGACY_PROFILE_HASHES["6b1f88ec"]).toEqual({
+      id: "yoda",
+      language: "en",
+    });
   });
 
   it("updates an untouched catalogue member to the current profile", () => {
