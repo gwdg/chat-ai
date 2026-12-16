@@ -1852,9 +1852,11 @@ Visualizer, Writer; Tutor teaches.
 
 **One catalogue.** `team/catalogue.ts` is the single list the panel can add: the nine starter roles,
 the eight named colleagues (`team/personalities.ts`: Timo, Lena, Aylin, Marco, Clara, Emre, Yusuf,
-Mira) and six characters — Master Yoda, Sherlock Holmes, Gerald the grumpy reviewer, Marie Curie, Ada
-Lovelace, Sun Tzu — each with `types` (science, teaching, data, writing, advisory, characters), search
-tags and a complete role prompt in both languages under the same ids. `TeamCatalogueModal`
+Mira), eleven real-world role profiles (`team/realRoles.ts`: physician, nurse, medical student, student,
+lawyer, software engineer, teacher, social worker, architect, accountant, product manager) and six
+characters — Master Yoda, Sherlock Holmes, Gerald the grumpy reviewer, Marie Curie, Ada Lovelace, Sun
+Tzu — each with `types` (science, teaching, data, writing, advisory, characters), search tags and a
+complete role prompt in both languages under the same ids. `TeamCatalogueModal`
 (`data-guide` `team-catalogue`) filters by type, switches between **named** characters (a persona
 with a manner) and plain **role** drafts with `CatalogKind`, searches names, roles and tags, marks a
 name the team already has, and adds the selection through `addCatalogueEntries`, which skips existing

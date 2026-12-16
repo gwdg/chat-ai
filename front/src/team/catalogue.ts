@@ -9,6 +9,11 @@ import {
   type TeamPersonality,
 } from "./personalities";
 import { profileSayingFor, DEFAULT_TEAM_SAYING, type TeamSaying } from "./sayings";
+import {
+  REAL_ROLES_DE,
+  REAL_ROLES_EN,
+  type RealRoleSeed,
+} from "./realRoles";
 
 /**
  * The teammate catalogue: one searchable list for everything the team tab can add.
@@ -509,6 +514,18 @@ const CHARACTERS_DE_BASE: Omit<TeamCatalogEntry, "saying">[] = [
   },
 ];
 
+const realRoles = (seeds: RealRoleSeed[]): TeamCatalogEntry[] =>
+  seeds.map((seed) => ({
+    id: seed.id,
+    name: seed.name,
+    kind: "role",
+    types: seed.types,
+    role: seed.role,
+    tags: seed.tags,
+    prompt: seed.prompt,
+    saying: profileSayingFor(seed.id, seed.name) ?? DEFAULT_TEAM_SAYING,
+  }));
+
 const CHARACTERS_EN: TeamCatalogEntry[] = CHARACTERS_EN_BASE.map((entry) => ({
   ...entry,
   saying: profileSayingFor(entry.id, entry.name) ?? DEFAULT_TEAM_SAYING,
@@ -522,12 +539,14 @@ const CHARACTERS_DE: TeamCatalogEntry[] = CHARACTERS_DE_BASE.map((entry) => ({
 export const CATALOG_EN: TeamCatalogEntry[] = [
   ...starters(STARTER_TEAM),
   ...named(PERSONALITIES_EN),
+  ...realRoles(REAL_ROLES_EN),
   ...CHARACTERS_EN,
 ];
 
 export const CATALOG_DE: TeamCatalogEntry[] = [
   ...starters(STARTER_TEAM_DE),
   ...named(PERSONALITIES_DE),
+  ...realRoles(REAL_ROLES_DE),
   ...CHARACTERS_DE,
 ];
 
