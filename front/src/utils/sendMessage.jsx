@@ -348,6 +348,18 @@ function truncatePlainToolText(text) {
   return `${value.slice(0, max)}\n\n[... truncated ${value.length - max} characters; the full tool result is ${value.length} characters ...]`;
 }
 
+function decodeBase64Bytes(data) {
+  const value = String(data ?? "");
+  const comma = value.indexOf(",");
+  const base64 = comma === -1 ? value : value.slice(comma + 1);
+  const binary = atob(base64);
+  const bytes = new Uint8Array(binary.length);
+  for (let index = 0; index < binary.length; index += 1) {
+    bytes[index] = binary.charCodeAt(index);
+  }
+  return bytes;
+}
+
 function appToolResultText(result) {
   if (Array.isArray(result?.content)) {
     return (
@@ -1015,6 +1027,17 @@ const sendMessage = async ({
             }),
           confirm: mcpToolPolicy !== "always",
           policy: mcpToolPolicy,
+          attachFile: async (attachment) => {
+            const file = new File(
+              [decodeBase64Bytes(attachment.data)],
+              attachment.name || "attachment",
+              {
+                type: attachment.mimeType || "application/octet-stream",
+              },
+            );
+            const fileId = await saveFileReady(conversationId, file);
+            plainToolContext.attachFile(fileId);
+          },
         });
       } catch (error) {
         if (error instanceof McpUnavailableError) {

@@ -149,6 +149,27 @@ describe("images a tool returns", () => {
   });
 });
 
+describe("binary files a tool returns", () => {
+  it("attaches an MCP PDF resource as a previewable attachment", async () => {
+    const files = createWrittenFiles(conversationId, workspaceFor({}));
+    const pdfBytes = new TextEncoder().encode("%PDF-1.4\n");
+
+    await files.attachFile({
+      name: "paper.pdf",
+      data: toBase64(pdfBytes),
+      mimeType: "application/pdf",
+    });
+
+    expect(files.items()).toHaveLength(1);
+    const saved = await readSaved(files.items()[0].fileId);
+    expect(saved.name).toBe("paper.pdf");
+    expect(saved.type).toBe("application/pdf");
+    expect(Array.from(new Uint8Array(await saved.arrayBuffer()))).toEqual(
+      Array.from(pdfBytes),
+    );
+  });
+});
+
 describe("guessType", () => {
   it("maps known extensions and falls back to text", () => {
     expect(guessType("chart.PNG")).toBe("image/png");

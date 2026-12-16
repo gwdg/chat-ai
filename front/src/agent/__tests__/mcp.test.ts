@@ -22,6 +22,7 @@ const sdk = vi.hoisted(() => ({
   failing: new Set<string>(),
   fetchFailures: new Set<string>(),
   callResult: undefined as unknown,
+  resourceContents: undefined as unknown,
   resources: [] as any[],
   prompts: [] as any[],
   resourceText: "resource text",
@@ -80,7 +81,9 @@ vi.mock("@modelcontextprotocol/sdk/client/index.js", () => ({
       return { prompts: sdk.prompts };
     }
     async readResource({ uri }: { uri: string }) {
-      return { contents: [{ uri, text: sdk.resourceText }] };
+      return (
+        sdk.resourceContents ?? { contents: [{ uri, text: sdk.resourceText }] }
+      );
     }
     async getPrompt({ name }: { name: string }) {
       return {
@@ -595,6 +598,93 @@ describe("MCP resources, prompts and result limits", () => {
     } finally {
       sdk.resources = [];
       sdk.prompts = [];
+      sdk.resourceContents = undefined;
+    }
+  });
+
+  it("attaches binary resources read through resource tools", async () => {
+    sdk.resources = [
+      {
+        uri: "memo://attachments/att_0690c924",
+        name: "Paper",
+        mimeType: "application/pdf",
+      },
+    ];
+    sdk.resourceContents = {
+      contents: [
+        {
+          uri: "memo://attachments/att_0690c924",
+          mimeType: "application/pdf",
+          blob: "JVBERi0xLjQ=",
+        },
+      ],
+    };
+    try {
+      sdk.names.set("http://resources.test/mcp", "Resource Server");
+      const attachFile = vi.fn();
+      const { tools } = await connectMcpServers(
+        [{ url: "http://resources.test/mcp", enabled: true, trusted: true }],
+        new Set(),
+        { policy: "ask", attachFile },
+      );
+      const readResource = tools.find((tool) => tool.name.endsWith("__read_resource"))!;
+      const read = await readResource.execute(
+        "call-rr",
+        { uri: "memo://attachments/att_0690c924" },
+        undefined,
+      );
+
+      expect(attachFile).toHaveBeenCalledWith({
+        name: "att_0690c924.pdf",
+        mimeType: "application/pdf",
+        data: "JVBERi0xLjQ=",
+        uri: "memo://attachments/att_0690c924",
+      });
+      expect((read.content[0] as any).text).toContain(
+        "[Attached att_0690c924.pdf (application/pdf)",
+      );
+    } finally {
+      sdk.resources = [];
+      sdk.resourceContents = undefined;
+    }
+  });
+
+  it("attaches binary resources returned by a tool call", async () => {
+    sdk.callResult = {
+      content: [
+        {
+          type: "resource",
+          resource: {
+            uri: "memo://attachments/att_tool",
+            mimeType: "application/pdf",
+            blob: "JVBERi0xLjQ=",
+          },
+        },
+      ],
+    };
+    try {
+      sdk.names.set("http://resources.test/mcp", "Resource Server");
+      const attachFile = vi.fn();
+      const { tools } = await connectMcpServers(
+        [{ url: "http://resources.test/mcp", enabled: true, trusted: true }],
+        new Set(),
+        { policy: "ask", attachFile },
+      );
+      const tool = tools.find((entry) => entry.name.endsWith("__echo"))!;
+      const result = await tool.execute("call-echo", {}, undefined);
+
+      expect(attachFile).toHaveBeenCalledWith({
+        name: "att_tool.pdf",
+        mimeType: "application/pdf",
+        data: "JVBERi0xLjQ=",
+        uri: "memo://attachments/att_tool",
+      });
+      expect((result.content[0] as any).text).toContain(
+        "[Attached att_tool.pdf (application/pdf)",
+      );
+    } finally {
+      sdk.callResult = undefined;
+      sdk.resources = [];
     }
   });
 

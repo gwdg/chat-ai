@@ -485,6 +485,7 @@ export async function runAgentTurn({
           onNameMismatch: onMcpNameMismatch,
           confirm: mcpToolPolicy !== "always",
           policy: mcpToolPolicy,
+          attachFile: (attachment) => written.attachFile(attachment),
         });
       } catch (error) {
         if (!(error instanceof McpUnavailableError)) throw error;

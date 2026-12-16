@@ -323,13 +323,125 @@ function withStructuredContentFallback(result: any) {
   };
 }
 
-function toResult(result: any): AgentToolResult<any> {
+export interface McpAttachment {
+  name: string;
+  mimeType: string;
+  /** Base64 payload, with or without a data URL prefix. */
+  data: string;
+  uri?: string;
+}
+
+export type McpAttachFile = (attachment: McpAttachment) => void | Promise<void>;
+
+const MIME_EXTENSIONS: Record<string, string> = {
+  "application/pdf": "pdf",
+  "image/png": "png",
+  "image/jpeg": "jpg",
+  "image/gif": "gif",
+  "image/webp": "webp",
+  "image/svg+xml": "svg",
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document": "docx",
+  "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": "xlsx",
+  "text/plain": "txt",
+  "text/markdown": "md",
+  "text/csv": "csv",
+  "application/json": "json",
+  "text/html": "html",
+  "audio/mpeg": "mp3",
+  "audio/wav": "wav",
+  "application/zip": "zip",
+};
+
+function mcpResourceName(
+  uri: unknown,
+  mimeType: string,
+  fallback: string,
+): string {
+  let name = fallback;
+  if (typeof uri === "string" && uri) {
+    try {
+      const last = new URL(uri).pathname.split("/").filter(Boolean).pop();
+      if (last) name = decodeURIComponent(last);
+    } catch {
+      const last = uri.split(/[/?#]/).filter(Boolean).pop();
+      if (last) {
+        try {
+          name = decodeURIComponent(last);
+        } catch {
+          name = last;
+        }
+      }
+    }
+  }
+  name = name.replace(/[\\/:*?"<>|\u0000-\u001f]+/g, "_").trim() || fallback;
+  if (!/\.[^./]+$/.test(name)) {
+    const extension =
+      MIME_EXTENSIONS[String(mimeType).split(";")[0].trim().toLowerCase()] ||
+      "bin";
+    name = `${name}.${extension}`;
+  }
+  return name;
+}
+
+/** Attaches a binary resource blob to the chat message and returns the name used. */
+async function attachMcpBlob(
+  resource: any,
+  attachFile: McpAttachFile | undefined,
+  fallbackName: string,
+): Promise<{ name: string; mimeType: string } | null> {
+  if (typeof resource?.blob !== "string" || !resource.blob || !attachFile) {
+    return null;
+  }
+  const mimeType = String(resource.mimeType || "application/octet-stream");
+  const name = mcpResourceName(resource.uri, mimeType, fallbackName);
+  try {
+    await attachFile({
+      name,
+      mimeType,
+      data: resource.blob,
+      uri: typeof resource.uri === "string" ? resource.uri : undefined,
+    });
+    return { name, mimeType };
+  } catch (error) {
+    console.warn("Could not attach an MCP resource:", error);
+    return null;
+  }
+}
+
+const attachedResourceText = (name: string, mimeType: string) =>
+  `[Attached ${name} (${mimeType}) to the message; the user can preview or download it.]`;
+
+const blobResourceText = (resource: any) =>
+  `[blob ${resource?.mimeType ?? "binary"}${resource?.uri ? ` ${resource.uri}` : ""}]`;
+
+async function toResult(
+  result: any,
+  attachFile?: McpAttachFile,
+): Promise<AgentToolResult<any>> {
   const content: AgentToolResult<any>["content"] = [];
-  for (const block of result?.content ?? []) {
+  const blocks = result?.content ?? [];
+  for (let index = 0; index < blocks.length; index += 1) {
+    const block = blocks[index];
     if (block.type === "text") content.push({ type: "text", text: truncateMcpText(block.text) });
     else if (block.type === "image") content.push({ type: "image", data: block.data, mimeType: block.mimeType });
-    else if (block.type === "resource") content.push({ type: "text", text: truncateMcpText(block.resource?.text ?? `[Resource ${block.resource?.uri}]`) });
-    else if (block.type === "resource_link") content.push({ type: "text", text: `[Resource ${block.uri}]` });
+    else if (block.type === "resource") {
+      const resource = block.resource;
+      if (resource?.text !== undefined) {
+        content.push({ type: "text", text: truncateMcpText(resource.text) });
+      } else {
+        const attached = await attachMcpBlob(
+          resource,
+          attachFile,
+          `resource-${index + 1}`,
+        );
+        content.push({
+          type: "text",
+          text: attached
+            ? attachedResourceText(attached.name, attached.mimeType)
+            : truncateMcpText(blobResourceText(resource ?? { uri: block.resource?.uri })),
+        });
+      }
+    } else if (block.type === "resource_link") content.push({ type: "text", text: `[Resource ${block.uri}]` });
     else content.push({ type: "text", text: `[Unsupported ${block.type} content]` });
   }
   if (!result?.content && result?.toolResult !== undefined) content.push({ type: "text", text: truncateMcpText(JSON.stringify(result.toolResult)) });
@@ -689,6 +801,11 @@ export interface McpConnectOptions {
    * trust flag and per-tool overrides decide whether a call asks for confirmation.
    */
   policy?: McpToolPolicy;
+  /**
+   * Saves a binary resource blob as a file attachment of the current reply.
+   * Without it, a blob is reported to the model as a text placeholder.
+   */
+  attachFile?: McpAttachFile;
 }
 
 /**
@@ -797,7 +914,7 @@ export async function connectMcpServers(
             if (!signal?.aborted) drop(key, current);
             throw error;
           }
-          return toResult(result);
+          return await toResult(result, options.attachFile);
         },
       });
     }
@@ -883,16 +1000,30 @@ export async function connectMcpServers(
               { uri },
               { signal },
             );
-            const text =
-              (result?.contents ?? [])
-                .map((content: any) =>
-                  content?.text !== undefined
-                    ? content.text
-                    : content?.blob
-                      ? `[blob ${content.mimeType ?? "binary"}${content.uri ? ` ${content.uri}` : ""}]`
-                      : JSON.stringify(content),
-                )
-                .join("\n") || "(no content)";
+            const contents = result?.contents ?? [];
+            const parts: string[] = [];
+            for (let index = 0; index < contents.length; index += 1) {
+              const content = contents[index];
+              if (content?.text !== undefined) {
+                parts.push(String(content.text));
+                continue;
+              }
+              if (typeof content?.blob === "string" && content.blob) {
+                const attached = await attachMcpBlob(
+                  content,
+                  options.attachFile,
+                  `resource-${index + 1}`,
+                );
+                parts.push(
+                  attached
+                    ? attachedResourceText(attached.name, attached.mimeType)
+                    : blobResourceText(content),
+                );
+                continue;
+              }
+              parts.push(JSON.stringify(content));
+            }
+            const text = parts.join("\n") || "(no content)";
             return {
               content: [{ type: "text", text: truncateMcpText(text) }],
               details: undefined,

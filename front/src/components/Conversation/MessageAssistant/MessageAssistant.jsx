@@ -605,12 +605,12 @@ export default React.memo(({ localState, setLocalState, message_index, modelsDat
                 )}
               <MessageTimestamp message={message} className="pt-1" />
               {/* Bottom panel for message */}
-              <div className="group flex justify-between w-full mt-1 gap-2">
-                {/* Buttons on the bottom right */}
-                <div className="flex items-center justify-end gap-3 overflow-hidden">
+              <div className="group flex items-center w-full mt-1 gap-3 overflow-hidden">
+                {/* Action icons */}
+                <div className="flex min-w-0 items-center gap-3 overflow-hidden">
                   {aiMarkerAsset && (
                     <span
-                      className="inline-flex h-[18px] items-center"
+                      className="inline-flex h-[18px] shrink-0 items-center"
                       title={aiMarkerLabel}
                       aria-label={aiMarkerLabel}
                     >
@@ -654,14 +654,15 @@ export default React.memo(({ localState, setLocalState, message_index, modelsDat
                     <MetaBox meta={message.meta} /> 
                   )}  
                 </div>
-
                 {feedbackModule && (
-                  <FeedbackButtons
-                    localState={localState}
-                    message_index={message_index}
-                    setFeedbackMode={setFeedbackMode}
-                    sendFeedbackFunc={sendFeedbackFunc}
-                  />
+                  <div className="ml-auto shrink-0">
+                    <FeedbackButtons
+                      localState={localState}
+                      message_index={message_index}
+                      setFeedbackMode={setFeedbackMode}
+                      sendFeedbackFunc={sendFeedbackFunc}
+                    />
+                  </div>
                 )}
               </div>
             </div>
