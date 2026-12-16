@@ -8,7 +8,8 @@ import { CircleAlert, ExternalLink, Loader2, RefreshCw } from "lucide-react";
 
 import BaseModal from "../BaseModal";
 import McpServerIcon from "../../components/Others/McpServerIcon";
-import { describeMcpServer } from "../../agent/mcp";
+import McpTransportIndicator from "../../components/Others/McpTransportIndicator";
+import { describeMcpServer, getMcpTransportSecurity } from "../../agent/mcp";
 import { isMcpOAuthConnected, runMcpOAuth } from "../../agent/mcpOAuth";
 import { useToast } from "../../hooks/useToast";
 
@@ -81,7 +82,17 @@ export default function McpServerDetailsModal({ isOpen, onClose, server }) {
             </span>
           </Row>
           <Row label={t("mcp.details_address")}>
-            {server?.url || "—"}
+            <span className="inline-flex items-center gap-1.5">
+              <span className="min-w-0 break-all">
+                {server?.url || "—"}
+              </span>
+              <McpTransportIndicator server={server} size={12} />
+            </span>
+            {getMcpTransportSecurity(server?.url) === "http-insecure" && (
+              <span className="mt-1 block text-[11px] text-warning">
+                {t("mcp.transport_http_insecure_hint")}
+              </span>
+            )}
           </Row>
         </div>
 

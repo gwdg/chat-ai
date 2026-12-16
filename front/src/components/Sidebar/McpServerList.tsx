@@ -18,12 +18,12 @@ import {
   Info,
   LogIn,
   LogOut,
-  ShieldCheck,
   TriangleAlert,
 } from "lucide-react";
 
 import Tooltip from "../Others/Tooltip";
 import McpServerIcon from "../Others/McpServerIcon";
+import McpTransportIndicator from "../Others/McpTransportIndicator";
 import { SECTION_RHYTHM } from "./sectionSpacing";
 
 import { useModal } from "../../modals/ModalContext";
@@ -266,14 +266,7 @@ export default function McpServerList() {
                     <span className="min-w-0 truncate text-xs font-medium">
                       {server.name || server.url}
                     </span>
-                    {server.trusted && (
-                      <ShieldCheck
-                        size={12}
-                        className="shrink-0 text-success"
-                        title={t("mcp.trusted_label")}
-                        aria-label={t("mcp.trusted_label")}
-                      />
-                    )}
+                    <McpTransportIndicator server={server} size={11} />
                   </span>
                   {server.name && (
                     <span className="block truncate text-[10px] text-base-content/45">

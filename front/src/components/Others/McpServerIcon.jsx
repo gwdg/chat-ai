@@ -8,7 +8,7 @@ import {
   FileText,
   GitBranch,
   Globe,
-  Lock,
+  KeyRound,
   Mail,
   MessageSquare,
   Search,
@@ -94,7 +94,7 @@ export default function McpServerIcon({
           aria-label={lockLabel}
           className="absolute -bottom-0.5 -right-0.5 flex h-3.5 w-3.5 items-center justify-center rounded-full bg-base-100 text-base-content/75 shadow-sm ring-1 ring-base-300"
         >
-          <Lock size={9} aria-hidden="true" />
+          <KeyRound size={9} aria-hidden="true" />
         </span>
       )}
     </span>

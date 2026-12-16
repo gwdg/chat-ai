@@ -6,14 +6,14 @@ import i18n from "../i18n";
 import { isBrandExternalAllowed } from "../config/brandPolicy";
 import { isFeatureEnabled } from "../config/deployment";
 import { requestMcpConfirmation } from "./mcpConfirmation";
-import { normalizeMcpUrl } from "./mcpUrl";
+import { getMcpTransportSecurity, normalizeMcpUrl } from "./mcpUrl";
 import {
   McpOAuthLoginRequired,
   createMcpOAuthProvider,
   hasMcpOAuth,
 } from "./mcpOAuth";
 
-export { normalizeMcpUrl } from "./mcpUrl";
+export { getMcpTransportSecurity, normalizeMcpUrl } from "./mcpUrl";
 
 export type McpToolPermission = "ask" | "allow" | "never";
 
@@ -96,17 +96,34 @@ export function normalizeMcpToolPolicies(
   return entries.length ? Object.fromEntries(entries) : undefined;
 }
 
+/** Trust and auto-allow are only available over HTTPS or on localhost. */
+export function canTrustMcpServer(
+  serverOrUrl: Pick<McpServer, "url"> | string | undefined,
+): boolean {
+  const url =
+    typeof serverOrUrl === "string" ? serverOrUrl : serverOrUrl?.url;
+  const security = getMcpTransportSecurity(url);
+  return security === "https" || security === "http-local";
+}
+
 /**
  * The effective permission for one tool: per-tool override, then server trust,
  * then the global chat policy. "never" means the tool is not offered at all.
+ * Plain HTTP outside localhost cannot be trusted or auto-allowed per tool.
  */
 export function mcpToolPermission(
-  server: Pick<McpServer, "trusted" | "toolPolicies"> | undefined,
+  server:
+    | Pick<McpServer, "url" | "trusted" | "toolPolicies">
+    | undefined,
   toolName: string,
   globalPolicy: McpToolPolicy = "ask",
 ): McpToolPermission {
   if (globalPolicy === "never") return "never";
   const override = normalizeMcpToolPolicies(server?.toolPolicies)?.[toolName];
+  if (override === "never") return "never";
+  // Plain HTTP outside localhost is never auto-allowed, not even by the
+  // global "always" policy or a stored trust/per-tool allow.
+  if (!canTrustMcpServer(server)) return "ask";
   if (override) return override;
   if (server?.trusted === true) return "allow";
   return globalPolicy === "always" ? "allow" : "ask";
@@ -118,7 +135,7 @@ export function mcpToolPermission(
  * ("never" skips the servers entirely before this is asked).
  */
 export function mcpToolNeedsConfirmation(
-  server: Pick<McpServer, "trusted" | "toolPolicies"> | undefined,
+  server: Pick<McpServer, "url" | "trusted" | "toolPolicies"> | undefined,
   toolName: string,
   globalPolicy: McpToolPolicy = "ask",
 ): boolean {

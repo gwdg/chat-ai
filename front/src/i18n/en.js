@@ -3110,19 +3110,30 @@ export default {
     options: "MCP server options",
     tooltip: "MCP servers expose extra tools and files to the assistant through the Model Context Protocol. This app connects to them directly from this device.",
     uses_credentials: "Uses stored credentials",
+    transport_https: "Encrypted connection (HTTPS)",
+    transport_https_hint:
+      "Traffic to this MCP server is encrypted with HTTPS.",
+    transport_http_local:
+      "Local HTTP connection (localhost is exempt from the HTTPS warning)",
+    transport_http_insecure: "Unencrypted connection (HTTP)",
+    transport_http_insecure_hint:
+      "This server uses plain HTTP, so headers, credentials and tool data are sent unencrypted. Use HTTPS unless the server runs on localhost.",
+    transport_trusted: "Trusted server over HTTPS or localhost",
     trusted_label: "Trusted server",
+    trusted_requires_secure:
+      "Trusted mode is only available for HTTPS servers or localhost. Use HTTPS to mark this server as trusted.",
     trusted_hint:
       "Run all tools from this server without confirmation. You can still require confirmation for individual tools below.",
-    tool_permissions_title: "Tool confirmations",
+    tool_permissions_title: "Tool permissions",
     tool_permissions_hint:
-      "Select the tools that must ask for confirmation before they run. Other tools follow the server trust setting.",
+      "Choose what happens when the model calls each tool: ask first, allow directly, or disable it. The server trust switch is the default.",
     tool_permissions_empty:
       "Load the server's tools to choose per-tool confirmations.",
     load_tools: "Load tools",
     load_tools_loading: "Loading tools…",
     load_tools_failed: "Could not load tools: {{error}}",
-    confirm_required: "Asks first",
-    confirm_auto: "Runs directly",
+    confirm_required: "Ask first",
+    confirm_auto: "Allow",
     configured: "Configured MCP Servers",
     policy_never_notice:
       "MCP tool calls in chats are set to Never in Settings → Advanced, so these servers are not used in chats. Your selection is kept and applies again when you switch the setting. Chat AI's own file and workspace tools stay available.",

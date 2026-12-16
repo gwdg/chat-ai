@@ -24,12 +24,14 @@ import {
   updateMcpServer,
 } from "../../Redux/reducers/userSettingsReducer";
 import {
+  getMcpTransportSecurity,
   listMcpServerTools,
   normalizeMcpAuthorization,
   normalizeMcpHeaders,
   normalizeMcpUrl,
   testMcpServer,
 } from "../../agent/mcp";
+import McpTransportIndicator from "../../components/Others/McpTransportIndicator";
 import {
   LOCAL_MCP_SCAN_FIRST_PORT,
   LOCAL_MCP_SCAN_LAST_PORT,
@@ -104,6 +106,9 @@ export default function McpServerModal({ isOpen, onClose, server }) {
   const oauthConnected = oauthStatus.connected;
   const oauthNeedsSignIn = !oauthStatus.connected || oauthStatus.expired;
 
+  const transportSecurity = getMcpTransportSecurity(url);
+  const trustAllowed =
+    transportSecurity === "https" || transportSecurity === "http-local";
   const normalizedAuthorization = normalizeMcpAuthorization(authorization);
   const extraHeaders = Object.fromEntries(
     customHeaders
@@ -118,8 +123,16 @@ export default function McpServerModal({ isOpen, onClose, server }) {
         : {}),
     }) ?? {};
 
-  const toolPermission = (toolName) =>
-    toolPolicies[toolName] ?? (trusted ? "allow" : "ask");
+  useEffect(() => {
+    if (!trustAllowed) setTrusted(false);
+  }, [trustAllowed]);
+
+  const toolPermission = (toolName) => {
+    const raw =
+      toolPolicies[toolName] ??
+      (trustAllowed && trusted ? "allow" : "ask");
+    return !trustAllowed && raw === "allow" ? "ask" : raw;
+  };
 
   const setToolPermission = (toolName, permission) => {
     setToolPolicies((current) => ({
@@ -203,9 +216,15 @@ export default function McpServerModal({ isOpen, onClose, server }) {
       return;
     }
     const cleanedToolPolicies = Object.fromEntries(
-      Object.entries(toolPolicies).filter(
-        ([, policy]) => policy === "ask" || policy === "allow",
-      ),
+      Object.entries(toolPolicies)
+        .filter(
+          ([, policy]) =>
+            policy === "ask" || policy === "allow" || policy === "never",
+        )
+        .map(([name, policy]) => [
+          name,
+          !trustAllowed && policy === "allow" ? "ask" : policy,
+        ]),
     );
     const patch = {
       name: name.trim() || undefined,
@@ -216,7 +235,7 @@ export default function McpServerModal({ isOpen, onClose, server }) {
         : Object.keys(headers).length
           ? { headers }
           : { headers: undefined }),
-      trusted: trusted || undefined,
+      trusted: trustAllowed && trusted ? true : undefined,
       toolPolicies: Object.keys(cleanedToolPolicies).length
         ? cleanedToolPolicies
         : undefined,
@@ -493,6 +512,27 @@ export default function McpServerModal({ isOpen, onClose, server }) {
           className="input input-bordered w-full"
         />
       </label>
+      {transportSecurity !== "none" && (
+        <div
+          data-guide="mcp-transport-status"
+          className={`-mt-1 flex items-start gap-1.5 rounded-lg border px-2.5 py-1.5 text-[11px] leading-snug ${
+            transportSecurity === "http-insecure"
+              ? "border-warning/40 bg-warning/10 text-warning"
+              : transportSecurity === "https"
+                ? "border-success/30 bg-success/10 text-success"
+                : "border-base-300 bg-base-200/40 text-base-content/60"
+          }`}
+        >
+          <McpTransportIndicator url={url} size={13} className="mt-0.5" />
+          <span>
+            {transportSecurity === "https"
+              ? t("mcp.transport_https_hint")
+              : transportSecurity === "http-insecure"
+                ? t("mcp.transport_http_insecure_hint")
+                : t("mcp.transport_http_local")}
+          </span>
+        </div>
+      )}
       <label className="flex items-center justify-between gap-3 rounded-xl border border-base-300 px-3 py-2">
         <span className="min-w-0">
           <span className="block text-xs font-medium">
@@ -725,23 +765,35 @@ export default function McpServerModal({ isOpen, onClose, server }) {
           )}
         </>
       )}
-      <label className="flex items-center justify-between gap-3 rounded-xl border border-base-300 px-3 py-2">
+      <label
+        className={`flex items-center justify-between gap-3 rounded-xl border border-base-300 px-3 py-2 ${
+          trustAllowed ? "" : "opacity-70"
+        }`}
+      >
         <span className="min-w-0">
           <span className="flex items-center gap-1.5 text-xs font-medium">
-            <ShieldCheck className="h-3.5 w-3.5 text-success" aria-hidden="true" />
+            <ShieldCheck
+              className={`h-3.5 w-3.5 ${
+                trustAllowed ? "text-success" : "text-base-content/40"
+              }`}
+              aria-hidden="true"
+            />
             {t("mcp.trusted_label")}
           </span>
           <span className="block text-[11px] leading-snug text-base-content/55">
-            {t("mcp.trusted_hint")}
+            {trustAllowed
+              ? t("mcp.trusted_hint")
+              : t("mcp.trusted_requires_secure")}
           </span>
         </span>
         <input
           type="checkbox"
           role="switch"
-          aria-checked={trusted}
+          aria-checked={trustAllowed && trusted}
           aria-label={t("mcp.trusted_label")}
           className="toggle toggle-sm shrink-0"
-          checked={trusted}
+          checked={trustAllowed && trusted}
+          disabled={!trustAllowed}
           onChange={(event) => setTrusted(event.target.checked)}
           data-guide="mcp-trusted"
         />
@@ -793,46 +845,52 @@ export default function McpServerModal({ isOpen, onClose, server }) {
                 {t("mcp.tool_filter_empty")}
               </p>
             ) : (
-              <div className="mt-2 max-h-60 flex flex-col gap-1 overflow-y-auto pr-1">
-                {toolNames.map((toolName) => {
-                  const details = toolDetails.get(toolName);
-                  const permission = toolPermission(toolName);
-                  return (
-                    <div
-                      key={toolName}
-                      className="flex items-start gap-2 rounded-lg px-2 py-1.5 hover:bg-base-200"
-                    >
-                      <span className="min-w-0 flex-1">
-                        <span className="block truncate text-xs font-medium">
-                          {toolName}
-                        </span>
-                        {details?.title && details.title !== toolName && (
-                          <span className="block truncate text-[11px] text-base-content/60">
-                            {details.title}
-                          </span>
-                        )}
-                        {details?.description && (
-                          <span className="block text-[11px] leading-snug text-base-content/55">
-                            {details.description}
-                          </span>
-                        )}
-                      </span>
-                      <select
-                        value={permission}
-                        onChange={(event) =>
-                          setToolPermission(toolName, event.target.value)
-                        }
-                        aria-label={`${toolName}: ${t("mcp.tool_permission_label")}`}
-                        className="select select-bordered select-xs mt-0.5 shrink-0"
-                        data-guide="mcp-tool-permission"
+              <div className="mt-2 max-h-64 overflow-y-auto rounded-lg border border-base-300 bg-base-100">
+                <div className="divide-y divide-base-300">
+                  {toolNames.map((toolName) => {
+                    const details = toolDetails.get(toolName);
+                    const permission = toolPermission(toolName);
+                    return (
+                      <div
+                        key={toolName}
+                        className="flex flex-col gap-2 px-2.5 py-2 sm:flex-row sm:items-start sm:justify-between"
                       >
-                        <option value="ask">{t("mcp.confirm_required")}</option>
-                        <option value="allow">{t("mcp.confirm_auto")}</option>
-                        <option value="never">{t("mcp.tool_never")}</option>
-                      </select>
-                    </div>
-                  );
-                })}
+                        <div className="min-w-0 flex-1">
+                          <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
+                            <span className="break-all font-mono text-xs font-medium">
+                              {toolName}
+                            </span>
+                            {details?.title && details.title !== toolName && (
+                              <span className="truncate text-[11px] text-base-content/55">
+                                {details.title}
+                              </span>
+                            )}
+                          </div>
+                          {details?.description && (
+                            <p className="mt-0.5 line-clamp-2 text-[11px] leading-snug text-base-content/55">
+                              {details.description}
+                            </p>
+                          )}
+                        </div>
+                        <select
+                          value={permission}
+                          onChange={(event) =>
+                            setToolPermission(toolName, event.target.value)
+                          }
+                          aria-label={`${toolName}: ${t("mcp.tool_permission_label")}`}
+                          className="select select-bordered select-sm w-full shrink-0 sm:mt-0.5 sm:w-32"
+                          data-guide="mcp-tool-permission"
+                        >
+                          <option value="ask">{t("mcp.confirm_required")}</option>
+                          <option value="allow" disabled={!trustAllowed}>
+                            {t("mcp.confirm_auto")}
+                          </option>
+                          <option value="never">{t("mcp.tool_never")}</option>
+                        </select>
+                      </div>
+                    );
+                  })}
+                </div>
               </div>
             )}
           </>

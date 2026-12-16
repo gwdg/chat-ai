@@ -3134,19 +3134,30 @@ export default {
     options: "MCP-Server-Optionen",
     tooltip: "MCP-Server stellen dem Assistenten über das Model Context Protocol zusätzliche Werkzeuge und Dateien bereit. Diese App verbindet sich direkt von diesem Gerät aus mit ihnen.",
     uses_credentials: "Verwendet gespeicherte Zugangsdaten",
+    transport_https: "Verschlüsselte Verbindung (HTTPS)",
+    transport_https_hint:
+      "Die Verbindung zu diesem MCP-Server ist per HTTPS verschlüsselt.",
+    transport_http_local:
+      "Lokale HTTP-Verbindung (localhost ist von der HTTPS-Warnung ausgenommen)",
+    transport_http_insecure: "Unverschlüsselte Verbindung (HTTP)",
+    transport_http_insecure_hint:
+      "Dieser Server verwendet unverschlüsseltes HTTP, daher werden Header, Zugangsdaten und Werkzeugdaten im Klartext übertragen. Verwenden Sie HTTPS, sofern der Server nicht auf localhost läuft.",
+    transport_trusted: "Vertrauenswürdiger Server über HTTPS oder localhost",
     trusted_label: "Vertrauenswürdiger Server",
+    trusted_requires_secure:
+      "Der Vertrauensmodus ist nur für HTTPS-Server oder localhost verfügbar. Verwenden Sie HTTPS, um diesen Server als vertrauenswürdig zu markieren.",
     trusted_hint:
       "Alle Werkzeuge dieses Servers ohne Bestätigung ausführen. Für einzelne Werkzeuge unten können Sie weiterhin eine Bestätigung verlangen.",
-    tool_permissions_title: "Werkzeug-Bestätigung",
+    tool_permissions_title: "Werkzeug-Berechtigungen",
     tool_permissions_hint:
-      "Wählen Sie die Werkzeuge aus, die vor dem Ausführen nachfragen sollen. Andere Werkzeuge folgen der Vertrauenseinstellung des Servers.",
+      "Legen Sie pro Werkzeug fest, was beim Aufruf durch das Modell passiert: zuerst fragen, direkt erlauben oder deaktivieren. Die Vertrauenseinstellung des Servers ist die Standardeinstellung.",
     tool_permissions_empty:
       "Laden Sie die Werkzeuge des Servers, um Bestätigungen pro Werkzeug einzustellen.",
     load_tools: "Werkzeuge laden",
     load_tools_loading: "Werkzeuge werden geladen…",
     load_tools_failed: "Werkzeuge konnten nicht geladen werden: {{error}}",
-    confirm_required: "Fragt zuerst",
-    confirm_auto: "Läuft direkt",
+    confirm_required: "Nachfragen",
+    confirm_auto: "Erlauben",
     configured: "Konfigurierte MCP-Server",
     policy_never_notice:
       "MCP-Werkzeugaufrufe in Chats stehen in Einstellungen → Erweitert auf „Nie“, daher werden diese Server in Chats nicht verwendet. Ihre Auswahl bleibt gespeichert und gilt wieder, sobald Sie die Einstellung ändern. Die eigenen Datei- und Arbeitsbereichswerkzeuge von Chat AI bleiben verfügbar.",

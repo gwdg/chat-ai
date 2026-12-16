@@ -1,9 +1,10 @@
 import { useSelector } from "react-redux";
 import { useTranslation } from "react-i18next";
-import { ShieldCheck, TriangleAlert } from "lucide-react";
+import { TriangleAlert } from "lucide-react";
 
 import Tooltip from "../Others/Tooltip";
 import McpServerIcon from "../Others/McpServerIcon";
+import McpTransportIndicator from "../Others/McpTransportIndicator";
 
 import { selectGlobalMcpServers } from "../../Redux/reducers/userSettingsReducer";
 
@@ -87,18 +88,11 @@ export default function McpServerPicker({ localState, setLocalState, disabled = 
                 <span className="min-w-0 flex-1 truncate">
                   {server.name || server.url}
                 </span>
+                <McpTransportIndicator server={server} size={11} />
                 {serverDisabled && (
                   <span className="shrink-0 text-[10px] text-base-content/50">
                     {t("mcp.server_disabled")}
                   </span>
-                )}
-                {server.trusted && (
-                  <ShieldCheck
-                    size={12}
-                    className="shrink-0 text-success"
-                    title={t("mcp.trusted_label")}
-                    aria-label={t("mcp.trusted_label")}
-                  />
                 )}
               </label>
             );

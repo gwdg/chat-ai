@@ -7,6 +7,7 @@ import {
   describeMcpServer,
   getMcpServerStatus,
   hasLocalMcpServerValue,
+  getMcpTransportSecurity,
   hasMcpServerValue,
   mcpToolNeedsConfirmation,
   normalizeMcpAuthorization,
@@ -286,6 +287,24 @@ describe("MCP authorization normalization", () => {
   });
 });
 
+describe("MCP transport security", () => {
+  it("marks https and warns about plain http outside localhost", () => {
+    expect(getMcpTransportSecurity("https://mcp.example.org/mcp")).toBe("https");
+    expect(getMcpTransportSecurity("mcp.example.org/mcp")).toBe("https");
+    expect(getMcpTransportSecurity("http://localhost:9000/mcp")).toBe(
+      "http-local",
+    );
+    expect(getMcpTransportSecurity("http://127.0.0.1:9000/mcp")).toBe(
+      "http-local",
+    );
+    expect(getMcpTransportSecurity("http://[::1]:9000/mcp")).toBe("http-local");
+    expect(getMcpTransportSecurity("http://mcp.example.org/mcp")).toBe(
+      "http-insecure",
+    );
+    expect(getMcpTransportSecurity("not a url")).toBe("none");
+  });
+});
+
 describe("MCP server name changes", () => {
   it("asks when the reported name differs and accepts the new name", async () => {
     sdk.names.set("http://name-a.test/mcp", "New Name");
@@ -372,11 +391,11 @@ describe("MCP tool confirmation", () => {
 
   it("runs every tool of a trusted server without confirmation", async () => {
     vi.mocked(requestMcpConfirmation).mockClear();
-    sdk.names.set("http://trusted.test/mcp", "Trusted Server");
+    sdk.names.set("https://trusted.test/mcp", "Trusted Server");
     const { tools } = await connectMcpServers(
       [
         {
-          url: "http://trusted.test/mcp",
+          url: "https://trusted.test/mcp",
           enabled: true,
           trusted: true,
         },
@@ -392,11 +411,11 @@ describe("MCP tool confirmation", () => {
 
   it("still asks when a trusted server marks one tool as ask", async () => {
     vi.mocked(requestMcpConfirmation).mockClear();
-    sdk.names.set("http://trusted-exception.test/mcp", "Trusted Exception");
+    sdk.names.set("https://trusted-exception.test/mcp", "Trusted Exception");
     const { tools } = await connectMcpServers(
       [
         {
-          url: "http://trusted-exception.test/mcp",
+          url: "https://trusted-exception.test/mcp",
           enabled: true,
           trusted: true,
           toolPolicies: { echo: "ask" },
@@ -410,7 +429,7 @@ describe("MCP tool confirmation", () => {
 
     expect(requestMcpConfirmation).toHaveBeenCalledWith(
       expect.objectContaining({
-        server: "http://trusted-exception.test/mcp",
+        server: "https://trusted-exception.test/mcp",
         tool: "echo",
       }),
       undefined,
@@ -419,11 +438,11 @@ describe("MCP tool confirmation", () => {
 
   it("allows an individual tool on an untrusted server", async () => {
     vi.mocked(requestMcpConfirmation).mockClear();
-    sdk.names.set("http://untrusted-allow.test/mcp", "Untrusted Allow");
+    sdk.names.set("https://untrusted-allow.test/mcp", "Untrusted Allow");
     const { tools } = await connectMcpServers(
       [
         {
-          url: "http://untrusted-allow.test/mcp",
+          url: "https://untrusted-allow.test/mcp",
           enabled: true,
           toolPolicies: { echo: "allow" },
         },
@@ -440,14 +459,56 @@ describe("MCP tool confirmation", () => {
   it("lets a per-tool ask override the global always policy", () => {
     expect(
       mcpToolNeedsConfirmation(
-        { trusted: true, toolPolicies: { echo: "ask" } },
+        {
+          url: "https://trusted.test/mcp",
+          trusted: true,
+          toolPolicies: { echo: "ask" },
+        },
         "echo",
         "always",
       ),
     ).toBe(true);
-    expect(mcpToolNeedsConfirmation({ trusted: true }, "echo", "ask")).toBe(
-      false,
-    );
+    expect(
+      mcpToolNeedsConfirmation(
+        { url: "https://trusted.test/mcp", trusted: true },
+        "echo",
+        "ask",
+      ),
+    ).toBe(false);
+  });
+
+  it("does not allow trust or per-tool allow on plain remote HTTP", () => {
+    expect(
+      mcpToolNeedsConfirmation(
+        { url: "http://remote.test/mcp", trusted: true },
+        "echo",
+        "ask",
+      ),
+    ).toBe(true);
+    expect(
+      mcpToolNeedsConfirmation(
+        {
+          url: "http://remote.test/mcp",
+          toolPolicies: { echo: "allow" },
+        },
+        "echo",
+        "ask",
+      ),
+    ).toBe(true);
+    expect(
+      mcpToolNeedsConfirmation(
+        { url: "http://remote.test/mcp" },
+        "echo",
+        "always",
+      ),
+    ).toBe(true);
+    expect(
+      mcpToolNeedsConfirmation(
+        { url: "http://localhost:9000/mcp", trusted: true },
+        "echo",
+        "ask",
+      ),
+    ).toBe(false);
   });
 });
 

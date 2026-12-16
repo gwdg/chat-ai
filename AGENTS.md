@@ -1227,8 +1227,11 @@ GWDG Tools renders one row per tool in a list (`data-guide="tools-grid"` is the 
 label on the left, an on/off `toggle` on the right, warning triangles kept for web search and MCP.
 Its header carries the per-chat **Agentic mode** switch (`settings.agentic_mode`, off by default,
 `data-guide="agentic-mode"`): on runs the pi agent, off the plain chat path. Both read the same
-`settings.tools` switches; turning it off sets `enable_tools` so the gateway receives the same
-selection, and the tool list itself does not change with the mode.
+`settings.tools` switches, and the tool list itself does not change with the mode. The plain path
+runs its tools in the browser as OpenAI function tools (web search, image/audio, docx, image
+analysis, Arcana Tools, MCP, brand tools) instead of asking the server-side tool gateway, which
+would keep only its own server tool types and hide the app/MCP function tools from the model; it
+also works for external models, which is why `ToolsContainer` no longer disables tools for them.
 The Browser agent is the default workflow, so codemode is
 always on. When a chat has a workspace link, `runAgent` uses
 `workspace/agentVfs.ts` over that workspace's root and mounts for the file tools.
@@ -1626,7 +1629,10 @@ conversation with Agentic mode (`settings.agentic_mode === true`, missing means 
 `utils/sendMessage.jsx#shouldUseBrowserAgent`). A model without tool support
 (`apis/agentEndpoints.ts#modelSupportsTools`) also falls back to the plain chat path with no tools,
 and the prompt shows a warning above the input. `runAgent` also refuses to attach any
-tool to such a model, including workspace and connected-agent tools.
+tool to such a model, including workspace and connected-agent tools. The plain path sends its
+app-side tools as `settings.function_tools` and leaves `enable_tools` unset (except for the legacy
+`arcana` gateway binding), so the gateway does not hide them; `sendMessage.jsx` runs the
+function-tool loop in the browser and never persists the tool exchange itself.
 
 pi-ai's `openai-completions` client requires a stream to end with a chunk that carries
 `finish_reason` (`compat.supportsFinishReason` defaults to `true`); otherwise the turn fails with
@@ -1722,13 +1728,16 @@ length check would silently reconnect every server the user just cleared. Legacy
 `user_settings.mcp_tool_policy` (`"ask"` default, `"always"`, `"never"`) controls only the **user's**
 MCP servers in chat turns; the app's own file, workspace and agent tools are offered in every mode.
 A configured server can also set `trusted: true` (its tools run without confirmation unless a tool
-override says `"ask"`) and `toolPolicies: {<toolName>: "ask" | "allow"}` for per-tool overrides;
-`mcpToolNeedsConfirmation` resolves tool override → server trust → global policy (a tool override
-can be `"never"`, which removes it from the tool list). `disabled` on a global server hides it from
+override says `"ask"`) and `toolPolicies: {<toolName>: "ask" | "allow" | "never"}` for per-tool
+overrides. Both trust and per-tool `"allow"` require HTTPS or a loopback/localhost URL
+(`canTrustMcpServer`); plain remote HTTP always asks. `mcpToolNeedsConfirmation` resolves tool
+override → server trust → global policy (a tool override can be `"never"`, which removes it from
+the tool list). `disabled` on a global server hides it from
 chat turns; the sidebar has a quick switch for it. The server dialog edits extra non-Authorization
 headers, normalizes bare Authorization tokens to `Bearer …`, and shows OAuth token expiry / re-sign-in;
-`McpServerIcon` gives each server a deterministic icon/colour with a lock badge for stored headers or
-OAuth. MCP tool results are truncated at `MAX_MCP_RESULT_CHARS` with an explicit omission notice;
+`McpServerIcon` gives each server a deterministic icon/colour with a key badge for stored headers or
+OAuth; `McpTransportIndicator` shows one combined security icon (warning / trusted shield / HTTPS
+lock). MCP tool results are truncated at `MAX_MCP_RESULT_CHARS` with an explicit omission notice;
 servers that expose resources/prompts also get synthetic list/read tools, and the details dialog lists
 them.
 `runAgentTurn` skips `activeMcpServers` for `"never"` and passes `confirm: policy !== "always"` to

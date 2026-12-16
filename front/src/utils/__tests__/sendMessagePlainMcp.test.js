@@ -108,7 +108,10 @@ describe("plain chat MCP tools", () => {
     });
 
     const firstRequest = chatCompletions.mock.calls[0][0];
-    expect(firstRequest.settings.enable_tools).toBe(true);
+    // The plain path runs tools in the browser as function tools. It must not
+    // route through the server-side tool gateway, which hides function tools.
+    expect(firstRequest.settings.enable_tools).toBeUndefined();
+    expect(firstRequest.settings.tools).toEqual([]);
     expect(firstRequest.settings.tool_choice).toBe("auto");
     expect(
       firstRequest.settings.function_tools.map(
@@ -137,6 +140,53 @@ describe("plain chat MCP tools", () => {
       (message) => message.role === "assistant",
     );
     expect(assistant.content[0].text).toBe("Result: pong hi");
+  });
+
+  it("keeps server-side gateway tool types off the plain path", async () => {
+    chatCompletions.mockImplementation(async function* () {
+      yield { choices: [{ delta: { content: "ok" } }] };
+    });
+    let current = {
+      ...state(),
+      settings: {
+        ...state().settings,
+        model: {
+          id: "external-model",
+          name: "External Model (External)",
+          external: true,
+        },
+        tools: {
+          web_search: true,
+          arcana: false,
+          mcp: true,
+          image_generation: true,
+        },
+      },
+    };
+    await sendMessage({
+      localState: current,
+      setLocalState: (updater) => {
+        current = typeof updater === "function" ? updater(current) : updater;
+      },
+      memories: [],
+      openModal: vi.fn(),
+      notifyError: vi.fn(),
+      notifySuccess: vi.fn(),
+      dispatch: vi.fn(),
+      timeout: 30000,
+    });
+
+    const request = chatCompletions.mock.calls[0][0];
+    expect(request.settings.enable_tools).toBeUndefined();
+    expect(request.settings.tools).toEqual([]);
+    expect(request.settings.tool_choice).toBe("auto");
+    expect(
+      request.settings.function_tools.map(
+        (definition) => definition.function.name,
+      ),
+    ).toEqual(
+      expect.arrayContaining(["web_search", "generate_image", "demo__ping"]),
+    );
   });
 
   it("offers the document and image app tools on the plain chat path", async () => {

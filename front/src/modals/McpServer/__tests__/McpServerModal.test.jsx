@@ -149,6 +149,32 @@ describe("McpServerModal URL validation", () => {
     expect(screen.getByText("read")).toBeInTheDocument();
   });
 
+  it("disables trusted mode and per-tool allow on plain remote HTTP", () => {
+    render(
+      <McpServerModal
+        isOpen
+        onClose={vi.fn()}
+        server={{
+          id: "s1",
+          url: "http://insecure.example.org/mcp",
+          trusted: true,
+          toolPolicies: { write: "allow" },
+        }}
+      />,
+    );
+
+    const trusted = document.querySelector('[data-guide="mcp-trusted"]');
+    const permission = document.querySelector(
+      '[data-guide="mcp-tool-permission"]',
+    );
+    expect(trusted).toBeDisabled();
+    expect(trusted.checked).toBe(false);
+    expect(permission.value).toBe("ask");
+    expect(
+      permission.querySelector('option[value="allow"]'),
+    ).toBeDisabled();
+  });
+
   it("adds Bearer to a bare Authorization token on save", () => {
     render(
       <McpServerModal

@@ -15,9 +15,14 @@ import {
 } from "../db";
 import { getFileType, readFileAsBase64, readFileAsText } from "./attachments";
 import {
+  editImage,
   explainImage,
+  generateImage,
+  generateSpeech,
   isAgentEnabled,
   modelSupportsTools,
+  transcribeAudio,
+  webSearch,
 } from "../apis/agentEndpoints";
 import {
   connectMcpServers,
@@ -336,6 +341,13 @@ function handleToolEvent(name, arg) {
   }
 }
 
+function truncatePlainToolText(text) {
+  const value = String(text ?? "");
+  const max = 50000;
+  if (value.length <= max) return value;
+  return `${value.slice(0, max)}\n\n[... truncated ${value.length - max} characters; the full tool result is ${value.length} characters ...]`;
+}
+
 function appToolResultText(result) {
   if (Array.isArray(result?.content)) {
     return (
@@ -388,9 +400,6 @@ const sendMessage = async ({
     const choicesModule = isChoicesEnabled();
 
     const arcanasModule = isArcanasEnabled();
-    // The plain (non-agent) path still keeps gateway tools off for an external model: the
-    // tool gateway cannot route every model it points at. This is a routing limit, not a
-    // capability claim; the agent path decides tools from modelSupportsTools alone.
     const externalModel = isExternalModel(localState.settings.model);
     const agenticModeOff =
       isAgentEnabled() && localState.settings?.agentic_mode !== true;
@@ -401,16 +410,18 @@ const sendMessage = async ({
       localState.settings,
     );
     const modelSupports = modelSupportsTools(localState.settings.model);
-    // Both workflows offer the same tools. Turning Agentic mode off routes the turn through the
-    // gateway, so the panel's tool switches must still take effect even when the deployment does
-    // not list the tools module separately (the agent module renders the same panel).
+    const plainPath = !useBrowserAgent && !speechMode;
+    // Both workflows offer the same tools. The plain path runs its tools in the browser as
+    // function tools, so it works for external models too instead of relying on the server-side
+    // tool gateway (which cannot route every model it points at). The agent path decides tools
+    // from modelSupportsTools alone.
     const toolsAvailable = toolsModule || agenticModeOff;
     // Named separately from the `isToolsEnabled()` module gate above: a local
     // binding with that name would shadow the import and throw a TDZ error.
     const toolsActive =
       modelSupports &&
       toolsAvailable &&
-      !externalModel &&
+      (plainPath || !externalModel) &&
       (localState.settings?.enable_tools || agenticModeOff);
     const isArcanaSupported =
       arcanasModule && toolsActive && !!localState.settings.tools.arcana;
@@ -424,7 +435,58 @@ const sendMessage = async ({
       );
   
     let finalConversationForState; // For local state updates
-    let conversationForAPI = await buildConversationForAPI(localState, {
+    let conversationState = localState;
+    let speechTranscriptBefore = "";
+    if (speechMode) {
+      const messages = localState.messages || [];
+      let lastUserIndex = -1;
+      for (let index = messages.length - 1; index >= 0; index -= 1) {
+        if (messages[index]?.role === "user") {
+          lastUserIndex = index;
+          break;
+        }
+      }
+      const userMessage = lastUserIndex >= 0 ? messages[lastUserIndex] : null;
+      const fileItem = Array.isArray(userMessage?.content)
+        ? userMessage.content.find((item) => item?.type === "file" && item.fileId)
+        : null;
+      if (fileItem) {
+        const meta = await loadFileMeta(fileItem.fileId);
+        if (String(meta?.type || "").startsWith("audio/")) {
+          const file = await loadFile(fileItem.fileId);
+          if (file) {
+            try {
+              const transcript = (
+                await transcribeAudio(
+                  new Uint8Array(await file.arrayBuffer()),
+                  meta.name || "audio.wav",
+                )
+              ).trim();
+              if (transcript) {
+                speechTranscriptBefore = transcript;
+                conversationState = {
+                  ...localState,
+                  messages: messages.map((message, index) =>
+                    index === lastUserIndex
+                      ? {
+                          ...message,
+                          meta: {
+                            ...(message.meta || {}),
+                            speechTranscript: transcript,
+                          },
+                        }
+                      : message,
+                  ),
+                };
+              }
+            } catch (error) {
+              console.warn("Speech transcription failed:", error);
+            }
+          }
+        }
+      }
+    }
+    let conversationForAPI = await buildConversationForAPI(conversationState, {
       forceAudioInput: speechMode,
     });
     // Prepare system prompt
@@ -440,53 +502,31 @@ const sendMessage = async ({
       systemPromptAPI = `${systemPromptAPI}\n\nYou are in a live voice conversation. Reply naturally and concisely in plain spoken language. Avoid markdown, lists, code blocks, emojis, and long explanations unless the user explicitly asks for them.`;
     }
     
-    // Handle tools
+    const legacyArcanaActive = Boolean(
+      !useBrowserAgent &&
+        arcanasModule &&
+        toolsActive &&
+        localState.settings?.tools?.arcana &&
+        localState.settings?.arcana?.id &&
+        !legacyArcanaCovered,
+    );
+
+    // Handle tools. All chat tools run in the browser as function tools; the
+    // server-side tool gateway is no longer used except for the outdated
+    // legacy Arcana binding.
     if (toolsActive || speechMode) {
       // Inject the current date and time to the system prompt in human-readable format
       const currentDate = new Date().toLocaleString();
       systemPromptAPI = `\n\n--- Begin System Context ---\nCurrent Date: ${currentDate}\n--- End System Context ---` + systemPromptAPI;
-      // Convert tools dictionary to OpenAI-compatible tools list
-      if (toolsActive) {
-        // A brand may forbid the options that leave the institution (see
-        // config/brandPolicy.js); drop them from the request even when an older
-        // conversation still carries the toggle.
-        const blockedToolTypes = new Set();
-        if (!isBrandExternalAllowed("web_search")) {
-          blockedToolTypes.add("web_search");
-          blockedToolTypes.add("fetch_url");
-        }
-        if (!isBrandExternalAllowed("mcp")) blockedToolTypes.add("mcp");
-        // The gateway only reads `tools` when `enable_tools` is set. Agentic mode off does not
-        // depend on the old master switch (the panel no longer renders it), so set it here.
+      conversationForAPI.settings.tools = [];
+      delete conversationForAPI.settings.enable_tools;
+      delete conversationForAPI.settings.arcana;
+      if (legacyArcanaActive) {
         conversationForAPI.settings.enable_tools = true;
-        conversationForAPI.settings.tools = Object.entries(localState.settings.tools)
-                  .filter(
-                    ([toolKey, enabled]) =>
-                      enabled &&
-                      !blockedToolTypes.has(toolKey) &&
-                      (arcanasModule ||
-                        (toolKey !== "arcana" &&
-                          toolKey !== "arcana_tools" &&
-                          toolKey !== "arcana_v2")) &&
-                      !(legacyArcanaCovered && toolKey === "arcana")
-                  )
-                  .map(([toolKey]) => ({ type: toolKey }));
-        if (conversationForAPI.settings?.arcana?.id && conversationForAPI.settings.arcana.id !== "") {
-          conversationForAPI.settings.arcana.limit = 3;
-        }
-        if (
-          !arcanasModule ||
-          !localState.settings.tools.arcana ||
-          legacyArcanaCovered
-        ) {
-          delete conversationForAPI.settings.arcana;
-        }
-      } else {
-        conversationForAPI.settings.tools = [];
-        conversationForAPI.settings.enable_tools = true;
-      }
-      if (!conversationForAPI.settings.tools.some((tool) => tool.type === "audio_transcription")) {
-        conversationForAPI.settings.tools.push({ type: "audio_transcription" });
+        conversationForAPI.settings.arcana = {
+          ...localState.settings.arcana,
+          limit: 3,
+        };
       }
     } else {
       delete conversationForAPI.settings.enable_tools;
@@ -496,19 +536,334 @@ const sendMessage = async ({
     }
 
     // App-side function tools run below on the plain chat path: brand features
-    // (the GAIA course quiz), document and image tools, Arcana Tools, and the
-    // chat's selected MCP servers. They are carried alongside the gateway's
-    // server-side tool list.
+    // (the GAIA course quiz), media/document tools, Arcana Tools, and the
+    // chat's selected MCP servers.
     const plainToolContext = { attachFile: () => {} };
     const customTools = [];
     const toolSettings = localState.settings?.tools || {};
-    const plainPath = !useBrowserAgent && !speechMode;
     const brandTools = plainPath
       ? brandChatToolsFor({
           model: localState.settings.model,
           persona: localState.persona,
         })
       : null;
+
+    const attachments = [];
+    if (plainPath && toolsActive) {
+      const attachedFileIds = new Set();
+      for (const message of localState.messages || []) {
+        if (!Array.isArray(message?.content)) continue;
+        for (const item of message.content) {
+          if (item?.type === "file" && item.fileId) {
+            attachedFileIds.add(item.fileId);
+          }
+        }
+      }
+      for (const fileId of attachedFileIds) {
+        const meta = await loadFileMeta(fileId);
+        if (!meta) continue;
+        attachments.push({
+          fileId,
+          name: meta.name || "file",
+          type: meta.type || "",
+        });
+      }
+    }
+    const imageAttachments = attachments.filter((file) =>
+      String(file.type).startsWith("image/"),
+    );
+    const audioAttachments = attachments.filter((file) =>
+      String(file.type).startsWith("audio/"),
+    );
+    const resolveAttachment = (entries, args, label) => {
+      const reference = String(
+        args?.fileId || args?.filename || args?.name || "",
+      ).trim();
+      const entry =
+        entries.find(
+          (file) => file.fileId === reference || file.name === reference,
+        ) || (entries.length === 1 ? entries[0] : null);
+      if (!entry) {
+        throw new Error(
+          `No attached ${label} matches that reference. Attached ${label}s: ${
+            entries
+              .map((file) => `${file.name} (${file.fileId})`)
+              .join(", ") || "none"
+          }`,
+        );
+      }
+      return entry;
+    };
+
+    if (
+      plainPath &&
+      toolsActive &&
+      isBrandExternalAllowed("web_search") &&
+      toolSettings.web_search === true
+    ) {
+      let webSearchUsed = false;
+      customTools.push({
+        name: "web_search",
+        description:
+          "Search the web. Returns up to `count` results with title, URL and snippet. Operators such as site:, filetype: and \"quotes\" go into the query. Only one search per answer is allowed.",
+        parameters: {
+          type: "object",
+          properties: {
+            query: { type: "string", description: "Search query" },
+            count: {
+              type: "integer",
+              minimum: 1,
+              maximum: 10,
+              description: "Number of results, 1-10, default 10",
+            },
+            page: {
+              type: "integer",
+              minimum: 0,
+              maximum: 8,
+              description: "0-based page of results",
+            },
+            language: {
+              type: "string",
+              description: "ISO 639-1 language code",
+            },
+            country: {
+              type: "string",
+              description: "ISO 3166-1 country code",
+            },
+            freshness: {
+              type: "string",
+              enum: ["day", "week", "month", "year"],
+            },
+          },
+          required: ["query"],
+        },
+        execute: async (_id, args) => {
+          if (webSearchUsed) {
+            throw new Error(
+              "Web search was already used for this answer; only one search is allowed.",
+            );
+          }
+          webSearchUsed = true;
+          const query = String(args?.query ?? "");
+          const result = await webSearch(query, {
+            count: args?.count,
+            page: args?.page,
+            language:
+              typeof args?.language === "string"
+                ? args.language.toLowerCase()
+                : undefined,
+            country:
+              typeof args?.country === "string"
+                ? args.country.toLowerCase()
+                : undefined,
+            freshness: args?.freshness,
+          });
+          const rows = result?.results ?? [];
+          const text = rows.length
+            ? `${rows
+                .map(
+                  (row, index) =>
+                    `${index + 1}. ${row.title}\n   ${row.url}${
+                      row.snippet
+                        ? `\n   ${String(row.snippet).replace(/\s+/g, " ")}`
+                        : ""
+                    }`,
+                )
+                .join("\n\n")}${
+                result.has_more
+                  ? `\n\n[more results: page ${(Number(args?.page) || 0) + 1}]`
+                  : ""
+              }`
+            : `No results for "${query}".`;
+          return {
+            content: [{ type: "text", text: truncatePlainToolText(text) }],
+            details: undefined,
+          };
+        },
+      });
+    }
+
+    if (plainPath && toolsActive && toolSettings.image_generation === true) {
+      customTools.push({
+        name: "generate_image",
+        description:
+          "Generate an image (png) from a text prompt and attach it to the answer.",
+        parameters: {
+          type: "object",
+          properties: {
+            prompt: { type: "string", description: "Description of the image" },
+            size: {
+              type: "string",
+              description: "Optional image size, e.g. 1024x1024",
+            },
+          },
+          required: ["prompt"],
+        },
+        execute: async (_id, args) => {
+          const bytes = await generateImage(
+            String(args?.prompt ?? ""),
+            args?.size ? String(args.size) : undefined,
+          );
+          const filename = `image-${Date.now()}.png`;
+          const fileId = await saveFileReady(
+            conversationId,
+            new File([bytes], filename, { type: "image/png" }),
+          );
+          plainToolContext.attachFile(fileId);
+          return {
+            content: [
+              {
+                type: "text",
+                text: `Generated ${filename} and attached it to the reply.`,
+              },
+            ],
+            details: undefined,
+          };
+        },
+      });
+    }
+
+    if (
+      plainPath &&
+      toolsActive &&
+      toolSettings.image_modification === true
+    ) {
+      customTools.push({
+        name: "edit_image",
+        description:
+          "Change an existing image attached to the conversation according to a prompt and attach the edited image to the reply.",
+        parameters: {
+          type: "object",
+          properties: {
+            fileId: {
+              type: "string",
+              description: "File id or filename of the attached image",
+            },
+            filename: {
+              type: "string",
+              description: "Name of the attached image",
+            },
+            prompt: {
+              type: "string",
+              description: "What to change in the image",
+            },
+            output_filename: {
+              type: "string",
+              description: "Optional output file name ending in .png",
+            },
+          },
+          required: ["prompt"],
+        },
+        execute: async (_id, args) => {
+          const entry = resolveAttachment(imageAttachments, args, "image");
+          const source = await loadFile(entry.fileId);
+          if (!source) throw new Error("The attached image could not be read.");
+          const bytes = await editImage(
+            new Uint8Array(await source.arrayBuffer()),
+            entry.name,
+            String(args?.prompt ?? ""),
+          );
+          const rawName = String(
+            args?.output_filename || `image-edited-${Date.now()}.png`,
+          ).trim();
+          const filename = /\.png$/i.test(rawName)
+            ? rawName
+            : `${rawName}.png`;
+          const fileId = await saveFileReady(
+            conversationId,
+            new File([bytes], filename, { type: "image/png" }),
+          );
+          plainToolContext.attachFile(fileId);
+          return {
+            content: [
+              {
+                type: "text",
+                text: `Edited ${entry.name} into ${filename} and attached it to the reply.`,
+              },
+            ],
+            details: undefined,
+          };
+        },
+      });
+    }
+
+    if (plainPath && toolsActive && toolSettings.audio_generation === true) {
+      customTools.push({
+        name: "generate_speech",
+        description:
+          "Turn text into spoken audio (mp3) and attach it to the answer.",
+        parameters: {
+          type: "object",
+          properties: {
+            text: { type: "string", description: "What to say" },
+            voice: {
+              type: "string",
+              description: "Optional voice id",
+            },
+          },
+          required: ["text"],
+        },
+        execute: async (_id, args) => {
+          const bytes = await generateSpeech(
+            String(args?.text ?? ""),
+            args?.voice ? String(args.voice) : undefined,
+          );
+          const filename = `speech-${Date.now()}.mp3`;
+          const fileId = await saveFileReady(
+            conversationId,
+            new File([bytes], filename, { type: "audio/mpeg" }),
+          );
+          plainToolContext.attachFile(fileId);
+          return {
+            content: [
+              {
+                type: "text",
+                text: `Generated ${filename} and attached it to the reply.`,
+              },
+            ],
+            details: undefined,
+          };
+        },
+      });
+    }
+
+    if (
+      plainPath &&
+      toolsActive &&
+      audioAttachments.length > 0
+    ) {
+      customTools.push({
+        name: "transcribe_audio",
+        description:
+          "Transcribe an audio file attached to the conversation to text.",
+        parameters: {
+          type: "object",
+          properties: {
+            fileId: {
+              type: "string",
+              description: "File id or filename of the attached audio file",
+            },
+            filename: {
+              type: "string",
+              description: "Name of the attached audio file",
+            },
+          },
+        },
+        execute: async (_id, args) => {
+          const entry = resolveAttachment(audioAttachments, args, "audio");
+          const source = await loadFile(entry.fileId);
+          if (!source) throw new Error("The attached audio could not be read.");
+          const transcript = await transcribeAudio(
+            new Uint8Array(await source.arrayBuffer()),
+            entry.name,
+          );
+          return {
+            content: [{ type: "text", text: transcript }],
+            details: undefined,
+          };
+        },
+      });
+    }
 
     if (plainPath && toolsActive && toolSettings.create_docx === true) {
       customTools.push({
@@ -555,27 +910,7 @@ const sendMessage = async ({
       });
     }
 
-    const imageAttachments = [];
     if (plainPath && toolsActive && toolSettings.image_analysis === true) {
-      const attachedFileIds = new Set();
-      for (const message of localState.messages || []) {
-        if (!Array.isArray(message?.content)) continue;
-        for (const item of message.content) {
-          if (item?.type === "file" && item.fileId) {
-            attachedFileIds.add(item.fileId);
-          }
-        }
-      }
-      for (const fileId of attachedFileIds) {
-        const meta = await loadFileMeta(fileId);
-        if (meta && String(meta.type || "").startsWith("image/")) {
-          imageAttachments.push({
-            fileId,
-            name: meta.name || "image",
-            type: meta.type,
-          });
-        }
-      }
       customTools.push({
         name: "explain_image",
         description:
@@ -598,22 +933,7 @@ const sendMessage = async ({
           },
         },
         execute: async (_id, args) => {
-          const reference = String(args?.fileId || args?.filename || "").trim();
-          const entry =
-            imageAttachments.find(
-              (image) =>
-                image.fileId === reference || image.name === reference,
-            ) ||
-            (imageAttachments.length === 1 ? imageAttachments[0] : null);
-          if (!entry) {
-            throw new Error(
-              `No attached image matches that reference. Attached images: ${
-                imageAttachments
-                  .map((image) => `${image.name} (${image.fileId})`)
-                  .join(", ") || "none"
-              }`,
-            );
-          }
+          const entry = resolveAttachment(imageAttachments, args, "image");
           const file = await loadFile(entry.fileId);
           if (!file) throw new Error("The attached image could not be read.");
           const bytes = new Uint8Array(await file.arrayBuffer());
@@ -653,9 +973,14 @@ const sendMessage = async ({
     }
 
     if (imageAttachments.length > 0) {
-      systemPromptAPI += `\n\n--- Begin Attached Images ---\nThe user attached these images to the conversation. Use explain_image with the fileId or filename to analyze one:\n${imageAttachments
+      systemPromptAPI += `\n\n--- Begin Attached Images ---\nThe user attached these images to the conversation. Use explain_image or edit_image with the fileId or filename:\n${imageAttachments
         .map((image) => `- ${image.name} (fileId: ${image.fileId})`)
         .join("\n")}\n--- End Attached Images ---`;
+    }
+    if (audioAttachments.length > 0) {
+      systemPromptAPI += `\n\n--- Begin Attached Audio ---\nThe user attached these audio files to the conversation. Use transcribe_audio with the fileId or filename:\n${audioAttachments
+        .map((file) => `- ${file.name} (fileId: ${file.fileId})`)
+        .join("\n")}\n--- End Attached Audio ---`;
     }
 
     const plainMcpServers =
@@ -786,8 +1111,16 @@ const sendMessage = async ({
       const now = Date.now();
       const messages = [...prev.messages];
       const lastIndex = messages.length - 1;
-      if (messages[lastIndex]?.role === "user" && !messages[lastIndex].createdAt) {
-        messages[lastIndex] = { ...messages[lastIndex], createdAt: now };
+      if (messages[lastIndex]?.role === "user") {
+        const updated = { ...messages[lastIndex] };
+        if (!updated.createdAt) updated.createdAt = now;
+        if (speechTranscriptBefore) {
+          updated.meta = {
+            ...(updated.meta || {}),
+            speechTranscript: speechTranscriptBefore,
+          };
+        }
+        messages[lastIndex] = updated;
       }
       return {
         ...prev,
@@ -830,7 +1163,7 @@ const sendMessage = async ({
       let process_block = "";
       let inThinking = false;
       let message_text = "";
-      let capturedSpeechTranscript = "";
+      let capturedSpeechTranscript = speechTranscriptBefore;
 
       const setPlainToolCalls = (calls) => {
         setLocalState((prev) => {
