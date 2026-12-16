@@ -1869,9 +1869,11 @@ has a **Famous character** tab (`TeamCharacterPanel`): a typed name goes through
 `VITE_PROPOSAL_GENERATION_MODEL`, then the default model), which writes a complete named entry with a
 role, a full differentiated system prompt and an EN/DE reply-suggestion saying; the user can edit the
 name and prompt before `addCatalogueEntries` stores it. Every catalogue prompt carries a
-speciality/instincts section and a "proposing replies" section, and the reply/follow-up suggestion
-builders pass the member's specialty (and the other teammates' specialties) through
-`participantSpecialty`/`suggestionLens` so characters do not produce one generic set of prompts.
+speciality/instincts section, a voice/traits section and a "proposing replies" section, and the
+reply/follow-up suggestion builders pass the member's specialty, voice and the other teammates'
+specialties through `participantSpecialty`/`participantVoice`/`suggestionLens`, instructing the model
+to put that voice into the suggested questions themselves so characters do not produce one generic
+set of prompts.
 Catalogue rows record `catalogueId`/`catalogueLanguage`/`cataloguePromptHash`; on load
 `team/profileRefresh.ts` updates untouched catalogue members (including the exact legacy prompt
 hashes shipped before the enrichment) to the current profiles while leaving any user-edited or custom

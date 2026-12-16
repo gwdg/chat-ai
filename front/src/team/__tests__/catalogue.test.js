@@ -28,16 +28,18 @@ describe("teammate catalogue", () => {
     }
   });
 
-  it("gives every entry a type, a role and a complete AGENTS.md", () => {
-    for (const entry of CATALOG_EN) {
-      expect(["role", "named"]).toContain(entry.kind);
-      expect(entry.types.length).toBeGreaterThan(0);
-      for (const type of entry.types) expect(CATALOG_TYPES).toContain(type);
-      expect(entry.role.length).toBeGreaterThan(8);
-      expect(entry.prompt.startsWith(`# ${entry.name}`)).toBe(true);
-      expect(entry.prompt.length).toBeGreaterThan(150);
-      expect(entry.saying.en.length).toBeGreaterThan(3);
-      expect(entry.saying.de.length).toBeGreaterThan(3);
+  it("gives every entry a type, a role and a complete system prompt", () => {
+    for (const catalog of [CATALOG_EN, CATALOG_DE]) {
+      for (const entry of catalog) {
+        expect(["role", "named"]).toContain(entry.kind);
+        expect(entry.types.length).toBeGreaterThan(0);
+        for (const type of entry.types) expect(CATALOG_TYPES).toContain(type);
+        expect(entry.role.length).toBeGreaterThan(8);
+        expect(entry.prompt.startsWith(`# ${entry.name}`)).toBe(true);
+        expect(entry.prompt.length).toBeGreaterThan(150);
+        expect(entry.saying.en.length).toBeGreaterThan(3);
+        expect(entry.saying.de.length).toBeGreaterThan(3);
+      }
     }
   });
 
@@ -96,6 +98,14 @@ describe("teammate catalogue", () => {
     expect(
       filterCatalogue(CATALOG_EN, { query: "Sherlock Holmes" }).map((entry) => entry.id),
     ).toContain("sherlock");
+  });
+
+  it("gives every profile a voice and traits section", () => {
+    for (const catalog of [CATALOG_EN, CATALOG_DE]) {
+      for (const entry of catalog) {
+        expect(entry.prompt).toMatch(/## (Voice|Stimme)\b/);
+      }
+    }
   });
 
   it("requires the catalogue characters to keep their unmistakable voice", () => {
