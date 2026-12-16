@@ -61,6 +61,68 @@ describe("streaming team message", () => {
     expect(document.querySelector(".typing")).not.toBeNull();
   });
 
+  it("renders a team member's thinking and tool steps with AgentSteps", () => {
+    render(
+      <MessageAssistant
+        localState={{
+          id: "c1",
+          settings: { model: { id: "m" }, tools: {} },
+          messages: [
+            {
+              role: "assistant",
+              loading: false,
+              content: [{ type: "text", text: "Final answer." }],
+              meta: {
+                team: true,
+                teamParticipant: {
+                  id: "p1",
+                  workspaceId: "w1",
+                  slug: "analyst",
+                  name: "Analyst",
+                },
+                agent: [
+                  {
+                    role: "assistant",
+                    content: [
+                      {
+                        type: "thinking",
+                        thinking: "I should search the notes first.",
+                      },
+                      { type: "text", text: "Let me check the notes." },
+                      {
+                        type: "toolCall",
+                        id: "call-1",
+                        name: "search_files",
+                        arguments: { query: "effect" },
+                      },
+                    ],
+                  },
+                  {
+                    role: "toolResult",
+                    toolCallId: "call-1",
+                    content: [{ type: "text", text: "/notes/a.md:2: effect" }],
+                  },
+                  {
+                    role: "assistant",
+                    content: [{ type: "text", text: "Final answer." }],
+                  },
+                ],
+              },
+            },
+          ],
+        }}
+        setLocalState={vi.fn()}
+        message_index={0}
+        modelsData={[]}
+      />,
+    );
+
+    expect(screen.getByText("Analyst:")).toBeInTheDocument();
+    expect(screen.getByText(/Reasoning Process/)).toBeInTheDocument();
+    expect(screen.getByText("search_files")).toBeInTheDocument();
+    expect(screen.getByText("Final answer.")).toBeInTheDocument();
+  });
+
   it("renders suggested replies on a core assistant message too", () => {
     render(
       <MessageAssistant

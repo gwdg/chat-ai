@@ -1808,11 +1808,14 @@ turn only. When such a model is external, the member row shows the yellow warnin
 `utils/dataSafety.js#teamHasExternalModel` marks the whole chat unsafe (the prompt's/header's
 data-safety indicator and SendButton turn yellow, and a confidential chat cannot send) through the
 active team members shared by `hooks/useActiveTeamMembers`. A team answer is a normal assistant message with `meta.teamParticipant` (id, slug, name),
-`meta.teamTurnId` and `meta.teamRoundId`; `MessageAssistant` renders the name above it. Insertion
+`meta.teamTurnId` and `meta.teamRoundId`; `MessageAssistant` renders the name above it. Its streaming
+turns also store `meta.agent` snapshots (thinking, text and toolCall/toolResult blocks) emitted by
+`team/runTeamTurn.js`, so team members render live with the same `AgentSteps`/`ThinkingBlock`/tool
+cards as a browser-agent turn (wrapped in the member's name and colour). Insertion
 keeps the trailing empty user placeholder last, because that is where the next prompt lands. After a
-round the chair returns up to three follow-up prompts (`suggestions`) when it stops; a round that ends
-before a chair stop (single-member play-button click, cap of one, forced mention) gets them from
-`buildFollowUpPayload`/`parseFollowUpSuggestions` instead. The app writes them to
+round the app asks `buildFollowUpPayload` with the last speaker's profile for up to three follow-up
+prompts (the chair itself no longer supplies them); the result is read through
+`parseFollowUpSuggestions`. The app writes them to
 `meta.teamSuggestions` on the last team message of the round. `MessageAssistant/TeamFollowUps.jsx`
 renders them as clickable buttons that dispatch `chatai:insert-prompt`; `Prompt` listens and fills the
 trailing draft through `utils/promptSend.js#buildPromptDraft` without sending, so the user can edit it

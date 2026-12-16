@@ -129,8 +129,10 @@ async function runTool(vfs, name, args) {
  * One member's turn: stream the answer, let it read the workspace, and report
  * whether it actually said something.
  *
- * `onText` receives the accumulated answer after every chunk, so the caller can
- * stream it into the chat message that already exists for this turn.
+ * `onText` receives the accumulated answer after every chunk and `onUpdate`
+ * receives the normal agent-message snapshot (thinking, text and tool steps),
+ * so the chat renders team answers with the same components as a browser-agent
+ * turn.
  */
 export async function runParticipantTurn({
   participant,
@@ -148,6 +150,7 @@ export async function runParticipantTurn({
   signal,
   isCancelled = () => false,
   onText,
+  onUpdate,
 }) {
   const payload = buildParticipantPayload({
     participant,
@@ -164,19 +167,72 @@ export async function runParticipantTurn({
 
   let accumulated = "";
   let cancelled = false;
+  const doneMessages = [];
   const stopped = () => cancelled || isCancelled() || !!signal?.aborted;
+
+  const parseArguments = (value) => {
+    if (!value) return {};
+    try {
+      return JSON.parse(value);
+    } catch {
+      return value;
+    }
+  };
+
+  const assistantBlocks = ({ thinking, text, calls = [] }) => {
+    const blocks = [];
+    if (thinking) blocks.push({ type: "thinking", thinking });
+    const displayText = stripSpeakerPrefix(text, participant.name);
+    if (displayText) blocks.push({ type: "text", text: displayText });
+    for (const call of calls) {
+      blocks.push({
+        type: "toolCall",
+        id: call.id,
+        name: call.function.name,
+        arguments: parseArguments(call.function.arguments),
+      });
+    }
+    return blocks;
+  };
+
+  const emit = (liveMessage = null) => {
+    const agentMessages =
+      liveMessage && liveMessage.content.length
+        ? [...doneMessages, liveMessage]
+        : [...doneMessages];
+    const text = stripSpeakerPrefix(accumulated, participant.name);
+    onText?.(text);
+    onUpdate?.({ text, agentMessages });
+  };
+
+  const cancelledResult = () => ({
+    text: stripSpeakerPrefix(accumulated, participant.name),
+    passed: false,
+    cancelled: true,
+    agentMessages: [...doneMessages],
+  });
 
   for (let round = 0; round < MAX_TOOL_ROUNDS; round += 1) {
     // Stop must not start another model request after a tool round ended.
-    if (stopped()) {
-      return {
-        text: stripSpeakerPrefix(accumulated, participant.name),
-        passed: false,
-        cancelled: true,
-      };
-    }
-    const toolCalls = [];
+    if (stopped()) return cancelledResult();
+
+    const toolCalls = new Map();
     let roundText = "";
+    let roundThinking = "";
+
+    const sortedCalls = () =>
+      [...toolCalls.entries()]
+        .sort((first, second) => first[0] - second[0])
+        .map((entry) => entry[1]);
+
+    const liveMessage = () => ({
+      role: "assistant",
+      content: assistantBlocks({
+        thinking: roundThinking,
+        text: roundText,
+        calls: sortedCalls(),
+      }),
+    });
 
     for await (const chunk of chatCompletions(payload, timeout, true)) {
       if (stopped()) {
@@ -184,46 +240,69 @@ export async function runParticipantTurn({
         break;
       }
       const delta = chunk?.choices?.[0]?.delta;
+      let changed = false;
+      if (delta?.reasoning || delta?.reasoning_content) {
+        roundThinking += delta.reasoning || delta.reasoning_content || "";
+        changed = true;
+      }
       if (typeof delta?.content === "string" && delta.content) {
         roundText += delta.content;
         accumulated += delta.content;
-        onText?.(stripSpeakerPrefix(accumulated, participant.name));
+        changed = true;
       }
       for (const call of delta?.tool_calls ?? []) {
         const index = call.index ?? 0;
         const entry =
-          toolCalls[index] ||
-          (toolCalls[index] = {
+          toolCalls.get(index) ||
+          {
             id: "",
             type: "function",
             function: { name: "", arguments: "" },
-          });
+          };
         if (call.id) entry.id = call.id;
         if (call.function?.name) entry.function.name += call.function.name;
         if (call.function?.arguments) {
           entry.function.arguments += call.function.arguments;
         }
+        toolCalls.set(index, entry);
+        changed = true;
       }
+      if (changed) emit(liveMessage());
     }
 
     if (stopped()) {
-      return {
-        text: stripSpeakerPrefix(accumulated, participant.name),
-        passed: false,
-        cancelled: true,
-      };
+      const live = liveMessage();
+      if (live.content.length) doneMessages.push(live);
+      emit();
+      return cancelledResult();
     }
 
-    const calls = toolCalls.filter(Boolean);
-    if (!calls.length) break;
+    const calls = sortedCalls();
+    if (!calls.length) {
+      const finalMessage = liveMessage();
+      if (finalMessage.content.length) doneMessages.push(finalMessage);
+      emit();
+      break;
+    }
+
+    calls.forEach((call, index) => {
+      if (!call.id) call.id = `call_${round}_${index}`;
+    });
+
+    doneMessages.push({
+      role: "assistant",
+      content: assistantBlocks({
+        thinking: roundThinking,
+        text: roundText,
+        calls,
+      }),
+    });
+    emit();
 
     payload.messages.push({
       role: "assistant",
       content: roundText || null,
-      tool_calls: calls.map((call, index) => {
-        if (!call.id) call.id = `call_${round}_${index}`;
-        return call;
-      }),
+      tool_calls: calls,
     });
 
     for (const call of calls) {
@@ -244,19 +323,22 @@ export async function runParticipantTurn({
         result = `Tool error: ${error?.message || String(error)}`;
       }
       if (stopped()) break;
+      const resultString =
+        typeof result === "string" ? result : JSON.stringify(result);
       payload.messages.push({
         role: "tool",
         tool_call_id: call.id,
-        content: typeof result === "string" ? result : JSON.stringify(result),
+        content: resultString,
       });
+      doneMessages.push({
+        role: "toolResult",
+        toolCallId: call.id,
+        content: [{ type: "text", text: resultString }],
+        ...(resultString.startsWith("Tool error:") ? { isError: true } : {}),
+      });
+      emit();
     }
-    if (stopped()) {
-      return {
-        text: stripSpeakerPrefix(accumulated, participant.name),
-        passed: false,
-        cancelled: true,
-      };
-    }
+    if (stopped()) return cancelledResult();
   }
 
   const finalText = stripSpeakerPrefix(accumulated, participant.name);
@@ -264,5 +346,6 @@ export async function runParticipantTurn({
     text: finalText,
     passed: isPassAnswer(finalText),
     cancelled: stopped(),
+    agentMessages: [...doneMessages],
   };
 }

@@ -422,8 +422,19 @@ export default React.memo(({ localState, setLocalState, message_index, modelsDat
   );
 
   const content = message?.content?.[0]?.text ?? "";
-  // Agent turns are shown from the stored pi transcript, even before a tool call arrives
-  const isAgentTurn = Array.isArray(message?.meta?.agent) && message.meta.agent.length > 0;
+  // Agent turns are shown from the stored pi transcript, even before a tool call arrives.
+  // Team members store the same agent-style blocks too, but keep their speaker wrapper.
+  const isAgentTurn =
+    !teamParticipant &&
+    Array.isArray(message?.meta?.agent) &&
+    message.meta.agent.length > 0;
+  const teamAgentMessages =
+    teamParticipant && Array.isArray(message?.meta?.agent)
+      ? message.meta.agent
+      : [];
+  const hasTeamAgentContent = teamAgentMessages.some(
+    (agentMessage) => (agentMessage?.content?.length ?? 0) > 0,
+  );
   
   const hasForms = Array.isArray(message?.content) && message.content.some((i) => i?.type === "form");
   // A team member's speaker label and left rule must show as soon as the
@@ -433,7 +444,8 @@ export default React.memo(({ localState, setLocalState, message_index, modelsDat
   const isContentEmpty =
     !content.trim() &&
     !hasForms &&
-    !(teamParticipant && (loading || teamSuggestions.length > 0));
+    !(teamParticipant &&
+      (loading || teamSuggestions.length > 0 || hasTeamAgentContent));
   const errorMessage = message?.meta?.error || "Unknown Error";
 
   // Update the submitted/values of a form content item on this message
@@ -608,7 +620,13 @@ export default React.memo(({ localState, setLocalState, message_index, modelsDat
                     >
                       {teamParticipant.name}:
                     </span>
-                    {loading && !String(content || "").trim() ? (
+                    {hasTeamAgentContent ? (
+                      <AgentSteps
+                        agentMessages={teamAgentMessages}
+                        isLoading={loading}
+                        renderMode={renderMode}
+                      />
+                    ) : loading && !String(content || "").trim() ? (
                       <span
                         className="inline-flex items-center"
                         data-guide="team-typing"
