@@ -45,6 +45,30 @@ describe("chatCompletions request shaping", () => {
     expect(params.enable_tools).toBeUndefined();
   });
 
+  it("merges function tools with gateway tools when enable_tools is on", async () => {
+    const iterator = chatCompletions(
+      conversation({
+        enable_tools: true,
+        tools: [{ type: "web_search" }],
+        function_tools: [
+          { type: "function", function: { name: "demo__ping" } },
+        ],
+        tool_choice: "auto",
+      }),
+      5000,
+      false,
+    );
+    await iterator.next();
+
+    const params = create.mock.calls[0][0];
+    expect(params.enable_tools).toBe(true);
+    expect(params.tools).toEqual([
+      { type: "web_search" },
+      { type: "function", function: { name: "demo__ping" } },
+    ]);
+    expect(params.tool_choice).toBe("auto");
+  });
+
   it("never sends an MCP field: servers are connected in the browser", async () => {
     const iterator = chatCompletions(
       conversation({

@@ -5,10 +5,27 @@ import { chatCompletions } from "../apis/chatCompletions";
 import generateMemory from "../apis/generateMemory";
 import generateChoiceProposal from "../apis/generateChoiceProposal";
 import generateTitle from "../apis/generateTitle";
-import { loadFile, loadFileMeta, saveFile, updateConversation, updateConversationMeta } from "../db";
+import {
+  loadFile,
+  loadFileMeta,
+  saveFile,
+  saveFileReady,
+  updateConversation,
+  updateConversationMeta,
+} from "../db";
 import { getFileType, readFileAsBase64, readFileAsText } from "./attachments";
-import { isAgentEnabled, modelSupportsTools } from "../apis/agentEndpoints";
-import { resolveMcpServers } from "../agent/mcp";
+import {
+  explainImage,
+  isAgentEnabled,
+  modelSupportsTools,
+} from "../apis/agentEndpoints";
+import {
+  connectMcpServers,
+  McpUnavailableError,
+  resolveMcpServers,
+} from "../agent/mcp";
+import { beginMcpConfirmationSession } from "../agent/mcpConfirmation";
+import i18n from "../i18n";
 import { isArcanasEnabled, isChoicesEnabled, isToolsEnabled } from "./modules";
 import { appendArcanaDocumentMarkers } from "./arcanaDocuments";
 import {
@@ -319,6 +336,24 @@ function handleToolEvent(name, arg) {
   }
 }
 
+function appToolResultText(result) {
+  if (Array.isArray(result?.content)) {
+    return (
+      result.content
+        .map((block) =>
+          block?.type === "text"
+            ? block.text
+            : `[${block?.type || "content"}${block?.mimeType ? `: ${block.mimeType}` : ""}]`,
+        )
+        .filter(Boolean)
+        .join("\n") || "(no output)"
+    );
+  }
+  if (typeof result === "string") return result;
+  if (result === undefined || result === null) return "(no output)";
+  return JSON.stringify(result);
+}
+
 const sendMessage = async ({
   localState,
   setLocalState,
@@ -338,6 +373,7 @@ const sendMessage = async ({
   speechMode = false,
 }) => {
   const conversationId = localState.id
+  beginMcpConfirmationSession(conversationId);
   const effectiveMcpServers = resolveMcpServers(
     localState.settings,
     globalMcpServers,
@@ -459,20 +495,224 @@ const sendMessage = async ({
       delete conversationForAPI.settings.tool_choice;
     }
 
-    // A brand feature may contribute app-side function tools (the GAIA course
-    // quiz, for example). They run below on the plain chat path, so a brand that
-    // keeps the Browser agent switched off still gets them, and a model without
-    // tool support gets none.
-    const brandTools =
-      !useBrowserAgent && !speechMode
-        ? brandChatToolsFor({
-            model: localState.settings.model,
-            settings: localState.settings,
-            persona: localState.persona,
-          })
-        : null;
-    if (brandTools) {
-      conversationForAPI.settings.function_tools = brandTools.definitions;
+    // App-side function tools run below on the plain chat path: brand features
+    // (the GAIA course quiz), document and image tools, Arcana Tools, and the
+    // chat's selected MCP servers. They are carried alongside the gateway's
+    // server-side tool list.
+    const plainToolContext = { attachFile: () => {} };
+    const customTools = [];
+    const toolSettings = localState.settings?.tools || {};
+    const plainPath = !useBrowserAgent && !speechMode;
+    const brandTools = plainPath
+      ? brandChatToolsFor({
+          model: localState.settings.model,
+          persona: localState.persona,
+        })
+      : null;
+
+    if (plainPath && toolsActive && toolSettings.create_docx === true) {
+      customTools.push({
+        name: "create_docx",
+        description:
+          "Create a Word document (.docx) from Markdown and attach it to the answer. Supports #-headings, paragraphs, - and 1. lists, **bold**, *italic* and `code`.",
+        parameters: {
+          type: "object",
+          properties: {
+            markdown: { type: "string", description: "Content in Markdown" },
+            filename: {
+              type: "string",
+              description: "Optional file name ending in .docx",
+            },
+            title: { type: "string", description: "Optional document title" },
+          },
+          required: ["markdown"],
+        },
+        execute: async (_id, args) => {
+          const { markdownToDocx } = await import("../agent/docx");
+          const bytes = await markdownToDocx(
+            String(args?.markdown ?? ""),
+            args?.title ? String(args.title) : undefined,
+          );
+          const rawName =
+            String(args?.filename || "document.docx").trim() || "document.docx";
+          const filename = /\.docx$/i.test(rawName)
+            ? rawName
+            : `${rawName}.docx`;
+          const file = new File([bytes], filename, {
+            type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+          });
+          const fileId = await saveFileReady(conversationId, file);
+          plainToolContext.attachFile(fileId);
+          return {
+            content: [
+              {
+                type: "text",
+                text: `Created ${filename} and attached it to the reply.`,
+              },
+            ],
+          };
+        },
+      });
+    }
+
+    const imageAttachments = [];
+    if (plainPath && toolsActive && toolSettings.image_analysis === true) {
+      const attachedFileIds = new Set();
+      for (const message of localState.messages || []) {
+        if (!Array.isArray(message?.content)) continue;
+        for (const item of message.content) {
+          if (item?.type === "file" && item.fileId) {
+            attachedFileIds.add(item.fileId);
+          }
+        }
+      }
+      for (const fileId of attachedFileIds) {
+        const meta = await loadFileMeta(fileId);
+        if (meta && String(meta.type || "").startsWith("image/")) {
+          imageAttachments.push({
+            fileId,
+            name: meta.name || "image",
+            type: meta.type,
+          });
+        }
+      }
+      customTools.push({
+        name: "explain_image",
+        description:
+          "Analyze an image attached to this conversation with a vision model and return a description or answer a question about it. Use this to read text in an image.",
+        parameters: {
+          type: "object",
+          properties: {
+            fileId: {
+              type: "string",
+              description: "File id or filename of an attached image",
+            },
+            filename: {
+              type: "string",
+              description: "Name of an attached image",
+            },
+            question: {
+              type: "string",
+              description: "What to ask about the image",
+            },
+          },
+        },
+        execute: async (_id, args) => {
+          const reference = String(args?.fileId || args?.filename || "").trim();
+          const entry =
+            imageAttachments.find(
+              (image) =>
+                image.fileId === reference || image.name === reference,
+            ) ||
+            (imageAttachments.length === 1 ? imageAttachments[0] : null);
+          if (!entry) {
+            throw new Error(
+              `No attached image matches that reference. Attached images: ${
+                imageAttachments
+                  .map((image) => `${image.name} (${image.fileId})`)
+                  .join(", ") || "none"
+              }`,
+            );
+          }
+          const file = await loadFile(entry.fileId);
+          if (!file) throw new Error("The attached image could not be read.");
+          const bytes = new Uint8Array(await file.arrayBuffer());
+          const question = String(
+            args?.question ||
+              "Describe this image in detail. Quote any text in it verbatim.",
+          );
+          return {
+            content: [
+              {
+                type: "text",
+                text: await explainImage(
+                  bytes,
+                  entry.type || file.type || "image/png",
+                  question,
+                ),
+              },
+            ],
+          };
+        },
+      });
+    }
+
+    let arcanaTools = null;
+    if (
+      plainPath &&
+      toolsActive &&
+      toolSettings.arcana_tools &&
+      arcanasModule
+    ) {
+      const shares = arcanaSharesFromSettings(localState.settings);
+      if (shares.length > 0) {
+        const { createArcanaChatTools } = await import("../agent/arcanaChatTools");
+        arcanaTools = createArcanaChatTools(shares);
+        customTools.push(...arcanaTools.tools);
+      }
+    }
+
+    if (imageAttachments.length > 0) {
+      systemPromptAPI += `\n\n--- Begin Attached Images ---\nThe user attached these images to the conversation. Use explain_image with the fileId or filename to analyze one:\n${imageAttachments
+        .map((image) => `- ${image.name} (fileId: ${image.fileId})`)
+        .join("\n")}\n--- End Attached Images ---`;
+    }
+
+    const plainMcpServers =
+      plainPath &&
+      toolsActive &&
+      toolSettings.mcp === true &&
+      mcpToolPolicy !== "never"
+        ? effectiveMcpServers.filter(
+            (server) =>
+              server?.enabled !== false &&
+              typeof server?.url === "string" &&
+              server.url,
+          )
+        : [];
+    let mcpTools = null;
+    if (plainMcpServers.length > 0) {
+      const takenNames = new Set([
+        ...(brandTools?.definitions ?? [])
+          .map((definition) => definition?.function?.name)
+          .filter(Boolean),
+        ...customTools.map((tool) => tool.name),
+      ]);
+      try {
+        mcpTools = await connectMcpServers(plainMcpServers, takenNames, {
+          onNameMismatch: (server, actualName) =>
+            confirmMcpNameChange({
+              openModal,
+              setLocalState,
+              conversationId,
+              server,
+              actualName,
+            }),
+          confirm: mcpToolPolicy !== "always",
+        });
+      } catch (error) {
+        if (error instanceof McpUnavailableError) {
+          throw new Error(
+            i18n.t("alert.mcp_unreachable", { url: error.url }),
+          );
+        }
+        throw error;
+      }
+    }
+    const appToolDefinitions = [
+      ...(brandTools?.definitions ?? []),
+      ...[...customTools, ...(mcpTools?.tools ?? [])].map((tool) => ({
+        type: "function",
+        function: {
+          name: tool.name,
+          description: tool.description,
+          parameters: tool.parameters || { type: "object", properties: {} },
+        },
+      })),
+    ];
+    const hasFunctionTools = appToolDefinitions.length > 0;
+    if (hasFunctionTools) {
+      conversationForAPI.settings.function_tools = appToolDefinitions;
       conversationForAPI.settings.tool_choice = "auto";
     }
 
@@ -569,6 +809,21 @@ const sendMessage = async ({
     // Stream assistant response into localState
     async function getChatChunk(conversationId, messageId = null) {
       let currentContent = [{"type": "text", "text": ""}];
+      plainToolContext.attachFile = (fileId) => {
+        currentContent.push({ type: "file", fileId });
+        setLocalState((prev) => {
+          if (prev.id !== conversationId) return prev;
+          const messages = [...prev.messages];
+          if (!messages[assistantIndex]) return prev;
+          messages[assistantIndex] = {
+            ...messages[assistantIndex],
+            role: "assistant",
+            content: [...currentContent],
+            loading: true,
+          };
+          return { ...prev, messages, ignoreConflict: true };
+        });
+      };
       let collectedForms = [];
       let usage = null;
       let process_block = "";
@@ -576,11 +831,27 @@ const sendMessage = async ({
       let message_text = "";
       let capturedSpeechTranscript = "";
 
-      // A brand feature's function tools may need one or two more model calls in
-      // the same turn: the model asks for a tool, the app runs it, and the answer
-      // is appended for the continuation. The final text is one assistant message
+      const setPlainToolCalls = (calls) => {
+        setLocalState((prev) => {
+          if (prev.id !== conversationId) return prev;
+          const messages = [...prev.messages];
+          if (!messages[assistantIndex]) return prev;
+          messages[assistantIndex] = {
+            ...messages[assistantIndex],
+            meta: {
+              ...(messages[assistantIndex].meta || {}),
+              plainToolCalls: calls,
+            },
+          };
+          return { ...prev, messages, ignoreConflict: true };
+        });
+      };
+
+      // App-side function tools may need a few more model calls in the same
+      // turn: the model asks for a tool, the app runs it, and the answer is
+      // appended for the continuation. The final text is one assistant message
       // and the tool exchange itself is never stored in the conversation.
-      const maxRounds = brandTools ? 3 : 1;
+      const maxRounds = hasFunctionTools ? 6 : 1;
       let requestMessages = conversationForAPI.messages;
 
       for (let round = 0; round < maxRounds; round++) {
@@ -598,67 +869,69 @@ const sendMessage = async ({
           if (delta?.reasoning) {
             process_block += delta.reasoning;
           }
-          // A brand feature's own tools arrive as OpenAI function-call deltas and are
-          // accumulated, then run after the stream. Everything else uses the gateway's
-          // event tool calls below.
-          if (
-            brandTools &&
-            Array.isArray(delta?.tool_calls) &&
-            delta.tool_calls.length > 0
-          ) {
+          // App-side function tools arrive as OpenAI function-call deltas and are
+          // accumulated, then run after the stream. Gateway status events and
+          // editable forms (`<tool>.event` / `<tool>.form`) are handled here.
+          if (Array.isArray(delta?.tool_calls) && delta.tool_calls.length > 0) {
             for (const call of delta.tool_calls) {
-              const index = call?.index ?? 0;
-              const entry = toolCalls.get(index) || {
-                id: call?.id || "",
-                name: "",
-                args: "",
-              };
-              if (call?.id) entry.id = call.id;
-              if (call?.function?.name) entry.name += call.function.name;
-              if (typeof call?.function?.arguments === "string") {
-                entry.args += call.function.arguments;
+              const rawName = call?.function?.name;
+              const isGatewayEvent =
+                typeof rawName === "string" &&
+                (rawName.endsWith(".event") || rawName.endsWith(".form"));
+              if (hasFunctionTools && !isGatewayEvent) {
+                const index = call?.index ?? 0;
+                const entry = toolCalls.get(index) || {
+                  id: call?.id || "",
+                  name: "",
+                  args: "",
+                };
+                if (call?.id) entry.id = call.id;
+                if (rawName) entry.name += rawName;
+                if (typeof call?.function?.arguments === "string") {
+                  entry.args += call.function.arguments;
+                }
+                toolCalls.set(index, entry);
+                continue;
               }
-              toolCalls.set(index, entry);
-            }
-          } else if (Array.isArray(delta?.tool_calls) && delta.tool_calls.length > 0) {
-            try {
-              const name = delta.tool_calls[0]?.function?.name;
-              let arg = delta.tool_calls[0]?.function?.arguments;
-              if (typeof arg === "string") arg = JSON.parse(arg);
-              if (
-                speechMode &&
-                name === "audio_transcription.event" &&
-                arg?.event === "done" &&
-                typeof arg?.transcription === "string" &&
-                arg.transcription.trim()
-              ) {
-                const transcript = arg.transcription.trim();
-                capturedSpeechTranscript = transcript;
-                setLocalState((prev) => {
-                  if (prev.id !== conversationId) return prev;
-                  const userIndex = assistantIndex - 1;
-                  const userMessage = prev.messages[userIndex];
-                  if (!userMessage || userMessage.role !== "user") return prev;
-                  const messages = [...prev.messages];
-                  messages[userIndex] = {
-                    ...userMessage,
-                    meta: { ...(userMessage.meta || {}), speechTranscript: transcript },
-                  };
-                  return { ...prev, messages, flush: true };
-                });
+              try {
+                const name = rawName;
+                let arg = call?.function?.arguments;
+                if (typeof arg === "string") arg = JSON.parse(arg);
+                if (
+                  speechMode &&
+                  name === "audio_transcription.event" &&
+                  arg?.event === "done" &&
+                  typeof arg?.transcription === "string" &&
+                  arg.transcription.trim()
+                ) {
+                  const transcript = arg.transcription.trim();
+                  capturedSpeechTranscript = transcript;
+                  setLocalState((prev) => {
+                    if (prev.id !== conversationId) return prev;
+                    const userIndex = assistantIndex - 1;
+                    const userMessage = prev.messages[userIndex];
+                    if (!userMessage || userMessage.role !== "user") return prev;
+                    const messages = [...prev.messages];
+                    messages[userIndex] = {
+                      ...userMessage,
+                      meta: { ...(userMessage.meta || {}), speechTranscript: transcript },
+                    };
+                    return { ...prev, messages, flush: true };
+                  });
+                }
+                const handled =
+                  speechMode && name === "audio_transcription.event"
+                    ? {}
+                    : handleToolEvent(name, arg);
+                if (handled?.text) {
+                  process_block += handled.text;
+                }
+                if (handled?.form) {
+                  collectedForms.push({ type: "form", form: handled.form });
+                }
+              } catch (err) {
+                console.warn("Didn't understand: ", delta)
               }
-              const handled =
-                speechMode && name === "audio_transcription.event"
-                  ? {}
-                  : handleToolEvent(name, arg);
-              if (handled?.text) {
-                process_block += handled.text;
-              }
-              if (handled?.form) {
-                collectedForms.push({ type: "form", form: handled.form });
-              }
-            } catch (err) {
-              console.warn("Didn't understand: ", delta)
             }
           }
           
@@ -754,17 +1027,27 @@ const sendMessage = async ({
           });
         }
 
-        // A brand feature's tool round: run the calls, append the exchange for the
+        // An app-side tool round: run the calls, append the exchange for the
         // continuation, and stop after the last round. A short preamble the model
         // wrote before the call stays in the visible answer; the tool exchange
         // itself is never persisted.
-        if (brandTools && toolCalls.size > 0 && round < maxRounds - 1) {
+        if (hasFunctionTools && toolCalls.size > 0 && round < maxRounds - 1) {
           const calls = [...toolCalls.entries()]
             .sort((a, b) => a[0] - b[0])
-            .map(([index, value]) => ({
-              ...value,
-              id: value.id || `call_${round}_${index}`,
-            }))
+            .map(([index, value]) => {
+              let args = {};
+              try {
+                args = value.args ? JSON.parse(value.args) : {};
+              } catch {
+                args = {};
+              }
+              return {
+                id: value.id || `call_${round}_${index}`,
+                name: value.name,
+                arguments: value.args || "{}",
+                args,
+              };
+            })
             .filter((call) => call.name);
           if (calls.length > 0) {
             const assistantMessage = {
@@ -773,23 +1056,52 @@ const sendMessage = async ({
               tool_calls: calls.map((call) => ({
                 id: call.id,
                 type: "function",
-                function: { name: call.name, arguments: call.args || "{}" },
+                function: { name: call.name, arguments: call.arguments },
               })),
             };
             const toolMessages = [];
-            for (const call of calls) {
-              let args = {};
-              try {
-                args = call.args ? JSON.parse(call.args) : {};
-              } catch {
-                args = {};
-              }
+            const plainCalls = calls.map((call) => ({
+              id: call.id,
+              name: call.name,
+              arguments: call.args,
+            }));
+            setPlainToolCalls(plainCalls);
+            for (const [callIndex, call] of calls.entries()) {
               let result;
               try {
-                result = await brandTools.run(call.name, args);
+                const customTool = customTools.find(
+                  (tool) => tool.name === call.name,
+                );
+                const mcpTool = (mcpTools?.tools ?? []).find(
+                  (tool) => tool.name === call.name,
+                );
+                if (customTool) {
+                  result = appToolResultText(
+                    await customTool.execute(call.id, call.args),
+                  );
+                } else if (mcpTool) {
+                  result = appToolResultText(
+                    await mcpTool.execute(call.id, call.args),
+                  );
+                } else if (
+                  (brandTools?.definitions ?? []).some(
+                    (definition) =>
+                      definition?.function?.name === call.name,
+                  )
+                ) {
+                  result = await brandTools.run(call.name, call.args);
+                } else {
+                  throw new Error(`Unknown tool: ${call.name}`);
+                }
               } catch (error) {
                 result = `The tool failed: ${error?.message || error}`;
               }
+              plainCalls[callIndex] = {
+                ...plainCalls[callIndex],
+                result:
+                  typeof result === "string" ? result : JSON.stringify(result),
+              };
+              setPlainToolCalls([...plainCalls]);
               toolMessages.push({
                 role: "tool",
                 tool_call_id: call.id,
@@ -817,6 +1129,15 @@ const sendMessage = async ({
       }
       if (collectedForms.length > 0) {
         currentContent.push(...collectedForms);
+      }
+      if (arcanaTools) {
+        const documents = arcanaTools.getDocuments?.() ?? [];
+        if (documents.length > 0) {
+          currentContent[0].text = appendArcanaDocumentMarkers(
+            currentContent[0].text,
+            documents,
+          );
+        }
       }
       return {
         answer: currentContent,
@@ -909,6 +1230,9 @@ const sendMessage = async ({
         error: `${errorType} ${errorStatus}: ${errorMsg.toString()}`
       };
     } finally {
+      try {
+        arcanaTools?.close?.();
+      } catch {}
       // Update choices
       if (choicesModule && suggestUserPrompts) {
         try {

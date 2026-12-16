@@ -24,6 +24,7 @@ import FeedbackButtons from "./FeedbackButtons";
 import ForkButton from "./ForkButton";
 import SpeakButton from "./SpeakButton";
 import AgentSteps from "./AgentSteps";
+import PlainToolCalls from "./PlainToolCalls";
 import ToolForm from "./ToolForm";
 import MessageTimestamp from "../MessageTimestamp";
 import { getFeatureGuideMarker } from "../../../config/featureGuides";
@@ -386,7 +387,11 @@ export default React.memo(({ localState, setLocalState, message_index, modelsDat
   const isAgentTurn = Array.isArray(message?.meta?.agent) && message.meta.agent.length > 0;
   
   const hasForms = Array.isArray(message?.content) && message.content.some((i) => i?.type === "form");
-  const isContentEmpty = !content.trim() && !hasForms;
+  const plainToolCalls = Array.isArray(message?.meta?.plainToolCalls)
+    ? message.meta.plainToolCalls
+    : [];
+  const isContentEmpty =
+    !content.trim() && !hasForms && plainToolCalls.length === 0;
   const errorMessage = message?.meta?.error || "Unknown Error";
 
   // Update the submitted/values of a form content item on this message
@@ -529,6 +534,9 @@ export default React.memo(({ localState, setLocalState, message_index, modelsDat
               <AssistantMessageContext.Provider
                 value={assistantMessageContext}
               >
+                {!isAgentTurn && plainToolCalls.length > 0 && (
+                  <PlainToolCalls calls={plainToolCalls} />
+                )}
                 {isAgentTurn ? (
                   <AgentSteps agentMessages={message.meta.agent} isLoading={loading} renderMode={renderMode} />
                 ) : (

@@ -439,8 +439,9 @@ Verified in `back/service.mjs`:
 - **If `apiKey` is empty, `Authorization` falls back to the `inference-id` request header** rather
   than erroring — that is how the deployed setup passes per-user credentials through.
 - **`/chat/completions` rebuilds the request from a fixed set of fields.** Anything else the client
-  sends is dropped. `function` tools and `tool_choice` (the browser agent's) are forwarded only
-  when `enable_tools` is unset; with `enable_tools` the request goes to the tool gateway instead.
+  sends is dropped. `function` tools and `tool_choice` (the browser agent's, MCP servers and
+  brand features) are forwarded on their own when `enable_tools` is unset, and alongside the
+  gateway's server-side tool types when `enable_tools` is set.
 - **`/user` is a hard-coded placeholder** in this repo: it always returns the same `sample-user`
   object. Real user data comes from the gateway in a full deployment, so don't debug user/usage
   features against this response.
@@ -2475,9 +2476,9 @@ while editing:
   `pre()` bypass); `PersonaChatBanner` renders `brandPersonaBanners()`. A contributed
   `chatTool` runs inside the app in a bounded function-tool loop on the plain chat path
   (`utils/sendMessage.jsx`) and as a pi `AgentTool` in `agent/runAgent.ts`;
-  `utils/brandChatTools.js` returns nothing for a model without tool support, a
-  `speech` turn, or a request that goes to the tool gateway (`enable_tools`), which drops
-  function tools. A brand still cannot add a module, feature flag, route or setting; its
+  `utils/brandChatTools.js` returns nothing for a model without tool support or a
+  `speech` turn. The plain path carries these tools alongside the gateway's server-side tool
+  list. A brand still cannot add a module, feature flag, route or setting; its
   `features/` code is presentation plus app-side tools only. The GAIA course material
   (`branding/gaia/features/course-material/`) is the worked example: one folder registers a
   quiz card and a learning-page block (two fences) and both of their tools through
