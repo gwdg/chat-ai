@@ -42,7 +42,7 @@ beforeEach(() => {
 
 describe("catalogue profile refresh", () => {
   it("keeps hashes for every legacy catalogue profile", () => {
-    expect(Object.keys(LEGACY_PROFILE_HASHES)).toHaveLength(46);
+    expect(Object.keys(LEGACY_PROFILE_HASHES)).toHaveLength(92);
     expect(LEGACY_PROFILE_HASHES["5812a150"]).toEqual({
       id: "yoda",
       language: "en",
@@ -141,8 +141,9 @@ cryptic, and a good question pleases you more than a quick answer.
         enabled: true,
       }),
     );
-    // A workspace is scanned once per session.
+    // A later scan is a no-op when nothing is left to update.
+    listTeamParticipants.mockResolvedValue([]);
     await refreshCatalogueProfiles("w1");
-    expect(listTeamParticipants).toHaveBeenCalledTimes(1);
+    expect(saveTeamParticipant).toHaveBeenCalledTimes(1);
   });
 });

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { catalogueFor } from "../catalogue";
 import {
   buildChairPayload,
   buildFollowUpPayload,
@@ -95,6 +96,27 @@ describe("team prompts", () => {
       "read_file",
       "search_files",
     ]);
+  });
+
+  it("sends the catalogue character profile verbatim as the system prompt", () => {
+    for (const language of ["en", "de"]) {
+      const yoda = catalogueFor(language).find((entry) => entry.id === "yoda");
+      const payload = buildParticipantPayload({
+        participant: { ...yoda, slug: "yoda", workspaceId: "w1", saying: yoda.saying },
+        team: [],
+        messages,
+        language,
+      });
+      const system = payload.messages[0].content;
+      expect(system.startsWith(yoda.prompt)).toBe(true);
+      expect(system).toContain(
+        language === "de"
+          ? "## Stimme — unverwechselbar"
+          : "## Voice — unmistakable",
+      );
+      expect(system).not.toContain("Other members in this room");
+      expect(system).not.toContain("How this room works");
+    }
   });
 
   it("tells the member which language to answer in", () => {
