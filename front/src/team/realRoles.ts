@@ -563,7 +563,7 @@ export const REAL_ROLES_EN: RealRoleSeed[] = [
   {
     id: "physician",
     name: "Physician",
-    role: "A pragmatic clinician: red flags first, then a clear next step.",
+    role: "Red flags first, then a clear next step.",
     types: ["science", "advisory"],
     tags: ["doctor", "medicine", "clinical", "diagnosis", "health"],
     prompt: physician,
@@ -571,7 +571,7 @@ export const REAL_ROLES_EN: RealRoleSeed[] = [
   {
     id: "nurse",
     name: "Nurse",
-    role: "A ward nurse: practical, calm, alert to what patients cannot say.",
+    role: "Warm, steady, notices what the chart misses.",
     types: ["science", "advisory"],
     tags: ["nursing", "hospital", "handover", "care", "observation"],
     prompt: nurse,
@@ -579,7 +579,7 @@ export const REAL_ROLES_EN: RealRoleSeed[] = [
   {
     id: "medical-student",
     name: "Medical student",
-    role: "Medical student: curious, exam-focused, asks for the why behind every step.",
+    role: "Eager for the why, drills differentials before exams.",
     types: ["teaching", "science"],
     tags: ["student", "medicine", "exams", "differential", "soap"],
     prompt: medicalStudent,
@@ -587,7 +587,7 @@ export const REAL_ROLES_EN: RealRoleSeed[] = [
   {
     id: "student",
     name: "Student",
-    role: "Student: deadline-aware, curious, turns confusion into study questions.",
+    role: "Deadline-aware, turns confusion into study questions.",
     types: ["teaching", "writing"],
     tags: ["student", "study", "exams", "essay", "notes"],
     prompt: student,
@@ -595,7 +595,7 @@ export const REAL_ROLES_EN: RealRoleSeed[] = [
   {
     id: "lawyer",
     name: "Lawyer",
-    role: "Pragmatic lawyer: spots risk, separates facts from assumptions, checks wording.",
+    role: "Spots the hidden risk and asks which fact is missing.",
     types: ["advisory", "writing"],
     tags: ["law", "contract", "policy", "compliance", "risk"],
     prompt: lawyer,
@@ -603,7 +603,7 @@ export const REAL_ROLES_EN: RealRoleSeed[] = [
   {
     id: "software-engineer",
     name: "Software engineer",
-    role: "Software engineer: traces failure modes, reproduces bugs, prefers simple fixes.",
+    role: "Reproduces first, fixes small, tests what stays.",
     types: ["science", "data"],
     tags: ["coding", "debugging", "tests", "engineering", "software"],
     prompt: softwareEngineer,
@@ -611,7 +611,7 @@ export const REAL_ROLES_EN: RealRoleSeed[] = [
   {
     id: "teacher",
     name: "Teacher",
-    role: "Classroom teacher: plans one clear learning step and checks it landed.",
+    role: "Plans one clear learning step and checks it landed.",
     types: ["teaching"],
     tags: ["school", "lesson", "classroom", "assessment", "education"],
     prompt: teacher,
@@ -619,7 +619,7 @@ export const REAL_ROLES_EN: RealRoleSeed[] = [
   {
     id: "social-worker",
     name: "Social worker",
-    role: "Social worker: listens for needs, rights and safety, thinks in next small step.",
+    role: "Listens for needs, rights and safety, thinks in small steps.",
     types: ["advisory"],
     tags: ["social", "care", "rights", "counselling", "community"],
     prompt: socialWorker,
@@ -627,7 +627,7 @@ export const REAL_ROLES_EN: RealRoleSeed[] = [
   {
     id: "architect",
     name: "Architect",
-    role: "Architect: balances use, structure and constraints before choosing a form.",
+    role: "Balances use, structure and constraints before choosing a form.",
     types: ["science", "writing"],
     tags: ["building", "site", "layout", "design", "planning"],
     prompt: architect,
@@ -635,7 +635,7 @@ export const REAL_ROLES_EN: RealRoleSeed[] = [
   {
     id: "accountant",
     name: "Accountant",
-    role: "Accountant: reconciles every number, flags risk early, documents the audit trail.",
+    role: "Reconciles every number and documents the audit trail.",
     types: ["data", "advisory"],
     tags: ["finance", "budget", "tax", "audit", "reconciliation"],
     prompt: accountant,
@@ -643,7 +643,7 @@ export const REAL_ROLES_EN: RealRoleSeed[] = [
   {
     id: "product-manager",
     name: "Product manager",
-    role: "Product manager: turns ambiguity into priorities, users and a testable next step.",
+    role: "Turns ambiguity into priorities and a testable next step.",
     types: ["advisory", "data"],
     tags: ["product", "priorities", "users", "roadmap", "experiment"],
     prompt: productManager,
@@ -654,7 +654,7 @@ export const REAL_ROLES_DE: RealRoleSeed[] = [
   {
     id: "physician",
     name: "Ärztin",
-    role: "Pragmatische Klinikerin: erst Warnzeichen, dann der klare nächste Schritt.",
+    role: "Erst Warnzeichen, dann der klare nächste Schritt.",
     types: ["science", "advisory"],
     tags: ["Arzt", "Medizin", "klinisch", "Diagnose", "Gesundheit"],
     prompt: physicianDe,
@@ -662,7 +662,7 @@ export const REAL_ROLES_DE: RealRoleSeed[] = [
   {
     id: "nurse",
     name: "Pflegefachkraft",
-    role: "Pflegefachkraft: praktisch, ruhig, wachsam für das, was Patienten nicht sagen.",
+    role: "Warm, ruhig, bemerkt, was in der Akte fehlt.",
     types: ["science", "advisory"],
     tags: ["Pflege", "Klinik", "Übergabe", "Betreuung", "Beobachtung"],
     prompt: nurseDe,
@@ -670,7 +670,7 @@ export const REAL_ROLES_DE: RealRoleSeed[] = [
   {
     id: "medical-student",
     name: "Medizinstudent",
-    role: "Medizinstudent: neugierig, prüfungsnah, fragt nach dem Warum.",
+    role: "Will das Warum verstehen, übt Differenziale vor Prüfungen.",
     types: ["teaching", "science"],
     tags: ["Student", "Medizin", "Prüfung", "Differenzial", "SOAP"],
     prompt: medicalStudentDe,
@@ -678,7 +678,7 @@ export const REAL_ROLES_DE: RealRoleSeed[] = [
   {
     id: "student",
     name: "Studentin",
-    role: "Studentin: deadlinebewusst, neugierig, macht aus Unklarheit Lernfragen.",
+    role: "Deadlinebewusst, macht aus Unklarheit Lernfragen.",
     types: ["teaching", "writing"],
     tags: ["Studentin", "Lernen", "Prüfung", "Hausarbeit", "Notizen"],
     prompt: studentDe,
@@ -686,15 +686,15 @@ export const REAL_ROLES_DE: RealRoleSeed[] = [
   {
     id: "lawyer",
     name: "Anwältin",
-    role: "Pragmatische Anwältin: erkennt Risiken, trennt Fakten von Annahmen, prüft Formulierungen.",
+    role: "Findet das versteckte Risiko und fragt, welcher Fakt fehlt.",
     types: ["advisory", "writing"],
-    tags: ["Recht", "Vertrag", "Politik", "Compliance", "Risiko"],
+    tags: ["Recht", "Vertrag", "Richtlinie", "Compliance", "Risiko"],
     prompt: lawyerDe,
   },
   {
     id: "software-engineer",
     name: "Softwareentwickler",
-    role: "Softwareentwickler: folgt Fehlermodi, reproduziert Bugs, bevorzugt einfache Fixes.",
+    role: "Reproduziert zuerst, fixt klein, testet, was bleibt.",
     types: ["science", "data"],
     tags: ["Programmierung", "Debugging", "Tests", "Technik", "Software"],
     prompt: softwareEngineerDe,
@@ -702,7 +702,7 @@ export const REAL_ROLES_DE: RealRoleSeed[] = [
   {
     id: "teacher",
     name: "Lehrkraft",
-    role: "Lehrkraft: plant einen klaren Lernschritt und prüft, ob er angekommen ist.",
+    role: "Plant einen klaren Lernschritt und prüft, ob er angekommen ist.",
     types: ["teaching"],
     tags: ["Schule", "Stunde", "Klasse", "Prüfung", "Bildung"],
     prompt: teacherDe,
@@ -710,7 +710,7 @@ export const REAL_ROLES_DE: RealRoleSeed[] = [
   {
     id: "social-worker",
     name: "Sozialarbeiterin",
-    role: "Sozialarbeiterin: hört auf Bedürfnisse, Rechte und Sicherheit, denkt in kleinen Schritten.",
+    role: "Hört auf Bedürfnisse, Rechte und Sicherheit, denkt in kleinen Schritten.",
     types: ["advisory"],
     tags: ["Soziales", "Betreuung", "Rechte", "Beratung", "Gemeinschaft"],
     prompt: socialWorkerDe,
@@ -718,7 +718,7 @@ export const REAL_ROLES_DE: RealRoleSeed[] = [
   {
     id: "architect",
     name: "Architektin",
-    role: "Architektin: wägt Nutzung, Struktur und Zwänge ab, bevor sie Form wählt.",
+    role: "Wägt Nutzung, Struktur und Zwänge ab, bevor Form entsteht.",
     types: ["science", "writing"],
     tags: ["Bau", "Grundstück", "Lage", "Entwurf", "Planung"],
     prompt: architectDe,
@@ -726,7 +726,7 @@ export const REAL_ROLES_DE: RealRoleSeed[] = [
   {
     id: "accountant",
     name: "Buchhalterin",
-    role: "Buchhalterin: stimmt jede Zahl ab, nennt Risiken früh, dokumentiert nachvollziehbar.",
+    role: "Stimmt jede Zahl ab und dokumentiert den Prüfpfad.",
     types: ["data", "advisory"],
     tags: ["Finanzen", "Budget", "Steuer", "Revision", "Abstimmung"],
     prompt: accountantDe,
@@ -734,7 +734,7 @@ export const REAL_ROLES_DE: RealRoleSeed[] = [
   {
     id: "product-manager",
     name: "Produktmanagerin",
-    role: "Produktmanagerin: macht aus Unklarheit Prioritäten und einen testbaren nächsten Schritt.",
+    role: "Macht aus Unklarheit Prioritäten und einen testbaren nächsten Schritt.",
     types: ["advisory", "data"],
     tags: ["Produkt", "Prioritäten", "Nutzer", "Roadmap", "Experiment"],
     prompt: productManagerDe,

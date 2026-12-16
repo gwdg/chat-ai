@@ -74,6 +74,7 @@ export const LEGACY_PROFILE_HASHES: Record<
 };
 
 export type CatalogueProfileUpdate = {
+  name: string;
   prompt: string;
   saying: TeamCatalogEntry["saying"];
   catalogueId: string;
@@ -125,8 +126,9 @@ export function catalogueProfileUpdate(
   const entry = entryFor(targetId, targetLanguage);
   if (!entry) return null;
   const nextHash = hashProfileText(entry.prompt);
-  if (nextHash === currentHash) return null;
+  if (nextHash === currentHash && entry.name === participant.name) return null;
   return {
+    name: entry.name,
     prompt: entry.prompt,
     saying: entry.saying,
     catalogueId: entry.id,
@@ -151,7 +153,7 @@ export async function refreshCatalogueProfiles(
     await saveTeamParticipant({
       id: participant.id,
       workspaceId: participant.workspaceId,
-      name: participant.name,
+      name: update.name,
       prompt: update.prompt,
       saying: update.saying,
       model: participant.model ?? null,

@@ -1796,7 +1796,7 @@ matching left rule. The round cap is `workspaces.teamMaxTurns`
 (1-6, default 6) and the chair is told the same number. The store also carries `reason` (why the chair
 picked that member, a mention or delegation), so the panel renders it without seeing `localState`. A member that mirrors the `[Name]` history label is stripped
 before its text is streamed (`stripSpeakerPrefix` in `runTeamTurn`) and again when a stored message is
-rendered, so a reply never reads "Ada Lovelace: [Ada Lovelace] …". The round store is module state, so
+rendered, so a reply never reads "Ada LovelacAI: [Ada LovelacAI] …". The round store is module state, so
 `useTeamRound` resets it when the conversation changes; opening another chat must not show the previous
 chat's speaker or undo offer. `startRound` claims a synchronous `startingRef` before its first await: a
 direct mention dispatches `chatai:team-direct` and `chatai:message-complete` in the same tick, and
@@ -1854,8 +1854,8 @@ Visualizer, Writer; Tutor teaches.
 the eight named colleagues (`team/personalities.ts`: Timo, Lena, Aylin, Marco, Clara, Emre, Yusuf,
 Mira), eleven real-world role profiles (`team/realRoles.ts`: physician, nurse, medical student, student,
 lawyer, software engineer, teacher, social worker, architect, accountant, product manager) and six
-characters — Master Yoda, Sherlock Holmes, Gerald the grumpy reviewer, Marie Curie, Ada Lovelace, Sun
-Tzu — each with `types` (science, teaching, data, writing, advisory, characters), search tags and a
+characters — Master YodAI, Sherlock HolmeAI, GerAId the grumpy reviewer, Marie CuriAI, Ada LovelacAI, Sun
+TzAI — each with `types` (science, teaching, data, writing, advisory, characters), search tags and a
 complete role prompt in both languages under the same ids. `TeamCatalogueModal`
 (`data-guide` `team-catalogue`) filters by type, switches between **named** characters (a persona
 with a manner) and plain **role** drafts with `CatalogKind`, searches names, roles and tags, marks a
