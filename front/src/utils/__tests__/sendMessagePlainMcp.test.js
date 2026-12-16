@@ -103,6 +103,9 @@ describe("plain chat MCP tools", () => {
     expect(connectMcpServers.mock.calls[0][0]).toEqual([
       { url: "http://localhost:9000/mcp", enabled: true },
     ]);
+    expect(connectMcpServers.mock.calls[0][2]).toMatchObject({
+      policy: "ask",
+    });
 
     const firstRequest = chatCompletions.mock.calls[0][0];
     expect(firstRequest.settings.enable_tools).toBe(true);

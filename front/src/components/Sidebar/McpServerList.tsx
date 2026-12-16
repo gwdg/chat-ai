@@ -18,11 +18,12 @@ import {
   Info,
   LogIn,
   LogOut,
-  Server,
+  ShieldCheck,
   TriangleAlert,
 } from "lucide-react";
 
 import Tooltip from "../Others/Tooltip";
+import McpServerIcon from "../Others/McpServerIcon";
 import { SECTION_RHYTHM } from "./sectionSpacing";
 
 import { useModal } from "../../modals/ModalContext";
@@ -31,6 +32,7 @@ import { useDelayedSingleClick } from "../../hooks/useDelayedSingleClick";
 import {
   removeMcpServer,
   selectGlobalMcpServers,
+  updateMcpServer,
 } from "../../Redux/reducers/userSettingsReducer";
 import {
   selectCollapsedTopics,
@@ -40,6 +42,7 @@ import { normalizeMcpUrl, getMcpServerStatus, testMcpServer } from "../../agent/
 import {
   clearMcpOAuth,
   isMcpOAuthConnected,
+  mcpOAuthStatus,
   runMcpOAuth,
 } from "../../agent/mcpOAuth";
 import type { GlobalMcpServer } from "../../agent/mcp";
@@ -162,6 +165,11 @@ export default function McpServerList() {
     schedule(() => void test(server));
   };
 
+  const oauthStatusFor = (server: GlobalMcpServer) =>
+    server.authMode === "oauth" || isMcpOAuthConnected(server.url)
+      ? mcpOAuthStatus(server.url)
+      : null;
+
   return (
     <div className={`px-3 ${SECTION_RHYTHM}`}>
       <div className="-mx-2 mb-1 flex min-h-8 items-center gap-1 rounded-lg bg-base-200/70 px-3 py-1">
@@ -206,12 +214,19 @@ export default function McpServerList() {
         </button>
       ) : (
         <div className="space-y-0.5">
-          {servers.map((server) => (
+          {servers.map((server) => {
+            const oauthStatus = oauthStatusFor(server);
+            const needsSignIn = Boolean(
+              oauthStatus && (!oauthStatus.connected || oauthStatus.expired),
+            );
+            return (
             <div
               key={server.id}
               data-guide="mcp-server-details"
               onDoubleClick={() => details(server)}
-              className="group flex items-center gap-1 rounded-xl px-2 py-1.5 text-base-content transition hover:bg-base-200"
+              className={`group flex items-center gap-1 rounded-xl px-2 py-1.5 text-base-content transition hover:bg-base-200 ${
+                server.disabled ? "opacity-55" : ""
+              }`}
             >
               {(() => {
                 const status = statuses[server.id] ?? "unchecked";
@@ -245,12 +260,20 @@ export default function McpServerList() {
                 className="flex min-w-0 flex-1 items-center gap-2 text-left"
                 title={t("mcp.test")}
               >
-                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-base-200 text-base-content/55">
-                  <Server size={14} />
-                </span>
+                <McpServerIcon server={server} />
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate text-xs font-medium">
-                    {server.name || server.url}
+                  <span className="flex items-center gap-1">
+                    <span className="min-w-0 truncate text-xs font-medium">
+                      {server.name || server.url}
+                    </span>
+                    {server.trusted && (
+                      <ShieldCheck
+                        size={12}
+                        className="shrink-0 text-success"
+                        title={t("mcp.trusted_label")}
+                        aria-label={t("mcp.trusted_label")}
+                      />
+                    )}
                   </span>
                   {server.name && (
                     <span className="block truncate text-[10px] text-base-content/45">
@@ -268,7 +291,7 @@ export default function McpServerList() {
                   </span>
                 )}
               </button>
-              {server.authMode === "oauth" && !isMcpOAuthConnected(server.url) && (
+              {needsSignIn && (
                 <button
                   type="button"
                   onClick={() =>
@@ -279,12 +302,53 @@ export default function McpServerList() {
                   }
                   onDoubleClick={(event) => event.stopPropagation()}
                   className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-warning transition hover:bg-base-300"
-                  title={t("mcp.oauth_sign_in")}
-                  aria-label={`${server.name || server.url}: ${t("mcp.oauth_sign_in")}`}
+                  title={
+                    oauthStatus?.expired
+                      ? t("mcp.oauth_sign_in_again")
+                      : t("mcp.oauth_sign_in")
+                  }
+                  aria-label={`${server.name || server.url}: ${
+                    oauthStatus?.expired
+                      ? t("mcp.oauth_sign_in_again")
+                      : t("mcp.oauth_sign_in")
+                  }`}
                 >
                   <LogIn size={14} />
                 </button>
               )}
+              <label
+                className="flex shrink-0 cursor-pointer items-center"
+                title={
+                  server.disabled
+                    ? t("mcp.enable_server")
+                    : t("mcp.disable_server")
+                }
+                onDoubleClick={(event) => event.stopPropagation()}
+              >
+                <input
+                  type="checkbox"
+                  role="switch"
+                  aria-checked={!server.disabled}
+                  aria-label={`${server.name || server.url}: ${
+                    server.disabled
+                      ? t("mcp.enable_server")
+                      : t("mcp.disable_server")
+                  }`}
+                  className="toggle toggle-success toggle-xs"
+                  checked={!server.disabled}
+                  onChange={(event) =>
+                    dispatch(
+                      updateMcpServer({
+                        id: server.id,
+                        patch: {
+                          disabled: event.target.checked ? undefined : true,
+                        },
+                      }),
+                    )
+                  }
+                  data-guide="mcp-server-enabled"
+                />
+              </label>
               <Popover className="relative shrink-0">
                 <PopoverButton
                   onDoubleClick={(event) => event.stopPropagation()}
@@ -313,32 +377,33 @@ export default function McpServerList() {
                         <Info size={14} />
                         {t("mcp.details")}
                       </button>
-                      {(server.authMode === "oauth" ||
-                        isMcpOAuthConnected(server.url)) && (
+                      {oauthStatus && (
                         <button
                           type="button"
                           onClick={() => {
                             close();
-                            if (isMcpOAuthConnected(server.url)) {
-                              clearMcpOAuth(server.url);
-                              notifySuccess(t("mcp.oauth_signed_out"));
-                            } else {
+                            if (needsSignIn) {
                               void runMcpOAuth(server, {
                                 notifySuccess,
                                 notifyError,
                               }).catch(() => {});
+                            } else {
+                              clearMcpOAuth(server.url);
+                              notifySuccess(t("mcp.oauth_signed_out"));
                             }
                           }}
                           className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-xs text-base-content/80 transition hover:bg-base-200"
                         >
-                          {isMcpOAuthConnected(server.url) ? (
-                            <LogOut size={14} />
-                          ) : (
+                          {needsSignIn ? (
                             <LogIn size={14} />
+                          ) : (
+                            <LogOut size={14} />
                           )}
-                          {isMcpOAuthConnected(server.url)
-                            ? t("mcp.oauth_sign_out")
-                            : t("mcp.oauth_sign_in")}
+                          {needsSignIn
+                            ? oauthStatus.expired
+                              ? t("mcp.oauth_sign_in_again")
+                              : t("mcp.oauth_sign_in")
+                            : t("mcp.oauth_sign_out")}
                         </button>
                       )}
                       <button
@@ -369,7 +434,8 @@ export default function McpServerList() {
                 </PopoverPanel>
               </Popover>
             </div>
-          ))}
+            );
+          })}
         </div>
       )}
     </div>

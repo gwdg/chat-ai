@@ -1721,6 +1721,16 @@ length check would silently reconnect every server the user just cleared. Legacy
 
 `user_settings.mcp_tool_policy` (`"ask"` default, `"always"`, `"never"`) controls only the **user's**
 MCP servers in chat turns; the app's own file, workspace and agent tools are offered in every mode.
+A configured server can also set `trusted: true` (its tools run without confirmation unless a tool
+override says `"ask"`) and `toolPolicies: {<toolName>: "ask" | "allow"}` for per-tool overrides;
+`mcpToolNeedsConfirmation` resolves tool override → server trust → global policy (a tool override
+can be `"never"`, which removes it from the tool list). `disabled` on a global server hides it from
+chat turns; the sidebar has a quick switch for it. The server dialog edits extra non-Authorization
+headers, normalizes bare Authorization tokens to `Bearer …`, and shows OAuth token expiry / re-sign-in;
+`McpServerIcon` gives each server a deterministic icon/colour with a lock badge for stored headers or
+OAuth. MCP tool results are truncated at `MAX_MCP_RESULT_CHARS` with an explicit omission notice;
+servers that expose resources/prompts also get synthetic list/read tools, and the details dialog lists
+them.
 `runAgentTurn` skips `activeMcpServers` for `"never"` and passes `confirm: policy !== "always"` to
 `connectMcpServers`, which otherwise asks per call through `mcpConfirmation.ts`. `ChatPage` skips the
 idle prefetch for `"never"`. The OpenCode agent page's bridge relay keeps its own switch and is not

@@ -102,6 +102,108 @@ describe("McpServerModal URL validation", () => {
     expect(mocks.dispatch).toHaveBeenCalledTimes(1);
     expect(onClose).toHaveBeenCalled();
   });
+
+  it("saves additional headers together with the normalized Authorization header", () => {
+    render(<McpServerModal isOpen onClose={vi.fn()} />);
+    openManual();
+    fireEvent.change(screen.getByPlaceholderText("http://localhost:3000/mcp"), {
+      target: { value: "localhost:9000/mcp" },
+    });
+    fireEvent.change(
+      screen.getByPlaceholderText("Authorization header (optional)"),
+      { target: { value: "secret-token" } },
+    );
+    fireEvent.click(screen.getByRole("button", { name: /Add header/ }));
+    fireEvent.change(screen.getByPlaceholderText("Header name"), {
+      target: { value: "X-API-Key" },
+    });
+    fireEvent.change(screen.getByPlaceholderText("Header value"), {
+      target: { value: "custom-secret" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    expect(mocks.dispatch).toHaveBeenCalledTimes(1);
+    expect(mocks.dispatch.mock.calls[0][0].payload.headers).toEqual({
+      Authorization: "Bearer secret-token",
+      "X-API-Key": "custom-secret",
+    });
+  });
+
+  it("filters the tool list", () => {
+    render(
+      <McpServerModal
+        isOpen
+        onClose={vi.fn()}
+        server={{
+          id: "s1",
+          url: "http://localhost:9000/mcp",
+          toolPolicies: { write: "ask", read: "allow" },
+        }}
+      />,
+    );
+    expect(screen.getByText("write")).toBeInTheDocument();
+    fireEvent.change(screen.getByPlaceholderText("Filter tools…"), {
+      target: { value: "read" },
+    });
+    expect(screen.queryByText("write")).toBeNull();
+    expect(screen.getByText("read")).toBeInTheDocument();
+  });
+
+  it("adds Bearer to a bare Authorization token on save", () => {
+    render(
+      <McpServerModal
+        isOpen
+        onClose={vi.fn()}
+        server={{ id: "s1", url: "http://localhost:9000/mcp" }}
+      />,
+    );
+
+    fireEvent.change(
+      screen.getByPlaceholderText("Authorization header (optional)"),
+      { target: { value: "secret-token" } },
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    expect(mocks.dispatch).toHaveBeenCalledTimes(1);
+    expect(mocks.dispatch.mock.calls[0][0].payload.patch.headers).toEqual({
+      Authorization: "Bearer secret-token",
+    });
+  });
+
+  it("saves a trusted server and per-tool confirmation overrides", () => {
+    render(
+      <McpServerModal
+        isOpen
+        onClose={vi.fn()}
+        server={{
+          id: "s1",
+          url: "http://localhost:9000/mcp",
+          toolPolicies: { echo: "allow" },
+        }}
+      />,
+    );
+
+    const trusted = document.querySelector('[data-guide="mcp-trusted"]');
+    const permission = document.querySelector(
+      '[data-guide="mcp-tool-permission"]',
+    );
+    expect(trusted).not.toBeNull();
+    expect(permission).not.toBeNull();
+    expect(permission.value).toBe("allow");
+
+    fireEvent.click(trusted);
+    fireEvent.change(permission, { target: { value: "ask" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    expect(mocks.dispatch).toHaveBeenCalledTimes(1);
+    expect(mocks.dispatch.mock.calls[0][0].payload).toMatchObject({
+      id: "s1",
+      patch: {
+        trusted: true,
+        toolPolicies: { echo: "ask" },
+      },
+    });
+  });
 });
 
 describe("McpServerModal local scan", () => {

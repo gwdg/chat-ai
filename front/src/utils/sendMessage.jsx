@@ -689,6 +689,7 @@ const sendMessage = async ({
               actualName,
             }),
           confirm: mcpToolPolicy !== "always",
+          policy: mcpToolPolicy,
         });
       } catch (error) {
         if (error instanceof McpUnavailableError) {
