@@ -57,6 +57,7 @@ vi.mock("../../team/workspaceAccess", () => ({
 }));
 
 import {
+  TEAM_CONSULTATION_EVENT,
   TEAM_DIRECT_EVENT,
   TEAM_MEMBER_RUN_EVENT,
   TEAM_MEMBER_SUGGEST_EVENT,
@@ -675,6 +676,95 @@ describe("useTeamRound dynamics in virtual groups", () => {
     );
     expect(chairCalls).toHaveLength(1);
     expect(memberTexts(getState())).toEqual(["Analyst"]);
+  });
+
+  it("runs a challenge consultation on demand without starting a chair round", async () => {
+    const members = [member("analyst", "Analyst"), member("writer", "Writer")];
+    const calls = scriptChat({
+      answers: {
+        "Devil's Advocate":
+          "The proposal still assumes a baseline that the transcript never establishes.",
+      },
+    });
+    const { getState } = setup(members, makeState());
+
+    await act(async () => {
+      window.dispatchEvent(
+        new CustomEvent(TEAM_CONSULTATION_EVENT, {
+          detail: { mode: "dissent" },
+        }),
+      );
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    });
+
+    await waitFor(() => {
+      const message = getState().messages.find(
+        (entry) => entry?.meta?.teamConsultation === "dissent",
+      );
+      expect(message?.content?.[0]?.text).toContain("baseline");
+      expect(message?.meta?.teamParticipant?.name).toBe(
+        "team.devil_advocate_name",
+      );
+      expect(message?.meta?.agent?.length).toBeGreaterThan(0);
+    });
+    expect(
+      calls.some((call) =>
+        String(call.messages?.[0]?.content || "").startsWith(
+          "# Devil's Advocate",
+        ) && String(call.messages?.[0]?.content || "").includes("Strongest objection"),
+      ),
+    ).toBe(true);
+    expect(
+      calls.some((call) =>
+        String(call.messages?.[0]?.content || "").startsWith(
+          "You chair a small AI team",
+        ),
+      ),
+    ).toBe(false);
+  });
+
+  it("asks another member for a second opinion", async () => {
+    const members = [member("analyst", "Analyst"), member("writer", "Writer")];
+    const state = makeState(
+      {},
+      [
+        { role: "user", content: [{ type: "text", text: "What should we do?" }] },
+        {
+          role: "assistant",
+          content: [{ type: "text", text: "A first answer." }],
+          meta: {
+            team: true,
+            teamParticipant: { name: "Analyst", slug: "analyst" },
+          },
+        },
+        { role: "user", content: [{ type: "text", text: "" }] },
+      ],
+    );
+    const calls = scriptChat({
+      answers: { Writer: "A second view with a different risk." },
+    });
+    const { getState } = setup(members, state);
+
+    await act(async () => {
+      window.dispatchEvent(
+        new CustomEvent(TEAM_CONSULTATION_EVENT, {
+          detail: { mode: "second-opinion" },
+        }),
+      );
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    });
+
+    await waitFor(() => {
+      const message = getState().messages.find(
+        (entry) => entry?.meta?.teamConsultation === "second-opinion",
+      );
+      expect(message?.meta?.teamParticipant?.name).toBe("Writer");
+      expect(message?.content?.[0]?.text).toContain("second view");
+    });
+    const call = calls.find((entry) =>
+      String(entry.messages?.[0]?.content || "").startsWith("# Writer"),
+    );
+    expect(call?.messages?.[0]?.content).toContain("Second-opinion instructions");
   });
 
   it("still lets the manual lightbulb suggest a reply when automatic suggestions are off", async () => {
