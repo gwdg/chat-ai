@@ -1875,9 +1875,10 @@ specialties through `participantSpecialty`/`participantVoice`/`suggestionLens`, 
 to put that voice into the suggested questions themselves so characters do not produce one generic
 set of prompts.
 Catalogue rows record `catalogueId`/`catalogueLanguage`/`cataloguePromptHash`; on load
-`team/profileRefresh.ts` updates untouched catalogue members (including the exact legacy prompt
-hashes shipped before the enrichment) to the current profiles while leaving any user-edited or custom
-prompt alone.
+`team/profileRefresh.ts` updates untouched catalogue members (including every exact historical
+catalogue prompt hash from earlier releases, not only the first one) to the current profiles while
+leaving any user-edited or custom prompt alone; each profile is saved verbatim as the member's system
+prompt and sent as the first API message on its turns.
 
 The craft roles prefer producing artifacts **in the chat**: the Designer returns one self-contained
 `html` document or a `mermaid` diagram, the Visualizer a `chart`, `graphviz` or `vega` block built

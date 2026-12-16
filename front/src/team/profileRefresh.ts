@@ -17,9 +17,10 @@ export function hashProfileText(text: string): string {
 }
 
 /**
- * Hashes of the catalogue prompts shipped before the profile enrichment. Rows
- * still holding one of these exact texts are safe to update automatically;
- * custom prompts never match and are left alone.
+ * Hashes of catalogue prompts shipped before rows carried catalogue metadata
+ * (the original prompts and the first enriched revision). Rows still holding
+ * one of these exact texts are safe to update automatically; custom prompts
+ * never match and are left alone.
  */
 export const LEGACY_PROFILE_HASHES: Record<
   string,
@@ -70,7 +71,53 @@ export const LEGACY_PROFILE_HASHES: Record<
   "e8a0215d": { id: "librarian", language: "de" },
   "eb3a05e9": { id: "mira", language: "de" },
   "f629ee73": { id: "aylin", language: "en" },
-  "f8200aae": { id: "note-taker", language: "de" }
+  "f8200aae": { id: "note-taker", language: "de" },
+  "085695e7": { id: "visualizer", language: "de" },
+  "0cb92307": { id: "lena", language: "de" },
+  "0d76b2a7": { id: "marco", language: "de" },
+  "0da2d1b7": { id: "mira", language: "de" },
+  "0ddcec5c": { id: "aylin", language: "de" },
+  "12155a33": { id: "lena", language: "en" },
+  "200af9eb": { id: "curie", language: "en" },
+  "34bec807": { id: "note-taker", language: "en" },
+  "3aecc4f3": { id: "sun-tzu", language: "en" },
+  "3c803f0a": { id: "writer", language: "de" },
+  "432ce7de": { id: "sherlock", language: "de" },
+  "47629947": { id: "yusuf", language: "de" },
+  "57aa8aa2": { id: "curie", language: "de" },
+  "5ac12eb9": { id: "librarian", language: "en" },
+  "5bf984a6": { id: "emre", language: "en" },
+  "614c97d4": { id: "gerald", language: "de" },
+  "620f30d8": { id: "emre", language: "de" },
+  "6378cd43": { id: "aylin", language: "en" },
+  "6b1f88ec": { id: "yoda", language: "en" },
+  "70e26aa5": { id: "reviewer", language: "en" },
+  "8036846c": { id: "tutor", language: "en" },
+  "854680cc": { id: "yoda", language: "de" },
+  "8c8bd3e3": { id: "designer", language: "en" },
+  "945c5024": { id: "writer", language: "en" },
+  "98e569fa": { id: "ada", language: "en" },
+  "9cd30c6b": { id: "clara", language: "de" },
+  "9fcbc25d": { id: "ada", language: "de" },
+  "a2af11e7": { id: "timo", language: "en" },
+  "a777559d": { id: "synthesizer", language: "de" },
+  "a80b2d80": { id: "gerald", language: "en" },
+  "afb56f05": { id: "sun-tzu", language: "de" },
+  "b21e0226": { id: "designer", language: "de" },
+  "b5862b59": { id: "analyst", language: "de" },
+  "b80d1c25": { id: "yusuf", language: "en" },
+  "b94177da": { id: "reviewer", language: "de" },
+  "bd5accd3": { id: "analyst", language: "en" },
+  "d07b7f5f": { id: "tutor", language: "de" },
+  "de456a24": { id: "mira", language: "en" },
+  "e148000b": { id: "note-taker", language: "de" },
+  "e59f3cee": { id: "clara", language: "en" },
+  "ec43bb89": { id: "timo", language: "de" },
+  "ec6c22a0": { id: "librarian", language: "de" },
+  "f27e3783": { id: "synthesizer", language: "en" },
+  "f2a6a5bd": { id: "visualizer", language: "en" },
+  "f6d2c901": { id: "marco", language: "en" },
+  "fedefb3d": { id: "sherlock", language: "en" },
 };
 
 export type CatalogueProfileUpdate = {
@@ -137,37 +184,46 @@ export function catalogueProfileUpdate(
   };
 }
 
-const refreshedWorkspaces = new Set<string>();
+const refreshingWorkspaces = new Map<string, Promise<number>>();
 
 /** Brings untouched catalogue members in a workspace up to the current profiles. */
 export async function refreshCatalogueProfiles(
   workspaceId: string,
 ): Promise<number> {
-  if (!workspaceId || refreshedWorkspaces.has(workspaceId)) return 0;
-  refreshedWorkspaces.add(workspaceId);
-  const rows = await listTeamParticipants(workspaceId);
-  let changed = 0;
-  for (const participant of rows) {
-    const update = catalogueProfileUpdate(participant);
-    if (!update) continue;
-    await saveTeamParticipant({
-      id: participant.id,
-      workspaceId: participant.workspaceId,
-      name: update.name,
-      prompt: update.prompt,
-      saying: update.saying,
-      model: participant.model ?? null,
-      enabled: participant.enabled,
-      catalogueId: update.catalogueId,
-      catalogueLanguage: update.catalogueLanguage,
-      cataloguePromptHash: update.cataloguePromptHash,
-    });
-    changed += 1;
+  if (!workspaceId) return 0;
+  const active = refreshingWorkspaces.get(workspaceId);
+  if (active) return active;
+  const run = (async () => {
+    const rows = await listTeamParticipants(workspaceId);
+    let changed = 0;
+    for (const participant of rows) {
+      const update = catalogueProfileUpdate(participant);
+      if (!update) continue;
+      await saveTeamParticipant({
+        id: participant.id,
+        workspaceId: participant.workspaceId,
+        name: update.name,
+        prompt: update.prompt,
+        saying: update.saying,
+        model: participant.model ?? null,
+        enabled: participant.enabled,
+        catalogueId: update.catalogueId,
+        catalogueLanguage: update.catalogueLanguage,
+        cataloguePromptHash: update.cataloguePromptHash,
+      });
+      changed += 1;
+    }
+    return changed;
+  })();
+  refreshingWorkspaces.set(workspaceId, run);
+  try {
+    return await run;
+  } finally {
+    refreshingWorkspaces.delete(workspaceId);
   }
-  return changed;
 }
 
-/** Test helper: forget which workspaces were already refreshed. */
+/** Test helper: forget in-flight refreshes. */
 export function resetCatalogueProfileRefresh(): void {
-  refreshedWorkspaces.clear();
+  refreshingWorkspaces.clear();
 }
