@@ -847,6 +847,7 @@ const sendMessage = async ({
         confirmMcpNameChange({
           openModal,
           setLocalState,
+          dispatch,
           conversationId,
           server,
           actualName,
