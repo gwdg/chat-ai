@@ -365,6 +365,8 @@ export default {
     team_remove_summary: "„{{name}}“ aus dem KI-Team von {{workspace}} entfernen",
     team_active_summary: "KI-Team von {{workspace}}: {{state}}",
     team_language_summary: "Das KI-Team von {{workspace}} antwortet auf {{language}}",
+    team_paradigm_summary:
+      "Das KI-Team von {{workspace}} nutzt als Diskussionsparadigma: {{paradigm}}",
     team_share_summary: "KI-Team-Ausgaben von {{workspace}} für das Chat-Modell freigeben: {{state}}",
     team_suggest_summary: "Antwortvorschläge für Charaktere in {{workspace}}: {{state}}",
     memory_group_add_summary: "Erinnerungsgruppe „{{name}}“ anlegen",
@@ -558,6 +560,8 @@ export default {
         "Solange „Team aktiv“ an ist, entscheidet das Team nach jeder Chat-Antwort, ob ein Mitglied antworten sollte (der Vorsitz bleibt still, außer jemand wird genannt oder ein Teammitglied bringt klar Mehrwert); „Jetzt starten“ beginnt eine Runde zum aktuellen Gesprächsstand — ohne neue Nachricht, auch wenn zuletzt ein Mitglied geantwortet hat — und „Stopp“ beendet sie. Nach einer Runde schlägt das Team unter seiner Antwort Anschlussfragen vor — ein Klick übernimmt sie in den Prompt, ohne sie zu senden. Eine Team-Nachricht mit HTML- oder Diagrammblock bietet zusätzlich „Im Arbeitsbereich speichern“ und legt sie unter design/ ab.",
       step6:
         "Der Bereich „Beratung“ liefert Unterstützung auf Abruf: „Hinterfragen“ fordert den stärksten Einwand (eine kritische Gegenstimme), „Zweitmeinung“ bittet ein anderes Mitglied um eine unabhängige Sicht, und „Beratungsmemo“ erstellt eine Empfehlung mit Optionen, Zielkonflikten, Annahmen, Unsicherheit, offenen Fragen und nächstem Schritt. Diese Schritte starten nie automatisch — das Team bleibt still, bis Sie es fragen.",
+      step7:
+        "Das Diskussionsparadigma bestimmt den Ablauf einer Runde: Geteilt (Memory) lässt den Vorsitz den nächsten Sprecher wählen, und alle Mitglieder sehen den ganzen Gesprächsverlauf; Staffel (Relay) zeigt jedem Mitglied nur die letzte Antwort; Unabhängige Berichte (Report) fragen alle aktiven Mitglieder nacheinander, ohne dass sie sich sehen; Debatte (Debate) wechselt die Sprecher ab, die auf die letzte Antwort eingehen und sie hinterfragen. „Antworten pro Runde“ begrenzt jedes Paradigma.",
     },
     workspace_overview: {
       title: "Arbeitsbereiche",
@@ -3796,8 +3800,25 @@ export default {
     language_auto: "Automatisch ({{language}})",
     language_de: "Deutsch",
     language_en: "Englisch",
+    paradigm_label: "Diskussionsparadigma",
+    paradigm_memory: "Geteilt (Memory)",
+    paradigm_memory_hint:
+      "Der Vorsitz wählt, wer spricht; alle Mitglieder sehen den ganzen Gesprächsverlauf und die bisherigen Antworten.",
+    paradigm_relay: "Staffel (Relay)",
+    paradigm_relay_hint:
+      "Die Mitglieder antworten in einer Kette; jedes sieht das Gespräch und nur die letzte Antwort.",
+    paradigm_report: "Unabhängige Berichte (Report)",
+    paradigm_report_hint:
+      "Aktive Mitglieder berichten nacheinander, ohne die Antworten der anderen zu sehen; es gibt keinen Vorsitz-Aufruf.",
+    paradigm_debate: "Debatte (Debate)",
+    paradigm_debate_hint:
+      "Der Vorsitz wechselt die Sprecher ab; jedes Mitglied reagiert auf die letzte Antwort und hinterfragt sie.",
+    reason_report: "gibt einen unabhängigen Bericht",
+    reason_debate_alternate: "wechselt die Debattenseite",
     max_turns_label: "Antworten pro Runde",
     round_cost: "Bis zu {{count}} Antworten pro Runde, dazu der Vorsitz-Aufruf.",
+    round_cost_report:
+      "Bis zu {{count}} unabhängige Berichte pro Runde, ohne Vorsitz-Aufrufe.",
     bundle_science: "Wissenschaft",
     bundle_teaching: "Lehre",
     bundle_data: "Daten",

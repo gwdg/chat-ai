@@ -5163,16 +5163,24 @@ saia-fs  ->  &lt;root&gt;/tester/notes/a.txt</pre>
           and the workspace tree, so the team arrives on another device with its workspace. A conflict copy rewrites the row ids with the workspace id.
         </li>
         <li>
-          <b>The answer language is a workspace setting.</b> <code>teamLanguage</code> is
-          <code>"auto"</code> (the interface language) or pinned to <code>"en"</code>/<code>"de"</code>.
-          The runtime appends the instruction to each member's profile, so a file may be written in either
-          language; the starter team is written in the interface language it was created in.
+          <b>The answer language and discussion paradigm are workspace settings.</b>
+          <code>teamLanguage</code> is <code>"auto"</code> (the interface language) or pinned to
+          <code>"en"</code>/<code>"de"</code>. The runtime appends the instruction to each member's
+          profile, so a file may be written in either language; the starter team is written in the
+          interface language it was created in. <code>teamDiscussionParadigm</code> (default
+          <code>"memory"</code>, set per workspace in the Team tab and carried in the workspace record)
+          chooses how a round shares information: <code>memory</code> is the chair-led shared
+          transcript; <code>relay</code> restricts each member's payload to the conversation before
+          the round plus the immediately previous answer; <code>report</code> skips the chair and runs
+          up to the round cap of enabled members independently, each seeing only the pre-round
+          conversation; <code>debate</code> alternates speakers and appends a critical-rebuttal
+          instruction. The first active attached workspace's paradigm shapes a shared round.
         </li>
         <li>
           <b>One manual trigger answers the conversation, not a prompt.</b> Run now starts a round on
           the conversation as it stands — after a teammate's answer or a Stop as well — and adds one
           user-role line ("they ask the team to respond to the conversation as it stands") to the
-          request only. Nothing is written to the transcript, so the chat does not grow a synthetic
+          request only. Paradigms (memory, relay, report, debate) reuse this same round loop. Nothing is written to the transcript, so the chat does not grow a synthetic
           question. While the workspace's <b>Team active</b> switch is on, the same round starts
           after every finished chat turn without a click; the chair still decides whether a member
           should answer. Run now always requests a round.
@@ -5231,8 +5239,10 @@ saia-fs  ->  &lt;root&gt;/tester/notes/a.txt</pre>
             <td>The auto-start, the mention and the chair loop, the workspace's turn cap, undo,
                 the stop flag and the message insertion</td></tr>
         <tr><td><span class="mono">team/prompt.ts</span></td>
-            <td>Member/chair/follow-up payloads (profile-driven, no shared room rules), the cap clamp, the mention parser and
+            <td>Member/chair/follow-up payloads (profile-driven, no shared room rules, discussion-paradigm instructions), the cap clamp, the mention parser and
                 the tolerant chair/suggestion/follow-up parsers</td></tr>
+        <tr><td><span class="mono">team/paradigm.ts</span></td>
+            <td>The four discussion paradigms (memory, relay, report, debate) and their normalizer</td></tr>
         <tr><td><span class="mono">team/runTeamTurn.js</span></td>
             <td>One member's streaming turn with its tool loop and team read helpers</td></tr>
         <tr><td><span class="mono">team/toolset.ts</span></td>
@@ -5305,9 +5315,10 @@ saia-fs  ->  &lt;root&gt;/tester/notes/a.txt</pre>
         <li>One to six member answers per user turn (the workspace's <code>teamMaxTurns</code>, default
             six; the strictest attached workspace wins), six tool rounds per member turn, 40 history
             messages and 48 000 characters per prompt.</li>
-        <li>The chair is a full model call per turn, so a five-member round costs six extra requests
-            beyond the user's own answer; a mentioned first speaker skips the first chair call, and the
-            panel states the cap as the round's cost.</li>
+        <li>The chair is a full model call per turn, so a five-member shared round costs six extra
+            requests beyond the user's own answer; a mentioned first speaker skips the first chair
+            call, and a report round makes no chair calls at all. The panel states the cap as the
+            round's cost.</li>
         <li>A chat attached to no workspace has no team, because the panel and the members belong to a
             workspace.</li>
         <li>Run now and Undo ignore Team active. A member is unique by name; the add dialog hides a
@@ -7919,7 +7930,7 @@ x-saia-bridge-depth: 2
       <p>
         Sources: the repository at <span class="mono">gwdg/chat-ai</span>, its developer notes and the
         feature documents under <span class="mono">docs/</span>. Facts are checked against the code on
-        16 December 2026; this page is a reading aid, not a specification.
+        17 December 2026; this page is a reading aid, not a specification.
       </p>
       <p>
         Not covered here on purpose: visual polish and cosmetic sidebar work, tutorial copy, and internal

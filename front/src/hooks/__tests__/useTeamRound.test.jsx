@@ -100,6 +100,7 @@ const makeSetter = (initial) => {
 let testMaxTurns = 6;
 let testWorkspaceEnabled = true;
 let testWorkspaceSuggestReplies = true;
+let testParadigm = "memory";
 
 const scriptChat = ({
   chair = [],
@@ -174,6 +175,7 @@ const setup = (members, state = makeState()) => {
     teamSuggestReplies: testWorkspaceSuggestReplies,
     teamLanguage: "en",
     teamMaxTurns: testMaxTurns,
+    teamDiscussionParadigm: testParadigm,
   }));
   mocks.openTeamWorkspace.mockImplementation(async (workspaceId) => ({
     workspaceId,
@@ -208,6 +210,7 @@ describe("useTeamRound dynamics in virtual groups", () => {
     testMaxTurns = 6;
     testWorkspaceEnabled = true;
     testWorkspaceSuggestReplies = true;
+    testParadigm = "memory";
     mocks.chatLinks.length = 0;
   });
 
@@ -289,6 +292,127 @@ describe("useTeamRound dynamics in virtual groups", () => {
         ),
       ),
     ).toBe(false);
+  });
+
+  it("runs independent reports without a chair call or cross-answer visibility", async () => {
+    testParadigm = "report";
+    const members = [
+      member("analyst", "Analyst"),
+      member("reviewer", "Reviewer"),
+    ];
+    const calls = scriptChat({
+      answers: {
+        Analyst: "Analyst report: the effect is medium.",
+        Reviewer: "Reviewer report: the control is missing.",
+      },
+      followUps: ["Compare both reports"],
+    });
+    const { result, getState } = setup(members);
+
+    await act(async () => {
+      await result.current.runNow();
+    });
+
+    expect(memberTexts(getState())).toEqual(["Analyst", "Reviewer"]);
+    const memberCalls = calls.filter((call) =>
+      Array.isArray(call.settings?.function_tools),
+    );
+    expect(memberCalls).toHaveLength(2);
+    expect(
+      calls.some((call) =>
+        String(call.messages?.[0]?.content || "").startsWith(
+          "You chair a small AI team",
+        ),
+      ),
+    ).toBe(false);
+    expect(memberCalls[0].messages[0].content).toContain(
+      "Independent report round:",
+    );
+    expect(
+      memberCalls[1].messages.map((message) => message.content).join("\n"),
+    ).not.toContain("Analyst report: the effect is medium.");
+  });
+
+  it("runs a relay chain where each member sees only the previous answer", async () => {
+    testParadigm = "relay";
+    testMaxTurns = 3;
+    const members = [
+      member("analyst", "Analyst"),
+      member("reviewer", "Reviewer"),
+      member("writer", "Writer"),
+    ];
+    const calls = scriptChat({
+      chair: [
+        { next: "analyst", reason: "start" },
+        { next: "reviewer", reason: "check" },
+        { next: "writer", reason: "write" },
+        { next: "stop", reason: "done" },
+      ],
+      answers: {
+        Analyst: "First chain answer.",
+        Reviewer: "Second chain answer.",
+        Writer: "Third chain answer.",
+      },
+    });
+    const { result, getState } = setup(members);
+
+    await act(async () => {
+      await result.current.runNow();
+    });
+
+    expect(memberTexts(getState())).toEqual([
+      "Analyst",
+      "Reviewer",
+      "Writer",
+    ]);
+    const memberCalls = calls.filter((call) =>
+      Array.isArray(call.settings?.function_tools),
+    );
+    expect(memberCalls).toHaveLength(3);
+    expect(memberCalls[0].messages[0].content).toContain("Relay round:");
+    expect(
+      memberCalls[1].messages.map((message) => message.content).join("\n"),
+    ).toContain("[Analyst] First chain answer.");
+    const writerHistory = memberCalls[2].messages
+      .map((message) => message.content)
+      .join("\n");
+    expect(writerHistory).toContain("[Reviewer] Second chain answer.");
+    expect(writerHistory).not.toContain("[Analyst] First chain answer.");
+  });
+
+  it("forces alternating speakers in a debate round", async () => {
+    testParadigm = "debate";
+    const members = [
+      member("analyst", "Analyst"),
+      member("reviewer", "Reviewer"),
+    ];
+    const calls = scriptChat({
+      chair: [
+        { next: "analyst", reason: "opens" },
+        { next: "analyst", reason: "wrong pick" },
+        { next: "stop", reason: "done" },
+      ],
+      answers: {
+        Analyst: "Analyst defends the claim.",
+        Reviewer: "Reviewer challenges the claim.",
+      },
+    });
+    const { result, getState } = setup(members);
+
+    await act(async () => {
+      await result.current.runNow();
+    });
+
+    expect(memberTexts(getState())).toEqual(["Analyst", "Reviewer"]);
+    const memberCalls = calls.filter((call) =>
+      Array.isArray(call.settings?.function_tools),
+    );
+    expect(memberCalls[1].messages[0].content).toContain("Debate round:");
+    expect(
+      calls.find(
+        (call) => String(call.messages?.[0]?.content || "").startsWith("You chair"),
+      )?.messages[0].content,
+    ).toContain("This is a debate round: alternate speakers.");
   });
 
   it("drops a PASS bubble and removes that member from the chair's choices", async () => {

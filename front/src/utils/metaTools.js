@@ -69,6 +69,7 @@ import {
   listWorkspaceSources,
   listWorkspaceSummaries,
 } from "../db/workspaceDb";
+import { normalizeTeamDiscussionParadigm } from "../team/paradigm";
 import {
   getOpencodeInfo,
   getOpencodeSessionStatus,
@@ -917,7 +918,7 @@ export const META_TOOL_DEFINITIONS = [
   ),
   tool(
     "list_team_members",
-    "List a workspace's AI team: each member's name, slug, enabled state, source file, answer language and whether its output is shared with the chat model. Team members answer in the workspace's chats.",
+    "List a workspace's AI team: each member's name, slug, enabled state, source file, answer language, discussion paradigm and whether its output is shared with the chat model. Team members answer in the workspace's chats.",
     {
       workspace: {
         type: "string",
@@ -1693,7 +1694,10 @@ export function createMetaToolRunner({
         const active = row?.teamEnabled !== false;
         const shareOutput = row?.teamShareOutput !== false;
         const suggestReplies = row?.teamSuggestReplies !== false;
-        const head = `AI team of ${workspace.name} (id: ${workspace.id}); answer language: ${language}; team ${active ? "active" : "paused"}; team output shared with the chat model: ${shareOutput ? "on" : "off"}; reply suggestions for characters: ${suggestReplies ? "on" : "off"}`;
+        const paradigm = normalizeTeamDiscussionParadigm(
+          row?.teamDiscussionParadigm,
+        );
+        const head = `AI team of ${workspace.name} (id: ${workspace.id}); answer language: ${language}; discussion paradigm: ${paradigm}; team ${active ? "active" : "paused"}; team output shared with the chat model: ${shareOutput ? "on" : "off"}; reply suggestions for characters: ${suggestReplies ? "on" : "off"}`;
         if (!members.length) return `${head}\n(no members)`;
         return [
           head,

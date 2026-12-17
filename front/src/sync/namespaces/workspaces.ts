@@ -75,6 +75,11 @@ const serialize = async (bundle: WorkspaceBundleForSync) => {
       teamLanguage: bundle.workspace.teamLanguage ?? "auto",
       teamEnabled: bundle.workspace.teamEnabled !== false,
       teamMaxTurns: bundle.workspace.teamMaxTurns ?? 6,
+      // Optional so old workspace records keep their hash; unset already means
+      // "memory" at runtime.
+      ...(bundle.workspace.teamDiscussionParadigm
+        ? { teamDiscussionParadigm: bundle.workspace.teamDiscussionParadigm }
+        : {}),
       teamShareOutput: bundle.workspace.teamShareOutput !== false,
       teamSuggestReplies: bundle.workspace.teamSuggestReplies !== false,
       createdAt: bundle.workspace.createdAt,

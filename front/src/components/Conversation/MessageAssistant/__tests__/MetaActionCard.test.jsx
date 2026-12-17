@@ -626,6 +626,63 @@ describe("MetaActionCard", () => {
     );
   });
 
+  it("changes the discussion paradigm through the card and restores it on revert", async () => {
+    workspaceState.rows = [
+      {
+        id: "w1",
+        name: "Research",
+        teamDiscussionParadigm: "memory",
+        teamLanguage: "auto",
+      },
+    ];
+
+    render(
+      <MetaActionCard
+        actions={[
+          {
+            type: "team_member",
+            op: "paradigm",
+            workspace: "Research",
+            paradigm: "relay",
+          },
+        ]}
+        localState={localState}
+        setLocalState={vi.fn()}
+        message_index={0}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: /accept changes/i }));
+    await waitFor(() =>
+      expect(updateWorkspace).toHaveBeenCalledWith("w1", {
+        teamDiscussionParadigm: "relay",
+      }),
+    );
+
+    workspaceState.rows = [
+      {
+        id: "w1",
+        name: "Research",
+        teamDiscussionParadigm: "relay",
+        teamLanguage: "auto",
+      },
+    ];
+    vi.mocked(getWorkspace).mockResolvedValue({
+      id: "w1",
+      name: "Research",
+      teamDiscussionParadigm: "relay",
+      teamLanguage: "auto",
+      createdAt: 0,
+      lastModified: 0,
+    });
+    fireEvent.click(await screen.findByRole("button", { name: /revert changes/i }));
+    await waitFor(() =>
+      expect(updateWorkspace).toHaveBeenCalledWith("w1", {
+        teamDiscussionParadigm: "memory",
+      }),
+    );
+  });
+
   it("shares team output through the card and restores it on revert", async () => {
     workspaceState.rows = [
       { id: "w1", name: "Research", teamShareOutput: true, teamLanguage: "auto" },

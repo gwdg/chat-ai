@@ -359,6 +359,48 @@ describe("WorkspaceTeamPanel", () => {
     expect(updateWorkspace).toHaveBeenCalledWith("w1", { teamMaxTurns: 2 });
   });
 
+  it("sets the discussion paradigm on the workspace and shows its hint", () => {
+    rows.length = 0;
+    rows.push(member());
+    workspaceRows.rows = [
+      { id: "w1", name: "Workspace", teamLanguage: "auto" },
+    ];
+    render(<WorkspaceTeamPanel workspaceIds={["w1"]} />);
+
+    const paradigm = screen.getByRole("combobox", {
+      name: /Discussion paradigm/i,
+    });
+    expect(paradigm).toHaveValue("memory");
+    expect(
+      screen.getByText(/chair picks who speaks next/i),
+    ).toBeInTheDocument();
+
+    fireEvent.change(paradigm, { target: { value: "report" } });
+    expect(updateWorkspace).toHaveBeenCalledWith("w1", {
+      teamDiscussionParadigm: "report",
+    });
+
+    workspaceRows.rows = [
+      {
+        id: "w1",
+        name: "Workspace",
+        teamLanguage: "auto",
+        teamDiscussionParadigm: "report",
+      },
+    ];
+    const { unmount } = render(<WorkspaceTeamPanel workspaceIds={["w1"]} />);
+    expect(
+      screen.getAllByRole("combobox", { name: /Discussion paradigm/i }).at(-1),
+    ).toHaveValue("report");
+    expect(
+      screen.getAllByText(/without chair calls/i).length,
+    ).toBeGreaterThan(0);
+    unmount();
+    workspaceRows.rows = [
+      { id: "w1", name: "Workspace", teamLanguage: "auto" },
+    ];
+  });
+
   it("runs a round on the conversation as it stands", () => {
     rows.length = 0;
     rows.push(member());

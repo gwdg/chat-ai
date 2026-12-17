@@ -592,12 +592,13 @@ describe("Meta chat action markers", () => {
       '[[TEAM_MEMBER:{"op":"update","workspace":"Research","member":"reviewer","enabled":false}]]',
       '[[TEAM_MEMBER:{"op":"remove","workspace":"Research","member":"reviewer"}]]',
       '[[TEAM_MEMBER:{"op":"language","workspace":"Research","language":"de"}]]',
+      '[[TEAM_MEMBER:{"op":"paradigm","workspace":"Research","paradigm":"report"}]]',
       '[[TEAM_MEMBER:{"op":"active","workspace":"Research","enabled":false}]]',
       '[[TEAM_MEMBER:{"op":"share","workspace":"Research","enabled":false}]]',
       '[[TEAM_MEMBER:{"op":"suggest","workspace":"Research","enabled":false}]]',
     ].join("\n");
     const parsed = proposalsAt(text);
-    expect(parsed).toHaveLength(7);
+    expect(parsed).toHaveLength(8);
     expect(parsed[0]).toMatchObject({
       type: "team_member",
       op: "add",
@@ -613,16 +614,21 @@ describe("Meta chat action markers", () => {
     expect(parsed[2]).toMatchObject({ op: "remove", member: "reviewer" });
     expect(parsed[3]).toMatchObject({ op: "language", language: "de" });
     expect(parsed[4]).toMatchObject({
+      op: "paradigm",
+      workspace: "Research",
+      paradigm: "report",
+    });
+    expect(parsed[5]).toMatchObject({
       op: "active",
       workspace: "Research",
       enabled: false,
     });
-    expect(parsed[5]).toMatchObject({
+    expect(parsed[6]).toMatchObject({
       op: "share",
       workspace: "Research",
       enabled: false,
     });
-    expect(parsed[6]).toMatchObject({
+    expect(parsed[7]).toMatchObject({
       op: "suggest",
       workspace: "Research",
       enabled: false,
@@ -636,6 +642,7 @@ describe("Meta chat action markers", () => {
           '[[TEAM_MEMBER:{"op":"add","workspace":"Research","name":"X"}]]',
           '[[TEAM_MEMBER:{"op":"update","workspace":"Research","member":"x"}]]',
           '[[TEAM_MEMBER:{"op":"language","workspace":"Research","language":"fr"}]]',
+          '[[TEAM_MEMBER:{"op":"paradigm","workspace":"Research","paradigm":"unknown"}]]',
           '[[TEAM_MEMBER:{"op":"active","workspace":"Research","enabled":"yes"}]]',
           '[[TEAM_MEMBER:{"op":"share","workspace":"Research","enabled":"yes"}]]',
         ].join("\n"),

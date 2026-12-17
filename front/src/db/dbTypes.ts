@@ -274,6 +274,9 @@ export type WorkspaceRow = {
   teamEnabled?: boolean
   // How many member answers one round may produce (1-6, default 6).
   teamMaxTurns?: number
+  // How a round shares information and picks speakers. Unset means "memory":
+  // the chair-led shared transcript this feature originally used.
+  teamDiscussionParadigm?: "memory" | "relay" | "report" | "debate"
   // Whether team answers are included in the chat model's context (default on).
   teamShareOutput?: boolean
   // Whether team characters may suggest replies the user can send next (default on).

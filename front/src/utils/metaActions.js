@@ -11,6 +11,7 @@ import {
 } from "./modules";
 import { isChatFeedbackEnabled } from "../apis/feedback.js";
 import { parseArcanaShareRef } from "./arcanaShareLink";
+import { normalizeTeamDiscussionParadigm } from "../team/paradigm";
 import {
   EXPERIENCE_LEVELS,
   EXPERIENCE_SWITCH_AREAS,
@@ -855,6 +856,25 @@ export function getMetaActionProposals(text, userSettings = null) {
           op,
           workspace,
           language,
+        });
+        continue;
+      }
+      if (op === "paradigm" || op === "discussion" || op === "discussion_paradigm") {
+        const raw = String(
+          payload.paradigm ??
+            payload.discussion_paradigm ??
+            payload.value ??
+            "",
+        )
+          .trim()
+          .toLowerCase();
+        const valid = ["memory", "relay", "report", "debate"];
+        if (!valid.includes(raw)) continue;
+        proposals.set(`team:paradigm:${workspace}`, {
+          type: "team_member",
+          op: "paradigm",
+          workspace,
+          paradigm: normalizeTeamDiscussionParadigm(raw),
         });
         continue;
       }

@@ -358,6 +358,8 @@ export default {
     team_remove_summary: "Remove “{{name}}” from the AI team of {{workspace}}",
     team_active_summary: "Turn the AI team of {{workspace}} {{state}}",
     team_language_summary: "The AI team of {{workspace}} answers in {{language}}",
+    team_paradigm_summary:
+      "The AI team of {{workspace}} uses the discussion paradigm: {{paradigm}}",
     team_share_summary: "Share the AI team output of {{workspace}} with the chat model: {{state}}",
     team_suggest_summary: "Suggest replies for characters in {{workspace}}: {{state}}",
     memory_group_add_summary: "Create memory group “{{name}}”",
@@ -546,6 +548,8 @@ export default {
         "While Team active is on, the team decides after every chat reply whether a member should answer (the chair stays silent unless someone is mentioned or a teammate clearly adds value); Run now starts a round on the conversation as it stands — no new message, even when a teammate spoke last — and Stop ends it. After a round, the team proposes follow-up prompts under its answer — click one to fill the prompt without sending. A team message with an HTML or diagram block also offers Save to workspace, which writes it under design/.",
       step6:
         "Use the Consultation section for advice on demand: Challenge asks for the strongest objection (a devil's advocate), Second opinion asks another character for an independent view, and Decision brief produces a recommendation with options, trade-offs, assumptions, uncertainty, open questions and a next step. These never start automatically, so the team stays quiet until you ask.",
+      step7:
+        "Discussion paradigm sets how a round runs: Shared (memory) lets the chair pick the next speaker and every member sees the full transcript; Relay shows each member only the previous answer; Independent reports ask each enabled member without seeing the others; Debate alternates speakers who must engage with the previous answer. Answers per round caps any paradigm.",
     },
     workspace_overview: {
       title: "Workspaces",
@@ -3764,8 +3768,24 @@ export default {
     language_auto: "Automatic ({{language}})",
     language_de: "German",
     language_en: "English",
+    paradigm_label: "Discussion paradigm",
+    paradigm_memory: "Shared (memory)",
+    paradigm_memory_hint:
+      "The chair picks who speaks next; every member sees the full transcript and previous answers.",
+    paradigm_relay: "Relay",
+    paradigm_relay_hint:
+      "Members answer in a chain; each sees the conversation and only the previous answer.",
+    paradigm_report: "Independent reports",
+    paradigm_report_hint:
+      "Enabled members report one after another without seeing each other's answers; no chair call is made.",
+    paradigm_debate: "Debate",
+    paradigm_debate_hint:
+      "The chair alternates speakers; each member responds to and challenges the previous answer.",
+    reason_report: "giving an independent report",
+    reason_debate_alternate: "alternating the debate",
     max_turns_label: "Answers per round",
     round_cost: "Up to {{count}} answers per round, plus the chair call each time.",
+    round_cost_report: "Up to {{count}} independent reports per round, without chair calls.",
     bundle_science: "Science",
     bundle_teaching: "Teaching",
     bundle_data: "Data",

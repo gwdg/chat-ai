@@ -1904,6 +1904,22 @@ may be written in either language without deciding what the user reads. The cata
 written in the interface language it is opened in, and the panel's
 per-workspace selector writes `teamLanguage` through `updateWorkspace`.
 
+**Discussion paradigm.** A workspace stores `teamDiscussionParadigm` (`"memory"` default,
+`"relay"`, `"report"` or `"debate"`; unindexed, carried optionally in the workspace sync record;
+`team/paradigm.ts#normalizeTeamDiscussionParadigm` reads it). In a round, the first active attached
+workspace's paradigm shapes the shared loop; the panel's per-workspace selector writes it through
+`updateWorkspace`. `memory` is the original chair-led shared transcript: every member reads the
+full conversation and earlier round answers. `relay` restricts each member to the conversation
+before the round plus only the immediately previous answer (the chair still selects the next
+speaker). `report` skips the chair and runs up to `teamMaxTurns` enabled members independently,
+each seeing only the conversation before the round, starting with a mention/play-button member if
+one was forced; `round_cost_report` tells the user no chair call is made. `debate` alternates
+speakers (the hook rejects a chair pick that repeats the last speaker while another member can
+answer) and each response prompt tells the member to engage critically with the previous speaker.
+`buildParticipantPayload`/`buildChairPayload` carry the paradigm instruction; `runParticipantTurn`
+forwards it. Paradigms only change what each turn sees and how speakers are chosen; the transcript,
+message metadata, PASS handling, stop flag, follow-ups and undo stay the same.
+
 **The master switch pauses without forgetting.** `workspaces.teamEnabled` (`undefined`/`true` = active)
 is the one switch in the Team tab: off, no automatic round starts and the panel greys the members, but
 every member keeps its own `enabled` flag, so switching it back restores the previous selection. On,
@@ -1934,7 +1950,8 @@ model's own words; `team/outputVisibility.ts` resolves the setting per workspace
 `workspaceId` fall back to the attached workspaces). With sharing off, they are filtered out exactly
 as before. Members and the chair still see the transcript (with `[Name]` labels in `historyFor`).
 The shared room-rules block was removed: a member's system prompt is its own profile plus the
-answer-language line and PASS protocol, so characters do not collapse into one voice. Automatic
+answer-language line, the optional paradigm instruction and the PASS protocol, so characters do not
+collapse into one voice. Automatic
 follow-ups are always generated from the last speaker's profile (`buildFollowUpPayload` with
 `participant`), not by the chair.
 
@@ -1947,12 +1964,13 @@ button in the prompt bar (`data-guide="prompt-trace"`, Intermediate and up) open
 recorded there**, or the inspector silently lies; the guide is `prompt_trace`.
 
 **The Meta chat manages the team.** `list_team_members` (workspace id or name) lists members, the
-answer language and whether the team is active; `TEAM_MEMBER` proposes `add` (name + a complete
-prompt, enabled), `update` (name/prompt/enabled, rewriting the row), `remove` (the row, like the
-panel), `language` and `active` (the
-master switch; members keep their flags). The card applies
+answer language, the discussion paradigm and whether the team is active; `TEAM_MEMBER` proposes
+`add` (name + a complete prompt, enabled), `update` (name/prompt/enabled, rewriting the row),
+`remove` (the row, like the panel), `language`, `paradigm` (`memory`/`relay`/`report`/`debate`) and
+`active` (the master switch; members keep their flags). The card applies
 and reverts each of them, refuses below Intermediate (the team is a workspace surface), and resolves
-the workspace by id or name against the live list.
+the workspace by id or name against the live list. The feature guide `workspace_team` has a step for
+the paradigm selector (`data-guide="team-paradigm"`).
 
 **Naming.** "Persona" already means the imported chat presets and "agent" means an OpenCode server.
 This feature is **AI team / KI-Team** in the UI; the code says participant.

@@ -24,6 +24,10 @@ import { useToast } from "../../hooks/useToast";
 import { participantRole } from "../../team/starterTeam";
 import { teamColor } from "../../team/colors";
 import { normalizeTeamLanguage } from "../../team/language";
+import {
+  normalizeTeamDiscussionParadigm,
+  TEAM_DISCUSSION_PARADIGMS,
+} from "../../team/paradigm";
 import { removeTeamMember } from "../../team/actions";
 import { isExternalModel } from "../../utils/modelExternality";
 import { refreshCatalogueProfiles } from "../../team/profileRefresh";
@@ -187,6 +191,10 @@ export default function WorkspaceTeamPanel({
     workspaceById.get(id)?.teamShareOutput !== false;
   const suggestsReplies = (id) =>
     workspaceById.get(id)?.teamSuggestReplies !== false;
+  const paradigmFor = (id) =>
+    normalizeTeamDiscussionParadigm(
+      workspaceById.get(id)?.teamDiscussionParadigm,
+    );
   const anyActive = ids.some(isActive);
   const perWorkspace = ids.map((id) => ({
     id,
@@ -467,6 +475,34 @@ export default function WorkspaceTeamPanel({
             </label>
             <label
               className="mb-1 flex items-center justify-between gap-2 px-1 text-[10px] text-base-content/60"
+              data-guide="team-paradigm"
+            >
+              <span className="min-w-0 truncate">{t("team.paradigm_label")}</span>
+              <select
+                className="select select-xs"
+                value={paradigmFor(id)}
+                onChange={(event) =>
+                  void updateWorkspace(id, {
+                    teamDiscussionParadigm:
+                      normalizeTeamDiscussionParadigm(event.target.value),
+                  })
+                }
+                aria-label={t("team.paradigm_label")}
+                title={t(`team.paradigm_${paradigmFor(id)}_hint`)}
+                data-guide={`team-paradigm-${id}`}
+              >
+                {TEAM_DISCUSSION_PARADIGMS.map((value) => (
+                  <option key={value} value={value}>
+                    {t(`team.paradigm_${value}`)}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <p className="mb-1 px-1 text-[9px] leading-relaxed text-base-content/45">
+              {t(`team.paradigm_${paradigmFor(id)}_hint`)}
+            </p>
+            <label
+              className="mb-1 flex items-center justify-between gap-2 px-1 text-[10px] text-base-content/60"
               data-guide="team-cap"
             >
               <span className="min-w-0 truncate">{t("team.max_turns_label")}</span>
@@ -544,12 +580,20 @@ export default function WorkspaceTeamPanel({
           </p>
         )}
         <p className="text-[9px] text-base-content/40">
-          {t("team.round_cost", {
-            count: Math.min(
-              6,
-              Math.max(1, Number(workspaceById.get(ids[0])?.teamMaxTurns) || 6),
-            ),
-          })}
+          {t(
+            paradigmFor(ids.find(isActive) ?? ids[0]) === "report"
+              ? "team.round_cost_report"
+              : "team.round_cost",
+            {
+              count: Math.min(
+                6,
+                Math.max(
+                  1,
+                  Number(workspaceById.get(ids[0])?.teamMaxTurns) || 6,
+                ),
+              ),
+            },
+          )}
         </p>
       </div>
     </div>

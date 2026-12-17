@@ -146,6 +146,7 @@ export async function runParticipantTurn({
   vfs,
   language = "en",
   stimulus = false,
+  paradigm = "memory",
   toolset = null,
   signal,
   isCancelled = () => false,
@@ -162,6 +163,7 @@ export async function runParticipantTurn({
     settings,
     language,
     stimulus,
+    paradigm,
     tools: toolset?.definitions ?? null,
   });
 

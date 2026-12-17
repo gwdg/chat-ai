@@ -276,6 +276,45 @@ describe("team prompts", () => {
     expect(text).not.toContain('"suggestions"');
   });
 
+  it("adds the round's paradigm instructions to member and chair prompts", () => {
+    for (const paradigm of ["relay", "report", "debate"]) {
+      const memberPayload = buildParticipantPayload({
+        participant: team[0],
+        team,
+        messages,
+        paradigm,
+      });
+      expect(memberPayload.messages[0].content).toContain(
+        paradigm === "relay"
+          ? "Relay round:"
+          : paradigm === "report"
+            ? "Independent report round:"
+            : "Debate round:",
+      );
+    }
+    expect(
+      buildParticipantPayload({
+        participant: team[0],
+        team,
+        messages,
+        paradigm: "memory",
+      }).messages[0].content,
+    ).not.toContain("Relay round:");
+
+    expect(
+      buildChairPayload({ team, messages, model: "m1", paradigm: "debate" })
+        .messages[0].content,
+    ).toContain("This is a debate round: alternate speakers.");
+    expect(
+      buildChairPayload({ team, messages, model: "m1", paradigm: "relay" })
+        .messages[0].content,
+    ).toContain("This is a relay round:");
+    expect(
+      buildChairPayload({ team, messages, model: "m1", paradigm: "memory" })
+        .messages[0].content,
+    ).not.toContain("This is a relay round:");
+  });
+
   it("reads the chair's decision from plain, fenced or noisy JSON", () => {
     expect(parseChairDecision('{"next":"analyst"}', ["note-taker", "analyst"]))
       .toEqual({ next: "analyst", reason: undefined });
