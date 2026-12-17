@@ -271,6 +271,8 @@ export default {
       "Öffnet den Metachat: Fragen Sie nach Ihren Chats, Themen, Einstellungen und Erinnerungen oder lassen Sie sich Funktionen von Chat AI Schritt für Schritt erklären. Vorgeschlagene Änderungen werden erst nach Ihrer Bestätigung übernommen.",
     last_checked: "Zuletzt geprüft: {{date}}",
     changes_title: "Was ist neu",
+    changes_tooltip:
+      "Zeigt Chats, Themen, Erinnerungen, Agenten, Sitzungen und Dateien, die sich seit der letzten Prüfung geändert haben. Mit „Jetzt prüfen“ aktualisieren Sie den Bericht.",
     files_tab: "Arbeitsbereich",
     sessions_tab: "Sitzungen",
     agents_tab: "Agenten",
@@ -1179,6 +1181,15 @@ export default {
       step1: "Öffnen Sie den Metachat über das KI-Symbol in der Seitenleiste.",
       step2: "Fragen Sie nach Arbeitsbereichen und lassen Sie einen verknüpfen, zum Beispiel: „Verknüpfe den Arbeitsbereich Research mit Agent 1.“",
       step3: "Prüfen Sie den Vorschlag und klicken Sie auf Änderungen übernehmen.",
+    },
+    meta_chat_changes: {
+      title: "Das Panel „Was ist neu“ nutzen",
+      step1:
+        "Öffnen Sie den Meta-Chat über das KI-Symbol in der Seitenleiste. Das Panel „Was ist neu“ liegt neben dem Gespräch.",
+      step2:
+        "Fahren Sie mit der Maus über das Info-Symbol neben „Was ist neu“, um zu lesen, was das Panel meldet: Chats, Themen, Erinnerungen, Agenten, Sitzungen und Dateien, die sich seit der letzten Prüfung geändert haben.",
+      step3:
+        "Klicken Sie auf „Jetzt prüfen“, um den Bericht zu aktualisieren. Der Zeitstempel darunter zeigt Datum und Uhrzeit der letzten Prüfung, und die Links im Bericht öffnen den geänderten Chat, die Sitzung oder die Datei.",
     },
     meta_chat_digest: {
       title: "Eine Was-ist-neu-Übersicht erhalten",
