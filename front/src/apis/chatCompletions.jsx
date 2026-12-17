@@ -48,6 +48,7 @@ async function* chatCompletions (
   timeout = 30000,
   stream = true,
 ) {
+  let requestSignal;
   try {
     const model = typeof conversation.settings.model === 'string'
       ? conversation.settings.model
@@ -87,9 +88,10 @@ async function* chatCompletions (
     const openai = createBackendClient(timeout);
 
     // Get chat completion response
+    requestSignal = controller.signal;
     const streamResponse = await openai.chat.completions.create(
-      params, { 
-      signal: controller.signal,
+      params, {
+      signal: requestSignal,
     });
 
     if (!stream) {
@@ -136,8 +138,15 @@ async function* chatCompletions (
       }
     }
   } catch (error) {
-    // Handle AbortError at the top level
-    if (error?.name === "AbortError") {
+    // Handle an abort at the top level. `fetchClient` reports an abort before
+    // the response headers as `APIUserAbortError`, a named error of its own;
+    // both must end the stream quietly or a stopped team turn would throw and
+    // leave its message spinning forever.
+    if (
+      error?.name === "AbortError" ||
+      error?.name === "APIUserAbortError" ||
+      requestSignal?.aborted
+    ) {
       return null;
     }
     throw error; // Propagate other errorsrs

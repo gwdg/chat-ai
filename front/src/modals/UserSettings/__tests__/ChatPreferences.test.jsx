@@ -1,12 +1,21 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { Provider } from "react-redux";
 import { configureStore } from "@reduxjs/toolkit";
 import { describe, expect, it, vi } from "vitest";
 
 import { setCurrentBrand } from "../../../config/brands";
-import userSettingsReducer from "../../../Redux/reducers/userSettingsReducer";
+import userSettingsReducer, {
+  setExperienceLevel,
+} from "../../../Redux/reducers/userSettingsReducer";
 import interfaceSettingsReducer from "../../../Redux/reducers/interfaceSettingsSlice";
 import UserSettingsModal from "../UserSettingsModal";
+
+const feedbackMock = vi.hoisted(() => ({ enabled: false }));
+
+vi.mock("../../../apis/feedback", async (importOriginal) => ({
+  ...(await importOriginal()),
+  isChatFeedbackEnabled: () => feedbackMock.enabled,
+}));
 
 vi.mock("../../ModalContext", () => ({
   useModal: () => ({ openModal: vi.fn() }),
@@ -21,6 +30,7 @@ vi.mock("../../../utils/modules", async (importOriginal) => ({
   ...(await importOriginal()),
   isChoicesEnabled: () => true,
   isToolsEnabled: () => true,
+  isFeedbackEnabled: () => feedbackMock.enabled,
 }));
 // The model list is unrelated to the preferences under test.
 vi.mock("../DefaultModelSelector", () => ({
@@ -45,8 +55,13 @@ const makeStore = () =>
     },
   });
 
-const renderTab = (initialTab, userData = { username: "user" }) => {
+const renderTab = (
+  initialTab,
+  userData = { username: "user" },
+  level = "beginner",
+) => {
   const store = makeStore();
+  store.dispatch(setExperienceLevel(level));
   render(
     <Provider store={store}>
       <UserSettingsModal
@@ -63,16 +78,47 @@ const renderTab = (initialTab, userData = { username: "user" }) => {
 };
 
 describe("User settings tabs", () => {
-  it("keeps the chat tab to chat preferences, without advanced mode or rendering", () => {
+  it("keeps the model choice on a Beginner's chat tab but hides rendering", () => {
     renderTab("chat");
 
     expect(screen.getByTestId("default-model-selector")).toBeInTheDocument();
     expect(
-      screen.queryByRole("switch", { name: "Advanced mode" }),
+      screen.queryByRole("radio", { name: /^Advanced/ }),
     ).not.toBeInTheDocument();
     expect(
       screen.queryByRole("switch", { name: "Render Typst blocks" }),
     ).not.toBeInTheDocument();
+    expect(
+      screen.getByRole("switch", { name: "Show message timestamps" }),
+    ).toBeInTheDocument();
+  });
+
+  it("offers the model choice and the rendering switches in the chat tab from Intermediate", () => {
+    renderTab("chat", undefined, "intermediate");
+
+    expect(screen.getByTestId("default-model-selector")).toBeInTheDocument();
+    expect(
+      screen.getByRole("switch", { name: "Render Typst blocks" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("switch", { name: "Render LaTeX blocks" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("switch", { name: "Keep reasoning collapsed while streaming" }),
+    ).toBeInTheDocument();
+  });
+
+  it("hides the encryption tab at Beginner and shows it from Intermediate", () => {
+    renderTab("profile");
+    expect(
+      screen.queryByRole("button", { name: "Encryption" }),
+    ).not.toBeInTheDocument();
+
+    cleanup();
+    renderTab("profile", undefined, "intermediate");
+    expect(
+      screen.getByRole("button", { name: "Encryption" }),
+    ).toBeInTheDocument();
   });
 
   it("flattens the chat tab: no section headers, separators or help button", () => {
@@ -98,18 +144,48 @@ describe("User settings tabs", () => {
     });
     expect(summaries).toBeInTheDocument();
     expect(timestamps).toBeInTheDocument();
-
-    expect(store.getState().user_settings.suggest_user_prompts).toBe(false);
+    // Beginner defaults both switches on without storing an explicit choice.
+    expect(suggestions).toBeChecked();
+    expect(timestamps).toBeChecked();
+    expect(store.getState().user_settings.suggest_user_prompts).toBeNull();
     expect(store.getState().user_settings.conversation_summaries).toBe(true);
-    expect(store.getState().user_settings.show_timestamps).toBe(false);
+    expect(store.getState().user_settings.show_timestamps).toBeNull();
 
     fireEvent.click(suggestions);
     fireEvent.click(summaries);
     fireEvent.click(timestamps);
 
-    expect(store.getState().user_settings.suggest_user_prompts).toBe(true);
+    expect(store.getState().user_settings.suggest_user_prompts).toBe(false);
     expect(store.getState().user_settings.conversation_summaries).toBe(false);
-    expect(store.getState().user_settings.show_timestamps).toBe(true);
+    expect(store.getState().user_settings.show_timestamps).toBe(false);
+  });
+
+  it("turns suggestions and timestamps off by default from Intermediate", () => {
+    renderTab("chat", undefined, "intermediate");
+
+    expect(
+      screen.getByRole("switch", { name: "Suggest follow-up prompts" }),
+    ).not.toBeChecked();
+    expect(
+      screen.getByRole("switch", { name: "Show message timestamps" }),
+    ).not.toBeChecked();
+  });
+
+  it("offers the title-once switch only at Advanced", () => {
+    renderTab("chat", undefined, "intermediate");
+    expect(
+      screen.queryByRole("switch", {
+        name: "Set title only on first prompt",
+      }),
+    ).not.toBeInTheDocument();
+
+    cleanup();
+    renderTab("chat", undefined, "advanced");
+    expect(
+      screen.getByRole("switch", {
+        name: "Set title only on first prompt",
+      }),
+    ).toBeInTheDocument();
   });
 
   it("offers the data classification switch in the privacy tab, not in chat", () => {
@@ -133,13 +209,17 @@ describe("User settings tabs", () => {
     ).not.toBeInTheDocument();
   });
 
-  it("offers Usage and Advanced in the tab list", () => {
+  it("offers Usage and Experience in the tab list, with Experience last", () => {
     renderTab("profile");
 
     expect(screen.getByRole("button", { name: "Usage" })).toBeInTheDocument();
     expect(
-      screen.getByRole("button", { name: "Advanced" }),
+      screen.getByRole("button", { name: "Experience" }),
     ).toBeInTheDocument();
+    const tabs = [
+      ...document.querySelectorAll('[data-guide^="settings-tab-"]'),
+    ];
+    expect(tabs.at(-1)).toHaveAttribute("data-guide", "settings-tab-advanced");
   });
 
   it("drops the Memories tab when the deployment disables memories", () => {
@@ -154,29 +234,106 @@ describe("User settings tabs", () => {
     ).toHaveAttribute("aria-pressed", "true");
   });
 
-  it("renders Advanced mode and the rendering switches together in the advanced tab", () => {
+  it("offers the experience levels in the experience tab", () => {
     const store = renderTab("advanced");
-    const advancedSwitch = screen.getByRole("switch", {
-      name: "Advanced mode",
+
+    const beginner = screen.getByRole("radio", { name: /^Beginner/ });
+    const intermediate = screen.getByRole("radio", {
+      name: /^Intermediate/,
     });
+    const advanced = screen.getByRole("radio", { name: /^Advanced/ });
+
+    expect(beginner).toHaveAttribute("aria-checked", "true");
+    expect(intermediate).toBeEnabled();
+    expect(advanced).toBeEnabled();
+    // Beginner is a view preset, not a permissions gate.
+    expect(store.getState().user_settings.experience.level).toBe("beginner");
+
+    fireEvent.click(advanced);
+
+    expect(store.getState().user_settings.experience.level).toBe("advanced");
+    expect(store.getState().user_settings).not.toHaveProperty("advanced_mode");
+    expect(advanced).toHaveAttribute("aria-checked", "true");
+    // Advanced seeds the per-area edit switches on. MCP servers have no switch:
+    // adding them is an Advanced capability of its own.
+    expect(
+      screen.getByRole("switch", { name: "Allow editing Arcanas" }),
+    ).toBeChecked();
+    expect(
+      screen.queryByRole("switch", { name: "Allow configuring MCP servers" }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getByRole("switch", { name: "Allow adding and editing agents" }),
+    ).toBeChecked();
+
+    // Rendering moved back to the Chat tab; the Experience tab holds the level
+    // and the edit switches only.
+    expect(
+      screen.queryByRole("switch", { name: "Render Typst blocks" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("keeps Intermediate read-only and offers no edit or interface switches", () => {
+    renderTab("advanced", undefined, "intermediate");
 
     expect(
-      screen.getByRole("switch", { name: "Render Typst blocks" }),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByRole("switch", { name: "Render LaTeX blocks" }),
-    ).toBeInTheDocument();
+      screen.queryByRole("switch", { name: "Allow editing Arcanas" }),
+    ).not.toBeInTheDocument();
     expect(
       screen.getByText(
-        "Show Agents, MCP servers and Arcanas in the sidebar. When this is off, the sidebar shows only chats and topics.",
+        /Editing Arcanas and Agents, and managing MCP servers, starts at Advanced/,
       ),
     ).toBeInTheDocument();
-    expect(store.getState().user_settings.advanced_mode).toBe(false);
+    expect(
+      screen.queryByRole("switch", { name: "Tools button" }),
+    ).not.toBeInTheDocument();
+  });
 
-    fireEvent.click(advancedSwitch);
+  it("lets Advanced hide interface pieces, including the Pinned section", () => {
+    const store = renderTab("advanced", undefined, "advanced");
+    const tools = screen.getByRole("switch", { name: "Tools button" });
+    expect(tools).toBeChecked();
 
-    expect(store.getState().user_settings.advanced_mode).toBe(true);
-    expect(advancedSwitch).toHaveAttribute("aria-checked", "true");
+    fireEvent.click(tools);
+    expect(store.getState().user_settings.experience.ui.tools).toBe(false);
+    expect(tools).not.toBeChecked();
+
+    const pinned = screen.getByRole("switch", { name: "Pinned section" });
+    expect(pinned).toBeChecked();
+    fireEvent.click(pinned);
+    expect(store.getState().user_settings.experience.ui.pinned).toBe(false);
+    expect(pinned).not.toBeChecked();
+
+    fireEvent.click(screen.getByRole("button", { name: "Show all again" }));
+    expect(store.getState().user_settings.experience.ui.pinned).toBe(true);
+    expect(store.getState().user_settings.experience.ui.tools).toBe(true);
+  });
+
+  it("hides the Data tab at Beginner and shows it from Intermediate", () => {
+    renderTab("profile");
+    expect(
+      screen.queryByRole("button", { name: "Data" }),
+    ).not.toBeInTheDocument();
+
+    cleanup();
+    renderTab("profile", undefined, "intermediate");
+    expect(screen.getByRole("button", { name: "Data" })).toBeInTheDocument();
+  });
+
+  it("turns a single edit area off without changing the level", () => {
+    const store = renderTab("advanced");
+    fireEvent.click(screen.getByRole("radio", { name: /^Advanced/ }));
+
+    const switchArcanas = screen.getByRole("switch", {
+      name: "Allow editing Arcanas",
+    });
+    fireEvent.click(switchArcanas);
+
+    expect(store.getState().user_settings.experience.manage.arcanas).toBe(
+      false,
+    );
+    expect(store.getState().user_settings.experience.level).toBe("advanced");
+    expect(switchArcanas).not.toBeChecked();
   });
 
   it("removes the HTML rendering controls when the brand fixes them", () => {
@@ -185,7 +342,7 @@ describe("User settings tabs", () => {
       restrictions: { locks: { html_rendering: true } },
     });
     try {
-      renderTab("advanced");
+      renderTab("chat", undefined, "intermediate");
 
       expect(
         screen.queryByRole("switch", { name: "Load external references" }),
@@ -205,8 +362,8 @@ describe("User settings tabs", () => {
     }
   });
 
-  it("offers the MCP tool policy in the advanced tab", () => {
-    const store = renderTab("advanced");
+  it("offers the MCP tool policy in the experience tab from Intermediate", () => {
+    const store = renderTab("advanced", undefined, "intermediate");
     const group = screen.getByRole("group", {
       name: "MCP tool calls in chats",
     });
@@ -245,5 +402,69 @@ describe("User settings tabs", () => {
     expect(
       screen.getByRole("switch", { name: "Show usage in sidebar" }),
     ).toBeInTheDocument();
+  });
+
+  it("prints the Experience title and description once", () => {
+    renderTab("advanced", undefined, "intermediate");
+
+    expect(screen.getAllByRole("heading", { name: "Experience" })).toHaveLength(
+      1,
+    );
+    expect(
+      screen.getAllByText(/Integration areas appear from Intermediate/),
+    ).toHaveLength(1);
+  });
+
+  it("searches options the level hides and reveals the matching one", () => {
+    renderTab("profile");
+
+    fireEvent.change(screen.getByRole("searchbox"), {
+      target: { value: "Typst" },
+    });
+    // The Beginner has no rendering block, but the search still finds it.
+    expect(
+      screen.queryByRole("switch", { name: "Render Typst blocks" }),
+    ).not.toBeInTheDocument();
+
+    fireEvent.click(
+      screen.getByRole("button", { name: /Render Typst blocks/ }),
+    );
+
+    expect(
+      screen.getByRole("region", { name: "Chat preferences" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("switch", { name: "Render Typst blocks" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/hidden at your experience level/),
+    ).toBeInTheDocument();
+  });
+
+  it("reports a search without matches", () => {
+    renderTab("profile");
+
+    fireEvent.change(screen.getByRole("searchbox"), {
+      target: { value: "no such setting" },
+    });
+
+    expect(
+      screen.getByText("No setting matches “no such setting”."),
+    ).toBeInTheDocument();
+  });
+
+  it("lets Advanced users turn answer feedback off when the feedback module is enabled", () => {
+    feedbackMock.enabled = true;
+    try {
+      const store = renderTab("advanced", undefined, "advanced");
+      const preference = screen.getByRole("switch", {
+        name: "Send answer feedback to the operator",
+      });
+      expect(preference).toBeChecked();
+      fireEvent.click(preference);
+      expect(store.getState().user_settings.feedback_enabled).toBe(false);
+    } finally {
+      feedbackMock.enabled = false;
+    }
   });
 });

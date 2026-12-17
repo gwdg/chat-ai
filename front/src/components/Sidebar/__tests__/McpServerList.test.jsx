@@ -20,7 +20,15 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("react-redux", () => ({
   useSelector: (selector) =>
-    selector({ interface_settings: { dark_mode: false } }),
+    selector({
+      interface_settings: { dark_mode: false },
+      user_settings: {
+        experience: {
+          level: "advanced",
+          manage: { arcanas: true, mcp_servers: true, agents: true },
+        },
+      },
+    }),
   useDispatch: () => mocks.dispatch,
 }));
 vi.mock("../../../modals/ModalContext", () => ({

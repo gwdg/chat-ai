@@ -10,8 +10,11 @@ import { useFeedbackConversationSync } from "../hooks/useFeedbackConversationSyn
 import { useAgents } from "../agents/agentStore";
 import { useUpdateModelsData } from "../hooks/useUpdateModelsData";
 import { useUpdateUserData } from "../hooks/useUpdateUserData";
+import { useExperience } from "../hooks/useExperience";
 import { useSettingsDeepLink } from "../hooks/useSettingsDeepLink";
 import { useSyncEngine } from "../hooks/useSyncEngine";
+import { useTeamRound } from "../hooks/useTeamRound";
+import { useActiveTeamMembers } from "../hooks/useActiveTeamMembers";
 
 import AppFrame from "../components/Layout/AppFrame";
 import Conversation from "../components/Conversation/Conversation";
@@ -48,6 +51,8 @@ export default function ChatPage() {
 
   const modelsData = useUpdateModelsData();
   const userData = useUpdateUserData();
+  const experience = useExperience(userData);
+  const teamMembers = useActiveTeamMembers(localState?.id);
   const sendMessage = useSendMessage();
   const globalMcpServers = useSelector(selectGlobalMcpServers);
   const mcpToolPolicy = useSelector(selectMcpToolPolicy);
@@ -63,6 +68,10 @@ export default function ChatPage() {
     setLocalState,
     conversationId,
   });
+
+  // The workspace's AI team answers after a finished user turn. The round lives here,
+  // not in the right panel, so folding the panel does not stop it.
+  useTeamRound({ conversationId, localState, setLocalState });
 
   // Connect to the conversation's MCP servers before the first message, so a turn does not
   // wait for it. Debounced, as the list changes with every keystroke while a URL is typed.
@@ -134,8 +143,13 @@ export default function ChatPage() {
     resetMcpConfirmationSession();
   }, [conversationId]);
 
+  // The chat file rail is an Intermediate surface: Beginner has no file
+  // editor, and an Advanced user may hide it with the interface switch.
   const rightPanelAvailable =
-    isFeatureEnabled("workspaces") && !filePreview;
+    isFeatureEnabled("workspaces") &&
+    experience.seesFiles &&
+    experience.ui.files &&
+    !filePreview;
 
   return (
     <AppFrame
@@ -143,9 +157,15 @@ export default function ChatPage() {
       setLocalState={setLocalState}
       userData={userData}
       modelsData={modelsData}
+      teamMembers={teamMembers}
       rightPanel={
         rightPanelAvailable ? (
-          <ChatAgentSidebar conversationId={localState?.id} />
+          <ChatAgentSidebar
+            conversationId={localState?.id}
+            modelsData={modelsData}
+            localState={localState}
+            userData={userData}
+          />
         ) : null
       }
       overlay={

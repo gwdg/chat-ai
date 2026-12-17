@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from "react";
-import { useSelector } from "react-redux";
+import { useDispatch, useSelector } from "react-redux";
 import MarkdownRenderer from "./MarkdownRenderer";
 import {
   AssistantMessageContext,
@@ -11,10 +11,14 @@ import Typing from "./Typing";
 import CopyButton from "./CopyButton";
 import Attachment from "../../Prompt/Attachment";
 import EditButton from "./EditButton";
-import { RotateCw } from "lucide-react";
+import { Bot, FolderDown, RotateCw } from "lucide-react";
 import { useSendMessage } from "../../../hooks/useSendMessage";
 import { useForkConversation } from "../../../hooks/useForkConversation";
 import { useModal } from "../../../modals/ModalContext";
+import { stripSpeakerPrefix } from "../../../team/prompt";
+import { teamColor } from "../../../team/colors";
+import { sayingForParticipant } from "../../../team/sayings";
+import TeamFollowUps from "./TeamFollowUps";
 import MetaBox from "./MetaBox";
 import PersonaCard from "../../Others/PersonaCard";
 import MetaActionCard from "./MetaActionCard";
@@ -43,8 +47,13 @@ import {
 import {
   selectFeedbackEnabled,
   selectFeedbackSendTranscripts,
+  selectUserSettings,
 } from "../../../Redux/reducers/userSettingsReducer";
 import { useFeedbackTranscriptConsent } from "../../../hooks/useFeedbackTranscriptConsent";
+import {
+  dismissFeedbackNotice,
+  selectFeedbackNoticeDismissed,
+} from "../../../Redux/reducers/interfaceSettingsSlice";
 import { useToast } from "../../../hooks/useToast";
 import { stripThinking } from "../../../utils/thinking";
 import { isDataClassificationConfidential } from "../../../config/dataClassification";
@@ -63,6 +72,10 @@ export default React.memo(({ localState, setLocalState, message_index, modelsDat
   const feedbackBox = useRef(null);
   const textareaRefs = useRef([]);
   const message = localState.messages[message_index];
+  // An answer written by an AI-team member is a normal assistant message with its
+  // speaker attached, so the transcript shows who said what.
+  const teamParticipant = message?.meta?.teamParticipant;
+  const teamConsultation = message?.meta?.teamConsultation;
   const loading = message?.loading || false;
   // The value a fence reads must stay stable while its own card updates the
   // message: a changing context value would re-render the whole message (and
@@ -118,9 +131,10 @@ export default React.memo(({ localState, setLocalState, message_index, modelsDat
   const personaPaths = loading
     ? []
     : getPersonaMarkers(message?.content?.[0]?.text);
+  const userSettings = useSelector(selectUserSettings);
   const metaActions = loading
     ? []
-    : getMetaActionProposals(message?.content?.[0]?.text);
+    : getMetaActionProposals(message?.content?.[0]?.text, userSettings);
   // The Arcana chat is not a conversation row; its id carries the collection.
   // A marker in an ordinary chat therefore never reaches the approval card.
   const arcanaCollection = String(localState?.id || "").startsWith(
@@ -163,7 +177,8 @@ export default React.memo(({ localState, setLocalState, message_index, modelsDat
   
   const sendMessage = useSendMessage();
   const { forkConversation } = useForkConversation(localState);
-  const { confirmAction } = useModal();
+  const dispatch = useDispatch();
+  const { confirmAction, openModal } = useModal();
   const feedbackEnabled = useSelector(selectFeedbackEnabled);
   // saia-feedback receives the answer (and optionally the transcript) outside
   // the chat, so a confidential chat never offers it.
@@ -174,11 +189,22 @@ export default React.memo(({ localState, setLocalState, message_index, modelsDat
   // surrounding chat only travels with it while transcripts are switched on and
   // the brand's chat-content consent, if it has one, has been granted.
   const sendTranscripts = useSelector(selectFeedbackSendTranscripts);
+  const feedbackNoticeDismissed = useSelector(selectFeedbackNoticeDismissed);
   const transcriptConsent = useFeedbackTranscriptConsent();
   const shareTranscript =
     sendTranscripts && transcriptConsent && !confidential;
   const { notifyError } = useToast();
   const { i18n, t } = useTranslation();
+  const teamSuggestions = Array.isArray(message?.meta?.teamSuggestions)
+    ? message.meta.teamSuggestions
+    : [];
+  const teamSuggestionTitle =
+    teamParticipant && teamSuggestions.length > 0
+      ? sayingForParticipant(teamParticipant, i18n.language)
+      : null;
+  const teamConsultationLabel = teamConsultation
+    ? t(`team.consultation_badge_${teamConsultation}`)
+    : null;
   const { brand } = useBrand();
   // The brand's AI marker (GAIA's "AI" label) beside every assistant message,
   // and the sentence appended to copied text. Both are brand data, so a brand
@@ -238,21 +264,44 @@ export default React.memo(({ localState, setLocalState, message_index, modelsDat
       return { ...prev, messages };
     });
 
-    const ratedMessages = shareTranscript
-      ? (
-          await enrichedFeedbackMessagesFromConversation(
-            localState.messages.slice(0, message_index + 1),
-          )
-        ).slice(-2)
-      : [];
+    // A thumb clicked off and a comment box without text send nothing, so
+    // neither may raise the one-time notice.
+    const willSend = rated || (submitComment && Boolean(feedback.comment));
+    if (!willSend) return;
 
-    if (!rated) {
-      // Only the comment box asks for this; a thumb that was clicked off must
-      // not send anything.
-      if (!submitComment || !feedback.comment) return;
+    const deliver = async () => {
+      const ratedMessages = shareTranscript
+        ? (
+            await enrichedFeedbackMessagesFromConversation(
+              localState.messages.slice(0, message_index + 1),
+            )
+          ).slice(-2)
+        : [];
+
+      if (!rated) {
+        try {
+          await submitFeedbackComment({
+            comment: feedback.comment,
+            messages: ratedMessages,
+            includeTranscript: shareTranscript,
+            model: localState.settings?.model,
+            conversationId: localState.id,
+            title: localState.title,
+          });
+        } catch (error) {
+          notifyError(
+            t("feedback.send_failed", {
+              error: error?.message || t("feedback.unknown_error"),
+            }),
+          );
+        }
+        return;
+      }
       try {
-        await submitFeedbackComment({
-          comment: feedback.comment,
+        await submitFeedbackRating({
+          rating: ratingInt,
+          result: resultText,
+          comment: commentStr || "",
           messages: ratedMessages,
           includeTranscript: shareTranscript,
           model: localState.settings?.model,
@@ -266,26 +315,21 @@ export default React.memo(({ localState, setLocalState, message_index, modelsDat
           }),
         );
       }
+    };
+
+    // The first rating explains what actually leaves the browser; the card is
+    // shown once per device and the rating continues after it is confirmed.
+    if (feedbackNoticeDismissed) {
+      await deliver();
       return;
     }
-    try {
-      await submitFeedbackRating({
-        rating: ratingInt,
-        result: resultText,
-        comment: commentStr || "",
-        messages: ratedMessages,
-        includeTranscript: shareTranscript,
-        model: localState.settings?.model,
-        conversationId: localState.id,
-        title: localState.title,
-      });
-    } catch (error) {
-      notifyError(
-        t("feedback.send_failed", {
-          error: error?.message || t("feedback.unknown_error"),
-        }),
-      );
-    }
+    openModal("feedbackNotice", {
+      includeTranscript: shareTranscript,
+      onConfirm: () => {
+        dispatch(dismissFeedbackNotice());
+        void deliver();
+      },
+    });
   };
 
   const [feedbackMode, setFeedbackMode] = useState(false);  
@@ -382,11 +426,30 @@ export default React.memo(({ localState, setLocalState, message_index, modelsDat
   );
 
   const content = message?.content?.[0]?.text ?? "";
-  // Agent turns are shown from the stored pi transcript, even before a tool call arrives
-  const isAgentTurn = Array.isArray(message?.meta?.agent) && message.meta.agent.length > 0;
+  // Agent turns are shown from the stored pi transcript, even before a tool call arrives.
+  // Team members store the same agent-style blocks too, but keep their speaker wrapper.
+  const isAgentTurn =
+    !teamParticipant &&
+    Array.isArray(message?.meta?.agent) &&
+    message.meta.agent.length > 0;
+  const teamAgentMessages =
+    teamParticipant && Array.isArray(message?.meta?.agent)
+      ? message.meta.agent
+      : [];
+  const hasTeamAgentContent = teamAgentMessages.some(
+    (agentMessage) => (agentMessage?.content?.length ?? 0) > 0,
+  );
   
   const hasForms = Array.isArray(message?.content) && message.content.some((i) => i?.type === "form");
-  const isContentEmpty = !content.trim() && !hasForms;
+  // A team member's speaker label and left rule must show as soon as the
+  // message is created, before its first token arrives or when it carries only
+  // suggested replies; the generic typing placeholder is only for an anonymous
+  // chat answer.
+  const isContentEmpty =
+    !content.trim() &&
+    !hasForms &&
+    !(teamParticipant &&
+      (loading || teamSuggestions.length > 0 || hasTeamAgentContent));
   const errorMessage = message?.meta?.error || "Unknown Error";
 
   // Update the submitted/values of a form content item on this message
@@ -411,6 +474,7 @@ export default React.memo(({ localState, setLocalState, message_index, modelsDat
       className={`text-base-content overflow-hidden
           ${editMode ? "px-1 pt-1" : "px-3 pt-3"}`}
     >
+
       {isContentEmpty ? (
         <div
           className={`flex flex-col
@@ -481,7 +545,13 @@ export default React.memo(({ localState, setLocalState, message_index, modelsDat
 
           {feedbackMode && (
             <div className="flex flex-col justify-between gap-1">
-              <div>{t("feedback.data_notice")}</div>
+              <div>
+                {t(
+                  shareTranscript
+                    ? "feedback.data_notice"
+                    : "feedback.data_notice_rating_only",
+                )}
+              </div>
 
               <textarea
                 ref={feedbackBox}
@@ -531,10 +601,73 @@ export default React.memo(({ localState, setLocalState, message_index, modelsDat
               >
                 {isAgentTurn ? (
                   <AgentSteps agentMessages={message.meta.agent} isLoading={loading} renderMode={renderMode} />
+                ) : teamParticipant ? (
+                  // A team reply is clamped in the member's own colour: the name
+                  // heads the block, the answer keeps the full width below it, so
+                  // a transcript is easy to scan without opening the Team tab.
+                  <div
+                    data-guide="team-message-name"
+                    className="min-w-0 overflow-hidden rounded-md border-l-2 pl-1"
+                    style={{
+                      borderColor: teamColor(
+                        teamParticipant.slug || teamParticipant.name,
+                      ),
+                    }}
+                  >
+                    <div className="mb-1 flex flex-wrap items-center gap-1.5">
+                      <span
+                        className="text-sm font-semibold"
+                        style={{
+                          color: teamColor(
+                            teamParticipant.slug || teamParticipant.name,
+                          ),
+                        }}
+                      >
+                        {teamParticipant.name}
+                      </span>
+                      {teamConsultationLabel && (
+                        <span className="rounded bg-base-200 px-1 py-0.5 text-[9px] font-normal uppercase tracking-wide text-base-content/50">
+                          {teamConsultationLabel}
+                        </span>
+                      )}
+                    </div>
+                    {hasTeamAgentContent ? (
+                      <AgentSteps
+                        agentMessages={teamAgentMessages}
+                        isLoading={loading}
+                        renderMode={renderMode}
+                      />
+                    ) : loading && !String(content || "").trim() ? (
+                      <span
+                        className="inline-flex items-center"
+                        data-guide="team-typing"
+                      >
+                        <Typing />
+                      </span>
+                    ) : (
+                      <MarkdownRenderer isLoading={loading} renderMode={renderMode}>
+                        {stripSpeakerPrefix(
+                          message.content[0]?.text,
+                          teamParticipant.name,
+                        )}
+                      </MarkdownRenderer>
+                    )}
+                    {!loading && teamSuggestions.length > 0 && (
+                      <TeamFollowUps
+                        suggestions={teamSuggestions}
+                        title={teamSuggestionTitle}
+                      />
+                    )}
+                  </div>
                 ) : (
-                  <MarkdownRenderer isLoading={loading} renderMode={renderMode}>
-                    {message.content[0]?.text}
-                  </MarkdownRenderer>
+                  <>
+                    <MarkdownRenderer isLoading={loading} renderMode={renderMode}>
+                      {message.content[0]?.text}
+                    </MarkdownRenderer>
+                    {!loading && teamSuggestions.length > 0 && (
+                      <TeamFollowUps suggestions={teamSuggestions} />
+                    )}
+                  </>
                 )}
               </AssistantMessageContext.Provider>
               {guideFeatureId && (
@@ -612,6 +745,23 @@ export default React.memo(({ localState, setLocalState, message_index, modelsDat
                         className={`h-[18px] w-auto opacity-70 ${aiMarkerInvert}`}
                       />
                     </span>
+                  )}
+                  {teamParticipant && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        openModal("teamSaveArtefact", {
+                          conversationId: localState.id,
+                          message,
+                        })
+                      }
+                      title={t("team.save_to_workspace")}
+                      aria-label={t("team.save_to_workspace")}
+                      data-guide="team-save-artefact"
+                      className="text-base-content/70 transition hover:text-accent"
+                    >
+                      <FolderDown className="h-[18px] w-[18px]" aria-hidden="true" />
+                    </button>
                   )}
                   <CopyButton message={message} appendText={copyWatermark} />
                   <SpeakButton message={message} />

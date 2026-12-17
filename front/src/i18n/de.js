@@ -90,7 +90,21 @@ export default {
     thumbsup:"Die Antwort ist gut.",
     thumbsdown: "Die Antwort ist nicht so gut.",
     send: "Ausführliches Feedback zu Ihrer Beobachtung senden.",
-    data_notice: "Ihre Bewertung und dieser Chat werden zur Auswertung an den Server gesendet.",
+    data_notice:
+      "Ihre Bewertung, Ihr Kommentar und die letzten beiden Nachrichten dieses Chats werden zur Auswertung an den Betrieb gesendet.",
+    data_notice_rating_only:
+      "Ihre Bewertung und Ihr Kommentar werden zur Auswertung an den Betrieb gesendet. Der Chattext wird nicht übertragen.",
+    notice: {
+      title: "Feedback senden",
+      with_transcript:
+        "Eine Daumen-Bewertung überträgt ihren Wert und Ihren Kommentar an den Feedback-Dienst des Betriebs, zusammen mit den letzten beiden Nachrichten dieses Chats, die der Dienst an dem gespeicherten Chat anhängt. Vertrauliche Chats senden niemals Feedback.",
+      rating_only:
+        "Eine Daumen-Bewertung überträgt ihren Wert und Ihren Kommentar an den Feedback-Dienst des Betriebs. Der Chattext wird nicht gesendet.",
+      change_hint:
+        "Bewertungen und Chatverläufe lassen sich unter Profil → Feedback abschalten.",
+      confirm_with_transcript: "Bewertung und Chattext senden",
+      confirm_rating_only: "Bewertung senden",
+    },
     comment_placeholder: "Beschreiben Sie, was falsch war oder geholfen hat…",
     save_and_send: "Speichern und senden",
     send_failed: "Das Feedback konnte nicht gesendet werden: {{error}}",
@@ -346,6 +360,20 @@ export default {
     update_memory_group_summary: "Erinnerung „{{from}}“ in „{{to}}“ in Gruppe „{{group}}“ ändern",
     delete_memory_summary: "Erinnerung „{{text}}“ löschen",
     clear_memories_summary: "Alle gespeicherten Erinnerungen löschen",
+    team_add_summary: "„{{name}}“ zum KI-Team von {{workspace}} hinzufügen",
+    team_update_summary: "Teammitglied „{{name}}“ in {{workspace}} ändern",
+    team_remove_summary: "„{{name}}“ aus dem KI-Team von {{workspace}} entfernen",
+    team_active_summary: "KI-Team von {{workspace}}: {{state}}",
+    team_language_summary: "Das KI-Team von {{workspace}} antwortet auf {{language}}",
+    team_paradigm_summary:
+      "Das KI-Team von {{workspace}} nutzt als Diskussionsparadigma: {{paradigm}}",
+    team_share_summary: "KI-Team-Ausgaben von {{workspace}} für das Chat-Modell freigeben: {{state}}",
+    team_suggest_summary: "Antwortvorschläge für Charaktere in {{workspace}}: {{state}}",
+    memory_group_add_summary: "Erinnerungsgruppe „{{name}}“ anlegen",
+    memory_group_rename_summary:
+      "Erinnerungsgruppe „{{from}}“ in „{{to}}“ umbenennen",
+    memory_group_delete_summary:
+      "Erinnerungsgruppe „{{name}}“ löschen; ihre Erinnerungen wechseln in die Standardgruppe",
     e2ee_assign_summary: "Modell {{model}} mit Schlüssel „{{key}}“ verschlüsseln",
     e2ee_clear_summary: "Verschlüsselung für Modell {{model}} beenden",
     memory_item: "Erinnerung {{index}}",
@@ -353,6 +381,28 @@ export default {
     setting_off: "aus",
     setting_device_default: "Gerätestandard",
     setting_deployment_default: "Bereitstellungsstandard",
+    setting_dark_mode: "Dunkelmodus",
+    setting_sort: "Chat-Sortierung",
+    setting_welcome_tour: "Willkommenstour",
+    warning_clear_history: "Warnung vor dem Leeren des Chats",
+    warning_close_chat: "Warnung vor dem Schließen des Chats",
+    warning_share_settings: "Warnung vor dem Teilen von Einstellungen",
+    warning_regenerate: "Warnung vor dem erneuten Generieren",
+    warning_fork: "Warnung vor dem Abzweigen",
+    warning_workspace_delete: "Warnung vor dem Löschen eines Arbeitsbereichs",
+    warning_workspace_file_delete:
+      "Warnung vor dem Löschen einer Arbeitsbereichsdatei",
+    warning_restore_agent_sessions: "Warnung vor dem Wiederherstellen von Agentensitzungen",
+    sort_created_desc: "Neueste zuerst",
+    sort_created_asc: "Älteste zuerst",
+    sort_updated_desc: "Zuletzt geändert",
+    sort_title_asc: "Titel A bis Z",
+    sort_title_desc: "Titel Z bis A",
+    sort_size_desc: "Größte zuerst",
+    grouping_topic: "Nach Thema",
+    grouping_date: "Nach Datum",
+    grouping_created: "Nach Erstellungsdatum",
+    grouping_size: "Nach Speichergröße",
     unsorted_topic: "Nicht zugeordnet",
     error: "Antwort fehlgeschlagen. Bitte versuchen Sie es erneut.",
     no_model: "Kein Standardmodell konfiguriert.",
@@ -491,6 +541,28 @@ export default {
       start_chat:
         "Starten Sie in der Seitenleiste einen neuen Chat (oder öffnen Sie einen vorhandenen) und arbeiten Sie dort.",
     },
+    prompt_trace: {
+      title: "Sehen, was der Prompt anhängt",
+      step1:
+        "Dieser Dokument-Knopf öffnet eine nur lesbare Liste der Blöcke, die dieser Chat im letzten Aufruf an seinen System-Prompt angehängt hat — Chat-Anweisungen, Arbeitsbereich, KI-Team, Arcana, verbundene Agenten, Datum —, jeweils mit der Funktion, die sie beigesteuert hat.",
+    },
+    workspace_team: {
+      title: "Ein KI-Team in einem Arbeitsbereich",
+      step1:
+        "Öffnen Sie im rechten Bereich des Arbeitsbereichs den Tab Team. Der Bereich gehört zum Arbeitsbereich, daher sieht ihn jeder angehängte Chat. „Team aktiv“ schaltet das Team ein; „Team-Ausgaben für das Chat-Modell freigeben“ (standardmäßig an) nimmt die Antworten der Mitglieder in den Kontext des Chat-Modells für spätere Runden auf, und „Antwortvorschläge für Charaktere“ (standardmäßig an) lässt Charaktere anklickbare Antwortvorschläge machen.",
+      step2:
+        "Öffnen Sie unter den Mitgliedern den Katalog: zwischen benannten Charakteren und reinen Rollen wechseln, nach Typ filtern — Wissenschaft, Lehre, Daten, Text, Beratung, Charaktere —, nach Namen suchen und Mitglieder auswählen. Die Voreinstellungen Wissenschaft, Lehre und Daten wählen ein ganzes Team; die Charaktere bringen ihre eigene Art und unverwechselbare Stimme mit (Meister YodAI lehrt, GerAId grantelt). Der Reiter „Berühmte Figur“ macht aus einem Namen einen vollständigen, bearbeitbaren System-Prompt, den Sie direkt hinzufügen können. Zu den realen Rollenprofilen gehören Ärztin, Pflegefachkraft, Medizinstudent, Studentin, Anwältin, Softwareentwickler, Lehrkraft, Sozialarbeiterin, Architektin, Buchhalterin und Produktmanagerin.",
+      step3:
+        "„Antworten pro Runde“ begrenzt, wie viele Mitglieder auf eine Nachricht antworten (eins bis sechs); der Vorsitz erhält dieselbe Zahl. Tippen Sie @ und den Namen eines Mitglieds (zum Beispiel @Analyst), um den Prompt direkt an dieses Mitglied statt an das Chat-Modell zu schicken — der Composer schlägt Namen beim Tippen vor.",
+      step4:
+        "Öffnen Sie erneut „Mitglieder hinzufügen“ und wechseln Sie zum Reiter „Vorschlag“: Er schlägt Mitglieder aus diesem Chat und dem Dateibaum vor. Übernehmen legt das Mitglied im Team dieses Arbeitsbereichs an.",
+      step5:
+        "Solange „Team aktiv“ an ist, entscheidet das Team nach jeder Chat-Antwort, ob ein Mitglied antworten sollte (der Vorsitz bleibt still, außer jemand wird genannt oder ein Teammitglied bringt klar Mehrwert); „Jetzt starten“ beginnt eine Runde zum aktuellen Gesprächsstand — ohne neue Nachricht, auch wenn zuletzt ein Mitglied geantwortet hat — und „Stopp“ beendet sie. Nach einer Runde schlägt das Team unter seiner Antwort Anschlussfragen vor — ein Klick übernimmt sie in den Prompt, ohne sie zu senden. Eine Team-Nachricht mit HTML- oder Diagrammblock bietet zusätzlich „Im Arbeitsbereich speichern“ und legt sie unter design/ ab.",
+      step6:
+        "Der Bereich „Beratung“ liefert Unterstützung auf Abruf: „Hinterfragen“ fordert den stärksten Einwand (eine kritische Gegenstimme), „Zweitmeinung“ bittet ein anderes Mitglied um eine unabhängige Sicht, und „Beratungsmemo“ erstellt eine Empfehlung mit Optionen, Zielkonflikten, Annahmen, Unsicherheit, offenen Fragen und nächstem Schritt. Diese Schritte starten nie automatisch — das Team bleibt still, bis Sie es fragen.",
+      step7:
+        "Das Diskussionsparadigma bestimmt den Ablauf einer Runde: Geteilt (Memory) lässt den Vorsitz den nächsten Sprecher wählen, und alle Mitglieder sehen den ganzen Gesprächsverlauf; Staffel (Relay) zeigt jedem Mitglied nur die letzte Antwort; Unabhängige Berichte (Report) fragen alle aktiven Mitglieder nacheinander, ohne dass sie sich sehen; Debatte (Debate) wechselt die Sprecher ab, die auf die letzte Antwort eingehen und sie hinterfragen. „Antworten pro Runde“ begrenzt jedes Paradigma.",
+    },
     workspace_overview: {
       title: "Arbeitsbereiche",
       step1:
@@ -603,7 +675,7 @@ export default {
     },
     remote_agents: {
       title: "Einen Remote-Agenten starten",
-      step1: "Wenn der Bereich Agenten nicht sichtbar ist, aktivieren Sie zuerst den erweiterten Modus unter Einstellungen → Erweitert. Fügen Sie dort mit der +-Schaltfläche einen Agenten hinzu: Wählen Sie den GWDG HPC-Agenten-Dienst und sein HPC-Projekt oder verbinden Sie einen OpenCode-Server.",
+      step1: "Wenn der Bereich Agenten nicht sichtbar ist, wählen Sie zuerst Fortgeschritten oder Profi unter Einstellungen → Erfahrungsstufe. Fügen Sie dort mit der +-Schaltfläche einen Agenten hinzu: Wählen Sie den GWDG HPC-Agenten-Dienst und sein HPC-Projekt oder verbinden Sie einen OpenCode-Server.",
       step2: "Agenten erscheinen in der Liste; klicken Sie auf einen, um seinen Chat rechts zu öffnen.",
       step3:
         "Klappen Sie einen Agenten über das Chevron auf, um jeden Arbeitsbereich mit den zugeordneten Sitzungen sowie „Nicht zugeordnete Sitzungen“ zu sehen. Klicken Sie eine Sitzung zum Wechseln an, erstellen Sie mit + eine neue oder öffnen Sie das ...-Menü zum Umbenennen, Zuordnen zu einem Arbeitsbereich oder Schließen.",
@@ -625,7 +697,7 @@ export default {
     },
     agent_workspace_access: {
       title: "Einem Agenten Zugriff auf Arbeitsbereichsdateien geben",
-      step1: "Öffnen Sie einen Agenten in der Seitenleiste (aktivieren Sie zuerst den erweiterten Modus unter Einstellungen → Erweitert, wenn der Bereich Agenten ausgeblendet ist). Das Fenster links ist sein Dateibrowser.",
+      step1: "Öffnen Sie einen Agenten in der Seitenleiste (wählen Sie zuerst Fortgeschritten oder Profi unter Einstellungen → Erfahrungsstufe, wenn der Bereich Agenten ausgeblendet ist). Das Fenster links ist sein Dateibrowser.",
       step2: "Öffnen Sie die Arbeitsbereich-Schaltfläche neben dem Eingabefeld und schalten Sie den Arbeitsbereich-Zugriff ein, um den Reverse-Proxy für diesen Agenten bereitzustellen. Verbinden Sie einen Arbeitsbereich, wählen Sie, welchen die Brücke nutzt, erlauben Sie Schreibzugriff, wenn der Agent Dateien ändern darf, und lassen Sie diesen Tab geöffnet, während der Agent arbeitet.",
       step3: "Dasselbe Fenster enthält die MCP-Optionen. „MCP-Werkzeuge“ erlaubt dem Agenten, Ihre konfigurierten MCP-Server über diesen Tab aufzurufen; „Externe MCP-Werkzeuge einbinden“ registriert zusätzlich die Server, die OpenCode selbst erreicht, sodass diese ohne den Tab weiterlaufen, während die übrigen an der Brücke bleiben. Beide Wege gelten nur für die gerade geöffnete Sitzung: Eine andere Sitzung desselben Agenten und jede Sitzung eines anderen Agenten kann sie nicht nutzen.",
     },
@@ -802,7 +874,7 @@ export default {
     },
     mcp_server: {
       title: "Einen MCP-Server verbinden",
-      step1: "Fügen Sie einen MCP-Server im Bereich MCP-Server der Seitenleiste hinzu (aktivieren Sie zuerst den erweiterten Modus unter Einstellungen → Erweitert, wenn er ausgeblendet ist).",
+      step1: "Fügen Sie einen MCP-Server im Bereich MCP-Server der Seitenleiste hinzu (wählen Sie zuerst Fortgeschritten oder Profi unter Einstellungen → Erfahrungsstufe, wenn er ausgeblendet ist).",
       catalog:
         "Der öffentliche Katalog listet externe Server für Forschung, Lehre und Entwicklung mit einer kurzen Beschreibung und dem nötigen Konto beziehungsweise Key. Server ohne Konto werden mit einem Klick hinzugefügt; bei Servern mit Key den Eintrag wählen, den Key einfügen und speichern. OAuth-Server öffnen ihre Anmeldeseite in einem Pop-up. Diese Server werden von Dritten betrieben – fügen Sie nur solche hinzu, denen Sie vertrauen.",
       oauth:
@@ -815,7 +887,7 @@ export default {
         "Doppelklicken Sie auf einen konfigurierten Server oder wählen Sie in seinem Optionsmenü „Details“, um Name, Version, Protokollversion, Fähigkeiten und Werkzeuge zu sehen, die er meldet.",
       step3: "Öffnen Sie GWDG Tools im Chat, schalten Sie MCP-Server ein und wählen Sie den konfigurierten Server.",
       policy:
-        "Wählen Sie unter Einstellungen → Erweitert, ob Chat-Turns Werkzeuge Ihrer MCP-Server aufrufen dürfen: Fragen (Standard, jeder Aufruf wird bestätigt), Immer oder Nie. Dies betrifft nur Ihre MCP-Server; die eigenen Datei-, Arbeitsbereichs- und Agentenwerkzeuge von Chat AI bleiben verfügbar.",
+        "Wählen Sie unter Einstellungen → Erfahrungsstufe, ob Chat-Turns Werkzeuge Ihrer MCP-Server aufrufen dürfen: Fragen (Standard, jeder Aufruf wird bestätigt), Immer oder Nie. Dies betrifft nur Ihre MCP-Server; die eigenen Datei-, Arbeitsbereichs- und Agentenwerkzeuge von Chat AI bleiben verfügbar.",
     },
     tools_overview: {
       title: "GWDG Tools verwenden",
@@ -882,7 +954,7 @@ export default {
     },
     pin_agent: {
       title: "Einen Agenten anheften",
-      step1: "Öffnen Sie das Optionenmenü eines Agenten in der Seitenleiste (aktivieren Sie zuerst den erweiterten Modus unter Einstellungen → Erweitert, wenn der Bereich Agenten ausgeblendet ist).",
+      step1: "Öffnen Sie das Optionenmenü eines Agenten in der Seitenleiste (wählen Sie zuerst Fortgeschritten oder Profi unter Einstellungen → Erfahrungsstufe, wenn der Bereich Agenten ausgeblendet ist).",
       step2:
         "Wählen Sie „Agenten anheften“. Er wird zusätzlich im angehefteten Bereich oben über den Chats angezeigt und bleibt in der Agentenliste.",
     },
@@ -982,9 +1054,15 @@ export default {
     settings_overview: {
       title: "Einstellungen ändern",
       step1: "Öffnen Sie Ihre Benutzereinstellungen über das Profil oder die Seitenleiste.",
-      step2: "Wählen Sie den Tab Chat. Nutzung, Erweitert, Erinnerungen und Daten enthalten die weiteren Einstellungen.",
+      step2: "Wählen Sie den Tab Chat. Nutzung, Erfahrungsstufe und Erinnerungen enthalten die weiteren Einstellungen; Daten und Verschlüsselung erscheinen ab Fortgeschritten.",
       step3: "Ändern Sie eine Einstellung wie Dokumentkonvertierung. Änderungen werden automatisch gespeichert.",
-      step4: "Darstellungsmodule und die Denkprozess-Anzeige finden Sie im Tab Erweitert.",
+      step4: "Darstellungsmodule und die Denkprozess-Anzeige finden Sie im Tab Chat.",
+    },
+    settings_search: {
+      title: "Einstellung finden",
+      step1: "Öffnen Sie Ihre Benutzereinstellungen.",
+      step2:
+        "Tippen Sie in das Suchfeld über den Tabs, um eine Option nach Name oder Beschreibung zu finden, und wählen Sie ein Ergebnis, um dorthin zu springen.",
     },
     institution: {
       title: "Sehen, was Ihre Einrichtung einschränkt",
@@ -1004,14 +1082,14 @@ export default {
       title: "Chat-Einstellungen öffnen",
       step1: "Öffnen Sie Ihre Benutzereinstellungen.",
       step2:
-        "Wählen Sie den Tab Chat, um Standardmodell, Sendetaste, Zusammenfassungen, Zeitstempel und Dokumentkonvertierung zu ändern; die Darstellung liegt im Tab Erweitert.",
+        "Wählen Sie den Tab Chat, um Standardmodell, Sendetaste, Zusammenfassungen, Zeitstempel, Dokumentkonvertierung und Darstellung zu ändern.",
     },
     advanced_mode: {
-      title: "Agenten, MCP-Server und Arcanas in der Seitenleiste zeigen",
+      title: "Erfahrungsstufe wählen",
       step1: "Öffnen Sie Ihre Benutzereinstellungen.",
-      step2: "Wählen Sie den Tab Erweitert.",
+      step2: "Wählen Sie den Tab Erfahrungsstufe.",
       step3:
-        "Schalten Sie den erweiterten Modus ein, um die Bereiche Agenten, MCP-Server und Arcanas in der Seitenleiste zu zeigen. Ausgeblendet enthält die Seitenleiste nur Chats und Themen.",
+        "Wählen Sie Einfach, Fortgeschritten oder Profi. Fortgeschritten zeigt Arbeitsbereiche, Darstellung, Verschlüsselung sowie Arcanas und MCP-Server schreibgeschützt; Profi ergänzt Agenten, die Bearbeitungsschalter, den Agentenmodus und die Temperatur.",
     },
     e2ee: {
       title: "Ein Modell Ende-zu-Ende verschlüsseln",
@@ -1036,14 +1114,14 @@ export default {
     rendering: {
       title: "Darstellung konfigurieren",
       step1: "Öffnen Sie Ihre Benutzereinstellungen.",
-      step2: "Wählen Sie den Tab Erweitert.",
+      step2: "Wählen Sie den Tab Chat.",
       step3:
         "Aktivieren Sie die Typst- oder LaTeX-Darstellung. Auch HTML-Darstellung und externe Verweise werden hier konfiguriert.",
     },
     reasoning_streaming: {
       title: "Denkprozess verfolgen",
       step1: "Öffnen Sie Ihre Benutzereinstellungen.",
-      step2: "Wählen Sie den Tab Erweitert.",
+      step2: "Wählen Sie den Tab Erfahrungsstufe.",
       step3:
         "Die Option ist standardmäßig aktiviert. Lassen Sie sie an, um während des Denkens einen bewegten Punkt zu sehen. Klicken Sie auf die Kopfzeile, um den Denkprozess während des Streamings zu öffnen, oder schalten Sie die Option aus, wenn sich die Box automatisch öffnen soll.",
     },
@@ -1188,7 +1266,7 @@ export default {
     },
     meta_chat_mcp: {
       title: "MCP-Server über den Metachat verwalten",
-      step1: "Öffnen Sie den Bereich MCP-Server in der Seitenleiste (aktivieren Sie zuerst den erweiterten Modus unter Einstellungen → Erweitert, wenn er ausgeblendet ist) oder fügen Sie dort einen Server hinzu.",
+      step1: "Öffnen Sie den Bereich MCP-Server in der Seitenleiste (wählen Sie zuerst Fortgeschritten oder Profi unter Einstellungen → Erfahrungsstufe, wenn er ausgeblendet ist) oder fügen Sie dort einen Server hinzu.",
       step2: "Kehren Sie über das KI-Symbol zum Metachat zurück.",
       step3: "Lassen Sie Server testen, Werkzeuge auflisten oder Server hinzufügen/aktualisieren/entfernen. Änderungen an der Seitenleiste erfordern eine Bestätigung.",
     },
@@ -1357,6 +1435,8 @@ export default {
     agentic_mode_off: "Agentenmodus ist aus",
     agentic_mode_hint:
       "Führt den Pi-Agenten aus. Ist er aus, laufen dieselben Werkzeuge über den normalen Chat.",
+    agentic_mode_fixed_at:
+      "Der Agentenmodus ist ab Fortgeschritten an. Wählen Sie Profi, um ihn auszuschalten.",
     web_search_enabled: "Websuche ist erlaubt",
     web_search_disabled: "Websuche ist deaktiviert",
     close_panel: "Einstellungen schließen",
@@ -1620,6 +1700,16 @@ export default {
   // User Settings Modal
   user_settings: {
     title: "Benutzereinstellungen",
+    search: {
+      label: "Einstellungen durchsuchen",
+      placeholder: "Einstellungen durchsuchen",
+      clear: "Suche löschen",
+      results_label: "Gefundene Einstellungen",
+      no_results: "Keine Einstellung passt zu „{{query}}“.",
+      hidden_at_level: "Ab {{level}}",
+      level_hint:
+        "Dieser Teil der Einstellungen ist bei Ihrer Erfahrungsstufe ({{level}}) ausgeblendet. Ändern Sie die Stufe unter Erfahrungsstufe, um ihn wieder einzublenden.",
+    },
     tabs: {
       navigation_label: "Bereiche der Profileinstellungen",
       profile: {
@@ -1631,10 +1721,10 @@ export default {
         label: "Nutzung",
       },
       advanced: {
-        label: "Erweitert",
-        title: "Erweiterte Einstellungen",
+        label: "Erfahrungsstufe",
+        title: "Erfahrungsstufe",
         description:
-          "Darstellungsmodule, die Denkprozess-Anzeige und die erweiterten Bereiche der Seitenleiste.",
+          "Legt fest, wie viel vom Produkt sichtbar ist und welche Bereiche Sie bearbeiten dürfen. Integrationsbereiche erscheinen ab Fortgeschritten und bleiben schreibgeschützt, bis Sie die Bearbeitung erlauben.",
       },
       chat: {
         label: "Chat",
@@ -1799,6 +1889,67 @@ export default {
       description:
         "Ihre aktuelle Nutzung bleibt beim Chatten in der Seitenleiste sichtbar.",
     },
+    experience: {
+      title: "Erfahrungsstufe",
+      description:
+        "Legt fest, wie viel vom Produkt sichtbar ist. Integrationsbereiche erscheinen ab Fortgeschritten und bleiben schreibgeschützt, bis Sie die Bearbeitung erlauben.",
+      capped: "Ihre Einrichtung begrenzt die Erfahrungsstufe auf {{level}}.",
+      manage_title: "Erweiterte Funktionen",
+      manage_description:
+        "Bearbeitungsschalter betreffen nur sichtbare Bereiche. Ausgeschaltet wird der Bereich schreibgeschützt; es wird nichts gelöscht.",
+      manage_role_restricted: "Ihre Kursrolle hält diesen Bereich schreibgeschützt.",
+      manage_brand_restricted: "Ihre Einrichtung erlaubt das Bearbeiten dieses Bereichs nicht.",
+      manage_from_advanced:
+        "Das Bearbeiten von Arcanas und Agenten sowie das Verwalten von MCP-Servern beginnt bei Profi. Fortgeschritten ist schreibgeschützt.",
+      ui_title: "Sichtbare Oberfläche",
+      ui_description:
+        "Blenden Sie Teile der Oberfläche aus, die Sie nicht verwenden. Das entfernt sie nur aus Ihrer Ansicht; es löscht keine Daten und ändert keine Berechtigungen.",
+      ui_reset: "Alle wieder einblenden",
+      model_locked: "Die Modellauswahl ist in Ihrer Oberfläche ausgeblendet.",
+      compare_levels: "Stufen vergleichen",
+      read_only_until_advanced: "Schreibgeschützt bis Profi",
+      open_settings: "Erfahrungsstufe öffnen",
+      ui: {
+        workspaces: "Bereich Arbeitsbereiche",
+        arcanas: "Bereich Arcanas",
+        mcp_servers: "Bereich MCP-Server",
+        agents: "Bereich Agenten",
+        tools: "Werkzeug-Schaltfläche",
+        model_selector: "Modellauswahl",
+        files: "Dateibereich im Chat",
+        pinned: "Bereich Angeheftet",
+      },
+      levels: {
+        beginner: {
+          label: "Einfach",
+          description: "Nur Chats und Themen; erweiterte Einstellungen bleiben ausgeblendet.",
+        },
+        intermediate: {
+          label: "Fortgeschritten",
+          description:
+            "Zeigt Arbeitsbereiche, Darstellung, Verschlüsselung sowie Arcanas und MCP-Server schreibgeschützt.",
+        },
+        advanced: {
+          label: "Profi",
+          description:
+            "Zeigt Agenten, Bearbeitungsschalter, den Agentenmodus, Temperatur und die Oberflächenauswahl.",
+        },
+      },
+      manage: {
+        arcanas: {
+          label: "Arcanas bearbeiten",
+          description: "Hochladen, löschen, teilen und verschlagworten.",
+        },
+        mcp_servers: {
+          label: "MCP-Server konfigurieren",
+          description: "Server hinzufügen, bearbeiten, anmelden oder entfernen.",
+        },
+        agents: {
+          label: "Agenten hinzufügen und bearbeiten",
+          description: "Server hinzufügen, Einstellungen ändern oder Agenten entfernen.",
+        },
+      },
+    },
     chat_preferences: {
       title: "Chat-Einstellungen",
       description:
@@ -1840,13 +1991,6 @@ export default {
         description:
           "Beim Verlassen eines Chats wird eine kurze Zusammenfassung erstellt und beim Darüberfahren mit der Maus in der Seitenleiste angezeigt.",
       },
-      sidebar: {
-        advanced: {
-          label: "Erweiterter Modus",
-          description:
-            "Zeigt Agenten, MCP-Server und Arcanas in der Seitenleiste. Ausgeschaltet zeigt die Seitenleiste nur Chats und Themen.",
-        },
-      },
       mcp_tools: {
         label: "MCP-Werkzeugaufrufe in Chats",
         description:
@@ -1883,9 +2027,9 @@ export default {
           "Zeigt den Schalter für vertrauliche/öffentliche Daten oben in jedem Chat. Deployment oder Brand entscheiden, ob der Schalter existiert und ob er umgestellt werden kann. Ein bereits vertraulicher Chat behält den Schalter immer sichtbar.",
       },
       feedback: {
-        label: "Feedback an den Betrieb senden",
+        label: "Antwort-Feedback an den Betrieb senden",
         description:
-          "Zeigt unter jeder Antwort Daumen hoch/runter. Wenn Sie dies ausschalten, verschwinden die Bewertungsschaltflächen und es werden auch keine Chatverläufe mehr gesendet. Vertrauliche Chats senden niemals Feedback.",
+          "Zeigt unter jeder Antwort Daumen hoch/runter. Der Feedback-Dienst des Betriebs speichert die Bewertung und Ihren Kommentar; solange unten „Chatverläufe senden“ aktiv ist, erhält er zusätzlich die letzten beiden Nachrichten des Chats. Ausgeschaltet verschwinden die Schaltflächen und es werden keine Chatverläufe mehr gesendet. Vertrauliche Chats senden niemals Feedback.",
         transcript: {
           label: "Chatverläufe senden",
           description:
@@ -2737,7 +2881,41 @@ export default {
       "Warnung: Die Weitergabe eines MCP-Servers kann dazu führen, dass Eingaben oder Daten beim Einsatz von MCP an diesen Server gesendet werden.",
   },
   // Help modals
+  onboarding: {
+    experience: {
+      title: "Wie viel möchten Sie sehen?",
+      intro:
+        "Chat AI kann einfach bleiben oder Arbeitsbereiche, Integrationen und Bearbeitungsfunktionen zeigen. Sie können dies jederzeit über das Stufen-Symbol in der Seitenleiste oder unter Einstellungen → Erfahrungsstufe ändern.",
+      stay: "Bei Einfach bleiben",
+      footer:
+        "Ihre Wahl ändert nur die Sichtbarkeit. Eine Installation oder Einrichtung kann die Optionen weiterhin einschränken.",
+    },
+  },
   help: {
+    experience: {
+      title: "Was jede Erfahrungsstufe zeigt",
+      intro:
+        "Eine Stufe ist eine Ansichts-Voreinstellung. Sie ändert, was sichtbar ist und welche Bereiche bearbeitet werden dürfen; sie gewährt keine Rechte, und ein Modul, eine Marken-Einschränkung oder eine Kursrolle kann eine Option weiterhin entfernen.",
+      beginner_chat: "Chats und Themen, ohne die Integrationsbereiche.",
+      beginner_defaults:
+        "Folgevorschläge und Zeitstempel sind an; die Standard-Erinnerungsgruppe ist fest.",
+      beginner_hidden:
+        "Keine Darstellung, Verschlüsselung, Daten, Werkzeuge, Dateien oder Agentenmodus.",
+      intermediate_adds:
+        "Ergänzt Arbeitsbereiche, Darstellung, Verschlüsselung, Daten, Werkzeuge und den Dateibereich.",
+      intermediate_readonly:
+        "Arcanas und MCP-Server sind sichtbar, aber schreibgeschützt; Agenten bleiben ausgeblendet.",
+      intermediate_agentic:
+        "Der Agentenmodus ist an und fest; Temperatur und Top-p bleiben ausgeblendet.",
+      advanced_adds:
+        "Ergänzt Agenten, die Bearbeitungsschalter und die Auswahl der sichtbaren Oberfläche.",
+      advanced_edits:
+        "Arcanas, MCP-Server und Agenten werden wieder bearbeitbar.",
+      advanced_sampling:
+        "Ergänzt den Agentenmodus-Schalter, Temperatur/Top-p und den Titel-Schalter.",
+      footer:
+        "Die Stufe blendet nur aus. Die Berechtigungen der Dienste und die Regeln der Installation bleiben maßgeblich.",
+    },
     title: "Hilfe",
     choiceproposer:
       "Wenn diese Option aktiviert ist, zeigt Chat AI nach jeder Antwort passende Folgevorschläge an. Diese Einstellung gilt für alle Unterhaltungen auf diesem Gerät.",
@@ -2915,6 +3093,7 @@ export default {
       "Arcanas sind deine Dokumentensammlungen in SAIA. Öffne eine, um Dateien hochzuladen, Tags pro Datei zu bearbeiten, die Indexierung zu starten und den Inhalt zu durchsuchen. Dateien werden auf dem Server gespeichert und indexiert, nicht in diesem Chat.",
     add: "Neue Arcana",
     add_empty: "Erste Arcana erstellen",
+    no_collections: "Noch keine Sammlungen.",
     loading: "Arcanas werden geladen…",
     unavailable: "Keine Verbindung zum Arcana-Dienst.",
     retry: "Erneut versuchen",
@@ -3104,6 +3283,7 @@ export default {
     catalog_removed_toast: "{{name}} wurde aus den MCP-Servern entfernt.",
     add: "MCP-Server hinzufügen",
     add_empty: "MCP-Server hinzufügen",
+    no_servers: "Keine MCP-Server konfiguriert.",
     edit_title: "MCP-Server bearbeiten",
     empty: "Noch keine MCP-Server konfiguriert.",
     name_label: "Name",
@@ -3116,7 +3296,7 @@ export default {
     tooltip: "MCP-Server stellen dem Assistenten über das Model Context Protocol zusätzliche Werkzeuge und Dateien bereit. Diese App verbindet sich direkt von diesem Gerät aus mit ihnen.",
     configured: "Konfigurierte MCP-Server",
     policy_never_notice:
-      "MCP-Werkzeugaufrufe in Chats stehen in Einstellungen → Erweitert auf „Nie“, daher werden diese Server in Chats nicht verwendet. Ihre Auswahl bleibt gespeichert und gilt wieder, sobald Sie die Einstellung ändern. Die eigenen Datei- und Arbeitsbereichswerkzeuge von Chat AI bleiben verfügbar.",
+      "MCP-Werkzeugaufrufe in Chats stehen in Einstellungen → Erfahrungsstufe auf „Nie“, daher werden diese Server in Chats nicht verwendet. Ihre Auswahl bleibt gespeichert und gilt wieder, sobald Sie die Einstellung ändern. Die eigenen Datei- und Arbeitsbereichswerkzeuge von Chat AI bleiben verfügbar.",
     invalid_url: "Ungültige MCP-Server-URL. Bearbeiten Sie den Server, um sie zu korrigieren.",
     status_unchecked: "Nicht getestet – zum Testen klicken",
     status_checking: "Verbindung wird getestet",
@@ -3237,6 +3417,7 @@ export default {
   },
   agents: {
     section_title: "Agenten",
+    no_agents: "Noch keine Agenten hinzugefügt.",
     sessions: "Sitzungen",
     new_session: "Neue Sitzung",
     no_sessions: "Noch keine Sitzungen.",
@@ -3553,6 +3734,190 @@ export default {
     commands: "Befehle",
     compact_command: "Unterhaltung komprimieren",
   },
+  prompt_trace: {
+    button: "Angehängten Prompt anzeigen",
+    title: "Angehängter System-Prompt",
+    intro:
+      "Nur lesbar: die Blöcke, die der letzte Aufruf dieses Chats an den System-Prompt angehängt hat, jeweils mit der Funktion, die sie beigesteuert hat.",
+    readonly: "nur lesbar",
+    empty:
+      "In diesem Chat wurde noch nichts gesendet, es gibt also keinen zusammengesetzten Prompt.",
+    other:
+      "Der letzte Aufruf gehörte zu einem anderen Chat. Senden Sie hier eine Nachricht, um den Prompt dieses Chats zu sehen.",
+    base: "Chat-Anweisungen",
+    agent: "Agent und Werkzeuge",
+    arcana: "Arcana-Werkzeuge",
+    workspace: "Arbeitsbereich",
+    team: "KI-Team im Raum",
+    connected_agents: "Verbundene Agenten",
+    mounts: "Eingebundene Ordner",
+    write_access: "Schreibzugriff",
+    date: "Datum",
+    memory: "Erinnerungen",
+    voice: "Sprachmodus",
+  },
+
+  team: {
+    tab: "Team",
+    title: "KI-Team",
+    run: "Jetzt starten",
+    run_hint:
+      "Startet eine Runde zum aktuellen Gesprächsstand, ohne neue Nachricht",
+    this_chat: "Dieser Chat",
+    stop: "Stopp",
+    consultation_title: "Beratung",
+    challenge: "Hinterfragen",
+    challenge_hint: "Nach dem stärksten Einwand gegen die aktuelle Antwort fragen",
+    second_opinion: "Zweitmeinung",
+    second_opinion_hint:
+      "Ein anderes aktives Mitglied um eine unabhängige Zweitmeinung bitten",
+    consultation_brief: "Beratungsmemo",
+    consultation_brief_hint:
+      "Das Gespräch in Empfehlung, Optionen, Annahmen und offene Fragen verdichten",
+    consultation_hint:
+      "Nur auf Abruf — das Team startet diese Schritte nicht automatisch.",
+    devil_advocate_name: "Kritische Gegenstimme",
+    consultation_lead_name: "Beratungsleitung",
+    reason_dissent: "wurde gebeten, die aktuelle Antwort zu hinterfragen",
+    "reason_second-opinion": "wurde um eine Zweitmeinung gebeten",
+    reason_brief: "wurde um ein Beratungsmemo gebeten",
+    consultation_badge_dissent: "Gegencheck",
+    "consultation_badge_second-opinion": "Zweitmeinung",
+    consultation_badge_brief: "Beratungsmemo",
+    add: "Mitglied hinzufügen",
+    suggest: "Mitglieder vorschlagen",
+    empty:
+      "Noch kein Team. Die Mitglieder teilen sich diesen Chat und den Arbeitsbereich und antworten nacheinander.",
+    active_label: "Team aktiv",
+    share_output_label: "Team-Ausgaben für das Chat-Modell freigeben",
+    share_output_hint:
+      "An: Frühere Antworten der Mitglieder stehen dem Chat-Modell in späteren Runden als Kontext zur Verfügung.",
+    suggest_replies_label: "Antwortvorschläge für Charaktere",
+    suggest_replies_hint:
+      "An: Charaktere schlagen nach ihren Antworten automatisch anklickbare Antworten vor. Die Glühbirne bittet auch bei ausgeschalteter Option manuell einen Charakter um einen Antwortvorschlag.",
+    paused_hint: "Team pausiert. Die Mitglieder behalten ihre eigenen Schalter.",
+    language_label: "Antwortsprache",
+    language_auto: "Automatisch ({{language}})",
+    language_de: "Deutsch",
+    language_en: "Englisch",
+    paradigm_label: "Diskussionsparadigma",
+    paradigm_memory: "Geteilt (Memory)",
+    paradigm_memory_hint:
+      "Der Vorsitz wählt, wer spricht; alle Mitglieder sehen den ganzen Gesprächsverlauf und die bisherigen Antworten.",
+    paradigm_relay: "Staffel (Relay)",
+    paradigm_relay_hint:
+      "Die Mitglieder antworten in einer Kette; jedes sieht das Gespräch und nur die letzte Antwort.",
+    paradigm_report: "Unabhängige Berichte (Report)",
+    paradigm_report_hint:
+      "Aktive Mitglieder berichten nacheinander, ohne die Antworten der anderen zu sehen; es gibt keinen Vorsitz-Aufruf.",
+    paradigm_debate: "Debatte (Debate)",
+    paradigm_debate_hint:
+      "Der Vorsitz wechselt die Sprecher ab; jedes Mitglied reagiert auf die letzte Antwort und hinterfragt sie.",
+    reason_report: "gibt einen unabhängigen Bericht",
+    reason_debate_alternate: "wechselt die Debattenseite",
+    max_turns_label: "Antworten pro Runde",
+    round_cost: "Bis zu {{count}} Antworten pro Runde, dazu der Vorsitz-Aufruf.",
+    round_cost_report:
+      "Bis zu {{count}} unabhängige Berichte pro Runde, ohne Vorsitz-Aufrufe.",
+    bundle_science: "Wissenschaft",
+    bundle_teaching: "Lehre",
+    bundle_data: "Daten",
+    catalogue: "Mitglieder hinzufügen",
+    catalogue_hint:
+      "Katalog nach Typ durchsuchen und Mitglieder hinzufügen",
+    catalogue_title: "Mitglieder hinzufügen",
+    catalogue_intro:
+      "Nach Typ filtern, suchen und die Mitglieder auswählen. Die Voreinstellungen wählen ein ganzes Team; jede Person wird ein eigenes Teammitglied mit eigenem Prompt.",
+    catalogue_search: "Nach Name, Rolle oder Stichwort suchen",
+    catalogue_kind_all: "Alle",
+    catalogue_kind_named: "Benannt",
+    catalogue_kind_role: "Rollen",
+    catalogue_all: "Alle",
+    catalogue_in_team: "Im Team",
+    catalogue_add: "Auswahl hinzufügen ({{count}})",
+    catalogue_tab_catalogue: "Katalog",
+    catalogue_tab_free: "Freitext",
+    catalogue_tab_suggest: "Vorschlag",
+    catalogue_tab_character: "Berühmte Figur",
+    famous_title: "Berühmte Figur erstellen",
+    famous_intro:
+      "Gib den Namen einer berühmten Person, historischen Figur oder fiktiven Figur ein. Das Vorschlagsmodell schreibt einen vollständigen System-Prompt, eine Rolle und einen Antwortvorschlags-Stil, den du vor dem Hinzufügen prüfen und bearbeiten kannst.",
+    famous_name_label: "Name der Figur",
+    famous_name_placeholder: "z. B. Albert Einstein, Hypatia, Gandalf",
+    famous_name_hint:
+      "Nutzt das Vorschlagsmodell, sonst das Chat- oder Standardmodell.",
+    famous_generate: "Profil erstellen",
+    famous_generating: "Profil wird geschrieben …",
+    famous_failed: "Das Charakterprofil konnte nicht erstellt werden.",
+    famous_preview_label: "System-Prompt",
+    famous_another: "Anderen Namen versuchen",
+    famous_add: "Zum Team hinzufügen",
+    catalogue_added: "{{count}} Mitglieder hinzugefügt.",
+    catalogue_empty: "Kein Eintrag passt zu diesem Filter.",
+    catalogue_preset: "{{name}} ({{count}})",
+    type_science: "Wissenschaft",
+    type_teaching: "Lehre",
+    type_data: "Daten",
+    type_writing: "Text",
+    type_advisory: "Beratung",
+    type_characters: "Charaktere",
+    model_label: "Modell",
+    model_same_as_chat: "Wie im Chat",
+    model_hint: "Ein Mitglied mit eigenem Modell folgt nicht dem Modell des Chats.",
+    model_badge: "Modell: {{model}}",
+    external_model_warning:
+      "Dieses Mitglied nutzt ein externes Modell; Antworten und Prompts können GWDG verlassen.",
+    reason_mentioned: "vom Nutzer genannt",
+    reason_assistant: "vom Assistenten beauftragt",
+    reason_teammate: "von einem Teammitglied genannt",
+    reason_suggest_reply: "schlägt eine Antwort vor",
+    reason_direct: "um eine Antwort gebeten",
+    save_to_workspace: "Im Arbeitsbereich speichern",
+    save_title: "Artefakt speichern",
+    save_name_label: "Dateiname",
+    save_folder_hint: "Wird unter design/ im Arbeitsbereich dieses Chats gespeichert.",
+    save_confirm: "Speichern",
+    save_done: "Gespeichert unter {{path}}.",
+    save_failed: "Die Datei konnte nicht gespeichert werden.",
+    save_no_workspace: "Dieser Chat hat keinen Arbeitsbereich zum Speichern.",
+    add_starter: "Startteam hinzufügen ({{count}})",
+    hint: "Die Mitglieder nutzen die Werkzeuge dieses Chats und arbeiten in diesem Arbeitsbereich.",
+    speaking: "{{name}} antwortet ({{turn}})",
+    choosing: "Nächste Sprecherin wird gewählt …",
+    toggle_member: "{{name}} aktivieren",
+    edit_member: "{{name}} bearbeiten",
+    remove_member: "{{name}} entfernen",
+    member_removed: "{{name}} entfernt.",
+    duplicate_member: "{{name}} ist bereits in diesem Team.",
+    member_run: "{{name}} um eine Antwort bitten",
+    member_suggest: "{{name}} um einen Antwortvorschlag bitten",
+    mention_hint: "Teammitglied erwähnen",
+    members_partial: "{{added}} hinzugefügt; {{skipped}} waren schon im Team.",
+    members_none: "Alle vorgeschlagenen Mitglieder sind schon im Team.",
+    add_title: "Mitglied hinzufügen",
+    edit_title: "Mitglied bearbeiten",
+    name_label: "Name",
+    name_placeholder: "z. B. Datenprüfung",
+    prompt_label: "System-Prompt",
+    prompt_placeholder:
+      "# Name\n\nWas dieses Mitglied liefert …\n\n## Regeln\n- …",
+    prompt_hint: "Wird beim Team dieses Arbeitsbereichs gespeichert, nicht als Datei im Arbeitsbereich.",
+    save_failed: "Das Mitglied konnte nicht gespeichert werden.",
+    save: "Speichern",
+    suggest_title: "Vorgeschlagenes Team",
+    suggest_intro:
+      "Liest diesen Chat und den Dateibaum des Arbeitsbereichs und schlägt Mitglieder mit einem vollständigen System-Prompt vor.",
+    suggest_loading: "Chat und Arbeitsbereich werden gelesen …",
+    suggest_empty: "Noch kein passender Vorschlag für diesen Chat.",
+    suggest_failed: "Der Vorschlag konnte nicht erzeugt werden.",
+    suggest_preview: "System-Prompt anzeigen",
+    suggest_accept: "Auswahl hinzufügen ({{count}})",
+    suggest_added: "{{count}} Mitglieder hinzugefügt.",
+    skipped_pass: "{{name}} hatte nichts Neues beizutragen (PASS) und wurde übersprungen.",
+    skipped_empty: "{{name}} lieferte eine leere Antwort und wurde übersprungen.",
+    follow_up_title: "Vorgeschlagene Anschlussfragen",
+    follow_up_hint: "Anklicken, um dies in den Prompt zu übernehmen",
+  },
   workspace: {
     new_folder: "Neuer Ordner",
     new_file: "Neue Datei",
@@ -3722,6 +4087,9 @@ export default {
     agents: "Agenten",
     agent: {
       title: "Agent",
+      current: "Aktuelle Auswahl: {{agent}}",
+      read_only:
+        "Agenten hinzufügen oder bearbeiten erfordert die Erfahrungsstufe Profi. Der aktuelle Agent bleibt verbunden.",
       browser_title: "Pi-Agent im Browser",
       browser_description:
         "Läuft im Browser. Keine Shell, kann aber Dateien im Arbeitsbereich lesen und schreiben.",

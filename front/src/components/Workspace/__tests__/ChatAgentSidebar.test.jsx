@@ -91,11 +91,11 @@ beforeEach(() => {
 });
 
 describe("ChatAgentSidebar what's new scope", () => {
-  it("offers no Agents tab next to the Files tab", () => {
+  it("offers the Files and Team tabs, not the agents of the sidebar", () => {
     render(<ChatAgentSidebar conversationId="chat-1" />);
 
     const tabs = lastPanel().tabs;
-    expect(tabs.map((tab) => tab.id)).toEqual(["files"]);
+    expect(tabs.map((tab) => tab.id)).toEqual(["files", "team"]);
     expect(tabs.map((tab) => tab.label)).not.toContain("Agents");
     expect(lastPanel().showChanges).toBe(true);
   });
@@ -115,8 +115,8 @@ describe("ChatAgentSidebar what's new scope", () => {
     render(<ChatAgentSidebar conversationId="chat-1" />);
 
     const tabs = lastPanel().tabs ?? [];
-    expect(tabs.map((tab) => tab.id)).toEqual(["files"]);
-    expect(tabs.map((tab) => tab.label)).toEqual(["Files"]);
+    expect(tabs.map((tab) => tab.id)).toEqual(["files", "team"]);
+    expect(tabs.map((tab) => tab.label)).toEqual(["Files", "Team"]);
     expect(tabs.every((tab) => tab.content)).toBe(true);
   });
 

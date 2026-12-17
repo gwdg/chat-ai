@@ -2,6 +2,7 @@ import Tooltip from "../Others/Tooltip";
 import { useTranslation } from "react-i18next";
 import { abortRequest } from "../../apis/chatCompletions";
 import { useToast } from "../../hooks/useToast";
+import { extractMessageText } from "../../utils/conversationSummary";
 import { StopFilled } from "@carbon/icons-react";
 
 export default function AbortButton({
@@ -11,9 +12,19 @@ export default function AbortButton({
     const { t, i18n } = useTranslation();
     const { notifySuccess, notifyError } = useToast();
 
-    const loading = localState.messages[localState.messages.length - 2]?.role === "assistant"
-    ? localState.messages[localState.messages.length - 2]?.loading || false
-    : false;
+    // A running answer is either the last message or sits before the trailing
+    // empty user placeholder the composer leaves behind. Team answers can also
+    // be appended last, so checking only the second-to-last message hid Stop.
+    const messages = localState?.messages || [];
+    const lastIndex = messages.length - 1;
+    const last = messages[lastIndex];
+    const answerIndex =
+      last?.role === "user" && !extractMessageText(last).trim()
+        ? lastIndex - 1
+        : lastIndex;
+    const answer = messages[answerIndex];
+    const loading =
+      answer?.role === "assistant" && (answer?.loading || false);
 
     // Handle cancellation of ongoing request
     const handleAbort = () => {

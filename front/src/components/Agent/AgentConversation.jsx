@@ -80,6 +80,8 @@ import {
 import Tooltip from "../Others/Tooltip";
 import ModelButton from "../Prompt/ModelButton";
 import SendButton from "../Prompt/SendButton";
+import WarningExternalModel from "../Header/WarningExternalModel";
+import DataClassificationToggle from "../Conversation/DataClassificationToggle";
 import AgentAssistantParts from "./AgentAssistantParts";
 import {
   rendererComponents,
@@ -177,6 +179,9 @@ const sessionIsWorking = (value) =>
 export default function AgentConversation({
   agent,
   modelsData = [],
+  userData = null,
+  modelState: controlledModelState,
+  setModelState: controlledSetModelState,
   onOpenFile,
   bridgeStatus = "off",
   bridgeError = "",
@@ -201,10 +206,15 @@ export default function AgentConversation({
   const [changingAgent, setChangingAgent] = useState(false);
   const [shellMode, setShellMode] = useState(false);
   const [pendingShell, setPendingShell] = useState(null);
-  const [modelState, setModelState] = useState({
+  const [internalModelState, setInternalModelState] = useState({
     id: agent?.id ?? "",
-    settings: { model: null },
+    settings: {
+      model: null,
+      data_classification: agent?.dataClassification,
+    },
   });
+  const modelState = controlledModelState ?? internalModelState;
+  const setModelState = controlledSetModelState ?? setInternalModelState;
   const [permissions, setPermissions] = useState([]);
   const [forms, setForms] = useState([]);
   const [formHistory, setFormHistory] = useState([]);
@@ -317,15 +327,20 @@ export default function AgentConversation({
   const chatAIModelKey = useMemo(
     () =>
       (modelsData ?? [])
-        .map((model) => model.id)
+        .map((model) =>
+          [
+            model.id,
+            model.name ?? "",
+            model.description ?? "",
+            model.external === true ? "external" : "",
+            model.status ?? "",
+            ...(Array.isArray(model.input) ? model.input : []),
+          ].join("|"),
+        )
         .filter(Boolean)
         .sort()
         .join("\u0000"),
     [modelsData],
-  );
-  const chatAIModelIds = useMemo(
-    () => new Set(chatAIModelKey ? chatAIModelKey.split("\u0000") : []),
-    [chatAIModelKey],
   );
 
   const cancelPollToken = useCallback((token) => {
@@ -1131,41 +1146,84 @@ export default function AgentConversation({
                 nextAgents.find((item) => item.id !== planId)?.id ??
                 "",
         );
-        const nextModels = (rawModels ?? [])
-          .filter((model) => model?.enabled !== false)
-          .map(toModelInfo)
+        // Use the main chat's model list and metadata verbatim (same order,
+        // extended picker, external flags, E2EE locks and brand policy), and only
+        // borrow the OpenCode provider ids when the server knows that model.
+        const chatModels = Array.isArray(modelsData) ? modelsData : [];
+        const opencodeModels = (rawModels ?? [])
+          .filter((raw) => raw?.enabled !== false)
+          .map(toModelInfo);
+        const matchOpencodeModel = (chatModel) => {
+          const id = String(chatModel?.id ?? "");
+          const name = String(chatModel?.name ?? "");
+          return opencodeModels.find((info) => {
+            const candidates = [info.id, info.modelID].filter(Boolean);
+            return candidates.some(
+              (candidate) =>
+                candidate === id ||
+                candidate === name ||
+                candidate.endsWith(`/${id}`),
+            );
+          });
+        };
+        const nextModels = chatModels
+          .filter((model) => model?.id)
           .filter(
-            (model) =>
-              chatAIModelIds.has(model.id) ||
-              chatAIModelIds.has(model.modelID),
-          );
+            (model, index, list) =>
+              list.findIndex((other) => other.id === model.id) === index,
+          )
+          .map((chatModel) => {
+            const info = matchOpencodeModel(chatModel);
+            return info
+              ? {
+                  ...chatModel,
+                  providerID: info.providerID,
+                  modelID: info.modelID,
+                  opencodeModelId: info.id,
+                }
+              : { ...chatModel, opencodeModelId: chatModel.id };
+          });
         setModels(nextModels);
         const current = session?.model ?? defaultModel;
         const currentModel = current
           ? (nextModels.find(
               (model) =>
+                (model.opencodeModelId ?? model.id) === current.id &&
+                (!current.providerID ||
+                  model.providerID === current.providerID),
+            ) ??
+            nextModels.find(
+              (model) =>
                 model.id === current.id &&
                 (!current.providerID ||
                   model.providerID === current.providerID),
-            ) ?? null)
+            ) ??
+            null)
           : null;
         const selected = currentModel ?? nextModels[0] ?? null;
         modelKeyRef.current = currentModel
-          ? `${currentModel.providerID ?? ""}:${currentModel.id}`
+          ? `${currentModel.providerID ?? ""}:${currentModel.opencodeModelId ?? currentModel.id}`
           : null;
-        setModelState({ id: currentAgent.id, settings: { model: selected } });
+        setModelState((prev) => ({
+          id: currentAgent.id,
+          settings: { ...prev.settings, model: selected },
+        }));
       })
       .catch(() => {});
     return () => {
       cancelled = true;
     };
-  }, [agent?.id, agent?.sessionId, chatAIModelIds]);
+  }, [agent?.id, agent?.sessionId, chatAIModelKey]);
 
   useEffect(() => {
-    const model = modelState.settings.model;
+    const selected = modelState.settings.model;
     const currentAgent = agentRef.current;
-    if (!model || !currentAgent?.sessionId) return;
-    const key = `${model.providerID ?? ""}:${model.id}`;
+    if (!selected || !currentAgent?.sessionId) return;
+    // The header and the composer share the main chat's raw model objects; map
+    // the selection back to the OpenCode-enriched entry before setting it.
+    const model =
+      models.find((entry) => entry.id === selected.id) ?? selected;
+    const key = `${model.providerID ?? ""}:${model.opencodeModelId ?? model.id}`;
     if (modelKeyRef.current === key) return;
     modelKeyRef.current = key;
     void setOpencodeModel(
@@ -1179,7 +1237,26 @@ export default function AgentConversation({
     agent?.id,
     agent?.sessionId,
     modelState.settings.model,
+    models,
   ]);
+
+  useEffect(() => {
+    setModelState((prev) => ({
+      ...prev,
+      id: agent?.id ?? "",
+      settings: {
+        ...prev.settings,
+        data_classification: agent?.dataClassification,
+      },
+    }));
+  }, [agent?.id, agent?.dataClassification]);
+
+  useEffect(() => {
+    if (!agent?.id) return;
+    const next = modelState.settings?.data_classification;
+    if (!next || agent.dataClassification === next) return;
+    updateAgent(agent.id, { dataClassification: next });
+  }, [agent?.id, agent?.dataClassification, modelState.settings?.data_classification]);
 
   useEffect(() => {
     const currentAgent = agentRef.current;
@@ -1744,6 +1821,11 @@ export default function AgentConversation({
             </p>
           ) : null}
         </div>
+        <WarningExternalModel
+          localState={modelState}
+          userData={userData}
+          compact
+        />
         <Tooltip text={t("agents.clear_history")}>
           <button
             type="button"
@@ -1761,6 +1843,14 @@ export default function AgentConversation({
           </button>
         </Tooltip>
       </header>
+
+      <div className="border-b border-base-300 px-3 py-2 empty:hidden">
+        <DataClassificationToggle
+          localState={modelState}
+          setLocalState={setModelState}
+          modelsData={models}
+        />
+      </div>
 
       {recovery?.missing?.length ? (
         <div
@@ -2223,6 +2313,12 @@ export default function AgentConversation({
             >
               <Tools size={20} />
             </button>
+            <WarningExternalModel
+              localState={modelState}
+              userData={userData}
+              portalPanel
+              compact
+            />
             <ModelButton
               localState={modelState}
               setLocalState={setModelState}

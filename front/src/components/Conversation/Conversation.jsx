@@ -17,6 +17,7 @@ import MessageAssistant from "./MessageAssistant/MessageAssistant";
 import MessageUser from "./MessageUser/MessageUser";
 import Motto from "./Motto";
 import UndoButton from "./UndoButton";
+import { canUndo } from "../../utils/undoPlan";
 import Tooltip from "../Others/Tooltip";
 import CloseChatButton from "./CloseChatButton";
 
@@ -553,7 +554,7 @@ export default function Conversation({
           )}
           {/* Floating actions - bottom right above the prompt box */}
           <div className="absolute bottom-3 right-5 md:right-3 z-10 flex flex-col items-center gap-2">
-            {localState?.messages?.length >= 4 && (
+            {canUndo(localState?.messages) && (
               <UndoButton
                 localState={localState}
                 setLocalState={setLocalState}

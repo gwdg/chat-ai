@@ -28,10 +28,16 @@ import { useModal } from "../../modals/ModalContext";
 import { useDebounce } from "../../hooks/useDebounce";
 import { useToast } from "../../hooks/useToast";
 import { usePanelLayout } from "../../hooks/usePanelLayout";
+import { useActiveTeamMembers } from "../../hooks/useActiveTeamMembers";
+import { useExperience } from "../../hooks/useExperience";
 import { isDataClassificationBlocked } from "../../utils/dataSafety";
 import UndoButton from "../Conversation/UndoButton";
 import { MetaChatSendContext } from "../../context/MetaChatContext";
 import { ArcanaChatSendContext } from "../../context/ArcanaChatContext";
+import {
+  buildPromptDraft,
+  PROMPT_INSERT_EVENT,
+} from "../../utils/promptSend";
 
 export default function Prompt({
   localState,
@@ -53,6 +59,13 @@ export default function Prompt({
   // indicator, including on a wide landscape phone. Do not render a second
   // pair in the prompt there.
   const { isCompact, isShort } = usePanelLayout();
+  const experience = useExperience(userData);
+  // The @mention autocomplete offers members of an active team in a workspace
+  // this chat is attached to; the same list drives external-model safety.
+  const teamMembers = useActiveTeamMembers(localState?.id);
+  const canChooseModel = experience.ui.model_selector;
+  const modelName =
+    localState?.settings?.model?.name || localState?.settings?.model?.id || "";
   const speechModeAvailable = Boolean(getSpeechModule()) && !sendMessageOverride;
   const speechSession = useSpeechSession({
     localState,
@@ -116,6 +129,27 @@ export default function Prompt({
     setPrompt(e.target.value);
     debouncedSave();
   };
+
+  // A clickable suggestion (team follow-up, hint) fills the prompt without sending.
+  useEffect(() => {
+    const insert = (event) => {
+      const text = String(event?.detail?.text ?? "").trim();
+      if (!text) return;
+      const next = buildPromptDraft(localState, text);
+      if (!next) return;
+      const nextText =
+        next.messages[next.messages.length - 1]?.content?.[0]?.text || text;
+      debouncedSave.cancel();
+      setIgnoreChanges(true);
+      setPrompt(nextText);
+      setLocalState(next);
+      window.requestAnimationFrame?.(() => {
+        document.querySelector('textarea[name="prompt"]')?.focus?.();
+      });
+    };
+    window.addEventListener(PROMPT_INSERT_EVENT, insert);
+    return () => window.removeEventListener(PROMPT_INSERT_EVENT, insert);
+  }, [debouncedSave, localState, setLocalState]);
   
   const hasUnprocessedFile = async () => {
     for (const attachment of attachments) {
@@ -138,7 +172,9 @@ export default function Prompt({
       event.preventDefault();
       const promptToSend = typeof nextPrompt === "string" ? nextPrompt : prompt;
       if (promptToSend?.trim() === "" && attachments.length === 0) return;
-      if (isDataClassificationBlocked(localState)) {
+      if (
+        isDataClassificationBlocked(localState, { teamMembers, modelsData })
+      ) {
         notifyError(
           t("conversation.data_classification.send_blocked"),
           { autoClose: 5000 },
@@ -191,6 +227,7 @@ export default function Prompt({
         <div className={`flex w-full flex-col ${isShort ? "gap-1" : "gap-4"} relative select-none rounded-2xl shadow-lg text-base-content bg-base-100`} >
         {/* Prompt Text Area */}
         <PromptTextArea
+          teamMembers={teamMembers}
           localState={localState}
           setLocalState={setLocalState}
           handleSend={handleSend}
@@ -227,17 +264,21 @@ export default function Prompt({
           <div className="flex gap-4 items-center justify-center">
             {!ephemeralChat && (
               <>
-                {isFeatureEnabled("workspaces") && (
-                  <WorkspaceAttachButton
+                {isFeatureEnabled("workspaces") &&
+                  experience.seesWorkspaces &&
+                  experience.ui.workspaces && (
+                    <WorkspaceAttachButton
+                      localState={localState}
+                      setLocalState={setLocalState}
+                    />
+                  )}
+                {/* Tools Button */}
+                {experience.level !== "beginner" && experience.ui.tools && (
+                  <ToolsButton
                     localState={localState}
                     setLocalState={setLocalState}
                   />
                 )}
-                {/* Tools Button */}
-                <ToolsButton
-                  localState={localState}
-                  setLocalState={setLocalState}
-                />
               </>
             )}
             {/* Settings Button */}
@@ -250,17 +291,28 @@ export default function Prompt({
             {/* Model Selector — the compact header keeps its own.
                 It shrinks first, so Abort/Send never lose their place. */}
             <div className={`${isCompact ? "hidden" : "hidden md:flex"} min-w-0`}>
-              <ModelButton
-                localState={localState}
-                setLocalState={setLocalState}
-                modelsData={modelsData}
-              />
+              {canChooseModel ? (
+                <ModelButton
+                  localState={localState}
+                  setLocalState={setLocalState}
+                  modelsData={modelsData}
+                />
+              ) : (
+                <span
+                  className="truncate text-xs font-medium text-base-content/70"
+                  title={t("user_settings.experience.model_locked")}
+                >
+                  {modelName}
+                </span>
+              )}
             </div>
             {/* Data safety indicator */}
             <div className={isCompact ? "hidden" : "hidden md:flex"}>
               <WarningExternalModel
                 localState={localState}
                 userData={userData}
+                teamMembers={teamMembers}
+                modelsData={modelsData}
                 portalPanel
                 compact
               />
@@ -279,6 +331,8 @@ export default function Prompt({
               setLocalState={setLocalState}
               handleSend={handleSend}
               prompt={prompt}
+              teamMembers={teamMembers}
+              modelsData={modelsData}
             />
           </div>
         </div>

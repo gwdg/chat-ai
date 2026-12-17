@@ -46,8 +46,11 @@ export const getDefaultSettings = (userSettings = {}) => {
     memory_mode_override: "default",
     memory_group_override: "default",
     // Which workflow runs the turn: the browser agent (pi) when on, the plain
-    // chat path when off (the default). Both use the same `tools` switches above and below.
-    agentic_mode: false,
+    // chat path when off. Both use the same `tools` switches above and below.
+    // On by default: the level forces it off at Beginner, Intermediate always
+    // runs it, and only Advanced can switch it off for a chat.
+    agentic_mode: true,
+    // The workspace team answers after this chat's turn unless it is switched off.
     enable_tools: false,
     reasoning_effort: null,
     data_classification: dataClassificationDefault(),

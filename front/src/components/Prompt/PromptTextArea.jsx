@@ -1,5 +1,5 @@
 
-import { useRef, useState, useEffect } from "react";
+import { useMemo, useRef, useState, useEffect } from "react";
 import { useTranslation } from "react-i18next";
 
 import { useToast } from "../../hooks/useToast";
@@ -8,6 +8,15 @@ import { usePanelLayout } from "../../hooks/usePanelLayout";
 
 import { useAttachments } from "../../hooks/useAttachments";
 import ClearButton from "./ClearButton";
+
+/** The first prose line of a member's prompt, for the mention row. */
+const participantRoleHint = (prompt) => {
+  const line = String(prompt || "")
+    .split("\n")
+    .map((value) => value.trim())
+    .find((value) => value && !value.startsWith("#"));
+  return line ? `${line.slice(0, 40)}${line.length > 40 ? "…" : ""}` : "";
+};
 
 const MIN_HEIGHT = 56;
 const MAX_HEIGHT = 200;
@@ -25,6 +34,7 @@ export default function PromptTextArea({
     handleChange,
     prompt,
     placeholder,
+    teamMembers = [],
 }) {
   const { t } = useTranslation();
   const textareaRef = useRef(null);
@@ -33,6 +43,9 @@ export default function PromptTextArea({
   const { addAttachments, pasteAttachments } = useAttachments();
   const sendWithEnter = useSendWithEnter();
   const { isShort } = usePanelLayout();
+  // The @mention autocomplete: `{ start, query, index }` for the token under the
+  // caret, or null. It only offers members of an active team.
+  const [mention, setMention] = useState(null);
 
   // Prompt is actually the last message's first content
   const lastMessage = localState?.messages?.[localState.messages.length - 1];
@@ -40,6 +53,50 @@ export default function PromptTextArea({
     ? lastMessage.content.slice(1)
     : [];
   const choices = Array.isArray(localState?.choices) ? localState.choices : [];
+
+  const mentionOptions = useMemo(() => {
+    if (!mention || !teamMembers.length) return [];
+    const query = mention.query.trim().toLowerCase();
+    return teamMembers
+      .filter(
+        (member) =>
+          !query ||
+          member.name.toLowerCase().includes(query) ||
+          member.slug.toLowerCase().includes(query),
+      )
+      .slice(0, 6);
+  }, [mention, teamMembers]);
+
+  const insertMention = (member) => {
+    if (!mention) return;
+    const textarea = textareaRef.current;
+    const caret = textarea?.selectionStart ?? prompt.length;
+    const value = prompt ?? "";
+    const next = `${value.slice(0, mention.start)}@${member.name} ${value.slice(caret)}`;
+    const position = mention.start + member.name.length + 2;
+    setMention(null);
+    handleChange({ target: { value: next } });
+    requestAnimationFrame(() => {
+      textareaRef.current?.focus();
+      textareaRef.current?.setSelectionRange(position, position);
+    });
+  };
+
+  const updateMention = (event) => {
+    const value = event.target.value;
+    const caret = event.target.selectionStart ?? value.length;
+    const before = value.slice(0, caret);
+    const match = before.match(/(?:^|\s)@([\p{L}\p{N}_-]+(?:\s[\p{L}\p{N}_-]+)*)$/u);
+    if (match && teamMembers.length) {
+      setMention({
+        start: caret - match[1].length - 1,
+        query: match[1],
+        index: 0,
+      });
+    } else {
+      setMention(null);
+    }
+  };
 
   const adjustHeight = () => {
     if (textareaRef.current) {
@@ -131,6 +188,37 @@ export default function PromptTextArea({
     )}
       {/* Actual text area */}
       <div className = "relative">
+        {mention && mentionOptions.length > 0 && (
+          <div
+            className="absolute bottom-full left-2 z-20 mb-1 w-64 overflow-hidden rounded-xl border border-base-300 bg-base-100 shadow-lg"
+            role="listbox"
+            aria-label={t("team.mention_hint")}
+          >
+            {mentionOptions.map((member, index) => (
+              <button
+                key={member.id}
+                type="button"
+                role="option"
+                aria-selected={index === mention.index}
+                data-guide={`team-mention-${member.slug}`}
+                onMouseDown={(event) => {
+                  event.preventDefault();
+                  insertMention(member);
+                }}
+                className={`flex w-full items-center justify-between gap-2 px-2 py-1.5 text-left text-xs ${
+                  index === mention.index
+                    ? "bg-base-200 text-accent"
+                    : "text-base-content/80 hover:bg-base-200/70"
+                }`}
+              >
+                <span className="truncate">{member.name}</span>
+                <span className="shrink-0 text-[10px] text-base-content/40">
+                  {participantRoleHint(member.prompt)}
+                </span>
+              </button>
+            ))}
+          </div>
+        )}
         {/* Floating buttons - top right over the text */}
         <div className="absolute top-2 right-3 z-10 flex gap-2 items-center">
           {/* Clear Button */}
@@ -161,6 +249,7 @@ export default function PromptTextArea({
             }}
             onChange={(e) => {
               handleChange(e);
+              updateMention(e);
             }}
             onDragOver={(e) => {e.preventDefault(); }}
             onDragEnter={(e) => {e.preventDefault(); setIsDragging(true);}}
@@ -170,6 +259,36 @@ export default function PromptTextArea({
             // Enter confirms an IME composition (Japanese, Chinese, Korean), don't send.
             // Safari reports isComposing false on that Enter, but keyCode is still 229.
             if (event.nativeEvent.isComposing || event.keyCode === 229) return;
+            // A mention menu owns the arrows, Enter, Tab and Escape while open.
+            if (mention && mentionOptions.length) {
+              if (event.key === "ArrowDown") {
+                event.preventDefault();
+                setMention((prev) => prev && {
+                  ...prev,
+                  index: (prev.index + 1) % mentionOptions.length,
+                });
+                return;
+              }
+              if (event.key === "ArrowUp") {
+                event.preventDefault();
+                setMention((prev) => prev && {
+                  ...prev,
+                  index:
+                    (prev.index - 1 + mentionOptions.length) %
+                    mentionOptions.length,
+                });
+                return;
+              }
+              if (event.key === "Enter" || event.key === "Tab") {
+                event.preventDefault();
+                insertMention(mentionOptions[mention.index] ?? mentionOptions[0]);
+                return;
+              }
+            }
+            if (event.key === "Escape" && mention) {
+              setMention(null);
+              return;
+            }
             if (event.key !== "Enter") return;
             if (prompt?.trim() === "" && attachments.length === 0) return;
 

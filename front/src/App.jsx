@@ -6,6 +6,7 @@ import PublicRoute from "./Route/PublicRoute";
 import { BrowserRouter } from "react-router";
 import AgentConflictWatcher from "./components/Others/AgentConflictWatcher";
 import SyncOnboardingWatcher from "./components/Others/SyncOnboardingWatcher";
+import ExperienceOnboardingWatcher from "./components/Others/ExperienceOnboardingWatcher";
 import BrandConsentGate from "./components/Others/BrandConsentGate";
 import { ToastProvider } from "./components/Others/ToastProvider";
 import { ModalProvider } from "./modals/ModalContext";
@@ -81,6 +82,7 @@ function App() {
       <ModalProvider>
         <BrandConsentGate />
         {isSyncEnabled() && <SyncOnboardingWatcher />}
+        <ExperienceOnboardingWatcher />
         <FilePreviewProvider>
           <FeatureGuideProvider>
             <PublicRoute />

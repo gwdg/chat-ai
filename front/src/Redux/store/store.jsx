@@ -20,7 +20,7 @@ const persistConfig = {
     "user_settings",
     "migration_data",
   ],
-  version: 12,
+  version: 13,
   migrate: createMigrate(migrations, { debug: true })
 };
 
@@ -52,6 +52,8 @@ const getDefaultState = () => {
       completed_use_cases: [],
       suppressed_tutorials: [],
       sync_onboarding_dismissed: false,
+      experience_onboarding_dismissed: false,
+      feedback_notice_dismissed: false,
       theme: "default",
       consent_acceptance: {},
     },

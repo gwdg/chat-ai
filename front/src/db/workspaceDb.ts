@@ -13,6 +13,7 @@ import type {
   WorkspaceAgentRow,
   WorkspaceAgentSessionRow,
   WorkspaceFileReferenceRow,
+  TeamParticipantRow,
 } from "./dbTypes";
 import { defaultCapabilities } from "../workspace/capabilities";
 import { getDeviceId, DEVICE_PLANE_KINDS } from "../workspace/deviceId";
@@ -438,7 +439,21 @@ export async function getWorkspace(id: string): Promise<WorkspaceRow | undefined
 
 export async function updateWorkspace(
   id: string,
-  patch: Partial<Pick<WorkspaceRow, "name" | "icon" | "color" | "pinned">>,
+  patch: Partial<
+    Pick<
+      WorkspaceRow,
+      | "name"
+      | "icon"
+      | "color"
+      | "pinned"
+      | "teamLanguage"
+      | "teamEnabled"
+      | "teamMaxTurns"
+      | "teamDiscussionParadigm"
+      | "teamShareOutput"
+      | "teamSuggestReplies"
+    >
+  >,
 ): Promise<void> {
   const trimmed = patch.name?.trim();
   if (patch.name !== undefined && !trimmed) {
@@ -461,6 +476,34 @@ export async function updateWorkspace(
     ...(patch.icon ? { icon: patch.icon } : {}),
     ...(patch.color ? { color: patch.color } : {}),
     ...(typeof patch.pinned === "boolean" ? { pinned: patch.pinned } : {}),
+    ...(patch.teamLanguage === "auto" ||
+    patch.teamLanguage === "en" ||
+    patch.teamLanguage === "de"
+      ? { teamLanguage: patch.teamLanguage }
+      : {}),
+    ...(typeof patch.teamEnabled === "boolean"
+      ? { teamEnabled: patch.teamEnabled }
+      : {}),
+    ...(typeof patch.teamShareOutput === "boolean"
+      ? { teamShareOutput: patch.teamShareOutput }
+      : {}),
+    ...(typeof patch.teamSuggestReplies === "boolean"
+      ? { teamSuggestReplies: patch.teamSuggestReplies }
+      : {}),
+    ...(patch.teamDiscussionParadigm === "memory" ||
+    patch.teamDiscussionParadigm === "relay" ||
+    patch.teamDiscussionParadigm === "report" ||
+    patch.teamDiscussionParadigm === "debate"
+      ? { teamDiscussionParadigm: patch.teamDiscussionParadigm }
+      : {}),
+    ...(Number.isFinite(patch.teamMaxTurns)
+      ? {
+          teamMaxTurns: Math.min(
+            6,
+            Math.max(1, Math.round(Number(patch.teamMaxTurns))),
+          ),
+        }
+      : {}),
     lastModified: now(),
   };
   await db.workspaces.update(id, patchRow);
@@ -490,6 +533,7 @@ export async function deleteWorkspace(id: string): Promise<void> {
       db.workspace_chats,
       db.workspace_agents,
       db.workspace_agent_sessions,
+      db.workspace_participants,
     ],
     async () => {
       await db.workspace_transfers.where("workspaceId").equals(id).delete();
@@ -497,6 +541,7 @@ export async function deleteWorkspace(id: string): Promise<void> {
       await db.workspace_chats.where("workspaceId").equals(id).delete();
       await db.workspace_agents.where("workspaceId").equals(id).delete();
       await db.workspace_agent_sessions.where("workspaceId").equals(id).delete();
+      await db.workspace_participants.where("workspaceId").equals(id).delete();
       await db.workspace_sources.where("workspaceId").equals(id).delete();
       await db.workspaces.delete(id);
     },
@@ -1375,4 +1420,254 @@ export async function renameWorkspaceAgentSession(
     );
     await db.workspace_agent_sessions.delete(link.id);
   }
+}
+
+// ---------- AI team (workspace participants) ----------
+
+const participantSlug = (name: string) =>
+  name
+    .toLowerCase()
+    .normalize("NFKD")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 48) || "member";
+
+/**
+ * One team member per workspace. A name collision inside the workspace gets a
+ * numeric suffix, because the chair and the message metadata reference the slug.
+ */
+async function uniqueParticipantSlug(
+  workspaceId: string,
+  name: string,
+  ignoreId?: string,
+): Promise<string> {
+  const base = participantSlug(name);
+  const rows = await db.workspace_participants
+    .where("workspaceId")
+    .equals(workspaceId)
+    .toArray();
+  const taken = new Set(
+    rows.filter((row) => row.id !== ignoreId).map((row) => row.slug),
+  );
+  if (!taken.has(base)) return base;
+  for (let index = 2; index < 100; index += 1) {
+    const candidate = `${base}-${index}`;
+    if (!taken.has(candidate)) return candidate;
+  }
+  return `${base}-${Date.now()}`;
+}
+
+export async function listTeamParticipants(
+  workspaceId?: string,
+): Promise<TeamParticipantRow[]> {
+  if (!workspaceId) return [];
+  const rows = await db.workspace_participants
+    .where("workspaceId")
+    .equals(workspaceId)
+    .toArray();
+  return rows.sort(
+    (a, b) => a.createdAt - b.createdAt || a.slug.localeCompare(b.slug),
+  );
+}
+
+/** Every workspace's members that are switched on, for the round that runs in a chat. */
+export async function listEnabledTeamParticipants(
+  workspaceIds: string[],
+): Promise<TeamParticipantRow[]> {
+  if (!workspaceIds.length) return [];
+  const rows = await db.workspace_participants
+    .where("workspaceId")
+    .anyOf(workspaceIds)
+    .toArray();
+  return rows
+    .filter((row) => row.enabled)
+    .sort((a, b) => a.createdAt - b.createdAt || a.slug.localeCompare(b.slug));
+}
+
+export async function getTeamParticipant(
+  id: string,
+): Promise<TeamParticipantRow | undefined> {
+  return id ? db.workspace_participants.get(id) : undefined;
+}
+
+export type SaveTeamParticipantInput = {
+  id?: string;
+  workspaceId: string;
+  name: string;
+  prompt: string;
+  sourcePath?: string | null;
+  model?: string | null;
+  saying?: { en: string; de: string } | null;
+  catalogueId?: string | null;
+  catalogueLanguage?: "en" | "de" | null;
+  cataloguePromptHash?: string | null;
+  enabled?: boolean;
+};
+
+/** A team member with that name or file already exists in the workspace. */
+export class DuplicateTeamMemberError extends Error {
+  readonly code = "DUPLICATE_MEMBER";
+
+  constructor() {
+    super("A team member with this name already exists in this workspace");
+    this.name = "DuplicateTeamMemberError";
+  }
+}
+
+/**
+ * One member per name and one member per AGENTS.md file: a second row pointing at
+ * the same role would answer twice with the same behaviour, and two rows sharing a
+ * file cannot be edited apart. Renaming a member to a sibling's name is refused too.
+ */
+async function assertUniqueTeamParticipant(
+  workspaceId: string,
+  name: string,
+  sourcePath: string | null | undefined,
+  ignoreId?: string,
+) {
+  const rows = await db.workspace_participants
+    .where("workspaceId")
+    .equals(workspaceId)
+    .toArray();
+  const normalized = name.trim().toLowerCase();
+  if (
+    rows.some(
+      (row) =>
+        row.id !== ignoreId &&
+        (row.name.trim().toLowerCase() === normalized ||
+          (Boolean(sourcePath) && row.sourcePath === sourcePath)),
+    )
+  ) {
+    throw new DuplicateTeamMemberError();
+  }
+}
+
+export async function saveTeamParticipant(
+  input: SaveTeamParticipantInput,
+): Promise<string> {
+  const name = input.name.trim();
+  if (!name) throw new Error("A team member needs a name");
+  const apiName = name.slice(0, 80);
+  await assertUniqueTeamParticipant(
+    input.workspaceId,
+    apiName,
+    input.sourcePath,
+    input.id,
+  );
+  if (!input.id) {
+    const id = newId();
+    const slug = await uniqueParticipantSlug(input.workspaceId, apiName);
+    const timestamp = now();
+    await db.workspace_participants.add({
+      id,
+      workspaceId: input.workspaceId,
+      slug,
+      name: apiName,
+      prompt: input.prompt,
+      sourcePath: null,
+      model: input.model ?? null,
+      ...(input.saying ? { saying: input.saying } : {}),
+      ...(input.catalogueId ? { catalogueId: input.catalogueId } : {}),
+      ...(input.catalogueLanguage
+        ? { catalogueLanguage: input.catalogueLanguage }
+        : {}),
+      ...(input.cataloguePromptHash
+        ? { cataloguePromptHash: input.cataloguePromptHash }
+        : {}),
+      enabled: input.enabled !== false,
+      createdAt: timestamp,
+      lastModified: timestamp,
+    });
+    return id;
+  }
+  const existing = await db.workspace_participants.get(input.id);
+  if (!existing) throw new Error("Team member not found");
+  const slug =
+    existing.name === apiName
+      ? existing.slug
+      : await uniqueParticipantSlug(input.workspaceId, apiName, existing.id);
+  await db.workspace_participants.update(input.id, {
+    name: apiName,
+    slug,
+    prompt: input.prompt,
+    sourcePath: null,
+    ...(input.model !== undefined ? { model: input.model ?? null } : {}),
+    ...(input.saying !== undefined ? { saying: input.saying ?? undefined } : {}),
+    ...(input.catalogueId !== undefined
+      ? { catalogueId: input.catalogueId ?? undefined }
+      : {}),
+    ...(input.catalogueLanguage !== undefined
+      ? { catalogueLanguage: input.catalogueLanguage ?? undefined }
+      : {}),
+    ...(input.cataloguePromptHash !== undefined
+      ? { cataloguePromptHash: input.cataloguePromptHash ?? undefined }
+      : {}),
+    ...(typeof input.enabled === "boolean" ? { enabled: input.enabled } : {}),
+    lastModified: now(),
+  });
+  return input.id;
+}
+
+export async function setTeamParticipantEnabled(
+  id: string,
+  enabled: boolean,
+): Promise<void> {
+  await db.workspace_participants.update(id, {
+    enabled,
+    lastModified: now(),
+  });
+}
+
+export async function deleteTeamParticipant(id: string): Promise<void> {
+  await db.workspace_participants.delete(id);
+}
+
+const EMPTY_PARTICIPANTS: TeamParticipantRow[] = [];
+
+export function useTeamParticipants(
+  workspaceId?: string,
+): TeamParticipantRow[] {
+  return (
+    useLiveQuery(
+      async () => listTeamParticipants(workspaceId),
+      [workspaceId],
+      EMPTY_PARTICIPANTS,
+    ) ?? EMPTY_PARTICIPANTS
+  );
+}
+
+/**
+ * The members of several workspaces in one live query. A chat may be attached to
+ * more than one workspace, and the panel groups the rows itself.
+ */
+export function useTeamParticipantsFor(
+  workspaceIds: string[],
+): TeamParticipantRow[] {
+  const ids = [...new Set((workspaceIds || []).filter(Boolean))];
+  const key = ids.join(",");
+  return (
+    useLiveQuery(
+      async () => {
+        if (!ids.length) return EMPTY_PARTICIPANTS;
+        const rows = await db.workspace_participants
+          .where("workspaceId")
+          .anyOf(ids)
+          .toArray();
+        return rows.sort((a, b) => a.createdAt - b.createdAt);
+      },
+      [key],
+      EMPTY_PARTICIPANTS,
+    ) ?? EMPTY_PARTICIPANTS
+  );
+}
+
+/**
+ * Puts a removed member back exactly as it was, for a reverted proposal. The
+ * AGENTS.md file was never deleted, so the row is all that has to return.
+ */
+export async function restoreTeamParticipant(
+  row: TeamParticipantRow,
+): Promise<void> {
+  if (!row?.id || !row.workspaceId) return;
+  await db.workspace_participants.put({ ...row });
 }

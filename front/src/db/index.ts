@@ -33,6 +33,7 @@ import type {
   WorkspaceChatRow,
   WorkspaceAgentRow,
   WorkspaceAgentSessionRow,
+  TeamParticipantRow,
   AgentSessionRow,
   AgentSessionMessageRow,
   WorkspaceNodeRow,
@@ -59,6 +60,7 @@ export class AppDB extends Dexie {
   workspace_chats!: Table<WorkspaceChatRow, string>
   workspace_agents!: Table<WorkspaceAgentRow, string>
   workspace_agent_sessions!: Table<WorkspaceAgentSessionRow, string>
+  workspace_participants!: Table<TeamParticipantRow, string>
   agent_sessions!: Table<AgentSessionRow, string>
   agent_session_messages!: Table<AgentSessionMessageRow, string>
   workspace_nodes!: Table<WorkspaceNodeRow, string>
@@ -390,6 +392,69 @@ export class AppDB extends Dexie {
     // service, never in this database; only the source rows and their mounts are
     // left over, and a source without a provider would break the workspace page.
     this.version(20).stores({}).upgrade(removeLegacyArcanaSourcesUpgrade);
+
+    // AI team members of a workspace (the right panel's "Team" tab). The rows are
+    // workspace-scoped, never indexed by conversation: a participant answers in
+    // every chat attached to its workspace.
+    this.version(21).stores({
+      workspace_participants:
+        'id, workspaceId, slug, [workspaceId+slug], [workspaceId+enabled]',
+    });
+
+    // The team's prompts used to live as `agents/<slug>/AGENTS.md` files inside the
+    // workspace, which put app data next to the user's own work. Adopt the file text
+    // into the row, clear the path, and remove the role file the app owned (only the
+    // exact `agents/<slug>/AGENTS.md` of that member; anything else stays).
+    this.version(22).upgrade(async () => {
+      const participants = await this.table("workspace_participants").toArray();
+      for (const member of participants) {
+        if (!member.sourcePath) continue;
+        const path = String(member.sourcePath).startsWith("/")
+          ? member.sourcePath
+          : `/${member.sourcePath}`;
+        const sourceId = `workspace-browser:${member.workspaceId}`;
+        const nodes = await this.table("workspace_nodes")
+          .where("[sourceId+path]")
+          .equals([sourceId, path])
+          .toArray();
+        const node = nodes.sort((a, b) => (a.id < b.id ? -1 : 1))[0];
+        let prompt = member.prompt;
+        if (node) {
+          const blob = await this.table("workspace_blobs").get(node.id);
+          if (blob?.data) {
+            const text = new TextDecoder().decode(blob.data);
+            if (text.trim()) prompt = text;
+          }
+        }
+        await this.table("workspace_participants").update(member.id, {
+          prompt,
+          sourcePath: null,
+        });
+        if (!node) continue;
+        if (
+          path.toLowerCase() !==
+          `/agents/${member.slug}/AGENTS.md`.toLowerCase()
+        ) {
+          continue;
+        }
+        await this.table("workspace_blobs").delete(node.id).catch(() => {});
+        await this.table("workspace_nodes").delete(node.id).catch(() => {});
+        for (const dir of [`/agents/${member.slug}`, "/agents"]) {
+          const children = await this.table("workspace_nodes")
+            .where("[sourceId+parentPath]")
+            .equals([sourceId, dir])
+            .count();
+          if (children) break;
+          const rows = await this.table("workspace_nodes")
+            .where("[sourceId+path]")
+            .equals([sourceId, dir])
+            .toArray();
+          for (const row of rows) {
+            await this.table("workspace_nodes").delete(row.id);
+          }
+        }
+      }
+    });
   }
 }
 
@@ -905,6 +970,26 @@ export async function getLastModifiedConversationMeta(): Promise<ConversationRow
 
 export async function getConversationMeta(conversationId: string): Promise<ConversationRow | undefined> {
   return await db.conversations.get(conversationId);
+}
+
+/**
+ * Resolves the segment after `/chats/` in the agent VFS to a conversation id.
+ * `/chats/<conversation id>` is the canonical path; the workspace tree labels
+ * that folder with the chat title, so a title is accepted as an alias too
+ * (case-insensitive, only when exactly one chat carries it).
+ */
+export async function resolveChatFolderConversationId(
+  reference: string,
+): Promise<string | null> {
+  const wanted = String(reference ?? "").trim();
+  if (!wanted) return null;
+  const direct = await db.conversations.get(wanted);
+  if (direct) return direct.id;
+  const lower = wanted.toLowerCase();
+  const matches = (await db.conversations.toArray()).filter(
+    (row) => String(row.title ?? "").trim().toLowerCase() === lower,
+  );
+  return matches.length === 1 ? matches[0].id : null;
 }
 
 // Get list of conversation Metas

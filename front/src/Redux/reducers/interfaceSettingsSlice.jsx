@@ -14,6 +14,8 @@ export const DEVICE_ONLY_INTERFACE_SETTINGS = Object.freeze([
   "count_announcement",
   "agree_web_search",
   "sync_onboarding_dismissed",
+  "experience_onboarding_dismissed",
+  "feedback_notice_dismissed",
   // A brand theme and a consent record describe this device and this person's
   // decision here; another device starts with the default colours and is asked
   // for its own consent.
@@ -50,6 +52,10 @@ const interfaceSettingsSlice = createSlice({
     completed_use_cases: [],
     suppressed_tutorials: [],
     sync_onboarding_dismissed: false,
+    experience_onboarding_dismissed: false,
+    // The first rating shows a one-time card that names what actually leaves the
+    // browser (the transcript or only the rating, depending on the switch).
+    feedback_notice_dismissed: false,
     // The active brand theme id, `"default"` for the brand's ordinary light/dark
     // pair. Device-local: another device starts with the default colours.
     theme: "default",
@@ -187,6 +193,14 @@ const interfaceSettingsSlice = createSlice({
     dismissSyncOnboarding: (state) => {
       state.sync_onboarding_dismissed = true;
     },
+    // The experience chooser is offered once per browser, like the sync offer.
+    dismissExperienceOnboarding: (state) => {
+      state.experience_onboarding_dismissed = true;
+    },
+    // The reader has seen what a rating sends; the card does not return.
+    dismissFeedbackNotice: (state) => {
+      state.feedback_notice_dismissed = true;
+    },
     // The brand theme is a plain id; `"default"` returns to the brand's light
     // and dark palettes. Any non-string clears to the default.
     setBrandTheme: (state, action) => {
@@ -291,6 +305,10 @@ export const selectSuppressedTutorials = (state) =>
   state.interface_settings.suppressed_tutorials ?? EMPTY_LIST;
 export const selectSyncOnboardingDismissed = (state) =>
   state.interface_settings.sync_onboarding_dismissed === true;
+export const selectExperienceOnboardingDismissed = (state) =>
+  state.interface_settings.experience_onboarding_dismissed === true;
+export const selectFeedbackNoticeDismissed = (state) =>
+  state.interface_settings.feedback_notice_dismissed === true;
 export const selectBrandTheme = (state) =>
   state.interface_settings.theme ?? "default";
 // The consent record for one brand, or null when it has not been accepted yet.
@@ -306,7 +324,9 @@ export const {
   setShowUsageInSidebar, setWarning, toggleTopic, collapseTopics, expandTopics,
   toggleExpandedAgent,
   setConversationSort, setConversationGrouping, markTutorialCompleted, markUseCaseCompleted,
-  suppressTutorial, dismissSyncOnboarding, importInterfaceSettings,
+  suppressTutorial, dismissSyncOnboarding, dismissExperienceOnboarding,
+  dismissFeedbackNotice,
+  importInterfaceSettings,
   setBrandTheme, acceptBrandConsent,
 } = interfaceSettingsSlice.actions;
 export default interfaceSettingsSlice.reducer;

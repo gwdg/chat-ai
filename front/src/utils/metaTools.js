@@ -8,6 +8,7 @@ import {
 import {
   buildFeatureGuidePrompt,
   isFeatureGuideAvailable,
+  isFeatureGuideVisible,
 } from "../config/featureGuides";
 import {
   buildUseCasePrompt,
@@ -24,10 +25,13 @@ import {
   brandRestrictionSummary,
   isBrandLocked,
 } from "../config/brandPolicy";
+import { getDefaultUserSettings } from "../Redux/reducers/userSettingsReducer";
 import {
-  getDefaultUserSettings,
-  selectAdvancedMode,
-} from "../Redux/reducers/userSettingsReducer";
+  EXPERIENCE_UI_PIECES,
+  experienceDefaults,
+  resolveExperience,
+  storedExperienceLevel,
+} from "../config/experience";
 import { brandThemes, currentBrand } from "../config/brands";
 import {
   brandConsentGate,
@@ -59,10 +63,13 @@ import { fetchAgentSessions } from "../agents/agentSessions";
 import { filterSessionTree } from "../agents/workspaceAgentSessions";
 import {
   getConversationWorkspaceIds,
+  getWorkspace,
+  listTeamParticipants,
   listWorkspaceMounts,
   listWorkspaceSources,
   listWorkspaceSummaries,
 } from "../db/workspaceDb";
+import { normalizeTeamDiscussionParadigm } from "../team/paradigm";
 import {
   getOpencodeInfo,
   getOpencodeSessionStatus,
@@ -132,9 +139,15 @@ function buildSettingsLines(userSettings = {}, interfaceSettings = {}) {
   const htmlSanitization = renderingLocked
     ? renderingDefaults.html_sanitization
     : (userSettings.html_sanitization ?? "strict");
-  // GAIA fixes advanced mode by role, so report the effective value rather than
-  // a stored preference that never reaches the sidebar.
-  const advancedMode = selectAdvancedMode({ user_settings: userSettings });
+  // The brand and the course role cap the level, so report the effective value
+  // rather than a stored preference that never reaches the sidebar.
+  const experience = resolveExperience({
+    stored: userSettings,
+    brand: activeBrand,
+  });
+  const defaults = experienceDefaults(experience.level);
+  const levelBoolean = (value, fallback) =>
+    typeof value === "boolean" ? value : fallback;
   // Without the memories feature the stored memory mode and groups are inert;
   // reporting them would invite the model to propose a change that cannot apply.
   const memoriesFeature = isFeatureEnabled("memories");
@@ -151,7 +164,7 @@ function buildSettingsLines(userSettings = {}, interfaceSettings = {}) {
       const count = memories.filter(
         (memory) => (memory.groupId ?? "default") === group.id,
       ).length;
-      return `${group.name} (${count} memories)`;
+      return `${group.name} (id: ${group.id}, ${count} memories)`;
     })
     .join(", ");
   const sendWithEnter =
@@ -224,16 +237,17 @@ function buildSettingsLines(userSettings = {}, interfaceSettings = {}) {
     `- Request timeout: ${Math.round((userSettings.timeout ?? 300000) / 1000)} seconds`,
     `- End-to-end encryption: ${e2eeKeys.length} key${e2eeKeys.length === 1 ? "" : "s"} configured; encrypted models: ${keyedModels.length ? keyedModels.join(", ") : "none"}`,
     `- Encrypted server synchronization (settings sync): ${userSettings.sync?.enabled === true ? "enabled" : "disabled"}; automatic sync: ${userSettings.sync?.auto !== false ? "on" : "off"}. The vault key and passphrase are never available to the Meta chat; creating or unlocking the copy happens in Data settings.`,
-    `- Suggest follow-up prompts: ${yesNo(userSettings.suggest_user_prompts)}`,
-    ...(isAgentsEnabled() || isFeatureEnabled("mcp_servers")
+    `- Suggest follow-up prompts: ${yesNo(levelBoolean(userSettings.suggest_user_prompts, defaults.followUpSuggestions))} (${defaults.followUpSuggestions ? "on" : "off"} by default at this level)`,
+    ...(isAgentsEnabled() || isFeatureEnabled("mcp_servers") || isArcanasEnabled()
       ? [
-          `- Advanced mode (Agents and MCP Servers sections in the sidebar): ${advancedMode ? "on" : "off"}${advancedMode ? "" : " — both sections stay hidden until it is switched on; chats, topics and workspaces remain visible"}`,
-
+          `- Experience level: ${experience.level} (beginner, intermediate or advanced; the brand, deployment and course role may cap it, and this is the effective level)`,
+          `- Experience edit switches: Arcanas ${experience.manage.arcanas ? "on" : "off"}, Agents ${experience.manage.agents ? "on" : "off"} — a switch only changes an already visible area and never grants service permissions. MCP server management has no switch: it is available at Advanced and ${experience.manage.mcp_servers ? "is available now" : "is not available at this level or for this account"}`,
+          `- Hidden interface pieces: ${EXPERIENCE_UI_PIECES.filter((piece) => experience.ui[piece] === false).join(", ") || "none"} (only an Advanced user can hide a piece, and only if the deployment or brand still offers it)`,
         ]
       : []),
     `- Set title only on first prompt: ${yesNo(userSettings.set_title_once)}`,
     `- Conversation summaries: ${yesNo(userSettings.conversation_summaries)}`,
-    `- Show message timestamps: ${yesNo(userSettings.show_timestamps)}`,
+    `- Show message timestamps: ${yesNo(levelBoolean(userSettings.show_timestamps, defaults.messageTimestamps))} (${defaults.messageTimestamps ? "on" : "off"} by default at this level)`,
     ...(isDataClassificationEnabled()
       ? [
           `- Show the data classification switch: ${yesNo(
@@ -903,6 +917,17 @@ export const META_TOOL_DEFINITIONS = [
     ["server"],
   ),
   tool(
+    "list_team_members",
+    "List a workspace's AI team: each member's name, slug, enabled state, source file, answer language, discussion paradigm and whether its output is shared with the chat model. Team members answer in the workspace's chats.",
+    {
+      workspace: {
+        type: "string",
+        description: "Workspace id or name",
+      },
+    },
+    ["workspace"],
+  ),
+  tool(
     "list_workspaces",
     "List the user's workspaces with ids, names, pinned state, creation and modification times, attached agent and chat ids, file sources (kind, label, status), and mounts. Workspace file contents are not readable with this tool.",
   ),
@@ -1040,7 +1065,7 @@ export async function getAgentFileChanges({
 } = {}) {
   const since =
     parseSince(sinceInput) || Date.now() - 24 * 60 * 60 * 1000;
-  if (!agents.length) return "No connected agents.";
+  if (!agents.length) return "No connected agentic coding agents.";
   const recent = await recentAgentFiles(agents, since);
   return [
     `Agent files modified since ${new Date(since).toISOString()}:`,
@@ -1474,7 +1499,7 @@ export function createMetaToolRunner({
           const count = (memories || []).filter(
             (memory) => (memory.groupId ?? "default") === group.id,
           ).length;
-          return `- ${group.name} (${count} memories)`;
+          return `- ${group.name} (id: ${group.id}, ${count} memories)`;
         });
         const defaultGroupId = userSettings.default_memory_group ?? "default";
         const groupOverride = metaSettings?.memory_group_override;
@@ -1649,6 +1674,38 @@ export function createMetaToolRunner({
             error instanceof Error ? error.message : String(error)
           }`;
         }
+      }
+
+      case "list_team_members": {
+        if (!isFeatureEnabled("workspaces")) {
+          return "Workspaces are not available.";
+        }
+        const summaries = await listWorkspaceSummaries();
+        const needle = String(args?.workspace || "").trim().toLowerCase();
+        const workspace =
+          summaries.find((entry) => entry.id === args?.workspace) ||
+          summaries.find((entry) => entry.name.toLowerCase() === needle);
+        if (!workspace) return "Workspace not found.";
+        const [members, row] = await Promise.all([
+          listTeamParticipants(workspace.id),
+          getWorkspace(workspace.id),
+        ]);
+        const language = row?.teamLanguage ?? "auto";
+        const active = row?.teamEnabled !== false;
+        const shareOutput = row?.teamShareOutput !== false;
+        const suggestReplies = row?.teamSuggestReplies !== false;
+        const paradigm = normalizeTeamDiscussionParadigm(
+          row?.teamDiscussionParadigm,
+        );
+        const head = `AI team of ${workspace.name} (id: ${workspace.id}); answer language: ${language}; discussion paradigm: ${paradigm}; team ${active ? "active" : "paused"}; team output shared with the chat model: ${shareOutput ? "on" : "off"}; reply suggestions for characters: ${suggestReplies ? "on" : "off"}`;
+        if (!members.length) return `${head}\n(no members)`;
+        return [
+          head,
+          ...members.map(
+            (member) =>
+              `- ${member.name} (slug: ${member.slug}, ${member.enabled ? "enabled" : "disabled"})`,
+          ),
+        ].join("\n");
       }
 
       case "list_workspaces": {
@@ -1978,13 +2035,17 @@ Sessions:\n${lines.join("\n") || "(no sessions)"}`;
       }
 
       case "list_tutorials": {
-        return `<feature_guides>\n${buildFeatureGuidePrompt()}\n</feature_guides>\n\n<use_cases>\n${buildUseCasePrompt()}\n</use_cases>`;
+        const level = storedExperienceLevel(userSettings);
+        return `<feature_guides>\n${buildFeatureGuidePrompt(level)}\n</feature_guides>\n\n<use_cases>\n${buildUseCasePrompt()}\n</use_cases>`;
       }
 
       case "start_tutorial": {
         const id = String(args.id || "").trim();
         if (!isFeatureGuideAvailable(id)) {
           return "Feature guide not found or unavailable in this deployment.";
+        }
+        if (!isFeatureGuideVisible(id, storedExperienceLevel(userSettings))) {
+          return `Feature guide ${id} is not available at this experience level. It becomes available at a higher level; open Settings → Experience to change it.`;
         }
         window.dispatchEvent(
           new CustomEvent("chatai:start-feature-guide", { detail: { featureId: id } }),

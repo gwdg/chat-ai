@@ -89,6 +89,8 @@ import { showAdvancedSidebarSections } from "./sidebarVisibility";
 import SidebarUserCard from "./SidebarUserCard";
 import UserContainer from "../Header/UserContainer";
 import { usePanelLayout } from "../../hooks/usePanelLayout";
+import { useExperience } from "../../hooks/useExperience";
+import { experienceLevelIcon } from "./experienceLevelIcon";
 import AiServicesMenu from "./AiServicesMenu";
 import { useToast } from "../../hooks/useToast";
 import SidebarUsageSummary from "../../modals/UserSettings/SidebarUsageSummary";
@@ -110,7 +112,6 @@ import ArcanaList from "./ArcanaList";
 import CourseList from "./CourseList";
 import McpServerList from "./McpServerList";
 import { useBrand } from "../../config/BrandProvider";
-import { courseRoleFromUser } from "../../config/courseRoles";
 import { brandFeatureFlag } from "../../config/brandFeatures";
 import { isFeatureEnabled } from "../../config/deployment";
 import { isBrandExternalAllowed } from "../../config/brandPolicy";
@@ -148,27 +149,27 @@ export default function SidebarContent({
   const conversationSort = useSelector(selectConversationSort);
   const conversationGrouping = useSelector(selectConversationGrouping);
   const summariesEnabled = useSelector(selectConversationSummaries);
-  // Advanced mode is off by default: an ordinary account sees chats, topics and
-  // workspaces only; the Agents and MCP server lists stay hidden until it is on.
-  // The brand owns this for GAIA: a trainer always sees the advanced sections,
-  // a student never does, even when a stored preference says otherwise. The
-  // brand comes from context, so a role switch repaints the sidebar at once.
-  const storedAdvancedMode = useSelector(
-    (state) => state.user_settings.advanced_mode ?? false,
+  // The experience level decides whether the integration areas are visible;
+  // the brand/deployment/role ceilings decide the maximum, not the stored
+  // preference. Edit switches are resolved per area and checked by each list.
+  const experience = useExperience(userData);
+  const LevelIcon = experienceLevelIcon(experience.level);
+  const advancedMode = experience.seesAdvancedAreas;
+  // The level decides what may appear; the Advanced interface choices can only
+  // remove a piece that is already allowed. Agents stay off the sidebar until
+  // Advanced, where their edit switches also live.
+  const showWorkspaceSection =
+    isFeatureEnabled("workspaces") &&
+    experience.seesWorkspaces &&
+    experience.ui.workspaces;
+  const sections = showAdvancedSidebarSections(
+    advancedMode,
+    isAgentsEnabled(),
+    isArcanasEnabled(),
   );
-  const courseRole = courseRoleFromUser(userData, brand?.id);
-  const advancedMode =
-    courseRole === "trainer"
-      ? true
-      : courseRole === "student"
-        ? false
-        : storedAdvancedMode;
-  const { agents: showAgents, mcpServers: showMcpServers, arcanas: showArcanas } =
-    showAdvancedSidebarSections(
-      advancedMode,
-      isAgentsEnabled(),
-      isArcanasEnabled(),
-    );
+  const showAgents = sections.agents && experience.seesAgents && experience.ui.agents;
+  const showMcpServers = sections.mcpServers && experience.ui.mcp_servers;
+  const showArcanas = sections.arcanas && experience.ui.arcanas;
   const collapsedTopicIds = useSelector(selectCollapsedTopics) ?? [];
   const chatsCollapsed = collapsedTopicIds.includes("__chats__");
 
@@ -1018,9 +1019,30 @@ export default function SidebarContent({
     </button>
   );
 
+  const compactLevelButton = (
+    <button
+      type="button"
+      data-guide="experience-level-button"
+      onClick={() =>
+        openModal("userSettings", {
+          localState,
+          userData,
+          modelsData,
+          initialTab: "advanced",
+        })
+      }
+      aria-label={t("user_settings.experience.open_settings")}
+      title={t("user_settings.experience.open_settings")}
+      className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-base-content/60 transition-colors hover:bg-base-200 hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
+    >
+      <LevelIcon size={16} aria-hidden="true" />
+    </button>
+  );
+
   const compactLeftActions = (
     <>
       {compactUserButton}
+      {compactLevelButton}
       {isFeatureEnabled("meta_chat") && (
         <Tooltip text={t("meta_chat.help_tooltip")}>
           <button
@@ -1174,13 +1196,14 @@ export default function SidebarContent({
           className="flex-1 overflow-y-auto overflow-x-hidden"
           style={{ WebkitOverflowScrolling: "touch" }}
         >
-          {!hasSearch && (
+          {!hasSearch && experience.ui.pinned && (
             <PinnedSection
               chatCount={pinnedTopics.length + pinnedConversations.length}
               showAgents={showAgents}
+              showWorkspaces={showWorkspaceSection}
             >
               <TopicList {...topicListProps} variant="pinned" />
-              {isFeatureEnabled("workspaces") && (
+              {showWorkspaceSection && (
                 <WorkspaceList
                   variant="pinned"
                   onNavigate={onClose}
@@ -1451,7 +1474,7 @@ export default function SidebarContent({
                   renderConversationRow={renderConversationRow}
                 />
               )}
-              {isFeatureEnabled("workspaces") && (
+              {showWorkspaceSection && (
                 <>
                   <WorkspaceList
                     onNavigate={onClose}

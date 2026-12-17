@@ -126,6 +126,40 @@ describe("WorkspaceRightPanel preview tab", () => {
     expect(screen.queryByRole("tab", { name: "Agents" })).toBeNull();
   });
 
+  it("places the blue collapse arrow before the first tab and folds the panel", () => {
+    renderPanel();
+
+    const collapse = screen.getByRole("button", { name: "Close Sidebar" });
+    const firstTab = screen.getByRole("tab", { name: "What's New" });
+    expect(collapse).toHaveAttribute("data-guide", "close-right-panel");
+    expect(collapse.className).toContain("text-accent");
+    expect(collapse.querySelector("svg")?.getAttribute("class")).toContain(
+      "lucide-chevron-right",
+    );
+    expect(
+      collapse.compareDocumentPosition(firstTab) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(
+      screen.getByRole("tablist").parentElement.firstElementChild,
+    ).toContainElement(collapse);
+
+    fireEvent.click(collapse);
+
+    expect(screen.queryByRole("tablist")).toBeNull();
+    expect(localStorage.getItem("chatai.meta.changes-collapsed")).toBe("true");
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Expand right side panel" }),
+    );
+
+    expect(screen.getByRole("tablist")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("tab", { name: "Files" }));
+    expect(screen.getByRole("tab", { name: "Files" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+  });
+
   it("heads each workspace's files and rules a line between them", () => {
     workspaceMocks.rows = [
       { id: "ws-1", name: "One" },
@@ -384,7 +418,7 @@ describe("WorkspaceRightPanel on a compact screen", () => {
     expect(screen.queryByRole("tablist")).toBeNull();
   });
 
-  it("opens full width with a back control when the top bar asks for it", async () => {
+  it("opens full width with the close arrow before the tabs", async () => {
     renderPanel();
 
     act(() => {
@@ -393,7 +427,7 @@ describe("WorkspaceRightPanel on a compact screen", () => {
 
     expect(await screen.findByRole("tablist")).toBeInTheDocument();
     expect(
-      screen.getByRole("button", { name: "Back" }),
+      screen.getByRole("button", { name: "Close Sidebar" }),
     ).toBeInTheDocument();
     // The full-width layer is not resizable.
     expect(

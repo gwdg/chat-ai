@@ -332,6 +332,15 @@ changed-chat sync (`hooks/useFeedbackConversationSync.ts`) is gated the same way
 delivery at a time. `back` trusts its identity headers, so `GET`/`DELETE /feedback` may only be
 published behind an edge that overwrites them — verify that on the deployment, not in the UI.
 
+Two places name what actually leaves the browser, and both must follow that same condition
+(`isChatFeedbackEnabled()` + `feedback_enabled` + `feedback_send_transcripts` + consent):
+`Conversation/Motto.jsx` drops the "your conversations are never stored on our servers" reassurance
+while transcripts travel, and the comment box's `feedback.data_notice` switches between the transcript
+and the rating-only wording. The **first** rating on a device opens `FeedbackNoticeModal`
+(`feedback_notice_dismissed` in `interface_settings`, device-local) and continues the send only after
+the user confirms; the card names the transcript when it travels and says the chat text stays when it
+does not. A thumb clicked off and a comment box without text raise neither the card nor a request.
+
 `userSettings` maps to `VITE_USER_SETTINGS` (JSON) and seeds the Redux `user_settings` store through
 `Redux/reducers/userSettingsReducer.jsx#getDefaultUserSettings()`, which reuses the validation of a
 settings import. redux-persist rehydrates a profile's stored settings over that initial state, so
@@ -599,9 +608,11 @@ dash in the slot where a topic shows its collapse chevron, and never with a vert
 `SidebarContent` builds one `topicListProps` object and spreads it into both `TopicList` instances.
 Pinned workspaces and agents stay in `WorkspaceList` / `AgentList` as well, so the pinned row is a
 second view, not a move; they are unpinned from the pinned row's options menu or their own row's
-menu. The two copies fold independently: the pinned copy keys its `collapsed_topics` /
-`expanded_agents` ids through `Sidebar/pinnedState.ts` (`__pinned__:` prefix), so expanding or
-collapsing the pinned row leaves the same row in its own section untouched. `setWorkspacePinned`
+menu. An Advanced user can hide the whole Pinned section with `experience.ui.pinned` (§4.40); the
+items are not unpinned and remain in their normal lists, and lower levels never show that switch.
+The two copies fold independently: the pinned copy keys its `collapsed_topics` / `expanded_agents`
+ids through `Sidebar/pinnedState.ts` (`__pinned__:` prefix), so expanding or collapsing the pinned
+row leaves the same row in its own section untouched. `setWorkspacePinned`
 writes `WorkspaceRow.pinned` (unindexed, no Dexie bump) and
 `setAgentPinned` writes the localStorage agent entry. The new-chat row sits directly below the Chats
 band, above the search panel and the list.
@@ -656,16 +667,18 @@ leading-relaxed`, and a trailing control in the same 28 px slot (`Workspace/Work
 against `renderConversationRow` in `Sidebar/SidebarContent.tsx`) — so the two lists read at the same
 size; that was a deliberate choice on 2026-11-17, so keep them in step. The topic row also shows
 its "modified" metadata line when selected; the workspace row does not.
-Agents and MCP Servers are advanced sections: both, with their dividers and pinned agent rows, are
-rendered only while `user_settings.advanced_mode` is on (`selectAdvancedMode`, default off). The
-switch lives in one place only — the profile modal's Advanced tab
-(`modals/UserSettings/ChatPreferences.jsx`, `data-guide="profile-advanced-mode-preference"`). It was
+Agents, MCP Servers and Arcanas are the integration sections. They are visible from the user's
+**experience level** (`Intermediate` or `Advanced`), never at `Beginner`, and they are rendered only
+while `showAdvancedSidebarSections` also passes the module/feature gates (§4.40). The level lives in
+the profile modal's Experience tab (`modals/UserSettings/ChatPreferences.jsx`,
+`data-guide="profile-experience-preference"`); the tab id stays `advanced`. The old single switch was
 removed from the prompt box's chat settings panel at the admin's request (2026-11-17) so the prompt
-panel stays to model/temperature; with it off the sidebar is chats and topics. The switch is offered
-only while `isAdvancedModeUseful()` says a section can appear at all: the `agents` module, or the
-`mcp_servers` feature with brand `external.mcp` allowed, or the `arcanas` module. It must not
-require one of the others — a deployment with only Arcanas would otherwise have no way to reach its
-own section. The three sections are independent: the Agents list is not part of the MCP gate.
+panel stays to model/temperature. The level control is offered only while `isAdvancedModeUseful()`
+says a level-gated area can appear at all: the `workspaces` feature, the `agents` module, the
+`mcp_servers` feature with brand `external.mcp` allowed, or the `arcanas` module. It must not require
+one of the others — a deployment with only Arcanas (or only Workspaces) would otherwise have no way
+to reach its own area. The three sections are independent: the Agents list is not part of the MCP
+gate.
 The Arcanas section (`Sidebar/ArcanaList.tsx`) is the third advanced section and is additionally
 gated by `isArcanasEnabled()` through `showAdvancedSidebarSections`. Its own saia-rag health probe does **not**
 remove it: a deployment whose service is down (or is not reachable from this browser) still shows the
@@ -734,12 +747,15 @@ to the message, and highlights it briefly. `MarkdownLink` routes `/chat/...`, `/
 settings links dispatch `chatai:open-settings`, handled by
 `useSettingsDeepLink` in `ChatPage`/`MetaChatPage`, and `UserSettingsModal` opens the requested tab
 with a brief highlight. Its tabs are Profile, Usage (`UsageSettings.jsx` — the monthly and
-organization limits plus the sidebar switch), Chat, Privacy, Advanced (`AdvancedModePreference` and
-`RenderingPreferences`, including the reasoning-streaming switch), Memories, Encryption and Data;
-every rendering setting lives in Advanced, never in Chat. Privacy (`PrivacySettings.jsx`) holds the
-data-classification preference (`show_data_classification`, formerly in Chat) and the brand's
-voluntary **Consents** (`BrandConsentSettings`, the `consentGate` switches); the tab appears only
-while one of the two exists, so a brand without either has no Privacy tab. Profile is itself
+organization limits plus the sidebar switch), Chat (`RenderingPreferences`, including the
+reasoning-streaming switch), Privacy, Experience (`ExperiencePreference`), Memories, Encryption and
+Data. Every rendering setting lives in **Chat**; the Experience tab holds only the level, the
+per-area edit switches and the Advanced interface list. Encryption, Data and the rendering block are
+hidden at Beginner and return with Intermediate; temperature/top-p appear only at Advanced.
+Privacy (`PrivacySettings.jsx`) holds the data-classification preference
+(`show_data_classification`, formerly in Chat) and the brand's voluntary **Consents**
+(`BrandConsentSettings`, the `consentGate` switches); the tab appears only while one of the two
+exists, so a brand without either has no Privacy tab. Profile is itself
 `ProfileSettings.jsx` with three sections: **User** (`UserInfoContainer`), **Institution**
 (`InstituteSection`, brand data that also renders while `/user` is loading) and **Feedback**
 (the switch for `feedback_enabled` above the collected-feedback card, only while a receiver is
@@ -796,7 +812,9 @@ renders a right-panel toggle next to `WarningExternalModel` instead (gated by th
 feature). It dispatches `chatai:toggle-right-side-panel`, `MetaChangesPanel` toggles and announces
 `chatai:right-side-panel-state` with `{open}`; `useRightPanelOpen` reads it, and `AppFrame` hides the
 central column while the panel is open on compact. The open panel takes the whole content column,
-shows a back control instead of the collapse chevron, and does not write the phone choice back to
+shows the same blue arrow as the left sheet (`ChevronLeft`, `sidebar.close_sidebar`, `data-guide`
+`close-right-panel`) to the left of the first tab instead of the collapse chevron, and does not write
+the phone choice back to
 localStorage. `WorkspaceRightPanel` ignores the router's `openWorkspacePanel` intent on compact (but
 consumes it), so a chat or workspace click lands on its content, never on Files. Its tab strip is
 compact (11 px, `whitespace-nowrap`) and wraps:
@@ -818,17 +836,17 @@ returns top-level and subagent sessions with the active one marked; `get_agent_h
 optional session id or title. The `AGENT_SESSION` proposal creates, switches, or deletes sessions;
 creating is revertible by returning to the previous session and deleting the created one, while
 deleting is not revertible. Normal chats expose the same access only for workspace-connected
-agents through `connected_agent_list_sessions`, `connected_agent_switch_session`,
-`connected_agent_remove_session`, and the `session` argument of `connected_agent_history`.
+agents through `connected_agentic_coding_list_sessions`, `connected_agentic_coding_switch_session`,
+`connected_agentic_coding_remove_session`, and the `session` argument of `connected_agentic_coding_history`.
 Those chat tools are scoped to the workspace: `connectedAgentTools.ts` resolves the chat's
 workspaces, then filters each agent's session tree with the `workspace_agent_sessions` links of the
 workspaces that link that agent (`filterSessionTree`), so a chat can only list, read, switch to or
-delete sessions attached to its own workspace. `connected_agent_history` uses the active session by
+delete sessions attached to its own workspace. `connected_agentic_coding_history` uses the active session by
 default and refuses when that session is not itself attached, instead of reading it anyway, while the
 names lookup resolves titles inside the filtered tree. An agent attached only through
 `bridgeWorkspaceId` (whole-workspace bridge, no session links) keeps access to all of its sessions.
-A chat attached to a workspace always receives the `connected_agent_*` tools, even when no agent is
-attached: `connected_agents_status` then answers "no agents attached", and the system prompt lists
+A chat attached to a workspace always receives the `connected_agentic_coding_*` tools, even when no agent is
+attached: `connected_agentic_coding_status` then answers "no agents attached", and the system prompt lists
 the attached agents by name so the model does not have to guess from a generic tool description.
 The tools' file operations read the agent's own (possibly remote) OpenCode filesystem over HTTP, so
 they work without a bridge or an attached workspace mount.
@@ -855,6 +873,20 @@ outcome.
 feature-specific setting, expose its current value through a Meta-chat read tool (or an existing
 tool’s output) and add a confirmable mutation marker with `MetaActionCard` apply/revert support. Do
 not ship a setting that the Meta chat cannot read or propose to change.
+
+Both slices are covered, through two different apply paths: `user_settings` goes through one
+`importUserSettings` call, and the account-wide `interface_settings` preferences through
+`importInterfaceSettings` (plus `setBrandTheme` for `theme`, which the sync import deliberately skips
+because it is device-local). `metaActions.js#INTERFACE_SETTING_KEYS` is the list; a value it does not
+accept is dropped before the card renders. Three groups stay out on purpose and must not be added
+without a decision: **consent records** (`agree_web_search`, `consent_acceptance` — a disclaimer
+acceptance is the user's act, not a preference the model may perform), **window state and counters**
+(`show_sidebar`, `show_settings`, `collapsed_topics`, `expanded_agents`, `count_*`), and the
+**one-time onboarding flags** plus the tutorial-progress lists. E2EE public keys are imported only in
+Settings → Encryption (`E2EE_ASSIGN` binds an existing key, it never imports one). Memory groups have
+their own marker (`MEMORY_GROUP` with `add`/`rename`/`delete`); deleting a group moves its memories to
+the standard group exactly like the reducer. The default model is a `SET_SETTING` key and is stored as
+the `/models` row, validated against `modelsData` at apply time.
 
 The Meta chat honors the conversation's effective memory mode and group for memory learning: in
 Learn mode it runs the same memory update path as normal chat and writes learned/replaced memories
@@ -900,9 +932,18 @@ also behind `arcanas`, `feedback` / `speech_output` / `sync_setup` behind their 
 also behind `agents`, `workspaces` or `mcp_servers`). The `institution` guide is behind
 `hasBrandInstitute()` (`config/brandPolicy.js`), because the Profile → Institution screen it targets
 exists only for a brand that describes itself or narrows something — a runtime condition, not a
-deployment switch, so check it with `npm run validate:guides` after changing it. `validate:guides` fails on
-an availability entry that names an unknown id and on a tools or Meta-chat guide without one; it
-also fails when a use case steps through a gated tutorial without carrying the same gate.
+deployment switch, so check it with `npm run validate:guides` after changing it.
+
+**A guide also follows the experience level.** `FEATURE_GUIDE_MIN_LEVEL` names the guides whose first
+useful target is Intermediate or Advanced (workspace, tools, rendering, E2EE, Data, MCP and Arcana
+management, agent guides); `isFeatureGuideVisible(id, level)` combines that with the module/brand
+predicate. The catalogue, `FeatureGuideCard`, `buildFeatureGuidePrompt(level)` and `start_tutorial`
+use it; `FeatureGuideContext#startGuide` opens Experience instead of a dead tour when a direct
+`/tutorial/<id>` link names a guide above the user's level. Use cases keep their module gate, but
+their first gated tutorial redirects the same way. `validate:guides` checks that every
+`FEATURE_GUIDE_MIN_LEVEL` id exists and names a valid level, and fails on an availability entry that
+names an unknown id, on a tools or Meta-chat guide without one, and on a use case that steps through
+a gated tutorial without carrying the same gate.
 
 Visible copy is not stored in these objects: titles and step texts are i18n keys resolved from
 `front/src/i18n/en.js` and `de.js`. Element preparation lives in
@@ -1003,8 +1044,12 @@ directly under User Memories and manages the default group; clicking a group ope
 `UserMemoryModal` filtered to that group, where memories can be reassigned.
 
 `ConversationSettings.memory_group_override` is `"default"` (follow the global default group) or a
-group id. `useSendMessage` resolves the effective group, filters the memories passed to
-`sendMessage`, and passes `memoryGroupId` so learned/replaced memories stay in that group. Deleting a
+group id. At **Beginner** the effective group is always the standard `"default"` group:
+`useSendMessage` and `useMetaChatSend` force it, `SettingsPanel/MemoryModeContainer.jsx` hides the
+group select, and `UserMemoryContainer` shows only the standard row (the default-group picker and the
+add-group controls are hidden). The stored choice is kept and applies again from Intermediate.
+`useSendMessage` resolves the effective group, filters the memories passed to `sendMessage`, and
+passes `memoryGroupId` so learned/replaced memories stay in that group. Deleting a
 group moves its memories to `"default"` and resets the global default if needed. Selecting a specific
 (non-default) group in the per-chat control also switches the per-chat mode from off to recall so
 the selection takes effect. Groups live inside `user_settings`, so they are exported/imported with
@@ -1224,10 +1269,13 @@ GWDG Tools now contains the document-creation and image-analysis toggles, while 
 moved to the Workspace popover.
 GWDG Tools renders one row per tool in a list (`data-guide="tools-grid"` is the `<ul>`): icon and
 label on the left, an on/off `toggle` on the right, warning triangles kept for web search and MCP.
-Its header carries the per-chat **Agentic mode** switch (`settings.agentic_mode`, off by default,
-`data-guide="agentic-mode"`): on runs the pi agent, off the plain chat path. Both read the same
-`settings.tools` switches; turning it off sets `enable_tools` so the gateway receives the same
-selection, and the tool list itself does not change with the mode.
+Its header carries the per-chat **Agentic mode** control (`data-guide="agentic-mode"`): on runs the pi
+agent, off the plain chat path. The effective mode comes from the experience level
+(`config/experience.js#resolveAgenticMode`: off at Beginner, always on at Intermediate, the stored
+`settings.agentic_mode` at Advanced), and only Advanced draws the switch; Intermediate shows a
+read-only “on” label. Both paths read the same `settings.tools` switches; turning the mode off at
+Advanced sets `enable_tools` so the gateway receives the same selection, and the tool list itself does
+not change with the mode.
 The Browser agent is the default workflow, so codemode is
 always on. When a chat has a workspace link, `runAgent` uses
 `workspace/agentVfs.ts` over that workspace's root and mounts for the file tools.
@@ -1246,7 +1294,10 @@ The media and document tools (`explain_image`, `convert_document`, `transcribe_a
 `WorkspaceAgentVfs` as `read`/`write`, so by default they see the workspace root and its mounts
 only. Each also takes the same `source` id/label/mount-path argument, which
 `createWorkspaceTools(...).files` (`WorkspaceFileAccess`) resolves across the attached workspaces
-through `explicitTarget`/`readTarget`/`writeTarget`; that is how a file in an unmounted saia-fs,
+through `explicitTarget`/`readTarget`/`writeTarget`; a bare conversation id or the workspace id is
+accepted for the chat's own storage (`chat-storage:<workspaceId>:<conversationId>`), because the
+prompt names its folder as `/chats/<conversationId>` and models passed either id as the source (the
+workspace id only when the conversation cannot be named); that is how a file in an unmounted saia-fs,
 Arcana or agent source is still convertible or writable. A write into a source is not attached to
 the chat as a file item (`agent/writtenFiles.ts` only observes the VFS), so the tool result says
 where the file landed instead of promising it is shown.
@@ -1281,6 +1332,11 @@ named by its conversation id, not the title, so a rename never changes the path;
 source's own label keeps the title for the storage list. The tree
 used to be `conversations/<id>`; `chatStorageDir` copies an old tree over on first access and
 removes it, so there is no startup migration.
+A chat attached to several workspaces builds its VFS from the **oldest** linked workspace, and
+`getChatWorkspaceBundle` then merges the chat mounts (`/chats/<conversation id>`) of the other linked
+workspaces into it. Their paths are unique, so `ls /chats/<id>` works for a folder `workspace_list`
+named, even when that chat belongs to the second workspace.
+
 A chat without file access (no workspace/mount and `tools.browser_storage` off, or a model without
 tool support) gets no file tools, so `agent/attachmentContext.ts` inlines the text of text-like
 attachments and of documents with a converted `.md`/`.txt` variant into the user message; images,
@@ -1620,9 +1676,9 @@ because then no file tool is offered at all.
 The attachment hint is dynamic: unattached it invites attaching, attached it names the workspaces and
 says the chat can use all files there. GWDG Tools no longer renders the call limit.
 
-The plain chat path is the default workflow; a chat can switch the Browser agent on per
-conversation with Agentic mode (`settings.agentic_mode === true`, missing means off,
-`utils/sendMessage.jsx#shouldUseBrowserAgent`). A model without tool support
+The Browser agent runs from Intermediate by default; `settings.agentic_mode` switches it off per
+conversation at Advanced (`utils/sendMessage.jsx#shouldUseBrowserAgent(model, settings,
+effectiveAgenticMode)`, with the effective value from `resolveAgenticMode`). A model without tool support
 (`apis/agentEndpoints.ts#modelSupportsTools`) also falls back to the plain chat path with no tools,
 and the prompt shows a warning above the input. `runAgent` also refuses to attach any
 tool to such a model, including workspace and connected-agent tools.
@@ -1686,6 +1742,238 @@ use and a global `Buffer` is installed from the `buffer` package. Git is offered
 it); credentials are refused through the public proxy (`PROXY_CREDENTIALS`) and are kept only in module memory,
 never in storage. The author identity is in `localStorage["chatai.git.identity"]`.
 
+
+### 4.24.1 The workspace can run an AI team
+
+A workspace's right panel has a **Team** tab (`Workspace/WorkspaceTeamPanel.jsx`). A team member is a
+workspace row in `workspace_participants` (Dexie v21) with a `slug`, a display `name`, an `enabled`
+flag, an optional `model` and the role `prompt` itself. The prompt lives in the row: there is
+deliberately **no** `agents/` folder of role files in the workspace, which put app data next to the
+user's own work. Dexie v22 adopts the text of pre-v22 files into the row, clears `sourcePath` and
+removes the role file the app owned (only the exact `agents/<slug>/AGENTS.md` of that member; any
+other file at that path stays). Rows are workspace-scoped, never per chat: every chat attached to the
+workspace sees the same team, which is why the panel is rendered by `WorkspaceRightPanel` next to
+Files and not by the conversation.
+
+**The round.** `hooks/useTeamRound.ts` is mounted by `ChatPage`, not by the panel, so folding the
+panel does not stop a round. `useSendMessage` fires `chatai:message-complete` after a plain turn; the
+hook waits for the answer to leave `loading`, refuses anything but a finished non-team answer, and
+starts a round only when the chat has an attached workspace with an active team (`teamEnabled !==
+false`) and enabled members. There is no per-chat auto switch any more: while the workspace's
+**Team active** switch is on, the chair decides after every turn whether a member should answer. An
+invisible chair (`buildChairPayload`) sees the transcript, member roles, who already answered with a
+short round note, and returns `{next, reason, suggestions?}` — a member slug, `user`, or `stop`;
+`parseChairDecision` tolerates fences and stray prose, and anything unreadable stops the round. The
+chair is told to default to `stop` on greetings, thanks, small talk or a complete chat answer, and to
+pick a member only when a mention, a role's work, a file/deliverable or a needed check justifies it.
+Then the member answers through `runTeamTurn`, is streamed into its own assistant message, and the
+chair is asked again. At most `MAX_TEAM_TURNS` (6) member answers per user turn; a member that
+answers `PASS` leaves no bubble and sits the round out. The round keeps its own transcript
+(`roundMessages`) so the chair sees an answer the moment it was produced, not on a later render. The
+**Stop** control in the panel dispatches `chatai:team-stop`, the chat's own abort button ends the
+round through `onAbortRequest`, and a user message always pre-empts. **Run now**
+(`chatai:team-stimulus`) is the panel's manual trigger and starts a round on the conversation as it
+stands — no new user turn, even when a teammate spoke last or the previous round was stopped — and
+adds `STIMULUS_MESSAGE` as a user-role line to the request, never to the stored transcript. It is
+drawn as the play half of the play/stop pair; while **Team active** is on, the message-complete path
+is the automatic one.
+`@Name` / `@slug` in the user's message (`parseTeamMention`) forces the first speaker and skips the
+chair for turn 0; the mention stays in the transcript. A mention in the outgoing message is also a
+**direct route**: `useSendMessage` then does not call the chat model at all, it flushes the user
+message and dispatches `chatai:team-direct`, and `useTeamRound` starts the round (same first-speaker
+rule). The chat model can ask a teammate to act by writing `@Name` in its own reply: an automatic
+round parses the last assistant answer and forces that member first (`team.reason_assistant`). A
+member's answer can mention another teammate the same way; that member is taken next without a chair
+call (`team.reason_teammate`). Undo removes a trailing team block on its own (`utils/undoPlan.js#planTeamUndo`): after a
+chat-model answer the answer stays and the prompt is empty; when the team answered the user's message
+directly, the empty draft goes too and that user message becomes the last one again, so the composer
+shows it like a normal undo. The panel has no separate undo-last-round button. Each member row also carries a play button (`data-guide` `team-member-run-<slug>`,
+`chatai:team-member-run`): the hook runs exactly that member's turn (`onlyMember`) and breaks, so the
+chair is not consulted and no second answer appears. `PromptTextArea` autocompletes `@` against the active team (arrows, Enter/Tab, Escape), and
+`MessageAssistant` renders the speaker's name as a block header above the answer, in that member's
+own mild colour (`team/colors.ts#teamColor(slug)`, the same value as the dot in the panel), with a
+consultation badge beside it when the message is one. The whole block keeps a `border-l-2` clamp in
+that colour, but the old floated label and its `pl-2` indent are gone: the answer runs at full width
+just inside the clamp, so a long reply does not lose space to a second speaker line. The round cap is `workspaces.teamMaxTurns`
+(1-6, default 6) and the chair is told the same number. The store also carries `reason` (why the chair
+picked that member, a mention or delegation), so the panel renders it without seeing `localState`. A member that mirrors the `[Name]` history label is stripped
+before its text is streamed (`stripSpeakerPrefix` in `runTeamTurn`) and again when a stored message is
+rendered, so a reply never reads "Ada LovelacAI: [Ada LovelacAI] …". The round store is module state, so
+`useTeamRound` resets it when the conversation changes; opening another chat must not show the previous
+chat's speaker or undo offer. `startRound` claims a synchronous `startingRef` before its first await: a
+direct mention dispatches `chatai:team-direct` and `chatai:message-complete` in the same tick, and
+without the claim both would start a round and the chat would get two answers. The Team tab's
+**Consultation** section is on-demand only: `TEAM_CONSULTATION_EVENT` runs one extra turn for dissent
+(`team/consultation.ts#DEVILS_ADVOCATE_PROMPT`), a second opinion based on another member's profile, or
+a structured decision brief (`CONSULTATION_LEAD_PROMPT`) and inserts it as a normal team message with
+`meta.teamConsultation`; none of these start a chair round or automatic follow-ups.
+
+**Settings and follow-ups.** A member may
+carry its own `model` (`TeamParticipantRow.model`), which replaces the chat's model for that member's
+turn only. When such a model is external, the member row shows the yellow warning triangle and
+`utils/dataSafety.js#teamHasExternalModel` marks the whole chat unsafe (the prompt's/header's
+data-safety indicator and SendButton turn yellow, and a confidential chat cannot send) through the
+active team members shared by `hooks/useActiveTeamMembers`. A team answer is a normal assistant message with `meta.teamParticipant` (id, slug, name),
+`meta.teamTurnId` and `meta.teamRoundId`; `MessageAssistant` renders the name above it. Its streaming
+turns also store `meta.agent` snapshots (thinking, text and toolCall/toolResult blocks) emitted by
+`team/runTeamTurn.js`, so team members render live with the same `AgentSteps`/`ThinkingBlock`/tool
+cards as a browser-agent turn (wrapped in the member's name and colour). Insertion
+keeps the trailing empty user placeholder last, because that is where the next prompt lands. After a
+round the app asks `buildFollowUpPayload` with the last speaker's profile for up to three follow-up
+prompts (the chair itself no longer supplies them); the result is read through
+`parseFollowUpSuggestions`. The app writes them to
+`meta.teamSuggestions` on the last team message of the round. `MessageAssistant/TeamFollowUps.jsx`
+renders them as clickable buttons that dispatch `chatai:insert-prompt`; `Prompt` listens and fills the
+trailing draft through `utils/promptSend.js#buildPromptDraft` without sending, so the user can edit it
+first. A team member's suggestion heading is its profile saying (`team/sayings.ts`, English/German,
+carried on catalogue entries and saved on the participant row when added; fallback "My suggestion" /
+"Mein Vorschlag") rather than the generic follow-up label. The lightbulb button in a member row
+(`chatai:team-member-suggest`) asks that character for
+up to three replies the user could send next (`buildReplySuggestionPayload`) and inserts a separate
+assistant message carrying that character's `meta.teamParticipant` (so the colored speaker label and
+rule render), `meta.teamSuggestion` and `meta.teamSuggestions`. The normal team undo removes that
+message like any other team reply. The button is hidden/refused when the workspace's
+`teamSuggestReplies` is false; while true, rounds also generate their usual follow-up suggestions.
+
+**Tools.** Both model calls go through `chatCompletions`, which uses the module abort controller.
+Each member turn gets `team/toolset.ts#createTeamToolset`, built from the same constructors as
+`runAgent`: `createTools` (file/edit/ls/find/media/document/web tools, honouring `tools.browser_storage`
+and `write_access`), `createWorkspaceTools` (workspace sources, writable per
+`workspace_write_access`), `createConnectedAgentTools` and Arcana chat tools when enabled, over the
+same `WorkspaceAgentVfs` the browser agent uses (`team/workspaceAccess.ts`). The team's own
+`list_files`, `read_file` (60 KiB cap) and `search_files` helpers are appended for compatibility with
+role prompts; `..` is refused. MCP tools are not attached to team turns: their per-call confirmation
+card only exists in `AgentSteps`, so a policy of `ask` would wait forever. A workspace that cannot be
+opened still lets its members answer from the transcript, without tools.
+
+**Suggestions and the starter team.** `team/suggestTeam.ts` sends the chat digest (last 12 messages)
+and a bounded path index — never file contents — to the proposal model
+(`VITE_PROPOSAL_GENERATION_MODEL`, falling back to the chat's model) and expects complete AGENTS.md
+drafts; `parseTeamSuggestions` drops incomplete candidates. Accepting records the member row. The one-click starter team (`team/starterTeam.ts`) is
+the same mechanism with a catalogue of nine roles and three bundles: **science** (Note-taker, Analyst,
+Reviewer, Librarian, Synthesizer, Designer, Visualizer, Writer), **teaching** (Tutor, Note-taker,
+Librarian, Writer, Designer) and **data** (Analyst, Visualizer, Reviewer, Librarian, Writer). The
+scientific core is Note-taker, Analyst, Reviewer, Librarian, Synthesizer; the craft roles are Designer,
+Visualizer, Writer; Tutor teaches.
+
+**One catalogue.** `team/catalogue.ts` is the single list the panel can add: the nine starter roles,
+the eight named colleagues (`team/personalities.ts`: Timo, Lena, Aylin, Marco, Clara, Emre, Yusuf,
+Mira), eleven real-world role profiles (`team/realRoles.ts`: physician, nurse, medical student, student,
+lawyer, software engineer, teacher, social worker, architect, accountant, product manager) and six
+characters — Master YodAI, Sherlock HolmeAI, GerAId the grumpy reviewer, Marie CuriAI, Ada LovelacAI, Sun
+TzAI — each with `types` (science, teaching, data, writing, advisory, characters), search tags and a
+complete role prompt in both languages under the same ids. `TeamCatalogueModal`
+(`data-guide` `team-catalogue`) filters by type, switches between **named** characters (a persona
+with a manner) and plain **role** drafts with `CatalogKind`, searches names, roles and tags, marks a
+name the team already has, and adds the selection through `addCatalogueEntries`, which skips existing
+names and never aborts the batch on one refused entry. The modal is `fullScreenOnCompact`, like the
+user settings, because the list is unusable in a 240 px sheet on a phone. The Science/Teaching/Data presets are **selections
+of catalogue entries**, not a second catalogue: a preset chip ticks its roles that the team does not
+have yet and shows how many that is. There is no separate starter picker or named list. The same modal
+has a **Famous character** tab (`TeamCharacterPanel`): a typed name goes through
+`team/characterProfile.js` to the proposal model (conversation model, then
+`VITE_PROPOSAL_GENERATION_MODEL`, then the default model), which writes a complete named entry with a
+role, a full differentiated system prompt and an EN/DE reply-suggestion saying; the user can edit the
+name and prompt before `addCatalogueEntries` stores it. Every catalogue prompt carries a
+speciality/instincts section, a voice/traits section and a "proposing replies" section, and the
+reply/follow-up suggestion builders pass the member's specialty, voice and the other teammates'
+specialties through `participantSpecialty`/`participantVoice`/`suggestionLens`, instructing the model
+to put that voice into the suggested questions themselves so characters do not produce one generic
+set of prompts.
+Catalogue rows record `catalogueId`/`catalogueLanguage`/`cataloguePromptHash`; on load
+`team/profileRefresh.ts` updates untouched catalogue members (including every exact historical
+catalogue prompt hash from earlier releases, not only the first one) to the current profiles while
+leaving any user-edited or custom prompt alone; each profile is saved verbatim as the member's system
+prompt and sent as the first API message on its turns.
+
+The craft roles prefer producing artifacts **in the chat**: the Designer returns one self-contained
+`html` document or a `mermaid` diagram, the Visualizer a `chart`, `graphviz` or `vega` block built
+from the workspace's data, the Writer a Markdown section. The app renders those fences, so the team
+still produces deliverables visibly, and a team message's artifact can also be written into the
+workspace when the user clicks **Save to workspace** (`modals/Workspace/TeamSaveArtefactModal`,
+`design/<member>-<stamp>.<ext>`). Since members share the chat's tools, they can also write or edit
+files when the task asks for it (the chat's write switch still applies). A member is unique by name
+(`DuplicateTeamMemberError`, code `DUPLICATE_MEMBER`). Removing a member needs no confirmation and
+deletes only its row (`team/actions.ts#removeTeamMember`). The member rows travel with the workspace
+bundle (`syncAdapters.WorkspaceBundleForSync.participants`), so a restored workspace keeps its team.
+
+**Language.** A workspace stores `teamLanguage` (`"auto"` by default, or `"en"`/`"de"`; unindexed,
+carried in the workspace sync record). `"auto"` follows the interface language; the runtime injects
+the answer language into the member payload (`team/language.ts#teamLanguageInstruction`), so a role prompt
+may be written in either language without deciding what the user reads. The catalogue's prompts are
+written in the interface language it is opened in, and the panel's
+per-workspace selector writes `teamLanguage` through `updateWorkspace`.
+
+**Discussion paradigm.** A workspace stores `teamDiscussionParadigm` (`"memory"` default,
+`"relay"`, `"report"` or `"debate"`; unindexed, carried optionally in the workspace sync record;
+`team/paradigm.ts#normalizeTeamDiscussionParadigm` reads it). In a round, the first active attached
+workspace's paradigm shapes the shared loop; the panel's per-workspace selector writes it through
+`updateWorkspace`. `memory` is the original chair-led shared transcript: every member reads the
+full conversation and earlier round answers. `relay` restricts each member to the conversation
+before the round plus only the immediately previous answer (the chair still selects the next
+speaker). `report` skips the chair and runs up to `teamMaxTurns` enabled members independently,
+each seeing only the conversation before the round, starting with a mention/play-button member if
+one was forced; `round_cost_report` tells the user no chair call is made. `debate` alternates
+speakers (the hook rejects a chair pick that repeats the last speaker while another member can
+answer) and each response prompt tells the member to engage critically with the previous speaker.
+`buildParticipantPayload`/`buildChairPayload` carry the paradigm instruction; `runParticipantTurn`
+forwards it. Paradigms only change what each turn sees and how speakers are chosen; the transcript,
+message metadata, PASS handling, stop flag, follow-ups and undo stay the same.
+
+**The master switch pauses without forgetting.** `workspaces.teamEnabled` (`undefined`/`true` = active)
+is the one switch in the Team tab: off, no automatic round starts and the panel greys the members, but
+every member keeps its own `enabled` flag, so switching it back restores the previous selection. On,
+automatic rounds run after plain chat answers (the chair still decides whether a member makes sense).
+There is no per-chat `team_auto` setting any more; old conversation rows carrying it are ignored.
+`teamShareOutput` (`undefined`/`true` = on, synced in the workspace record) controls whether team
+answers are visible to the chat model; the panel's "Share team output with the chat model" toggle
+writes it through `updateWorkspace`, and the Meta chat reads it in `list_team_members` and proposes
+`TEAM_MEMBER` op `share`. `teamSuggestReplies` (`undefined`/`true` = on, synced) is the toggle right
+below it: "Suggest replies for characters" controls whether characters automatically propose clickable
+reply suggestions after rounds. The per-member lightbulb is manual and still asks that character even
+when the toggle is off (Meta chat reads the toggle and proposes `TEAM_MEMBER` op `suggest`). The workspace's `teamMaxTurns` (1-6, default 6) is the round's cap, read
+through `clampTeamMaxTurns`; with several attached workspaces the strictest cap wins, and the panel
+prints it as the round's cost.
+
+**The room is named in the prompt.** `runAgent` loads the enabled members of every active team the
+chat is attached to and appends `teamRosterLine(team)`: the roster is explicitly **third person** ("The
+workspace's AI team — agents as participants, not you … You are the chat assistant. Never answer as them,
+never write their lines, and never adopt their name or voice"), and each entry is the member's role
+line, never the `You are <name>, …` opening of its prompt. It tells the chat assistant that teammates
+answer only when it makes sense or when mentioned, and that writing `@Name` in its reply asks that
+member to work on something (for example a report). A team answer is marked `meta.team` (next
+to `meta.teamParticipant`, which carries its `workspaceId`). While the workspace's `teamShareOutput`
+is not `false` (default on), both `buildConversationForAPI` and `runAgent`'s `toAgentMessages` include
+it as a labeled `assistant` context entry `[Team member: Name]\n…` (`teamMessageForModel`), and the
+plain path adds a `team` prompt-trace block explaining that these are teammates' notes, not the
+model's own words; `team/outputVisibility.ts` resolves the setting per workspace (older messages without
+`workspaceId` fall back to the attached workspaces). With sharing off, they are filtered out exactly
+as before. Members and the chair still see the transcript (with `[Name]` labels in `historyFor`).
+The shared room-rules block was removed: a member's system prompt is its own profile plus the
+answer-language line, the optional paradigm instruction and the PASS protocol, so characters do not
+collapse into one voice. Automatic
+follow-ups are always generated from the last speaker's profile (`buildFollowUpPayload` with
+`participant`), not by the chair.
+
+**The appended prompt is inspectable.** `utils/promptTrace.js` keeps the blocks of the **last**
+request per chat, labelled with the feature that added each (`prompt_trace.base`, `.agent`,
+`.workspace`, `.team`, `.arcana`, `.connected_agents`, `.mounts`, `.write_access`, `.date`, and the
+plain path's `.memory` / `.voice`). `runAgent` and `utils/sendMessage.jsx` record it; the document
+button in the prompt bar (`data-guide="prompt-trace"`, Intermediate and up) opens
+`modals/Chat/PromptTraceModal`, read-only and `fullScreenOnCompact`. **A new appended block must be
+recorded there**, or the inspector silently lies; the guide is `prompt_trace`.
+
+**The Meta chat manages the team.** `list_team_members` (workspace id or name) lists members, the
+answer language, the discussion paradigm and whether the team is active; `TEAM_MEMBER` proposes
+`add` (name + a complete prompt, enabled), `update` (name/prompt/enabled, rewriting the row),
+`remove` (the row, like the panel), `language`, `paradigm` (`memory`/`relay`/`report`/`debate`) and
+`active` (the master switch; members keep their flags). The card applies
+and reverts each of them, refuses below Intermediate (the team is a workspace surface), and resolves
+the workspace by id or name against the live list. The feature guide `workspace_team` has a step for
+the paradigm selector (`data-guide="team-paradigm"`).
+
+**Naming.** "Persona" already means the imported chat presets and "agent" means an OpenCode server.
+This feature is **AI team / KI-Team** in the UI; the code says participant.
 
 ### 4.25 MCP servers are configured globally and selected per chat
 
@@ -1910,13 +2198,17 @@ new session under the key `chat-ai-restored-history`; messages are never replaye
 The Composer's shell output can be copied and a running shell command can be aborted from its card.
 `subscribeOpencodeEvents`
 refreshes messages and permissions from the `/api/event` stream. The composer reuses `SendButton` and
-`ModelButton`; the model list is the intersection of `GET /api/model` (falling back to
-`/api/model/default`) with the app's ChatAI models, the selector is centred in the composer, and a
-selection is sent to `POST /api/session/:id/model`. A second dropdown lists `GET /api/agent`
+`ModelButton`; the picker uses the main chat's `modelsData` (full metadata, external flags,
+brand policy and E2EE locks), matched against `GET /api/model` (falling back to `/api/model/default`)
+to borrow each OpenCode `providerID`/`modelID`; the selector is centred in the composer, and a
+selection is sent to `POST /api/session/:id/model` (using `opencodeModelId` when it differs). A second dropdown lists `GET /api/agent`
 (non-hidden primary agents) and switches with `POST /api/session/:id/agent`. The server URL and
 HTTP-basic credentials default from `opencodeServerUrl` / `opencodeServerUsername` /
 `opencodeServerPassword` in `front.json` (mapped to `VITE_OPENCODE_SERVER_*`) and stay editable per
-agent. The browser talks to the server directly (opencode allows the app origin via CORS), so the
+agent. The agent conversation reuses the main chat's `DataClassificationToggle` (stored as
+`agent.dataClassification` in localStorage) and `WarningExternalModel`, so choosing an external
+model shows the yellow triangle and confidential/private mode filters external models out through
+the shared `ModelSelectorWrapper`. The browser talks to the server directly (opencode allows the app origin via CORS), so the
 back service is not involved.
 
 **A local OpenCode server is always reached directly; everything else follows the deployment.**
@@ -2441,7 +2733,9 @@ while editing:
   external capabilities (`restrictions.external`: `web_search`, `external_models`, `mcp`,
   `external_references`). It may also keep controls fixed (`restrictions.locks`:
   `tools`, `chat_settings`, plus `model` implied by `models.fixed`) and hide the two
-  presentation-only controls (`restrictions.ui`: `model_selector`, `external_warning`);
+  presentation-only controls (`restrictions.ui`: `model_selector`, `external_warning`),
+  and it may cap the experience model (`restrictions.experience`: `maxLevel`, `manage.<area>:
+  false`, `lock`; §4.40);
   only `true` locks, only `false` hides. A locked tools block is reset to the deployment
   defaults in `getDefaultSettings`, a fixed model narrows the model list to the offered ids
   and the app reports a pinned model the server does not offer instead of falling back to
@@ -2748,13 +3042,15 @@ visible tab runs a due pass through `runSyncIfDue()` instead of waiting for the 
 run that started while visible finishes even if the tab becomes hidden mid-pass.
 `hooks/useSyncEngine.ts`
 is mounted by `ChatPage`; it reads `user_settings.sync` with `useSelector` and
-feeds it to `setSyncPreferences`, then starts the timer. **`sync/service.ts` and the settings namespace
-must not import `Redux/store/store` statically**: `SyncSettings` is reachable from the modal context,
-so a static store import constructs `redux-state-sync` (and its `BroadcastChannel`) in any test that
-renders a sidebar or a modal, and jsdom does not provide one. The settings namespace imports the store
-lazily inside `read`/`apply`; keep it that way. The section itself is
-`modals/UserSettings/SyncSettings.jsx` (Data tab → Server synchronization,
-`data-guide="sync-settings"` / `"sync-enable"`) and
+feeds it to `setSyncPreferences`, then starts the timer. The level can remove the automatic pass:
+`experienceDefaults(level).autoSync` is false at Beginner, so the timer is a no-op there even when the
+stored `sync.auto` is on, and `SidebarUserCard` hides the sync shortcut at that level.
+**`sync/service.ts` and the settings namespace must not import `Redux/store/store` statically**:
+`SyncSettings` is reachable from the modal context, so a static store import constructs
+`redux-state-sync` (and its `BroadcastChannel`) in any test that renders a sidebar or a modal, and
+jsdom does not provide one. The settings namespace imports the store lazily inside `read`/`apply`;
+keep it that way. The section itself is `modals/UserSettings/SyncSettings.jsx` (Data tab → Server
+synchronization, `data-guide="sync-settings"` / `"sync-enable"`) and
 covers create, unlock, lock, sync now, auto, change passphrase, rotate and cleanup.
 
 **A passkey can hold the vault key on one device.** `sync/passkey.ts` uses WebAuthn's PRF extension:
@@ -3380,7 +3676,8 @@ the announced `{open}` for `AppFrame`, which hides the central column while a co
 `MetaChangesPanel` must keep announcing, and must not write a compact open/closed choice to
 `localStorage` (it would become the desktop preference and make the next phone load land on Files).
 `WorkspaceRightPanel` consumes the router's `openWorkspacePanel` intent but ignores it while compact,
-so navigation always lands on the content. On compact the panel is full width, has a back arrow and
+so navigation always lands on the content. On compact the panel is full width, has the left sidebar's
+blue arrow left of its tab strip and
 no resize handle, and a file opens the preview overlay instead of also switching the hidden panel to
 its Preview tab.
 
@@ -3431,10 +3728,10 @@ both in English and with the German "Benutzereinstellungen" title.
 | `usage` | Usage and limits |
 | `chat` | Chat preferences |
 | `privacy` | Privacy: data classification and brand consents (only while one exists) |
-| `advanced` | Advanced: advanced mode and every rendering preference |
+| `advanced` | Experience: the level, per-area edit switches and the Advanced interface visibility choices |
 | `memories` | Memories (only while the `memories` feature is on) |
-| `encryption` | Encryption (only while the `e2ee` feature is on) |
-| `data`, `data/manage`, `data/backup`, `data/sync` | Data → Manage data, Encrypted backup, Server synchronization (`sync` only while `isSyncEnabled()`) |
+| `encryption` | Encryption (only from Intermediate, and while the `e2ee` feature is on) |
+| `data`, `data/manage`, `data/backup`, `data/sync` | Data → Manage data, Encrypted backup, Server synchronization (only from Intermediate; `sync` only while `isSyncEnabled()`) |
 
 `data/consents` is a legacy alias that opens `privacy`; the old consent section moved there. An
 unknown section falls back to its tab, and an unknown tab is not opened. `/settings/<value>` and
@@ -3448,6 +3745,111 @@ follow the same ids: `settings-tab-<id>`, `data-subtab-<id>`, `data-section-<id>
 entry to `PROFILE_TABS`, the id to `parseInitialTab`'s section sets when it has subviews, both i18n
 files, the deep-link spelling and the Meta-chat description; a new subview must not reuse a
 translated label as its id.
+
+**The dialog has a search over every option.** `modals/UserSettings/settingsSearchIndex.js` holds the
+rows: `{ id, tab, section?, anchor, labelKey, descriptionKey?, minLevel?, locked?, available? }`.
+`minLevel` is the level at which the control is *offered* — the search lists it below that level too,
+with an "Ab …" badge, because the level is a visibility preset and finding an option must not be
+blocked by it (§4.40). Selecting one opens its tab, clears the level-hidden gating for that visit
+(`revealHidden` in `UserSettingsModal`, which the tab passes to the rendering, document-conversion,
+timeout, title-once and memory-group blocks) and scrolls to the option. `locked: true` marks the two
+Experience switch groups, whose reducers refuse a change below Advanced: those results open the
+Experience tab and the level cards instead of an inert control. `available` filters by module, brand
+lock and deployment, so the search never offers something the dialog would not render at all.
+
+Every searchable option carries `data-settings-anchor="<id>"` on its wrapper, and the anchor is the
+index's `anchor` — add both when adding an option, or the search scrolls nowhere. `labelKey` and
+`descriptionKey` reuse the strings the control already shows; do not add a second copy of the copy.
+The tab's `titleKey`/`descriptionKey` come from `PROFILE_TABS` (an id that is present but currently
+hidden still resolves its header, so a search-opened `encryption` tab keeps its title).
+
+### 4.40 Experience levels are a visibility preset, not a permission
+
+`user_settings.experience` has three axes:
+
+- `level` — `"beginner"` (default), `"intermediate"` or `"advanced"`: how much of the product is
+  visible. Beginner shows chats and topics only — no Workspaces, Arcanas, MCP Servers or Agents
+  sections, no tools button, no chat file rail, no rendering block, no encryption or Data tab, no
+  temperature/top-p, and no automatic server synchronization. The model selector and the default
+  model are available at **every** level.
+  Follow-up suggestions and message timestamps default **on** at Beginner (the stored value is `null`
+  until the user touches the switch; an explicit boolean wins). Intermediate adds workspaces (create
+  and browse), rendering, encryption, the Data tab, tools and the chat file rail; the Arcanas and MCP
+  Servers sections are visible but **read-only**, and Agents stay hidden. The two suggestion switches default off there.
+  Advanced adds Agents, the edit switches, the interface visibility choices, the Agentic toggle,
+  temperature/top-p and the "Set title only on first prompt" switch (hidden below Advanced).
+- `manage.{arcanas,mcp_servers,agents}` — the resolved edit capability per area. Only Arcanas and
+  Agents have a switch (`EXPERIENCE_SWITCH_AREAS`), it exists only at Advanced, turning it off makes
+  that area read-only and deletes nothing. **MCP servers have no read-only switch**: adding one is how
+  the user connects a server, so `manage.mcp_servers` follows the level (still narrowed by
+  `restrictions.experience.manage.mcp_servers` and refused for a student) and a stored `false` is
+  ignored. At Intermediate `canManage(area)` is false and the Experience tab shows a “starts at
+  Advanced” note instead of the switches.
+- `ui.{workspaces,arcanas,mcp_servers,agents,tools,model_selector,files,pinned}` — the Advanced-only
+  “Visible interface” list. A stored `false` removes a piece that the level, deployment and brand
+  already allow; it can never re-enable a module, brand restriction or level gate, and the list only
+  draws pieces the deployment/brand offer. It covers **interface** pieces only, never settings tabs:
+  rendering and encryption are controlled by the level, not by this list.
+
+`config/experience.js#resolveExperience({stored, brand, userData})` is the single resolver, and
+`hooks/useExperience.ts` is its React accessor (always pass `userData` where it exists, because a
+gateway `course_role` must reach the same answer). `level` is
+`min(requested, brand restrictions.experience.maxLevel, role cap)`: a GAIA student is capped at
+Intermediate, a trainer at Advanced, and a user may always choose lower. A brand can only lower the
+ceiling, set `manage.<area>: false` or `lock: true` (pins the level to the ceiling). Never add a
+floor.
+
+The reducer seeds the switches (`setExperienceLevel` turns all of them on for Advanced and off
+otherwise), but the resolver still forces them off below Advanced and for a student, so a stale
+profile cannot leave an edit path behind a read-only preset. `setExperienceManage` and
+`setExperienceUi` refuse below Advanced for the same reason. Code reads `selectExperience` /
+`useExperience`; there is no `advanced_mode` field. Redux migration 13 reads the old boolean once
+(`true` → Advanced with every switch on, `false` → Beginner) and deletes it, and an import that still
+carries it is accepted only to derive the level.
+
+Agentic mode is level-driven: `resolveAgenticMode(level, stored)` returns off at Beginner, always on
+at Intermediate and `stored !== false` at Advanced. `utils/conversationUtils.js#getDefaultSettings`
+starts a chat with `agentic_mode: true`, `useSendMessage` passes the effective level to
+`utils/sendMessage.jsx` (`shouldUseBrowserAgent(model, settings, effectiveAgenticMode)`), and only
+`SettingsPanel/ToolsContainer.jsx` at Advanced draws the switch; Intermediate shows a read-only
+“Agentic mode is on” label. A downgraded chat therefore never keeps the browser agent running
+invisibly, and an Intermediate chat always uses it when the model supports tools.
+
+Visibility reaches the centre of the app. The model selector and default model stay available at
+every level; only an Advanced user can hide the selector as a UI piece (`experience.ui.model_selector`),
+which leaves the settings default model untouched. At Beginner the tools button, the prompt's
+workspace button and the chat file rail are gone; the header/prompt read `experience.ui` for the
+selector and tools, the sidebar reads `experience.seesWorkspaces`/`seesAgents`, and `ChatPage` reads
+`experience.seesFiles` for the file rail (and drops its compact header toggle at Beginner).
+
+Every management entry point consults `canManage(area)`: the sidebar add/edit/remove controls for
+Arcanas, MCP servers and Agents, `Pages/ArcanaPage.tsx` (a read-only clone plus `readOnly` on the
+editor), and the workspace panel's "Add new agent" row. Using an existing collection or server stays
+available — using is not configuring. The desktop profile card keeps the level icon next to the
+avatar (`data-guide="experience-level-button"`) as a shortcut, but does not print the level name; the
+compact sheet puts the same icon next to its user avatar. Clicking either opens `userSettings` with
+`initialTab: "advanced"`, the Experience tab. The compact top bar has no profile card, so a phone
+uses the sheet's icon.
+
+The settings tab is labelled Experience (`Erfahrungsstufe`) but its deep-link id stays `advanced`.
+The first-run chooser (`components/Others/ExperienceOnboardingWatcher.jsx` plus
+`modals/UserSettings/ExperienceOnboardingModal.jsx`) offers the three presets once per browser after
+the welcome tour, only for a profile still on Beginner and only when `isAdvancedModeUseful()` says a
+level-gated area exists. It writes the device-local `interface_settings.experience_onboarding_dismissed`
+(`DEVICE_ONLY_INTERFACE_SETTINGS`, so it is not synced). The Experience tab links to the
+`helpExperience` modal for a side-by-side comparison; the interface list has a "Show all again"
+control (`resetExperienceUi`, Advanced only). A deep link to a level-blocked settings tab (Encryption
+or Data at Beginner) opens Experience instead of silently falling back to Profile
+(`useSettingsDeepLink`). Rendering lives in the **Chat** tab, not Experience. The Meta chat reports
+the effective level, the three switches and the hidden interface pieces through
+`get_user_settings` and can propose `experience_level` / `experience_manage` / `experience_ui`
+through `MetaActionCard`; a GAIA student, an edit below Advanced and a hidden piece are refused
+there. `SET_CONVERSATION_SETTING agentic_mode` is likewise dropped below Advanced. The feature guide
+keeps the id `advanced_mode` and targets `data-guide="profile-experience-preference"`.
+
+This is not a security boundary. A crafted request, an imported conversation or a direct API call can
+still carry settings the level would not show; only the backend can refuse those, and the brand cap is
+a UI convention rather than an enforcement point.
 
 ## 5. Conventions
 
@@ -3477,7 +3879,11 @@ translated label as its id.
   while the mounted provider still supplies the previous one, and the next render reads that default,
   so `useContext` returned `undefined` and every `const { openModal } = useModal()` threw. The
   fallback never runs a `confirmAction` callback, because the real one only runs it after the user
-  agreed.
+  agreed. **A help dialog stacks over the open dialog** (`HELP_MODALS` in `ModalContext.jsx`): the
+  Experience tab's "compare levels" and the other help links inside the settings must not dismiss the
+  settings, so a help type opened while a modal is up goes to an overlay list that closes one entry at
+  a time. Every other type still replaces the current dialog, which keeps the existing call sites
+  (a delete confirmation from a list, the migration prompt) unchanged.
 - **Upstream calls** each get their own file in `apis/`. Components, hooks and modals import them
   directly — there is no enforced layer between them.
 - **Redux persistence storage:** import `redux-persist/es/storage`, not

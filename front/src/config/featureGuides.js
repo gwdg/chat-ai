@@ -21,6 +21,7 @@ import {
   openWorkspaceMenu,
   openWorkspaceAgents,
   openWorkspaceFiles,
+  openWorkspaceTeam,
   openUserSettings,
   searchHasQuery,
   selectDataSection,
@@ -39,6 +40,7 @@ import {
   isToolPanelAvailable,
 } from "../utils/modules.js";
 import { isFeatureEnabled } from "./deployment.js";
+import { experienceRank } from "./experience.js";
 import { isDataClassificationEnabled } from "./dataClassification.js";
 import { hasBrandInstitute, isBrandLocked, isBrandUiVisible } from "./brandPolicy.js";
 import { canInstallApp } from "../utils/installPrompt.js";
@@ -68,6 +70,65 @@ export const featureGuides = {
         target: '[data-guide="workspace-files"]',
         textKey: "feature_guide.workspace_overview.step3",
         prepare: openWorkspaceFiles,
+      },
+    ],
+  },
+  workspace_team: {
+    titleKey: "feature_guide.workspace_team.title",
+    prompt:
+      "Open the Team tab of the workspace's right-hand panel to run AI team members. Team active turns the team on; 'Share team output with the chat model' and 'Suggest replies for characters' (both on by default) decide whether teammates' answers are included in the chat model's context for later turns and whether characters propose clickable replies. A member is a plain prompt; it reads this chat and the workspace, answers after your message, and an invisible chair decides who speaks next (at most six answers per message, tunable to one to six). The workspace's Discussion paradigm settings choose how a round runs: Shared (memory) is the chair-led shared transcript, Relay shows each member only the previous answer, Independent reports ask enabled members without showing each other's answers or using the chair, and Debate alternates speakers who must challenge the previous answer. @Name in a prompt forces the first speaker, the chair's reason shows under the current speaker, and Save to workspace on a team message writes its HTML or diagram artifact under design/. The catalogue button below the members opens one list with a named/role switch, a type filter (science, teaching, data, writing, advisory, characters), a search, the Science/Teaching/Data presets and named characters with their own behaviour (Timo reviews proposals, Master YodAI teaches). The Famous character tab turns a typed name of a famous person or fictional character into a complete editable system prompt, role and reply style that can be added on the fly. The Roles filter also includes real-world professions such as physician, nurse, medical student, student, lawyer, software engineer, teacher, social worker, architect, accountant and product manager. Suggest proposes members from the chat and the file tree; a named picker below the bundles offers real names and personalities by need (Timo reviews research proposals, Aylin analyses data, Clara teaches), each with its own AGENTS.md. Members have the same tools as the chat itself (files, workspace sources, media/document tools where enabled) plus list_files, read_file and search_files, see who already spoke and build on it, and each member's own system prompt keeps the answer in its role (no shared room-rules block is appended). After a round, the team proposes clickable follow-up prompts under its answer that fill the chat prompt without sending; Stop ends the round. While Team active is on, the chair decides after each chat reply whether a member should answer (silent on greetings or complete answers); a user or assistant @mention asks a member directly, and one member can mention the next. Run now answers the conversation as it stands, and the lightbulb next to a member asks that character to suggest a reply you could send next from its own profile's speciality (it still works manually when automatic suggestions are switched off). The Team tab's Consultation section adds three on-demand actions that never run automatically: Challenge asks a Devil's Advocate for the strongest objection, Second opinion asks another character for an independent view, and Decision brief turns the conversation into a recommendation with options, trade-offs, assumptions, uncertainty and open questions.",
+    keywords: [
+      "ai team",
+      "ki-team",
+      "team",
+      "team member",
+      "mitglieder",
+      "note taker",
+      "reviewer",
+      "analyst",
+      "chair",
+      "agents.md",
+      "@mention",
+      "answers per round",
+      "save artifact",
+      "starter team",
+    ],
+    steps: [
+      {
+        target: '[data-guide="meta-tab-team"]',
+        textKey: "feature_guide.workspace_team.step1",
+        completeOnTargetClick: true,
+        prepare: openWorkspaceTeam,
+      },
+      {
+        target: '[data-guide="team-catalogue"]',
+        textKey: "feature_guide.workspace_team.step2",
+        prepare: openWorkspaceTeam,
+      },
+      {
+        target: '[data-guide="team-paradigm"]',
+        textKey: "feature_guide.workspace_team.step7",
+        prepare: openWorkspaceTeam,
+      },
+      {
+        target: '[data-guide="team-cap"]',
+        textKey: "feature_guide.workspace_team.step3",
+        prepare: openWorkspaceTeam,
+      },
+      {
+        target: '[data-guide="team-catalogue"]',
+        textKey: "feature_guide.workspace_team.step4",
+        prepare: openWorkspaceTeam,
+      },
+      {
+        target: '[data-guide="team-run"]',
+        textKey: "feature_guide.workspace_team.step5",
+        prepare: openWorkspaceTeam,
+      },
+      {
+        target: '[data-guide="team-consultation"]',
+        textKey: "feature_guide.workspace_team.step6",
+        prepare: openWorkspaceTeam,
       },
     ],
   },
@@ -621,6 +682,25 @@ export const featureGuides = {
         target: [".model-selector", ".model-selector-header"],
         textKey: "feature_guide.select_model.step1",
         completeOnTargetClick: true,
+      },
+    ],
+  },
+  prompt_trace: {
+    titleKey: "feature_guide.prompt_trace.title",
+    prompt:
+      "Press the document button in the prompt bar to see what this chat appended to its system prompt in the last request: the chat instructions, the workspace, the AI team in the room, Arcana, connected agents and the date, each labelled with the feature that added it. It is read-only.",
+    keywords: [
+      "system prompt",
+      "appended prompt",
+      "prompt inspector",
+      "what does the model see",
+      "systemanweisung",
+      "prompt anzeigen",
+    ],
+    steps: [
+      {
+        target: '[data-guide="prompt-trace"]',
+        textKey: "feature_guide.prompt_trace.step1",
       },
     ],
   },
@@ -1658,6 +1738,35 @@ export const featureGuides = {
       },
     ],
   },
+  settings_search: {
+    titleKey: "feature_guide.settings_search.title",
+    prompt:
+      "Find a setting by its name or description with the search field in the settings navigation. The search covers every option the deployment offers, including ones the current experience level hides, and opens the area that holds the match.",
+    keywords: [
+      "search settings",
+      "find a setting",
+      "settings search",
+      "einstellungen suchen",
+      "einstellung finden",
+    ],
+    steps: [
+      {
+        target: [
+          '[data-guide="user-settings"]',
+          ".user-profile-button",
+          ".user-profile-block",
+        ],
+        textKey: "feature_guide.settings_search.step1",
+        completeOnTargetClick: true,
+      },
+      {
+        target: '[data-guide="settings-search"] input',
+        textKey: "feature_guide.settings_search.step2",
+        completeOnTargetClick: true,
+        prepare: () => selectSettingsTab("chat"),
+      },
+    ],
+  },
   institution: {
     titleKey: "feature_guide.institution.title",
     prompt:
@@ -1789,8 +1898,15 @@ export const featureGuides = {
   advanced_mode: {
     titleKey: "feature_guide.advanced_mode.title",
     prompt:
-      "Show the Agents, MCP Servers and Arcanas sections in the sidebar. Open user settings, choose the Advanced tab, and switch Advanced mode on; with it off the sidebar keeps chats and topics only.",
-    keywords: ["advanced mode", "sidebar sections", "show agents", "show mcp", "show arcanas"],
+      "Choose how much of the product is visible and which areas may be edited. Open user settings, choose the Experience tab, and pick Beginner, Intermediate or Advanced; Intermediate adds workspaces, rendering, encryption and read-only Arcanas and MCP servers; Advanced adds Agents, the edit switches, Agentic mode and temperature.",
+    keywords: [
+      "experience level",
+      "advanced mode",
+      "sidebar sections",
+      "show agents",
+      "show mcp",
+      "show arcanas",
+    ],
     steps: [
       {
         target: ['[data-guide="user-settings"]', ".user-profile-button", ".user-profile-block"],
@@ -1804,7 +1920,7 @@ export const featureGuides = {
         completeOnTargetClick: true,
       },
       {
-        target: '[data-guide="profile-advanced-mode-preference"]',
+        target: '[data-guide="profile-experience-preference"]',
         textKey: "feature_guide.advanced_mode.step3",
         completeOnTargetClick: true,
       },
@@ -2514,6 +2630,7 @@ const metaChatAvailable = () => isFeatureEnabled("meta_chat");
 // guide's first target lives behind a module or feature switch.
 export const FEATURE_GUIDE_AVAILABILITY = {
   workspace_overview: () => isFeatureEnabled("workspaces"),
+  workspace_team: () => isFeatureEnabled("workspaces"),
   manage_chat_data: () => isFeatureEnabled("workspaces"),
   workspace_edit_storage: () => isFeatureEnabled("workspaces"),
   workspace_clone: () => isFeatureEnabled("workspaces"),
@@ -2595,9 +2712,70 @@ export const FEATURE_GUIDE_AVAILABILITY = {
 };
 
 /** Whether this deployment renders everything a guide highlights. */
+const INTERMEDIATE_GUIDE_IDS = [
+  "prompt_trace",
+  "tools_overview",
+  "arcana",
+  "web_search",
+  "image_generation",
+  "image_modification",
+  "image_analysis",
+  "audio_generation",
+  "arcana_tools",
+  "workspace_overview",
+  "manage_chat_data",
+  "workspace_edit_storage",
+  "workspace_clone",
+  "workspace_git",
+  "workspace_upload",
+  "workspace_multiselect",
+  "workspace_edit_file",
+  "workspace_typst_preview",
+  "arcana_filesystem",
+  "workspace_saia_fs",
+  "attach_from_workspace",
+  "workspace_saia_rag",
+  "attach_chat_to_workspace",
+  "e2ee",
+  "rendering",
+  "reasoning_streaming",
+  "document_conversion",
+  "data_management",
+  "sync_setup",
+  "backup_create",
+  "backup_restore",
+];
+const ADVANCED_GUIDE_IDS = [
+  "arcana_manager",
+  "arcana_share",
+  "mcp_server",
+  "pin_agent",
+  "remote_agents",
+  "agent_recovery",
+  "close_group_sessions",
+  "session_workspaces",
+  "agent_workspace_access",
+];
+
+/**
+ * Guides whose first useful target is gated by the experience level. An id not
+ * listed here is available at every level (subject to its module/brand gate).
+ */
+export const FEATURE_GUIDE_MIN_LEVEL = Object.fromEntries([
+  ...INTERMEDIATE_GUIDE_IDS.map((id) => [id, "intermediate"]),
+  ...ADVANCED_GUIDE_IDS.map((id) => [id, "advanced"]),
+]);
+
 export function isFeatureGuideAvailable(featureId) {
   if (!featureId || !featureGuides[featureId]) return false;
   return FEATURE_GUIDE_AVAILABILITY[featureId]?.() ?? true;
+}
+
+/** Module/brand availability plus the guide's minimum experience level. */
+export function isFeatureGuideVisible(featureId, level = "advanced") {
+  if (!isFeatureGuideAvailable(featureId)) return false;
+  const minimum = FEATURE_GUIDE_MIN_LEVEL[featureId];
+  return !minimum || experienceRank(level) >= experienceRank(minimum);
 }
 
 export const FEATURE_CATEGORIES = {
@@ -2614,6 +2792,7 @@ export const FEATURE_CATEGORIES = {
     "meta_chat_mcp",
   ],
   prompt: [
+    "prompt_trace",
     "attach_media",
     "upload_file",
     "process_attachment",
@@ -2651,7 +2830,7 @@ export const FEATURE_CATEGORIES = {
     "summarize_conversation",
     "close_chat",
   ],
-  workspace: ["workspace_overview", "manage_chat_data", "pin_workspace", "pin_agent", "workspace_edit_storage", "workspace_clone", "workspace_git", "workspace_upload", "workspace_edit_file", "workspace_typst_preview", "workspace_multiselect", "arcana_filesystem", "workspace_saia_fs", "attach_from_workspace", "remote_agents", "agent_recovery", "close_group_sessions", "session_workspaces", "agent_workspace_access", "workspace_saia_rag"],
+  workspace: ["workspace_overview", "workspace_team", "manage_chat_data", "pin_workspace", "pin_agent", "workspace_edit_storage", "workspace_clone", "workspace_git", "workspace_upload", "workspace_edit_file", "workspace_typst_preview", "workspace_multiselect", "arcana_filesystem", "workspace_saia_fs", "attach_from_workspace", "remote_agents", "agent_recovery", "close_group_sessions", "session_workspaces", "agent_workspace_access", "workspace_saia_rag"],
   personas: [
     "chat_with_persona",
     "courses_sidebar",
@@ -2663,6 +2842,7 @@ export const FEATURE_CATEGORIES = {
   ],
   settings: [
     "settings_overview",
+    "settings_search",
     "institution",
     "e2ee",
     "sync_setup",
@@ -2848,9 +3028,9 @@ export function findFeatureGuideForText(text) {
   return bestMatch;
 }
 
-export function buildFeatureGuidePrompt() {
+export function buildFeatureGuidePrompt(level = "advanced") {
   return Object.entries(featureGuides)
-    .filter(([featureId]) => isFeatureGuideAvailable(featureId))
+    .filter(([featureId]) => isFeatureGuideVisible(featureId, level))
     .map(([featureId, guide]) => `- ${featureId}: ${guide.prompt}`)
     .join("\n");
 }

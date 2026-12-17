@@ -27,6 +27,7 @@ export type ConversationSettings = {
   reasoning_effort: number
   /** Browser agent (true, default) or the plain chat path (false). */
   agentic_mode?: boolean
+  /** Whether the workspace's AI team answers automatically after this chat's turn. */
   enable_tools: boolean
   enable_web_search: boolean
   tools: Record<string, any>
@@ -265,6 +266,21 @@ export type WorkspaceRow = {
   // pinned chats, topics and agents. Unset means "not pinned"; no backfill or
   // schema bump is needed because the field is never indexed.
   pinned?: boolean
+  // The language the workspace's AI team answers in: `"auto"` follows the
+  // interface language, `"en"`/`"de"` pin it. Unindexed, so no schema bump.
+  teamLanguage?: "auto" | "en" | "de"
+  // The team's master switch. `false` pauses every member without touching their
+  // own `enabled` flag, so switching it back restores the previous selection.
+  teamEnabled?: boolean
+  // How many member answers one round may produce (1-6, default 6).
+  teamMaxTurns?: number
+  // How a round shares information and picks speakers. Unset means "memory":
+  // the chair-led shared transcript this feature originally used.
+  teamDiscussionParadigm?: "memory" | "relay" | "report" | "debate"
+  // Whether team answers are included in the chat model's context (default on).
+  teamShareOutput?: boolean
+  // Whether team characters may suggest replies the user can send next (default on).
+  teamSuggestReplies?: boolean
   createdAt: number
   lastModified: number
 }
@@ -429,4 +445,35 @@ export type SyncRecordRow = {
 export type SyncMetaRow = {
   key: string
   value: any
+}
+
+/**
+ * An "AI team" member of a workspace: a participant that answers in an attached
+ * chat according to an AGENTS.md file or an inline prompt.
+ *
+ * `sourcePath` is the workspace path the prompt is read from on every round, so
+ * editing the file changes the behaviour without re-importing it. An inline
+ * participant keeps its text in `prompt` and has no `sourcePath`.
+ */
+export type TeamParticipantRow = {
+  id: string
+  workspaceId: string
+  /** Stable reference used by the chair and by message metadata. */
+  slug: string
+  name: string
+  prompt: string
+  /** Legacy only: prompts live in this row now; Dexie v22 clears the column. */
+  sourcePath?: string | null
+  /** A model id; unset means "the chat's model". */
+  model?: string | null
+  /** Typical opening when proposing reply suggestions (English / German). */
+  saying?: { en: string; de: string } | null
+  /** Catalogue entry this member came from, when added from the catalogue. */
+  catalogueId?: string | null
+  catalogueLanguage?: "en" | "de" | null
+  /** Hash of the catalogue prompt at add time; edits stop automatic refresh. */
+  cataloguePromptHash?: string | null
+  enabled: boolean
+  createdAt: number
+  lastModified: number
 }

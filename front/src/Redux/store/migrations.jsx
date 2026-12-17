@@ -199,5 +199,31 @@ export const migrations = {
     console.log("Migrating redux to v12");
     return state;
   },
-  // Future migrations here (e.g., 13: (state) => {...})
+  13: (state) => {
+    // One boolean became a level plus per-area edit switches. An existing
+    // `advanced_mode: true` keeps every integration surface; `false` starts at
+    // Beginner. Nothing is deleted.
+    state.user_settings = state.user_settings ?? {};
+    const existing = state.user_settings.experience;
+    if (
+      !existing ||
+      typeof existing !== "object" ||
+      !["beginner", "intermediate", "advanced"].includes(existing.level)
+    ) {
+      const level =
+        state.user_settings.advanced_mode === true ? "advanced" : "beginner";
+      state.user_settings.experience = {
+        level,
+        manage: {
+          arcanas: level === "advanced",
+          mcp_servers: level === "advanced",
+          agents: level === "advanced",
+        },
+      };
+    }
+    delete state.user_settings.advanced_mode;
+    console.log("Migrating redux to v13");
+    return state;
+  },
+  // Future migrations here (e.g., 14: (state) => {...})
 };

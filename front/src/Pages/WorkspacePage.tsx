@@ -270,6 +270,7 @@ export default function WorkspacePage() {
             userSettings={userSettings}
             scope={whatsNewScope}
             scopeKey={workspaceId}
+            modelsData={modelsData}
           />
         ) : null
       }

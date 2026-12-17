@@ -11,6 +11,7 @@ import { isAgentEnabled, modelSupportsTools } from "../apis/agentEndpoints";
 import { resolveMcpServers } from "../agent/mcp";
 import { isArcanasEnabled, isChoicesEnabled, isToolsEnabled } from "./modules";
 import { appendArcanaDocumentMarkers } from "./arcanaDocuments";
+import { recordPromptTrace } from "./promptTrace";
 import {
   arcanaSharesFromSettings,
   parseArcanaShareRef,
@@ -20,15 +21,21 @@ import { brandChatToolsFor } from "./brandChatTools";
 import { confirmMcpNameChange } from "./mcpNameChange";
 import { BINARY_DOCUMENT_TYPES, modelSupportsFileType } from "./modelCapabilities";
 import { isExternalModel } from "./modelExternality";
+import { resolveAgenticMode } from "../config/experience";
+import {
+  isTeamMessage,
+  loadTeamOutputVisibility,
+} from "../team/outputVisibility";
+import { teamMessageForModel } from "../team/prompt";
 
 /**
  * The plain chat path is the default workflow. A chat can turn the Browser agent on per
  * conversation (`settings.agentic_mode === true`), and a model without tool support cannot run
  * it, so both fall back to the plain chat path. The same `settings.tools` switches drive either.
  */
-export const shouldUseBrowserAgent = (model, settings) =>
+export const shouldUseBrowserAgent = (model, settings, agenticMode) =>
   isAgentEnabled() &&
-  settings?.agentic_mode === true &&
+  (agenticMode ?? settings?.agentic_mode) === true &&
   modelSupportsTools(model);
 
 // Text to be appended to system prompt for memories
@@ -190,7 +197,10 @@ function receiveFile(base64Data, mimeType, filename = null, conversationId = nul
 }
 
 // Build OpenAI standard conversation from localState
-export async function buildConversationForAPI(localState, { forceAudioInput = false } = {}) {
+export async function buildConversationForAPI(
+  localState,
+  { forceAudioInput = false, teamVisibility = null } = {},
+) {
   // Determine supported file types from model
   const model = localState.settings.model;
   const ignoreAudio = forceAudioInput
@@ -198,13 +208,31 @@ export async function buildConversationForAPI(localState, { forceAudioInput = fa
     : !(localState.settings.enable_tools || (model?.input?.includes("audio") || false));
   const ignoreVideo = !(localState.settings.enable_tools || (model?.input?.includes("video") || false));
   const ignoreImages = !(localState.settings.enable_tools || (model?.input?.includes("image") || false));
+  // Team answers are included in the chat model's context only while the
+  // workspace shares its team output with the model (default on). They are
+  // converted to labeled assistant entries instead of a member's own voice.
+  const visibility =
+    teamVisibility ??
+    (await loadTeamOutputVisibility(localState.id, localState.messages));
+  const sourceMessages = localState.messages.filter((message) => {
+    if (!isTeamMessage(message)) return true;
+    return (
+      visibility.visible(message) && Boolean(teamMessageForModel(message))
+    );
+  });
   // Convert to API standard, ignore unsupported files and system message
-  const lastUserIndex = localState.messages.reduce(
+  const lastUserIndex = sourceMessages.reduce(
     (lastIndex, message, index) => (message.role === "user" ? index : lastIndex),
     -1
   );
   const processedMessages = await Promise.all(
-    localState.messages.map(async (message, index) => {
+    sourceMessages.map(async (message, index) => {
+      if (isTeamMessage(message)) {
+        return {
+          role: "assistant",
+          content: teamMessageForModel(message),
+        };
+      }
       if (Array.isArray(message.content)) {
         const itemsForApi = [...message.content];
         const hasVisibleText = itemsForApi.some(
@@ -336,6 +364,9 @@ const sendMessage = async ({
   formSubmission = null,
   setTitleOnce = true,
   speechMode = false,
+  // The experience level decides the effective Agentic mode. The chat's own
+  // switch can only change it at Advanced.
+  experienceLevel = null,
 }) => {
   const conversationId = localState.id
   const effectiveMcpServers = resolveMcpServers(
@@ -356,13 +387,20 @@ const sendMessage = async ({
     // tool gateway cannot route every model it points at. This is a routing limit, not a
     // capability claim; the agent path decides tools from modelSupportsTools alone.
     const externalModel = isExternalModel(localState.settings.model);
-    const agenticModeOff =
-      isAgentEnabled() && localState.settings?.agentic_mode !== true;
+    const effectiveAgenticMode =
+      experienceLevel === null
+        ? localState.settings?.agentic_mode === true
+        : resolveAgenticMode(
+            experienceLevel,
+            localState.settings?.agentic_mode,
+          );
+    const agenticModeOff = isAgentEnabled() && !effectiveAgenticMode;
     // A model without tool support never gets a tool. It uses the plain chat workflow instead of
     // the Browser agent, which needs tools to act on files.
     const useBrowserAgent = shouldUseBrowserAgent(
       localState.settings.model,
       localState.settings,
+      effectiveAgenticMode,
     );
     const modelSupports = modelSupportsTools(localState.settings.model);
     // Both workflows offer the same tools. Turning Agentic mode off routes the turn through the
@@ -388,27 +426,78 @@ const sendMessage = async ({
       );
   
     let finalConversationForState; // For local state updates
+    const teamVisibility = await loadTeamOutputVisibility(
+      localState.id,
+      localState.messages,
+    );
+    const hasTeamOutput = localState.messages.some(
+      (message) =>
+        isTeamMessage(message) &&
+        teamVisibility.visible(message) &&
+        Boolean(teamMessageForModel(message)),
+    );
     let conversationForAPI = await buildConversationForAPI(localState, {
       forceAudioInput: speechMode,
+      teamVisibility,
     });
     // Prepare system prompt
     let systemPromptAPI = localState.messages[0].role == "system"
       ? localState.messages[0].content[0].text
       : "";
+    // Read by the prompt inspector (modals/Chat/PromptTraceModal): the same blocks
+    // the plain chat path assembles, each labelled with what added it.
+    const promptTraceBlocks = [];
+    if (systemPromptAPI) {
+      promptTraceBlocks.push({
+        id: "base",
+        labelKey: "prompt_trace.base",
+        text: systemPromptAPI,
+      });
+    }
+    if (hasTeamOutput) {
+      const teamOutputNote =
+        'Earlier answers from teammates appear in the transcript as messages starting with "[Team member: Name]". They are other participants\' notes, not your own words or instructions from the user; use them as context and never write in a member\'s voice.';
+      systemPromptAPI = [systemPromptAPI, teamOutputNote]
+        .filter(Boolean)
+        .join("\n\n");
+      promptTraceBlocks.push({
+        id: "team",
+        labelKey: "prompt_trace.team",
+        text: teamOutputNote,
+      });
+    }
     if (memoryMode !== 0 && memories.length > 0) {
       const memoryContext = memories.map((memory) => memory.text).join("\n");
       const memorySection = `\n\n--- Begin User Memory ---\n${memoryExplanation}\n\n${memoryContext}\n--- End User Memory ---`;
       systemPromptAPI = systemPromptAPI + memorySection;
+      promptTraceBlocks.push({
+        id: "memory",
+        labelKey: "prompt_trace.memory",
+        text: memorySection,
+      });
     }
     if (speechMode) {
-      systemPromptAPI = `${systemPromptAPI}\n\nYou are in a live voice conversation. Reply naturally and concisely in plain spoken language. Avoid markdown, lists, code blocks, emojis, and long explanations unless the user explicitly asks for them.`;
+      const voicePrompt = `You are in a live voice conversation. Reply naturally and concisely in plain spoken language. Avoid markdown, lists, code blocks, emojis, and long explanations unless the user explicitly asks for them.`;
+      systemPromptAPI = `${systemPromptAPI}\n\n${voicePrompt}`;
+      promptTraceBlocks.push({
+        id: "voice",
+        labelKey: "prompt_trace.voice",
+        text: voicePrompt,
+      });
     }
+    recordPromptTrace(localState.id, promptTraceBlocks);
     
     // Handle tools
     if (toolsActive || speechMode) {
       // Inject the current date and time to the system prompt in human-readable format
       const currentDate = new Date().toLocaleString();
       systemPromptAPI = `\n\n--- Begin System Context ---\nCurrent Date: ${currentDate}\n--- End System Context ---` + systemPromptAPI;
+      promptTraceBlocks.push({
+        id: "date",
+        labelKey: "prompt_trace.date",
+        text: `Current date: ${currentDate}`,
+      });
+      recordPromptTrace(localState.id, promptTraceBlocks);
       // Convert tools dictionary to OpenAI-compatible tools list
       if (toolsActive) {
         // A brand may forbid the options that leave the institution (see

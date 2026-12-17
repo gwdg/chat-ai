@@ -38,8 +38,19 @@ vi.mock("../../../../db/workspaceDb", () => ({
   getWorkspace: vi.fn(async () => null),
   hasWorkspaceAgentLink: vi.fn(async () => false),
   hasWorkspaceChatLink: vi.fn(async () => false),
+  getTeamParticipant: vi.fn(async (id) => ({ id, workspaceId: "w1" })),
+  listTeamParticipants: vi.fn(async () => []),
+  restoreTeamParticipant: vi.fn(async () => {}),
+  saveTeamParticipant: vi.fn(async () => "member-1"),
   setWorkspacePinned: vi.fn(async () => {}),
+  updateWorkspace: vi.fn(async () => {}),
   useWorkspaceList: () => workspaceState.rows,
+}));
+
+vi.mock("../../../../team/actions", () => ({
+  addTeamMemberFromPrompt: vi.fn(async () => "member-1"),
+  removeTeamMember: vi.fn(async () => {}),
+  writeTeamMemberFile: vi.fn(async () => {}),
 }));
 
 vi.mock("../../../../agents/agentStore", () => ({
@@ -72,6 +83,16 @@ import {
   updateConversationMeta,
 } from "../../../../db";
 import {
+  getTeamParticipant,
+  listTeamParticipants,
+  restoreTeamParticipant,
+  updateWorkspace,
+} from "../../../../db/workspaceDb";
+import {
+  addTeamMemberFromPrompt,
+  removeTeamMember,
+} from "../../../../team/actions";
+import {
   getWorkspace,
   setWorkspacePinned,
 } from "../../../../db/workspaceDb";
@@ -86,6 +107,7 @@ describe("MetaActionCard", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mockState.user_settings.memories = [];
+    mockState.interface_settings = {};
     workspaceState.rows = [];
     agentState.rows = [];
     agentState.pinnedCalls = [];
@@ -119,6 +141,36 @@ describe("MetaActionCard", () => {
     await waitFor(() =>
       expect(updateConversationMeta).toHaveBeenCalledWith("chat-1", {
         title: "Old title",
+      }),
+    );
+  });
+
+  it("applies an experience level as one settings import", async () => {
+    render(
+      <MetaActionCard
+        actions={[
+          {
+            type: "setting",
+            key: "experience_level",
+            value: "advanced",
+          },
+        ]}
+        localState={localState}
+        setLocalState={vi.fn()}
+        message_index={0}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: /accept changes/i }));
+    await waitFor(() =>
+      expect(dispatch).toHaveBeenCalledWith({
+        type: "user_settings/importUserSettings",
+        payload: {
+          experience: {
+            level: "advanced",
+            manage: { arcanas: true, mcp_servers: true, agents: true },
+          },
+        },
       }),
     );
   });
@@ -339,6 +391,388 @@ describe("MetaActionCard", () => {
     fireEvent.click(screen.getByRole("button", { name: /accept changes/i }));
     await waitFor(() =>
       expect(assignConversationToFolder).toHaveBeenCalledWith("chat-1", "folder-1"),
+    );
+  });
+
+  it("stores the default model as the offered model row", async () => {
+    render(
+      <MetaActionCard
+        actions={[
+          { type: "setting", key: "model", value: "other-model" },
+        ]}
+        localState={localState}
+        setLocalState={vi.fn()}
+        modelsData={[
+          { id: "test-model", name: "Test Model" },
+          { id: "other-model", name: "Other Model" },
+        ]}
+        message_index={0}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: /accept changes/i }));
+    await waitFor(() =>
+      expect(dispatch).toHaveBeenCalledWith({
+        type: "user_settings/importUserSettings",
+        payload: { model: { id: "other-model", name: "Other Model" } },
+      }),
+    );
+  });
+
+  it("refuses a model the deployment does not offer", async () => {
+    render(
+      <MetaActionCard
+        actions={[
+          { type: "setting", key: "model", value: "ghost-model" },
+        ]}
+        localState={localState}
+        setLocalState={vi.fn()}
+        modelsData={[{ id: "test-model", name: "Test Model" }]}
+        message_index={0}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: /accept changes/i }));
+    await waitFor(() =>
+      expect(screen.getByText(/could not apply/i)).toBeTruthy(),
+    );
+    expect(dispatch).not.toHaveBeenCalled();
+  });
+
+  it("writes interface preferences to their own slice and reverts them", async () => {
+    mockState.interface_settings = {
+      dark_mode: false,
+      theme: "default",
+      warn_close_chat: true,
+    };
+
+    const card = (
+      <MetaActionCard
+        actions={[
+          { type: "setting", key: "dark_mode", value: true },
+          { type: "setting", key: "theme", value: "default" },
+          { type: "setting", key: "warn_close_chat", value: false },
+        ]}
+        localState={localState}
+        setLocalState={vi.fn()}
+        message_index={0}
+      />
+    );
+    const view = render(card);
+    const renderCard = () =>
+      view.rerender(
+        <MetaActionCard
+          actions={[
+            { type: "setting", key: "dark_mode", value: true },
+            { type: "setting", key: "theme", value: "default" },
+            { type: "setting", key: "warn_close_chat", value: false },
+          ]}
+          localState={localState}
+          setLocalState={vi.fn()}
+          message_index={0}
+        />,
+      );
+
+    fireEvent.click(screen.getByRole("button", { name: /accept changes/i }));
+    await waitFor(() =>
+      expect(dispatch).toHaveBeenCalledWith({
+        type: "interface_settings/importInterfaceSettings",
+        payload: { dark_mode: true, warn_close_chat: false },
+      }),
+    );
+    expect(dispatch).toHaveBeenCalledWith({
+      type: "interface_settings/setBrandTheme",
+      payload: "default",
+    });
+
+    dispatch.mockClear();
+    // `dispatch` is mocked, so the store has to be moved by hand before the
+    // revert check reads it.
+    mockState.interface_settings = {
+      dark_mode: true,
+      theme: "default",
+      warn_close_chat: false,
+    };
+    renderCard();
+    fireEvent.click(await screen.findByRole("button", { name: /revert changes/i }));
+    await waitFor(() =>
+      expect(dispatch).toHaveBeenCalledWith({
+        type: "interface_settings/importInterfaceSettings",
+        payload: { dark_mode: false, warn_close_chat: true },
+      }),
+    );
+  });
+
+  it("creates a memory group and moves deleted groups' memories to the standard one", async () => {
+    mockState.user_settings.memories = [
+      { id: "m1", text: "Keep me", groupId: "private" },
+    ];
+
+    render(
+      <MetaActionCard
+        actions={[
+          { type: "memory_group", op: "add", name: "Trips" },
+          { type: "memory_group", op: "delete", id: "private", name: "Private" },
+        ]}
+        localState={localState}
+        setLocalState={vi.fn()}
+        message_index={0}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: /accept changes/i }));
+    await waitFor(() => {
+      const groupUpdate = dispatch.mock.calls
+        .map(([action]) => action)
+        .find((action) => Array.isArray(action?.payload?.memory_groups));
+      expect(groupUpdate?.payload.memory_groups).toEqual([
+        expect.objectContaining({ name: "Trips" }),
+      ]);
+      const memoryUpdate = dispatch.mock.calls
+        .map(([action]) => action)
+        .find((action) => Array.isArray(action?.payload?.memories));
+      expect(memoryUpdate?.payload.memories).toEqual([
+        expect.objectContaining({ id: "m1", groupId: "default" }),
+      ]);
+    });
+  });
+
+  it("adds a team member through the confirmed card", async () => {
+    workspaceState.rows = [{ id: "w1", name: "Research", teamLanguage: "auto" }];
+
+    render(
+      <MetaActionCard
+        actions={[
+          {
+            type: "team_member",
+            op: "add",
+            workspace: "Research",
+            name: "Reviewer",
+            prompt: "# Reviewer\n\nChecks.",
+          },
+        ]}
+        localState={localState}
+        setLocalState={vi.fn()}
+        message_index={0}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: /accept changes/i }));
+    await waitFor(() =>
+      expect(addTeamMemberFromPrompt).toHaveBeenCalledWith(
+        "w1",
+        "Reviewer",
+        "# Reviewer\n\nChecks.",
+      ),
+    );
+
+    // The revert removes the member it created.
+    vi.mocked(listTeamParticipants).mockResolvedValue([
+      { id: "member-1", slug: "reviewer", name: "Reviewer", enabled: true },
+    ]);
+    fireEvent.click(await screen.findByRole("button", { name: /revert changes/i }));
+    await waitFor(() =>
+      expect(getTeamParticipant).toHaveBeenCalledWith("member-1"),
+    );
+    expect(removeTeamMember).toHaveBeenCalledWith(
+      expect.objectContaining({ id: "member-1" }),
+    );
+  });
+
+  it("pauses the team through the card without touching the members", async () => {
+    workspaceState.rows = [
+      { id: "w1", name: "Research", teamEnabled: true, teamLanguage: "auto" },
+    ];
+
+    render(
+      <MetaActionCard
+        actions={[
+          {
+            type: "team_member",
+            op: "active",
+            workspace: "Research",
+            enabled: false,
+          },
+        ]}
+        localState={localState}
+        setLocalState={vi.fn()}
+        message_index={0}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: /accept changes/i }));
+    await waitFor(() =>
+      expect(updateWorkspace).toHaveBeenCalledWith("w1", {
+        teamEnabled: false,
+      }),
+    );
+
+    workspaceState.rows = [
+      { id: "w1", name: "Research", teamEnabled: false, teamLanguage: "auto" },
+    ];
+    vi.mocked(getWorkspace).mockResolvedValue({
+      id: "w1",
+      name: "Research",
+      teamEnabled: false,
+      teamLanguage: "auto",
+      createdAt: 0,
+      lastModified: 0,
+    });
+    fireEvent.click(await screen.findByRole("button", { name: /revert changes/i }));
+    await waitFor(() =>
+      expect(updateWorkspace).toHaveBeenCalledWith("w1", {
+        teamEnabled: true,
+      }),
+    );
+  });
+
+  it("changes the discussion paradigm through the card and restores it on revert", async () => {
+    workspaceState.rows = [
+      {
+        id: "w1",
+        name: "Research",
+        teamDiscussionParadigm: "memory",
+        teamLanguage: "auto",
+      },
+    ];
+
+    render(
+      <MetaActionCard
+        actions={[
+          {
+            type: "team_member",
+            op: "paradigm",
+            workspace: "Research",
+            paradigm: "relay",
+          },
+        ]}
+        localState={localState}
+        setLocalState={vi.fn()}
+        message_index={0}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: /accept changes/i }));
+    await waitFor(() =>
+      expect(updateWorkspace).toHaveBeenCalledWith("w1", {
+        teamDiscussionParadigm: "relay",
+      }),
+    );
+
+    workspaceState.rows = [
+      {
+        id: "w1",
+        name: "Research",
+        teamDiscussionParadigm: "relay",
+        teamLanguage: "auto",
+      },
+    ];
+    vi.mocked(getWorkspace).mockResolvedValue({
+      id: "w1",
+      name: "Research",
+      teamDiscussionParadigm: "relay",
+      teamLanguage: "auto",
+      createdAt: 0,
+      lastModified: 0,
+    });
+    fireEvent.click(await screen.findByRole("button", { name: /revert changes/i }));
+    await waitFor(() =>
+      expect(updateWorkspace).toHaveBeenCalledWith("w1", {
+        teamDiscussionParadigm: "memory",
+      }),
+    );
+  });
+
+  it("shares team output through the card and restores it on revert", async () => {
+    workspaceState.rows = [
+      { id: "w1", name: "Research", teamShareOutput: true, teamLanguage: "auto" },
+    ];
+
+    render(
+      <MetaActionCard
+        actions={[
+          {
+            type: "team_member",
+            op: "share",
+            workspace: "Research",
+            enabled: false,
+          },
+        ]}
+        localState={localState}
+        setLocalState={vi.fn()}
+        message_index={0}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: /accept changes/i }));
+    await waitFor(() =>
+      expect(updateWorkspace).toHaveBeenCalledWith("w1", {
+        teamShareOutput: false,
+      }),
+    );
+
+    workspaceState.rows = [
+      { id: "w1", name: "Research", teamShareOutput: false, teamLanguage: "auto" },
+    ];
+    vi.mocked(getWorkspace).mockResolvedValue({
+      id: "w1",
+      name: "Research",
+      teamShareOutput: false,
+      teamLanguage: "auto",
+      createdAt: 0,
+      lastModified: 0,
+    });
+    fireEvent.click(await screen.findByRole("button", { name: /revert changes/i }));
+    await waitFor(() =>
+      expect(updateWorkspace).toHaveBeenCalledWith("w1", {
+        teamShareOutput: true,
+      }),
+    );
+  });
+
+  it("removes a team member through the confirmed card and restores it on revert", async () => {
+    workspaceState.rows = [{ id: "w1", name: "Research" }];
+    const member = {
+      id: "member-1",
+      workspaceId: "w1",
+      slug: "reviewer",
+      name: "Reviewer",
+      prompt: "# Reviewer",
+      enabled: true,
+      createdAt: 1,
+      lastModified: 1,
+    };
+    vi.mocked(listTeamParticipants).mockResolvedValue([member]);
+
+    render(
+      <MetaActionCard
+        actions={[
+          {
+            type: "team_member",
+            op: "remove",
+            workspace: "Research",
+            member: "reviewer",
+          },
+        ]}
+        localState={localState}
+        setLocalState={vi.fn()}
+        message_index={0}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: /accept changes/i }));
+    await waitFor(() =>
+      expect(removeTeamMember).toHaveBeenCalledWith(
+        expect.objectContaining({ id: "member-1" }),
+      ),
+    );
+
+    vi.mocked(listTeamParticipants).mockResolvedValue([]);
+    fireEvent.click(await screen.findByRole("button", { name: /revert changes/i }));
+    await waitFor(() =>
+      expect(restoreTeamParticipant).toHaveBeenCalledWith(
+        expect.objectContaining({ id: "member-1" }),
+      ),
     );
   });
 

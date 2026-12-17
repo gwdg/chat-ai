@@ -90,7 +90,21 @@ export default {
     thumbsup:"The response is good.",
     thumbsdown: "The response is not so good.",
     send: "Send a detailed feedback describing your observation.",
-    data_notice: "Your rating and this conversation are sent to the server for analysis.",
+    data_notice:
+      "Your rating, your comment and the last two turns of this chat are sent to the operator for analysis.",
+    data_notice_rating_only:
+      "Your rating and your comment are sent to the operator for analysis. This chat's text is not.",
+    notice: {
+      title: "Sending feedback",
+      with_transcript:
+        "A thumbs rating sends its value and your comment to the operator's feedback service, together with the last two turns of this chat, which the service attaches to the conversation it stores. Confidential chats never send feedback.",
+      rating_only:
+        "A thumbs rating sends its value and your comment to the operator's feedback service. This chat's text is not sent.",
+      change_hint:
+        "You can switch ratings and chat transcripts off under Profile → Feedback.",
+      confirm_with_transcript: "Send rating and chat text",
+      confirm_rating_only: "Send rating",
+    },
     comment_placeholder: "Describe what was wrong or what helped…",
     save_and_send: "Save and send",
     send_failed: "The feedback could not be sent: {{error}}",
@@ -339,6 +353,19 @@ export default {
     update_memory_group_summary: "Update memory “{{from}}” to “{{to}}” in group “{{group}}”",
     delete_memory_summary: "Delete memory “{{text}}”",
     clear_memories_summary: "Delete all saved memories",
+    team_add_summary: "Add {{name}} to the AI team of {{workspace}}",
+    team_update_summary: "Update team member “{{name}}” in {{workspace}}",
+    team_remove_summary: "Remove “{{name}}” from the AI team of {{workspace}}",
+    team_active_summary: "Turn the AI team of {{workspace}} {{state}}",
+    team_language_summary: "The AI team of {{workspace}} answers in {{language}}",
+    team_paradigm_summary:
+      "The AI team of {{workspace}} uses the discussion paradigm: {{paradigm}}",
+    team_share_summary: "Share the AI team output of {{workspace}} with the chat model: {{state}}",
+    team_suggest_summary: "Suggest replies for characters in {{workspace}}: {{state}}",
+    memory_group_add_summary: "Create memory group “{{name}}”",
+    memory_group_rename_summary: "Rename memory group “{{from}}” to “{{to}}”",
+    memory_group_delete_summary:
+      "Delete memory group “{{name}}”; its memories move to the standard group",
     e2ee_assign_summary: "Encrypt model {{model}} with key “{{key}}”",
     e2ee_clear_summary: "Stop encrypting model {{model}}",
     memory_item: "Memory {{index}}",
@@ -346,6 +373,27 @@ export default {
     setting_off: "off",
     setting_device_default: "device default",
     setting_deployment_default: "deployment default",
+    setting_dark_mode: "Dark mode",
+    setting_sort: "Chat sorting",
+    setting_welcome_tour: "Welcome tour",
+    warning_clear_history: "Warning before clearing the chat",
+    warning_close_chat: "Warning before closing the chat",
+    warning_share_settings: "Warning before sharing settings",
+    warning_regenerate: "Warning before regenerating",
+    warning_fork: "Warning before forking",
+    warning_workspace_delete: "Warning before deleting a workspace",
+    warning_workspace_file_delete: "Warning before deleting a workspace file",
+    warning_restore_agent_sessions: "Warning before restoring agent sessions",
+    sort_created_desc: "Newest first",
+    sort_created_asc: "Oldest first",
+    sort_updated_desc: "Recently modified",
+    sort_title_asc: "Title A to Z",
+    sort_title_desc: "Title Z to A",
+    sort_size_desc: "Largest first",
+    grouping_topic: "By topic",
+    grouping_date: "By date",
+    grouping_created: "By creation date",
+    grouping_size: "By storage size",
     unsorted_topic: "Unsorted",
     error: "Could not answer. Please try again.",
     no_model: "No default model is configured.",
@@ -481,6 +529,28 @@ export default {
       start_chat:
         "Start a new chat from the sidebar (or open a chat you already have), and work there.",
     },
+    prompt_trace: {
+      title: "See what the prompt appends",
+      step1:
+        "This document button opens a read-only list of the blocks this chat appended to its system prompt in the last request — chat instructions, workspace, AI team, Arcana, connected agents, date — each labelled with the feature that added it.",
+    },
+    workspace_team: {
+      title: "Run an AI team in a workspace",
+      step1:
+        "Open the Team tab of the workspace's right-hand panel. The panel belongs to the workspace, so every chat attached to it sees the same team. Team active turns the team on; Share team output with the chat model (default on) makes teammates' answers part of the chat model's context for later turns, and Suggest replies for characters (default on) lets characters propose clickable reply suggestions.",
+      step2:
+        "Open the catalogue below the members: switch between named characters and plain roles, filter by type — science, teaching, data, writing, advisory, characters — search by name, and pick teammates. The Science, Teaching and Data presets tick a whole team at once, and the characters bring their own manner and unmistakable voice (Master YodAI teaches, GerAId grumbles). The Famous character tab turns a typed name into a complete editable system prompt you can add on the fly. Real-world role profiles include physician, nurse, medical student, student, lawyer, software engineer, teacher, social worker, architect, accountant and product manager.",
+      step3:
+        "Answers per round caps how many members reply to one message (one to six); the chair is told the same number. Type @ and a member's name (for example @Analyst) to send the prompt straight to that member instead of the chat model — the composer suggests names as you type.",
+      step4:
+        "Open Add teammates again and switch to the Suggestion tab: it proposes members from this chat and the file tree. Accepting one records the member in this workspace's team.",
+      step5:
+        "While Team active is on, the team decides after every chat reply whether a member should answer (the chair stays silent unless someone is mentioned or a teammate clearly adds value); Run now starts a round on the conversation as it stands — no new message, even when a teammate spoke last — and Stop ends it. After a round, the team proposes follow-up prompts under its answer — click one to fill the prompt without sending. A team message with an HTML or diagram block also offers Save to workspace, which writes it under design/.",
+      step6:
+        "Use the Consultation section for advice on demand: Challenge asks for the strongest objection (a devil's advocate), Second opinion asks another character for an independent view, and Decision brief produces a recommendation with options, trade-offs, assumptions, uncertainty, open questions and a next step. These never start automatically, so the team stays quiet until you ask.",
+      step7:
+        "Discussion paradigm sets how a round runs: Shared (memory) lets the chair pick the next speaker and every member sees the full transcript; Relay shows each member only the previous answer; Independent reports ask each enabled member without seeing the others; Debate alternates speakers who must engage with the previous answer. Answers per round caps any paradigm.",
+    },
     workspace_overview: {
       title: "Workspaces",
       step1:
@@ -593,7 +663,7 @@ export default {
     },
     remote_agents: {
       title: "Spawn a remote agent",
-      step1: "Turn on Advanced mode in Settings → Advanced if you do not see the Agents section. Use the + button there to add an agent: pick the GWDG HPC agentic service and its HPC project, or connect an OpenCode server.",
+      step1: "Choose Intermediate or Advanced under Settings → Experience if you do not see the Agents section. Use the + button there to add an agent: pick the GWDG HPC agentic service and its HPC project, or connect an OpenCode server.",
       step2: "Agents appear in the list; click one to open its chat on the right.",
       step3:
         "Expand an agent with the chevron to see each workspace with the sessions attached there, plus “Unassigned sessions”. Click a session to switch, use + to create one, or open the ... menu to rename it, move it to a workspace, or close it.",
@@ -601,13 +671,13 @@ export default {
     close_group_sessions: {
       title: "Close all sessions of a group",
       step1:
-        "Advanced mode shows the Agents section; expand an agent there to see its sessions grouped by workspace and under “Unassigned sessions”.",
+        "The Intermediate and Advanced levels show the Agents section; expand an agent there to see its sessions grouped by workspace and under “Unassigned sessions”.",
       step2: "The trash icon in the group header closes every session of that group. Running turns are interrupted first, and you must confirm the action in a dialog before any session is removed.",
     },
     session_workspaces: {
       title: "Move a session between workspaces",
       step1:
-        "Advanced mode shows the Agents section; expand an agent there to see its sessions grouped by the workspaces the agent is attached to.",
+        "The Intermediate and Advanced levels show the Agents section; expand an agent there to see its sessions grouped by the workspaces the agent is attached to.",
       step2:
         "Drag a session row onto another workspace group to move it there. The session is detached from its old workspace and attached to the new one, and both groups update right away.",
       step3:
@@ -615,7 +685,7 @@ export default {
     },
     agent_workspace_access: {
       title: "Give an agent access to workspace files",
-      step1: "Open an agent from the sidebar (turn on Advanced mode first if the Agents section is hidden). The left panel is its file browser.",
+      step1: "Open an agent from the sidebar (choose Intermediate or Advanced under Settings → Experience if the Agents section is hidden). The left panel is its file browser.",
       step2: "Open the workspace button next to the prompt box and turn Agent workspace access on to provide the reverse proxy for this agent. Attach a workspace, choose which one the bridge uses, allow writes if the agent may change files, and keep this tab open while the agent works.",
       step3: "The same panel holds the MCP options. MCP tools lets the agent call your configured MCP servers through this tab; Inject external MCP tools also registers the servers OpenCode reaches itself, so those keep working without the tab while the rest stay on the bridge. Both routes belong to the session that is open: another session of the same agent, and every session of another agent, cannot use them.",
     },
@@ -790,7 +860,7 @@ export default {
     },
     mcp_server: {
       title: "Connect an MCP server",
-      step1: "Add an MCP server in the sidebar's MCP Servers section (turn on Advanced mode first if it is hidden).",
+      step1: "Add an MCP server in the sidebar's MCP Servers section (choose Intermediate or Advanced under Settings → Experience if it is hidden).",
       catalog:
         "The public catalog lists external servers for research, teaching and development with a short description and the account or key they need. Servers without an account are added with one click; for servers that need a key, use the entry, paste the key and save. OAuth servers open their sign-in page in a popup. These servers are operated by third parties, so only add ones you trust.",
       oauth:
@@ -870,7 +940,7 @@ export default {
     },
     pin_agent: {
       title: "Pin an agent",
-      step1: "Open the options menu of an agent in the sidebar (turn on Advanced mode first if the Agents section is hidden).",
+      step1: "Open the options menu of an agent in the sidebar (choose Intermediate or Advanced under Settings → Experience if the Agents section is hidden).",
       step2:
         "Choose Pin agent. It is added to the pinned section at the top, above the chats, and stays in the agent list.",
     },
@@ -969,9 +1039,15 @@ export default {
     settings_overview: {
       title: "Change settings",
       step1: "Open your user settings from the profile or the sidebar.",
-      step2: "Choose the Chat tab. Usage, Advanced, Memories and Data hold the other settings.",
+      step2: "Choose the Chat tab. Usage, Experience and Memories hold the other settings; Data and Encryption appear from Intermediate.",
       step3: "Change a preference such as document conversion. Changes are saved automatically.",
-      step4: "Rendering engines and the reasoning indicator sit in the Advanced tab.",
+      step4: "Rendering engines and the reasoning indicator sit in the Chat tab.",
+    },
+    settings_search: {
+      title: "Find a setting",
+      step1: "Open your user settings.",
+      step2:
+        "Type into the search field above the tabs to find an option by name or description, then choose a result to jump to it.",
     },
     institution: {
       title: "See what your institution restricts",
@@ -991,14 +1067,14 @@ export default {
       title: "Open chat preferences",
       step1: "Open your user settings.",
       step2:
-        "Choose the Chat tab to change the default model, send key, summaries, timestamps and document conversion; rendering is in the Advanced tab.",
+        "Choose the Chat tab to change the default model, send key, summaries, timestamps, document conversion and rendering.",
     },
     advanced_mode: {
-      title: "Show agents, MCP servers and Arcanas in the sidebar",
+      title: "Choose your experience level",
       step1: "Open your user settings.",
-      step2: "Choose the Advanced tab.",
+      step2: "Choose the Experience tab.",
       step3:
-        "Turn on Advanced mode to add the Agents, MCP Servers and Arcanas sections to the sidebar. With it off the sidebar shows only chats and topics.",
+        "Pick Beginner, Intermediate or Advanced. Intermediate adds workspaces, rendering, encryption and read-only Arcanas and MCP servers; Advanced adds Agents, the edit switches, Agentic mode and temperature.",
     },
     e2ee: {
       title: "Encrypt a model end to end",
@@ -1023,7 +1099,7 @@ export default {
     rendering: {
       title: "Configure rendering",
       step1: "Open your user settings.",
-      step2: "Choose the Advanced tab.",
+      step2: "Choose the Chat tab.",
       step3:
         "Enable Typst or LaTeX rendering. HTML rendering and external references are configured here too.",
     },
@@ -1174,7 +1250,7 @@ export default {
     },
     meta_chat_mcp: {
       title: "Manage MCP servers from the Meta chat",
-      step1: "Open the MCP Servers section in the sidebar (turn on Advanced mode first if it is hidden) or add a server there.",
+      step1: "Open the MCP Servers section in the sidebar (choose Intermediate or Advanced under Settings → Experience if it is hidden) or add a server there.",
       step2: "Return to the Meta chat from the AI icon.",
       step3: "Ask it to test servers, list their tools, or add/update/remove one. Sidebar changes require Accept.",
     },
@@ -1341,6 +1417,8 @@ export default {
     agentic_mode_off: "Agentic mode is off",
     agentic_mode_hint:
       "Runs the pi agent. When off, the same tools run through the plain chat path.",
+    agentic_mode_fixed_at:
+      "Agentic mode is on from Intermediate. Choose the Advanced level to switch it off.",
     web_search_enabled: "Web search is enabled",
     web_search_disabled: "Web search is disabled",
     close_panel: "Close Settings",
@@ -1606,6 +1684,16 @@ export default {
   // User Settings Modal
   user_settings: {
     title: "User Profile Settings",
+    search: {
+      label: "Search settings",
+      placeholder: "Search settings",
+      clear: "Clear search",
+      results_label: "Setting results",
+      no_results: "No setting matches “{{query}}”.",
+      hidden_at_level: "From {{level}}",
+      level_hint:
+        "This part of the settings is hidden at your experience level ({{level}}). Change the level in Experience to show it again.",
+    },
     tabs: {
       navigation_label: "Profile settings sections",
       profile: {
@@ -1617,10 +1705,10 @@ export default {
         label: "Usage",
       },
       advanced: {
-        label: "Advanced",
-        title: "Advanced settings",
+        label: "Experience",
+        title: "Experience",
         description:
-          "Rendering engines, the reasoning indicator and the advanced sidebar sections.",
+          "Choose how much of the product is visible and which areas you may edit. Integration areas appear from Intermediate and stay read-only until you allow editing.",
       },
       chat: {
         label: "Chat",
@@ -1783,6 +1871,67 @@ export default {
       label: "Show usage in sidebar",
       description: "Keep your current usage visible while chatting.",
     },
+    experience: {
+      title: "Experience settings",
+      description:
+        "Choose how much of the product is visible. Integration areas appear from Intermediate and stay read-only until you allow editing.",
+      capped: "Your institution caps the experience level at {{level}}.",
+      manage_title: "Advanced features",
+      manage_description:
+        "Edit switches only affect areas that are visible. Turning one off makes that area read-only; it never deletes anything.",
+      manage_role_restricted: "Your course role keeps this area read-only.",
+      manage_brand_restricted: "Your institution does not allow editing this area.",
+      manage_from_advanced:
+        "Editing Arcanas and Agents, and managing MCP servers, starts at Advanced. Intermediate is read-only.",
+      ui_title: "Visible interface",
+      ui_description:
+        "Hide parts of the interface you do not use. This only removes them from your view; it never removes data or changes permissions.",
+      ui_reset: "Show all again",
+      model_locked: "The model selector is hidden in your interface.",
+      compare_levels: "Compare levels",
+      read_only_until_advanced: "Read-only until Advanced",
+      open_settings: "Open experience level",
+      ui: {
+        workspaces: "Workspaces section",
+        arcanas: "Arcanas section",
+        mcp_servers: "MCP servers section",
+        agents: "Agents section",
+        tools: "Tools button",
+        model_selector: "Model selector",
+        files: "Chat files panel",
+        pinned: "Pinned section",
+      },
+      levels: {
+        beginner: {
+          label: "Beginner",
+          description: "Chats and topics only; advanced settings stay hidden.",
+        },
+        intermediate: {
+          label: "Intermediate",
+          description:
+            "Adds workspaces, rendering, encryption and read-only Arcanas and MCP servers.",
+        },
+        advanced: {
+          label: "Advanced",
+          description:
+            "Adds Agents, editing switches, the Agentic toggle, temperature and the interface choices.",
+        },
+      },
+      manage: {
+        arcanas: {
+          label: "Allow editing Arcanas",
+          description: "Upload, delete, share and tag collections.",
+        },
+        mcp_servers: {
+          label: "Allow configuring MCP servers",
+          description: "Add, edit, sign in to or remove servers.",
+        },
+        agents: {
+          label: "Allow adding and editing agents",
+          description: "Add a server, edit its settings or remove it.",
+        },
+      },
+    },
     chat_preferences: {
       title: "Chat preferences",
       description:
@@ -1821,13 +1970,6 @@ export default {
         description:
           "Generate a short summary when you switch away from a chat, then show it when hovering over that chat in the sidebar.",
       },
-      sidebar: {
-        advanced: {
-          label: "Advanced mode",
-          description:
-            "Show Agents, MCP servers and Arcanas in the sidebar. When this is off, the sidebar shows only chats and topics.",
-        },
-      },
       mcp_tools: {
         label: "MCP tool calls in chats",
         description:
@@ -1864,9 +2006,9 @@ export default {
           "Show the confidential/public data switch at the top of every chat. The deployment or brand decides whether the switch exists and whether it can be changed. A chat that is already confidential always keeps its switch visible.",
       },
       feedback: {
-        label: "Send feedback to the operator",
+        label: "Send answer feedback to the operator",
         description:
-          "Show thumbs up/down under each answer. Turning this off removes the rating buttons and stops chat transcripts as well. Confidential chats never send feedback.",
+          "Show thumbs up/down under each answer. The operator's feedback service stores the rating and your comment; while chat transcripts are on below, it also receives the last two turns of the chat. Turning this off removes the buttons and stops transcript sending. Confidential chats never send feedback.",
         transcript: {
           label: "Send chat transcripts",
           description:
@@ -2718,7 +2860,41 @@ export default {
       "Warning: Sharing an MCP server may route prompts or data to that server when MCP is used.",
   },
   // Help modals
+  onboarding: {
+    experience: {
+      title: "How much would you like to see?",
+      intro:
+        "Chat AI can stay simple or show workspaces, integrations and editing controls. You can change this at any time from the level icon in the sidebar or Settings → Experience.",
+      stay: "Stay at Beginner",
+      footer:
+        "Your choice only changes what is visible. A deployment or institution can still narrow the options.",
+    },
+  },
   help: {
+    experience: {
+      title: "What each experience level shows",
+      intro:
+        "A level is a view preset. It changes what is visible and which areas may be edited; it never grants access, and a deployment module, brand restriction or course role can still remove an option.",
+      beginner_chat: "Chats and topics, without the integration sections.",
+      beginner_defaults:
+        "Follow-up suggestions and message timestamps start on; the standard memory group is fixed.",
+      beginner_hidden:
+        "No rendering, encryption, Data, tools, chat files or Agentic mode.",
+      intermediate_adds:
+        "Adds workspaces, rendering, encryption, Data, tools and the chat file rail.",
+      intermediate_readonly:
+        "Arcanas and MCP servers are visible but read-only; Agents stay hidden.",
+      intermediate_agentic:
+        "Agentic mode is on and fixed; temperature and top-p remain hidden.",
+      advanced_adds:
+        "Adds Agents, the per-area edit switches and the interface visibility list.",
+      advanced_edits:
+        "Arcanas, MCP servers and Agents become editable again.",
+      advanced_sampling:
+        "Adds the Agentic toggle, temperature/top-p and the title-once switch.",
+      footer:
+        "The level only narrows. Service permissions and the deployment's own gates remain authoritative.",
+    },
     title: "Help",
     choiceproposer:
       "When enabled, Chat AI suggests relevant follow-up prompts after each response. This preference applies to every conversation on this device.",
@@ -2894,6 +3070,7 @@ export default {
       "Arcanas are your document collections in SAIA. Open one to upload files, edit per-file tags, start indexing and search its contents. Files are stored and indexed on the server, not in this chat.",
     add: "New Arcana",
     add_empty: "Create your first Arcana",
+    no_collections: "No collections yet.",
     loading: "Loading Arcanas…",
     unavailable: "Not connected to the Arcana service.",
     retry: "Retry",
@@ -3080,6 +3257,7 @@ export default {
     catalog_removed_toast: "{{name}} removed from the MCP servers.",
     add: "Add MCP server",
     add_empty: "Add an MCP server",
+    no_servers: "No MCP servers configured.",
     edit_title: "Edit MCP server",
     empty: "No MCP servers configured yet.",
     name_label: "Name",
@@ -3327,6 +3505,7 @@ export default {
     },
     spawn: "Spawn agent",
     add_empty: "Add an agent",
+    no_agents: "No agents added.",
     add_title: "Add agent",
     name_label: "Agent name",
     name_placeholder: "e.g. Research assistant",
@@ -3524,6 +3703,188 @@ export default {
     commands: "Commands",
     compact_command: "Compact the conversation",
   },
+  prompt_trace: {
+    button: "Show the appended prompt",
+    title: "Appended system prompt",
+    intro:
+      "Read-only: the blocks appended to this chat's system prompt in its last request, with the feature that added each.",
+    readonly: "read-only",
+    empty:
+      "Nothing has been sent in this chat yet, so there is no composed prompt to show.",
+    other:
+      "The last request belonged to another chat. Send a message here to see this chat's prompt.",
+    base: "Chat instructions",
+    agent: "Agent and tools",
+    arcana: "Arcana tools",
+    workspace: "Workspace",
+    team: "AI team in the room",
+    connected_agents: "Connected agents",
+    mounts: "Mounted folders",
+    write_access: "Write access",
+    date: "Date",
+    memory: "Memories",
+    voice: "Voice mode",
+  },
+
+  team: {
+    tab: "Team",
+    title: "AI team",
+    run: "Run now",
+    run_hint:
+      "Start a round on the conversation as it stands, without a new message",
+    this_chat: "This chat",
+    stop: "Stop",
+    consultation_title: "Consultation",
+    challenge: "Challenge",
+    challenge_hint: "Ask for the strongest objection to the current answer",
+    second_opinion: "Second opinion",
+    second_opinion_hint: "Ask another active character for an independent second opinion",
+    consultation_brief: "Decision brief",
+    consultation_brief_hint:
+      "Turn the conversation into a recommendation, options, assumptions and open questions",
+    consultation_hint:
+      "On demand only — the team will not run these automatically.",
+    devil_advocate_name: "Devil's Advocate",
+    consultation_lead_name: "Consultation Lead",
+    reason_dissent: "asked to challenge the current answer",
+    "reason_second-opinion": "asked for a second opinion",
+    reason_brief: "asked for a decision brief",
+    consultation_badge_dissent: "challenge",
+    "consultation_badge_second-opinion": "second opinion",
+    consultation_badge_brief: "decision brief",
+    add: "Add a team member",
+    suggest: "Suggest team members",
+    empty:
+      "No team yet. Members share this chat and the workspace, and answer one after another.",
+    active_label: "Team active",
+    share_output_label: "Share team output with the chat model",
+    share_output_hint:
+      "When on, teammates' earlier answers are included in the chat model's context for later turns.",
+    suggest_replies_label: "Suggest replies for characters",
+    suggest_replies_hint:
+      "When on, characters propose clickable replies automatically after their answers. The lightbulb still asks one character for a reply suggestion manually while this is off.",
+    paused_hint: "Team paused. Members keep their own switches.",
+    language_label: "Answer language",
+    language_auto: "Automatic ({{language}})",
+    language_de: "German",
+    language_en: "English",
+    paradigm_label: "Discussion paradigm",
+    paradigm_memory: "Shared (memory)",
+    paradigm_memory_hint:
+      "The chair picks who speaks next; every member sees the full transcript and previous answers.",
+    paradigm_relay: "Relay",
+    paradigm_relay_hint:
+      "Members answer in a chain; each sees the conversation and only the previous answer.",
+    paradigm_report: "Independent reports",
+    paradigm_report_hint:
+      "Enabled members report one after another without seeing each other's answers; no chair call is made.",
+    paradigm_debate: "Debate",
+    paradigm_debate_hint:
+      "The chair alternates speakers; each member responds to and challenges the previous answer.",
+    reason_report: "giving an independent report",
+    reason_debate_alternate: "alternating the debate",
+    max_turns_label: "Answers per round",
+    round_cost: "Up to {{count}} answers per round, plus the chair call each time.",
+    round_cost_report: "Up to {{count}} independent reports per round, without chair calls.",
+    bundle_science: "Science",
+    bundle_teaching: "Teaching",
+    bundle_data: "Data",
+    catalogue: "Add teammates",
+    catalogue_hint:
+      "Search the catalogue by type and add teammates",
+    catalogue_title: "Add teammates",
+    catalogue_intro:
+      "Filter by type, search, and pick the teammates you want. The presets tick a whole team at once; each person becomes its own team member with its own prompt.",
+    catalogue_search: "Search by name, role or keyword",
+    catalogue_kind_all: "All",
+    catalogue_kind_named: "Named",
+    catalogue_kind_role: "Roles",
+    catalogue_all: "All",
+    catalogue_in_team: "In team",
+    catalogue_add: "Add selected ({{count}})",
+    catalogue_tab_catalogue: "Catalogue",
+    catalogue_tab_free: "Free text",
+    catalogue_tab_suggest: "Suggestion",
+    catalogue_tab_character: "Famous character",
+    famous_title: "Create a famous character",
+    famous_intro:
+      "Type the name of a famous person, historical figure or fictional character. The proposal model writes a complete system prompt, role and reply style that you can review and edit before adding.",
+    famous_name_label: "Character name",
+    famous_name_placeholder: "e.g. Albert Einstein, Hypatia, Gandalf",
+    famous_name_hint:
+      "Uses the proposal model, falling back to the chat or default model.",
+    famous_generate: "Create profile",
+    famous_generating: "Writing profile…",
+    famous_failed: "The character profile could not be generated.",
+    famous_preview_label: "System prompt",
+    famous_another: "Try another name",
+    famous_add: "Add to team",
+    catalogue_added: "{{count}} teammates added.",
+    catalogue_empty: "No entry matches this filter.",
+    catalogue_preset: "{{name}} ({{count}})",
+    type_science: "Science",
+    type_teaching: "Teaching",
+    type_data: "Data",
+    type_writing: "Writing",
+    type_advisory: "Advisory",
+    type_characters: "Characters",
+    model_label: "Model",
+    model_same_as_chat: "Same as the chat",
+    model_hint: "A member with its own model does not follow the chat's model.",
+    model_badge: "model: {{model}}",
+    external_model_warning:
+      "This member uses an external model; replies and prompts may leave GWDG.",
+    reason_mentioned: "mentioned by the user",
+    reason_assistant: "asked by the assistant",
+    reason_teammate: "mentioned by a teammate",
+    reason_suggest_reply: "suggesting a reply",
+    reason_direct: "asked to reply",
+    save_to_workspace: "Save to workspace",
+    save_title: "Save the artifact",
+    save_name_label: "File name",
+    save_folder_hint: "Saved under design/ in the workspace of this chat.",
+    save_confirm: "Save",
+    save_done: "Saved to {{path}}.",
+    save_failed: "The file could not be saved.",
+    save_no_workspace: "This chat has no workspace to save into.",
+    add_starter: "Add the starter team ({{count}})",
+    hint: "Members share this chat's tools and work in this workspace.",
+    speaking: "{{name}} is answering ({{turn}})",
+    choosing: "Choosing the next speaker…",
+    toggle_member: "Enable {{name}}",
+    edit_member: "Edit {{name}}",
+    remove_member: "Remove {{name}}",
+    member_removed: "{{name}} removed.",
+    duplicate_member: "{{name}} is already in this team.",
+    member_run: "Ask {{name}} to reply",
+    member_suggest: "Ask {{name}} to suggest a reply",
+    mention_hint: "Mention a team member",
+    members_partial: "{{added}} added; {{skipped}} already in the team.",
+    members_none: "Every suggested member is already in the team.",
+    add_title: "Add a team member",
+    edit_title: "Edit team member",
+    name_label: "Name",
+    name_placeholder: "e.g. Data reviewer",
+    prompt_label: "System prompt",
+    prompt_placeholder:
+      "# Name\n\nWhat this member produces ...\n\n## Rules\n- ...",
+    prompt_hint: "Saved with this workspace's team, not as a file in the workspace.",
+    save_failed: "The team member could not be saved.",
+    save: "Save",
+    suggest_title: "Suggested team",
+    suggest_intro:
+      "Reads this chat and the workspace's file tree, then proposes members with a complete system prompt.",
+    suggest_loading: "Reading the chat and the workspace…",
+    suggest_empty: "No suggestion fits this chat yet.",
+    suggest_failed: "The suggestion could not be generated.",
+    suggest_preview: "Show system prompt",
+    suggest_accept: "Add selected ({{count}})",
+    suggest_added: "{{count}} team members added.",
+    skipped_pass: "{{name}} had nothing new to add (PASS) and was skipped.",
+    skipped_empty: "{{name}} returned an empty reply and was skipped.",
+    follow_up_title: "Suggested follow-ups",
+    follow_up_hint: "Click to put this in the prompt",
+  },
   workspace: {
     new_folder: "New folder",
     new_file: "New file",
@@ -3682,6 +4043,9 @@ export default {
     agents: "Agents",
     agent: {
       title: "Agent",
+      current: "Current choice: {{agent}}",
+      read_only:
+        "Adding or editing agents needs the Advanced experience level. The current agent stays connected.",
       browser_title: "In-browser Pi agent",
       browser_description:
         "Runs in the browser. No shell, but it can read and write files in the workspace.",

@@ -60,6 +60,8 @@ const PANEL_WIDTH = 224; // w-56, needed to place the portalled panel
 export default function WarningExternalModel({
   localState,
   userData,
+  teamMembers = [],
+  modelsData = [],
   // Render the panel through a portal, for callers whose container clips
   // absolutely positioned children (the prompt box is an overflow container).
   portalPanel = false,
@@ -67,8 +69,8 @@ export default function WarningExternalModel({
   compact = false,
 }) {
   const { t } = useTranslation();
-  // Add safety check for model
-  const isSafe = isSafeSettings(localState);
+  // Add safety check for model (including active teammates' external models)
+  const isSafe = isSafeSettings(localState, { teamMembers, modelsData });
   const modelId = localState?.settings?.model?.id;
   const e2eeKeys = useSelector(selectE2eeKeys);
   const e2eeModels = useSelector(selectE2eeModels);
@@ -150,7 +152,7 @@ export default function WarningExternalModel({
   const panel = (
     <div
       className={`${
-        portalPanel ? "fixed z-[45]" : "absolute right-0 bottom-full mb-2 z-20"
+        portalPanel ? "fixed z-[1150]" : "absolute right-0 bottom-full mb-2 z-20"
       } p-4 bg-base-100
  border border-base-300
          rounded-lg shadow-xl w-56 max-w-[calc(100vw-2rem)]`}

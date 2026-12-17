@@ -35,10 +35,3 @@ export const COURSE_ROLE_BRANDS = Object.keys(BRAND_ROLES);
 export const brandForCourseRole = (role) =>
   role === "trainer" ? "gaia-tutor" : "gaia";
 
-/**
- * GAIA decides advanced mode by role instead of by user setting: a trainer
- * always gets the Agents, Arcanas and MCP sections, a student never does. A
- * brand without a course role returns null and keeps the user's setting.
- */
-export const advancedModeForBrand = (brandId) =>
-  brandId === "gaia-tutor" ? true : brandId === "gaia" ? false : null;

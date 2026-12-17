@@ -63,12 +63,17 @@ vi.mock("../../sync/service", () => ({
 const initialUserSettings = () =>
   userSettingsReducer(undefined, { type: "@@INIT" });
 
-const renderEngine = (enabled = true, auto = true) => {
+const renderEngine = (
+  enabled = true,
+  auto = true,
+  level: "beginner" | "intermediate" | "advanced" = "intermediate",
+) => {
   const store = configureStore({
     reducer: { user_settings: userSettingsReducer },
     preloadedState: {
       user_settings: {
         ...initialUserSettings(),
+        experience: { level },
         sync: { enabled, auto },
       },
     },
@@ -224,6 +229,13 @@ describe("useSyncEngine passkey unlock", () => {
 
     await waitFor(() => expect(service.loadSyncStatus).toHaveBeenCalled());
     expect(service.runSyncIfDue).not.toHaveBeenCalled();
+    view.unmount();
+  });
+
+  it("does not ask for a passkey at Beginner", async () => {
+    const { view } = renderEngine(true, true, "beginner");
+    await waitFor(() => expect(service.loadSyncStatus).toHaveBeenCalled());
+    expect(service.unlockSyncVaultWithPasskey).not.toHaveBeenCalled();
     view.unmount();
   });
 

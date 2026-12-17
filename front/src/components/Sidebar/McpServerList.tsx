@@ -27,6 +27,7 @@ import { SECTION_RHYTHM } from "./sectionSpacing";
 
 import { useModal } from "../../modals/ModalContext";
 import { useToast } from "../../hooks/useToast";
+import { useExperience } from "../../hooks/useExperience";
 import { useDelayedSingleClick } from "../../hooks/useDelayedSingleClick";
 import {
   removeMcpServer,
@@ -60,6 +61,8 @@ export default function McpServerList() {
   const { t } = useTranslation();
   const dispatch = useDispatch();
   const { openModal } = useModal();
+  const { canManage } = useExperience();
+  const canManageServers = canManage("mcp_servers");
   const { notifySuccess, notifyError } = useToast();
   const { schedule, cancel } = useDelayedSingleClick();
   const servers = useSelector(selectGlobalMcpServers) as GlobalMcpServer[];
@@ -183,27 +186,43 @@ export default function McpServerList() {
         <span className="text-[11px] font-normal tabular-nums text-base-content/35">
           {servers.length}
         </span>
-        <button
-          type="button"
-          onClick={() => edit()}
-          data-guide="mcp-servers-add"
-          className="flex h-6 w-6 items-center justify-center rounded-md text-base-content/50 transition hover:bg-base-200 hover:text-accent"
-          title={t("mcp.add")}
-          aria-label={t("mcp.add")}
-        >
-          <Add size={15} />
-        </button>
+        {!canManageServers && (
+          <span
+            className="rounded-full bg-base-200 px-1.5 py-0.5 text-[10px] font-semibold text-base-content/55"
+            title={t("user_settings.experience.read_only_until_advanced")}
+          >
+            {t("arcanas.role_reader")}
+          </span>
+        )}
+        {canManageServers && (
+          <button
+            type="button"
+            onClick={() => edit()}
+            data-guide="mcp-servers-add"
+            className="flex h-6 w-6 items-center justify-center rounded-md text-base-content/50 transition hover:bg-base-200 hover:text-accent"
+            title={t("mcp.add")}
+            aria-label={t("mcp.add")}
+          >
+            <Add size={15} />
+          </button>
+        )}
       </div>
 
       {collapsed ? null : servers.length === 0 ? (
-        <button
-          type="button"
-          onClick={() => edit()}
-          data-guide="mcp-servers-add-empty"
-          className="flex w-full items-center gap-1.5 rounded-xl border border-dashed border-base-300 px-3 py-2 text-left text-xs text-base-content/60 transition hover:border-accent/40 hover:bg-base-200/60"
-        >
-          {t("mcp.add_empty")}
-        </button>
+        canManageServers ? (
+          <button
+            type="button"
+            onClick={() => edit()}
+            data-guide="mcp-servers-add-empty"
+            className="flex w-full items-center gap-1.5 rounded-xl border border-dashed border-base-300 px-3 py-2 text-left text-xs text-base-content/60 transition hover:border-accent/40 hover:bg-base-200/60"
+          >
+            {t("mcp.add_empty")}
+          </button>
+        ) : (
+          <p className="px-2 py-1 text-xs text-base-content/50">
+            {t("mcp.no_servers")}
+          </p>
+        )
       ) : (
         <div className="space-y-0.5">
           {servers.map((server) => (
@@ -313,8 +332,9 @@ export default function McpServerList() {
                         <Info size={14} />
                         {t("mcp.details")}
                       </button>
-                      {(server.authMode === "oauth" ||
-                        isMcpOAuthConnected(server.url)) && (
+                      {canManageServers &&
+                        (server.authMode === "oauth" ||
+                          isMcpOAuthConnected(server.url)) && (
                         <button
                           type="button"
                           onClick={() => {
@@ -341,29 +361,33 @@ export default function McpServerList() {
                             : t("mcp.oauth_sign_in")}
                         </button>
                       )}
-                      <button
-                        type="button"
-                        onClick={() => {
-                          close();
-                          edit(server);
-                        }}
-                        className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-xs text-base-content/80 transition hover:bg-base-200"
-                      >
-                        <Edit size={14} />
-                        {t("common.edit")}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          close();
-                          clearMcpOAuth(server.url);
-                          dispatch(removeMcpServer(server.id));
-                        }}
-                        className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-xs text-error transition hover:bg-error/10"
-                      >
-                        <TrashCan size={14} />
-                        {t("mcp.remove")}
-                      </button>
+                      {canManageServers && (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              close();
+                              edit(server);
+                            }}
+                            className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-xs text-base-content/80 transition hover:bg-base-200"
+                          >
+                            <Edit size={14} />
+                            {t("common.edit")}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              close();
+                              clearMcpOAuth(server.url);
+                              dispatch(removeMcpServer(server.id));
+                            }}
+                            className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-xs text-error transition hover:bg-error/10"
+                          >
+                            <TrashCan size={14} />
+                            {t("mcp.remove")}
+                          </button>
+                        </>
+                      )}
                     </>
                   )}
                 </PopoverPanel>

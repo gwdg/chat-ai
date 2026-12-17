@@ -81,6 +81,7 @@ export const isSyncEnabled = () =>
  * reach the switch — the section would depend on an unrelated module.
  */
 export const isAdvancedModeUseful = () =>
+  isFeatureEnabled("workspaces") ||
   isAgentsEnabled() ||
   (isFeatureEnabled("mcp_servers") && isBrandExternalAllowed("mcp")) ||
   isArcanasEnabled();

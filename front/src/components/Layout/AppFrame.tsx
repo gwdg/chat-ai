@@ -14,6 +14,7 @@ type AppFrameProps = {
   setLocalState: (state: any) => void;
   userData?: any;
   modelsData?: any;
+  teamMembers?: any[];
   /** The central panel. */
   children: ReactNode;
   /**
@@ -35,6 +36,7 @@ export default function AppFrame({
   setLocalState,
   userData,
   modelsData,
+  teamMembers = [],
   children,
   rightPanel = null,
   overlay = null,
@@ -58,6 +60,7 @@ export default function AppFrame({
             setLocalState={setLocalState}
             modelsData={modelsData}
             userData={userData}
+            teamMembers={teamMembers}
             showRightPanelToggle={Boolean(rightPanel)}
           />
         </div>
