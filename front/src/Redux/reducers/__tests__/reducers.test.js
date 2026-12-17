@@ -223,6 +223,36 @@ describe("user settings reducer", () => {
     ]);
   });
 
+  it("keeps MCP trust and valid per-tool confirmation policies on import", () => {
+    let state = init(userSettingsReducer);
+    state = userSettingsReducer(
+      state,
+      importUserSettings({
+        mcp_servers: [
+          {
+            id: "trusted",
+            name: "Files",
+            url: "http://localhost:9000/mcp",
+            trusted: true,
+            disabled: true,
+            toolPolicies: {
+              write: "ask",
+              read: "allow",
+              dangerous: "never",
+              bogus: "sometimes",
+            },
+          },
+        ],
+      }),
+    );
+    expect(state.mcp_servers[0]).toMatchObject({
+      trusted: true,
+      disabled: true,
+      toolPolicies: { write: "ask", read: "allow", dangerous: "never" },
+    });
+    expect(state.mcp_servers[0].toolPolicies.bogus).toBeUndefined();
+  });
+
   it("validates memory mode and send shortcut", () => {
     let state = init(userSettingsReducer);
     state = userSettingsReducer(state, setMemoryMode(2));

@@ -81,7 +81,9 @@ describe("GAIA brand", () => {
       "deepseek-v4.1-flash-1017",
       "bridge/deepseek-v4.1-flash-1017",
     ]);
-    expect(tutor.restrictions.locks.tools).toBe(true);
+    // Teaching staff get GWDG Tools (agents, MCP servers and model tools), so
+    // the tutor brand unlocks the tools panel while keeping the other locks.
+    expect(tutor.restrictions.locks.tools).toBe(false);
     expect(tutor.restrictions.locks.chat_settings).toBe(true);
     expect(tutor.restrictions.ui.model_selector).toBe(false);
     // The HTML rendering preferences are fixed as well, for both brands.

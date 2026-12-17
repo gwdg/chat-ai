@@ -44,14 +44,33 @@ describe("Agentic mode off", () => {
     });
 
     const conversation = chatCompletions.mock.calls[0][0];
-    expect(conversation.settings.enable_tools).toBe(true);
-    expect(conversation.settings.tools).toEqual(
-      expect.arrayContaining([
-        { type: "web_search" },
-        { type: "image_generation" },
-        { type: "audio_transcription" },
-      ]),
-    );
-    expect(conversation.settings.function_tools).toBeUndefined();
+    // Plain-mode tools run in the browser as function tools, not through the
+    // server-side tool gateway (which would hide them from the model).
+    expect(conversation.settings.enable_tools).toBeUndefined();
+    expect(conversation.settings.tools).toEqual([]);
+    expect(conversation.settings.tool_choice).toBe("auto");
+    expect(
+      conversation.settings.function_tools.map(
+        (definition) => definition.function.name,
+      ),
+    ).toEqual(expect.arrayContaining(["web_search", "generate_image"]));
+  });
+
+  it("does not ask the tool gateway for speech transcription", async () => {
+    await sendMessage({
+      localState,
+      setLocalState: undefined,
+      memories: [],
+      openModal: vi.fn(),
+      notifyError: vi.fn(),
+      notifySuccess: vi.fn(),
+      dispatch: vi.fn(),
+      timeout: 30000,
+      speechMode: true,
+    });
+
+    const conversation = chatCompletions.mock.calls[0][0];
+    expect(conversation.settings.enable_tools).toBeUndefined();
+    expect(conversation.settings.tools).toEqual([]);
   });
 });

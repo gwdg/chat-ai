@@ -7,7 +7,8 @@ const mocks = vi.hoisted(() => ({ describe: vi.fn() }));
 vi.mock("../../BaseModal", () => ({
   default: ({ children }) => <div>{children}</div>,
 }));
-vi.mock("../../../agent/mcp", () => ({
+vi.mock("../../../agent/mcp", async (importOriginal) => ({
+  ...(await importOriginal()),
   describeMcpServer: (...args) => mocks.describe(...args),
 }));
 vi.mock("../../../agent/mcpOAuth", () => ({

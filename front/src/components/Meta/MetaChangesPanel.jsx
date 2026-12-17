@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { ChevronLeft, ChevronRight, RefreshCw } from "lucide-react";
+import { ChevronLeft, ChevronRight, Info, RefreshCw } from "lucide-react";
 import {
   formatFullTimestamp,
-  formatRelativeTime,
+  formatMessageTimestamp,
 } from "../../utils/conversationDates";
 
 import { getWhatsNew } from "../../utils/metaTools";
+import Tooltip from "../Others/Tooltip";
 import {
   plainRendererComponents,
   SafeMarkdown,
@@ -135,6 +136,18 @@ export default function MetaChangesPanel({
   const [error, setError] = useState("");
   const activeContentTab = tabs.find((tab) => tab.id === activeTab) ?? null;
   const changesTitle = t("meta_chat.changes_title");
+  const changesLabel = (
+    <Tooltip
+      text={t("meta_chat.changes_tooltip")}
+      placement="bottom"
+      className="inline-flex min-w-0 items-center gap-1"
+    >
+      <span>{changesTitle}</span>
+      <span data-guide="meta-changes-info" aria-hidden="true">
+        <Info size={11} className="shrink-0 text-base-content/50" />
+      </span>
+    </Tooltip>
+  );
 
   // A Files-only rail has no changes tab to stay on. Its caller starts on
   // `files`; this covers a caller that leaves the controlled tab at the default.
@@ -366,7 +379,7 @@ export default function MetaChangesPanel({
                 onClick={() => selectTab("changes")}
                 className={tabClass(activeTab === "changes")}
               >
-                {changesTitle}
+                {changesLabel}
               </button>
             )}
             {tabs.map((tab) => (
@@ -385,7 +398,7 @@ export default function MetaChangesPanel({
           </div>
         ) : (
           <span className="min-w-0 flex-1 text-xs font-semibold">
-            {changesTitle}
+            {changesLabel}
           </span>
         )}
         {showChanges && (tabs.length === 0 || activeTab === "changes") && (
@@ -423,15 +436,16 @@ export default function MetaChangesPanel({
       ) : (
         <div className="min-h-0 flex-1 overflow-y-auto p-3">
           {state.at > 0 && (
-            <p
+            <time
               data-guide="meta-last-check"
-              className="mb-2 text-[10px] text-base-content/50"
+              dateTime={new Date(state.at).toISOString()}
+              className="mb-2 block text-[11px] text-base-content/60"
               title={formatFullTimestamp(state.at, i18n.language)}
             >
               {t("meta_chat.last_checked", {
-                date: formatRelativeTime(state.at, i18n.language),
+                date: formatMessageTimestamp(state.at, i18n.language),
               })}
-            </p>
+            </time>
           )}
           {error ? (
             <p className="text-xs text-error">{error}</p>

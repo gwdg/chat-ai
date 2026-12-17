@@ -29,6 +29,7 @@ vi.mock("../../../modals/ModalContext", () => ({
 vi.mock("../../../Redux/reducers/userSettingsReducer", () => ({
   selectGlobalMcpServers: () => mocks.servers,
   removeMcpServer: (id) => ({ type: "removeMcpServer", id }),
+  updateMcpServer: (payload) => ({ type: "updateMcpServer", payload }),
 }));
 vi.mock("../../../Redux/reducers/interfaceSettingsSlice", () => ({
   selectCollapsedTopics: () => [],
@@ -36,6 +37,11 @@ vi.mock("../../../Redux/reducers/interfaceSettingsSlice", () => ({
 }));
 vi.mock("../../../agent/mcpOAuth", () => ({
   isMcpOAuthConnected: () => mocks.oauthConnected,
+  mcpOAuthStatus: () => ({
+    connected: mocks.oauthConnected,
+    expired: false,
+    expiresAt: null,
+  }),
   runMcpOAuth: (...args) => mocks.runOAuth(...args),
   clearMcpOAuth: vi.fn(),
 }));
@@ -70,6 +76,19 @@ describe("McpServerList", () => {
     fireEvent.click(screen.getByText("Test server"));
 
     expect(mocks.openModal).not.toHaveBeenCalled();
+  });
+
+  it("disables a server directly from the sidebar row", () => {
+    render(<McpServerList />);
+
+    fireEvent.click(
+      screen.getByRole("switch", { name: /Test server: Disable server/ }),
+    );
+
+    expect(mocks.dispatch).toHaveBeenCalledWith({
+      type: "updateMcpServer",
+      payload: { id: "server-1", patch: { disabled: true } },
+    });
   });
 
   it("tests an MCP server when its status light is clicked", async () => {

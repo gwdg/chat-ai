@@ -11,7 +11,11 @@ import {
   Settings,
   SlidersHorizontal,
 } from "lucide-react";
-import { normalizeMcpUrl } from "../../../agent/mcp";
+import {
+  normalizeMcpAuthorization,
+  normalizeMcpToolPolicies,
+  normalizeMcpUrl,
+} from "../../../agent/mcp";
 import {
   getAgents,
   setAgentPinned,
@@ -111,7 +115,8 @@ const mcpServerMatches = (server, action) => {
 
 const withAuthorization = (entry, authorization) => {
   const { Authorization, ...rest } = entry.headers ?? {};
-  const headers = authorization ? { ...rest, Authorization: authorization } : rest;
+  const normalized = normalizeMcpAuthorization(authorization);
+  const headers = normalized ? { ...rest, Authorization: normalized } : rest;
   if (Object.keys(headers).length) entry.headers = headers;
   else delete entry.headers;
   return entry;
@@ -140,7 +145,8 @@ const applyMcpAction = (servers, action) => {
       return next;
     }
     const entry = { url: action.url, enabled: action.enabled !== false };
-    if (action.authorization) entry.headers = { Authorization: action.authorization };
+    const authorization = normalizeMcpAuthorization(action.authorization);
+    if (authorization) entry.headers = { Authorization: authorization };
     next.push(entry);
     return next;
   }
@@ -189,6 +195,19 @@ const applyGlobalMcpAction = (servers, action) => {
   if (action.authMode === "oauth") {
     entry.authMode = "oauth";
     delete entry.headers;
+  }
+  if (action.disabled !== undefined) {
+    if (action.disabled === true) entry.disabled = true;
+    else delete entry.disabled;
+  }
+  if (action.trusted !== undefined) {
+    if (action.trusted === true) entry.trusted = true;
+    else delete entry.trusted;
+  }
+  if (action.toolPolicies !== undefined) {
+    const policies = normalizeMcpToolPolicies(action.toolPolicies);
+    if (policies) entry.toolPolicies = policies;
+    else delete entry.toolPolicies;
   }
   if (index >= 0) next[index] = entry;
   else next.push(entry);

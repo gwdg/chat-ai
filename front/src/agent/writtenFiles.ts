@@ -142,6 +142,27 @@ export function createWrittenFiles(conversationId: string, workspace: ReadableWo
         console.warn("Could not attach a tool image:", error);
       }
     },
+    /**
+     * Save any binary tool result (for example an MCP resource blob) as a file
+     * attachment of the reply, so the user can preview or download it.
+     */
+    async attachFile(file: {
+      name?: string;
+      data: string;
+      mimeType?: string;
+    }): Promise<void> {
+      try {
+        const name = file.name || "attachment";
+        const savedFile = new File(
+          [decodeImage(file.data) as Uint8Array<ArrayBuffer>],
+          name,
+          { type: file.mimeType || guessType(name) },
+        );
+        saved.set(`file:${saved.size}:${name}`, saveFile(conversationId, savedFile));
+      } catch (error) {
+        console.warn("Could not attach a tool file:", error);
+      }
+    },
     /** The files written so far, as content items of the assistant message. */
     items(): FileContentItem[] {
       return [...saved.values()].map((fileId) => ({ type: "file", fileId }));

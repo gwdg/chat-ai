@@ -55,4 +55,12 @@ describe("FeedbackButtons", () => {
     fireEvent.click(container.querySelectorAll("button")[2]);
     expect(setFeedbackMode).toHaveBeenCalledWith(true);
   });
+
+  it("aligns its icons inline with the message action row", () => {
+    const { container } = renderButtons();
+    const root = container.querySelector('[data-guide="feedback"]');
+    expect(root).toHaveClass("inline-flex", "items-center", "gap-3");
+    expect(root).not.toHaveClass("mt-1");
+    expect(root).not.toHaveClass("justify-between");
+  });
 });

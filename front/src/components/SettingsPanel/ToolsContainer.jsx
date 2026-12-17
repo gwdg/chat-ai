@@ -34,7 +34,6 @@ import { mcpServers } from "../../agent/mcp";
 import { isArcanasEnabled } from "../../utils/modules";
 import { isBrandExternalAllowed } from "../../config/brandPolicy";
 import { isDataClassificationConfidential } from "../../config/dataClassification";
-import { isExternalModel } from "../../utils/modelExternality";
 import { isFeatureEnabled } from "../../config/deployment";
 
 // Tools the agent has no counterpart for
@@ -70,12 +69,11 @@ export default function ToolsContainer({ localState, setLocalState }) {
   const mcpToolPolicy = useSelector(selectMcpToolPolicy);
   
   const settings = localState?.settings || {};
-  // Data first (`external` in /models), "(External)" name only as the fallback for a
-  // deployment without that field.
-  const externalModel = isExternalModel(settings?.model);
 
   const toolsState = settings.tools || {};
-  const toolsEnabled = !!settings.enable_tools && !externalModel;
+  // The plain chat path runs tools in the browser as function tools, so it works for external
+  // models too; the server-side gateway is no longer involved.
+  const toolsEnabled = !!settings.enable_tools;
   // In agent mode every tool is switched on its own and a missing key counts as on
   // (as in agent/tools.ts); the master switch and the server-side tools do not apply.
   const agentMode = isAgentEnabled();
@@ -85,7 +83,7 @@ export default function ToolsContainer({ localState, setLocalState }) {
   const agentWithoutTools = agentMode && !modelSupportsTools(settings?.model);
   const confidential = isDataClassificationConfidential(localState);
   const bulkActionsDisabled =
-    (agentMode ? agentWithoutTools : externalModel) || confidential;
+    (agentMode ? agentWithoutTools : false) || confidential;
   const arcanasEnabled = isArcanasEnabled();
   // The chat's collection list is edited by ArcanaContainer through the
   // browser agent's read tools, so it stays available while the gateway
@@ -416,7 +414,6 @@ export default function ToolsContainer({ localState, setLocalState }) {
                 flush: true,
               }))
             }
-            disabled={externalModel}
             data-guide="tools-enable"
             className="inline-flex cursor-pointer disabled:cursor-not-allowed"
             aria-label={
@@ -431,7 +428,6 @@ export default function ToolsContainer({ localState, setLocalState }) {
               tabIndex={-1}
               readOnly
               checked={toolsEnabled}
-              disabled={externalModel}
               className="toggle toggle-success pointer-events-none"
             />
           </button>

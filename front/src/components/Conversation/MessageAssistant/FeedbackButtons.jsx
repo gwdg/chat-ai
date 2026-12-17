@@ -38,20 +38,38 @@ export default function FeedbackButtons({
   };
 
   return (
-    <div className="group flex justify-between mt-1 gap-2" data-guide="feedback">
-      <button type="button" onClick={sendFeedbackThumbsUp} title={t("feedback.thumbsup")}>
+    <div
+      className="inline-flex shrink-0 items-center gap-3"
+      data-guide="feedback"
+    >
+      <button
+        type="button"
+        onClick={sendFeedbackThumbsUp}
+        title={t("feedback.thumbsup")}
+        className="inline-grid h-[22px] w-[22px] cursor-pointer place-items-center"
+      >
         <ThumbsUp
           className={`h-[22px] w-[22px] cursor-pointer ${msg?.feedback?.rating == 1 ? "text-error" : "text-accent"}`}
           alt={t("feedback.thumbsup")}
         />
       </button>
-      <button type="button" onClick={sendFeedbackThumbsDown} title={t("feedback.thumbsdown")}>
+      <button
+        type="button"
+        onClick={sendFeedbackThumbsDown}
+        title={t("feedback.thumbsdown")}
+        className="inline-grid h-[22px] w-[22px] cursor-pointer place-items-center"
+      >
         <ThumbsDown
           className={`h-[22px] w-[22px] cursor-pointer ${msg?.feedback?.rating == -1 ? "text-error" : "text-accent"}`}
           alt={t("feedback.thumbsdown")}
         />
       </button>
-      <button type="button" onClick={editFeedback} title={t("feedback.send")}>
+      <button
+        type="button"
+        onClick={editFeedback}
+        title={t("feedback.send")}
+        className="inline-grid h-[22px] w-[22px] cursor-pointer place-items-center"
+      >
         <MessageCircleReply
           className={`h-[22px] w-[22px] cursor-pointer ${msg?.feedback?.comment ? "text-error" : "text-accent"}`}
           alt={t("feedback.send")}

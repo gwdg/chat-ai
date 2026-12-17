@@ -208,10 +208,15 @@ function buildSettingsLines(userSettings = {}, interfaceSettings = {}) {
     `- Configured MCP servers: ${
       Array.isArray(userSettings.mcp_servers) && userSettings.mcp_servers.length
         ? userSettings.mcp_servers
-            .map(
-              (server) =>
-                `${server.name || server.url} (id: ${server.id}${server.url ? `, url: ${server.url}` : ""}${server.authMode === "oauth" ? ", OAuth sign-in" : ""})`,
-            )
+            .map((server) => {
+              const policies = server.toolPolicies && typeof server.toolPolicies === "object"
+                ? Object.entries(server.toolPolicies)
+                    .filter(([, policy]) => policy === "ask" || policy === "allow")
+                    .map(([tool, policy]) => `${tool}:${policy}`)
+                    .join(", ")
+                : "";
+              return `${server.name || server.url} (id: ${server.id}${server.url ? `, url: ${server.url}` : ""}${server.authMode === "oauth" ? ", OAuth sign-in" : ""}${server.disabled === true ? ", disabled" : ""}${server.trusted === true ? ", trusted" : ""}${policies ? `, tool confirmations: ${policies}` : ""})`;
+            })
             .join(", ")
         : "none"
     }`,
