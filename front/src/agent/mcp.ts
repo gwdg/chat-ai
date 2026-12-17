@@ -20,6 +20,8 @@ export type McpToolPermission = "ask" | "allow" | "never";
 export interface McpServer {
   url: string;
   enabled: boolean;
+  /** ID of the global definition when selected from user settings. */
+  globalId?: string;
   /** The server name from the last test or connection. Shown read-only in the settings. */
   name?: string;
   /** Extra request headers, e.g. Authorization. Not shared or exported. */
