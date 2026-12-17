@@ -8,6 +8,7 @@ import {
 import {
   buildFeatureGuidePrompt,
   isFeatureGuideAvailable,
+  isFeatureGuideVisible,
 } from "../config/featureGuides";
 import {
   buildUseCasePrompt,
@@ -24,10 +25,13 @@ import {
   brandRestrictionSummary,
   isBrandLocked,
 } from "../config/brandPolicy";
+import { getDefaultUserSettings } from "../Redux/reducers/userSettingsReducer";
 import {
-  getDefaultUserSettings,
-  selectAdvancedMode,
-} from "../Redux/reducers/userSettingsReducer";
+  EXPERIENCE_UI_PIECES,
+  experienceDefaults,
+  resolveExperience,
+  storedExperienceLevel,
+} from "../config/experience";
 import { brandThemes, currentBrand } from "../config/brands";
 import {
   brandConsentGate,
@@ -132,9 +136,15 @@ function buildSettingsLines(userSettings = {}, interfaceSettings = {}) {
   const htmlSanitization = renderingLocked
     ? renderingDefaults.html_sanitization
     : (userSettings.html_sanitization ?? "strict");
-  // GAIA fixes advanced mode by role, so report the effective value rather than
-  // a stored preference that never reaches the sidebar.
-  const advancedMode = selectAdvancedMode({ user_settings: userSettings });
+  // The brand and the course role cap the level, so report the effective value
+  // rather than a stored preference that never reaches the sidebar.
+  const experience = resolveExperience({
+    stored: userSettings,
+    brand: activeBrand,
+  });
+  const defaults = experienceDefaults(experience.level);
+  const levelBoolean = (value, fallback) =>
+    typeof value === "boolean" ? value : fallback;
   // Without the memories feature the stored memory mode and groups are inert;
   // reporting them would invite the model to propose a change that cannot apply.
   const memoriesFeature = isFeatureEnabled("memories");
@@ -151,7 +161,7 @@ function buildSettingsLines(userSettings = {}, interfaceSettings = {}) {
       const count = memories.filter(
         (memory) => (memory.groupId ?? "default") === group.id,
       ).length;
-      return `${group.name} (${count} memories)`;
+      return `${group.name} (id: ${group.id}, ${count} memories)`;
     })
     .join(", ");
   const sendWithEnter =
@@ -224,16 +234,17 @@ function buildSettingsLines(userSettings = {}, interfaceSettings = {}) {
     `- Request timeout: ${Math.round((userSettings.timeout ?? 300000) / 1000)} seconds`,
     `- End-to-end encryption: ${e2eeKeys.length} key${e2eeKeys.length === 1 ? "" : "s"} configured; encrypted models: ${keyedModels.length ? keyedModels.join(", ") : "none"}`,
     `- Encrypted server synchronization (settings sync): ${userSettings.sync?.enabled === true ? "enabled" : "disabled"}; automatic sync: ${userSettings.sync?.auto !== false ? "on" : "off"}. The vault key and passphrase are never available to the Meta chat; creating or unlocking the copy happens in Data settings.`,
-    `- Suggest follow-up prompts: ${yesNo(userSettings.suggest_user_prompts)}`,
-    ...(isAgentsEnabled() || isFeatureEnabled("mcp_servers")
+    `- Suggest follow-up prompts: ${yesNo(levelBoolean(userSettings.suggest_user_prompts, defaults.followUpSuggestions))} (${defaults.followUpSuggestions ? "on" : "off"} by default at this level)`,
+    ...(isAgentsEnabled() || isFeatureEnabled("mcp_servers") || isArcanasEnabled()
       ? [
-          `- Advanced mode (Agents and MCP Servers sections in the sidebar): ${advancedMode ? "on" : "off"}${advancedMode ? "" : " — both sections stay hidden until it is switched on; chats, topics and workspaces remain visible"}`,
-
+          `- Experience level: ${experience.level} (beginner, intermediate or advanced; the brand, deployment and course role may cap it, and this is the effective level)`,
+          `- Experience edit switches: Arcanas ${experience.manage.arcanas ? "on" : "off"}, Agents ${experience.manage.agents ? "on" : "off"} — a switch only changes an already visible area and never grants service permissions. MCP server management has no switch: it is available at Advanced and ${experience.manage.mcp_servers ? "is available now" : "is not available at this level or for this account"}`,
+          `- Hidden interface pieces: ${EXPERIENCE_UI_PIECES.filter((piece) => experience.ui[piece] === false).join(", ") || "none"} (only an Advanced user can hide a piece, and only if the deployment or brand still offers it)`,
         ]
       : []),
     `- Set title only on first prompt: ${yesNo(userSettings.set_title_once)}`,
     `- Conversation summaries: ${yesNo(userSettings.conversation_summaries)}`,
-    `- Show message timestamps: ${yesNo(userSettings.show_timestamps)}`,
+    `- Show message timestamps: ${yesNo(levelBoolean(userSettings.show_timestamps, defaults.messageTimestamps))} (${defaults.messageTimestamps ? "on" : "off"} by default at this level)`,
     ...(isDataClassificationEnabled()
       ? [
           `- Show the data classification switch: ${yesNo(
@@ -1474,7 +1485,7 @@ export function createMetaToolRunner({
           const count = (memories || []).filter(
             (memory) => (memory.groupId ?? "default") === group.id,
           ).length;
-          return `- ${group.name} (${count} memories)`;
+          return `- ${group.name} (id: ${group.id}, ${count} memories)`;
         });
         const defaultGroupId = userSettings.default_memory_group ?? "default";
         const groupOverride = metaSettings?.memory_group_override;
@@ -1978,13 +1989,17 @@ Sessions:\n${lines.join("\n") || "(no sessions)"}`;
       }
 
       case "list_tutorials": {
-        return `<feature_guides>\n${buildFeatureGuidePrompt()}\n</feature_guides>\n\n<use_cases>\n${buildUseCasePrompt()}\n</use_cases>`;
+        const level = storedExperienceLevel(userSettings);
+        return `<feature_guides>\n${buildFeatureGuidePrompt(level)}\n</feature_guides>\n\n<use_cases>\n${buildUseCasePrompt()}\n</use_cases>`;
       }
 
       case "start_tutorial": {
         const id = String(args.id || "").trim();
         if (!isFeatureGuideAvailable(id)) {
           return "Feature guide not found or unavailable in this deployment.";
+        }
+        if (!isFeatureGuideVisible(id, storedExperienceLevel(userSettings))) {
+          return `Feature guide ${id} is not available at this experience level. It becomes available at a higher level; open Settings → Experience to change it.`;
         }
         window.dispatchEvent(
           new CustomEvent("chatai:start-feature-guide", { detail: { featureId: id } }),

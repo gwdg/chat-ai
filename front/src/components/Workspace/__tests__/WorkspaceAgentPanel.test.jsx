@@ -10,6 +10,7 @@ const mocks = vi.hoisted(() => ({
   detachWorkspaceAgent: vi.fn(async () => {}),
   removeAgentFilesSource: vi.fn(async () => {}),
   notifyError: vi.fn(),
+  canManageAgents: true,
 }));
 
 vi.mock("../../../agents/agentStore", () => ({
@@ -27,6 +28,9 @@ vi.mock("../../../modals/ModalContext", () => ({
 }));
 vi.mock("../../../hooks/useToast", () => ({
   useToast: () => ({ notifyError: mocks.notifyError }),
+}));
+vi.mock("../../../hooks/useExperience", () => ({
+  useExperience: () => ({ canManage: () => mocks.canManageAgents }),
 }));
 
 import WorkspaceAgentPanel from "../WorkspaceAgentPanel";
@@ -49,6 +53,7 @@ beforeEach(() => {
   mocks.detachWorkspaceAgent.mockReset();
   mocks.removeAgentFilesSource.mockReset();
   mocks.notifyError.mockReset();
+  mocks.canManageAgents = true;
 });
 
 describe("WorkspaceAgentPanel", () => {
@@ -132,6 +137,24 @@ describe("WorkspaceAgentPanel", () => {
     });
     expect(mocks.removeAgentFilesSource).toHaveBeenCalledWith("ws-1", "remote-1");
     expect(mocks.removeAgentFilesSource).toHaveBeenCalledWith("ws-1", "oc-1");
+  });
+
+  it("shows the current agent read-only when the level cannot edit agents", () => {
+    mocks.canManageAgents = false;
+    renderPanel();
+
+    expect(
+      screen.queryByRole("button", { name: /opencode server/i }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: /add new agent/i }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getByText("Current choice: In-browser Pi agent"),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/needs the Advanced experience level/i),
+    ).toBeInTheDocument();
   });
 
   it("adds the new agent in the chosen mode and attaches it", async () => {

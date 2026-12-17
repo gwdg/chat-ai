@@ -24,7 +24,7 @@ export default function TimeoutSetter() {
   };
 
   return (
-    <section className="flex flex-col gap-3">
+    <section className="flex flex-col gap-3" data-settings-anchor="timeout">
       <div>
         <div className="flex items-center gap-2">
           <Clock3 className="h-4 w-4 text-accent" aria-hidden="true" />

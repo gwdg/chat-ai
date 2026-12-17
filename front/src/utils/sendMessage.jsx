@@ -20,15 +20,16 @@ import { brandChatToolsFor } from "./brandChatTools";
 import { confirmMcpNameChange } from "./mcpNameChange";
 import { BINARY_DOCUMENT_TYPES, modelSupportsFileType } from "./modelCapabilities";
 import { isExternalModel } from "./modelExternality";
+import { resolveAgenticMode } from "../config/experience";
 
 /**
  * The plain chat path is the default workflow. A chat can turn the Browser agent on per
  * conversation (`settings.agentic_mode === true`), and a model without tool support cannot run
  * it, so both fall back to the plain chat path. The same `settings.tools` switches drive either.
  */
-export const shouldUseBrowserAgent = (model, settings) =>
+export const shouldUseBrowserAgent = (model, settings, agenticMode) =>
   isAgentEnabled() &&
-  settings?.agentic_mode === true &&
+  (agenticMode ?? settings?.agentic_mode) === true &&
   modelSupportsTools(model);
 
 // Text to be appended to system prompt for memories
@@ -336,6 +337,9 @@ const sendMessage = async ({
   formSubmission = null,
   setTitleOnce = true,
   speechMode = false,
+  // The experience level decides the effective Agentic mode. The chat's own
+  // switch can only change it at Advanced.
+  experienceLevel = null,
 }) => {
   const conversationId = localState.id
   const effectiveMcpServers = resolveMcpServers(
@@ -356,13 +360,20 @@ const sendMessage = async ({
     // tool gateway cannot route every model it points at. This is a routing limit, not a
     // capability claim; the agent path decides tools from modelSupportsTools alone.
     const externalModel = isExternalModel(localState.settings.model);
-    const agenticModeOff =
-      isAgentEnabled() && localState.settings?.agentic_mode !== true;
+    const effectiveAgenticMode =
+      experienceLevel === null
+        ? localState.settings?.agentic_mode === true
+        : resolveAgenticMode(
+            experienceLevel,
+            localState.settings?.agentic_mode,
+          );
+    const agenticModeOff = isAgentEnabled() && !effectiveAgenticMode;
     // A model without tool support never gets a tool. It uses the plain chat workflow instead of
     // the Browser agent, which needs tools to act on files.
     const useBrowserAgent = shouldUseBrowserAgent(
       localState.settings.model,
       localState.settings,
+      effectiveAgenticMode,
     );
     const modelSupports = modelSupportsTools(localState.settings.model);
     // Both workflows offer the same tools. Turning Agentic mode off routes the turn through the

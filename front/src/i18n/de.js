@@ -90,7 +90,21 @@ export default {
     thumbsup:"Die Antwort ist gut.",
     thumbsdown: "Die Antwort ist nicht so gut.",
     send: "Ausführliches Feedback zu Ihrer Beobachtung senden.",
-    data_notice: "Ihre Bewertung und dieser Chat werden zur Auswertung an den Server gesendet.",
+    data_notice:
+      "Ihre Bewertung, Ihr Kommentar und die letzten beiden Nachrichten dieses Chats werden zur Auswertung an den Betrieb gesendet.",
+    data_notice_rating_only:
+      "Ihre Bewertung und Ihr Kommentar werden zur Auswertung an den Betrieb gesendet. Der Chattext wird nicht übertragen.",
+    notice: {
+      title: "Feedback senden",
+      with_transcript:
+        "Eine Daumen-Bewertung überträgt ihren Wert und Ihren Kommentar an den Feedback-Dienst des Betriebs, zusammen mit den letzten beiden Nachrichten dieses Chats, die der Dienst an dem gespeicherten Chat anhängt. Vertrauliche Chats senden niemals Feedback.",
+      rating_only:
+        "Eine Daumen-Bewertung überträgt ihren Wert und Ihren Kommentar an den Feedback-Dienst des Betriebs. Der Chattext wird nicht gesendet.",
+      change_hint:
+        "Bewertungen und Chatverläufe lassen sich unter Profil → Feedback abschalten.",
+      confirm_with_transcript: "Bewertung und Chattext senden",
+      confirm_rating_only: "Bewertung senden",
+    },
     comment_placeholder: "Beschreiben Sie, was falsch war oder geholfen hat…",
     save_and_send: "Speichern und senden",
     send_failed: "Das Feedback konnte nicht gesendet werden: {{error}}",
@@ -346,6 +360,11 @@ export default {
     update_memory_group_summary: "Erinnerung „{{from}}“ in „{{to}}“ in Gruppe „{{group}}“ ändern",
     delete_memory_summary: "Erinnerung „{{text}}“ löschen",
     clear_memories_summary: "Alle gespeicherten Erinnerungen löschen",
+    memory_group_add_summary: "Erinnerungsgruppe „{{name}}“ anlegen",
+    memory_group_rename_summary:
+      "Erinnerungsgruppe „{{from}}“ in „{{to}}“ umbenennen",
+    memory_group_delete_summary:
+      "Erinnerungsgruppe „{{name}}“ löschen; ihre Erinnerungen wechseln in die Standardgruppe",
     e2ee_assign_summary: "Modell {{model}} mit Schlüssel „{{key}}“ verschlüsseln",
     e2ee_clear_summary: "Verschlüsselung für Modell {{model}} beenden",
     memory_item: "Erinnerung {{index}}",
@@ -353,6 +372,28 @@ export default {
     setting_off: "aus",
     setting_device_default: "Gerätestandard",
     setting_deployment_default: "Bereitstellungsstandard",
+    setting_dark_mode: "Dunkelmodus",
+    setting_sort: "Chat-Sortierung",
+    setting_welcome_tour: "Willkommenstour",
+    warning_clear_history: "Warnung vor dem Leeren des Chats",
+    warning_close_chat: "Warnung vor dem Schließen des Chats",
+    warning_share_settings: "Warnung vor dem Teilen von Einstellungen",
+    warning_regenerate: "Warnung vor dem erneuten Generieren",
+    warning_fork: "Warnung vor dem Abzweigen",
+    warning_workspace_delete: "Warnung vor dem Löschen eines Arbeitsbereichs",
+    warning_workspace_file_delete:
+      "Warnung vor dem Löschen einer Arbeitsbereichsdatei",
+    warning_restore_agent_sessions: "Warnung vor dem Wiederherstellen von Agentensitzungen",
+    sort_created_desc: "Neueste zuerst",
+    sort_created_asc: "Älteste zuerst",
+    sort_updated_desc: "Zuletzt geändert",
+    sort_title_asc: "Titel A bis Z",
+    sort_title_desc: "Titel Z bis A",
+    sort_size_desc: "Größte zuerst",
+    grouping_topic: "Nach Thema",
+    grouping_date: "Nach Datum",
+    grouping_created: "Nach Erstellungsdatum",
+    grouping_size: "Nach Speichergröße",
     unsorted_topic: "Nicht zugeordnet",
     error: "Antwort fehlgeschlagen. Bitte versuchen Sie es erneut.",
     no_model: "Kein Standardmodell konfiguriert.",
@@ -603,7 +644,7 @@ export default {
     },
     remote_agents: {
       title: "Einen Remote-Agenten starten",
-      step1: "Wenn der Bereich Agenten nicht sichtbar ist, aktivieren Sie zuerst den erweiterten Modus unter Einstellungen → Erweitert. Fügen Sie dort mit der +-Schaltfläche einen Agenten hinzu: Wählen Sie den GWDG HPC-Agenten-Dienst und sein HPC-Projekt oder verbinden Sie einen OpenCode-Server.",
+      step1: "Wenn der Bereich Agenten nicht sichtbar ist, wählen Sie zuerst Fortgeschritten oder Profi unter Einstellungen → Erfahrungsstufe. Fügen Sie dort mit der +-Schaltfläche einen Agenten hinzu: Wählen Sie den GWDG HPC-Agenten-Dienst und sein HPC-Projekt oder verbinden Sie einen OpenCode-Server.",
       step2: "Agenten erscheinen in der Liste; klicken Sie auf einen, um seinen Chat rechts zu öffnen.",
       step3:
         "Klappen Sie einen Agenten über das Chevron auf, um jeden Arbeitsbereich mit den zugeordneten Sitzungen sowie „Nicht zugeordnete Sitzungen“ zu sehen. Klicken Sie eine Sitzung zum Wechseln an, erstellen Sie mit + eine neue oder öffnen Sie das ...-Menü zum Umbenennen, Zuordnen zu einem Arbeitsbereich oder Schließen.",
@@ -625,7 +666,7 @@ export default {
     },
     agent_workspace_access: {
       title: "Einem Agenten Zugriff auf Arbeitsbereichsdateien geben",
-      step1: "Öffnen Sie einen Agenten in der Seitenleiste (aktivieren Sie zuerst den erweiterten Modus unter Einstellungen → Erweitert, wenn der Bereich Agenten ausgeblendet ist). Das Fenster links ist sein Dateibrowser.",
+      step1: "Öffnen Sie einen Agenten in der Seitenleiste (wählen Sie zuerst Fortgeschritten oder Profi unter Einstellungen → Erfahrungsstufe, wenn der Bereich Agenten ausgeblendet ist). Das Fenster links ist sein Dateibrowser.",
       step2: "Öffnen Sie die Arbeitsbereich-Schaltfläche neben dem Eingabefeld und schalten Sie den Arbeitsbereich-Zugriff ein, um den Reverse-Proxy für diesen Agenten bereitzustellen. Verbinden Sie einen Arbeitsbereich, wählen Sie, welchen die Brücke nutzt, erlauben Sie Schreibzugriff, wenn der Agent Dateien ändern darf, und lassen Sie diesen Tab geöffnet, während der Agent arbeitet.",
       step3: "Dasselbe Fenster enthält die MCP-Optionen. „MCP-Werkzeuge“ erlaubt dem Agenten, Ihre konfigurierten MCP-Server über diesen Tab aufzurufen; „Externe MCP-Werkzeuge einbinden“ registriert zusätzlich die Server, die OpenCode selbst erreicht, sodass diese ohne den Tab weiterlaufen, während die übrigen an der Brücke bleiben. Beide Wege gelten nur für die gerade geöffnete Sitzung: Eine andere Sitzung desselben Agenten und jede Sitzung eines anderen Agenten kann sie nicht nutzen.",
     },
@@ -802,7 +843,7 @@ export default {
     },
     mcp_server: {
       title: "Einen MCP-Server verbinden",
-      step1: "Fügen Sie einen MCP-Server im Bereich MCP-Server der Seitenleiste hinzu (aktivieren Sie zuerst den erweiterten Modus unter Einstellungen → Erweitert, wenn er ausgeblendet ist).",
+      step1: "Fügen Sie einen MCP-Server im Bereich MCP-Server der Seitenleiste hinzu (wählen Sie zuerst Fortgeschritten oder Profi unter Einstellungen → Erfahrungsstufe, wenn er ausgeblendet ist).",
       catalog:
         "Der öffentliche Katalog listet externe Server für Forschung, Lehre und Entwicklung mit einer kurzen Beschreibung und dem nötigen Konto beziehungsweise Key. Server ohne Konto werden mit einem Klick hinzugefügt; bei Servern mit Key den Eintrag wählen, den Key einfügen und speichern. OAuth-Server öffnen ihre Anmeldeseite in einem Pop-up. Diese Server werden von Dritten betrieben – fügen Sie nur solche hinzu, denen Sie vertrauen.",
       oauth:
@@ -815,7 +856,7 @@ export default {
         "Doppelklicken Sie auf einen konfigurierten Server oder wählen Sie in seinem Optionsmenü „Details“, um Name, Version, Protokollversion, Fähigkeiten und Werkzeuge zu sehen, die er meldet.",
       step3: "Öffnen Sie GWDG Tools im Chat, schalten Sie MCP-Server ein und wählen Sie den konfigurierten Server.",
       policy:
-        "Wählen Sie unter Einstellungen → Erweitert, ob Chat-Turns Werkzeuge Ihrer MCP-Server aufrufen dürfen: Fragen (Standard, jeder Aufruf wird bestätigt), Immer oder Nie. Dies betrifft nur Ihre MCP-Server; die eigenen Datei-, Arbeitsbereichs- und Agentenwerkzeuge von Chat AI bleiben verfügbar.",
+        "Wählen Sie unter Einstellungen → Erfahrungsstufe, ob Chat-Turns Werkzeuge Ihrer MCP-Server aufrufen dürfen: Fragen (Standard, jeder Aufruf wird bestätigt), Immer oder Nie. Dies betrifft nur Ihre MCP-Server; die eigenen Datei-, Arbeitsbereichs- und Agentenwerkzeuge von Chat AI bleiben verfügbar.",
     },
     tools_overview: {
       title: "GWDG Tools verwenden",
@@ -882,7 +923,7 @@ export default {
     },
     pin_agent: {
       title: "Einen Agenten anheften",
-      step1: "Öffnen Sie das Optionenmenü eines Agenten in der Seitenleiste (aktivieren Sie zuerst den erweiterten Modus unter Einstellungen → Erweitert, wenn der Bereich Agenten ausgeblendet ist).",
+      step1: "Öffnen Sie das Optionenmenü eines Agenten in der Seitenleiste (wählen Sie zuerst Fortgeschritten oder Profi unter Einstellungen → Erfahrungsstufe, wenn der Bereich Agenten ausgeblendet ist).",
       step2:
         "Wählen Sie „Agenten anheften“. Er wird zusätzlich im angehefteten Bereich oben über den Chats angezeigt und bleibt in der Agentenliste.",
     },
@@ -982,9 +1023,15 @@ export default {
     settings_overview: {
       title: "Einstellungen ändern",
       step1: "Öffnen Sie Ihre Benutzereinstellungen über das Profil oder die Seitenleiste.",
-      step2: "Wählen Sie den Tab Chat. Nutzung, Erweitert, Erinnerungen und Daten enthalten die weiteren Einstellungen.",
+      step2: "Wählen Sie den Tab Chat. Nutzung, Erfahrungsstufe und Erinnerungen enthalten die weiteren Einstellungen; Daten und Verschlüsselung erscheinen ab Fortgeschritten.",
       step3: "Ändern Sie eine Einstellung wie Dokumentkonvertierung. Änderungen werden automatisch gespeichert.",
-      step4: "Darstellungsmodule und die Denkprozess-Anzeige finden Sie im Tab Erweitert.",
+      step4: "Darstellungsmodule und die Denkprozess-Anzeige finden Sie im Tab Chat.",
+    },
+    settings_search: {
+      title: "Einstellung finden",
+      step1: "Öffnen Sie Ihre Benutzereinstellungen.",
+      step2:
+        "Tippen Sie in das Suchfeld über den Tabs, um eine Option nach Name oder Beschreibung zu finden, und wählen Sie ein Ergebnis, um dorthin zu springen.",
     },
     institution: {
       title: "Sehen, was Ihre Einrichtung einschränkt",
@@ -1004,14 +1051,14 @@ export default {
       title: "Chat-Einstellungen öffnen",
       step1: "Öffnen Sie Ihre Benutzereinstellungen.",
       step2:
-        "Wählen Sie den Tab Chat, um Standardmodell, Sendetaste, Zusammenfassungen, Zeitstempel und Dokumentkonvertierung zu ändern; die Darstellung liegt im Tab Erweitert.",
+        "Wählen Sie den Tab Chat, um Standardmodell, Sendetaste, Zusammenfassungen, Zeitstempel, Dokumentkonvertierung und Darstellung zu ändern.",
     },
     advanced_mode: {
-      title: "Agenten, MCP-Server und Arcanas in der Seitenleiste zeigen",
+      title: "Erfahrungsstufe wählen",
       step1: "Öffnen Sie Ihre Benutzereinstellungen.",
-      step2: "Wählen Sie den Tab Erweitert.",
+      step2: "Wählen Sie den Tab Erfahrungsstufe.",
       step3:
-        "Schalten Sie den erweiterten Modus ein, um die Bereiche Agenten, MCP-Server und Arcanas in der Seitenleiste zu zeigen. Ausgeblendet enthält die Seitenleiste nur Chats und Themen.",
+        "Wählen Sie Einfach, Fortgeschritten oder Profi. Fortgeschritten zeigt Arbeitsbereiche, Darstellung, Verschlüsselung sowie Arcanas und MCP-Server schreibgeschützt; Profi ergänzt Agenten, die Bearbeitungsschalter, den Agentenmodus und die Temperatur.",
     },
     e2ee: {
       title: "Ein Modell Ende-zu-Ende verschlüsseln",
@@ -1036,14 +1083,14 @@ export default {
     rendering: {
       title: "Darstellung konfigurieren",
       step1: "Öffnen Sie Ihre Benutzereinstellungen.",
-      step2: "Wählen Sie den Tab Erweitert.",
+      step2: "Wählen Sie den Tab Chat.",
       step3:
         "Aktivieren Sie die Typst- oder LaTeX-Darstellung. Auch HTML-Darstellung und externe Verweise werden hier konfiguriert.",
     },
     reasoning_streaming: {
       title: "Denkprozess verfolgen",
       step1: "Öffnen Sie Ihre Benutzereinstellungen.",
-      step2: "Wählen Sie den Tab Erweitert.",
+      step2: "Wählen Sie den Tab Erfahrungsstufe.",
       step3:
         "Die Option ist standardmäßig aktiviert. Lassen Sie sie an, um während des Denkens einen bewegten Punkt zu sehen. Klicken Sie auf die Kopfzeile, um den Denkprozess während des Streamings zu öffnen, oder schalten Sie die Option aus, wenn sich die Box automatisch öffnen soll.",
     },
@@ -1188,7 +1235,7 @@ export default {
     },
     meta_chat_mcp: {
       title: "MCP-Server über den Metachat verwalten",
-      step1: "Öffnen Sie den Bereich MCP-Server in der Seitenleiste (aktivieren Sie zuerst den erweiterten Modus unter Einstellungen → Erweitert, wenn er ausgeblendet ist) oder fügen Sie dort einen Server hinzu.",
+      step1: "Öffnen Sie den Bereich MCP-Server in der Seitenleiste (wählen Sie zuerst Fortgeschritten oder Profi unter Einstellungen → Erfahrungsstufe, wenn er ausgeblendet ist) oder fügen Sie dort einen Server hinzu.",
       step2: "Kehren Sie über das KI-Symbol zum Metachat zurück.",
       step3: "Lassen Sie Server testen, Werkzeuge auflisten oder Server hinzufügen/aktualisieren/entfernen. Änderungen an der Seitenleiste erfordern eine Bestätigung.",
     },
@@ -1357,6 +1404,8 @@ export default {
     agentic_mode_off: "Agentenmodus ist aus",
     agentic_mode_hint:
       "Führt den Pi-Agenten aus. Ist er aus, laufen dieselben Werkzeuge über den normalen Chat.",
+    agentic_mode_fixed_at:
+      "Der Agentenmodus ist ab Fortgeschritten an. Wählen Sie Profi, um ihn auszuschalten.",
     web_search_enabled: "Websuche ist erlaubt",
     web_search_disabled: "Websuche ist deaktiviert",
     close_panel: "Einstellungen schließen",
@@ -1620,6 +1669,16 @@ export default {
   // User Settings Modal
   user_settings: {
     title: "Benutzereinstellungen",
+    search: {
+      label: "Einstellungen durchsuchen",
+      placeholder: "Einstellungen durchsuchen",
+      clear: "Suche löschen",
+      results_label: "Gefundene Einstellungen",
+      no_results: "Keine Einstellung passt zu „{{query}}“.",
+      hidden_at_level: "Ab {{level}}",
+      level_hint:
+        "Dieser Teil der Einstellungen ist bei Ihrer Erfahrungsstufe ({{level}}) ausgeblendet. Ändern Sie die Stufe unter Erfahrungsstufe, um ihn wieder einzublenden.",
+    },
     tabs: {
       navigation_label: "Bereiche der Profileinstellungen",
       profile: {
@@ -1631,10 +1690,10 @@ export default {
         label: "Nutzung",
       },
       advanced: {
-        label: "Erweitert",
-        title: "Erweiterte Einstellungen",
+        label: "Erfahrungsstufe",
+        title: "Erfahrungsstufe",
         description:
-          "Darstellungsmodule, die Denkprozess-Anzeige und die erweiterten Bereiche der Seitenleiste.",
+          "Legt fest, wie viel vom Produkt sichtbar ist und welche Bereiche Sie bearbeiten dürfen. Integrationsbereiche erscheinen ab Fortgeschritten und bleiben schreibgeschützt, bis Sie die Bearbeitung erlauben.",
       },
       chat: {
         label: "Chat",
@@ -1799,6 +1858,67 @@ export default {
       description:
         "Ihre aktuelle Nutzung bleibt beim Chatten in der Seitenleiste sichtbar.",
     },
+    experience: {
+      title: "Erfahrungsstufe",
+      description:
+        "Legt fest, wie viel vom Produkt sichtbar ist. Integrationsbereiche erscheinen ab Fortgeschritten und bleiben schreibgeschützt, bis Sie die Bearbeitung erlauben.",
+      capped: "Ihre Einrichtung begrenzt die Erfahrungsstufe auf {{level}}.",
+      manage_title: "Erweiterte Funktionen",
+      manage_description:
+        "Bearbeitungsschalter betreffen nur sichtbare Bereiche. Ausgeschaltet wird der Bereich schreibgeschützt; es wird nichts gelöscht.",
+      manage_role_restricted: "Ihre Kursrolle hält diesen Bereich schreibgeschützt.",
+      manage_brand_restricted: "Ihre Einrichtung erlaubt das Bearbeiten dieses Bereichs nicht.",
+      manage_from_advanced:
+        "Das Bearbeiten von Arcanas und Agenten sowie das Verwalten von MCP-Servern beginnt bei Profi. Fortgeschritten ist schreibgeschützt.",
+      ui_title: "Sichtbare Oberfläche",
+      ui_description:
+        "Blenden Sie Teile der Oberfläche aus, die Sie nicht verwenden. Das entfernt sie nur aus Ihrer Ansicht; es löscht keine Daten und ändert keine Berechtigungen.",
+      ui_reset: "Alle wieder einblenden",
+      model_locked: "Die Modellauswahl ist in Ihrer Oberfläche ausgeblendet.",
+      compare_levels: "Stufen vergleichen",
+      read_only_until_advanced: "Schreibgeschützt bis Profi",
+      open_settings: "Erfahrungsstufe öffnen",
+      ui: {
+        workspaces: "Bereich Arbeitsbereiche",
+        arcanas: "Bereich Arcanas",
+        mcp_servers: "Bereich MCP-Server",
+        agents: "Bereich Agenten",
+        tools: "Werkzeug-Schaltfläche",
+        model_selector: "Modellauswahl",
+        files: "Dateibereich im Chat",
+        pinned: "Bereich Angeheftet",
+      },
+      levels: {
+        beginner: {
+          label: "Einfach",
+          description: "Nur Chats und Themen; erweiterte Einstellungen bleiben ausgeblendet.",
+        },
+        intermediate: {
+          label: "Fortgeschritten",
+          description:
+            "Zeigt Arbeitsbereiche, Darstellung, Verschlüsselung sowie Arcanas und MCP-Server schreibgeschützt.",
+        },
+        advanced: {
+          label: "Profi",
+          description:
+            "Zeigt Agenten, Bearbeitungsschalter, den Agentenmodus, Temperatur und die Oberflächenauswahl.",
+        },
+      },
+      manage: {
+        arcanas: {
+          label: "Arcanas bearbeiten",
+          description: "Hochladen, löschen, teilen und verschlagworten.",
+        },
+        mcp_servers: {
+          label: "MCP-Server konfigurieren",
+          description: "Server hinzufügen, bearbeiten, anmelden oder entfernen.",
+        },
+        agents: {
+          label: "Agenten hinzufügen und bearbeiten",
+          description: "Server hinzufügen, Einstellungen ändern oder Agenten entfernen.",
+        },
+      },
+    },
     chat_preferences: {
       title: "Chat-Einstellungen",
       description:
@@ -1840,13 +1960,6 @@ export default {
         description:
           "Beim Verlassen eines Chats wird eine kurze Zusammenfassung erstellt und beim Darüberfahren mit der Maus in der Seitenleiste angezeigt.",
       },
-      sidebar: {
-        advanced: {
-          label: "Erweiterter Modus",
-          description:
-            "Zeigt Agenten, MCP-Server und Arcanas in der Seitenleiste. Ausgeschaltet zeigt die Seitenleiste nur Chats und Themen.",
-        },
-      },
       mcp_tools: {
         label: "MCP-Werkzeugaufrufe in Chats",
         description:
@@ -1883,9 +1996,9 @@ export default {
           "Zeigt den Schalter für vertrauliche/öffentliche Daten oben in jedem Chat. Deployment oder Brand entscheiden, ob der Schalter existiert und ob er umgestellt werden kann. Ein bereits vertraulicher Chat behält den Schalter immer sichtbar.",
       },
       feedback: {
-        label: "Feedback an den Betrieb senden",
+        label: "Antwort-Feedback an den Betrieb senden",
         description:
-          "Zeigt unter jeder Antwort Daumen hoch/runter. Wenn Sie dies ausschalten, verschwinden die Bewertungsschaltflächen und es werden auch keine Chatverläufe mehr gesendet. Vertrauliche Chats senden niemals Feedback.",
+          "Zeigt unter jeder Antwort Daumen hoch/runter. Der Feedback-Dienst des Betriebs speichert die Bewertung und Ihren Kommentar; solange unten „Chatverläufe senden“ aktiv ist, erhält er zusätzlich die letzten beiden Nachrichten des Chats. Ausgeschaltet verschwinden die Schaltflächen und es werden keine Chatverläufe mehr gesendet. Vertrauliche Chats senden niemals Feedback.",
         transcript: {
           label: "Chatverläufe senden",
           description:
@@ -2737,7 +2850,41 @@ export default {
       "Warnung: Die Weitergabe eines MCP-Servers kann dazu führen, dass Eingaben oder Daten beim Einsatz von MCP an diesen Server gesendet werden.",
   },
   // Help modals
+  onboarding: {
+    experience: {
+      title: "Wie viel möchten Sie sehen?",
+      intro:
+        "Chat AI kann einfach bleiben oder Arbeitsbereiche, Integrationen und Bearbeitungsfunktionen zeigen. Sie können dies jederzeit über das Stufen-Symbol in der Seitenleiste oder unter Einstellungen → Erfahrungsstufe ändern.",
+      stay: "Bei Einfach bleiben",
+      footer:
+        "Ihre Wahl ändert nur die Sichtbarkeit. Eine Installation oder Einrichtung kann die Optionen weiterhin einschränken.",
+    },
+  },
   help: {
+    experience: {
+      title: "Was jede Erfahrungsstufe zeigt",
+      intro:
+        "Eine Stufe ist eine Ansichts-Voreinstellung. Sie ändert, was sichtbar ist und welche Bereiche bearbeitet werden dürfen; sie gewährt keine Rechte, und ein Modul, eine Marken-Einschränkung oder eine Kursrolle kann eine Option weiterhin entfernen.",
+      beginner_chat: "Chats und Themen, ohne die Integrationsbereiche.",
+      beginner_defaults:
+        "Folgevorschläge und Zeitstempel sind an; die Standard-Erinnerungsgruppe ist fest.",
+      beginner_hidden:
+        "Keine Darstellung, Verschlüsselung, Daten, Werkzeuge, Dateien oder Agentenmodus.",
+      intermediate_adds:
+        "Ergänzt Arbeitsbereiche, Darstellung, Verschlüsselung, Daten, Werkzeuge und den Dateibereich.",
+      intermediate_readonly:
+        "Arcanas und MCP-Server sind sichtbar, aber schreibgeschützt; Agenten bleiben ausgeblendet.",
+      intermediate_agentic:
+        "Der Agentenmodus ist an und fest; Temperatur und Top-p bleiben ausgeblendet.",
+      advanced_adds:
+        "Ergänzt Agenten, die Bearbeitungsschalter und die Auswahl der sichtbaren Oberfläche.",
+      advanced_edits:
+        "Arcanas, MCP-Server und Agenten werden wieder bearbeitbar.",
+      advanced_sampling:
+        "Ergänzt den Agentenmodus-Schalter, Temperatur/Top-p und den Titel-Schalter.",
+      footer:
+        "Die Stufe blendet nur aus. Die Berechtigungen der Dienste und die Regeln der Installation bleiben maßgeblich.",
+    },
     title: "Hilfe",
     choiceproposer:
       "Wenn diese Option aktiviert ist, zeigt Chat AI nach jeder Antwort passende Folgevorschläge an. Diese Einstellung gilt für alle Unterhaltungen auf diesem Gerät.",
@@ -2915,6 +3062,7 @@ export default {
       "Arcanas sind deine Dokumentensammlungen in SAIA. Öffne eine, um Dateien hochzuladen, Tags pro Datei zu bearbeiten, die Indexierung zu starten und den Inhalt zu durchsuchen. Dateien werden auf dem Server gespeichert und indexiert, nicht in diesem Chat.",
     add: "Neue Arcana",
     add_empty: "Erste Arcana erstellen",
+    no_collections: "Noch keine Sammlungen.",
     loading: "Arcanas werden geladen…",
     unavailable: "Keine Verbindung zum Arcana-Dienst.",
     retry: "Erneut versuchen",
@@ -3104,6 +3252,7 @@ export default {
     catalog_removed_toast: "{{name}} wurde aus den MCP-Servern entfernt.",
     add: "MCP-Server hinzufügen",
     add_empty: "MCP-Server hinzufügen",
+    no_servers: "Keine MCP-Server konfiguriert.",
     edit_title: "MCP-Server bearbeiten",
     empty: "Noch keine MCP-Server konfiguriert.",
     name_label: "Name",
@@ -3116,7 +3265,7 @@ export default {
     tooltip: "MCP-Server stellen dem Assistenten über das Model Context Protocol zusätzliche Werkzeuge und Dateien bereit. Diese App verbindet sich direkt von diesem Gerät aus mit ihnen.",
     configured: "Konfigurierte MCP-Server",
     policy_never_notice:
-      "MCP-Werkzeugaufrufe in Chats stehen in Einstellungen → Erweitert auf „Nie“, daher werden diese Server in Chats nicht verwendet. Ihre Auswahl bleibt gespeichert und gilt wieder, sobald Sie die Einstellung ändern. Die eigenen Datei- und Arbeitsbereichswerkzeuge von Chat AI bleiben verfügbar.",
+      "MCP-Werkzeugaufrufe in Chats stehen in Einstellungen → Erfahrungsstufe auf „Nie“, daher werden diese Server in Chats nicht verwendet. Ihre Auswahl bleibt gespeichert und gilt wieder, sobald Sie die Einstellung ändern. Die eigenen Datei- und Arbeitsbereichswerkzeuge von Chat AI bleiben verfügbar.",
     invalid_url: "Ungültige MCP-Server-URL. Bearbeiten Sie den Server, um sie zu korrigieren.",
     status_unchecked: "Nicht getestet – zum Testen klicken",
     status_checking: "Verbindung wird getestet",
@@ -3237,6 +3386,7 @@ export default {
   },
   agents: {
     section_title: "Agenten",
+    no_agents: "Noch keine Agenten hinzugefügt.",
     sessions: "Sitzungen",
     new_session: "Neue Sitzung",
     no_sessions: "Noch keine Sitzungen.",
@@ -3722,6 +3872,9 @@ export default {
     agents: "Agenten",
     agent: {
       title: "Agent",
+      current: "Aktuelle Auswahl: {{agent}}",
+      read_only:
+        "Agenten hinzufügen oder bearbeiten erfordert die Erfahrungsstufe Profi. Der aktuelle Agent bleibt verbunden.",
       browser_title: "Pi-Agent im Browser",
       browser_description:
         "Läuft im Browser. Keine Shell, kann aber Dateien im Arbeitsbereich lesen und schreiben.",

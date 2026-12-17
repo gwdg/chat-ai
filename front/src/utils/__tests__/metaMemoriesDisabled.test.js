@@ -33,6 +33,7 @@ describe("Meta chat without the memories feature", () => {
         '[[SET_CONVERSATION_SETTING:{"target":"all","key":"memory_mode_override","value":1}]]',
         '[[SET_SETTING:{"key":"render_typst","value":true}]]',
       ].join("\n"),
+      { experience: { level: "advanced" } },
     );
 
     expect(proposals).toHaveLength(1);

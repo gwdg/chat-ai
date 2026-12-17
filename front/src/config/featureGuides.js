@@ -39,6 +39,7 @@ import {
   isToolPanelAvailable,
 } from "../utils/modules.js";
 import { isFeatureEnabled } from "./deployment.js";
+import { experienceRank } from "./experience.js";
 import { isDataClassificationEnabled } from "./dataClassification.js";
 import { hasBrandInstitute, isBrandLocked, isBrandUiVisible } from "./brandPolicy.js";
 import { canInstallApp } from "../utils/installPrompt.js";
@@ -1658,6 +1659,35 @@ export const featureGuides = {
       },
     ],
   },
+  settings_search: {
+    titleKey: "feature_guide.settings_search.title",
+    prompt:
+      "Find a setting by its name or description with the search field in the settings navigation. The search covers every option the deployment offers, including ones the current experience level hides, and opens the area that holds the match.",
+    keywords: [
+      "search settings",
+      "find a setting",
+      "settings search",
+      "einstellungen suchen",
+      "einstellung finden",
+    ],
+    steps: [
+      {
+        target: [
+          '[data-guide="user-settings"]',
+          ".user-profile-button",
+          ".user-profile-block",
+        ],
+        textKey: "feature_guide.settings_search.step1",
+        completeOnTargetClick: true,
+      },
+      {
+        target: '[data-guide="settings-search"] input',
+        textKey: "feature_guide.settings_search.step2",
+        completeOnTargetClick: true,
+        prepare: () => selectSettingsTab("chat"),
+      },
+    ],
+  },
   institution: {
     titleKey: "feature_guide.institution.title",
     prompt:
@@ -1789,8 +1819,15 @@ export const featureGuides = {
   advanced_mode: {
     titleKey: "feature_guide.advanced_mode.title",
     prompt:
-      "Show the Agents, MCP Servers and Arcanas sections in the sidebar. Open user settings, choose the Advanced tab, and switch Advanced mode on; with it off the sidebar keeps chats and topics only.",
-    keywords: ["advanced mode", "sidebar sections", "show agents", "show mcp", "show arcanas"],
+      "Choose how much of the product is visible and which areas may be edited. Open user settings, choose the Experience tab, and pick Beginner, Intermediate or Advanced; Intermediate adds workspaces, rendering, encryption and read-only Arcanas and MCP servers; Advanced adds Agents, the edit switches, Agentic mode and temperature.",
+    keywords: [
+      "experience level",
+      "advanced mode",
+      "sidebar sections",
+      "show agents",
+      "show mcp",
+      "show arcanas",
+    ],
     steps: [
       {
         target: ['[data-guide="user-settings"]', ".user-profile-button", ".user-profile-block"],
@@ -1804,7 +1841,7 @@ export const featureGuides = {
         completeOnTargetClick: true,
       },
       {
-        target: '[data-guide="profile-advanced-mode-preference"]',
+        target: '[data-guide="profile-experience-preference"]',
         textKey: "feature_guide.advanced_mode.step3",
         completeOnTargetClick: true,
       },
@@ -2595,9 +2632,69 @@ export const FEATURE_GUIDE_AVAILABILITY = {
 };
 
 /** Whether this deployment renders everything a guide highlights. */
+const INTERMEDIATE_GUIDE_IDS = [
+  "tools_overview",
+  "arcana",
+  "web_search",
+  "image_generation",
+  "image_modification",
+  "image_analysis",
+  "audio_generation",
+  "arcana_tools",
+  "workspace_overview",
+  "manage_chat_data",
+  "workspace_edit_storage",
+  "workspace_clone",
+  "workspace_git",
+  "workspace_upload",
+  "workspace_multiselect",
+  "workspace_edit_file",
+  "workspace_typst_preview",
+  "arcana_filesystem",
+  "workspace_saia_fs",
+  "attach_from_workspace",
+  "workspace_saia_rag",
+  "attach_chat_to_workspace",
+  "e2ee",
+  "rendering",
+  "reasoning_streaming",
+  "document_conversion",
+  "data_management",
+  "sync_setup",
+  "backup_create",
+  "backup_restore",
+];
+const ADVANCED_GUIDE_IDS = [
+  "arcana_manager",
+  "arcana_share",
+  "mcp_server",
+  "pin_agent",
+  "remote_agents",
+  "agent_recovery",
+  "close_group_sessions",
+  "session_workspaces",
+  "agent_workspace_access",
+];
+
+/**
+ * Guides whose first useful target is gated by the experience level. An id not
+ * listed here is available at every level (subject to its module/brand gate).
+ */
+export const FEATURE_GUIDE_MIN_LEVEL = Object.fromEntries([
+  ...INTERMEDIATE_GUIDE_IDS.map((id) => [id, "intermediate"]),
+  ...ADVANCED_GUIDE_IDS.map((id) => [id, "advanced"]),
+]);
+
 export function isFeatureGuideAvailable(featureId) {
   if (!featureId || !featureGuides[featureId]) return false;
   return FEATURE_GUIDE_AVAILABILITY[featureId]?.() ?? true;
+}
+
+/** Module/brand availability plus the guide's minimum experience level. */
+export function isFeatureGuideVisible(featureId, level = "advanced") {
+  if (!isFeatureGuideAvailable(featureId)) return false;
+  const minimum = FEATURE_GUIDE_MIN_LEVEL[featureId];
+  return !minimum || experienceRank(level) >= experienceRank(minimum);
 }
 
 export const FEATURE_CATEGORIES = {
@@ -2663,6 +2760,7 @@ export const FEATURE_CATEGORIES = {
   ],
   settings: [
     "settings_overview",
+    "settings_search",
     "institution",
     "e2ee",
     "sync_setup",
@@ -2848,9 +2946,9 @@ export function findFeatureGuideForText(text) {
   return bestMatch;
 }
 
-export function buildFeatureGuidePrompt() {
+export function buildFeatureGuidePrompt(level = "advanced") {
   return Object.entries(featureGuides)
-    .filter(([featureId]) => isFeatureGuideAvailable(featureId))
+    .filter(([featureId]) => isFeatureGuideVisible(featureId, level))
     .map(([featureId, guide]) => `- ${featureId}: ${guide.prompt}`)
     .join("\n");
 }

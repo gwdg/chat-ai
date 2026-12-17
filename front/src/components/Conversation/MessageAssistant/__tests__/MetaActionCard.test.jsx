@@ -86,6 +86,7 @@ describe("MetaActionCard", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mockState.user_settings.memories = [];
+    mockState.interface_settings = {};
     workspaceState.rows = [];
     agentState.rows = [];
     agentState.pinnedCalls = [];
@@ -119,6 +120,36 @@ describe("MetaActionCard", () => {
     await waitFor(() =>
       expect(updateConversationMeta).toHaveBeenCalledWith("chat-1", {
         title: "Old title",
+      }),
+    );
+  });
+
+  it("applies an experience level as one settings import", async () => {
+    render(
+      <MetaActionCard
+        actions={[
+          {
+            type: "setting",
+            key: "experience_level",
+            value: "advanced",
+          },
+        ]}
+        localState={localState}
+        setLocalState={vi.fn()}
+        message_index={0}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: /accept changes/i }));
+    await waitFor(() =>
+      expect(dispatch).toHaveBeenCalledWith({
+        type: "user_settings/importUserSettings",
+        payload: {
+          experience: {
+            level: "advanced",
+            manage: { arcanas: true, mcp_servers: true, agents: true },
+          },
+        },
       }),
     );
   });
@@ -340,6 +371,149 @@ describe("MetaActionCard", () => {
     await waitFor(() =>
       expect(assignConversationToFolder).toHaveBeenCalledWith("chat-1", "folder-1"),
     );
+  });
+
+  it("stores the default model as the offered model row", async () => {
+    render(
+      <MetaActionCard
+        actions={[
+          { type: "setting", key: "model", value: "other-model" },
+        ]}
+        localState={localState}
+        setLocalState={vi.fn()}
+        modelsData={[
+          { id: "test-model", name: "Test Model" },
+          { id: "other-model", name: "Other Model" },
+        ]}
+        message_index={0}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: /accept changes/i }));
+    await waitFor(() =>
+      expect(dispatch).toHaveBeenCalledWith({
+        type: "user_settings/importUserSettings",
+        payload: { model: { id: "other-model", name: "Other Model" } },
+      }),
+    );
+  });
+
+  it("refuses a model the deployment does not offer", async () => {
+    render(
+      <MetaActionCard
+        actions={[
+          { type: "setting", key: "model", value: "ghost-model" },
+        ]}
+        localState={localState}
+        setLocalState={vi.fn()}
+        modelsData={[{ id: "test-model", name: "Test Model" }]}
+        message_index={0}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: /accept changes/i }));
+    await waitFor(() =>
+      expect(screen.getByText(/could not apply/i)).toBeTruthy(),
+    );
+    expect(dispatch).not.toHaveBeenCalled();
+  });
+
+  it("writes interface preferences to their own slice and reverts them", async () => {
+    mockState.interface_settings = {
+      dark_mode: false,
+      theme: "default",
+      warn_close_chat: true,
+    };
+
+    const card = (
+      <MetaActionCard
+        actions={[
+          { type: "setting", key: "dark_mode", value: true },
+          { type: "setting", key: "theme", value: "default" },
+          { type: "setting", key: "warn_close_chat", value: false },
+        ]}
+        localState={localState}
+        setLocalState={vi.fn()}
+        message_index={0}
+      />
+    );
+    const view = render(card);
+    const renderCard = () =>
+      view.rerender(
+        <MetaActionCard
+          actions={[
+            { type: "setting", key: "dark_mode", value: true },
+            { type: "setting", key: "theme", value: "default" },
+            { type: "setting", key: "warn_close_chat", value: false },
+          ]}
+          localState={localState}
+          setLocalState={vi.fn()}
+          message_index={0}
+        />,
+      );
+
+    fireEvent.click(screen.getByRole("button", { name: /accept changes/i }));
+    await waitFor(() =>
+      expect(dispatch).toHaveBeenCalledWith({
+        type: "interface_settings/importInterfaceSettings",
+        payload: { dark_mode: true, warn_close_chat: false },
+      }),
+    );
+    expect(dispatch).toHaveBeenCalledWith({
+      type: "interface_settings/setBrandTheme",
+      payload: "default",
+    });
+
+    dispatch.mockClear();
+    // `dispatch` is mocked, so the store has to be moved by hand before the
+    // revert check reads it.
+    mockState.interface_settings = {
+      dark_mode: true,
+      theme: "default",
+      warn_close_chat: false,
+    };
+    renderCard();
+    fireEvent.click(await screen.findByRole("button", { name: /revert changes/i }));
+    await waitFor(() =>
+      expect(dispatch).toHaveBeenCalledWith({
+        type: "interface_settings/importInterfaceSettings",
+        payload: { dark_mode: false, warn_close_chat: true },
+      }),
+    );
+  });
+
+  it("creates a memory group and moves deleted groups' memories to the standard one", async () => {
+    mockState.user_settings.memories = [
+      { id: "m1", text: "Keep me", groupId: "private" },
+    ];
+
+    render(
+      <MetaActionCard
+        actions={[
+          { type: "memory_group", op: "add", name: "Trips" },
+          { type: "memory_group", op: "delete", id: "private", name: "Private" },
+        ]}
+        localState={localState}
+        setLocalState={vi.fn()}
+        message_index={0}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: /accept changes/i }));
+    await waitFor(() => {
+      const groupUpdate = dispatch.mock.calls
+        .map(([action]) => action)
+        .find((action) => Array.isArray(action?.payload?.memory_groups));
+      expect(groupUpdate?.payload.memory_groups).toEqual([
+        expect.objectContaining({ name: "Trips" }),
+      ]);
+      const memoryUpdate = dispatch.mock.calls
+        .map(([action]) => action)
+        .find((action) => Array.isArray(action?.payload?.memories));
+      expect(memoryUpdate?.payload.memories).toEqual([
+        expect.objectContaining({ id: "m1", groupId: "default" }),
+      ]);
+    });
   });
 
   it("adds a proposed memory to the named group", async () => {

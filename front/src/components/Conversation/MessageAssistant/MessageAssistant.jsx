@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from "react";
-import { useSelector } from "react-redux";
+import { useDispatch, useSelector } from "react-redux";
 import MarkdownRenderer from "./MarkdownRenderer";
 import {
   AssistantMessageContext,
@@ -43,8 +43,13 @@ import {
 import {
   selectFeedbackEnabled,
   selectFeedbackSendTranscripts,
+  selectUserSettings,
 } from "../../../Redux/reducers/userSettingsReducer";
 import { useFeedbackTranscriptConsent } from "../../../hooks/useFeedbackTranscriptConsent";
+import {
+  dismissFeedbackNotice,
+  selectFeedbackNoticeDismissed,
+} from "../../../Redux/reducers/interfaceSettingsSlice";
 import { useToast } from "../../../hooks/useToast";
 import { stripThinking } from "../../../utils/thinking";
 import { isDataClassificationConfidential } from "../../../config/dataClassification";
@@ -118,9 +123,10 @@ export default React.memo(({ localState, setLocalState, message_index, modelsDat
   const personaPaths = loading
     ? []
     : getPersonaMarkers(message?.content?.[0]?.text);
+  const userSettings = useSelector(selectUserSettings);
   const metaActions = loading
     ? []
-    : getMetaActionProposals(message?.content?.[0]?.text);
+    : getMetaActionProposals(message?.content?.[0]?.text, userSettings);
   // The Arcana chat is not a conversation row; its id carries the collection.
   // A marker in an ordinary chat therefore never reaches the approval card.
   const arcanaCollection = String(localState?.id || "").startsWith(
@@ -163,7 +169,8 @@ export default React.memo(({ localState, setLocalState, message_index, modelsDat
   
   const sendMessage = useSendMessage();
   const { forkConversation } = useForkConversation(localState);
-  const { confirmAction } = useModal();
+  const dispatch = useDispatch();
+  const { confirmAction, openModal } = useModal();
   const feedbackEnabled = useSelector(selectFeedbackEnabled);
   // saia-feedback receives the answer (and optionally the transcript) outside
   // the chat, so a confidential chat never offers it.
@@ -174,6 +181,7 @@ export default React.memo(({ localState, setLocalState, message_index, modelsDat
   // surrounding chat only travels with it while transcripts are switched on and
   // the brand's chat-content consent, if it has one, has been granted.
   const sendTranscripts = useSelector(selectFeedbackSendTranscripts);
+  const feedbackNoticeDismissed = useSelector(selectFeedbackNoticeDismissed);
   const transcriptConsent = useFeedbackTranscriptConsent();
   const shareTranscript =
     sendTranscripts && transcriptConsent && !confidential;
@@ -238,21 +246,44 @@ export default React.memo(({ localState, setLocalState, message_index, modelsDat
       return { ...prev, messages };
     });
 
-    const ratedMessages = shareTranscript
-      ? (
-          await enrichedFeedbackMessagesFromConversation(
-            localState.messages.slice(0, message_index + 1),
-          )
-        ).slice(-2)
-      : [];
+    // A thumb clicked off and a comment box without text send nothing, so
+    // neither may raise the one-time notice.
+    const willSend = rated || (submitComment && Boolean(feedback.comment));
+    if (!willSend) return;
 
-    if (!rated) {
-      // Only the comment box asks for this; a thumb that was clicked off must
-      // not send anything.
-      if (!submitComment || !feedback.comment) return;
+    const deliver = async () => {
+      const ratedMessages = shareTranscript
+        ? (
+            await enrichedFeedbackMessagesFromConversation(
+              localState.messages.slice(0, message_index + 1),
+            )
+          ).slice(-2)
+        : [];
+
+      if (!rated) {
+        try {
+          await submitFeedbackComment({
+            comment: feedback.comment,
+            messages: ratedMessages,
+            includeTranscript: shareTranscript,
+            model: localState.settings?.model,
+            conversationId: localState.id,
+            title: localState.title,
+          });
+        } catch (error) {
+          notifyError(
+            t("feedback.send_failed", {
+              error: error?.message || t("feedback.unknown_error"),
+            }),
+          );
+        }
+        return;
+      }
       try {
-        await submitFeedbackComment({
-          comment: feedback.comment,
+        await submitFeedbackRating({
+          rating: ratingInt,
+          result: resultText,
+          comment: commentStr || "",
           messages: ratedMessages,
           includeTranscript: shareTranscript,
           model: localState.settings?.model,
@@ -266,26 +297,21 @@ export default React.memo(({ localState, setLocalState, message_index, modelsDat
           }),
         );
       }
+    };
+
+    // The first rating explains what actually leaves the browser; the card is
+    // shown once per device and the rating continues after it is confirmed.
+    if (feedbackNoticeDismissed) {
+      await deliver();
       return;
     }
-    try {
-      await submitFeedbackRating({
-        rating: ratingInt,
-        result: resultText,
-        comment: commentStr || "",
-        messages: ratedMessages,
-        includeTranscript: shareTranscript,
-        model: localState.settings?.model,
-        conversationId: localState.id,
-        title: localState.title,
-      });
-    } catch (error) {
-      notifyError(
-        t("feedback.send_failed", {
-          error: error?.message || t("feedback.unknown_error"),
-        }),
-      );
-    }
+    openModal("feedbackNotice", {
+      includeTranscript: shareTranscript,
+      onConfirm: () => {
+        dispatch(dismissFeedbackNotice());
+        void deliver();
+      },
+    });
   };
 
   const [feedbackMode, setFeedbackMode] = useState(false);  
@@ -481,7 +507,13 @@ export default React.memo(({ localState, setLocalState, message_index, modelsDat
 
           {feedbackMode && (
             <div className="flex flex-col justify-between gap-1">
-              <div>{t("feedback.data_notice")}</div>
+              <div>
+                {t(
+                  shareTranscript
+                    ? "feedback.data_notice"
+                    : "feedback.data_notice_rating_only",
+                )}
+              </div>
 
               <textarea
                 ref={feedbackBox}

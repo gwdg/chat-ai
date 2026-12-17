@@ -32,8 +32,10 @@ import userSettingsReducer, {
   setCollapseReasoningWhileStreaming,
   setShowTimestamps,
   selectShowDataClassification,
-  selectAdvancedMode,
-  setAdvancedMode,
+  selectExperience,
+  setExperienceLevel,
+  setExperienceManage,
+  setExperienceUi,
   selectMcpToolPolicy,
   setMcpToolPolicy,
   setFeedbackEnabled,
@@ -270,7 +272,8 @@ describe("user settings reducer", () => {
 
   it("toggles message timestamps and imports them", () => {
     let state = init(userSettingsReducer);
-    expect(selectShowTimestamps({ user_settings: state })).toBe(false);
+    // A new account follows the level; Beginner starts with timestamps on.
+    expect(selectShowTimestamps({ user_settings: state })).toBe(true);
 
     state = userSettingsReducer(state, setShowTimestamps(true));
     expect(selectShowTimestamps({ user_settings: state })).toBe(true);
@@ -285,22 +288,84 @@ describe("user settings reducer", () => {
   it("falls back to safe selector values", () => {
     expect(selectMemoryMode({ user_settings: { memory_mode: 99 } })).toBe(0);
     expect(selectConversationSummaries({ user_settings: {} })).toBe(true);
-    expect(selectShowTimestamps({ user_settings: {} })).toBe(false);
-    expect(selectAdvancedMode({ user_settings: {} })).toBe(false);
+    expect(selectShowTimestamps({ user_settings: {} })).toBe(true);
   });
 
-  it("toggles advanced mode and restores it from an import", () => {
+  it("seeds the edit switches from the level and keeps them independent", () => {
     let state = init(userSettingsReducer);
-    expect(selectAdvancedMode({ user_settings: state })).toBe(false);
+    expect(selectExperience({ user_settings: state })).toMatchObject({
+      level: "beginner",
+      manage: { arcanas: false, mcp_servers: false, agents: false },
+    });
 
-    state = userSettingsReducer(state, setAdvancedMode(true));
-    expect(selectAdvancedMode({ user_settings: state })).toBe(true);
+    state = userSettingsReducer(state, setExperienceLevel("advanced"));
+    expect(state.experience.level).toBe("advanced");
+    expect(state.experience.manage).toEqual({
+      arcanas: true,
+      mcp_servers: true,
+      agents: true,
+    });
 
     state = userSettingsReducer(
       state,
-      importUserSettings({ advanced_mode: false }),
+      setExperienceManage({ area: "arcanas", enabled: false }),
     );
-    expect(selectAdvancedMode({ user_settings: state })).toBe(false);
+    expect(state.experience.manage.arcanas).toBe(false);
+    expect(state.experience.manage.agents).toBe(true);
+
+    // Dropping to Intermediate starts the switches off again and refuses a
+    // change, because editing advanced areas is an Advanced capability.
+    state = userSettingsReducer(state, setExperienceLevel("intermediate"));
+    expect(state.experience.manage).toEqual({
+      arcanas: false,
+      mcp_servers: false,
+      agents: false,
+    });
+    state = userSettingsReducer(
+      state,
+      setExperienceManage({ area: "arcanas", enabled: true }),
+    );
+    expect(state.experience.manage.arcanas).toBe(false);
+
+    // The interface choices follow the same rule.
+    state = userSettingsReducer(state, setExperienceUi({ piece: "tools", visible: false }));
+    expect(state.experience.ui.tools).toBe(true);
+    state = userSettingsReducer(state, setExperienceLevel("advanced"));
+    state = userSettingsReducer(state, setExperienceUi({ piece: "tools", visible: false }));
+    expect(state.experience.ui.tools).toBe(false);
+  });
+
+  it("validates an imported experience level and edit switches", () => {
+    let state = init(userSettingsReducer);
+    state = userSettingsReducer(
+      state,
+      importUserSettings({
+        experience: {
+          level: "advanced",
+          manage: { arcanas: true, mcp_servers: false, agents: true },
+        },
+      }),
+    );
+    expect(state.experience).toMatchObject({
+      level: "advanced",
+      manage: { arcanas: true, mcp_servers: false, agents: true },
+    });
+
+    state = userSettingsReducer(
+      state,
+      importUserSettings({
+        experience: {
+          level: "beginner",
+          manage: { arcanas: true, mcp_servers: true, agents: true },
+        },
+      }),
+    );
+    expect(state.experience.level).toBe("beginner");
+    expect(state.experience.manage).toEqual({
+      arcanas: false,
+      mcp_servers: false,
+      agents: false,
+    });
   });
 
   it("validates the MCP tool policy and falls back to ask", () => {
@@ -716,7 +781,8 @@ describe("deployment user settings defaults", () => {
     stubSettings(undefined);
     const settings = getDefaultUserSettings();
     expect(settings.memory_mode).toBe(0);
-    expect(settings.advanced_mode).toBe(false);
+    expect(settings.experience.level).toBe("beginner");
+    expect(settings).not.toHaveProperty("advanced_mode");
     expect(settings.mcp_tool_policy).toBe("ask");
     expect(settings.send_with_enter).toBeNull();
     expect(settings.timeout).toBe(300000);
@@ -727,7 +793,7 @@ describe("deployment user settings defaults", () => {
   it("applies valid overrides from the config", () => {
     stubSettings({
       memory_mode: 2,
-      advanced_mode: true,
+      experience: { level: "advanced" },
       suggest_user_prompts: true,
       send_with_enter: false,
       mcp_tool_policy: "never",
@@ -736,7 +802,7 @@ describe("deployment user settings defaults", () => {
     });
     const settings = getDefaultUserSettings();
     expect(settings.memory_mode).toBe(2);
-    expect(settings.advanced_mode).toBe(true);
+    expect(settings.experience.level).toBe("advanced");
     expect(settings.suggest_user_prompts).toBe(true);
     expect(settings.send_with_enter).toBe(false);
     expect(settings.mcp_tool_policy).toBe("never");
@@ -750,7 +816,6 @@ describe("deployment user settings defaults", () => {
       memory_mode: 9,
       mcp_tool_policy: "sometimes",
       html_sanitization: "loose",
-      advanced_mode: "yes",
       timeout: 1,
     });
     const settings = getDefaultUserSettings();
@@ -758,7 +823,8 @@ describe("deployment user settings defaults", () => {
     expect(settings.memory_mode).toBe(0);
     expect(settings.mcp_tool_policy).toBe("ask");
     expect(settings.html_sanitization).toBe("strict");
-    expect(settings.advanced_mode).toBe(false);
+    expect(settings.experience.level).toBe("beginner");
+    expect(settings).not.toHaveProperty("advanced_mode");
     // Clamped to the 5 s minimum by the shared import validation.
     expect(settings.timeout).toBe(5000);
   });
@@ -774,9 +840,8 @@ describe("deployment user settings defaults", () => {
 
   it("keeps the reducer's initial state independent of later env changes", () => {
     const state = init(userSettingsReducer);
-    stubSettings({ memory_mode: 2, advanced_mode: true });
+    stubSettings({ memory_mode: 2, experience: { level: "advanced" } });
     expect(state.memory_mode).toBe(0);
-    expect(state.advanced_mode).toBe(false);
   });
 
   it("shows the data classification switch unless the deployment hides it", () => {
@@ -854,22 +919,5 @@ describe("locked HTML rendering", () => {
     };
 
     expect(selectHtmlLoadExternal(state)).toBe(false);
-  });
-
-  it("fixes advanced mode by GAIA course role", () => {
-    setCurrentBrand({ id: "gaia" });
-    expect(
-      selectAdvancedMode({ user_settings: { advanced_mode: true } }),
-    ).toBe(false);
-
-    setCurrentBrand({ id: "gaia-tutor" });
-    expect(
-      selectAdvancedMode({ user_settings: { advanced_mode: false } }),
-    ).toBe(true);
-
-    setCurrentBrand({ id: "chat-ai" });
-    expect(
-      selectAdvancedMode({ user_settings: { advanced_mode: true } }),
-    ).toBe(true);
   });
 });

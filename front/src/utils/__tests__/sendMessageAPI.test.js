@@ -153,6 +153,21 @@ describe("Browser agent routing", () => {
       vi.unstubAllEnvs();
     }
   });
+
+  it("refuses the agent below the Advanced experience level", () => {
+    vi.stubEnv("VITE_MODULE_AGENT", "true");
+    try {
+      expect(
+        shouldUseBrowserAgent(
+          { id: "some-tool-model" },
+          { agentic_mode: true },
+          false,
+        ),
+      ).toBe(false);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
 });
 
 describe("buildConversationForAPI", () => {

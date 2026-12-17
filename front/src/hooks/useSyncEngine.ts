@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { useSelector } from "react-redux";
 
 import { isSyncEnabled } from "../utils/modules";
+import { useExperience } from "./useExperience";
+import { experienceDefaults } from "../config/experience";
 import {
   getSyncStatus,
   loadSyncStatus,
@@ -32,9 +34,10 @@ export function useSyncEngine(): SyncStatus {
   const enabled = useSelector(
     (state: any) => state.user_settings?.sync?.enabled === true,
   );
-  const auto = useSelector(
-    (state: any) => state.user_settings?.sync?.auto !== false,
-  );
+  const experience = useExperience();
+  const auto =
+    useSelector((state: any) => state.user_settings?.sync?.auto !== false) &&
+    experienceDefaults(experience.level).autoSync;
   const [status, setStatus] = useState<SyncStatus>(getSyncStatus);
   // The stored status has to be known before a passkey attempt can decide
   // whether this device even has one.

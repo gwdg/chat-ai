@@ -55,7 +55,7 @@ import {
   useWorkspaceList,
 } from "../../../db/workspaceDb";
 import { getDefaultSettings } from "../../../utils/conversationUtils";
-import { isConversationSettingLocked } from "../../../utils/metaActions";
+import { isConversationSettingLocked, isInterfaceSettingKey } from "../../../utils/metaActions";
 import { parseArcanaShareRef } from "../../../utils/arcanaShareLink";
 import { useToast } from "../../../hooks/useToast";
 import {
@@ -63,6 +63,10 @@ import {
   selectAllMemories,
   selectUserSettings,
 } from "../../../Redux/reducers/userSettingsReducer";
+import {
+  importInterfaceSettings,
+  setBrandTheme,
+} from "../../../Redux/reducers/interfaceSettingsSlice";
 
 const cloneMcpServers = (servers) => JSON.parse(JSON.stringify(servers ?? []));
 
@@ -89,8 +93,13 @@ const readConversationSetting = (settings, key) =>
 const readUserSetting = (settings, key) => {
   if (key === "sync_enabled") return settings?.sync?.enabled === true;
   if (key === "sync_auto") return settings?.sync?.auto !== false;
+  if (key === "experience") return settings?.experience;
   return settings?.[key];
 };
+
+/** The matching read for the `interface_settings` slice. */
+const readInterfaceSetting = (settings, key) =>
+  key === "theme" ? (settings?.theme ?? "default") : settings?.[key];
 
 const readMcpServers = (settings) => {
   const raw = settings?.mcp_servers;
@@ -324,6 +333,9 @@ export default function MetaActionCard({
   const workspaces = useWorkspaceList() || [];
   const agents = useAgents() || [];
   const userSettings = useSelector(selectUserSettings);
+  const interfaceSettings = useSelector(
+    (state) => state.interface_settings || {},
+  );
   const memories = useSelector(selectAllMemories);
   const memoryGroups = userSettings.memory_groups ?? [];
   const defaultMemoryGroupId = userSettings.default_memory_group ?? "default";
@@ -338,10 +350,10 @@ export default function MetaActionCard({
       ? requestedMemoryGroup
       : "default";
 
-  const resolveMemoryGroupId = (value) => {
+  const resolveMemoryGroupId = (value, groupList = memoryGroups) => {
     const raw = typeof value === "string" ? value.trim() : "";
     if (!raw) return effectiveMemoryGroupId;
-    const groups = [{ id: "default", name: "Default" }, ...memoryGroups];
+    const groups = [{ id: "default", name: "Default" }, ...groupList];
     const lower = raw.toLowerCase();
     return (
       groups.find(
@@ -395,9 +407,13 @@ export default function MetaActionCard({
   const originalTitles = useRef(new Map());
 
   const settingLabels = {
+    model: "user_settings.default_model.title",
+    default_memory_group: "user_settings.memory.groups.default_label",
     memory_mode: "user_settings.chat_preferences.memory.label",
     suggest_user_prompts: "user_settings.chat_preferences.suggestions.label",
-    advanced_mode: "user_settings.chat_preferences.sidebar.advanced.label",
+    experience_level: "user_settings.experience.title",
+    experience_manage: "user_settings.experience.manage_title",
+    experience_ui: "user_settings.experience.ui_title",
     set_title_once:
       "user_settings.chat_preferences.suggestions.title_once.label",
     conversation_summaries: "user_settings.chat_preferences.summaries.label",
@@ -424,6 +440,21 @@ export default function MetaActionCard({
     timeout: "user_settings.timeout.title",
     sync_enabled: "user_settings.data.sync.enable_label",
     sync_auto: "user_settings.data.sync.auto_label",
+    // Interface settings (`interface_settings`).
+    dark_mode: "meta_chat.setting_dark_mode",
+    theme: "theme.label",
+    conversation_sort: "meta_chat.setting_sort",
+    conversation_grouping: "folders.sort_label",
+    show_tour: "meta_chat.setting_welcome_tour",
+    show_usage_in_sidebar: "user_settings.sidebar_usage.label",
+    warn_clear_history: "meta_chat.warning_clear_history",
+    warn_close_chat: "meta_chat.warning_close_chat",
+    warn_share_settings: "meta_chat.warning_share_settings",
+    warn_regenerate: "meta_chat.warning_regenerate",
+    warn_fork: "meta_chat.warning_fork",
+    warn_workspace_delete: "meta_chat.warning_workspace_delete",
+    warn_workspace_file_delete: "meta_chat.warning_workspace_file_delete",
+    warn_restore_agent_sessions: "meta_chat.warning_restore_agent_sessions",
     temperature: "meta_chat.setting_temperature",
     top_p: "meta_chat.setting_top_p",
     reasoning_effort: "settings.reasoning_effort.title",
@@ -493,6 +524,38 @@ export default function MetaActionCard({
       return `${Math.round(Number(value) / 1000)} ${t(
         "user_settings.timeout.seconds_short",
       )}`;
+    }
+    if (key === "experience_level") {
+      return t(`user_settings.experience.levels.${value}.label`, {
+        defaultValue: String(value),
+      });
+    }
+    if (key === "experience_manage") {
+      return `${t("user_settings.experience.manage_title")}: ${t(
+        `user_settings.experience.manage.${value?.area}.label`,
+        { defaultValue: value?.area || "" },
+      )} ${value?.enabled ? t("meta_chat.setting_on") : t("meta_chat.setting_off")}`;
+    }
+    if (key === "experience_ui") {
+      return `${t("user_settings.experience.ui_title")}: ${t(
+        `user_settings.experience.ui.${value?.piece}`,
+        { defaultValue: value?.piece || "" },
+      )} ${value?.visible ? t("meta_chat.setting_on") : t("meta_chat.setting_off")}`;
+    }
+    if (key === "model") {
+      const modelId = typeof value === "string" ? value : value?.id;
+      const model = modelsData.find((item) => item.id === modelId);
+      return model?.name || value?.name || modelId || t("settings.default");
+    }
+    if (key === "default_memory_group") {
+      const group = memoryGroups.find((item) => item.id === value);
+      return group?.name || t("user_settings.memory.groups.default_name");
+    }
+    if (key === "conversation_sort") {
+      return t(`meta_chat.sort_${value}`, { defaultValue: String(value) });
+    }
+    if (key === "conversation_grouping") {
+      return t(`meta_chat.grouping_${value}`, { defaultValue: String(value) });
     }
     if (typeof value === "boolean") {
       return value ? t("meta_chat.setting_on") : t("meta_chat.setting_off");
@@ -610,11 +673,42 @@ export default function MetaActionCard({
       );
     }
     if (action.type === "setting") {
+      if (action.key === "experience_manage") {
+        const current =
+          userSettings.experience?.manage?.[action.value?.area] === true;
+        return t("meta_chat.setting_summary", {
+          setting: t(settingLabels[action.key] || action.key, {
+            defaultValue: action.key,
+          }),
+          from: current ? t("meta_chat.setting_on") : t("meta_chat.setting_off"),
+          to: action.value?.enabled
+            ? t("meta_chat.setting_on")
+            : t("meta_chat.setting_off"),
+        });
+      }
+      if (action.key === "experience_ui") {
+        const current =
+          userSettings.experience?.ui?.[action.value?.piece] !== false;
+        return t("meta_chat.setting_summary", {
+          setting: t(settingLabels[action.key] || action.key, {
+            defaultValue: action.key,
+          }),
+          from: current ? t("meta_chat.setting_on") : t("meta_chat.setting_off"),
+          to: action.value?.visible
+            ? t("meta_chat.setting_on")
+            : t("meta_chat.setting_off"),
+        });
+      }
       return t("meta_chat.setting_summary", {
         setting: t(settingLabels[action.key] || action.key, {
           defaultValue: action.key,
         }),
-        from: formatSettingValue(action.key, userSettings[action.key]),
+        from: formatSettingValue(
+          action.key,
+          action.key === "experience_level"
+            ? userSettings.experience?.level
+            : userSettings[action.key],
+        ),
         to: formatSettingValue(action.key, action.value),
       });
     }
@@ -675,6 +769,20 @@ export default function MetaActionCard({
             : titleFor(action.conversationId);
       const name = action.name || action.url;
       return t(`meta_chat.mcp_${action.op}_summary`, { name, target });
+    }
+    if (action.type === "memory_group") {
+      const group = memoryGroups.find((item) => item.id === action.id);
+      const name = action.name || group?.name || action.id || "";
+      if (action.op === "add") {
+        return t("meta_chat.memory_group_add_summary", { name });
+      }
+      if (action.op === "rename") {
+        return t("meta_chat.memory_group_rename_summary", {
+          from: group?.name || action.id,
+          to: action.name,
+        });
+      }
+      return t("meta_chat.memory_group_delete_summary", { name });
     }
     if (action.type === "add_memory") {
       return action.group
@@ -756,6 +864,9 @@ export default function MetaActionCard({
       const prepared = [];
       const createdChats = [];
       const settingUpdates = {};
+      // The interface preferences live in their own slice, so their proposals
+      // are collected apart from the `user_settings` import.
+      const interfaceUpdates = {};
       const e2eeAssignments = [];
       const memoryActions = actions.filter((action) =>
         [
@@ -765,11 +876,60 @@ export default function MetaActionCard({
           "clear_memories",
         ].includes(action.type),
       );
+      const groupActions = actions.filter(
+        (action) => action.type === "memory_group",
+      );
       let updatedMemories = null;
 
       for (const action of actions) {
         if (action.type === "setting") {
-          settingUpdates[action.key] = action.value;
+          if (action.key === "experience_level") {
+            // Seed the edit switches exactly like `setExperienceLevel` does.
+            settingUpdates.experience = {
+              ...(settingUpdates.experience ?? userSettings.experience ?? {}),
+              level: action.value,
+              manage: {
+                arcanas: action.value === "advanced",
+                mcp_servers: action.value === "advanced",
+                agents: action.value === "advanced",
+              },
+            };
+          } else if (action.key === "experience_manage") {
+            const current =
+              settingUpdates.experience ?? userSettings.experience ?? {};
+            settingUpdates.experience = {
+              ...current,
+              manage: {
+                ...(current.manage || {}),
+                [action.value.area]: action.value.enabled,
+              },
+            };
+          } else if (action.key === "experience_ui") {
+            const current =
+              settingUpdates.experience ?? userSettings.experience ?? {};
+            settingUpdates.experience = {
+              ...current,
+              ui: {
+                ...(current.ui || {}),
+                [action.value.piece]: action.value.visible,
+              },
+            };
+          } else if (isInterfaceSettingKey(action.key)) {
+            interfaceUpdates[action.key] = action.value;
+          } else {
+            settingUpdates[action.key] = action.value;
+          }
+          // `importUserSettings` normalizes the same way: only Advanced keeps
+          // editable areas, so the expected snapshot must match what is stored.
+          if (
+            settingUpdates.experience &&
+            settingUpdates.experience.level !== "advanced"
+          ) {
+            settingUpdates.experience = {
+              ...settingUpdates.experience,
+              manage: { arcanas: false, mcp_servers: false, agents: false },
+            };
+          }
           continue;
         }
 
@@ -894,6 +1054,53 @@ export default function MetaActionCard({
         });
       }
 
+      // A default model is stored as the `/models` row, not as a bare id, so the
+      // chat keeps the label and capability flags it needs.
+      if (Object.prototype.hasOwnProperty.call(settingUpdates, "model")) {
+        const wanted = settingUpdates.model;
+        const model = modelsData.find(
+          (item) => item.id === wanted || item.name === wanted,
+        );
+        if (!model) throw new Error("Model not found");
+        settingUpdates.model = model;
+      }
+
+      // Group changes come first: a proposal that also sets the default group
+      // must see the group it names, and a deleted group moves its memories to
+      // the standard one exactly like the reducer does.
+      let updatedGroups = null;
+      if (groupActions.length > 0) {
+        const nextGroups = (userSettings.memory_groups ?? []).map((group) => ({
+          ...group,
+        }));
+        let nextMemories = memories.map((memory) => ({ ...memory }));
+        for (const action of groupActions) {
+          if (action.op === "add") {
+            nextGroups.push({
+              id: `meta-group-${Date.now()}-${nextGroups.length}`,
+              name: action.name,
+            });
+            continue;
+          }
+          const index = nextGroups.findIndex(
+            (group) => group.id === action.id,
+          );
+          if (index < 0) throw new Error("Memory group not found");
+          if (action.op === "rename") {
+            nextGroups[index] = { ...nextGroups[index], name: action.name };
+            continue;
+          }
+          nextGroups.splice(index, 1);
+          nextMemories = nextMemories.map((memory) =>
+            (memory.groupId ?? "default") === action.id
+              ? { ...memory, groupId: "default" }
+              : memory,
+          );
+        }
+        updatedGroups = nextGroups;
+        updatedMemories = nextMemories;
+      }
+
       if (memoryActions.length > 0) {
         if (memoryActions.some((action) => action.type === "clear_memories")) {
           updatedMemories = [];
@@ -908,13 +1115,16 @@ export default function MetaActionCard({
             if (action.type !== "update_memory") continue;
             const update = { text: action.text };
             if (action.group) {
-              const groupId = resolveMemoryGroupId(action.group);
+              const groupId = resolveMemoryGroupId(
+                action.group,
+                updatedGroups ?? memoryGroups,
+              );
               if (!groupId) throw new Error("Memory group not found");
               update.groupId = groupId;
             }
             updatesByIndex.set(action.index, update);
           }
-          updatedMemories = memories
+          updatedMemories = (updatedMemories ?? memories)
             .map((memory, index) =>
               updatesByIndex.has(index)
                 ? { ...memory, ...updatesByIndex.get(index) }
@@ -924,7 +1134,10 @@ export default function MetaActionCard({
           for (const action of memoryActions) {
             if (action.type !== "add_memory") continue;
             const groupId = action.group
-              ? resolveMemoryGroupId(action.group)
+              ? resolveMemoryGroupId(
+                  action.group,
+                  updatedGroups ?? memoryGroups,
+                )
               : effectiveMemoryGroupId;
             if (!groupId) throw new Error("Memory group not found");
             updatedMemories.push({
@@ -1159,6 +1372,23 @@ export default function MetaActionCard({
             },
           ]),
         ),
+        interfaceSettings: Object.fromEntries(
+          Object.entries(interfaceUpdates).map(([key, expected]) => [
+            key,
+            {
+              previous: readInterfaceSetting(interfaceSettings, key),
+              expected,
+            },
+          ]),
+        ),
+        memoryGroups: updatedGroups
+          ? {
+              previous: (userSettings.memory_groups ?? []).map((group) => ({
+                ...group,
+              })),
+              expected: updatedGroups.map((group) => ({ ...group })),
+            }
+          : null,
         memories: updatedMemories
           ? {
               previous: memories.map((memory) => ({ ...memory })),
@@ -1353,6 +1583,11 @@ export default function MetaActionCard({
           importUserSettings({ mcp_servers: globalMcpSnapshot.expected }),
         );
       }
+      // Groups before settings: `default_memory_group` is validated against the
+      // groups that exist once this card is applied.
+      if (updatedGroups) {
+        dispatch(importUserSettings({ memory_groups: updatedGroups }));
+      }
       if (Object.keys(settingUpdates).length > 0) {
         dispatch(importUserSettings(settingUpdates));
       }
@@ -1361,6 +1596,15 @@ export default function MetaActionCard({
       }
       if (updatedMemories) {
         dispatch(importUserSettings({ memories: updatedMemories }));
+      }
+      if (Object.keys(interfaceUpdates).length > 0) {
+        // `theme` is device-local, so the sync-import reducer deliberately skips
+        // it; it has a reducer of its own.
+        const { theme, ...synced } = interfaceUpdates;
+        if (Object.keys(synced).length > 0) {
+          dispatch(importInterfaceSettings(synced));
+        }
+        if (theme !== undefined) dispatch(setBrandTheme(theme));
       }
 
       setApplied(true);
@@ -1481,6 +1725,26 @@ export default function MetaActionCard({
         if (!valuesEqual(readUserSetting(userSettings, key), values.expected)) {
           throw new Error("Setting changed");
         }
+      }
+
+      for (const [key, values] of Object.entries(
+        snapshot.interfaceSettings || {},
+      )) {
+        if (
+          !valuesEqual(readInterfaceSetting(interfaceSettings, key), values.expected)
+        ) {
+          throw new Error("Setting changed");
+        }
+      }
+
+      if (
+        snapshot.memoryGroups &&
+        !valuesEqual(
+          userSettings.memory_groups ?? [],
+          snapshot.memoryGroups.expected,
+        )
+      ) {
+        throw new Error("Memory groups changed");
       }
 
       if (
@@ -1671,6 +1935,14 @@ export default function MetaActionCard({
           values.previous,
         ]),
       );
+      // Restore the groups before the settings that may point at them.
+      if (snapshot.memoryGroups) {
+        dispatch(
+          importUserSettings({
+            memory_groups: snapshot.memoryGroups.previous,
+          }),
+        );
+      }
       if (snapshot.globalMcpServers) {
         dispatch(
           importUserSettings({
@@ -1690,6 +1962,19 @@ export default function MetaActionCard({
         dispatch(
           importUserSettings({ memories: snapshot.memories.previous }),
         );
+      }
+      const previousInterface = Object.fromEntries(
+        Object.entries(snapshot.interfaceSettings || {}).map(([key, values]) => [
+          key,
+          values.previous,
+        ]),
+      );
+      if (Object.keys(previousInterface).length > 0) {
+        const { theme, ...synced } = previousInterface;
+        if (Object.keys(synced).length > 0) {
+          dispatch(importInterfaceSettings(synced));
+        }
+        if (theme !== undefined) dispatch(setBrandTheme(theme));
       }
 
       setApplied(false);
