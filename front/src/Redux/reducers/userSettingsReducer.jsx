@@ -1,7 +1,12 @@
 // userMemorySlice.js
 import { createSelector, createSlice } from "@reduxjs/toolkit";
 
-import { isBrandExternalAllowed } from "../../config/brandPolicy";
+import {
+  isBrandExternalAllowed,
+  isBrandLocked,
+} from "../../config/brandPolicy";
+import { advancedModeForBrand } from "../../config/courseRoles";
+import { currentBrand } from "../../config/brands";
 import { isFeedbackEnabled } from "../../utils/modules";
 
 // Every key the store understands, with the built-in defaults. `getDefaultUserSettings()`
@@ -710,7 +715,14 @@ export const selectMemoryMode = (state) => {
 };
 export const selectSuggestUserPrompts = (state) =>
   state.user_settings.suggest_user_prompts ?? false;
+// A brand may take the three HTML rendering controls away (GAIA does). Their
+// effective value is then the deployment default from front.json — `initialState`
+// is exactly that — never the stored preference. The stored value stays, so a
+// profile keeps its own choice if the brand stops locking the control.
+const htmlRenderingLocked = () => isBrandLocked("html_rendering");
+
 export const selectHtmlRenderMode = (state) => {
+  if (htmlRenderingLocked()) return initialState.html_render_mode;
   const mode = state.user_settings.html_render_mode;
   return ["render", "code", "off"].includes(mode) ? mode : "off";
 };
@@ -719,9 +731,12 @@ export const selectHtmlLoadExternal = (state) =>
   // preference stays, so switching brands does not destroy it, but rendering
   // never loads a third-party resource while the brand forbids it.
   isBrandExternalAllowed("external_references")
-    ? (state.user_settings.html_load_external ?? false)
+    ? htmlRenderingLocked()
+      ? (initialState.html_load_external ?? false)
+      : (state.user_settings.html_load_external ?? false)
     : false;
 export const selectHtmlSanitization = (state) => {
+  if (htmlRenderingLocked()) return initialState.html_sanitization;
   const mode = state.user_settings.html_sanitization;
   return ["strict", "relaxed"].includes(mode) ? mode : "strict";
 };
@@ -759,8 +774,13 @@ export const selectShowDataClassification = (state) =>
   resolveShowDataClassification(state.user_settings.show_data_classification);
 // Advanced mode reveals the Agents and MCP server lists in the sidebar; off by default so
 // an ordinary account sees only chats, topics and workspaces.
-export const selectAdvancedMode = (state) =>
-  state.user_settings.advanced_mode ?? false;
+export const selectAdvancedMode = (state) => {
+  // GAIA fixes this by role: trainer on, student off. Other brands keep the
+  // user's stored setting.
+  const fixed = advancedModeForBrand(currentBrand()?.id);
+  if (fixed !== null) return fixed;
+  return state.user_settings.advanced_mode ?? false;
+};
 // null means "use the device default", resolved in the prompt component.
 export const selectSendWithEnter = (state) =>
   state.user_settings.send_with_enter ?? null;

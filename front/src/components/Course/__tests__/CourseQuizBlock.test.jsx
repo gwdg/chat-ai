@@ -57,7 +57,8 @@ describe("CourseQuizBlock", () => {
     renderBlock('{"course":"c-programmierung","id":"question-1"}');
 
     expect(await screen.findByText("Which answer is correct?")).toBeInTheDocument();
-    expect(screen.getByText("Draft")).toBeInTheDocument();
+    // The authoring state is not shown to the learner.
+    expect(screen.queryByText("Draft")).not.toBeInTheDocument();
     expect(ensureCourse).toHaveBeenCalledWith("c-programmierung");
 
     fireEvent.click(screen.getByLabelText("Right"));

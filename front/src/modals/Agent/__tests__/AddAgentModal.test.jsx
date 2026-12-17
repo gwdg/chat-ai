@@ -12,9 +12,35 @@ const apiMocks = vi.hoisted(() => ({
   },
 }));
 
+const PROJECTS = [
+  { id: "hpc-project-1", name: "HPC project 1" },
+  { id: "hpc-project-2", name: "HPC project 2" },
+  { id: "fake-project", name: "Fake project" },
+];
+
+const syncProjects = () => ({
+  then(resolve) {
+    resolve(PROJECTS);
+    return {
+      catch() {
+        return this;
+      },
+      finally(done) {
+        done();
+      },
+    };
+  },
+});
+
 const serviceMocks = vi.hoisted(() => ({
   create: vi.fn(),
   remove: vi.fn(),
+  projects: vi.fn(),
+}));
+
+const projectFileMocks = vi.hoisted(() => ({
+  list: vi.fn(),
+  createFolder: vi.fn(),
 }));
 
 // jsdom runs on localhost, which allows direct connections. A deployment is
@@ -54,6 +80,7 @@ vi.mock("../../../db", () => ({
 }));
 vi.mock("../../../agents/agentStore", () => ({
   updateAgent: (...args) => storeMocks.update(...args),
+  useAgents: () => [],
 }));
 vi.mock("../../../apis/agentAccess", () => ({
   directAgentAccessAllowed: () => accessMocks.direct,
@@ -69,6 +96,11 @@ vi.mock("../../../apis/opencodeAgents", () => ({
 vi.mock("../../../apis/agentService", () => ({
   createServiceAgent: (...args) => serviceMocks.create(...args),
   deleteServiceAgent: (...args) => serviceMocks.remove(...args),
+  listServiceProjects: (...args) => serviceMocks.projects(...args),
+}));
+vi.mock("../../../apis/projectFiles", () => ({
+  createProjectFolder: (...args) => projectFileMocks.createFolder(...args),
+  listProjectFiles: (...args) => projectFileMocks.list(...args),
 }));
 
 beforeEach(() => {
@@ -78,6 +110,13 @@ beforeEach(() => {
   apiMocks.createSession.mockResolvedValue({ id: "session-1" });
   serviceMocks.create.mockReset();
   serviceMocks.remove.mockReset();
+  serviceMocks.projects.mockReset();
+  serviceMocks.projects.mockImplementation(syncProjects);
+  projectFileMocks.list.mockReset();
+  projectFileMocks.list.mockImplementation(async (_project, path) => ({
+    entries: path ? [{ name: "nested", type: "dir" }] : [{ name: "src", type: "dir" }],
+  }));
+  projectFileMocks.createFolder.mockReset();
   apiMocks.defaults.serverUrl = "http://127.0.0.1:9000";
   accessMocks.direct = true;
   serviceAccess.value = "granted";
@@ -118,6 +157,27 @@ describe("AddAgentModal", () => {
     );
     expect(screen.getByLabelText("Server password")).toHaveValue("secret");
     expect(screen.queryByLabelText("HPC project")).toBeNull();
+  });
+
+  it("shows the workspace breadcrumb and navigates up", async () => {
+    render(<AddAgentModal isOpen onClose={vi.fn()} onCreate={vi.fn()} />);
+
+    fireEvent.click(await screen.findByRole("button", { name: "src/" }));
+    await waitFor(() => expect(screen.getByTitle("/src")).toHaveTextContent("/src"));
+    expect(screen.getByRole("navigation", { name: "Workspace folder" })).toHaveTextContent(
+      "HPC project 1/src",
+    );
+    expect(screen.getByRole("button", { name: "Up one level" })).toBeEnabled();
+
+    fireEvent.click(screen.getByRole("button", { name: "Up one level" }));
+
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Up one level" })).toBeDisabled(),
+    );
+    expect(screen.getByTitle("/")).toHaveTextContent("/");
+    expect(
+      screen.getByRole("navigation", { name: "Workspace folder" }),
+    ).toHaveTextContent("HPC project 1");
   });
 
   it("opens a new agent on the OpenCode server tab when asked", () => {
@@ -233,7 +293,11 @@ describe("AddAgentModal", () => {
     fireEvent.click(screen.getByRole("button", { name: "Add agent" }));
 
     await waitFor(() => expect(onCreate).toHaveBeenCalledTimes(1));
-    expect(serviceMocks.create).toHaveBeenCalledWith({ name: "HPC project 1" });
+    expect(serviceMocks.create).toHaveBeenCalledWith({
+      name: "HPC project 1",
+      projectId: "hpc-project-1",
+      workspaceRoot: "",
+    });
     expect(apiMocks.getInfo).toHaveBeenCalledWith(
       expect.objectContaining({
         serverUrl: "/agents/svc-1/opencode",
@@ -362,7 +426,11 @@ describe("AddAgentModal", () => {
     fireEvent.click(screen.getByRole("button", { name: "Add agent" }));
 
     await waitFor(() => expect(onCreate).toHaveBeenCalledTimes(1));
-    expect(serviceMocks.create).toHaveBeenCalledWith({ name: "HPC project 1" });
+    expect(serviceMocks.create).toHaveBeenCalledWith({
+      name: "HPC project 1",
+      projectId: "hpc-project-1",
+      workspaceRoot: "",
+    });
     expect(onCreate).toHaveBeenCalledWith(
       expect.objectContaining({
         serviceAgentId: "svc-3",
@@ -404,7 +472,11 @@ describe("AddAgentModal", () => {
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
 
     await waitFor(() => expect(storeMocks.update).toHaveBeenCalledTimes(1));
-    expect(serviceMocks.create).toHaveBeenCalledWith({ name: "Direct agent" });
+    expect(serviceMocks.create).toHaveBeenCalledWith({
+      name: "Direct agent",
+      projectId: "hpc-project-1",
+      workspaceRoot: "",
+    });
     expect(storeMocks.update).toHaveBeenCalledWith(
       "agent-direct",
       expect.objectContaining({
@@ -566,6 +638,38 @@ describe("AddAgentModal", () => {
 
     await waitFor(() => expect(onCreate).toHaveBeenCalled());
     expect(onCreate.mock.calls[0][0].serviceAgentId).toBe("svc-new");
+  });
+
+  it("keeps an existing service agent's project and workspace read-only", async () => {
+    const agent = {
+      id: "agent-service",
+      name: "Service agent",
+      projectId: "hpc-project-1",
+      workspaceRoot: "data",
+      serviceAgentId: "svc-old",
+      serviceManaged: true,
+      local: true,
+      serverUrl: "/agents/svc-old/opencode",
+      username: "opencode",
+      password: "",
+      passwordSource: "service",
+      sessionId: "session-1",
+    };
+    render(
+      <AddAgentModal isOpen onClose={vi.fn()} onCreate={vi.fn()} agent={agent} />,
+    );
+
+    expect(screen.getByLabelText("HPC project")).toBeDisabled();
+    expect(screen.getByRole("button", { name: "New folder" })).toBeDisabled();
+
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(storeMocks.update).toHaveBeenCalled());
+    expect(storeMocks.update.mock.calls[0][1]).toEqual(
+      expect.objectContaining({
+        projectId: "hpc-project-1",
+        workspaceRoot: "data",
+      }),
+    );
   });
 
   it("switches a service agent to an external server and drops the service id", async () => {

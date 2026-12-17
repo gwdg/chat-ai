@@ -2,7 +2,7 @@ import { useDispatch, useSelector } from "react-redux";
 import SidebarRail from "./SidebarRail";
 import { selectShowSidebar, toggleSidebar, closeSidebar } from "../../Redux/reducers/interfaceSettingsSlice";
 
-import { useWindowSize } from "../../hooks/useWindowSize";
+import { usePanelLayout } from "../../hooks/usePanelLayout";
 
 import SidebarPanel from "./SidebarPanel";
 import SidebarContent from "./SidebarContent";
@@ -35,7 +35,12 @@ export default function SidebarWrapper({
   // A new chat belongs to the workspace the user is in, just as it inherits the
   // open chat's topic. Without a selected workspace nothing changes.
   const activeWorkspaceId = useActiveWorkspaceId(localState?.id);
-  const { isMobile, isTablet, isDesktop } = useWindowSize();
+  const { isCompact, isDockedSidebar } = usePanelLayout();
+  // The rail is the tablet/small-laptop affordance. A compact screen (phone or
+  // short landscape viewport) reaches the sidebar through the top bar instead.
+  const showRail = !isCompact;
+  const showDockedPanel = isDockedSidebar;
+  const showDrawer = !showDockedPanel;
 
   // The top "New chat" control (and the rail button and its shortcut) keeps the
   // course context: on a course page or in a course chat it starts another chat
@@ -55,11 +60,11 @@ export default function SidebarWrapper({
     String(localState?.persona?.courseId ?? "").trim();
 
   useEffect(() => {
-    if (!isDesktop) {
-      // on tablet or mobile default sidebar to closed
+    if (!isDockedSidebar) {
+      // on tablet, mobile or a short landscape viewport default sidebar to closed
       dispatch(closeSidebar());
     }
-  }, [isDesktop, dispatch]);
+  }, [isDockedSidebar, dispatch]);
 
   const focusPromptInput = useCallback(() => {
     requestAnimationFrame(() => {
@@ -98,13 +103,18 @@ export default function SidebarWrapper({
       newConversation,
     );
     // A chat created in a workspace opens its Files panel, like the workspace
-    // row's "+" does.
+    // row's "+" does. On a compact screen the right panel is closed on arrival
+    // instead (see WorkspaceRightPanel), and the sheet must step aside so the
+    // new chat is visible.
     navigate(`/chat/${id}`, attached ? { state: { openWorkspacePanel: true } } : undefined);
+    if (!isDockedSidebar) dispatch(closeSidebar());
     focusPromptInput();
   }, [
     activeWorkspaceId,
+    dispatch,
     focusPromptInput,
     importConversation,
+    isDockedSidebar,
     navigate,
     newChatCourseId,
     notifyError,
@@ -171,34 +181,34 @@ export default function SidebarWrapper({
 
   return (
     <>
-      <div className="hidden md:flex relative min-w-[4rem] min-h-0">
-        {/**<div className={`hidden h-full md:flex ${showSidebar && isDesktop && "md:hidden"}`}> */}
-        <div className={`h-full absolute
-                      transition-all duration-300 ease-in-out
-                      ${showSidebar && isDesktop ? "w-[13vw] opacity-0 pointer-events-none" : "w-[4rem] opacity-100"}
-        `}>
-          <SidebarRail 
-            localState={localState}
-            setLocalState={setLocalState}
-            userData={userData}
-            modelsData={modelsData}
-            activeWorkspaceId={activeWorkspaceId}
-            onOpen={() => { dispatch(toggleSidebar()) }}
-            handleNewConversation={handleNewConversation} />
-        </div>
-
-        {(isDesktop) && (
-
-          <div className={`h-full
-                        transition-all duration-300 ease-in-out overflow-hidden
-          ${showSidebar ? "opacity-100 w-[15rem]" : "w-[4rem] opacity-0 pointer-events-none"}`}>
-            <SidebarPanel>{sidebarContent}</SidebarPanel>
+      {showRail && (
+        <div className="relative flex min-h-0 min-w-[4rem]">
+          <div className={`h-full absolute
+                        transition-all duration-300 ease-in-out
+                        ${showSidebar && isDockedSidebar ? "w-[13vw] opacity-0 pointer-events-none" : "w-[4rem] opacity-100"}
+          `}>
+            <SidebarRail
+              localState={localState}
+              setLocalState={setLocalState}
+              userData={userData}
+              modelsData={modelsData}
+              activeWorkspaceId={activeWorkspaceId}
+              onOpen={() => { dispatch(toggleSidebar()) }}
+              handleNewConversation={handleNewConversation} />
           </div>
-        )}
-      </div>
-      {(!isDesktop) && (
-          <SidebarDrawer>{sidebarContent}</SidebarDrawer>
-        )}
+
+          {showDockedPanel && (
+            <div className={`h-full
+                          transition-all duration-300 ease-in-out overflow-hidden
+            ${showSidebar ? "opacity-100 w-[15rem]" : "w-[4rem] opacity-0 pointer-events-none"}`}>
+              <SidebarPanel>{sidebarContent}</SidebarPanel>
+            </div>
+          )}
+        </div>
+      )}
+      {showDrawer && (
+        <SidebarDrawer>{sidebarContent}</SidebarDrawer>
+      )}
     </>
   );
 }

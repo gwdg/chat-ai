@@ -14,16 +14,12 @@ import { useUpdateModelsData } from "../hooks/useUpdateModelsData";
 import { useUpdateUserData } from "../hooks/useUpdateUserData";
 import { useSettingsDeepLink } from "../hooks/useSettingsDeepLink";
 
-import CollapsibleFooter from "../components/Footer/CollapsibleFooter";
+import AppFrame from "../components/Layout/AppFrame";
 import MetaChangesPanel from "../components/Meta/MetaChangesPanel";
 import AgentFilePreviewPanel from "../components/Agent/AgentFilePreviewPanel";
 import ChatFilePreviewPanel from "../components/Conversation/ChatFilePreviewPanel";
-import SidebarWrapper from "../components/Sidebar/SidebarWrapper";
-import Header from "../components/Header/Header";
 import Conversation from "../components/Conversation/Conversation";
 import CloseChatButton from "../components/Conversation/CloseChatButton";
-import TourManager from "../components/SettingsPanel/TourManager";
-import AnnouncementBar from "../components/Header/AnnouncementBar";
 import { isFeatureEnabled } from "../config/deployment";
 import FeatureGuideCard from "../components/Others/FeatureGuideCard";
 import TutorialCatalog from "../components/Others/TutorialCatalog";
@@ -208,134 +204,106 @@ export default function MetaChatPage() {
 
   return (
     <MetaChatSendContext.Provider value={metaChatSend}>
-      <div className="flex h-dvh min-h-0">
-        <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-        <div className="min-w-0 overflow-x-clip">
-          {isFeatureEnabled("tutorials") && <TourManager />}
-          <AnnouncementBar />
-          <Header
-            className="md:hidden"
-            localState={localState}
-            setLocalState={setLocalState}
-            modelsData={modelsData}
-            userData={userData}
-          />
+      <AppFrame
+        localState={localState}
+        setLocalState={setLocalState}
+        userData={userData}
+        modelsData={modelsData}
+        rightPanel={
+          !filePreview && !chatFilePreview ? (
+            <MetaChangesPanel userSettings={userSettings} />
+          ) : null
+        }
+        overlay={
+          <>
+            {filePreview && (
+              <AgentFilePreviewPanel
+                agent={agents.find((item) => item.id === filePreview.agentId)}
+                path={filePreview.path}
+                onClose={() => setFilePreview(null)}
+              />
+            )}
+            <ChatFilePreviewPanel />
+          </>
+        }
+      >
+        <div className="mx-auto w-full md:max-w-[85vw] xl:max-w-[1300px]">
+          <HallucinationWarning />
         </div>
-
-        <div
-          className="
-            flex-1 min-h-0
-            grid
-            grid-cols-1 grid-rows-[1fr_auto]
-            md:grid-cols-[auto_1fr] md:grid-rows-[1fr_auto]
-            md:gap-x-2 gap-y-1 md:pt-1
-            bg-base-200
-            overflow-hidden
-          "
-        >
-          <SidebarWrapper
-            localState={localState}
-            setLocalState={setLocalState}
-            userData={userData}
-            modelsData={modelsData}
-          />
-
-          <div className="flex min-h-0 min-w-0 flex-1 gap-2">
-            <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-            <div className="mx-auto w-full md:max-w-[85vw] xl:max-w-[1300px]">
-              <HallucinationWarning />
-            </div>
-            <div className="mx-auto mb-2 flex w-full md:max-w-[85vw] xl:max-w-[1300px] items-start gap-2 rounded-xl border border-warning/40 bg-warning/10 px-3 py-2 shadow-sm">
-              <ChattyLogo className="mt-0.5 h-4 w-4 shrink-0 text-warning" />
-              <div className="min-w-0 flex-1">
-                <div className="flex flex-wrap items-center gap-x-2">
-                  <p className="min-w-0 flex-1 text-xs font-semibold text-base-content">
-                    {t("meta_chat.name")}
-                    <span className="ml-1 font-normal text-base-content/60">
-                      · {t("meta_chat.title")}
-                    </span>
-                  </p>
-                  <div className="ml-auto flex shrink-0 items-center gap-2">
-                    <CloseChatButton
-                      localState={localState}
-                      setLocalState={setLocalState}
-                    />
-                  </div>
-                </div>
-                <p className="mt-0.5 text-[11px] leading-relaxed text-base-content/70">
-                  {t("meta_chat.banner_description")}
-                </p>
-                <ul className="mt-1 list-disc space-y-1 pl-4 text-[11px] leading-relaxed text-base-content/70">
-                  {isFeatureEnabled("tutorials") && (
-                    <li>
-                      <span className="font-medium text-base-content/80">
-                        {t("meta_chat.purposes.tutor")}
-                      </span>
-                      {" — "}
-                      {t("meta_chat.purposes.tutor_example")}
-                      <FeatureGuideCard featureId="meta_chat_catalogs" compact />
-                    </li>
-                  )}
-                  <li>
-                    <span className="font-medium text-base-content/80">
-                      {t("meta_chat.purposes.find")}
-                    </span>
-                    {" — "}
-                    {t("meta_chat.purposes.find_example")}
-                  </li>
-                </ul>
-                {/* The catalogs anchor their panel to this row, so the panel
-                    stays inside the conversation when the buttons wrap or the
-                    second button sits far right on a phone. A deployment with
-                    tours off renders no runtime, so the buttons would be dead. */}
-                {isFeatureEnabled("tutorials") && (
-                  <div
-                    ref={catalogRef}
-                    className="relative mt-2 flex flex-wrap items-center gap-2"
-                  >
-                    <TutorialCatalog
-                      open={openCatalog === "tutorials"}
-                      onOpenChange={(next) =>
-                        setOpenCatalog(next ? "tutorials" : null)
-                      }
-                    />
-                    <UseCaseCatalog
-                      open={openCatalog === "useCases"}
-                      onOpenChange={(next) =>
-                        setOpenCatalog(next ? "useCases" : null)
-                      }
-                    />
-                  </div>
-                )}
+        <div className="mx-auto mb-2 flex w-full md:max-w-[85vw] xl:max-w-[1300px] items-start gap-2 rounded-xl border border-warning/40 bg-warning/10 px-3 py-2 shadow-sm">
+          <ChattyLogo className="mt-0.5 h-4 w-4 shrink-0 text-warning" />
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-x-2">
+              <p className="min-w-0 flex-1 text-xs font-semibold text-base-content">
+                {t("meta_chat.name")}
+                <span className="ml-1 font-normal text-base-content/60">
+                  · {t("meta_chat.title")}
+                </span>
+              </p>
+              <div className="ml-auto flex shrink-0 items-center gap-2">
+                <CloseChatButton
+                  localState={localState}
+                  setLocalState={setLocalState}
+                />
               </div>
             </div>
-            <div className="min-h-0 flex-1">
-              <Conversation
-                localState={localState}
-                setLocalState={setLocalState}
-                userData={userData}
-                modelsData={modelsData}
-                hideCloseButton
-              />
-            </div>
-            </div>
-            {!filePreview && !chatFilePreview && (
-              <MetaChangesPanel userSettings={userSettings} />
+            <p className="mt-0.5 text-[11px] leading-relaxed text-base-content/70">
+              {t("meta_chat.banner_description")}
+            </p>
+            <ul className="mt-1 list-disc space-y-1 pl-4 text-[11px] leading-relaxed text-base-content/70">
+              {isFeatureEnabled("tutorials") && (
+                <li>
+                  <span className="font-medium text-base-content/80">
+                    {t("meta_chat.purposes.tutor")}
+                  </span>
+                  {" — "}
+                  {t("meta_chat.purposes.tutor_example")}
+                  <FeatureGuideCard featureId="meta_chat_catalogs" compact />
+                </li>
+              )}
+              <li>
+                <span className="font-medium text-base-content/80">
+                  {t("meta_chat.purposes.find")}
+                </span>
+                {" — "}
+                {t("meta_chat.purposes.find_example")}
+              </li>
+            </ul>
+            {/* The catalogs anchor their panel to this row, so the panel
+                stays inside the conversation when the buttons wrap or the
+                second button sits far right on a phone. A deployment with
+                tours off renders no runtime, so the buttons would be dead. */}
+            {isFeatureEnabled("tutorials") && (
+              <div
+                ref={catalogRef}
+                className="relative mt-2 flex flex-wrap items-center gap-2"
+              >
+                <TutorialCatalog
+                  open={openCatalog === "tutorials"}
+                  onOpenChange={(next) =>
+                    setOpenCatalog(next ? "tutorials" : null)
+                  }
+                />
+                <UseCaseCatalog
+                  open={openCatalog === "useCases"}
+                  onOpenChange={(next) =>
+                    setOpenCatalog(next ? "useCases" : null)
+                  }
+                />
+              </div>
             )}
           </div>
-
-          <CollapsibleFooter className="row-start-3 col-span-full md:row-start-2 md:col-start-1 md:col-end-3" />
         </div>
-        </div>
-        {filePreview && (
-          <AgentFilePreviewPanel
-            agent={agents.find((item) => item.id === filePreview.agentId)}
-            path={filePreview.path}
-            onClose={() => setFilePreview(null)}
+        <div className="min-h-0 flex-1">
+          <Conversation
+            localState={localState}
+            setLocalState={setLocalState}
+            userData={userData}
+            modelsData={modelsData}
+            hideCloseButton
           />
-        )}
-        <ChatFilePreviewPanel />
-      </div>
+        </div>
+      </AppFrame>
     </MetaChatSendContext.Provider>
   );
 }

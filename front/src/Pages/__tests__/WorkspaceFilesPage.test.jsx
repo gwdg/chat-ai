@@ -82,6 +82,10 @@ vi.mock("../../components/Workspace/WorkspaceRightPanel", () => ({
   ),
 }));
 
+vi.mock("../../components/Layout/AppFrame", () => ({
+  default: ({ children }) => <div>{children}</div>,
+}));
+
 import WorkspaceFilesPage from "../WorkspaceFilesPage";
 
 beforeEach(() => {

@@ -31,7 +31,10 @@ const RAG_MOCK = (process.env.E2E_RAG_MOCK_URL ?? "http://127.0.0.1:8096").repla
   "",
 );
 const COLLECTION = "demo/papers";
-const COLLECTION_PAGE = `/arcana/${encodeURIComponent(COLLECTION)}`;
+// The page segment is the reference with its slash written as `__`; a `%2F`
+// segment is refused by a web server with `AllowEncodedSlashes off`, so a
+// reload would 404 even though the client-side navigation works.
+const COLLECTION_PAGE = "/arcana/demo__papers";
 const FINANCE = "quarterly-report.pdf";
 const HR = "handbook.md";
 const BOTH = "budget-summary.md";

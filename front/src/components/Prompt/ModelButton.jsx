@@ -41,7 +41,7 @@ export default function ModelButton({ localState, setLocalState, modelsData }) {
       <PopoverButton
         title={t("model_selector.change_model")}
         aria-label={t("model_selector.change_model")}
-        className="flex justify-between min-w-[12rem] max-w-[12rem] lg:min-w-[17rem] lg:max-w-[17rem] cursor-pointer items-center gap-1.5 rounded-xl border border-base-300 bg-base-100 px-2 py-1 text-sm text-base-content hover:border-accent focus:outline-none transition-colors"
+        className="flex justify-between min-w-[12rem] max-w-[12rem] lg:min-w-[17rem] lg:max-w-[17rem] cursor-pointer items-center gap-1.5 rounded-xl border border-base-300 bg-base-100 px-2 py-1 text-sm text-base-content hover:border-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 transition-colors"
       >
         <span className="flex-shrink-0 flex items-center">
           <DemandIndicator

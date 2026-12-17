@@ -972,7 +972,7 @@ describe("WorkspaceStorageTree", () => {
 
     render(<WorkspaceStorageTree workspaceId="ws-1" />);
     fireEvent.click(await screen.findByText("notes.txt"));
-    fireEvent.click(screen.getByRole("button", { name: "Rename" }));
+    fireEvent.click(screen.getByRole("button", { name: "Rename entry" }));
 
     expect(h.openModal).toHaveBeenCalledWith(
       "workspaceCreateEntry",
@@ -1073,7 +1073,7 @@ describe("WorkspaceStorageTree", () => {
     render(<WorkspaceStorageTree workspaceId="ws-1" />);
     fireEvent.click(await screen.findByText("Phone"));
     fireEvent.click(await screen.findByText("a.jpg"));
-    fireEvent.click(screen.getByRole("button", { name: "Rename" }));
+    fireEvent.click(screen.getByRole("button", { name: "Rename entry" }));
 
     const request = h.openModal.mock.calls.at(-1)[1];
     expect(request).toEqual(

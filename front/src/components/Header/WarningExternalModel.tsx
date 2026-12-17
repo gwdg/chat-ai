@@ -1,4 +1,4 @@
-import { Trans } from "react-i18next";
+import { Trans, useTranslation } from "react-i18next";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useSelector } from "react-redux";
@@ -37,20 +37,20 @@ const TONES = {
   safe: {
     Icon: Locked,
     button:
-      `bg-success/10 hover:bg-success/20 border-success/30 text-success`,
+      `bg-success/10 hover:bg-success/20 text-success`,
     text: "text-success",
   },
   // A keyed model keeps the same lock, but blue and with a chain link to show
   // that an additional end-to-end layer sits between the browser and the model.
   e2ee: {
     Icon: Locked,
-    button: `bg-info/10 hover:bg-info/20 border-info/30 text-info`,
+    button: `bg-info/10 hover:bg-info/20 text-info`,
     text: "text-info",
   },
   warning: {
     Icon: WarningAltFilled,
     button:
-      `bg-warning/10 hover:bg-warning/20 border-warning/30 text-warning`,
+      `bg-warning/10 hover:bg-warning/20 text-warning`,
     text: "text-warning",
   },
 };
@@ -66,6 +66,7 @@ export default function WarningExternalModel({
   // Smaller trigger, so the button fits a toolbar row of 24px icons.
   compact = false,
 }) {
+  const { t } = useTranslation();
   // Add safety check for model
   const isSafe = isSafeSettings(localState);
   const modelId = localState?.settings?.model?.id;
@@ -191,7 +192,8 @@ export default function WarningExternalModel({
         ref={buttonRef}
         onClick={handleToggleButton}
         onFocus={() => setSuppressHoverTooltip(false)}
-        className={`flex items-center justify-center gap-2 relative border
+        aria-label={isSafe ? t("alert.data_security_notice") : t("alert.data_security_warning")}
+        className={`flex items-center justify-center gap-2 relative
                     rounded-xl text-sm font-medium transition-colors cursor-pointer
                     ${compact ? "h-8 w-8 p-1.5" : "h-10 w-10 px-2 py-1"}
                     ${tone.button}`}

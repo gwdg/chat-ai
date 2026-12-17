@@ -20,6 +20,7 @@ export default function CourseQuizQuestion({
   onChange,
   progress = null,
   footer = null,
+  allowReset = true,
 }) {
   const { t } = useTranslation();
   if (!question) return null;
@@ -33,11 +34,6 @@ export default function CourseQuizQuestion({
         <span className="badge badge-ghost badge-sm">
           {t(QUIZ_TYPE_LABEL_KEY[question.type] || "course.quiz.type_single")}
         </span>
-        {question.status === "draft" && (
-          <span className="badge badge-warning badge-sm badge-outline">
-            {t("course.quiz.draft")}
-          </span>
-        )}
         {progress && (
           <span className="ml-auto text-xs text-base-content/60">{progress}</span>
         )}
@@ -153,7 +149,7 @@ export default function CourseQuizQuestion({
               {t("course.quiz.show_solution")}
             </button>
           </>
-        ) : (
+        ) : allowReset ? (
           <button
             type="button"
             className="btn btn-ghost btn-sm gap-1"
@@ -162,7 +158,7 @@ export default function CourseQuizQuestion({
             <RotateCcw size={14} aria-hidden="true" />
             {t("course.quiz.reset")}
           </button>
-        )}
+        ) : null}
 
         {footer}
       </div>

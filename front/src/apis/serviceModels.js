@@ -5,10 +5,8 @@
 // granted its access group, so it has to stay out of the model selector even if
 // an old deployment still lists it.
 //
-// `saia-agent` is different: it answers `/chat/completions` like any other
-// model (including the tunnel deployment), so it belongs in the selector and is
-// deliberately not filtered here. `AGENT_SERVICE_MODEL` stays exported because
-// `apis/agentService.js` and `hooks/useAgentServiceAccess` use the id.
+// `saia-agent` is a hidden engine service, never a chat model. Its entitlement
+// is checked through the agent control route, not the model list.
 //
 // `saia-fs` availability is a real health probe (`apis/saiaFs.js`), not a model
 // list lookup.
@@ -16,7 +14,10 @@
 export const AGENT_SERVICE_MODEL = "saia-agent";
 export const SAIA_FS_SERVICE_MODEL = "saia-fs";
 
-export const SERVICE_MODEL_IDS = new Set([SAIA_FS_SERVICE_MODEL]);
+export const SERVICE_MODEL_IDS = new Set([
+  SAIA_FS_SERVICE_MODEL,
+  AGENT_SERVICE_MODEL,
+]);
 
 export const isServiceModel = (model) => SERVICE_MODEL_IDS.has(model?.id);
 

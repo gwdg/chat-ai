@@ -14,6 +14,7 @@ import {
   requiresBrandConsent,
 } from "../../config/consent";
 import { acceptBrandConsent } from "../../Redux/reducers/interfaceSettingsSlice";
+import { usePanelLayout } from "../../hooks/usePanelLayout";
 
 /**
  * Mandatory, brand-configured consent dialog.
@@ -29,6 +30,7 @@ export default function BrandConsentGate() {
   const dispatch = useDispatch();
   const { t, i18n } = useTranslation();
   const { brand } = useBrand();
+  const { isCompact } = usePanelLayout();
   const gate = brandConsentGate(brand);
 
   const record = useSelector(
@@ -69,7 +71,12 @@ export default function BrandConsentGate() {
       onClose={() => {}}
       titleNode={consentText(gate.title, i18n.language) || brand.name}
       maxWidth="max-w-2xl"
-      contentClassName="px-5 pb-5 pt-1 flex flex-col gap-4 max-h-[75dvh] overflow-y-auto"
+      fullScreenOnCompact
+      contentClassName={
+        isCompact
+          ? "flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-5 pb-5 pt-1"
+          : "flex max-h-[75dvh] flex-col gap-4 overflow-y-auto px-5 pb-5 pt-1"
+      }
     >
       {step === "terms" ? (
         <>

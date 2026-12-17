@@ -18,7 +18,7 @@ export default function HamburgerMenu() {
       }}
       title={label}
       aria-label={label}
-      className="hover:bg-base-200 rounded-lg transition-colors p-2 touch-manipulation cursor-pointer"
+      className="hover:bg-base-200 rounded-lg transition-colors p-2 touch-manipulation cursor-pointer focus-visible:ring-2 focus-visible:ring-accent/50"
       style={{ WebkitTapHighlightColor: "transparent" }}
     >
       {showSidebar ? (

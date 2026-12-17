@@ -47,7 +47,11 @@ import userSettingsReducer, {
   setE2eeModelKey,
   selectE2eeKeys,
   selectE2eeModels,
+  selectHtmlRenderMode,
+  selectHtmlLoadExternal,
+  selectHtmlSanitization,
 } from "../userSettingsReducer";
+import { setCurrentBrand } from "../../../config/brands";
 import interfaceSettingsReducer, {
   acceptBrandConsent,
   agreeWebSearch,
@@ -788,5 +792,84 @@ describe("deployment user settings defaults", () => {
 
     stubSettings({});
     expect(selectShowDataClassification(root(null))).toBe(true);
+  });
+});
+
+describe("locked HTML rendering", () => {
+  afterEach(() => {
+    setCurrentBrand(null);
+  });
+
+  const storedState = () => {
+    const defaults = init(userSettingsReducer);
+    return {
+      defaults,
+      state: {
+        user_settings: {
+          ...defaults,
+          html_render_mode:
+            defaults.html_render_mode === "render" ? "off" : "render",
+          html_load_external: !(defaults.html_load_external ?? false),
+          html_sanitization:
+            defaults.html_sanitization === "relaxed" ? "strict" : "relaxed",
+        },
+      },
+    };
+  };
+
+  it("uses the deployment defaults instead of the stored values", () => {
+    const { defaults, state } = storedState();
+
+    // Unlocked: the profile's own choices apply.
+    expect(selectHtmlRenderMode(state)).toBe(
+      state.user_settings.html_render_mode,
+    );
+    expect(selectHtmlLoadExternal(state)).toBe(
+      state.user_settings.html_load_external,
+    );
+    expect(selectHtmlSanitization(state)).toBe(
+      state.user_settings.html_sanitization,
+    );
+
+    setCurrentBrand({
+      id: "locked-rendering",
+      restrictions: { locks: { html_rendering: true } },
+    });
+
+    expect(selectHtmlRenderMode(state)).toBe(defaults.html_render_mode);
+    expect(selectHtmlLoadExternal(state)).toBe(defaults.html_load_external);
+    expect(selectHtmlSanitization(state)).toBe(defaults.html_sanitization);
+  });
+
+  it("still blocks external references when the brand forbids them", () => {
+    setCurrentBrand({
+      id: "no-external",
+      restrictions: { external: { external_references: false } },
+    });
+    const state = {
+      user_settings: {
+        ...init(userSettingsReducer),
+        html_load_external: true,
+      },
+    };
+
+    expect(selectHtmlLoadExternal(state)).toBe(false);
+  });
+
+  it("fixes advanced mode by GAIA course role", () => {
+    setCurrentBrand({ id: "gaia" });
+    expect(
+      selectAdvancedMode({ user_settings: { advanced_mode: true } }),
+    ).toBe(false);
+
+    setCurrentBrand({ id: "gaia-tutor" });
+    expect(
+      selectAdvancedMode({ user_settings: { advanced_mode: false } }),
+    ).toBe(true);
+
+    setCurrentBrand({ id: "chat-ai" });
+    expect(
+      selectAdvancedMode({ user_settings: { advanced_mode: true } }),
+    ).toBe(true);
   });
 });

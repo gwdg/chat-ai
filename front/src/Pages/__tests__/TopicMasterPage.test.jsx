@@ -38,6 +38,10 @@ vi.mock("../../components/Header/Header", () => ({ default: () => null }));
 vi.mock("../../components/Footer/CollapsibleFooter", () => ({ default: () => null }));
 vi.mock("../../components/TopicMaster/TopicComposer", () => ({ default: () => null }));
 
+vi.mock("../../components/Layout/AppFrame", () => ({
+  default: ({ children }) => <div>{children}</div>,
+}));
+
 import TopicMasterPage from "../TopicMasterPage";
 
 beforeEach(() => {
