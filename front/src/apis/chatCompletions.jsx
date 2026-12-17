@@ -1,5 +1,6 @@
 import getModelDefaults from "../config/getModelDefaults";
 import { createBackendClient } from "./openaiClient";
+import { isExternalModel } from "../utils/externalModel";
 
 // Request fields that set the reasoning effort for `model`, from its defaults and the conversation settings
 export function reasoningParams(model, settings) {
@@ -38,6 +39,18 @@ export function reasoningParams(model, settings) {
     console.warn("Could not find reasoning setting")
   }
   return params;
+}
+
+// TEMPORARY WORKAROUND. External models reject function tools combined with a
+// reasoning effort on /chat/completions ("To use function tools, use
+// /v1/responses or set reasoning_effort to 'none'"). Until that route is used,
+// a request for an external model whose selected level is anything other than
+// "none" quietly goes out without tools.
+export function dropToolsForReasoning(model, settings) {
+  if (!isExternalModel(model)) return false;
+  const id = typeof model === "string" ? model : model?.id;
+  const effort = reasoningParams(id, settings)?.reasoning_effort;
+  return typeof effort === "string" && effort !== "none";
 }
 
 // Controller for handling API request cancellation
@@ -81,6 +94,12 @@ async function* chatCompletions (
       params.arcana = conversation.settings.arcana;
       // The gateway only reads `arcana` on a tool request.
       params.enable_tools = true;
+    }
+
+    if (dropToolsForReasoning(model, conversation.settings)) {
+      delete params.enable_tools;
+      delete params.tools;
+      delete params.tool_choice;
     }
 
     // Define openai object to call backend
