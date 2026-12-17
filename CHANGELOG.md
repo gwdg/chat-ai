@@ -1,6 +1,6 @@
 # Changelog 
 
-## Version: v2.0.2-beta (14.12.2026)
+## Version: v2.0.2 (17.12.2026)
 Highlights:
 - Agents now run through the SAIA engine's control plane (`/engine/agents`), with each session's OpenCode API version (`/v1` or `/v2`) taken from its service row, transient 502/503/504 retries and an `/info` to `/health` fallback
 - Added an HPC project files panel to agents: project tree, downloads and previews, folder creation, move and delete, project quota, and 4 MiB chunked uploads with progress and cancellation
