@@ -805,7 +805,7 @@ export default {
         "Double-click a configured server, or open its options menu and choose Details, to see the name, version, protocol version, capabilities and tools it reports.",
       step3: "Open GWDG Tools in the chat and switch on MCP Servers, then pick the configured server.",
       policy:
-        "In Settings → Advanced, choose whether chat turns may call tools of your MCP servers: Ask (the default, confirm each call), Always, or Never. This only affects your MCP servers; Chat AI's own file, workspace and agent tools stay available.",
+        "In a server's settings, mark it as Trusted to run its tools without confirmation, or use Load tools to require confirmation for individual tools. In Settings → Advanced, choose whether chat turns may call tools of your MCP servers: Ask (the default, confirm each call), Always, or Never. This only affects your MCP servers; Chat AI's own file, workspace and agent tools stay available.",
     },
     tools_overview: {
       title: "Use GWDG Tools",
@@ -3097,10 +3097,54 @@ export default {
     name_placeholder: "My file server",
     url_label: "Server URL",
     auth_label: "Authorization (optional)",
+    auth_bearer_hint:
+      "Paste the full header or just the token — a bare token is sent as “Bearer <token>”.",
+    custom_headers_title: "Additional headers",
+    custom_headers_hint:
+      "Optional extra request headers for this server, for example X-API-Key. Values are stored unencrypted in this browser.",
+    add_header: "Add header",
+    header_name: "Header name",
+    header_value: "Header value",
+    remove_header: "Remove header",
+    tool_filter_placeholder: "Filter tools…",
+    tool_filter_empty: "No tools match this filter.",
+    tool_permission_label: "Permission",
+    tool_never: "Disabled",
+    oauth_state_expired: "Sign-in expired",
+    oauth_expires_at: "Token expires {{date}}",
+    oauth_sign_in_again: "Sign in again",
+    enable_server: "Enable server",
+    disable_server: "Disable server",
+    server_disabled: "Server disabled",
     test: "Test connection",
     remove: "Remove",
     options: "MCP server options",
     tooltip: "MCP servers expose extra tools and files to the assistant through the Model Context Protocol. This app connects to them directly from this device.",
+    uses_credentials: "Uses stored credentials",
+    transport_https: "Encrypted connection (HTTPS)",
+    transport_https_hint:
+      "Traffic to this MCP server is encrypted with HTTPS.",
+    transport_http_local:
+      "Local HTTP connection (localhost is exempt from the HTTPS warning)",
+    transport_http_insecure: "Unencrypted connection (HTTP)",
+    transport_http_insecure_hint:
+      "This server uses plain HTTP, so headers, credentials and tool data are sent unencrypted. Use HTTPS unless the server runs on localhost.",
+    transport_trusted: "Trusted server over HTTPS or localhost",
+    trusted_label: "Trusted server",
+    trusted_requires_secure:
+      "Trusted mode is only available for HTTPS servers or localhost. Use HTTPS to mark this server as trusted.",
+    trusted_hint:
+      "Run all tools from this server without confirmation. You can still require confirmation for individual tools below.",
+    tool_permissions_title: "Tool permissions",
+    tool_permissions_hint:
+      "Choose what happens when the model calls each tool: ask first, allow directly, or disable it. The server trust switch is the default.",
+    tool_permissions_empty:
+      "Load the server's tools to choose per-tool confirmations.",
+    load_tools: "Load tools",
+    load_tools_loading: "Loading tools…",
+    load_tools_failed: "Could not load tools: {{error}}",
+    confirm_required: "Ask first",
+    confirm_auto: "Allow",
     configured: "Configured MCP Servers",
     policy_never_notice:
       "MCP tool calls in chats are set to Never in Settings → Advanced, so these servers are not used in chats. Your selection is kept and applies again when you switch the setting. Chat AI's own file and workspace tools stay available.",
@@ -3121,6 +3165,10 @@ export default {
     details_capabilities: "Capabilities",
     details_tools: "Tools ({{count}})",
     details_no_tools: "This server exposes no tools.",
+    details_resources: "Resources ({{count}})",
+    details_no_resources: "This server exposes no resources.",
+    details_prompts: "Prompts ({{count}})",
+    details_no_prompts: "This server exposes no prompts.",
     details_instructions: "Instructions",
     details_loading: "Reading what the server reports…",
     details_failed: "Could not read the server details.",

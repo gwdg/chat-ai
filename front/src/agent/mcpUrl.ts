@@ -31,3 +31,40 @@ export function normalizeMcpUrl(value: unknown): string {
     return "";
   }
 }
+
+export type McpTransportSecurity =
+  | "https"
+  | "http-local"
+  | "http-insecure"
+  | "none";
+
+/** Whether a parsed host is the local machine, where plain http is not sent over a network. */
+export function isLoopbackMcpHost(hostname: unknown): boolean {
+  const host = String(hostname ?? "")
+    .trim()
+    .toLowerCase()
+    .replace(/^\[|\]$/g, "");
+  return (
+    host === "localhost" ||
+    host.endsWith(".localhost") ||
+    host === "::1" ||
+    host === "0.0.0.0" ||
+    /^127(?:\.\d{1,3}){3}$/.test(host)
+  );
+}
+
+/**
+ * Transport security of an MCP server URL. Plain http is only acceptable on
+ * localhost (or another loopback address); every other host should use https.
+ */
+export function getMcpTransportSecurity(value: unknown): McpTransportSecurity {
+  const normalized = normalizeMcpUrl(value);
+  if (!normalized) return "none";
+  try {
+    const url = new URL(normalized);
+    if (url.protocol === "https:") return "https";
+    return isLoopbackMcpHost(url.hostname) ? "http-local" : "http-insecure";
+  } catch {
+    return "none";
+  }
+}

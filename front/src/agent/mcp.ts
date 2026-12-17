@@ -6,14 +6,16 @@ import i18n from "../i18n";
 import { isBrandExternalAllowed } from "../config/brandPolicy";
 import { isFeatureEnabled } from "../config/deployment";
 import { requestMcpConfirmation } from "./mcpConfirmation";
-import { normalizeMcpUrl } from "./mcpUrl";
+import { getMcpTransportSecurity, normalizeMcpUrl } from "./mcpUrl";
 import {
   McpOAuthLoginRequired,
   createMcpOAuthProvider,
   hasMcpOAuth,
 } from "./mcpOAuth";
 
-export { normalizeMcpUrl } from "./mcpUrl";
+export { getMcpTransportSecurity, normalizeMcpUrl } from "./mcpUrl";
+
+export type McpToolPermission = "ask" | "allow" | "never";
 
 export interface McpServer {
   url: string;
@@ -24,6 +26,10 @@ export interface McpServer {
   headers?: Record<string, string>;
   /** "oauth" uses the MCP OAuth flow; otherwise a static header or no auth. */
   authMode?: "oauth";
+  /** Trusted servers run their tools without confirmation unless a tool says "ask". */
+  trusted?: boolean;
+  /** Per-tool overrides keyed by the server's own tool name. */
+  toolPolicies?: Record<string, McpToolPermission>;
 }
 
 export interface GlobalMcpServer {
@@ -32,10 +38,109 @@ export interface GlobalMcpServer {
   url: string;
   headers?: Record<string, string>;
   authMode?: "oauth";
+  trusted?: boolean;
+  toolPolicies?: Record<string, McpToolPermission>;
+  /** Disabled servers stay configured but are hidden from chat turns. */
+  disabled?: boolean;
 }
 
 /** How the advanced setting lets chat turns call tools of user-added MCP servers. */
 export type McpToolPolicy = "ask" | "always" | "never";
+
+export function normalizeMcpAuthorization(value: unknown): string {
+  const trimmed = String(value ?? "").trim();
+  if (!trimmed || /^bearer$/i.test(trimmed)) return "";
+  if (/^bearer\s+/i.test(trimmed)) {
+    const token = trimmed.replace(/^bearer\s+/i, "").trim();
+    return token ? `Bearer ${token}` : "";
+  }
+  // Another scheme the user typed explicitly (Basic, Token, ...) stays as-is.
+  if (/^[a-z][a-z0-9_-]*\s+/i.test(trimmed)) return trimmed;
+  return `Bearer ${trimmed}`;
+}
+
+export function normalizeMcpHeaders(
+  value: unknown,
+): Record<string, string> | undefined {
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    return undefined;
+  }
+  const headers: Record<string, string> = {};
+  for (const [key, raw] of Object.entries(value as Record<string, unknown>)) {
+    if (typeof raw !== "string") continue;
+    const name = key.trim();
+    if (!name) continue;
+    if (/^authorization$/i.test(name)) {
+      const authorization = normalizeMcpAuthorization(raw);
+      if (authorization) headers.Authorization = authorization;
+    } else {
+      headers[name] = raw;
+    }
+  }
+  return Object.keys(headers).length ? headers : undefined;
+}
+
+export function normalizeMcpToolPolicies(
+  value: unknown,
+): Record<string, McpToolPermission> | undefined {
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    return undefined;
+  }
+  const entries = Object.entries(value as Record<string, unknown>)
+    .filter(
+      ([name, policy]) =>
+        name.trim() &&
+        (policy === "ask" || policy === "allow" || policy === "never"),
+    )
+    .map(([name, policy]) => [name, policy as McpToolPermission]);
+  return entries.length ? Object.fromEntries(entries) : undefined;
+}
+
+/** Trust and auto-allow are only available over HTTPS or on localhost. */
+export function canTrustMcpServer(
+  serverOrUrl: Pick<McpServer, "url"> | string | undefined,
+): boolean {
+  const url =
+    typeof serverOrUrl === "string" ? serverOrUrl : serverOrUrl?.url;
+  const security = getMcpTransportSecurity(url);
+  return security === "https" || security === "http-local";
+}
+
+/**
+ * The effective permission for one tool: per-tool override, then server trust,
+ * then the global chat policy. "never" means the tool is not offered at all.
+ * Plain HTTP outside localhost cannot be trusted or auto-allowed per tool.
+ */
+export function mcpToolPermission(
+  server:
+    | Pick<McpServer, "url" | "trusted" | "toolPolicies">
+    | undefined,
+  toolName: string,
+  globalPolicy: McpToolPolicy = "ask",
+): McpToolPermission {
+  if (globalPolicy === "never") return "never";
+  const override = normalizeMcpToolPolicies(server?.toolPolicies)?.[toolName];
+  if (override === "never") return "never";
+  // Plain HTTP outside localhost is never auto-allowed, not even by the
+  // global "always" policy or a stored trust/per-tool allow.
+  if (!canTrustMcpServer(server)) return "ask";
+  if (override) return override;
+  if (server?.trusted === true) return "allow";
+  return globalPolicy === "always" ? "allow" : "ask";
+}
+
+/**
+ * Whether a tool call waits for the user's confirmation. A per-tool override
+ * wins over the server's trust flag, which wins over the global chat policy
+ * ("never" skips the servers entirely before this is asked).
+ */
+export function mcpToolNeedsConfirmation(
+  server: Pick<McpServer, "url" | "trusted" | "toolPolicies"> | undefined,
+  toolName: string,
+  globalPolicy: McpToolPolicy = "ask",
+): boolean {
+  return mcpToolPermission(server, toolName, globalPolicy) === "ask";
+}
 
 const selectedIds = (value: unknown): string[] =>
   Array.isArray(value)
@@ -76,12 +181,19 @@ export function resolveMcpServers(settings: any, globals: GlobalMcpServer[] = []
   const byId = new Map((globals ?? []).map((server) => [server.id, server]));
   const selected = [...localIds]
     .map((id) => byId.get(id))
-    .filter((server): server is GlobalMcpServer => !!server?.url)
+    .filter(
+      (server): server is GlobalMcpServer =>
+        !!server?.url && server.disabled !== true,
+    )
     .map((server) => ({
       url: server.url,
       name: server.name,
       headers: server.headers,
       authMode: server.authMode,
+      trusted: server.trusted === true,
+      ...(normalizeMcpToolPolicies(server.toolPolicies)
+        ? { toolPolicies: normalizeMcpToolPolicies(server.toolPolicies) }
+        : {}),
       enabled: true,
       globalId: server.id,
     }));
@@ -169,24 +281,216 @@ export class McpUnavailableError extends Error {
 const MAX_NAME = 64;
 const toName = (value: string) => value.replace(/[^a-zA-Z0-9_-]+/g, "_").replace(/^_+|_+$/g, "") || "mcp";
 
-function toResult(result: any): AgentToolResult<any> {
+export const MAX_MCP_RESULT_CHARS = 50_000;
+
+export function truncateMcpText(
+  text: string,
+  maxChars: number = MAX_MCP_RESULT_CHARS,
+): string {
+  const value = String(text ?? "");
+  if (value.length <= maxChars) return value;
+  const omitted = value.length - maxChars;
+  return `${value.slice(0, maxChars)}\n\n[... truncated ${omitted} characters; the full MCP tool result is ${value.length} characters ...]`;
+}
+
+function structuredContentText(result: any): string {
+  const structured = result?.structuredContent;
+  if (structured === undefined) return "";
+  return typeof structured === "string" ? structured : JSON.stringify(structured);
+}
+
+function structuredContentAlreadyInText(content: any, structuredText: string): boolean {
+  return (
+    Array.isArray(content) &&
+    content.some(
+      (part) =>
+        part?.type === "text" &&
+        typeof part.text === "string" &&
+        part.text.includes(structuredText),
+    )
+  );
+}
+
+/** Adds the structured payload as a text block when the server only summarised it in content. */
+function withStructuredContentFallback(result: any) {
+  const structuredText = structuredContentText(result);
+  if (!structuredText) return result;
+  const content = Array.isArray(result?.content) ? result.content : [];
+  if (structuredContentAlreadyInText(content, structuredText)) return result;
+  return {
+    ...result,
+    content: [...content, { type: "text", text: structuredText }],
+  };
+}
+
+export interface McpAttachment {
+  name: string;
+  mimeType: string;
+  /** Base64 payload, with or without a data URL prefix. */
+  data: string;
+  uri?: string;
+}
+
+export type McpAttachFile = (attachment: McpAttachment) => void | Promise<void>;
+
+const MIME_EXTENSIONS: Record<string, string> = {
+  "application/pdf": "pdf",
+  "image/png": "png",
+  "image/jpeg": "jpg",
+  "image/gif": "gif",
+  "image/webp": "webp",
+  "image/svg+xml": "svg",
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document": "docx",
+  "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": "xlsx",
+  "text/plain": "txt",
+  "text/markdown": "md",
+  "text/csv": "csv",
+  "application/json": "json",
+  "text/html": "html",
+  "audio/mpeg": "mp3",
+  "audio/wav": "wav",
+  "application/zip": "zip",
+};
+
+function mcpResourceName(
+  uri: unknown,
+  mimeType: string,
+  fallback: string,
+): string {
+  let name = fallback;
+  if (typeof uri === "string" && uri) {
+    try {
+      const last = new URL(uri).pathname.split("/").filter(Boolean).pop();
+      if (last) name = decodeURIComponent(last);
+    } catch {
+      const last = uri.split(/[/?#]/).filter(Boolean).pop();
+      if (last) {
+        try {
+          name = decodeURIComponent(last);
+        } catch {
+          name = last;
+        }
+      }
+    }
+  }
+  name = name.replace(/[\\/:*?"<>|\u0000-\u001f]+/g, "_").trim() || fallback;
+  if (!/\.[^./]+$/.test(name)) {
+    const extension =
+      MIME_EXTENSIONS[String(mimeType).split(";")[0].trim().toLowerCase()] ||
+      "bin";
+    name = `${name}.${extension}`;
+  }
+  return name;
+}
+
+/** Attaches a binary resource blob to the chat message and returns the name used. */
+async function attachMcpBlob(
+  resource: any,
+  attachFile: McpAttachFile | undefined,
+  fallbackName: string,
+): Promise<{ name: string; mimeType: string } | null> {
+  if (typeof resource?.blob !== "string" || !resource.blob || !attachFile) {
+    return null;
+  }
+  const mimeType = String(resource.mimeType || "application/octet-stream");
+  const name = mcpResourceName(resource.uri, mimeType, fallbackName);
+  try {
+    await attachFile({
+      name,
+      mimeType,
+      data: resource.blob,
+      uri: typeof resource.uri === "string" ? resource.uri : undefined,
+    });
+    return { name, mimeType };
+  } catch (error) {
+    console.warn("Could not attach an MCP resource:", error);
+    return null;
+  }
+}
+
+const attachedResourceText = (name: string, mimeType: string) =>
+  `[Attached ${name} (${mimeType}) to the message; the user can preview or download it.]`;
+
+const blobResourceText = (resource: any) =>
+  `[blob ${resource?.mimeType ?? "binary"}${resource?.uri ? ` ${resource.uri}` : ""}]`;
+
+async function toResult(
+  result: any,
+  attachFile?: McpAttachFile,
+): Promise<AgentToolResult<any>> {
   const content: AgentToolResult<any>["content"] = [];
-  for (const block of result?.content ?? []) {
-    if (block.type === "text") content.push({ type: "text", text: block.text });
+  const blocks = result?.content ?? [];
+  for (let index = 0; index < blocks.length; index += 1) {
+    const block = blocks[index];
+    if (block.type === "text") content.push({ type: "text", text: truncateMcpText(block.text) });
     else if (block.type === "image") content.push({ type: "image", data: block.data, mimeType: block.mimeType });
-    else if (block.type === "resource") content.push({ type: "text", text: block.resource?.text ?? `[Resource ${block.resource?.uri}]` });
-    else if (block.type === "resource_link") content.push({ type: "text", text: `[Resource ${block.uri}]` });
+    else if (block.type === "resource") {
+      const resource = block.resource;
+      if (resource?.text !== undefined) {
+        content.push({ type: "text", text: truncateMcpText(resource.text) });
+      } else {
+        const attached = await attachMcpBlob(
+          resource,
+          attachFile,
+          `resource-${index + 1}`,
+        );
+        content.push({
+          type: "text",
+          text: attached
+            ? attachedResourceText(attached.name, attached.mimeType)
+            : truncateMcpText(blobResourceText(resource ?? { uri: block.resource?.uri })),
+        });
+      }
+    } else if (block.type === "resource_link") content.push({ type: "text", text: `[Resource ${block.uri}]` });
     else content.push({ type: "text", text: `[Unsupported ${block.type} content]` });
   }
-  if (!result?.content && result?.toolResult !== undefined) content.push({ type: "text", text: JSON.stringify(result.toolResult) });
-  if (result?.structuredContent && !content.length) content.push({ type: "text", text: JSON.stringify(result.structuredContent) });
+  if (!result?.content && result?.toolResult !== undefined) content.push({ type: "text", text: truncateMcpText(JSON.stringify(result.toolResult)) });
+  // A server may put the full data in structuredContent and only a summary in
+  // content. Many clients/models forward only the text blocks, so include the
+  // structured payload as text unless the server already sent it there.
+  const structuredText = structuredContentText(result);
+  if (
+    structuredText &&
+    !content.some(
+      (part) =>
+        part.type === "text" &&
+        typeof part.text === "string" &&
+        part.text.includes(structuredText),
+    )
+  ) {
+    content.push({ type: "text", text: truncateMcpText(structuredText) });
+  }
   if (!content.length) content.push({ type: "text", text: "(no output)" });
   // pi reports a thrown error to the model as a failed tool result
   if (result?.isError) throw new Error(content.map((part) => (part.type === "text" ? part.text : "")).join("\n"));
   return { content, details: undefined };
 }
 
-type Connection = { client: any; tools: any[]; prefix: string; name: string };
+type Connection = {
+  client: any;
+  tools: any[];
+  resources: any[];
+  resourceTemplates: any[];
+  prompts: any[];
+  prefix: string;
+  name: string;
+};
+
+async function listPaged(client: any, method: string, key: string) {
+  if (typeof client?.[method] !== "function") return [];
+  const rows: any[] = [];
+  try {
+    let cursor: string | undefined;
+    do {
+      const page = await client[method](cursor ? { cursor } : undefined);
+      rows.push(...(Array.isArray(page?.[key]) ? page[key] : []));
+      cursor = page?.nextCursor;
+    } while (cursor);
+  } catch {
+    // Optional capability: a listing failure must not make the server unusable.
+  }
+  return rows;
+}
 
 // Open connections by server (URL + headers). They are opened ahead of the first message
 // (prefetchMcpServers) and kept across turns; one that fails is dropped and opened again
@@ -195,7 +499,10 @@ const connections = new Map<string, Promise<Connection>>();
 // The normalized URL is the identity: the settings keep what the user typed, so the same
 // server could otherwise be opened twice and one entry would never be dropped.
 const keyOf = (server: McpServer) =>
-  JSON.stringify([normalizeMcpUrl(server.url), server.headers ?? {}]);
+  JSON.stringify([
+    normalizeMcpUrl(server.url),
+    normalizeMcpHeaders(server.headers) ?? {},
+  ]);
 
 function drop(key: string, connection?: Promise<Connection>) {
   const current = connections.get(key);
@@ -257,9 +564,10 @@ async function open(server: McpServer): Promise<Connection> {
     import("@modelcontextprotocol/sdk/client/streamableHttp.js"),
   ]);
   const client = new Client({ name: "chat-ai", version: "1.0.0" });
+  const requestHeaders = normalizeMcpHeaders(server.headers);
   const transport = new StreamableHTTPClientTransport(new URL(url), {
     requestInit:
-      !useOAuth && server.headers ? { headers: server.headers } : undefined,
+      !useOAuth && requestHeaders ? { headers: requestHeaders } : undefined,
     authProvider: useOAuth ? createMcpOAuthProvider(url) : undefined,
   });
   try {
@@ -271,9 +579,24 @@ async function open(server: McpServer): Promise<Connection> {
       tools.push(...page.tools);
       cursor = page.nextCursor;
     } while (cursor);
+    const resources = await listPaged(client, "listResources", "resources");
+    const resourceTemplates = await listPaged(
+      client,
+      "listResourceTemplates",
+      "resourceTemplates",
+    );
+    const prompts = await listPaged(client, "listPrompts", "prompts");
     const name = client.getServerVersion()?.name || new URL(url).host;
     reportMcpServerStatus(url, "ready");
-    return { client, tools, prefix: toName(name), name };
+    return {
+      client,
+      tools,
+      resources,
+      resourceTemplates,
+      prompts,
+      prefix: toName(name),
+      name,
+    };
   } catch (error) {
     reportMcpServerStatus(url, "error");
     client.close().catch(() => {});
@@ -308,6 +631,8 @@ export interface McpServerDetails {
   instructions?: string;
   capabilities: Array<{ name: string; detail?: string }>;
   tools: Array<{ name: string; title?: string; description?: string }>;
+  resources: Array<{ name?: string; uri: string; mimeType?: string; description?: string }>;
+  prompts: Array<{ name: string; title?: string; description?: string }>;
 }
 
 const TRUE_FLAGS = (value: unknown) =>
@@ -323,7 +648,7 @@ const TRUE_FLAGS = (value: unknown) =>
  * Uses the shared connection, so a server the chat already uses is not contacted twice.
  */
 export async function describeMcpServer(server: McpServer): Promise<McpServerDetails> {
-  const { client, tools, name } = await connect(server);
+  const { client, tools, resources, prompts, name } = await connect(server);
   const version = client.getServerVersion?.() as
     | {
         name?: string;
@@ -357,6 +682,17 @@ export async function describeMcpServer(server: McpServer): Promise<McpServerDet
       title: tool.title,
       description: tool.description,
     })),
+    resources: resources.map((resource: any) => ({
+      name: resource.name,
+      uri: resource.uri,
+      mimeType: resource.mimeType,
+      description: resource.description,
+    })),
+    prompts: prompts.map((prompt: any) => ({
+      name: prompt.name,
+      title: prompt.title,
+      description: prompt.description,
+    })),
   };
 }
 
@@ -389,7 +725,12 @@ const mcpResultText = (result: any) => {
     else if (block.type === "resource_link") lines.push(`[resource ${block.uri}]`);
     else lines.push(`[${block.type ?? "unsupported"} content]`);
   }
-  return lines.filter(Boolean).join("\n") || "(no output)";
+  let text = lines.filter(Boolean).join("\n");
+  const structuredText = structuredContentText(result);
+  if (structuredText && !text.includes(structuredText)) {
+    text = text ? `${text}\n\n${structuredText}` : structuredText;
+  }
+  return truncateMcpText(text || "(no output)");
 };
 
 export async function listMcpServerTools(server: McpServer) {
@@ -430,10 +771,14 @@ export async function callMcpServerToolResult(
   args: unknown,
 ) {
   const { client } = await connect(server);
-  return client.callTool({
+  const result = await client.callTool({
     name: toolName,
     arguments: (args as Record<string, unknown>) ?? {},
   });
+  // Keep the raw structuredContent/isError answer for the bridge proxy, but
+  // also put the payload into content text so MCP clients that ignore
+  // structuredContent still see the full result.
+  return withStructuredContentFallback(result);
 }
 
 export interface McpTools {
@@ -451,6 +796,16 @@ export interface McpConnectOptions {
    * advanced MCP tool policy is "always"; the default asks the user for every call.
    */
   confirm?: boolean;
+  /**
+   * The advanced chat policy for user MCP servers. When set, the server's
+   * trust flag and per-tool overrides decide whether a call asks for confirmation.
+   */
+  policy?: McpToolPolicy;
+  /**
+   * Saves a binary resource blob as a file attachment of the current reply.
+   * Without it, a blob is reported to the model as a text placeholder.
+   */
+  attachFile?: McpAttachFile;
 }
 
 /**
@@ -488,33 +843,69 @@ export async function connectMcpServers(
   for (const { server, connection } of accepted) {
     const key = keyOf(server);
     const current = connections.get(key);
-    for (const tool of connection.tools) {
-      let name = `${connection.prefix}__${toName(tool.name)}`.slice(0, MAX_NAME);
-      for (let i = 2; names.has(name); i++) name = `${name.slice(0, MAX_NAME - String(i).length - 1)}_${i}`;
+    const permissionFor = (toolName: string) => {
+      const override =
+        normalizeMcpToolPolicies(server.toolPolicies)?.[toolName];
+      if (options.policy) {
+        return mcpToolPermission(server, toolName, options.policy);
+      }
+      if (override) return override;
+      return options.confirm === false ? "allow" : "ask";
+    };
+    const uniqueName = (toolName: string) => {
+      let name = `${connection.prefix}__${toName(toolName)}`.slice(0, MAX_NAME);
+      for (let i = 2; names.has(name); i++) {
+        name = `${name.slice(0, MAX_NAME - String(i).length - 1)}_${i}`;
+      }
       names.add(name);
+      return name;
+    };
+    const requireConfirmation = async (
+      permission: McpToolPermission,
+      toolName: string,
+      name: string,
+      toolCallId: string,
+      args: unknown,
+      signal?: AbortSignal,
+    ) => {
+      if (permission !== "ask") return;
+      const allowed = await requestMcpConfirmation(
+        {
+          id: String(toolCallId),
+          server: server.url,
+          tool: toolName,
+          callName: name,
+          args: (args as Record<string, unknown>) ?? {},
+        },
+        signal,
+      );
+      if (!allowed) {
+        throw new Error(
+          i18n.t("mcp_confirmation.denied", {
+            tool: toolName,
+            server: server.url,
+          }),
+        );
+      }
+    };
+    for (const tool of connection.tools) {
+      const permission = permissionFor(tool.name);
+      if (permission === "never") continue;
+      const name = uniqueName(tool.name);
       tools.push({
         name,
         label: tool.title || tool.name,
         description: `${tool.description ?? ""} (MCP server ${server.url})`.trim(),
         parameters: (tool.inputSchema ?? { type: "object", properties: {} }) as any,
         execute: async (toolCallId, args, signal) => {
-          if (options.confirm !== false) {
-            const allowed = await requestMcpConfirmation(
-              {
-                id: String(toolCallId),
-                server: server.url,
-                tool: tool.name,
-                callName: name,
-                args: args ?? {},
-              },
-              signal,
-            );
-            if (!allowed) {
-              throw new Error(
-                i18n.t("mcp_confirmation.denied", { tool: tool.name, server: server.url }),
-              );
-            }
-          }
+          await requireConfirmation(
+            permission,
+            tool.name,
+            name,
+            toolCallId,
+            args,
+            signal,
+          );
           let result;
           try {
             result = await connection.client.callTool({ name: tool.name, arguments: args ?? {} }, undefined, { signal });
@@ -523,9 +914,206 @@ export async function connectMcpServers(
             if (!signal?.aborted) drop(key, current);
             throw error;
           }
-          return toResult(result);
+          return await toResult(result, options.attachFile);
         },
       });
+    }
+    const registerSynthetic = (
+      toolName: string,
+      label: string,
+      description: string,
+      parameters: any,
+      run: (args: any, signal?: AbortSignal) => Promise<AgentToolResult<any>>,
+    ) => {
+      const permission = permissionFor(toolName);
+      if (permission === "never") return;
+      const name = uniqueName(toolName);
+      tools.push({
+        name,
+        label,
+        description: `${description} (MCP server ${server.url})`,
+        parameters,
+        execute: async (toolCallId, args, signal) => {
+          await requireConfirmation(
+            permission,
+            toolName,
+            name,
+            toolCallId,
+            args,
+            signal,
+          );
+          return run(args ?? {}, signal);
+        },
+      });
+    };
+    if (connection.resources.length || connection.resourceTemplates.length) {
+      registerSynthetic(
+        "list_resources",
+        "List MCP resources",
+        "List the resources and resource templates this MCP server exposes.",
+        { type: "object", properties: {} },
+        async () => ({
+          content: [
+            {
+              type: "text",
+              text: truncateMcpText(
+                JSON.stringify({
+                  resources: connection.resources.map((resource: any) => ({
+                    uri: resource.uri,
+                    name: resource.name,
+                    mimeType: resource.mimeType,
+                    description: resource.description,
+                  })),
+                  resourceTemplates: connection.resourceTemplates.map(
+                    (template: any) => ({
+                      uriTemplate: template.uriTemplate,
+                      name: template.name,
+                      mimeType: template.mimeType,
+                      description: template.description,
+                    }),
+                  ),
+                }),
+              ),
+            },
+          ],
+          details: undefined,
+        }),
+      );
+      if (typeof connection.client.readResource === "function") {
+        registerSynthetic(
+          "read_resource",
+          "Read MCP resource",
+          "Read an MCP resource by its URI.",
+          {
+            type: "object",
+            properties: {
+              uri: { type: "string", description: "The resource URI" },
+            },
+            required: ["uri"],
+          },
+          async (args, signal) => {
+            const uri = String(args?.uri ?? "").trim();
+            if (!uri) {
+              throw new Error("A resource uri is required.");
+            }
+            const result = await connection.client.readResource(
+              { uri },
+              { signal },
+            );
+            const contents = result?.contents ?? [];
+            const parts: string[] = [];
+            for (let index = 0; index < contents.length; index += 1) {
+              const content = contents[index];
+              if (content?.text !== undefined) {
+                parts.push(String(content.text));
+                continue;
+              }
+              if (typeof content?.blob === "string" && content.blob) {
+                const attached = await attachMcpBlob(
+                  content,
+                  options.attachFile,
+                  `resource-${index + 1}`,
+                );
+                parts.push(
+                  attached
+                    ? attachedResourceText(attached.name, attached.mimeType)
+                    : blobResourceText(content),
+                );
+                continue;
+              }
+              parts.push(JSON.stringify(content));
+            }
+            const text = parts.join("\n") || "(no content)";
+            return {
+              content: [{ type: "text", text: truncateMcpText(text) }],
+              details: undefined,
+            };
+          },
+        );
+      }
+    }
+    if (connection.prompts.length) {
+      registerSynthetic(
+        "list_prompts",
+        "List MCP prompts",
+        "List the prompt templates this MCP server exposes.",
+        { type: "object", properties: {} },
+        async () => ({
+          content: [
+            {
+              type: "text",
+              text: truncateMcpText(
+                JSON.stringify(
+                  connection.prompts.map((prompt: any) => ({
+                    name: prompt.name,
+                    title: prompt.title,
+                    description: prompt.description,
+                    arguments: prompt.arguments,
+                  })),
+                ),
+              ),
+            },
+          ],
+          details: undefined,
+        }),
+      );
+      if (typeof connection.client.getPrompt === "function") {
+        registerSynthetic(
+          "get_prompt",
+          "Get MCP prompt",
+          "Load a prompt template from this MCP server with optional arguments.",
+          {
+            type: "object",
+            properties: {
+              name: { type: "string", description: "The prompt name" },
+              arguments: {
+                type: "object",
+                description: "Optional prompt arguments",
+              },
+            },
+            required: ["name"],
+          },
+          async (args, signal) => {
+            const promptName = String(args?.name ?? "").trim();
+            if (!promptName) throw new Error("A prompt name is required.");
+            const result = await connection.client.getPrompt(
+              {
+                name: promptName,
+                arguments:
+                  args?.arguments && typeof args.arguments === "object"
+                    ? args.arguments
+                    : {},
+              },
+              { signal },
+            );
+            const text =
+              (result?.messages ?? [])
+                .map((message: any) => {
+                  const parts = Array.isArray(message?.content)
+                    ? message.content
+                    : [message?.content];
+                  const body = parts
+                    .map((part: any) =>
+                      typeof part === "string"
+                        ? part
+                        : part?.type === "text"
+                          ? part.text
+                          : part?.type === "resource"
+                            ? part.resource?.text ??
+                              `[Resource ${part.resource?.uri}]`
+                            : JSON.stringify(part),
+                    )
+                    .join("\n");
+                  return `${message?.role ?? "message"}: ${body}`;
+                })
+                .join("\n\n") || "(no messages)";
+            return {
+              content: [{ type: "text", text: truncateMcpText(text) }],
+              details: undefined,
+            };
+          },
+        );
+      }
     }
   }
   return { tools };

@@ -992,18 +992,17 @@ app.post("/chat/completions", async (req, res) => {
       }
     }
     
-    // Function tools of the browser agent, which runs them itself. Without enable_tools they go
-    // to the model unchanged, and the request does not go through the tool gateway.
+    // Function tools the browser runs itself (the browser agent, MCP servers and
+    // brand features on the plain chat path). Without enable_tools they go to the
+    // model unchanged. With enable_tools the gateway also receives them alongside
+    // the server-side tool types, so a chat can use both in the same turn.
     const functionTools = Array.isArray(tools) ? tools.filter((tool) => tool?.type === "function") : [];
-    if (!enable_tools && functionTools.length > 0) {
-      params.tools = functionTools;
-      if (tool_choice) params.tool_choice = tool_choice;
-    } else if (params.arcana && functionTools.length > 0) {
-      // A legacy Arcana request now sets `enable_tools` so the gateway reads the
-      // `arcana` field. Keep the browser agent's own function tools: the gateway
-      // accepts them alongside the Arcana, and the loop above only kept the
-      // server-side tool types.
-      params.tools = [...(params.tools ?? []), ...functionTools];
+    if (functionTools.length > 0) {
+      if (!enable_tools) {
+        params.tools = functionTools;
+      } else {
+        params.tools = [...(params.tools ?? []), ...functionTools];
+      }
       if (tool_choice) params.tool_choice = tool_choice;
     }
 

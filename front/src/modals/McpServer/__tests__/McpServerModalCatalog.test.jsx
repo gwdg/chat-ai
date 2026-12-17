@@ -53,6 +53,11 @@ vi.mock("../../../hooks/useMcpServerCatalog", () => ({
 }));
 vi.mock("../../../agent/mcpOAuth", () => ({
   isMcpOAuthConnected: () => mocks.oauthConnected,
+  mcpOAuthStatus: () => ({
+    connected: mocks.oauthConnected,
+    expired: false,
+    expiresAt: null,
+  }),
   runMcpOAuth: (...args) => mocks.runOAuth(...args),
   clearMcpOAuth: (...args) => mocks.clearOAuth(...args),
   inspectMcpOAuth: (...args) => mocks.inspectOAuth(...args),

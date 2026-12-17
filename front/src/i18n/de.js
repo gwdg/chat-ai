@@ -817,7 +817,7 @@ export default {
         "Doppelklicken Sie auf einen konfigurierten Server oder wählen Sie in seinem Optionsmenü „Details“, um Name, Version, Protokollversion, Fähigkeiten und Werkzeuge zu sehen, die er meldet.",
       step3: "Öffnen Sie GWDG Tools im Chat, schalten Sie MCP-Server ein und wählen Sie den konfigurierten Server.",
       policy:
-        "Wählen Sie unter Einstellungen → Erweitert, ob Chat-Turns Werkzeuge Ihrer MCP-Server aufrufen dürfen: Fragen (Standard, jeder Aufruf wird bestätigt), Immer oder Nie. Dies betrifft nur Ihre MCP-Server; die eigenen Datei-, Arbeitsbereichs- und Agentenwerkzeuge von Chat AI bleiben verfügbar.",
+        "Markieren Sie in den Einstellungen eines Servers ihn als vertrauenswürdig, um seine Werkzeuge ohne Bestätigung auszuführen, oder laden Sie die Werkzeuge, um Bestätigungen pro Werkzeug einzustellen. Wählen Sie unter Einstellungen → Erweitert, ob Chat-Turns Werkzeuge Ihrer MCP-Server aufrufen dürfen: Fragen (Standard, jeder Aufruf wird bestätigt), Immer oder Nie. Dies betrifft nur Ihre MCP-Server; die eigenen Datei-, Arbeitsbereichs- und Agentenwerkzeuge von Chat AI bleiben verfügbar.",
     },
     tools_overview: {
       title: "GWDG Tools verwenden",
@@ -3121,10 +3121,54 @@ export default {
     name_placeholder: "Mein Dateiserver",
     url_label: "Server-URL",
     auth_label: "Autorisierung (optional)",
+    auth_bearer_hint:
+      "Fügen Sie den vollständigen Header oder nur das Token ein – ein reines Token wird als „Bearer <token>“ gesendet.",
+    custom_headers_title: "Zusätzliche Header",
+    custom_headers_hint:
+      "Optionale zusätzliche Anfrage-Header für diesen Server, zum Beispiel X-API-Key. Die Werte werden unverschlüsselt in diesem Browser gespeichert.",
+    add_header: "Header hinzufügen",
+    header_name: "Header-Name",
+    header_value: "Header-Wert",
+    remove_header: "Header entfernen",
+    tool_filter_placeholder: "Werkzeuge filtern…",
+    tool_filter_empty: "Keine Werkzeuge passen zu diesem Filter.",
+    tool_permission_label: "Berechtigung",
+    tool_never: "Deaktiviert",
+    oauth_state_expired: "Anmeldung abgelaufen",
+    oauth_expires_at: "Token läuft ab am {{date}}",
+    oauth_sign_in_again: "Erneut anmelden",
+    enable_server: "Server aktivieren",
+    disable_server: "Server deaktivieren",
+    server_disabled: "Server deaktiviert",
     test: "Verbindung testen",
     remove: "Entfernen",
     options: "MCP-Server-Optionen",
     tooltip: "MCP-Server stellen dem Assistenten über das Model Context Protocol zusätzliche Werkzeuge und Dateien bereit. Diese App verbindet sich direkt von diesem Gerät aus mit ihnen.",
+    uses_credentials: "Verwendet gespeicherte Zugangsdaten",
+    transport_https: "Verschlüsselte Verbindung (HTTPS)",
+    transport_https_hint:
+      "Die Verbindung zu diesem MCP-Server ist per HTTPS verschlüsselt.",
+    transport_http_local:
+      "Lokale HTTP-Verbindung (localhost ist von der HTTPS-Warnung ausgenommen)",
+    transport_http_insecure: "Unverschlüsselte Verbindung (HTTP)",
+    transport_http_insecure_hint:
+      "Dieser Server verwendet unverschlüsseltes HTTP, daher werden Header, Zugangsdaten und Werkzeugdaten im Klartext übertragen. Verwenden Sie HTTPS, sofern der Server nicht auf localhost läuft.",
+    transport_trusted: "Vertrauenswürdiger Server über HTTPS oder localhost",
+    trusted_label: "Vertrauenswürdiger Server",
+    trusted_requires_secure:
+      "Der Vertrauensmodus ist nur für HTTPS-Server oder localhost verfügbar. Verwenden Sie HTTPS, um diesen Server als vertrauenswürdig zu markieren.",
+    trusted_hint:
+      "Alle Werkzeuge dieses Servers ohne Bestätigung ausführen. Für einzelne Werkzeuge unten können Sie weiterhin eine Bestätigung verlangen.",
+    tool_permissions_title: "Werkzeug-Berechtigungen",
+    tool_permissions_hint:
+      "Legen Sie pro Werkzeug fest, was beim Aufruf durch das Modell passiert: zuerst fragen, direkt erlauben oder deaktivieren. Die Vertrauenseinstellung des Servers ist die Standardeinstellung.",
+    tool_permissions_empty:
+      "Laden Sie die Werkzeuge des Servers, um Bestätigungen pro Werkzeug einzustellen.",
+    load_tools: "Werkzeuge laden",
+    load_tools_loading: "Werkzeuge werden geladen…",
+    load_tools_failed: "Werkzeuge konnten nicht geladen werden: {{error}}",
+    confirm_required: "Nachfragen",
+    confirm_auto: "Erlauben",
     configured: "Konfigurierte MCP-Server",
     policy_never_notice:
       "MCP-Werkzeugaufrufe in Chats stehen in Einstellungen → Erweitert auf „Nie“, daher werden diese Server in Chats nicht verwendet. Ihre Auswahl bleibt gespeichert und gilt wieder, sobald Sie die Einstellung ändern. Die eigenen Datei- und Arbeitsbereichswerkzeuge von Chat AI bleiben verfügbar.",
@@ -3145,6 +3189,10 @@ export default {
     details_capabilities: "Fähigkeiten",
     details_tools: "Werkzeuge ({{count}})",
     details_no_tools: "Dieser Server stellt keine Werkzeuge bereit.",
+    details_resources: "Ressourcen ({{count}})",
+    details_no_resources: "Dieser Server stellt keine Ressourcen bereit.",
+    details_prompts: "Prompts ({{count}})",
+    details_no_prompts: "Dieser Server stellt keine Prompts bereit.",
     details_instructions: "Anweisungen",
     details_loading: "Die Angaben des Servers werden gelesen…",
     details_failed: "Die Serverdetails konnten nicht gelesen werden.",

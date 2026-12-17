@@ -486,6 +486,8 @@ export async function runAgentTurn({
         mcp = await connectMcpServers(servers, new Set(tools.map((tool) => tool.name)), {
           onNameMismatch: onMcpNameMismatch,
           confirm: mcpToolPolicy !== "always",
+          policy: mcpToolPolicy,
+          attachFile: (attachment) => written.attachFile(attachment),
         });
       } catch (error) {
         if (!(error instanceof McpUnavailableError)) throw error;
