@@ -9,7 +9,7 @@ import { Agent, type AgentMessage, type AgentTool } from "@earendil-works/pi-age
 import { createModels, createProvider, type Model } from "@earendil-works/pi-ai";
 import { openAICompletionsApi } from "@earendil-works/pi-ai/api/openai-completions.lazy";
 import { agentApiKey, agentEndpoint, agentGatewayTools, markToolless, modelSupportsTools } from "../apis/agentEndpoints";
-import { onAbortRequest, reasoningParams } from "../apis/chatCompletions";
+import { dropToolsForReasoning, onAbortRequest, reasoningParams } from "../apis/chatCompletions";
 import { loadFileMeta } from "../db";
 import { getFileType } from "../utils/attachments";
 import { ARTEFACTS, prepareAttachment, uploadPath } from "./prepare";
@@ -291,7 +291,9 @@ export async function runAgentTurn({
   beginMcpConfirmationSession(conversationId);
   const spec: ModelSpec = typeof settings.model === "string" ? { id: settings.model } : settings.model;
   const commercialApi = isCommercialApiModel(spec);
-  const useTools = modelSupportsTools(spec);
+  // TEMPORARY WORKAROUND. External models reject function tools combined with a
+  // reasoning effort; until the Responses API is used, quietly run without tools.
+  const useTools = modelSupportsTools(spec) && !dropToolsForReasoning(spec, settings);
   // Access storage is the master switch: with it off the model gets no data-access tools at all,
   // even when a local folder is mounted or the chat is attached to a workspace.
   const browserStorage = storageAccessEnabled(settings);
