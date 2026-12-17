@@ -1,4 +1,4 @@
-import { useContext, useState, useEffect} from "react";
+import { useContext, useState, useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 
 import AbortButton from "./AbortButton";
@@ -69,6 +69,13 @@ export default function Prompt({
     localState.messages = [{"content" : [{"text" : ""}]}];
   }
   const [prompt, setPrompt] = useState(lastMessage?.content[0]?.text || "");
+  const draftText = lastMessage?.content?.[0]?.text || "";
+  const conversationId = localState?.id;
+  // The last message is the draft. Assistant streaming replaces the messages
+  // array on every chunk while the draft text is unchanged, so remember the
+  // last draft we synced and only pull a new value from localState when the
+  // conversation or the draft text itself changed.
+  const syncedDraftRef = useRef({ conversationId, draftText });
 
   const attachments = lastMessage.content.slice(1);
   
@@ -96,6 +103,10 @@ export default function Prompt({
 
   // Effect, watch for changes to prompt in localState
   useEffect(() => {
+    const synced = syncedDraftRef.current;
+    const sameConversation = synced.conversationId === conversationId;
+    const draftChanged = synced.draftText !== draftText;
+    syncedDraftRef.current = { conversationId, draftText };
     if (shouldSend) {
       sendMessage({localState, setLocalState});
       setShouldSend(false);
@@ -103,10 +114,8 @@ export default function Prompt({
       setPrompt("");
     } else if (ignoreChanges) {
       setIgnoreChanges(false); // Ignored once
-    } else {
-      setPrompt(
-        lastMessage?.content[0]?.text || ""
-      );
+    } else if (!sameConversation || draftChanged) {
+      setPrompt(draftText);
     }
   }, [localState.messages]);
 

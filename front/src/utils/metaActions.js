@@ -11,6 +11,7 @@ import {
 } from "./modules";
 import { isChatFeedbackEnabled } from "../apis/feedback.js";
 import { parseArcanaShareRef } from "./arcanaShareLink";
+import { normalizeMcpToolPolicies } from "../agent/mcp";
 
 const ACTION_TYPES =
   "CREATE_CHAT|RENAME_CHAT|MOVE_CHAT|PIN_CHAT|PIN_TOPIC|PIN_WORKSPACE|PIN_AGENT|SET_SETTING|SET_CONVERSATION_SETTING|WORKSPACE_LINK|AGENT_ACTION|AGENT_SESSION|MCP_SERVER|ADD_MEMORY|UPDATE_MEMORY|DELETE_MEMORY|CLEAR_MEMORIES|E2EE_ASSIGN";
@@ -597,6 +598,15 @@ export function getMetaActionProposals(text) {
         payload.oauth === true
           ? "oauth"
           : undefined;
+      const disabled =
+        typeof payload.disabled === "boolean" ? payload.disabled : undefined;
+      const trusted =
+        typeof payload.trusted === "boolean" ? payload.trusted : undefined;
+      const rawToolPolicies = payload.toolPolicies ?? payload.tool_policies;
+      const toolPolicies =
+        rawToolPolicies && typeof rawToolPolicies === "object"
+          ? (normalizeMcpToolPolicies(rawToolPolicies) ?? {})
+          : undefined;
       if (
         scope !== "global" &&
         op === "update" &&
@@ -623,6 +633,9 @@ export function getMetaActionProposals(text) {
           enabled,
           authorization,
           ...(authMode ? { authMode } : {}),
+          ...(disabled !== undefined ? { disabled } : {}),
+          ...(trusted !== undefined ? { trusted } : {}),
+          ...(toolPolicies !== undefined ? { toolPolicies } : {}),
         },
       );
       continue;

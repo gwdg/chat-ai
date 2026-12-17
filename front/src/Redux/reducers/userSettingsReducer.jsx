@@ -8,6 +8,10 @@ import {
 import { advancedModeForBrand } from "../../config/courseRoles";
 import { currentBrand } from "../../config/brands";
 import { isFeedbackEnabled } from "../../utils/modules";
+import {
+  normalizeMcpHeaders,
+  normalizeMcpToolPolicies,
+} from "../../agent/mcp";
 
 // Every key the store understands, with the built-in defaults. `getDefaultUserSettings()`
 // layers the deployment's `userSettings` from front.json on top of this.
@@ -143,10 +147,15 @@ function importUserSettingsState(state, incoming) {
         id: server.id,
         name: typeof server.name === "string" ? server.name : undefined,
         url: server.url.trim(),
-        ...(server.headers && typeof server.headers === "object"
-          ? { headers: { ...server.headers } }
+        ...(normalizeMcpHeaders(server.headers)
+          ? { headers: normalizeMcpHeaders(server.headers) }
           : {}),
         ...(server.authMode === "oauth" ? { authMode: "oauth" } : {}),
+        ...(server.disabled === true ? { disabled: true } : {}),
+        ...(server.trusted === true ? { trusted: true } : {}),
+        ...(normalizeMcpToolPolicies(server.toolPolicies)
+          ? { toolPolicies: normalizeMcpToolPolicies(server.toolPolicies) }
+          : {}),
       }));
   }
   const timeout = Number(incoming.timeout);

@@ -6,7 +6,9 @@ import {
   Loader2,
   LogIn,
   LogOut,
+  Plus,
   Radar,
+  RefreshCw,
   ShieldCheck,
   Trash2,
   X,
@@ -21,7 +23,15 @@ import {
   selectGlobalMcpServers,
   updateMcpServer,
 } from "../../Redux/reducers/userSettingsReducer";
-import { normalizeMcpUrl, testMcpServer } from "../../agent/mcp";
+import {
+  getMcpTransportSecurity,
+  listMcpServerTools,
+  normalizeMcpAuthorization,
+  normalizeMcpHeaders,
+  normalizeMcpUrl,
+  testMcpServer,
+} from "../../agent/mcp";
+import McpTransportIndicator from "../../components/Others/McpTransportIndicator";
 import {
   LOCAL_MCP_SCAN_FIRST_PORT,
   LOCAL_MCP_SCAN_LAST_PORT,
@@ -35,18 +45,21 @@ import {
   clearMcpOAuth,
   inspectMcpOAuth,
   isMcpOAuthConnected,
+  mcpOAuthStatus,
   runMcpOAuth,
 } from "../../agent/mcpOAuth";
+import { usePanelLayout } from "../../hooks/usePanelLayout";
 
 export default function McpServerModal({ isOpen, onClose, server }) {
   const { t, i18n } = useTranslation();
   const dispatch = useDispatch();
+  const { isCompact } = usePanelLayout();
   const { notifySuccess, notifyError } = useToast();
   const globalServers = useSelector(selectGlobalMcpServers) ?? [];
   const [name, setName] = useState(server?.name ?? "");
   const [url, setUrl] = useState(server?.url ?? "");
   const [authorization, setAuthorization] = useState(
-    server?.headers?.Authorization ?? "",
+    normalizeMcpAuthorization(server?.headers?.Authorization ?? ""),
   );
   const [testing, setTesting] = useState(false);
   const [scanning, setScanning] = useState(false);
@@ -57,6 +70,19 @@ export default function McpServerModal({ isOpen, onClose, server }) {
   const [oauthProviderError, setOauthProviderError] = useState(null);
   const [oauthProviderLoading, setOauthProviderLoading] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [trusted, setTrusted] = useState(server?.trusted === true);
+  const [toolPolicies, setToolPolicies] = useState(() => ({
+    ...(server?.toolPolicies ?? {}),
+  }));
+  const [availableTools, setAvailableTools] = useState([]);
+  const [toolsLoading, setToolsLoading] = useState(false);
+  const [toolsError, setToolsError] = useState("");
+  const [toolFilter, setToolFilter] = useState("");
+  const [customHeaders, setCustomHeaders] = useState(() =>
+    Object.entries(server?.headers ?? {})
+      .filter(([key]) => !/^authorization$/i.test(key))
+      .map(([key, value]) => ({ key, value: String(value ?? "") })),
+  );
   const [view, setView] = useState("catalog");
   const [, setOauthTick] = useState(0);
   const scanController = useRef(null);
@@ -76,15 +102,88 @@ export default function McpServerModal({ isOpen, onClose, server }) {
     return () => window.removeEventListener("chatai:mcp-oauth-changed", onChange);
   }, []);
 
-  const oauthConnected = isMcpOAuthConnected(url);
+  const oauthStatus = mcpOAuthStatus(url);
+  const oauthConnected = oauthStatus.connected;
+  const oauthNeedsSignIn = !oauthStatus.connected || oauthStatus.expired;
 
-  const headers = authorization
-    ? { ...(server?.headers ?? {}), Authorization: authorization }
-    : Object.fromEntries(
-        Object.entries(server?.headers ?? {}).filter(
-          ([key]) => key !== "Authorization",
-        ),
+  const transportSecurity = getMcpTransportSecurity(url);
+  const trustAllowed =
+    transportSecurity === "https" || transportSecurity === "http-local";
+  const normalizedAuthorization = normalizeMcpAuthorization(authorization);
+  const extraHeaders = Object.fromEntries(
+    customHeaders
+      .map(({ key, value }) => [key.trim(), value])
+      .filter(([key]) => key && !/^authorization$/i.test(key)),
+  );
+  const headers =
+    normalizeMcpHeaders({
+      ...extraHeaders,
+      ...(normalizedAuthorization
+        ? { Authorization: normalizedAuthorization }
+        : {}),
+    }) ?? {};
+
+  useEffect(() => {
+    if (!trustAllowed) setTrusted(false);
+  }, [trustAllowed]);
+
+  const toolPermission = (toolName) => {
+    const raw =
+      toolPolicies[toolName] ??
+      (trustAllowed && trusted ? "allow" : "ask");
+    return !trustAllowed && raw === "allow" ? "ask" : raw;
+  };
+
+  const setToolPermission = (toolName, permission) => {
+    setToolPolicies((current) => ({
+      ...current,
+      [toolName]: permission,
+    }));
+  };
+
+  const addCustomHeader = () => {
+    setCustomHeaders((current) => [...current, { key: "", value: "" }]);
+  };
+
+  const updateCustomHeader = (index, patch) => {
+    setCustomHeaders((current) =>
+      current.map((header, headerIndex) =>
+        headerIndex === index ? { ...header, ...patch } : header,
+      ),
+    );
+  };
+
+  const removeCustomHeader = (index) => {
+    setCustomHeaders((current) =>
+      current.filter((_, headerIndex) => headerIndex !== index),
+    );
+  };
+
+  const loadTools = async () => {
+    if (toolsLoading) return;
+    if (!url.trim() || !normalizeMcpUrl(url)) {
+      setToolsError(t("settings.mcp_test_invalid_url"));
+      return;
+    }
+    setToolsLoading(true);
+    setToolsError("");
+    try {
+      const tools = await listMcpServerTools({
+        url: url.trim(),
+        headers,
+        authMode: oauthMode ? "oauth" : undefined,
+      });
+      setAvailableTools(tools);
+    } catch (error) {
+      setToolsError(
+        t("mcp.load_tools_failed", {
+          error: error instanceof Error ? error.message : String(error),
+        }),
       );
+    } finally {
+      setToolsLoading(false);
+    }
+  };
 
   const checkOAuthProvider = async () => {
     if (!url.trim()) return;
@@ -116,6 +215,17 @@ export default function McpServerModal({ isOpen, onClose, server }) {
       notifyError(t("settings.mcp_test_invalid_url"));
       return;
     }
+    const cleanedToolPolicies = Object.fromEntries(
+      Object.entries(toolPolicies)
+        .filter(
+          ([, policy]) =>
+            policy === "ask" || policy === "allow" || policy === "never",
+        )
+        .map(([name, policy]) => [
+          name,
+          !trustAllowed && policy === "allow" ? "ask" : policy,
+        ]),
+    );
     const patch = {
       name: name.trim() || undefined,
       url: url.trim(),
@@ -125,6 +235,10 @@ export default function McpServerModal({ isOpen, onClose, server }) {
         : Object.keys(headers).length
           ? { headers }
           : { headers: undefined }),
+      trusted: trustAllowed && trusted ? true : undefined,
+      toolPolicies: Object.keys(cleanedToolPolicies).length
+        ? cleanedToolPolicies
+        : undefined,
     };
 
     setSaving(true);
@@ -353,6 +467,21 @@ export default function McpServerModal({ isOpen, onClose, server }) {
     }
   };
 
+  const toolDetails = new Map(availableTools.map((tool) => [tool.name, tool]));
+  const query = toolFilter.trim().toLowerCase();
+  const toolNames = [
+    ...availableTools.map((tool) => tool.name),
+    ...Object.keys(toolPolicies).filter(
+      (name) => !availableTools.some((tool) => tool.name === name),
+    ),
+  ].filter((name) => {
+    if (!query) return true;
+    const details = toolDetails.get(name);
+    return [name, details?.title, details?.description]
+      .filter(Boolean)
+      .some((value) => String(value).toLowerCase().includes(query));
+  });
+
   const manualForm = (
     <div className="flex min-w-0 flex-col gap-3">
       <label className="flex flex-col gap-1">
@@ -383,6 +512,27 @@ export default function McpServerModal({ isOpen, onClose, server }) {
           className="input input-bordered w-full"
         />
       </label>
+      {transportSecurity !== "none" && (
+        <div
+          data-guide="mcp-transport-status"
+          className={`-mt-1 flex items-start gap-1.5 rounded-lg border px-2.5 py-1.5 text-[11px] leading-snug ${
+            transportSecurity === "http-insecure"
+              ? "border-warning/40 bg-warning/10 text-warning"
+              : transportSecurity === "https"
+                ? "border-success/30 bg-success/10 text-success"
+                : "border-base-300 bg-base-200/40 text-base-content/60"
+          }`}
+        >
+          <McpTransportIndicator url={url} size={13} className="mt-0.5" />
+          <span>
+            {transportSecurity === "https"
+              ? t("mcp.transport_https_hint")
+              : transportSecurity === "http-insecure"
+                ? t("mcp.transport_http_insecure_hint")
+                : t("mcp.transport_http_local")}
+          </span>
+        </div>
+      )}
       <label className="flex items-center justify-between gap-3 rounded-xl border border-base-300 px-3 py-2">
         <span className="min-w-0">
           <span className="block text-xs font-medium">
@@ -411,13 +561,21 @@ export default function McpServerModal({ isOpen, onClose, server }) {
         <div className="rounded-xl border border-base-300 bg-base-100 p-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="min-w-0">
-              <p className="text-xs font-medium">
+              <p className="text-xs font-medium" data-guide="mcp-oauth-status">
                 {oauthConnected
-                  ? t("mcp.oauth_state_connected")
+                  ? oauthStatus.expired
+                    ? t("mcp.oauth_state_expired")
+                    : t("mcp.oauth_state_connected")
                   : t("mcp.oauth_state_signed_out")}
               </p>
               <p className="mt-0.5 text-[11px] leading-snug text-base-content/55">
-                {t("mcp.oauth_state_hint")}
+                {oauthStatus.expiresAt
+                  ? t("mcp.oauth_expires_at", {
+                      date: new Date(oauthStatus.expiresAt).toLocaleString(
+                        i18n.language,
+                      ),
+                    })
+                  : t("mcp.oauth_state_hint")}
               </p>
               {saving && (
                 <p className="mt-0.5 text-[11px] text-base-content/55">
@@ -431,9 +589,8 @@ export default function McpServerModal({ isOpen, onClose, server }) {
                 data-guide="mcp-oauth-connect"
                 disabled={saving}
                 onClick={
-                  oauthConnected
-                    ? signOut
-                    : () =>
+                  oauthNeedsSignIn
+                    ? () =>
                         void runMcpOAuth(
                           {
                             name: name.trim() || undefined,
@@ -442,19 +599,22 @@ export default function McpServerModal({ isOpen, onClose, server }) {
                           },
                           { notifySuccess, notifyError },
                         ).catch(() => {})
+                    : signOut
                 }
                 className={`btn btn-sm shrink-0 ${
-                  oauthConnected ? "btn-ghost" : "btn-accent"
+                  oauthNeedsSignIn ? "btn-accent" : "btn-ghost"
                 }`}
               >
-                {oauthConnected ? (
-                  <LogOut className="h-4 w-4" />
-                ) : (
+                {oauthNeedsSignIn ? (
                   <LogIn className="h-4 w-4" />
+                ) : (
+                  <LogOut className="h-4 w-4" />
                 )}
-                {oauthConnected
+                {oauthConnected && !oauthStatus.expired
                   ? t("mcp.oauth_sign_out")
-                  : t("mcp.oauth_sign_in")}
+                  : oauthStatus.expired
+                    ? t("mcp.oauth_sign_in_again")
+                    : t("mcp.oauth_sign_in")}
               </button>
             )}
           </div>
@@ -525,7 +685,68 @@ export default function McpServerModal({ isOpen, onClose, server }) {
               placeholder={t("settings.placeholder_mcp_auth")}
               className="input input-bordered w-full"
             />
+            <span className="text-[11px] leading-snug text-base-content/55">
+              {t("mcp.auth_bearer_hint")}
+            </span>
           </label>
+          <div className="rounded-xl border border-base-300 p-3" data-guide="mcp-custom-headers">
+            <div className="flex flex-wrap items-start justify-between gap-2">
+              <div className="min-w-0">
+                <p className="text-xs font-medium">
+                  {t("mcp.custom_headers_title")}
+                </p>
+                <p className="mt-0.5 text-[11px] leading-snug text-base-content/55">
+                  {t("mcp.custom_headers_hint")}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={addCustomHeader}
+                className="btn btn-xs shrink-0"
+                data-guide="mcp-add-header"
+              >
+                <Plus className="h-3 w-3" />
+                {t("mcp.add_header")}
+              </button>
+            </div>
+            {customHeaders.length > 0 && (
+              <div className="mt-2 max-h-40 space-y-2 overflow-y-auto pr-1">
+                {customHeaders.map((header, index) => (
+                  <div key={index} className="flex items-center gap-1.5">
+                    <input
+                      value={header.key}
+                      onChange={(event) =>
+                        updateCustomHeader(index, { key: event.target.value })
+                      }
+                      placeholder={t("mcp.header_name")}
+                      aria-label={t("mcp.header_name")}
+                      className="input input-bordered input-sm min-w-0 flex-1"
+                    />
+                    <input
+                      type="password"
+                      autoComplete="off"
+                      value={header.value}
+                      onChange={(event) =>
+                        updateCustomHeader(index, { value: event.target.value })
+                      }
+                      placeholder={t("mcp.header_value")}
+                      aria-label={t("mcp.header_value")}
+                      className="input input-bordered input-sm min-w-0 flex-[1.4]"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => removeCustomHeader(index)}
+                      className="btn btn-ghost btn-xs btn-square shrink-0"
+                      title={t("mcp.remove_header")}
+                      aria-label={t("mcp.remove_header")}
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
           {catalogHint && (
             <p className="-mt-1 text-[11px] leading-snug text-base-content/60">
               {getCatalogNote(catalogHint, "authHint", i18n.language) ||
@@ -544,6 +765,142 @@ export default function McpServerModal({ isOpen, onClose, server }) {
           )}
         </>
       )}
+      <label
+        className={`flex items-center justify-between gap-3 rounded-xl border border-base-300 px-3 py-2 ${
+          trustAllowed ? "" : "opacity-70"
+        }`}
+      >
+        <span className="min-w-0">
+          <span className="flex items-center gap-1.5 text-xs font-medium">
+            <ShieldCheck
+              className={`h-3.5 w-3.5 ${
+                trustAllowed ? "text-success" : "text-base-content/40"
+              }`}
+              aria-hidden="true"
+            />
+            {t("mcp.trusted_label")}
+          </span>
+          <span className="block text-[11px] leading-snug text-base-content/55">
+            {trustAllowed
+              ? t("mcp.trusted_hint")
+              : t("mcp.trusted_requires_secure")}
+          </span>
+        </span>
+        <input
+          type="checkbox"
+          role="switch"
+          aria-checked={trustAllowed && trusted}
+          aria-label={t("mcp.trusted_label")}
+          className="toggle toggle-sm shrink-0"
+          checked={trustAllowed && trusted}
+          disabled={!trustAllowed}
+          onChange={(event) => setTrusted(event.target.checked)}
+          data-guide="mcp-trusted"
+        />
+      </label>
+
+      <div
+        className="rounded-xl border border-base-300 p-3"
+        data-guide="mcp-tool-permissions"
+      >
+        <div className="flex flex-wrap items-start justify-between gap-2">
+          <div className="min-w-0">
+            <p className="text-xs font-medium">
+              {t("mcp.tool_permissions_title")}
+            </p>
+            <p className="mt-0.5 text-[11px] leading-snug text-base-content/55">
+              {t("mcp.tool_permissions_hint")}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => void loadTools()}
+            disabled={toolsLoading || saving || !url.trim()}
+            className="btn btn-xs shrink-0 gap-1"
+            data-guide="mcp-load-tools"
+          >
+            {toolsLoading ? (
+              <Loader2 className="h-3 w-3 animate-spin" />
+            ) : (
+              <RefreshCw className="h-3 w-3" />
+            )}
+            {toolsLoading ? t("mcp.load_tools_loading") : t("mcp.load_tools")}
+          </button>
+        </div>
+        {toolsError && (
+          <p className="mt-2 text-[11px] text-error">{toolsError}</p>
+        )}
+        {availableTools.length > 0 || Object.keys(toolPolicies).length > 0 ? (
+          <>
+            <input
+              value={toolFilter}
+              onChange={(event) => setToolFilter(event.target.value)}
+              placeholder={t("mcp.tool_filter_placeholder")}
+              aria-label={t("mcp.tool_filter_placeholder")}
+              className="input input-bordered input-sm mt-2 w-full"
+              data-guide="mcp-tool-filter"
+            />
+            {toolNames.length === 0 ? (
+              <p className="mt-2 text-[11px] text-base-content/55">
+                {t("mcp.tool_filter_empty")}
+              </p>
+            ) : (
+              <div className="mt-2 max-h-64 overflow-y-auto rounded-lg border border-base-300 bg-base-100">
+                <div className="divide-y divide-base-300">
+                  {toolNames.map((toolName) => {
+                    const details = toolDetails.get(toolName);
+                    const permission = toolPermission(toolName);
+                    return (
+                      <div
+                        key={toolName}
+                        className="flex flex-col gap-2 px-2.5 py-2 sm:flex-row sm:items-start sm:justify-between"
+                      >
+                        <div className="min-w-0 flex-1">
+                          <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
+                            <span className="break-all font-mono text-xs font-medium">
+                              {toolName}
+                            </span>
+                            {details?.title && details.title !== toolName && (
+                              <span className="truncate text-[11px] text-base-content/55">
+                                {details.title}
+                              </span>
+                            )}
+                          </div>
+                          {details?.description && (
+                            <p className="mt-0.5 line-clamp-2 text-[11px] leading-snug text-base-content/55">
+                              {details.description}
+                            </p>
+                          )}
+                        </div>
+                        <select
+                          value={permission}
+                          onChange={(event) =>
+                            setToolPermission(toolName, event.target.value)
+                          }
+                          aria-label={`${toolName}: ${t("mcp.tool_permission_label")}`}
+                          className="select select-bordered select-sm w-full shrink-0 sm:mt-0.5 sm:w-32"
+                          data-guide="mcp-tool-permission"
+                        >
+                          <option value="ask">{t("mcp.confirm_required")}</option>
+                          <option value="allow" disabled={!trustAllowed}>
+                            {t("mcp.confirm_auto")}
+                          </option>
+                          <option value="never">{t("mcp.tool_never")}</option>
+                        </select>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+          </>
+        ) : (
+          <p className="mt-2 text-[11px] text-base-content/55">
+            {t("mcp.tool_permissions_empty")}
+          </p>
+        )}
+      </div>
+
       {!server?.id && (
         <details
           data-guide="mcp-scan"
@@ -641,60 +998,74 @@ export default function McpServerModal({ isOpen, onClose, server }) {
       onClose={onClose}
       titleKey={server?.id ? "mcp.edit_title" : "mcp.add"}
       maxWidth={showTabs ? "max-w-3xl" : "max-w-md"}
+      fullScreenOnCompact
+      contentClassName="min-h-0 p-0"
     >
-      {showTabs ? (
-        <div className="flex flex-col gap-3 pb-2 text-sm">
-          <div
-            role="tablist"
-            className="tabs tabs-box tabs-sm grid grid-cols-2"
-          >
-            <button
-              type="button"
-              role="tab"
-              aria-selected={view === "catalog"}
-              data-guide="mcp-tab-public"
-              onClick={() => setView("catalog")}
-              className={`tab h-auto min-w-0 whitespace-normal px-2 py-2 text-center text-xs font-medium leading-tight ${
-                view === "catalog" ? "tab-active text-accent!" : ""
-              }`}
-            >
-              {t("mcp.tab_public")}
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={view === "manual"}
-              data-guide="mcp-tab-manual"
-              onClick={() => setView("manual")}
-              className={`tab h-auto min-w-0 whitespace-normal px-2 py-2 text-center text-xs font-medium leading-tight ${
-                view === "manual" ? "tab-active text-accent!" : ""
-              }`}
-            >
-              {t("mcp.tab_manual")}
-            </button>
-          </div>
-          {view === "catalog" ? (
+      <div
+        className={`flex min-h-0 flex-col ${
+          isCompact ? "h-full" : "max-h-[min(82vh,760px)]"
+        }`}
+      >
+        <div
+          className={`min-h-0 flex-1 overflow-y-auto ${
+            isCompact ? "p-4 pt-0" : "p-5 pt-0"
+          } ${showTabs ? "flex flex-col gap-3 pb-3 text-sm" : "pb-2 text-sm"}`}
+        >
+          {showTabs ? (
             <>
-              <McpCatalogSection
-                configured={globalServers}
-                onAdd={addCatalogEntry}
-                onPrefill={prefillCatalogEntry}
-                onSignIn={signInCatalogEntry}
-                onRemove={removeCatalogEntry}
-              />
-              <div className="flex justify-end">
-                <button type="button" className="btn" onClick={onClose}>
-                  {t("common.close")}
+              <div
+                role="tablist"
+                className="tabs tabs-box tabs-sm grid grid-cols-2"
+              >
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={view === "catalog"}
+                  data-guide="mcp-tab-public"
+                  onClick={() => setView("catalog")}
+                  className={`tab h-auto min-w-0 whitespace-normal px-2 py-2 text-center text-xs font-medium leading-tight ${
+                    view === "catalog" ? "tab-active text-accent!" : ""
+                  }`}
+                >
+                  {t("mcp.tab_public")}
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={view === "manual"}
+                  data-guide="mcp-tab-manual"
+                  onClick={() => setView("manual")}
+                  className={`tab h-auto min-w-0 whitespace-normal px-2 py-2 text-center text-xs font-medium leading-tight ${
+                    view === "manual" ? "tab-active text-accent!" : ""
+                  }`}
+                >
+                  {t("mcp.tab_manual")}
                 </button>
               </div>
+              {view === "catalog" ? (
+                <>
+                  <McpCatalogSection
+                    configured={globalServers}
+                    onAdd={addCatalogEntry}
+                    onPrefill={prefillCatalogEntry}
+                    onSignIn={signInCatalogEntry}
+                    onRemove={removeCatalogEntry}
+                  />
+                  <div className="flex justify-end">
+                    <button type="button" className="btn" onClick={onClose}>
+                      {t("common.close")}
+                    </button>
+                  </div>
+                </>
+              ) : (
+                <div className="mx-auto w-full max-w-lg">{manualForm}</div>
+              )}
             </>
           ) : (
-            <div className="mx-auto w-full max-w-lg">{manualForm}</div>
+            manualForm
           )}
         </div>
-      ) : (
-        <div className="pb-2 text-sm">{manualForm}</div>
-      )}
+      </div>
     </BaseModal>
   );
 }

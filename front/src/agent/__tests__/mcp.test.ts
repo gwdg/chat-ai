@@ -1,11 +1,17 @@
 import { describe, expect, it, vi } from "vitest";
 import {
   activeMcpServers,
+  callMcpServerTool,
+  callMcpServerToolResult,
   connectMcpServers,
   describeMcpServer,
   getMcpServerStatus,
   hasLocalMcpServerValue,
+  getMcpTransportSecurity,
   hasMcpServerValue,
+  mcpToolNeedsConfirmation,
+  normalizeMcpAuthorization,
+  normalizeMcpHeaders,
   normalizeMcpUrl,
   resolveMcpServers,
   testMcpServer,
@@ -15,6 +21,12 @@ const sdk = vi.hoisted(() => ({
   names: new Map<string, string>(),
   failing: new Set<string>(),
   fetchFailures: new Set<string>(),
+  callResult: undefined as unknown,
+  resourceContents: undefined as unknown,
+  resources: [] as any[],
+  prompts: [] as any[],
+  resourceText: "resource text",
+  promptText: "prompt body",
 }));
 
 vi.mock("@modelcontextprotocol/sdk/client/index.js", () => ({
@@ -57,7 +69,28 @@ vi.mock("@modelcontextprotocol/sdk/client/index.js", () => ({
       };
     }
     async callTool() {
-      return { content: [{ type: "text", text: "ok" }] };
+      return sdk.callResult ?? { content: [{ type: "text", text: "ok" }] };
+    }
+    async listResources() {
+      return { resources: sdk.resources };
+    }
+    async listResourceTemplates() {
+      return { resourceTemplates: [] };
+    }
+    async listPrompts() {
+      return { prompts: sdk.prompts };
+    }
+    async readResource({ uri }: { uri: string }) {
+      return (
+        sdk.resourceContents ?? { contents: [{ uri, text: sdk.resourceText }] }
+      );
+    }
+    async getPrompt({ name }: { name: string }) {
+      return {
+        messages: [
+          { role: "user", content: { type: "text", text: `${sdk.promptText}:${name}` } },
+        ],
+      };
     }
     async close() {}
   },
@@ -225,6 +258,56 @@ describe("MCP URL normalization", () => {
   });
 });
 
+describe("MCP authorization normalization", () => {
+  it("prepends Bearer to a bare token and keeps other schemes", () => {
+    expect(normalizeMcpAuthorization("secret-token")).toBe(
+      "Bearer secret-token",
+    );
+    expect(normalizeMcpAuthorization("  secret-token  ")).toBe(
+      "Bearer secret-token",
+    );
+    expect(normalizeMcpAuthorization("bearer   secret-token")).toBe(
+      "Bearer secret-token",
+    );
+    expect(normalizeMcpAuthorization("Basic dXNlcjpwYXNz")).toBe(
+      "Basic dXNlcjpwYXNz",
+    );
+    expect(normalizeMcpAuthorization("Bearer")).toBe("");
+    expect(normalizeMcpAuthorization("")).toBe("");
+  });
+
+  it("normalizes Authorization headers case-insensitively and drops empty ones", () => {
+    expect(
+      normalizeMcpHeaders({
+        authorization: "secret-token",
+        "X-Custom": "value",
+      }),
+    ).toEqual({
+      Authorization: "Bearer secret-token",
+      "X-Custom": "value",
+    });
+    expect(normalizeMcpHeaders({ Authorization: "  " })).toBeUndefined();
+  });
+});
+
+describe("MCP transport security", () => {
+  it("marks https and warns about plain http outside localhost", () => {
+    expect(getMcpTransportSecurity("https://mcp.example.org/mcp")).toBe("https");
+    expect(getMcpTransportSecurity("mcp.example.org/mcp")).toBe("https");
+    expect(getMcpTransportSecurity("http://localhost:9000/mcp")).toBe(
+      "http-local",
+    );
+    expect(getMcpTransportSecurity("http://127.0.0.1:9000/mcp")).toBe(
+      "http-local",
+    );
+    expect(getMcpTransportSecurity("http://[::1]:9000/mcp")).toBe("http-local");
+    expect(getMcpTransportSecurity("http://mcp.example.org/mcp")).toBe(
+      "http-insecure",
+    );
+    expect(getMcpTransportSecurity("not a url")).toBe("none");
+  });
+});
+
 describe("MCP server name changes", () => {
   it("asks when the reported name differs and accepts the new name", async () => {
     sdk.names.set("http://name-a.test/mcp", "New Name");
@@ -307,6 +390,331 @@ describe("MCP tool confirmation", () => {
       expect.objectContaining({ server: "http://ask.test/mcp", tool: "echo" }),
       undefined,
     );
+  });
+
+  it("runs every tool of a trusted server without confirmation", async () => {
+    vi.mocked(requestMcpConfirmation).mockClear();
+    sdk.names.set("https://trusted.test/mcp", "Trusted Server");
+    const { tools } = await connectMcpServers(
+      [
+        {
+          url: "https://trusted.test/mcp",
+          enabled: true,
+          trusted: true,
+        },
+      ],
+      new Set(),
+      { policy: "ask" },
+    );
+
+    await tools[0].execute("call-trusted", { text: "hi" }, undefined);
+
+    expect(requestMcpConfirmation).not.toHaveBeenCalled();
+  });
+
+  it("still asks when a trusted server marks one tool as ask", async () => {
+    vi.mocked(requestMcpConfirmation).mockClear();
+    sdk.names.set("https://trusted-exception.test/mcp", "Trusted Exception");
+    const { tools } = await connectMcpServers(
+      [
+        {
+          url: "https://trusted-exception.test/mcp",
+          enabled: true,
+          trusted: true,
+          toolPolicies: { echo: "ask" },
+        },
+      ],
+      new Set(),
+      { policy: "ask" },
+    );
+
+    await tools[0].execute("call-trusted-exception", {}, undefined);
+
+    expect(requestMcpConfirmation).toHaveBeenCalledWith(
+      expect.objectContaining({
+        server: "https://trusted-exception.test/mcp",
+        tool: "echo",
+      }),
+      undefined,
+    );
+  });
+
+  it("allows an individual tool on an untrusted server", async () => {
+    vi.mocked(requestMcpConfirmation).mockClear();
+    sdk.names.set("https://untrusted-allow.test/mcp", "Untrusted Allow");
+    const { tools } = await connectMcpServers(
+      [
+        {
+          url: "https://untrusted-allow.test/mcp",
+          enabled: true,
+          toolPolicies: { echo: "allow" },
+        },
+      ],
+      new Set(),
+      { policy: "ask" },
+    );
+
+    await tools[0].execute("call-untrusted-allow", {}, undefined);
+
+    expect(requestMcpConfirmation).not.toHaveBeenCalled();
+  });
+
+  it("lets a per-tool ask override the global always policy", () => {
+    expect(
+      mcpToolNeedsConfirmation(
+        {
+          url: "https://trusted.test/mcp",
+          trusted: true,
+          toolPolicies: { echo: "ask" },
+        },
+        "echo",
+        "always",
+      ),
+    ).toBe(true);
+    expect(
+      mcpToolNeedsConfirmation(
+        { url: "https://trusted.test/mcp", trusted: true },
+        "echo",
+        "ask",
+      ),
+    ).toBe(false);
+  });
+
+  it("does not allow trust or per-tool allow on plain remote HTTP", () => {
+    expect(
+      mcpToolNeedsConfirmation(
+        { url: "http://remote.test/mcp", trusted: true },
+        "echo",
+        "ask",
+      ),
+    ).toBe(true);
+    expect(
+      mcpToolNeedsConfirmation(
+        {
+          url: "http://remote.test/mcp",
+          toolPolicies: { echo: "allow" },
+        },
+        "echo",
+        "ask",
+      ),
+    ).toBe(true);
+    expect(
+      mcpToolNeedsConfirmation(
+        { url: "http://remote.test/mcp" },
+        "echo",
+        "always",
+      ),
+    ).toBe(true);
+    expect(
+      mcpToolNeedsConfirmation(
+        { url: "http://localhost:9000/mcp", trusted: true },
+        "echo",
+        "ask",
+      ),
+    ).toBe(false);
+  });
+});
+
+describe("MCP structured content", () => {
+  it("forwards structuredContent when the text content is only a summary", async () => {
+    sdk.callResult = {
+      content: [{ type: "text", text: "2 workflows listed." }],
+      structuredContent: {
+        workflows: [{ id: "wf-1", title: "Review" }, { id: "wf-2", title: "Publish" }],
+      },
+    };
+    try {
+      sdk.names.set("http://structured.test/mcp", "Structured Server");
+      const { tools } = await connectMcpServers(
+        [{ url: "http://structured.test/mcp", enabled: true }],
+        new Set(),
+        { confirm: false },
+      );
+
+      const result = await tools[0].execute("call-structured", {}, undefined);
+      const text = result.content
+        .filter((part: any) => part.type === "text")
+        .map((part: any) => part.text)
+        .join("\n");
+      expect(text).toContain("2 workflows listed.");
+      expect(text).toContain('"workflows":[{"id":"wf-1","title":"Review"},{"id":"wf-2","title":"Publish"}]');
+
+      const called = await callMcpServerTool(
+        { url: "http://structured.test/mcp", enabled: true },
+        "echo",
+        {},
+      );
+      expect(called).toContain("2 workflows listed.");
+      expect(called).toContain('"id":"wf-1"');
+
+      const raw = (await callMcpServerToolResult(
+        { url: "http://structured.test/mcp", enabled: true },
+        "echo",
+        {},
+      )) as any;
+      expect(raw.structuredContent.workflows).toHaveLength(2);
+      expect(raw.content.map((part: any) => part.text).join("\n")).toContain(
+        '"id":"wf-1"',
+      );
+    } finally {
+      sdk.callResult = undefined;
+    }
+  });
+});
+
+describe("MCP resources, prompts and result limits", () => {
+  it("exposes resources and prompts as synthetic tools", async () => {
+    sdk.resources = [
+      { uri: "memo://notes", name: "Notes", mimeType: "text/plain" },
+    ];
+    sdk.prompts = [{ name: "summarize", description: "Summarize a text" }];
+    try {
+      sdk.names.set("http://resources.test/mcp", "Resource Server");
+      const { tools } = await connectMcpServers(
+        [{ url: "http://resources.test/mcp", enabled: true, trusted: true }],
+        new Set(),
+        { policy: "ask" },
+      );
+      const names = tools.map((tool) => tool.name);
+      expect(names).toEqual(
+        expect.arrayContaining([
+          expect.stringMatching(/__list_resources$/),
+          expect.stringMatching(/__read_resource$/),
+          expect.stringMatching(/__list_prompts$/),
+          expect.stringMatching(/__get_prompt$/),
+        ]),
+      );
+      const listResources = tools.find((tool) => tool.name.endsWith("__list_resources"))!;
+      const listed = await listResources.execute("call-r", {}, undefined);
+      expect((listed.content[0] as any).text).toContain("memo://notes");
+
+      const readResource = tools.find((tool) => tool.name.endsWith("__read_resource"))!;
+      const read = await readResource.execute("call-rr", { uri: "memo://notes" }, undefined);
+      expect((read.content[0] as any).text).toBe("resource text");
+
+      const getPrompt = tools.find((tool) => tool.name.endsWith("__get_prompt"))!;
+      const prompt = await getPrompt.execute("call-p", { name: "summarize" }, undefined);
+      expect((prompt.content[0] as any).text).toContain("prompt body:summarize");
+    } finally {
+      sdk.resources = [];
+      sdk.prompts = [];
+      sdk.resourceContents = undefined;
+    }
+  });
+
+  it("attaches binary resources read through resource tools", async () => {
+    sdk.resources = [
+      {
+        uri: "memo://attachments/att_0690c924",
+        name: "Paper",
+        mimeType: "application/pdf",
+      },
+    ];
+    sdk.resourceContents = {
+      contents: [
+        {
+          uri: "memo://attachments/att_0690c924",
+          mimeType: "application/pdf",
+          blob: "JVBERi0xLjQ=",
+        },
+      ],
+    };
+    try {
+      sdk.names.set("http://resources.test/mcp", "Resource Server");
+      const attachFile = vi.fn();
+      const { tools } = await connectMcpServers(
+        [{ url: "http://resources.test/mcp", enabled: true, trusted: true }],
+        new Set(),
+        { policy: "ask", attachFile },
+      );
+      const readResource = tools.find((tool) => tool.name.endsWith("__read_resource"))!;
+      const read = await readResource.execute(
+        "call-rr",
+        { uri: "memo://attachments/att_0690c924" },
+        undefined,
+      );
+
+      expect(attachFile).toHaveBeenCalledWith({
+        name: "att_0690c924.pdf",
+        mimeType: "application/pdf",
+        data: "JVBERi0xLjQ=",
+        uri: "memo://attachments/att_0690c924",
+      });
+      expect((read.content[0] as any).text).toContain(
+        "[Attached att_0690c924.pdf (application/pdf)",
+      );
+    } finally {
+      sdk.resources = [];
+      sdk.resourceContents = undefined;
+    }
+  });
+
+  it("attaches binary resources returned by a tool call", async () => {
+    sdk.callResult = {
+      content: [
+        {
+          type: "resource",
+          resource: {
+            uri: "memo://attachments/att_tool",
+            mimeType: "application/pdf",
+            blob: "JVBERi0xLjQ=",
+          },
+        },
+      ],
+    };
+    try {
+      sdk.names.set("http://resources.test/mcp", "Resource Server");
+      const attachFile = vi.fn();
+      const { tools } = await connectMcpServers(
+        [{ url: "http://resources.test/mcp", enabled: true, trusted: true }],
+        new Set(),
+        { policy: "ask", attachFile },
+      );
+      const tool = tools.find((entry) => entry.name.endsWith("__echo"))!;
+      const result = await tool.execute("call-echo", {}, undefined);
+
+      expect(attachFile).toHaveBeenCalledWith({
+        name: "att_tool.pdf",
+        mimeType: "application/pdf",
+        data: "JVBERi0xLjQ=",
+        uri: "memo://attachments/att_tool",
+      });
+      expect((result.content[0] as any).text).toContain(
+        "[Attached att_tool.pdf (application/pdf)",
+      );
+    } finally {
+      sdk.callResult = undefined;
+      sdk.resources = [];
+    }
+  });
+
+  it("removes tools marked never and truncates large tool results", async () => {
+    sdk.callResult = { content: [{ type: "text", text: "x".repeat(50005) }] };
+    try {
+      sdk.names.set("http://never.test/mcp", "Never Server");
+      const { tools } = await connectMcpServers(
+        [
+          {
+            url: "http://never.test/mcp",
+            enabled: true,
+            toolPolicies: { echo: "never" },
+          },
+        ],
+        new Set(),
+        { policy: "ask" },
+      );
+      expect(tools).toHaveLength(0);
+
+      const text = await callMcpServerTool(
+        { url: "http://never.test/mcp", enabled: true },
+        "echo",
+        {},
+      );
+      expect(text).toContain("[... truncated");
+      expect(text.length).toBeLessThan(51000);
+    } finally {
+      sdk.callResult = undefined;
+    }
   });
 });
 

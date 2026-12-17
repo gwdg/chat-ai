@@ -64,6 +64,47 @@ describe("MetaChangesPanel", () => {
     }
   });
 
+  it("shows the last check as an absolute, readable timestamp", () => {
+    const at = new Date("2026-06-15T12:34:00Z").getTime();
+    localStorage.setItem("chatai.meta.last-check", String(at));
+    localStorage.setItem(
+      "chatai.meta.last-check-result",
+      JSON.stringify({ at, text: "Report" }),
+    );
+
+    render(
+      <MemoryRouter>
+        <MetaChangesPanel userSettings={{}} />
+      </MemoryRouter>,
+    );
+
+    const lastCheck = document.querySelector('[data-guide="meta-last-check"]');
+    expect(lastCheck).not.toBeNull();
+    expect(lastCheck.tagName).toBe("TIME");
+    expect(lastCheck).toHaveAttribute("dateTime", new Date(at).toISOString());
+    expect(lastCheck).toHaveTextContent("Last checked:");
+    expect(lastCheck).toHaveTextContent("2026");
+    expect(lastCheck.textContent).not.toMatch(/ago|minutes?|hours?/i);
+    expect(lastCheck.getAttribute("title")).toContain("2026");
+  });
+
+  it("explains the What's New feature in a tooltip", () => {
+    render(
+      <MemoryRouter>
+        <MetaChangesPanel userSettings={{}} />
+      </MemoryRouter>,
+    );
+
+    expect(
+      document.querySelector('[data-guide="meta-changes-info"]'),
+    ).not.toBeNull();
+    fireEvent.mouseEnter(screen.getByText("What's New"));
+
+    expect(screen.getByRole("tooltip")).toHaveTextContent(
+      "Shows chats, topics, memories, agents, sessions and files changed since the last check.",
+    );
+  });
+
   it("keeps a workspace-scoped result separate from the global Meta result", () => {
     localStorage.setItem(
       "chatai.meta.last-check-result:ws-1",

@@ -1024,8 +1024,14 @@ export const featureGuides = {
   mcp_server: {
     titleKey: "feature_guide.mcp_server.title",
     prompt:
-      "Configure an MCP server once in the sidebar's MCP Servers section — either from the public catalog or by entering a URL — test the connection, then select the server for this chat under MCP Servers in GWDG Tools.",
-    keywords: ["mcp", "mcp server", "model context protocol"],
+      "Configure an MCP server once in the sidebar's MCP Servers section — either from the public catalog or by entering a URL — test the connection, optionally mark the server as trusted or require confirmation for individual tools, then select the server for this chat under MCP Servers in GWDG Tools.",
+    keywords: [
+      "mcp",
+      "mcp server",
+      "model context protocol",
+      "trusted mcp server",
+      "mcp confirmation",
+    ],
     steps: [
       {
         target: '[data-guide="mcp-servers-add"]',
@@ -2419,6 +2425,37 @@ export const featureGuides = {
       },
     ],
   },
+  meta_chat_changes: {
+    titleKey: "feature_guide.meta_chat_changes.title",
+    prompt:
+      "Use the What's New panel next to the Meta chat or a workspace chat. Hover the info icon to read what it reports, click Check now to refresh chats, topics, memories, agents, sessions and files changed since the last check, and follow links in the report.",
+    keywords: [
+      "what's new",
+      "whats new panel",
+      "what is new",
+      "was ist neu",
+      "check now",
+      "changes panel",
+      "recent changes",
+      "last check",
+    ],
+    steps: [
+      {
+        target: '[data-guide="meta-chat"]',
+        textKey: "feature_guide.meta_chat_changes.step1",
+        completeOnTargetClick: true,
+      },
+      {
+        target: '[data-guide="meta-changes-info"]',
+        textKey: "feature_guide.meta_chat_changes.step2",
+      },
+      {
+        target: '[data-guide="meta-check-now"]',
+        textKey: "feature_guide.meta_chat_changes.step3",
+        completeOnTargetClick: true,
+      },
+    ],
+  },
   meta_chat_digest: {
     titleKey: "feature_guide.meta_chat_digest.title",
     prompt:
@@ -2590,6 +2627,7 @@ export const FEATURE_GUIDE_AVAILABILITY = {
   meta_chat_pins: metaChatAvailable,
   meta_chat_agents: () => metaChatAvailable() && isAgentsEnabled(),
   meta_chat_workspaces: () => metaChatAvailable() && isFeatureEnabled("workspaces"),
+  meta_chat_changes: metaChatAvailable,
   meta_chat_digest: metaChatAvailable,
   meta_chat_mcp: () => metaChatAvailable() && isFeatureEnabled("mcp_servers"),
 };
@@ -2610,6 +2648,7 @@ export const FEATURE_CATEGORIES = {
     "meta_chat_pins",
     "meta_chat_agents",
     "meta_chat_workspaces",
+    "meta_chat_changes",
     "meta_chat_digest",
     "meta_chat_mcp",
   ],
@@ -2769,6 +2808,7 @@ const germanGuideKeywords = {
   meta_chat_pins: ["metachat anheften", "chat anheften", "chat nicht mehr anheften", "thema anheften", "angeheftete chats", "anheften metachat"],
   meta_chat_agents: ["metachat agenten", "agentenstatus", "agent verlauf", "agent dateien", "agent datei abrufen", "agent prompt", "agent unterbrechen"],
   meta_chat_workspaces: ["metachat arbeitsbereich", "arbeitsbereich verknüpfen", "arbeitsbereich trennen", "workspace link"],
+  meta_chat_changes: ["was ist neu", "what's new", "was ist neu panel", "jetzt prüfen", "neues panel", "letzte prüfung", "änderungen melden"],
   meta_chat_digest: ["metachat neuigkeiten", "was gibt es neues", "letzte aktivität", "neue agent dateien", "tagesübersicht"],
   meta_chat_mcp: ["metachat mcp", "mcp status", "mcp werkzeuge", "mcp server hinzufügen", "mcp server testen"],
   meta_chat_usage: ["metachat", "meta chat", "metachat verwend", "metachat öffn"],
