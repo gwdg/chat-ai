@@ -288,6 +288,19 @@ function historyFor(messages, { maxMessages, maxChars }) {
  * The member reads the shared transcript with the teammates' names attached, so it
  * can tell an earlier answer apart from the user's instruction.
  */
+export function paradigmInstruction(paradigm = "memory") {
+  if (paradigm === "relay") {
+    return "Relay round: you see the conversation before this round and only the previous teammate's answer, not earlier answers from this round. Continue the chain from that answer.";
+  }
+  if (paradigm === "debate") {
+    return "Debate round: respond directly to the previous speaker's answer when there is one. State agreement or disagreement explicitly, test the assumptions, and add a stronger alternative instead of repeating.";
+  }
+  if (paradigm === "report") {
+    return "Independent report round: the other members report separately and do not see your answer. Give your own best findings from your role.";
+  }
+  return "";
+}
+
 export function buildParticipantPayload({
   participant,
   team,
@@ -298,6 +311,7 @@ export function buildParticipantPayload({
   settings = {},
   language = "en",
   stimulus = false,
+  paradigm = "memory",
   tools = null,
 }) {
   const history = historyFor(messages, {
@@ -308,6 +322,7 @@ export function buildParticipantPayload({
   const toolDefinitions =
     Array.isArray(tools) && tools.length ? tools : TEAM_TOOLS;
   const voice = participantVoice(participant);
+  const paradigmNote = paradigmInstruction(paradigm);
   return {
     settings: {
       model,
@@ -326,6 +341,7 @@ export function buildParticipantPayload({
         // behind the task instructions.
         content: [
           participant.prompt.trim(),
+          ...(paradigmNote ? ["", paradigmNote] : []),
           "",
           teamLanguageInstruction(language),
           `If you have nothing new to add, answer exactly ${PASS}.`,
@@ -356,6 +372,7 @@ export function buildChairPayload({
   model,
   stimulus = false,
   maxTurns = MAX_TEAM_TURNS,
+  paradigm = "memory",
 }) {
   const history = historyFor(messages, {
     maxMessages: MAX_CHAIR_MESSAGES,
@@ -377,6 +394,12 @@ export function buildChairPayload({
     .filter((entry) => entry.excerpt)
     .map((entry) => `- ${entry.name}: ${entry.excerpt}`)
     .join("\n");
+  const paradigmRule =
+    paradigm === "relay"
+      ? "\n- This is a relay round: each member sees only the previous answer. Pick the next member who can move the chain forward from it."
+      : paradigm === "debate"
+        ? "\n- This is a debate round: alternate speakers. After the first answer, pick a different member who can challenge or disagree with the latest speaker; never pick the same member twice in a row while another member can respond."
+        : "";
   return {
     settings: { model, temperature: 0, top_p: 0.2 },
     messages: [
@@ -394,7 +417,7 @@ How to choose:
 - Prefer a member who has not answered in this round yet. Do not pick the same member twice unless the user asked them directly or their first answer left a concrete gap.
 - Choose "user" when a decision, missing input or clarification is needed before more team answers would help.
 - Choose "stop" when the answer is complete, all useful angles are covered, members agree on the same point, or the team is repeating itself.
-- A member may answer PASS; a PASS is not an answer and must not be counted as progress.
+- A member may answer PASS; a PASS is not an answer and must not be counted as progress.${paradigmRule}
 
 Members: ${slugs.join(", ")}.${
             roleLines ? `\nMember roles:\n${roleLines}` : ""

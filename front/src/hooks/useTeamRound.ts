@@ -34,6 +34,10 @@ import { updateTeamRound } from "../team/roundStore";
 import { resolveTeamLanguage } from "../team/language";
 import { refreshCatalogueProfiles } from "../team/profileRefresh";
 import {
+  normalizeTeamDiscussionParadigm,
+  type TeamDiscussionParadigm,
+} from "../team/paradigm";
+import {
   CONSULTATION_LEAD_PROMPT,
   DEVILS_ADVOCATE_PROMPT,
   secondOpinionProfile,
@@ -218,6 +222,7 @@ export function useTeamRound({
     // workspace contributes no members, but their own `enabled` flags stay as they
     // are, so switching the team back on restores the selection.
     const languages = new Map<string, "en" | "de">();
+    const discussionParadigms = new Map<string, TeamDiscussionParadigm>();
     const suggestRepliesByWorkspace = new Map<string, boolean>();
     const activeIds: string[] = [];
     const caps: number[] = [];
@@ -226,6 +231,10 @@ export function useTeamRound({
       languages.set(
         workspaceId,
         resolveTeamLanguage(row?.teamLanguage, i18n.language),
+      );
+      discussionParadigms.set(
+        workspaceId,
+        normalizeTeamDiscussionParadigm(row?.teamDiscussionParadigm),
       );
       suggestRepliesByWorkspace.set(
         workspaceId,
@@ -241,8 +250,11 @@ export function useTeamRound({
     const allowsReplySuggestions = activeIds.some(
       (id) => suggestRepliesByWorkspace.get(id) !== false,
     );
-    // One loop answers for every attached workspace, so the strictest cap wins.
+    // One loop answers for every attached workspace, so the strictest cap wins
+    // and the first active workspace's paradigm shapes the shared round.
     const maxTurns = Math.min(...caps);
+    const paradigm =
+      discussionParadigms.get(activeIds[0]) ?? "memory";
 
     const members = await listEnabledTeamParticipants(activeIds);
     if (!members.length) return;
@@ -304,6 +316,19 @@ export function useTeamRound({
         : assistantMention
           ? i18n.t("team.reason_assistant")
           : null;
+    // Report rounds ask every enabled member independently, up to the round
+    // cap, without chair calls or visibility into one another's answers. A
+    // mention or the play button only decides who goes first.
+    const reportQueue: TeamParticipantRow[] = [];
+    if (paradigm === "report") {
+      const ordered = forcedFirst
+        ? [
+            ...members.filter((member) => member.slug === forcedFirst),
+            ...members.filter((member) => member.slug !== forcedFirst),
+          ]
+        : members;
+      reportQueue.push(...ordered.slice(0, maxTurns));
+    }
 
     if (cancelledRef.current) return;
     runningRef.current = true;
@@ -385,6 +410,7 @@ export function useTeamRound({
       const roundId = `team-round-${Date.now()}`;
       let suggestions: string[] = [];
       let lastSpeaker: (typeof members)[number] | null = null;
+      let lastTeamAnswer: any = null;
       let pendingMentionSlug: string | null = null;
       let pendingMentionReason: string | null = null;
       for (let turn = 0; turn < maxTurns; turn += 1) {
@@ -402,7 +428,15 @@ export function useTeamRound({
 
         let next = null;
         let reason = null;
-        if (turn === 0 && forcedFirst) {
+        if (paradigm === "report") {
+          const queued = reportQueue.shift();
+          if (!queued) break;
+          next = queued.slug;
+          reason =
+            turn === 0 && forcedFirst === queued.slug
+              ? forcedReason
+              : i18n.t("team.reason_report");
+        } else if (turn === 0 && forcedFirst) {
           next = forcedFirst;
           reason = forcedReason;
         } else if (pendingMentionSlug) {
@@ -418,6 +452,7 @@ export function useTeamRound({
             model,
             stimulus,
             maxTurns,
+            paradigm,
           });
           let chairText = "";
           for await (const chunk of chatCompletions(chairPayload, timeout, true)) {
@@ -435,6 +470,19 @@ export function useTeamRound({
           }
           next = decision.next;
           reason = decision.reason ?? null;
+          if (paradigm === "debate" && lastSpeaker?.slug === next) {
+            const others = speaking.filter(
+              (item) => item.slug !== lastSpeaker.slug,
+            );
+            const alternative =
+              others.find(
+                (item) =>
+                  !answered.some((entry) => entry.name === item.name),
+              ) ?? others[0];
+            if (!alternative) break;
+            next = alternative.slug;
+            reason = i18n.t("team.reason_debate_alternate");
+          }
         }
 
         const member = members.find((item) => item.slug === next);
@@ -450,10 +498,21 @@ export function useTeamRound({
           reason,
         });
 
+        // Report members never see other answers from this round. A relay
+        // member sees the conversation before the round plus only the answer
+        // immediately before theirs, not earlier answers in the chain.
+        const baseMessages = snapshot.messages || [];
+        const turnMessages =
+          paradigm === "report"
+            ? baseMessages
+            : paradigm === "relay" && lastTeamAnswer
+              ? [...baseMessages, lastTeamAnswer]
+              : roundMessages;
+
         const result = await runParticipantTurn({
           participant: member,
           team: members,
-          messages: roundMessages,
+          messages: turnMessages,
           answered,
           fileIndex: indexes.get(member.workspaceId) || [],
           // A member may name its own model; the chat's model is the fallback.
@@ -462,6 +521,7 @@ export function useTeamRound({
           timeout,
           language: languages.get(member.workspaceId) ?? "en",
           stimulus,
+          paradigm,
           vfs: workspace?.vfs,
           toolset: toolsets.get(member.workspaceId) ?? null,
           signal: turnAbort.signal,
@@ -506,7 +566,7 @@ export function useTeamRound({
             excerpt.length > 160 ? `${excerpt.slice(0, 157)}…` : excerpt,
         });
         lastSpeaker = member;
-        roundMessages.push({
+        const answerMessage = {
           role: "assistant",
           content: [{ type: "text", text: result.text }],
           meta: {
@@ -520,21 +580,25 @@ export function useTeamRound({
             teamTurnId: turnId,
             teamRoundId: roundId,
           },
-        });
+        };
+        roundMessages.push(answerMessage);
+        lastTeamAnswer = answerMessage;
         // The play button asks that one character to answer; the round ends here.
         if (onlyMember) break;
-        const mentionedNext = parseTeamMention(
-          result.text,
-          members.filter(
-            (item) =>
-              item.slug !== member.slug &&
-              !declined.has(item.slug) &&
-              !answered.some((entry) => entry.name === item.name),
-          ),
-        );
-        if (mentionedNext) {
-          pendingMentionSlug = mentionedNext.slug;
-          pendingMentionReason = i18n.t("team.reason_teammate");
+        if (paradigm !== "report") {
+          const mentionedNext = parseTeamMention(
+            result.text,
+            members.filter(
+              (item) =>
+                item.slug !== member.slug &&
+                !declined.has(item.slug) &&
+                !answered.some((entry) => entry.name === item.name),
+            ),
+          );
+          if (mentionedNext) {
+            pendingMentionSlug = mentionedNext.slug;
+            pendingMentionReason = i18n.t("team.reason_teammate");
+          }
         }
       }
 

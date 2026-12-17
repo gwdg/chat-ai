@@ -468,6 +468,7 @@ export async function updateWorkspace(
       | "teamLanguage"
       | "teamEnabled"
       | "teamMaxTurns"
+      | "teamDiscussionParadigm"
       | "teamShareOutput"
       | "teamSuggestReplies"
     >
@@ -517,6 +518,12 @@ export async function updateWorkspace(
       : {}),
     ...(typeof patch.teamSuggestReplies === "boolean"
       ? { teamSuggestReplies: patch.teamSuggestReplies }
+      : {}),
+    ...(patch.teamDiscussionParadigm === "memory" ||
+    patch.teamDiscussionParadigm === "relay" ||
+    patch.teamDiscussionParadigm === "report" ||
+    patch.teamDiscussionParadigm === "debate"
+      ? { teamDiscussionParadigm: patch.teamDiscussionParadigm }
       : {}),
     ...(Number.isFinite(patch.teamMaxTurns)
       ? {

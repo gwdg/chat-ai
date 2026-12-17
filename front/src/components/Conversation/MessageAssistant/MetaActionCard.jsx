@@ -68,6 +68,7 @@ import {
   addTeamMemberFromPrompt,
   removeTeamMember,
 } from "../../../team/actions";
+import { normalizeTeamDiscussionParadigm } from "../../../team/paradigm";
 import { getDefaultSettings } from "../../../utils/conversationUtils";
 import { isConversationSettingLocked, isInterfaceSettingKey } from "../../../utils/metaActions";
 import { parseArcanaShareRef } from "../../../utils/arcanaShareLink";
@@ -839,6 +840,12 @@ export default function MetaActionCard({
           language: t(`team.language_${action.language}`),
         });
       }
+      if (action.op === "paradigm") {
+        return t("meta_chat.team_paradigm_summary", {
+          workspace,
+          paradigm: t(`team.paradigm_${action.paradigm}`),
+        });
+      }
       if (action.op === "share") {
         return t("meta_chat.team_share_summary", {
           workspace,
@@ -1385,6 +1392,16 @@ export default function MetaActionCard({
           });
           continue;
         }
+        if (action.op === "paradigm") {
+          teamPlan.push({
+            action,
+            workspaceId: workspace.id,
+            previousParadigm: normalizeTeamDiscussionParadigm(
+              workspace.teamDiscussionParadigm,
+            ),
+          });
+          continue;
+        }
         if (action.op === "share") {
           teamPlan.push({
             action,
@@ -1713,6 +1730,13 @@ export default function MetaActionCard({
             teamLanguage: action.language,
           });
           entry.expectedLanguage = action.language;
+          continue;
+        }
+        if (action.op === "paradigm") {
+          await updateWorkspace(workspaceId, {
+            teamDiscussionParadigm: action.paradigm,
+          });
+          entry.expectedParadigm = action.paradigm;
           continue;
         }
         if (action.op === "share") {
@@ -2126,6 +2150,17 @@ export default function MetaActionCard({
           }
           continue;
         }
+        if (action.op === "paradigm") {
+          const current = await getWorkspace(workspaceId);
+          if (
+            normalizeTeamDiscussionParadigm(
+              current?.teamDiscussionParadigm,
+            ) !== (entry.expectedParadigm ?? action.paradigm)
+          ) {
+            throw new Error("Team discussion paradigm changed");
+          }
+          continue;
+        }
         if (action.op === "share") {
           const current = await getWorkspace(workspaceId);
           if (
@@ -2312,6 +2347,12 @@ export default function MetaActionCard({
         if (action.op === "language") {
           await updateWorkspace(workspaceId, {
             teamLanguage: entry.previousLanguage,
+          });
+          continue;
+        }
+        if (action.op === "paradigm") {
+          await updateWorkspace(workspaceId, {
+            teamDiscussionParadigm: entry.previousParadigm,
           });
           continue;
         }

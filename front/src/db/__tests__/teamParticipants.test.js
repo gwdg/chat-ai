@@ -120,6 +120,24 @@ describe("team participants", () => {
     expect((await getWorkspace("w1"))?.teamMaxTurns).toBe(3);
   });
 
+  it("stores a valid team discussion paradigm and ignores unknown values", async () => {
+    await db.workspaces.put({
+      id: "w1",
+      name: "Research",
+      createdAt: 0,
+      lastModified: 0,
+    });
+
+    await updateWorkspace("w1", { teamDiscussionParadigm: "debate" });
+    expect((await getWorkspace("w1"))?.teamDiscussionParadigm).toBe("debate");
+
+    await updateWorkspace("w1", { teamDiscussionParadigm: "relay" });
+    expect((await getWorkspace("w1"))?.teamDiscussionParadigm).toBe("relay");
+
+    await updateWorkspace("w1", { teamDiscussionParadigm: "invalid" });
+    expect((await getWorkspace("w1"))?.teamDiscussionParadigm).toBe("relay");
+  });
+
   it("refuses a second member with the same name", async () => {
     await saveTeamParticipant({
       workspaceId: "w1",
