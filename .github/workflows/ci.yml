@@ -26,3 +26,23 @@ jobs:
         run: cd back && npm ci && node --test test-bridge.mjs
       - name: E2E typecheck
         run: cd e2e && npm ci && npx tsc --noEmit
+
+  performance:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            front/package-lock.json
+            e2e/package-lock.json
+      - name: Install front and E2E dependencies
+        run: |
+          cd front && npm ci
+          cd ../e2e && npm ci
+      - name: Install Chromium
+        run: cd e2e && npx playwright install --with-deps chromium
+      - name: Performance budgets
+        run: cd e2e && npm run test:perf

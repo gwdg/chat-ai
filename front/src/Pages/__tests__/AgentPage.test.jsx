@@ -85,6 +85,10 @@ vi.mock("../../workspace/workspaceRoot", () => ({
   createWorkspaceRootProvider: () => null,
 }));
 
+vi.mock("../../components/Layout/AppFrame", () => ({
+  default: ({ children }) => <div>{children}</div>,
+}));
+
 import AgentPage from "../AgentPage";
 
 const workspace = { id: "ws-1", name: "Workspace 1" };

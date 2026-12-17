@@ -69,6 +69,20 @@ export const MOCK_MODELS = [
     input: ["text"],
     output: ["text"],
   },
+  {
+    // `secrets/front-local-conf.json` starts on the bridge alias of the same
+    // model. The selector needs the capability arrays for whichever stored id
+    // the app opens with, so the local-stack config can run the same suite.
+    id: "bridge/deepseek-v4.1-flash-1017",
+    name: "Alpha Mock Model",
+    description: "Deterministic test model used by the browser suite.",
+    company: "GWDG",
+    contextLength: 128000,
+    releaseDate: "2026-01-01",
+    external: false,
+    input: ["text"],
+    output: ["text"],
+  },
 ];
 
 export const MOCK_TITLE = "Mocked conversation title";
@@ -233,7 +247,11 @@ export async function mockApi(
 
 /** The first-visit welcome dialog covers the app until it is dismissed. */
 export async function dismissWelcome(page: Page): Promise<void> {
-  const skip = page.getByRole("button", { name: "Skip tour" });
+  // The welcome dialog follows the interface language; the German suite must
+  // be able to dismiss it too.
+  const skip = page.getByRole("button", {
+    name: /^(Skip tour|Tour überspringen)$/,
+  });
   try {
     await skip.waitFor({ state: "visible", timeout: 8_000 });
     await skip.click();
@@ -249,26 +267,41 @@ export async function openApp(page: Page, path = "/"): Promise<void> {
   await dismissWelcome(page);
 }
 
+/**
+ * The single-column layout: below 768 px or on a short (landscape) viewport.
+ * Mirrors `front/src/hooks/usePanelLayout.ts`.
+ */
+export function isCompactViewport(page: Page): boolean {
+  const viewport = page.viewportSize();
+  if (!viewport) return false;
+  return viewport.width < 768 || viewport.height <= 520;
+}
+
 /** The sidebar is docked on desktop, a rail on tablets and a drawer on phones. */
 export async function openSidebar(page: Page): Promise<void> {
   const width = page.viewportSize()?.width ?? 1280;
+  const compact = isCompactViewport(page);
 
-  if (width < 1280) {
+  if (compact || width < 1280) {
     // `isVisible()` cannot detect the closed drawer: it stays in the DOM and is
     // only translated off-screen, which Playwright still reports as visible.
     if (await sidebarDrawerOpen(page)) return;
 
-    if (width < 768) {
+    if (compact) {
       const hamburger = page.locator("nav button.touch-manipulation").first();
       await hamburger.click();
     } else {
-      const expand = page.getByRole("button", { name: "Expand" }).first();
-      await expand.click();
+      // The rail's middle area opens the expanded panel and has no translated
+      // label, so it works in every interface language.
+      await page.locator("#placeholder").click();
     }
 
     await expect
-      .poll(() => sidebarDrawerOpen(page), { timeout: 5_000 })
-      .toBe(true);
+      .poll(
+        async () => (await page.locator("#sidebardrawer").boundingBox())?.x ?? -1,
+        { timeout: 5_000 },
+      )
+      .toBeGreaterThanOrEqual(0);
     return;
   }
 
@@ -306,7 +339,7 @@ export async function startTutorial(page: Page, title: string) {
 /** True when the overlay sidebar drawer is covering the content. */
 async function sidebarDrawerOpen(page: Page): Promise<boolean> {
   const width = page.viewportSize()?.width ?? 1280;
-  if (width >= 1280) return false;
+  if (width >= 1280 && !isCompactViewport(page)) return false;
   const className = await page
     .locator("#sidebardrawer")
     .getAttribute("class")
@@ -323,7 +356,7 @@ export async function closeSidebarOverlay(page: Page): Promise<void> {
 
   // The drawer has its own close button. Clicking the backdrop's centre is not
   // reliable because the drawer is wide enough on tablets to cover it.
-  const close = page.getByRole("button", { name: "Close Sidebar" }).first();
+  const close = page.locator('#sidebardrawer [data-guide="close-sidebar"]').first();
   if (await close.isVisible().catch(() => false)) {
     await close.click();
   } else {
@@ -349,20 +382,21 @@ export async function closeSidebarOverlay(page: Page): Promise<void> {
 export async function showTutorialPanel(page: Page) {
   const panel = page.locator("div[data-guide-keep-open]");
   const width = page.viewportSize()?.width ?? 1280;
+  const compact = isCompactViewport(page);
 
   if (await sidebarDrawerOpen(page)) return panel;
 
-  if (width < 768) {
+  if (compact) {
     const hamburger = page.locator("nav button.touch-manipulation").first();
     if (await hamburger.isVisible().catch(() => false)) await hamburger.click();
   } else if (width < 1280) {
-    const compact = page
+    const railButton = page
       .locator('button[title^="Tutorial progress"]')
       .first();
-    if (await compact.isVisible().catch(() => false)) await compact.click();
+    if (await railButton.isVisible().catch(() => false)) await railButton.click();
   }
 
-  if (width < 1280) {
+  if (compact || width < 1280) {
     await expect
       .poll(() => sidebarDrawerOpen(page), { timeout: 5_000 })
       .toBe(true);

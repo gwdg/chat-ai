@@ -57,7 +57,9 @@ test.describe("workspace", () => {
     // The right-hand panel is `hidden` below the md breakpoint, so a phone
     // shows the chat home without it. From md up it starts collapsed to a rail
     // below the 1280 px desktop breakpoint, so a tablet has to expand it.
-    const wideLayout = (page.viewportSize()?.width ?? 1280) >= 768;
+    const viewportWidth = page.viewportSize()?.width ?? 1280;
+    const wideLayout = viewportWidth >= 768;
+    const dockedLayout = viewportWidth >= 1280;
 
     await doc.step(
       "Create the workspace",
@@ -85,6 +87,23 @@ test.describe("workspace", () => {
           page.getByText("No chats in this workspace yet"),
         ).toBeVisible();
 
+        // The navigation mount closes a phone's left sheet. Wait for the slide
+        // to finish so the step's screenshot shows the workspace, not the
+        // closing drawer over it.
+        if (!dockedLayout) {
+          // The new page mounts its own shell, so the overlay appears for a
+          // moment and then slides out. Wait for a mounted, fully closed sheet:
+          // the step's screenshot is taken right after this body returns.
+          await expect
+            .poll(async () => {
+              const drawer = page.locator("#sidebardrawer");
+              if (!(await drawer.count())) return false;
+              const box = await drawer.boundingBox();
+              return Boolean(box && box.x + box.width <= 1);
+            })
+            .toBe(true);
+        }
+
         // The storage no longer has a card of its own on the page: it is the
         // Files tab of the shared right-hand panel.
         if (!wideLayout) {
@@ -95,7 +114,7 @@ test.describe("workspace", () => {
         }
 
         const expand = page.getByRole("button", {
-          name: "Expand What's New",
+          name: "Expand right side panel",
         });
         if (await expand.isVisible().catch(() => false)) await expand.click();
         await expect(

@@ -218,6 +218,7 @@ export default function MicButton({
                     : ""
                 }`}
                 type="button"
+                aria-label={isRecording ? t("common.record_stop") : t("common.record_start")}
                 data-guide="mic"
                 onClick={handleAudioClick}
                 onMouseDown={handleAudioMouseDown}

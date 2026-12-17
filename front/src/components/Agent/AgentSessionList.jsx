@@ -6,6 +6,7 @@ import {
 } from "@headlessui/react";
 import {
   Add,
+  Bot,
   Checkmark,
   Edit,
   OverflowMenuVertical,
@@ -16,7 +17,8 @@ import { CloudOff, GitBranch } from "lucide-react";
 
 import {
   deleteAgentSession,
-  sessionLabel,
+  formatRelativeTime,
+  sessionDisplayLabel,
 } from "../../agents/agentSessions";
 import { useModal } from "../../modals/ModalContext";
 import { useToast } from "../../hooks/useToast";
@@ -35,6 +37,10 @@ const SessionRow = ({
   agent,
   depth,
   active,
+  status,
+  fallbackStatus,
+  lastUserAt,
+  ordinal,
   summary,
   workspaces = [],
   sessionWorkspaceIds,
@@ -47,8 +53,16 @@ const SessionRow = ({
   subLabel,
 }) => {
   const { t } = useTranslation();
-  // Subagent sessions keep the branch marker; a top-level session needs no icon.
-  const Icon = depth > 0 ? GitBranch : null;
+  const Icon = depth > 0 ? GitBranch : Bot;
+  const effectiveStatus = status || fallbackStatus || "checking";
+  const statusClass =
+    effectiveStatus === "working"
+      ? "bg-warning animate-pulse motion-reduce:animate-none"
+      : effectiveStatus === "error"
+        ? "bg-error"
+        : effectiveStatus === "ready"
+          ? "bg-success"
+          : "bg-base-content/20";
   const assignedWorkspaceIds =
     sessionWorkspaceIds?.get?.(session.id) ?? NO_WORKSPACES;
   const draggable = Boolean(agent?.id && session?.id);
@@ -80,10 +94,23 @@ const SessionRow = ({
         style={{ paddingLeft: `${8 + depth * 14}px` }}
         title={summary || undefined}
       >
-        {Icon && (
-          <Icon size={11} className="shrink-0 text-base-content/45" />
-        )}
-        <span className="min-w-0 flex-1 truncate">{sessionLabel(session)}</span>
+        <span
+          className={`h-1.5 w-1.5 shrink-0 rounded-full ${statusClass}`}
+          title={t(`agents.status_${effectiveStatus}`)}
+          aria-label={t(`agents.status_${effectiveStatus}`)}
+        />
+        <Icon size={11} className="shrink-0 text-base-content/45" />
+        <span className="min-w-0 flex-1 truncate">
+          {sessionDisplayLabel(agent, session, ordinal)}
+        </span>
+        {lastUserAt ? (
+          <span
+            className="shrink-0 text-[9px] tabular-nums text-base-content/45"
+            title={t("agents.last_user_message")}
+          >
+            {formatRelativeTime(lastUserAt)}
+          </span>
+        ) : null}
         {depth > 0 && (
           <span className="shrink-0 rounded bg-base-300 px-1 text-[9px] text-base-content/60">
             {subLabel}
@@ -195,6 +222,9 @@ export default function AgentSessionList({
   agent,
   tree,
   activeSessionId,
+  statuses = {},
+  fallbackStatus = "checking",
+  lastUserAt = {},
   summaries = {},
   workspaces = [],
   sessionWorkspaceIds,
@@ -216,18 +246,29 @@ export default function AgentSessionList({
   const subLabel = t("agents.subagent_short");
   const roots = tree?.roots ?? [];
   const children = tree?.children ?? new Map();
+  const created = (session) =>
+    Number(session?.time?.created ?? session?.time?.updated ?? 0);
+  const rootOrdinals = new Map(
+    [...roots]
+      .sort((left, right) => created(left) - created(right))
+      .map((session, index) => [session.id, index + 1]),
+  );
 
   const renameSession = (session) => {
     openModal("agentSessionRename", { agent, session });
   };
 
-  const renderSession = (session, depth = 0) => (
+  const renderSession = (session, depth = 0, ordinal = null) => (
     <div key={session.id}>
       <SessionRow
-        session={session}
         agent={agent}
+        session={session}
         depth={depth}
+        ordinal={ordinal}
         active={activeSessionId === session.id}
+        status={statuses[session.id]}
+        fallbackStatus={fallbackStatus}
+        lastUserAt={lastUserAt[session.id]}
         summary={summaries[session.id]?.summary}
         workspaces={workspaces}
         sessionWorkspaceIds={sessionWorkspaceIds}
@@ -239,8 +280,8 @@ export default function AgentSessionList({
         onToggleWorkspace={onToggleWorkspace}
         subLabel={subLabel}
       />
-      {(children.get(session.id) || []).map((child) =>
-        renderSession(child, depth + 1),
+      {(children.get(session.id) || []).map((child, index) =>
+        renderSession(child, depth + 1, ordinal ? `${ordinal}.${index + 1}` : null),
       )}
     </div>
   );
@@ -312,7 +353,9 @@ export default function AgentSessionList({
             {t(emptyKey)}
           </p>
         )}
-        {roots.map((session) => renderSession(session))}
+        {roots.map((session) =>
+          renderSession(session, 0, rootOrdinals.get(session.id) ?? null),
+        )}
       </div>
     </div>
   );

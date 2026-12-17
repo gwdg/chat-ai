@@ -12,6 +12,22 @@ import OpenAI from "openai";
 import { registerBridge } from "./bridge.mjs";
 
 const app = express();
+const backHost = process.env.BACK_HOST || "127.0.0.1";
+const backToken = process.env.BACK_AUTH_TOKEN || "";
+const loopbackHost = new Set(["127.0.0.1", "::1", "localhost"]);
+if (!loopbackHost.has(backHost) && !backToken) {
+  console.error(
+    `Refusing to listen on ${backHost} without BACK_AUTH_TOKEN; use 127.0.0.1 or configure an authenticated gateway.`,
+  );
+  process.exit(1);
+}
+const allowedOrigins = (
+  process.env.BACK_CORS_ORIGIN ||
+  "http://localhost:8080,http://localhost:8088,http://127.0.0.1:8088"
+)
+  .split(",")
+  .map((origin) => origin.trim())
+  .filter(Boolean);
 
 // Path to the external config file
 const CONFIG_LOCATION = process.env.CONFIG_LOCATION || "../secrets/back.json";
@@ -139,6 +155,27 @@ function multipart(req) {
     for (const one of [file].flat()) form.append(name, new Blob([one.data], { type: one.mimetype }), one.name);
   }
   return form;
+}
+
+app.use(
+  cors({
+    origin: (origin, callback) =>
+      allowedOrigins.includes(origin || "") || !origin
+        ? callback(null, true)
+        : callback(new Error("origin is not allowed")),
+  })
+);
+if (backToken) {
+  app.use((req, res, next) => {
+    if (req.method === "OPTIONS") return next();
+    if (
+      req.headers.authorization !== `Bearer ${backToken}` &&
+      req.headers["x-back-token"] !== backToken
+    ) {
+      return res.status(401).json({ error: "unauthorized" });
+    }
+    next();
+  });
 }
 
 // Global request limitations
@@ -1072,8 +1109,9 @@ app.post("/chat/completions", async (req, res) => {
 });
 
 // Start Chat AI Backend App
-const server = app.listen(port, () => {
-  console.log(`Chat AI Backend listening on port ${port}`);
+const server = app.listen(port, backHost, () => {
+  console.log(`Chat AI backend listening on port ${port}`);
+
 });
 
 registerBridge({

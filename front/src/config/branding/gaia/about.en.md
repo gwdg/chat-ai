@@ -39,3 +39,8 @@ You can review and change what you have agreed to in the profile under *Chat pre
 ## Contact
 
 Questions about the service: see the [GAIA documentation](https://gaia.pages.gwdg.de/gaia/). Problems with the app itself can be reported with the bug report button in the footer.
+
+## For students and teachers
+
+- [GAIA for students](/gaia/studierende.html) – learning path, adaptive practice, mistake notebook and course material.
+- [GAIA for teachers](/gaia/lehrende.html) – coverage, participation, question quality, material impact and content gaps.

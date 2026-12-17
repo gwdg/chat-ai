@@ -16,6 +16,7 @@ import { useToast } from "../../hooks/useToast";
 import { downloadBlob } from "../../utils/download";
 import MetaChangesPanel from "../Meta/MetaChangesPanel";
 import { useWorkspaceList } from "../../db/workspaceDb";
+import { usePanelLayout } from "../../hooks/usePanelLayout";
 import WorkspacePreviewTab from "./WorkspacePreviewTab";
 import WorkspaceStorageTree from "./WorkspaceStorageTree";
 
@@ -73,28 +74,6 @@ function WorkspaceFilesTab({ workspaceIds, names, onPreview, conversationId }) {
     </div>
   );
 }
-
-// Below md the panel is hidden by CSS, so it must not claim the preview — the
-// docked chat preview keeps working on narrow screens exactly as before.
-const useWidePanel = () => {
-  const [wide, setWide] = useState(
-    () =>
-      typeof window === "undefined" ||
-      typeof window.matchMedia !== "function" ||
-      window.matchMedia("(min-width: 768px)").matches,
-  );
-  useEffect(() => {
-    if (typeof window === "undefined" || typeof window.matchMedia !== "function") {
-      return undefined;
-    }
-    const query = window.matchMedia("(min-width: 768px)");
-    const sync = () => setWide(query.matches);
-    sync();
-    query.addEventListener?.("change", sync);
-    return () => query.removeEventListener?.("change", sync);
-  }, []);
-  return wide;
-};
 
 /**
  * The Preview tab: one place that shows whatever file was clicked last, whether it
@@ -180,7 +159,6 @@ export default function WorkspaceRightPanel({
   userSettings,
   scope,
   scopeKey,
-  replaceChat = false,
 }) {
   const { t } = useTranslation();
   const location = useLocation();
@@ -191,15 +169,21 @@ export default function WorkspaceRightPanel({
     closeFilePreview,
     registerPreviewHost,
   } = useFilePreview();
-  const wide = useWidePanel();
+  const { isCompact } = usePanelLayout();
+  // On a compact screen the panel replaces the chat, so it must not claim the
+  // docked preview: the full-screen preview layer above the panel owns it.
+  const wide = !isCompact;
   // Entering a workspace, or one of its chats, lands on the Files tab: that is what
   // the workspace is for. What's New stays one click away in the strip.
   const [activeTab, setActiveTab] = useState("files");
   // The tab a file was opened from, so the chevron can put the user back there.
   const [originTab, setOriginTab] = useState("files");
   // A click in the sidebar asks for the panel, not just the files: the intent rides
-  // on the router state of the selection that brought the user here.
-  const openOnArrive = Boolean(location.state?.openWorkspacePanel);
+  // on the router state of the selection that brought the user here. On a compact
+  // screen that intent is ignored, so a chat or workspace always opens its content
+  // first; the top bar's toggle is the only way to the panel there.
+  const hasArrivalIntent = Boolean(location.state?.openWorkspacePanel);
+  const openOnArrive = hasArrivalIntent && !isCompact;
   const [expandSignal, setExpandSignal] = useState(openOnArrive ? 1 : 0);
   const arrivalRef = useRef(location.key);
   const activeTabRef = useRef(activeTab);
@@ -211,22 +195,24 @@ export default function WorkspaceRightPanel({
   // Moving to another chat keeps this component mounted, so a later arrival has to put
   // the panel back on Files and unfold it on its own; the mount above already did.
   useEffect(() => {
-    if (arrivalRef.current === location.key || !openOnArrive) return;
+    if (arrivalRef.current === location.key || !hasArrivalIntent) return;
     arrivalRef.current = location.key;
+    if (isCompact) return;
     setActiveTab("files");
     setOriginTab("files");
     setExpandSignal((value) => value + 1);
-  }, [location.key, openOnArrive]);
+  }, [location.key, hasArrivalIntent, isCompact]);
 
   // The intent is spent on the arrival it rode in with: a reload or a Back must not
-  // unfold the panel again over a rail the user folded themselves.
+  // unfold the panel again over a rail the user folded themselves. It is consumed on
+  // a compact screen too, so rotating later cannot unfold it.
   useEffect(() => {
-    if (!openOnArrive) return;
+    if (!hasArrivalIntent) return;
     navigate(`${location.pathname}${location.search}`, {
       replace: true,
       state: { ...(location.state ?? {}), openWorkspacePanel: false },
     });
-  }, [location.key, openOnArrive, navigate]);
+  }, [location.key, hasArrivalIntent, navigate]);
 
   const ids = useMemo(
     () => [...new Set((workspaceIds ?? []).filter(Boolean))],
@@ -237,13 +223,15 @@ export default function WorkspaceRightPanel({
     [workspaces],
   );
 
-  // Newest click wins: switch to the Preview tab whenever a file arrives.
+  // Newest click wins: switch to the Preview tab whenever a file arrives. On a
+  // compact screen the file opens in the full-screen preview layer above the
+  // panel, so the panel stays on the list the user came from.
   useEffect(() => {
-    if (!filePreview?.key) return;
+    if (!filePreview?.key || isCompact) return;
     const previous = activeTabRef.current;
     if (previous && previous !== "preview") setOriginTab(previous);
     setActiveTab("preview");
-  }, [filePreview?.key]);
+  }, [filePreview?.key, isCompact]);
 
   // Back only leaves the Preview tab — the file stays open so the tab is still there to return to.
   const backToOrigin = useCallback(() => {
@@ -330,12 +318,11 @@ export default function WorkspaceRightPanel({
       tabs={tabs}
       activeTab={activeTab}
       onActiveTabChange={setActiveTab}
-      revealSignal={filePreview?.key ?? 0}
+      revealSignal={isCompact ? 0 : filePreview?.key ?? 0}
       expandSignal={expandSignal}
       collapsedStorageKey={chatCollapsedKey}
       defaultCollapsed={ids.length ? undefined : true}
       showChanges={ids.length > 0}
-      fullWidth={replaceChat}
     />
   );
 }

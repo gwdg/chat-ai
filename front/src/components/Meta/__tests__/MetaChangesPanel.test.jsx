@@ -19,6 +19,11 @@ const setViewportWidth = (width) => {
     writable: true,
     value: width,
   });
+  Object.defineProperty(window, "innerHeight", {
+    configurable: true,
+    writable: true,
+    value: 900,
+  });
 };
 
 beforeEach(() => {
@@ -292,7 +297,7 @@ describe("MetaChangesPanel", () => {
     expect(localStorage.getItem("chatai.meta.changes-collapsed")).toBe("false");
   });
 
-  it("hides the closed rail on a phone", () => {
+  it("takes no room on a phone while it is closed", () => {
     setViewportWidth(375);
     localStorage.setItem("chatai.meta.changes-collapsed", "true");
 
@@ -307,13 +312,13 @@ describe("MetaChangesPanel", () => {
       </MemoryRouter>,
     );
 
-    const expand = screen.getByRole("button", {
-      name: "Expand right side panel",
-    });
-    expect(expand.closest("aside")).toHaveClass("hidden");
+    expect(screen.queryByRole("tablist")).toBeNull();
+    expect(
+      screen.queryByRole("button", { name: "Expand right side panel" }),
+    ).toBeNull();
   });
 
-  it("toggles from the header's right-panel button", () => {
+  it("toggles from the header's right-panel button without storing a phone choice", () => {
     setViewportWidth(375);
     localStorage.setItem("chatai.meta.changes-collapsed", "true");
 
@@ -334,7 +339,8 @@ describe("MetaChangesPanel", () => {
     });
 
     expect(screen.getByRole("tablist")).toBeInTheDocument();
-    expect(localStorage.getItem("chatai.meta.changes-collapsed")).toBe("false");
+    // A phone choice is per visit; it must not override the desktop preference.
+    expect(localStorage.getItem("chatai.meta.changes-collapsed")).toBe("true");
 
     act(() => {
       window.dispatchEvent(new CustomEvent("chatai:toggle-right-side-panel"));

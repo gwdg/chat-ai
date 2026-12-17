@@ -9,12 +9,14 @@ import {
   getAgent,
   removeAgent,
   setAgentPinned,
+  updateAgent,
 } from "../../../agents/agentStore";
 import { db } from "../../../db";
 import {
   attachWorkspaceAgent,
   attachWorkspaceAgentSession,
   createWorkspace,
+  detachWorkspaceAgent,
 } from "../../../db/workspaceDb";
 import { buildSessionTree } from "../../../agents/agentSessions";
 import { pinnedStateId } from "../pinnedState";
@@ -37,6 +39,9 @@ const mocks = vi.hoisted(() => ({
   status: vi.fn(async () => ({})),
   notifyError: vi.fn(),
   deleteServiceAgent: vi.fn(async () => null),
+  startServiceAgent: vi.fn(async () => ({ status: "running" })),
+  stopServiceAgent: vi.fn(async () => ({ status: "terminated" })),
+  getHarnessStatus: vi.fn(async () => ({ connected: true, events: 1 })),
   serviceAgentRows: [],
   listServiceAgents: vi.fn(async () => []),
   sessionTree: { roots: [], all: [], children: new Map() },
@@ -49,6 +54,7 @@ vi.mock("../../../apis/opencodeAgents", () => ({
   interruptOpencodeSession: (...args) => mocks.interrupt(...args),
   deleteOpencodeSession: (...args) => mocks.deleteSession(...args),
   getOpencodeSessionStatus: (...args) => mocks.status(...args),
+  getOpencodeLastUserAt: vi.fn(async () => null),
   isAgentServerUnavailable: (error) =>
     error?.code === "AGENT_SERVER_UNAVAILABLE",
   DIRECT_AGENT_BLOCKED:
@@ -60,6 +66,9 @@ vi.mock("../../../hooks/useToast", () => ({
 }));
 vi.mock("../../../apis/agentService", () => ({
   deleteServiceAgent: (...args) => mocks.deleteServiceAgent(...args),
+  startServiceAgent: (...args) => mocks.startServiceAgent(...args),
+  stopServiceAgent: (...args) => mocks.stopServiceAgent(...args),
+  getHarnessStatus: (...args) => mocks.getHarnessStatus(...args),
   listServiceAgents: (...args) => mocks.listServiceAgents(...args),
   serviceOpencodeUrl: (id) => `/agents/${id}/opencode`,
 }));
@@ -80,11 +89,15 @@ beforeEach(async () => {
   mocks.status.mockReset();
   mocks.notifyError.mockReset();
   mocks.deleteServiceAgent.mockReset();
+  mocks.startServiceAgent.mockReset();
+  mocks.stopServiceAgent.mockReset();
   mocks.listServiceAgents.mockReset();
   mocks.interrupt.mockResolvedValue(null);
   mocks.deleteSession.mockResolvedValue(null);
   mocks.status.mockResolvedValue({});
   mocks.deleteServiceAgent.mockResolvedValue(null);
+  mocks.startServiceAgent.mockResolvedValue({ status: "running" });
+  mocks.stopServiceAgent.mockResolvedValue({ status: "terminated" });
   mocks.serviceAgentRows = [];
   mocks.listServiceAgents.mockImplementation(async () => mocks.serviceAgentRows);
   mocks.sessionTree = { roots: [], all: [], children: new Map() };
@@ -232,6 +245,78 @@ describe("AgentList", () => {
 
     await waitFor(() => expect(order).toEqual(["interrupt", "delete"]));
     expect(screen.queryByText("HPC project 1")).not.toBeInTheDocument();
+  });
+
+  it("re-seeds the active session when an agent is attached again", async () => {
+    const workspaceId = await createWorkspace("Research");
+    mocks.sessionTree = buildSessionTree([
+      { id: "session-1", title: "Active session", time: { updated: 20 } },
+    ]);
+
+    renderAgentList();
+    addAgentThroughModal();
+
+    await act(async () => {
+      await attachWorkspaceAgent(workspaceId, "agent-1");
+    });
+    await waitFor(async () => {
+      const links = await db.workspace_agent_sessions
+        .where("workspaceId")
+        .equals(workspaceId)
+        .toArray();
+      expect(links).toHaveLength(1);
+    });
+
+    await act(async () => {
+      await detachWorkspaceAgent(workspaceId, "agent-1");
+    });
+    await act(async () => {
+      await attachWorkspaceAgent(workspaceId, "agent-1");
+    });
+
+    await waitFor(async () => {
+      const links = await db.workspace_agent_sessions
+        .where("workspaceId")
+        .equals(workspaceId)
+        .toArray();
+      expect(links).toHaveLength(1);
+    });
+  });
+
+  it("closes and starts a service agent from its menu", async () => {
+    renderAgentList();
+    addServiceAgentThroughModal();
+
+    fireEvent.click(screen.getByRole("button", { name: "Agent options" }));
+    fireEvent.click(screen.getByRole("button", { name: "Close agent" }));
+    await waitFor(() =>
+      expect(mocks.stopServiceAgent).toHaveBeenCalledWith("svc-1"),
+    );
+    await waitFor(() =>
+      expect(getAgent("agent-1")?.serviceStatus).toBe("terminated"),
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Agent options" }));
+    fireEvent.click(screen.getByRole("button", { name: "Start agent" }));
+    await waitFor(() =>
+      expect(mocks.startServiceAgent).toHaveBeenCalledWith("svc-1"),
+    );
+    await waitFor(() =>
+      expect(getAgent("agent-1")?.serviceStatus).toBe("running"),
+    );
+  });
+
+  it("keeps a service agent closed when starting it fails", async () => {
+    renderAgentList();
+    addServiceAgentThroughModal();
+    act(() => updateAgent("agent-1", { serviceStatus: "terminated" }));
+    mocks.startServiceAgent.mockRejectedValueOnce(new Error("start failed"));
+
+    fireEvent.click(screen.getByRole("button", { name: "Agent options" }));
+    fireEvent.click(screen.getByRole("button", { name: "Start agent" }));
+
+    await waitFor(() => expect(mocks.notifyError).toHaveBeenCalled());
+    expect(getAgent("agent-1")?.serviceStatus).toBe("terminated");
   });
 
   it("deletes the service agent after its session", async () => {

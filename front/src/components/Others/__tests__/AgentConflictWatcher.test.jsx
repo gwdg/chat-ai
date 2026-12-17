@@ -16,6 +16,7 @@ import interfaceSettingsReducer from "../../../Redux/reducers/interfaceSettingsS
 const mocks = vi.hoisted(() => ({
   notifyError: vi.fn(),
   deleteServiceAgent: vi.fn(async () => null),
+  listServiceAgents: vi.fn(async () => []),
 }));
 
 vi.mock("../../../hooks/useToast", () => ({
@@ -27,6 +28,7 @@ vi.mock("../../../apis/agentService", async (importOriginal) => {
   return {
     ...actual,
     deleteServiceAgent: (...args) => mocks.deleteServiceAgent(...args),
+    listServiceAgents: (...args) => mocks.listServiceAgents(...args),
   };
 });
 
@@ -70,6 +72,8 @@ beforeEach(() => {
   mocks.notifyError.mockReset();
   mocks.deleteServiceAgent.mockReset();
   mocks.deleteServiceAgent.mockResolvedValue(null);
+  mocks.listServiceAgents.mockReset();
+  mocks.listServiceAgents.mockResolvedValue([]);
   localStorage.clear();
 });
 
@@ -99,7 +103,7 @@ describe("AgentConflictWatcher", () => {
     );
   });
 
-  it("stays on an unrelated page", async () => {
+  it("keeps a terminated agent so it can be continued", async () => {
     addServiceAgent("agent-2", "service-2", "Researcher");
     renderWatcher("/chat");
 
@@ -109,7 +113,9 @@ describe("AgentConflictWatcher", () => {
       status: "terminated",
     });
 
-    await waitFor(() => expect(getAgent("agent-2")).toBeUndefined());
+    await Promise.resolve();
+    expect(getAgent("agent-2")).toBeDefined();
+    expect(mocks.deleteServiceAgent).not.toHaveBeenCalled();
     expect(screen.getByTestId("path").textContent).toBe("/chat");
   });
 
@@ -124,6 +130,22 @@ describe("AgentConflictWatcher", () => {
     await waitFor(() => expect(getAgent("agent-3")).toBeUndefined());
     expect(mocks.deleteServiceAgent).toHaveBeenCalledTimes(1);
     expect(mocks.notifyError).toHaveBeenCalledTimes(1);
+  });
+
+  it("removes a service-managed agent that no longer exists on the service", async () => {
+    addAgent({
+      id: "agent-ghost",
+      name: "Ghost",
+      serviceAgentId: "service-ghost",
+      serviceManaged: true,
+      serverUrl: "http://agent-service:8090/agents/service-ghost/opencode",
+    });
+    mocks.listServiceAgents.mockResolvedValue([]);
+    renderWatcher("/agent/agent-ghost");
+
+    await waitFor(() => expect(getAgent("agent-ghost")).toBeUndefined());
+    expect(screen.getByTestId("path").textContent).toBe("/chat");
+    expect(mocks.deleteServiceAgent).not.toHaveBeenCalled();
   });
 
   it("keeps a healthy agent that is only starting", () => {

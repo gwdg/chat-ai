@@ -390,7 +390,7 @@ export default function WorkspaceList({
       <button
         type="button"
         onClick={() => dispatch(toggleTopic("__workspaces__"))}
-        className="flex min-w-0 flex-1 cursor-pointer items-center gap-1 rounded-md text-left text-[11px] font-semibold uppercase tracking-wide text-base-content/70 transition hover:text-base-content"
+        className="flex min-h-6 min-w-0 flex-1 cursor-pointer items-center gap-1 rounded-md text-left text-[11px] font-semibold uppercase tracking-wide text-base-content/70 transition hover:text-base-content"
         aria-expanded={!collapsed}
       >
         <ChevronDown
@@ -542,7 +542,7 @@ export default function WorkspaceList({
               <Popover className="relative">
                 <PopoverButton
                   data-guide="workspace-menu"
-                  className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-base-content/40 opacity-0 transition hover:bg-base-300 hover:text-base-content group-hover:opacity-100 focus:outline-none"
+                  className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-base-content/40 opacity-0 transition hover:bg-base-300 hover:text-base-content group-hover:opacity-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
                   title={t("workspace.workspace_options")}
                   aria-label={t("workspace.workspace_options")}
                 >

@@ -148,7 +148,14 @@ export const sanitizeHtmlDocument = (
 // DOMPurify discards <head> content entirely (it only returns body content).
 // Well-formed pages put their CSS/JS in <head>, so without this the whole
 // stylesheet would be lost. Move <style>, <script> and stylesheet <link>
-// elements out of <head> and into <body> so they survive sanitization.
+// elements out of <head> and to the start of <body> so they survive
+// sanitization.
+//
+// They must stay ahead of the body, not go to its end: a page that loads a
+// library in <head> and uses it in an inline <script> in <body> (Chart.js,
+// D3, ...) breaks with "X is not defined" once the head script runs last.
+// The position after <body> keeps the original execution order, and CSS still
+// applies before any body content paints.
 export const relocateHeadAssets = (html) => {
   const headMatch = html.match(/<head\b[^>]*>([\s\S]*?)<\/head>/i);
   if (!headMatch) return html;
@@ -162,12 +169,13 @@ export const relocateHeadAssets = (html) => {
   );
   if (!assets.length) return html;
   let result = html.replace(/<head\b[^>]*>[\s\S]*?<\/head>/i, "");
-  const closeIdx = result.search(/<\/body>/i);
   const insert = assets.join("\n");
-  if (closeIdx !== -1) {
-    result = result.slice(0, closeIdx) + insert + "\n" + result.slice(closeIdx);
+  const bodyMatch = result.match(/<body\b[^>]*>/i);
+  if (bodyMatch) {
+    const at = bodyMatch.index + bodyMatch[0].length;
+    result = result.slice(0, at) + "\n" + insert + result.slice(at);
   } else {
-    result = result + insert;
+    result = insert + "\n" + result;
   }
   return result;
 };

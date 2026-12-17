@@ -2,8 +2,11 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   closeAgentSessions,
+  createAgentSession,
   fetchAgentSessions,
+  formatRelativeTime,
   mergeMessageHistory,
+  sessionDisplayLabel,
   syncSessionHistory,
 } from "../agentSessions";
 import { addAgent, getAgent } from "../agentStore";
@@ -406,5 +409,59 @@ describe("closeAgentSessions", () => {
     expect(result.closed).toEqual([]);
     expect(result.failed).toHaveLength(1);
     expect(result.failed[0].sessionId).toBe("s1");
+  });
+});
+
+
+describe("session labels", () => {
+  it("numbers legacy default names without renaming custom titles", () => {
+    const owner = { name: "test" };
+    expect(sessionDisplayLabel(owner, { title: "test session" }, 2)).toBe(
+      "Session 2",
+    );
+    expect(sessionDisplayLabel(owner, { title: "test agent" }, 3)).toBe(
+      "Session 3",
+    );
+    expect(sessionDisplayLabel(owner, { title: "Investigate logs" }, 4)).toBe(
+      "Investigate logs",
+    );
+  });
+
+  it("formats relative times in compact units", () => {
+    const now = 1_000_000_000_000;
+    expect(formatRelativeTime(now - 5_000, now)).toBe("now");
+    expect(formatRelativeTime(now - 5 * 60_000, now)).toBe("5m");
+    expect(formatRelativeTime(now - 3 * 60 * 60_000, now)).toBe("3h");
+    expect(formatRelativeTime(now - 2 * 24 * 60 * 60_000, now)).toBe("2d");
+  });
+});
+
+describe("createAgentSession", () => {
+  it("reads server sessions when the cache is cold", async () => {
+    addAgent({ id: "agent-cold", name: "One", sessionId: "s1" });
+    apiMocks.sessions.mockResolvedValue([{ id: "s1", title: "Session 1" }]);
+    apiMocks.children.mockResolvedValue([]);
+
+    await createAgentSession(getAgent("agent-cold"));
+
+    expect(apiMocks.create).toHaveBeenCalledWith(
+      expect.objectContaining({ id: "agent-cold" }),
+      "Session 2",
+    );
+  });
+
+  it("uses the next stable default session number", async () => {
+    addAgent({ id: "agent-number", name: "One", sessionId: "s1" });
+    await saveAgentSessions("agent-number", [
+      { id: "s1", title: "Session 1" },
+      { id: "s2", title: "Session 3" },
+    ]);
+
+    await createAgentSession(getAgent("agent-number"));
+
+    expect(apiMocks.create).toHaveBeenCalledWith(
+      expect.objectContaining({ id: "agent-number" }),
+      "Session 4",
+    );
   });
 });

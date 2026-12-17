@@ -13,6 +13,7 @@ import {
   setCurrentBrand,
   withBase,
 } from "../brands";
+import { isBrandExternalAllowed } from "../brandPolicy";
 
 describe("brand lookup", () => {
   it("resolves the default Chat AI brand", () => {
@@ -51,9 +52,21 @@ describe("brand lookup", () => {
     const brand = getBrandProfile("gaia");
     expect(brand.restrictions.modules).toMatchObject({
       agent: true,
-      agents: false,
+      agents: true,
       arcanas: true,
     });
+  });
+
+  it("offers external references in rendered HTML for GAIA and its tutor sub-brand", () => {
+    for (const id of ["gaia", "gaia-tutor"]) {
+      expect(
+        isBrandExternalAllowed("external_references", getBrandProfile(id))
+      ).toBe(true);
+    }
+    // The gate is still a restriction: web search stays off for GAIA.
+    expect(isBrandExternalAllowed("web_search", getBrandProfile("gaia"))).toBe(
+      false
+    );
   });
 
   it("shows the sidebar Courses section for GAIA and its sub-brand", () => {

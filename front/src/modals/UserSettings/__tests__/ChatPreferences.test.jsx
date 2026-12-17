@@ -3,6 +3,7 @@ import { Provider } from "react-redux";
 import { configureStore } from "@reduxjs/toolkit";
 import { describe, expect, it, vi } from "vitest";
 
+import { setCurrentBrand } from "../../../config/brands";
 import userSettingsReducer from "../../../Redux/reducers/userSettingsReducer";
 import interfaceSettingsReducer from "../../../Redux/reducers/interfaceSettingsSlice";
 import UserSettingsModal from "../UserSettingsModal";
@@ -176,6 +177,32 @@ describe("User settings tabs", () => {
 
     expect(store.getState().user_settings.advanced_mode).toBe(true);
     expect(advancedSwitch).toHaveAttribute("aria-checked", "true");
+  });
+
+  it("removes the HTML rendering controls when the brand fixes them", () => {
+    setCurrentBrand({
+      id: "locked-rendering",
+      restrictions: { locks: { html_rendering: true } },
+    });
+    try {
+      renderTab("advanced");
+
+      expect(
+        screen.queryByRole("switch", { name: "Load external references" }),
+      ).not.toBeInTheDocument();
+      expect(
+        screen.queryByRole("group", { name: "Render HTML blocks" }),
+      ).not.toBeInTheDocument();
+      expect(
+        screen.queryByRole("group", { name: "Sanitization" }),
+      ).not.toBeInTheDocument();
+      // The rest of the rendering preferences stay available.
+      expect(
+        screen.getByRole("switch", { name: "Render Typst blocks" }),
+      ).toBeInTheDocument();
+    } finally {
+      setCurrentBrand(null);
+    }
   });
 
   it("offers the MCP tool policy in the advanced tab", () => {

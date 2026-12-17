@@ -27,6 +27,13 @@ vi.mock("react-i18next", () => ({
 vi.mock("../../../hooks/useWindowSize", () => ({
   useWindowSize: () => ({ isMobile: false, isTablet: false, isDesktop: true }),
 }));
+vi.mock("../../../hooks/usePanelLayout", () => ({
+  usePanelLayout: () => ({
+    isCompact: false,
+    isDockedSidebar: true,
+    sheetFullWidth: false,
+  }),
+}));
 vi.mock("../../../hooks/useActiveWorkspaceId", () => ({
   useActiveWorkspaceId: () => null,
 }));

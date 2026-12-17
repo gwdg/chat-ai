@@ -10,10 +10,14 @@ import { SAIA_FS_TARGET } from "./src/saiaFsTarget";
  *
  * Unlike the VLM scenarios in `scenarios/`, these tests drive the app with explicit
  * selectors and mocked upstream APIs, so they need no model, no API key and no
- * judgement. Every run starts a dedicated Vite dev server on port 8090 unless
- * `E2E_APP_URL` points at an already running instance.
+ * judgement. A normal run starts a dedicated Vite dev server on port 8090;
+ * `E2E_PERF=1` instead builds and serves the production preview on port 8097.
+ * `E2E_APP_URL` points either mode at an already running instance.
  */
-const APP_URL = process.env.E2E_APP_URL ?? "http://127.0.0.1:8090";
+const PERF_MODE = process.env.E2E_PERF === "1";
+const PERF_APP_URL = process.env.E2E_PERF_APP_URL ?? "http://127.0.0.1:8097";
+const APP_URL =
+  process.env.E2E_APP_URL ?? (PERF_MODE ? PERF_APP_URL : "http://127.0.0.1:8090");
 const USE_EXTERNAL_APP = Boolean(process.env.E2E_APP_URL);
 
 /**
@@ -54,6 +58,8 @@ const OPENCODE_ENABLED = process.env.E2E_OPENCODE === "1";
 const OPENCODE_URL = (process.env.E2E_OPENCODE_URL ?? "http://127.0.0.1:4096").replace(/\/$/, "");
 const START_OPENCODE = OPENCODE_ENABLED && !process.env.E2E_OPENCODE_URL;
 const OPENCODE_SPEC = /agent-(opencode|agentic-tasks)\.spec\.ts/;
+/** Responsiveness budgets; one dedicated desktop project, no device matrix. */
+const PERF_SPEC = /performance\.spec\.ts/;
 
 /**
  * The agentic scenario needs a model whose tool calls are deterministic, so the
@@ -177,6 +183,7 @@ if (SAIA_FS_ENABLED && !USE_EXTERNAL_APP) writeSaiaFsConfig();
  * given explicitly or the suite starts the server itself.
  */
 const GATED_ENABLED =
+  !PERF_MODE &&
   !REAL_MODEL_ENABLED &&
   !SAIA_FS_ENABLED &&
   !OPENCODE_ENABLED &&
@@ -188,6 +195,7 @@ const GATED_ENABLED =
  * scenario is dropped there unless its own URL is given explicitly.
  */
 const RAG_ENABLED =
+  !PERF_MODE &&
   !RAG_DISABLED &&
   !REAL_MODEL_ENABLED &&
   !SAIA_FS_ENABLED &&
@@ -196,7 +204,7 @@ const RAG_ENABLED =
 const START_RAG_APP = RAG_ENABLED && !process.env.E2E_RAG_APP_URL;
 
 const webServer: any[] = [];
-if (!USE_EXTERNAL_APP && !REAL_MODEL_ENABLED && !SAIA_FS_ENABLED) {
+if (!USE_EXTERNAL_APP && !PERF_MODE && !REAL_MODEL_ENABLED && !SAIA_FS_ENABLED) {
   webServer.push({
     command:
       "CONFIG_LOCATION=../e2e/fixtures/front.e2e.json npm run dev -- --port 8090 --strictPort",
@@ -204,6 +212,18 @@ if (!USE_EXTERNAL_APP && !REAL_MODEL_ENABLED && !SAIA_FS_ENABLED) {
     url: APP_URL,
     reuseExistingServer: !process.env.CI,
     timeout: 180_000,
+  });
+}
+if (PERF_MODE && !USE_EXTERNAL_APP) {
+  // Build once and serve the production bundle. A dev server's transform cost
+  // is not a property of the shipped app and would make a 2s budget meaningless.
+  webServer.push({
+    command:
+      "CONFIG_LOCATION=../e2e/fixtures/front.e2e.json npm run build && CONFIG_LOCATION=../e2e/fixtures/front.e2e.json npm run preview -- --port 8097 --strictPort",
+    cwd: "../front",
+    url: PERF_APP_URL,
+    reuseExistingServer: false,
+    timeout: 240_000,
   });
 }
 if (GATED_ENABLED && !process.env.E2E_GATED_APP_URL) {
@@ -311,7 +331,14 @@ const chrome = { browserName: "chromium", channel: "chrome" } as const;
 const deviceProjects: Project[] = [
   {
     name: "chrome-desktop",
-    testIgnore: [OPENCODE_SPEC, REAL_SPEC, SAIA_FS_SPEC, GATED_SPEC, RAG_SPEC],
+    testIgnore: [
+        OPENCODE_SPEC,
+        REAL_SPEC,
+        SAIA_FS_SPEC,
+        GATED_SPEC,
+        RAG_SPEC,
+        PERF_SPEC,
+      ],
     use: {
       ...devices["Desktop Chrome"],
       ...chrome,
@@ -320,25 +347,60 @@ const deviceProjects: Project[] = [
   },
   {
     name: "chrome-tablet",
-    testIgnore: [OPENCODE_SPEC, REAL_SPEC, SAIA_FS_SPEC, GATED_SPEC, RAG_SPEC],
+    testIgnore: [
+        OPENCODE_SPEC,
+        REAL_SPEC,
+        SAIA_FS_SPEC,
+        GATED_SPEC,
+        RAG_SPEC,
+        PERF_SPEC,
+      ],
     // 1194 x 834: below the app's 1280 px desktop breakpoint, so it keeps the
     // tablet layout (rail sidebar, drawer-free content) while still being wide.
     use: { ...devices["iPad Pro 11 landscape"], ...chrome },
   },
   {
     name: "chrome-phone",
-    testIgnore: [OPENCODE_SPEC, REAL_SPEC, SAIA_FS_SPEC, GATED_SPEC, RAG_SPEC],
+    testIgnore: [
+        OPENCODE_SPEC,
+        REAL_SPEC,
+        SAIA_FS_SPEC,
+        GATED_SPEC,
+        RAG_SPEC,
+        PERF_SPEC,
+      ],
     use: { ...devices["Pixel 7"], ...chrome },
   },
   {
     name: "firefox-desktop",
-    testIgnore: [OPENCODE_SPEC, REAL_SPEC, SAIA_FS_SPEC, GATED_SPEC, RAG_SPEC],
+    testIgnore: [
+        OPENCODE_SPEC,
+        REAL_SPEC,
+        SAIA_FS_SPEC,
+        GATED_SPEC,
+        RAG_SPEC,
+        PERF_SPEC,
+      ],
     // Same desktop class as chrome-desktop: 1280 x 720 squeezes the Meta chat
     // prompt row far enough that the model chip covers the send button.
     use: {
       ...devices["Desktop Firefox"],
       viewport: { width: 1440, height: 900 },
     },
+  },
+  {
+    // A landscape phone is wider than 768 px but only ~390 px tall. The app has
+    // to treat it as the single-column layout, not as a tablet.
+    name: "chrome-landscape",
+    testMatch: /layout-panels\.spec\.ts/,
+    use: { ...devices["iPhone 13 landscape"], ...chrome },
+  },
+  {
+    // The small-laptop tier: 1024 px keeps the rail plus a slide-over left
+    // sheet, with the right side panel docked beside the content.
+    name: "chrome-small-laptop",
+    testMatch: /layout-panels\.spec\.ts/,
+    use: { ...devices["Desktop Chrome"], ...chrome, viewport: { width: 1024, height: 768 } },
   },
 ];
 
@@ -352,7 +414,7 @@ const realApp = { baseURL: REAL_APP_URL, mockUpstream: false } as const;
 const realDeviceProjects: Project[] = [
   {
     name: "chrome-desktop",
-    testIgnore: [GATED_SPEC, RAG_SPEC],
+    testIgnore: [GATED_SPEC, RAG_SPEC, PERF_SPEC],
     use: {
       ...devices["Desktop Chrome"],
       ...chrome,
@@ -362,17 +424,17 @@ const realDeviceProjects: Project[] = [
   },
   {
     name: "chrome-tablet",
-    testIgnore: [GATED_SPEC, RAG_SPEC],
+    testIgnore: [GATED_SPEC, RAG_SPEC, PERF_SPEC],
     use: { ...devices["iPad Pro 11 landscape"], ...chrome, ...realApp },
   },
   {
     name: "chrome-phone",
-    testIgnore: [GATED_SPEC, RAG_SPEC],
+    testIgnore: [GATED_SPEC, RAG_SPEC, PERF_SPEC],
     use: { ...devices["Pixel 7"], ...chrome, ...realApp },
   },
   {
     name: "firefox-desktop",
-    testIgnore: [GATED_SPEC, RAG_SPEC],
+    testIgnore: [GATED_SPEC, RAG_SPEC, PERF_SPEC],
     use: {
       ...devices["Desktop Firefox"],
       ...realApp,
@@ -446,13 +508,35 @@ if (OPENCODE_ENABLED) {
   });
 }
 
+// One desktop-only performance run. It only exists in E2E_PERF=1 mode, where
+// the webServer builds and serves the production preview; the normal matrix
+// must not run the 2000ms budget against the Vite dev server.
+if (PERF_MODE && !REAL_MODEL_ENABLED && !SAIA_FS_ENABLED && !OPENCODE_ENABLED) {
+  projects.push({
+    name: "performance",
+    testMatch: PERF_SPEC,
+    use: {
+      ...devices["Desktop Chrome"],
+      browserName: "chromium",
+      viewport: { width: 1440, height: 900 },
+    },
+  });
+}
+
 // WebKit needs host libraries that a plain `npm i` does not install. Enable it
 // explicitly after `npx playwright install-deps webkit`. It runs the mocked
 // matrix, so the opt-in modes do not add it.
 if (!REAL_MODEL_ENABLED && !OPENCODE_ENABLED && process.env.E2E_WEBKIT === "1") {
   projects.push({
     name: "webkit-desktop",
-    testIgnore: [OPENCODE_SPEC, REAL_SPEC, SAIA_FS_SPEC, GATED_SPEC, RAG_SPEC],
+    testIgnore: [
+        OPENCODE_SPEC,
+        REAL_SPEC,
+        SAIA_FS_SPEC,
+        GATED_SPEC,
+        RAG_SPEC,
+        PERF_SPEC,
+      ],
     use: { ...devices["Desktop Safari"] },
   });
 }

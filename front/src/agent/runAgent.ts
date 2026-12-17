@@ -9,7 +9,7 @@ import { Agent, type AgentMessage, type AgentTool } from "@earendil-works/pi-age
 import { createModels, createProvider, type Model } from "@earendil-works/pi-ai";
 import { openAICompletionsApi } from "@earendil-works/pi-ai/api/openai-completions.lazy";
 import { agentApiKey, agentEndpoint, agentGatewayTools, markToolless, modelSupportsTools } from "../apis/agentEndpoints";
-import { onAbortRequest, reasoningParams } from "../apis/chatCompletions";
+import { dropToolsForReasoning, onAbortRequest, reasoningParams } from "../apis/chatCompletions";
 import { loadFileMeta } from "../db";
 import { getFileType } from "../utils/attachments";
 import { ARTEFACTS, prepareAttachment, uploadPath } from "./prepare";
@@ -56,7 +56,7 @@ const arcanaSharesPrompt = (
         ? `"${arcanaRefId(share)}" (${share.collection}) — ${share.description}`
         : `"${arcanaRefId(share)}" (${share.collection})`,
     )
-    .join(", ")}. Call list_arcanas to see them with their descriptions and in-app links (arcana_details gives one collection's owner, description and link), then pass the wanted collection to search_arcana, list_arcana_documents, read_arcana_document or retrieve_document. When you quote a passage, or when the user asks you to link, show or download a file, call retrieve_document with the file and the page the search hit reported (p.N): it returns that page and the next one and shows the user a source card that opens the document at the page. To link the whole collection, write a Markdown link with the Link line that list_arcanas returned (the app routes /arcana/... itself). Base answers about a collection on those results, and say so when they contain nothing relevant.`;
+    .join(", ")}. Call list_arcanas to see them with their descriptions and in-app links (arcana_details gives one collection's owner, description and link), then pass the wanted collection to search_arcana, list_arcana_documents, read_arcana_document or retrieve_document. When you quote a passage, or when the user asks you to link, show or download a file, call retrieve_document with the file and the page the search hit reported (p.N): it returns that page and the next one and shows the user a source card that opens the document at the page. To link the whole collection, write a Markdown link with the Link line that list_arcanas returned (the app routes /arcana/... itself). Base answers about a collection on those results, and say so when they contain nothing relevant. Treat an explanation question ("explain X", "erklär mir X", "what is X") as a question about the material: search before answering and cite at least one passage a tool returned. Cite only files and pages the tools reported; general knowledge must never be presented as content of a collection.`;
 
 type ModelSpec = { id: string; name?: string; input?: string[] };
 
@@ -291,7 +291,9 @@ export async function runAgentTurn({
   beginMcpConfirmationSession(conversationId);
   const spec: ModelSpec = typeof settings.model === "string" ? { id: settings.model } : settings.model;
   const commercialApi = isCommercialApiModel(spec);
-  const useTools = modelSupportsTools(spec);
+  // TEMPORARY WORKAROUND. External models reject function tools combined with a
+  // reasoning effort; until the Responses API is used, quietly run without tools.
+  const useTools = modelSupportsTools(spec) && !dropToolsForReasoning(spec, settings);
   // Access storage is the master switch: with it off the model gets no data-access tools at all,
   // even when a local folder is mounted or the chat is attached to a workspace.
   const browserStorage = storageAccessEnabled(settings);

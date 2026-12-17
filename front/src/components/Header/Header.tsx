@@ -4,17 +4,26 @@ import { useTranslation } from "react-i18next";
 
 import HamburgerMenu from "./HamburgerMenu";
 import BrandHeader from "./BrandHeader";
-import LogoContainer from "./LogoContainer";
 import ModelSelectorWrapper from "./ModelSelectorWrapper";
 import WarningExternalModel from "./WarningExternalModel";
 import { isFeatureEnabled } from "../../config/deployment";
+import { usePanelLayout } from "../../hooks/usePanelLayout";
 import {
   RIGHT_PANEL_STATE_EVENT,
   toggleRightSidePanel,
 } from "../../utils/rightSidePanel";
 
-function Header({ className, localState, setLocalState, modelsData, userData }) {
+function Header({
+  className = "",
+  localState,
+  setLocalState,
+  modelsData,
+  userData,
+  // A page without a right side panel must not offer a dead toggle.
+  showRightPanelToggle = true,
+}) {
   const { t } = useTranslation();
+  const { isCompact } = usePanelLayout();
   const [rightPanelOpen, setRightPanelOpen] = useState(false);
 
   useEffect(() => {
@@ -26,15 +35,14 @@ function Header({ className, localState, setLocalState, modelsData, userData }) 
   return (
     <>
       <BrandHeader />
-      {/* Mobile/Tablet Header - Show below desktop breakpoint (1281px) */}
-      <nav className={`${className} flex top-0 left-0 z-[995] w-full h-14 bg-base-100 border-b border-base-300`}>
+      {/* Compact top bar: below 768 px and on a short (landscape) viewport.
+          The brand mark lives in the left sheet, so the bar stays for navigation. */}
+      {isCompact && (
+        <nav className={`${className} flex top-0 left-0 z-[995] w-full h-14 bg-base-100 border-b border-base-300`}>
         <div className="w-full pr-4 pl-2 flex items-center gap-3">
           {/* Left Section */}
           <div className="flex items-center gap-2 flex-shrink-0">
-            {/* Hamburger Menu - Always show on mobile/tablet */}
             <HamburgerMenu />
-            {/* Small Logo (Mobile) */}
-            <LogoContainer isMobile={true} />
           </div>
 
           {/* Center Section - Model Selector*/}
@@ -55,7 +63,7 @@ function Header({ className, localState, setLocalState, modelsData, userData }) 
           <div className="flex items-center gap-3">
             {/* External Model Warning */}
             <WarningExternalModel localState={localState} userData={userData} />
-            {isFeatureEnabled("workspaces") && (
+            {showRightPanelToggle && isFeatureEnabled("workspaces") && (
               <button
                 type="button"
                 onClick={toggleRightSidePanel}
@@ -70,7 +78,7 @@ function Header({ className, localState, setLocalState, modelsData, userData }) 
                     : "meta_chat.open_right_panel",
                 )}
                 data-guide="open-right-side-panel"
-                className="flex h-10 w-10 items-center justify-center rounded-xl border border-base-300 bg-base-100 text-base-content/70 transition-colors hover:border-accent hover:text-accent"
+                className="flex h-10 w-10 items-center justify-center rounded-xl bg-base-100 text-base-content/70 transition-colors hover:bg-base-200 hover:text-accent"
               >
                 {rightPanelOpen ? (
                   <PanelRightOpen size={20} />
@@ -81,7 +89,8 @@ function Header({ className, localState, setLocalState, modelsData, userData }) 
             )}
           </div>
         </div>
-      </nav>
+        </nav>
+      )}
     </>
   );
 }
