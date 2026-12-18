@@ -6,21 +6,23 @@ import { isExternalModel } from "./modelExternality";
  * Whether the chat's settings keep data inside the trusted boundary.
  *
  * This is the same rule the header's data-safety indicator uses: an external
- * model, gateway web search while the toolset is active, or a user MCP server.
- * The browser agent does not use the gateway web search; it calls MCP servers
- * itself, so only `tools.mcp` matters there.
+ * model, web search, or a user MCP server. Web search leaves the boundary in
+ * both workflows — the plain path and the agent's own `web_search` tool — so
+ * the agent module does not exempt it from the check.
  */
 export function isSafeSettings(localState) {
   const externalModel = isExternalModel(localState?.settings?.model);
+  const settings = localState?.settings || {};
+  const tools = settings.tools || {};
 
-  const toolsEnabled = !!localState?.settings?.enable_tools && !isAgentEnabled();
-  const tools = localState?.settings?.tools || {};
-
+  // In the agent module the master `enable_tools` switch is not used: the
+  // per-tool switches decide, in both the agentic and the plain browser path.
+  const toolsActive = isAgentEnabled() || !!settings.enable_tools;
   const webSearchEnabled =
-    toolsEnabled &&
-    (localState?.settings?.enable_web_search ||
-      !!tools.web_search ||
-      !!tools.fetch_url);
+    toolsActive &&
+    (settings.enable_web_search === true ||
+      tools.web_search === true ||
+      tools.fetch_url === true);
 
   const mcpEnabled = !!tools.mcp;
 
