@@ -669,7 +669,11 @@ describe("TopicList sorting", () => {
   it("cycles the sort setting from the Topics header", () => {
     render(<TopicList {...baseProps} topics={[topics[0]]} />);
 
-    fireEvent.click(screen.getByRole("button", { name: /Sort topics/i }));
+    const button = screen.getByRole("button", { name: /Sort topics/i });
+    expect(button).toHaveAttribute("title", "Sort topics: Creation date");
+    expect(button.querySelector("span")).toBeNull();
+    expect(button.querySelector("svg")).not.toBeNull();
+    fireEvent.click(button);
 
     expect(reduxMocks.dispatch).toHaveBeenCalledWith(setTopicSort("activity"));
   });

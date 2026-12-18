@@ -784,14 +784,12 @@ export default function TopicList({
                 <button
                   type="button"
                   onClick={cycleTopicSort}
-                  title={t("folders.sort_label")}
-                  aria-label={`${t("folders.sort_label")}: ${t(`folders.sort_${topicSort}`)}`}
-                  className="flex flex-shrink-0 items-center gap-1 px-1 rounded-lg text-[11px] text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 transition cursor-pointer"
+                  data-guide="sort-topics"
+                  title={`${t("folders.sort_topics_label")}: ${t(`folders.sort_${topicSort}`)}`}
+                  aria-label={`${t("folders.sort_topics_label")}: ${t(`folders.sort_${topicSort}`)}`}
+                  className="flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded-lg text-base-content/60 transition-colors hover:bg-base-300 hover:text-base-content"
                 >
-                  <ArrowsVertical size={12} className="flex-shrink-0" />
-                  <span className="whitespace-nowrap">
-                    {t(`folders.sort_${topicSort}`)}
-                  </span>
+                  <ArrowsVertical size={16} />
                 </button>
                 <button
                   type="button"
