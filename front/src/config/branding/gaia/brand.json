@@ -187,6 +187,100 @@
         "errorContent": "#fef6f5",
         "chat": "#e8ede0"
       }
+    },
+    {
+      "id": "high-contrast-dark",
+      "label": {
+        "en": "High contrast (dark)",
+        "de": "Hoher Kontrast (dunkel)"
+      },
+      "colorScheme": "dark",
+      "shape": {
+        "radiusSelector": "0.25rem",
+        "radiusField": "0.25rem",
+        "radiusBox": "0.5rem",
+        "border": "2px",
+        "depth": "0"
+      },
+      "colors": {
+        "base100": "#000000",
+        "base200": "#121212",
+        "base300": "#595959",
+        "baseContent": "#ffffff",
+        "primary": "#ed9f00",
+        "primaryContent": "#150800",
+        "secondary": "#43a2c3",
+        "secondaryContent": "#00031c",
+        "accent": "#c578ff",
+        "accentContent": "#07050a",
+        "neutral": "#e7e4df",
+        "neutralContent": "#000000",
+        "info": "#00a7d9",
+        "infoContent": "#010418",
+        "success": "#53be70",
+        "successContent": "#010802",
+        "warning": "#f9ad26",
+        "warningContent": "#0c0400",
+        "error": "#fb5663",
+        "errorContent": "#0c0404",
+        "chat": "#1a1a1a"
+      },
+      "surfaces": {
+        "sidebar": {
+          "background": "#000000",
+          "hover": "#121212",
+          "border": "#595959",
+          "content": "#ffffff",
+          "accent": "#ed9f00"
+        }
+      }
+    },
+    {
+      "id": "high-contrast-light",
+      "label": {
+        "en": "High contrast (light)",
+        "de": "Hoher Kontrast (hell)"
+      },
+      "colorScheme": "light",
+      "shape": {
+        "radiusSelector": "0.25rem",
+        "radiusField": "0.25rem",
+        "radiusBox": "0.5rem",
+        "border": "2px",
+        "depth": "0"
+      },
+      "colors": {
+        "base100": "#ffffff",
+        "base200": "#f2f2f2",
+        "base300": "#767676",
+        "baseContent": "#000000",
+        "primary": "#132d6c",
+        "primaryContent": "#ffffff",
+        "secondary": "#006e8d",
+        "secondaryContent": "#ffffff",
+        "accent": "#8a4b00",
+        "accentContent": "#ffffff",
+        "neutral": "#000000",
+        "neutralContent": "#ffffff",
+        "info": "#005c8f",
+        "infoContent": "#ffffff",
+        "success": "#005820",
+        "successContent": "#ffffff",
+        "warning": "#7a4300",
+        "warningContent": "#ffffff",
+        "error": "#b3001c",
+        "errorContent": "#ffffff",
+        "chat": "#fff3a3"
+      },
+      "surfaces": {
+        "sidebar": {
+          "background": "#ffffff",
+          "hover": "#f2f2f2",
+          "border": "#767676",
+          "content": "#000000",
+          "accent": "#132d6c"
+        }
+      }
     }
   ],
   "surfaces": {

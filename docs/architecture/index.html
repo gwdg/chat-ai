@@ -5754,7 +5754,9 @@ x-saia-bridge-depth: 2
           <b>A surface repaints a subtree.</b> <code>SURFACE_TOKENS</code> maps sidebar background,
             hover, border, content and accent onto the base variables for
             <code>.brand-sidebar</code> only. A new surface needs the class on its root and an entry in
-            the map.
+            the map. A custom theme may carry its own <code>surfaces.sidebar</code>; that rule is emitted
+            after the brand-level surface and wins while the theme is active, which is how the GAIA
+            high-contrast themes repaint the sidebar too.
         </li>
         <li>
           <b>A brand is one folder.</b> <code>config/branding/&lt;folder&gt;/</code> holds

@@ -147,6 +147,8 @@ describe("brand themes", () => {
     expect(brandThemes(gaia()).map((theme) => theme.id)).toEqual([
       "business",
       "green",
+      "high-contrast-dark",
+      "high-contrast-light",
     ]);
     // A theme id becomes a CSS attribute selector, so it must stay a slug.
     expect(brandThemes({ themes: [{ id: "bad id" }, { id: "ok" }] })).toHaveLength(
@@ -158,6 +160,12 @@ describe("brand themes", () => {
   it("selects a theme by id and returns null for the default pair", () => {
     expect(activeBrandTheme(gaia(), "business")?.colorScheme).toBe("dark");
     expect(activeBrandTheme(gaia(), "green")?.colorScheme).toBe("light");
+    expect(activeBrandTheme(gaia(), "high-contrast-dark")?.colorScheme).toBe(
+      "dark",
+    );
+    expect(activeBrandTheme(gaia(), "high-contrast-light")?.colorScheme).toBe(
+      "light",
+    );
     expect(activeBrandTheme(gaia(), "default")).toBeNull();
     expect(activeBrandTheme(gaia(), null)).toBeNull();
   });
@@ -178,6 +186,29 @@ describe("brand themes", () => {
     // The custom block comes after the light and dark blocks.
     expect(css.indexOf(':root.dark, body.dark {')).toBeLessThan(
       css.indexOf(':root[data-brand-theme="business"]'),
+    );
+  });
+
+  it("ships high-contrast dark and light themes that also repaint the sidebar", () => {
+    const dark = brandCss(gaia(), "high-contrast-dark");
+    expect(dark).toContain("--color-base-100: #000000;");
+    expect(dark).toContain("--color-base-content: #ffffff;");
+    expect(dark).toContain("--border: 2px;");
+    expect(dark).toContain(
+      'body[data-brand-theme="high-contrast-dark"] .brand-sidebar',
+    );
+
+    const light = brandCss(gaia(), "high-contrast-light");
+    expect(light).toContain("--color-base-100: #ffffff;");
+    expect(light).toContain("--color-base-content: #000000;");
+    expect(light).toContain("--border: 2px;");
+    expect(light).toContain(
+      'body[data-brand-theme="high-contrast-light"] .brand-sidebar',
+    );
+    // The theme surface rule comes after the brand-level dark surface rule, so
+    // selecting the theme overrides the normal sidebar colours.
+    expect(light.indexOf("body.dark .brand-sidebar")).toBeLessThan(
+      light.indexOf('body[data-brand-theme="high-contrast-light"] .brand-sidebar'),
     );
   });
 
@@ -206,7 +237,12 @@ describe("brand extends", () => {
     expect(tutor.consentGate.version).toBe("2026-10");
     expect(tutor.pages.terms.en).toContain("GAIA Terms of Use");
     expect(tutor.pages.privacy.en).toContain("Privacy Policy");
-    expect(tutor.themes).toHaveLength(2);
+    expect(tutor.themes.map((theme) => theme.id)).toEqual([
+      "business",
+      "green",
+      "high-contrast-dark",
+      "high-contrast-light",
+    ]);
     // The child does not define these, so they must not be erased to `null`
     // by the loader (a `null` would override the parent in `mergeBrand`).
     expect(tutor.chatDisclaimer.en).toContain("GAIA is an AI system");
