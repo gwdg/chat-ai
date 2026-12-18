@@ -13,3 +13,6 @@ Add BKT knowledge tracing to the GAIA course views.
   and worked-example writes invalidate it.
 - The course chat adds `get_my_learning_gain`, and Course Meta exposes the same
   trajectory through `get_course_progress` when `include_gain` is set.
+- The course help pages (`/gaia/studierende.html` and `/gaia/lehrende.html`)
+  explain the Progress/Lernverlauf tabs, the small-cohort rule and the
+  difference between the replayed trace and the live level.

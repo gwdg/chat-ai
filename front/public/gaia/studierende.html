@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>GAIA für Studierende – Lernen mit dem Lernpfad</title>
-<meta name="description" content="Wie GAIA Studierende beim Lernen unterstützt: Lernpfad, adaptive Übungen, Fehlernotizbuch, Skill-Tree, Lernseiten und Kursmaterial.">
+<meta name="description" content="Wie GAIA Studierende beim Lernen unterstützt: Lernpfad, adaptive Übungen, Fortschritt mit Lernkurve und Zuwachs, Fehlernotizbuch, Skill-Tree, Lernseiten und Kursmaterial.">
 <style>
   :root {
     --base-100: #f9f5ec;
@@ -117,6 +117,7 @@
     <nav class="links" aria-label="Seiten">
       <a href="#lernpfad">Lernpfad</a>
       <a href="#funktionen">Funktionen</a>
+      <a href="#fortschritt">Fortschritt</a>
       <a href="#ablauf">Ablauf</a>
       <a href="#daten">Daten</a>
       <a href="#meta">Kurs-Meta</a>
@@ -141,7 +142,7 @@
     </div>
     <p style="margin-top:1rem;color:var(--muted);font-size:.85rem">
       Tipp: Öffne einen Kurs in der Seitenleiste. Dort findest du Lernpfad, Übung,
-      Fehlernotizbuch, Skill-Tree, Lernseiten, Quiz und Kursmaterial.
+      Fortschritt, Fehlernotizbuch, Skill-Tree, Lernseiten, Quiz und Kursmaterial.
     </p>
   </div>
 
@@ -196,7 +197,12 @@
         <article class="card">
           <div class="icon" aria-hidden="true">▤</div>
           <h3>Skill-Details</h3>
-          <p>Zu jedem Skill findest du Lernseiten, Quizfragen, zugehöriges Kursmaterial und den Weg, den Tutor zu fragen.</p>
+          <p>Zu jedem Skill findest du Lernseiten, Quizfragen, zugehöriges Kursmaterial und den Weg, den Tutor zu fragen – mit Anfangs- und Endniveau sowie der Lernkurve des Skills.</p>
+        </article>
+        <article class="card">
+          <div class="icon" aria-hidden="true">↗</div>
+          <h3>Fortschritt sehen</h3>
+          <p>Der Reiter „Fortschritt“ zeigt deine Lernkurve, die größten Zuwächse und Skills, die noch Übung brauchen – ohne Note.</p>
         </article>
         <article class="card">
           <div class="icon" aria-hidden="true">✓</div>
@@ -229,23 +235,65 @@
     </div>
   </section>
 
-  <section class="alt" id="ablauf">
+  <section class="alt" id="fortschritt">
+    <div class="wrap">
+      <h2>Dein Fortschritt über die Zeit</h2>
+      <p class="section-note">
+        Der Reiter „Fortschritt“ spielt deine gespeicherten Versuche nach und zeigt, wie sich
+        dein Wissensstand entwickelt hat. Grundlage ist dasselbe Modell, das auch die adaptive
+        Übung nutzt. Du kannst den Tutor auch fragen, wie viel du dazugelernt hast.
+      </p>
+      <div class="grid">
+        <article class="card">
+          <div class="icon" aria-hidden="true">↗</div>
+          <h3>Lernkurve</h3>
+          <p>Eine Kurve über deine Versuche: der durchschnittliche Wissensstand von 0 bis 10. Jeder Punkt ist ein Versuch.</p>
+        </article>
+        <article class="card">
+          <div class="icon" aria-hidden="true">★</div>
+          <h3>Größte Fortschritte</h3>
+          <p>Die Skills, in denen du am meisten dazugelernt hast – mit Anfangs- und Endniveau.</p>
+        </article>
+        <article class="card">
+          <div class="icon" aria-hidden="true">!</div>
+          <h3>Noch einmal ansehen</h3>
+          <p>Geübte Skills mit dem niedrigsten Endniveau; ein Klick führt dich zu den Materialien und der Übung.</p>
+        </article>
+        <article class="card">
+          <div class="icon" aria-hidden="true">▤</div>
+          <h3>Je Skill im Detail</h3>
+          <p>Im Skill-Detail siehst du Anfangs- und Endniveau, den Zuwachs und die Lernkurve dieses Skills.</p>
+        </article>
+      </div>
+      <div class="callout" style="margin-top:1.2rem">
+        <strong>Ein Nachspielen, keine Note.</strong>
+        <p>
+          Der Lernverlauf wird aus deinen gespeicherten Versuchen neu berechnet. Das aktuelle
+          Niveau im Skill-Tree kommt aus dem laufenden Fortschritt und kann leicht abweichen.
+          Beides ist eine Lernhilfe, keine Prüfungsleistung.
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <section id="ablauf">
     <div class="wrap">
       <h2>So sieht eine Lerneinheit aus</h2>
       <ol class="steps">
         <li><span><strong>Lernpfad öffnen</strong><span>GAIA schlägt einen Skill vor, der zu deinem Stand passt.</span></span></li>
         <li><span><strong>Kurz üben</strong><span>Eine adaptive Session mit fünf Fragen; die nächste Frage reagiert auf deine Antworten.</span></span></li>
         <li><span><strong>Fehler sichern</strong><span>Was nicht saß, liegt im Fehlernotizbuch und kommt später wieder.</span></span></li>
+        <li><span><strong>Fortschritt prüfen</strong><span>Der Reiter „Fortschritt“ zeigt Lernkurve, größte Zuwächse und Skills, die noch Übung brauchen.</span></span></li>
         <li><span><strong>Weiterlernen</strong><span>Der Lernpfad und der Skill-Tree zeigen den nächsten sinnvollen Schritt.</span></span></li>
       </ol>
       <div class="callout" style="margin-top:1.2rem">
         <strong>Kein Notendruck.</strong>
-        <p>GAIA ist zum Lernen da, nicht zur Leistungsbewertung. Deine Übungen fließen nicht in Prüfungen ein.</p>
+        <p>GAIA ist zum Lernen da, nicht zur Leistungsbewertung. Deine Übungen und dein Lernverlauf fließen nicht in Prüfungen ein.</p>
       </div>
     </div>
   </section>
 
-  <section id="daten">
+  <section class="alt" id="daten">
     <div class="wrap">
       <h2>Deine Daten, deine Entscheidung</h2>
       <div class="grid">
@@ -255,11 +303,11 @@
         </article>
         <article class="card">
           <h3>Fortschritt nur mit Einwilligung</h3>
-          <p>Skill-Niveaus und Übungsdaten werden nur übertragen, wenn du der Verarbeitung von Chat- und Dokumentinhalten zugestimmt hast. Ohne Einwilligung bleibt der Kurs nutzbar.</p>
+          <p>Skill-Niveaus, Übungsdaten und der Lernverlauf werden nur übertragen, wenn du der Verarbeitung von Chat- und Dokumentinhalten zugestimmt hast. Ohne Einwilligung bleibt der Kurs nutzbar.</p>
         </article>
         <article class="card">
           <h3>Lehrende sehen Aggregate</h3>
-          <p>Deine Lehrenden sehen Kursstatistiken, keine einzelnen Personen. Bei kleinen Gruppen werden Quoten und Korrelationen zurückgehalten.</p>
+          <p>Deine Lehrenden sehen Kursstatistiken und den Lernverlauf als Aggregate, keine einzelnen Personen. Bei kleinen Gruppen werden Quoten, Kurven und Korrelationen zurückgehalten.</p>
         </article>
       </div>
       <p style="margin-top:1rem;color:var(--muted);font-size:.9rem">
@@ -269,7 +317,7 @@
     </div>
   </section>
 
-  <section class="alt" id="meta">
+  <section id="meta">
     <div class="wrap">
       <h2>Kurs-Meta: der Plan über alle Kurse</h2>
       <p class="section-note">
@@ -296,7 +344,7 @@
     </div>
   </section>
 
-  <section>
+  <section class="alt">
     <div class="wrap">
       <h2>Häufige Fragen</h2>
       <details>
@@ -305,7 +353,7 @@
       </details>
       <details>
         <summary>Was passiert, wenn der Fortschrittsdienst nicht erreichbar ist?</summary>
-        <p>Der Kurs bleibt nutzbar: Quizfragen werden lokal geprüft, Lernseiten und Material funktionieren weiter. Nur adaptive Empfehlungen und Niveau-Anzeigen fallen dann aus.</p>
+        <p>Der Kurs bleibt nutzbar: Quizfragen werden lokal geprüft, Lernseiten und Material funktionieren weiter. Nur adaptive Empfehlungen, Fortschritt und Niveau-Anzeigen fallen dann aus.</p>
       </details>
       <details>
         <summary>Werden meine falschen Antworten meinen Lehrenden gezeigt?</summary>
@@ -314,6 +362,14 @@
       <details>
         <summary>Was bedeutet ein Niveau von 5/10?</summary>
         <p>Es ist eine modellierte Wahrscheinlichkeit, dass du den Skill beherrschst – keine Note. Der Wert bewegt sich mit deinen Antworten und Wiederholungen.</p>
+      </details>
+      <details>
+        <summary>Was zeigt der Reiter „Fortschritt“?</summary>
+        <p>Er zeigt deine Lernkurve, die größten Zuwächse und geübte Skills, die noch Übung brauchen. Die Werte werden aus deinen gespeicherten Versuchen nachgespielt und sind keine Note.</p>
+      </details>
+      <details>
+        <summary>Warum weicht mein Niveau im Fortschritt vom Skill-Tree ab?</summary>
+        <p>Der Fortschritt rechnet die gespeicherten Versuche neu nach; der Skill-Tree zeigt den aktuellen Stand aus dem laufenden Fortschritt. Beide können leicht auseinanderliegen.</p>
       </details>
     </div>
   </section>
