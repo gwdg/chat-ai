@@ -91,6 +91,22 @@ describe("Meta chat action markers", () => {
     ]);
   });
 
+  it("carries MCP server trust and per-tool confirmation policies", () => {
+    const proposals = getMetaActionProposals(
+      '[[MCP_SERVER:{"op":"update","server":"local","target":"global","entryId":"entry-1","trusted":true,"toolPolicies":{"write":"ask","read":"allow","bad":"sometimes"}}]]',
+    );
+    expect(proposals).toEqual([
+      expect.objectContaining({
+        type: "mcp_server",
+        op: "update",
+        scope: "global",
+        entryId: "entry-1",
+        trusted: true,
+        toolPolicies: { write: "ask", read: "allow" },
+      }),
+    ]);
+  });
+
   it("parses a valid MCP tool policy and drops an invalid one", () => {
     const valid = getMetaActionProposals(
       '[[SET_SETTING:{"key":"mcp_tool_policy","value":"never"}]]',

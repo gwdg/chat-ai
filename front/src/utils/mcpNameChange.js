@@ -1,13 +1,15 @@
+import { updateMcpServer } from "../Redux/reducers/userSettingsReducer";
 import { normalizeMcpUrl } from "../agent/mcp";
 
 /**
  * Asks the user whether to connect to an MCP server whose reported name differs from the
- * stored one. Confirming updates the stored name in the conversation settings.
+ * stored one. Confirming updates the global definition or legacy chat settings.
  * Resolves to whether the user accepted.
  */
 export function confirmMcpNameChange({
   openModal,
   setLocalState,
+  dispatch,
   conversationId,
   server,
   actualName,
@@ -18,6 +20,12 @@ export function confirmMcpNameChange({
       previousName: server.name,
       actualName,
       onConfirm: () => {
+        if (server.globalId) {
+          dispatch(updateMcpServer({ id: server.globalId, patch: { name: actualName } }));
+          resolve(true);
+          return;
+        }
+
         setLocalState((prev) => {
           if (prev.id !== conversationId) return prev;
           const servers = prev.settings?.mcp_servers;

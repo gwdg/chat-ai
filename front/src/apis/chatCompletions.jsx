@@ -78,16 +78,24 @@ async function* chatCompletions (
 
     Object.assign(params, reasoningParams(model, conversation.settings));
 
+    // Function tools run by the caller (e.g. the Meta chat's local tools, MCP tools
+    // and the browser agent's own tools on the plain chat path).
+    const functionTools = Array.isArray(conversation.settings?.function_tools)
+      ? conversation.settings.function_tools
+      : [];
+
     // Handle tools
     if (conversation.settings?.enable_tools) {
       params.enable_tools = true;
-      params.tools = conversation?.settings?.tools || [];
+      // A request can ask the gateway for server-side tools (web search, image
+      // generation, ...) and carry the caller's function tools in the same turn.
+      // Both go into the gateway's `tools` array.
+      params.tools = [...(conversation?.settings?.tools || []), ...functionTools];
+    } else if (functionTools.length > 0) {
+      params.tools = functionTools;
     }
-
-    // Function tools run by the caller (e.g. the Meta chat's local tools)
-    if (Array.isArray(conversation.settings?.function_tools) && conversation.settings.function_tools.length > 0) {
-      params.tools = conversation.settings.function_tools;
-      if (conversation.settings.tool_choice) params.tool_choice = conversation.settings.tool_choice;
+    if (functionTools.length > 0 && conversation.settings.tool_choice) {
+      params.tool_choice = conversation.settings.tool_choice;
     }
 
     if (conversation.settings?.arcana && conversation.settings.arcana.id !== "") {

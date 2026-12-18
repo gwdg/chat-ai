@@ -98,11 +98,16 @@ describe("sendMessage module gates", () => {
     await run(localState({ enableTools: true }));
 
     const conversation = chatCompletions.mock.calls[0][0];
-    // The turn always adds audio transcription to an enabled tool list.
-    expect(conversation.settings.tools).toEqual([
-      { type: "web_search" },
-      { type: "audio_transcription" },
-    ]);
+    // The plain path sends app-side function tools and does not ask the
+    // server-side tool gateway for server tool types.
+    expect(conversation.settings.enable_tools).toBeUndefined();
+    expect(conversation.settings.tools).toEqual([]);
+    expect(conversation.settings.tool_choice).toBe("auto");
+    expect(
+      conversation.settings.function_tools.map(
+        (definition) => definition.function.name,
+      ),
+    ).toEqual(expect.arrayContaining(["web_search"]));
   });
 
   it("attaches a brand feature's function tools on the plain chat path", async () => {

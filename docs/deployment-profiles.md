@@ -520,9 +520,9 @@ parent's flag and module are inherited together) and exposes `brandFence`,
 checked in `MarkdownRenderer` before the built-in renderers; the banner row is
 rendered by `PersonaChatBanner`; and a contributed tool runs inside the app — on
 the plain chat path (`utils/sendMessage.jsx`, a bounded function-tool loop) and in
-the Browser agent (`agent/runAgent.ts`). A chat whose request goes to the tool
-gateway (`enable_tools`) cannot carry function tools, so `utils/brandChatTools.js`
-returns nothing there.
+the Browser agent (`agent/runAgent.ts`). On the plain path the function tools ride
+alongside the gateway's server-side tool list when `enable_tools` is set;
+`utils/brandChatTools.js` only skips models without tool support and speech turns.
 
 This is deliberately narrower than a deployment: a brand still cannot add a
 module, a feature flag, a route or a setting, and nothing here may widen a

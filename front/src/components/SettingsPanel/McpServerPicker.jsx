@@ -3,6 +3,8 @@ import { useTranslation } from "react-i18next";
 import { TriangleAlert } from "lucide-react";
 
 import Tooltip from "../Others/Tooltip";
+import McpServerIcon from "../Others/McpServerIcon";
+import McpTransportIndicator from "../Others/McpTransportIndicator";
 
 import { selectGlobalMcpServers } from "../../Redux/reducers/userSettingsReducer";
 
@@ -59,27 +61,42 @@ export default function McpServerPicker({ localState, setLocalState, disabled = 
         </p>
       ) : (
         <div className="flex flex-col gap-1">
-          {servers.map((server) => (
-            <label
-              key={server.id}
-              className={`flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm ${
-                disabled
-                  ? "cursor-not-allowed opacity-50"
-                  : "cursor-pointer hover:bg-base-200"
-              }`}
-            >
-              <input
-                type="checkbox"
-                checked={selectedIds.has(server.id)}
-                disabled={disabled}
-                onChange={() => toggle(server)}
-                className="checkbox checkbox-sm"
-              />
-              <span className="min-w-0 flex-1 truncate">
-                {server.name || server.url}
-              </span>
-            </label>
-          ))}
+          {servers.map((server) => {
+            const serverDisabled = server.disabled === true;
+            const unavailable = disabled || serverDisabled;
+            return (
+              <label
+                key={server.id}
+                className={`flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm ${
+                  unavailable
+                    ? "cursor-not-allowed opacity-50"
+                    : "cursor-pointer hover:bg-base-200"
+                }`}
+              >
+                <input
+                  type="checkbox"
+                  checked={!serverDisabled && selectedIds.has(server.id)}
+                  disabled={unavailable}
+                  onChange={() => toggle(server)}
+                  className="checkbox checkbox-sm"
+                />
+                <McpServerIcon
+                  server={server}
+                  size={12}
+                  tileClassName="h-6 w-6"
+                />
+                <span className="min-w-0 flex-1 truncate">
+                  {server.name || server.url}
+                </span>
+                <McpTransportIndicator server={server} size={11} />
+                {serverDisabled && (
+                  <span className="shrink-0 text-[10px] text-base-content/50">
+                    {t("mcp.server_disabled")}
+                  </span>
+                )}
+              </label>
+            );
+          })}
         </div>
       )}
     </div>

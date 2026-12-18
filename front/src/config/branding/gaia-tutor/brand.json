@@ -13,6 +13,9 @@
       "en": "Teaching staff can use agents, workspaces and MCP servers. Only the models operated by GWDG are offered.",
       "de": "Lehrende können Agenten, Workspaces und MCP-Server nutzen. Es werden nur die von der GWDG betriebenen Modelle angeboten."
     },
+    "locks": {
+      "tools": false
+    },
     "modules": {
       "agent": true,
       "agents": true,

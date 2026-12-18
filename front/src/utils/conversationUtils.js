@@ -64,6 +64,7 @@ export const getDefaultSettings = (userSettings = {}) => {
       "workspace_write_access": true,
       "browser_storage": true,
       "create_docx": true,
+      "image_analysis": true,
     },
     audio: {
       voice: "auto",
