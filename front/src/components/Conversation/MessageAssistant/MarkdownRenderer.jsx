@@ -415,13 +415,9 @@ export const rendererComponents = {
       return <TypstBlock content={content} language={language} />;
     }
 
-    return (
-      <TypstBlock
-        content={content}
-        language={match ? match[1] : null}
-        defaultRender={false}
-      />
-    );
+    // Every other fence is plain code: Typst is a renderer for `typst` blocks
+    // only, not a fallback for languages this app cannot render.
+    return <Code language={language}>{content}</Code>;
   },
 
   pre({ children, ...props }) {
@@ -1178,6 +1174,36 @@ const MarkdownRenderer = memo(
       return isLoading ? referencesContent : processedReferences;
     }, [isLoading, referencesContent, processedReferences]);
 
+    // The elements react-markdown renders keep their identity across a message
+    // update only if this object does. An inline `code` renderer re-created on
+    // every render made React see a new component type and remount every fence,
+    // which dropped the caret in an open answer after each character (the quiz
+    // card writes its answer to the assistant message on change) and flashed the
+    // card when a reply finished streaming.
+    //
+    // The object is created once; `isLoading` is read through a ref so the type
+    // stays stable when streaming starts or ends.
+    const isLoadingRef = useRef(isLoading);
+    isLoadingRef.current = isLoading;
+    const codeComponents = useMemo(
+      () => ({
+        ...rendererComponents,
+        code(props) {
+          const match = /language-([\w.-]+)/.exec(props.className || "");
+          if (match && match[1] === "html") {
+            return (
+              <HtmlBlock
+                content={String(props.children).replace(/\n$/, "")}
+                isLoading={isLoadingRef.current}
+              />
+            );
+          }
+          return rendererComponents.code(props);
+        },
+      }),
+      [],
+    );
+
     const renderContentByMode = useCallback(
       (content, { thinking = false } = {}) => {
         const contentToRender = content.trim();
@@ -1185,25 +1211,7 @@ const MarkdownRenderer = memo(
           ? markAnswerVerdicts(contentToRender, verdicts)
           : contentToRender;
 
-        // rendererComponents but with the html fence wired to receive isLoading
-        // so HtmlBlock can avoid rendering partial HTML while streaming.
-        const components = thinking
-          ? thinkingRendererComponents
-          : {
-              ...rendererComponents,
-              code(props) {
-                const match = /language-([\w.-]+)/.exec(props.className || "");
-                if (match && match[1] === "html") {
-                  return (
-                    <HtmlBlock
-                      content={String(props.children).replace(/\n$/, "")}
-                      isLoading={isLoading}
-                    />
-                  );
-                }
-                return rendererComponents.code(props);
-              },
-            };
+        const components = thinking ? thinkingRendererComponents : codeComponents;
 
         switch (renderMode) {
         case "Plaintext":
@@ -1268,7 +1276,7 @@ const MarkdownRenderer = memo(
           );
         }
       },
-      [renderMode, isLoading, loadExternal, verdicts],
+      [renderMode, isLoading, loadExternal, verdicts, codeComponents],
     );
 
     const renderThinkingContentByMode = useCallback(

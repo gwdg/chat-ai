@@ -451,7 +451,8 @@ Verified in `back/service.mjs`:
 **Entry point.** `rendererComponents.code` in `MarkdownRenderer.jsx` handles fenced blocks:
 ` ```mermaid ` goes to `MermaidDiagram.jsx`, ` ```latex ` / ` ```tex ` goes to `LatexBlock.jsx`
 (§4.10), ` ```typst ` / ` ```typ ` goes to `TypstBlock.jsx` (rendering defaults to off via the
-preference), and every other language also goes to `TypstBlock.jsx` with `defaultRender={false}`.
+preference), and every other language goes to `Code.jsx` as highlighted source. Typst is a renderer
+for typst blocks only, never a fallback for languages this app cannot render.
 Inline code is returned directly and never rendered.
 
 **Pipeline.** `TypstBlock.jsx` lazily imports `@myriaddreamin/typst.ts` on the first render. Its
@@ -472,10 +473,10 @@ compilations through a module-level promise queue; a cancelled render is ignored
 Compile errors fall back to the raw source.
 
 **Per-block UI.** ` ```typst ` / ` ```typ ` blocks start rendered or as code according to the
-`user_settings.render_typst` flag (Chat preferences → Rendering). All other code blocks start as
-code. Every block keeps a "Render as Typst" / "Show code" toggle regardless of the preference; the
-preference only selects the default view. The selector defaults the flag to `false`, so blocks are
-shown as code unless rendering is enabled.
+`user_settings.render_typst` flag (Chat preferences → Rendering). Only those blocks carry the
+"Render as Typst" / "Show code" toggle; the preference only selects the default view. The selector
+defaults the flag to `false`, so typst blocks are shown as code unless rendering is enabled. Every
+other code fence renders as highlighted source with no Typst control.
 
 **Resources and security.** The WASM modules are served from the app's own build output. The
 default text fonts are vendored in `front/public/typst-assets/` (from
