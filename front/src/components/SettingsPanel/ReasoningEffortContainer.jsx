@@ -2,11 +2,9 @@
 import { useTranslation } from "react-i18next";
 import { Brain, CircleHelp } from "lucide-react";
 import { useModal } from "../../modals/ModalContext";
-import { useDispatch } from "react-redux";
 import getModelDefaults from "../../config/getModelDefaults";
 
 const ReasoningEffortContainer = ({ localState, setLocalState }) => {
-  const dispatch = useDispatch();
   const { t } = useTranslation();
   const { openModal } = useModal();
   const settings = localState?.settings || {};
@@ -62,7 +60,7 @@ const ReasoningEffortContainer = ({ localState, setLocalState }) => {
               key={index}
               type="button"
               aria-pressed={selected}
-              onClick={() => dispatch(setReasoningEffort(index))}
+              onClick={() => setReasoningEffort(index)}
               className={`tab min-w-0 text-xs font-medium ${selected ? "tab-active text-accent!" : ""}`}
             >
               <span className="block truncate">
