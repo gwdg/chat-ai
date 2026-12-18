@@ -19,6 +19,8 @@ import {
 } from "../utils/modules.js";
 import { isFeatureEnabled } from "./deployment.js";
 import { isBrandLocked, isBrandUiVisible } from "./brandPolicy.js";
+import { brandFeatureFlag } from "./brandFeatures.js";
+import { currentBrand } from "./brands.js";
 
 // The Tools panel is where the tool steps of these walkthroughs point, and agent
 // mode renders the same panel with the agent's own toggles.
@@ -27,6 +29,10 @@ const isToolPanelAvailable = () =>
 const modelIsSelectable = () =>
   !isBrandLocked("model") && isBrandUiVisible("model_selector");
 const chatSettingsEditable = () => !isBrandLocked("chat_settings");
+const courseLearningAvailable = () =>
+  brandFeatureFlag("courses") && currentBrand()?.id !== "gaia-tutor";
+const courseChatMaterialAvailable = () =>
+  courseLearningAvailable() && brandFeatureFlag("course_material");
 
 export const useCases = {
   analyze_paper: {
@@ -367,6 +373,154 @@ export const useCases = {
       },
     ],
   },
+  course_worked_examples: {
+    category: "learning",
+    prompt:
+      "Work through a course worked example with the AI tutor: open a course, start a Musterbeispiel, reveal the steps with Weiter, answer a question with the AI judge and ask the embedded tutor questions.",
+    keywords: [
+      "worked example",
+      "musterbeispiel",
+      "tutoring",
+      "tutor",
+      "course",
+      "kurs",
+      "lernen",
+    ],
+    steps: [
+      {
+        textKey: "use_cases.course_worked_examples.step1",
+        completeOnTargetClick: true,
+        target: '[data-guide="course-row"]',
+      },
+      {
+        textKey: "use_cases.course_worked_examples.step2",
+        completeOnTargetClick: true,
+        target: '[data-guide="course-tab-worked-examples"]',
+      },
+      {
+        textKey: "use_cases.course_worked_examples.step3",
+        completeOnTargetClick: true,
+        target: '[data-guide="course-worked-example-start"]',
+      },
+      {
+        textKey: "use_cases.course_worked_examples.step4",
+        target: '[data-guide="course-worked-example-player"]',
+      },
+      {
+        textKey: "use_cases.course_worked_examples.step5",
+        target: '[data-guide="course-worked-example-tutor"]',
+      },
+    ],
+  },
+  course_open_quiz: {
+    category: "learning",
+    prompt:
+      "Check an open quiz question in a course with the LLM judge: open the course's Quiz tab, answer an open question and read the verdict, concepts and feedback.",
+    keywords: [
+      "open question",
+      "offene frage",
+      "quiz",
+      "judge",
+      "llm judge",
+      "course",
+      "kurs",
+    ],
+    steps: [
+      {
+        textKey: "use_cases.course_open_quiz.step1",
+        completeOnTargetClick: true,
+        target: '[data-guide="course-row"]',
+      },
+      {
+        textKey: "use_cases.course_open_quiz.step2",
+        completeOnTargetClick: true,
+        target: '[data-guide="course-tab-quiz"]',
+      },
+      {
+        textKey: "use_cases.course_open_quiz.step3",
+        target: '[data-guide="course-quiz"]',
+      },
+    ],
+  },
+  course_chat_worked_example: {
+    category: "learning",
+    prompt:
+      "Start a worked example directly in the course chat: open a course, start the course chat, ask for a worked example and work through it in the chat card.",
+    keywords: [
+      "course chat",
+      "kurs chat",
+      "worked example",
+      "musterbeispiel",
+      "inline",
+    ],
+    steps: [
+      {
+        textKey: "use_cases.course_chat_worked_example.step1",
+        completeOnTargetClick: true,
+        target: '[data-guide="course-row"]',
+      },
+      {
+        textKey: "use_cases.course_chat_worked_example.step2",
+        completeOnTargetClick: true,
+        target: '[data-guide="course-start-chat"]',
+      },
+      {
+        textKey: "use_cases.course_chat_worked_example.step3",
+        completeOnTargetClick: true,
+        target: '[data-guide="course-worked-example-ask"]',
+      },
+      {
+        textKey: "use_cases.course_chat_worked_example.step4",
+        completeOnEvent: "message-complete",
+        target: ".prompt-area",
+      },
+    ],
+  },
+  rag_answer_verification: {
+    category: "research",
+    prompt:
+      "Ask a question about an Arcana collection and check the answer: source cards carry citations and images from the collection, and flagged sentences show AI verification markers.",
+    keywords: [
+      "answer verification",
+      "antwort prüfen",
+      "citation",
+      "zitat",
+      "image",
+      "bild",
+      "arcana",
+      "rag",
+    ],
+    steps: [
+      {
+        textKey: "use_cases.rag_answer_verification.step1",
+        completeOnTargetClick: true,
+        target: '[data-guide="tools"]',
+        tutorialId: "arcana",
+      },
+      {
+        textKey: "use_cases.rag_answer_verification.step2",
+        check: () => isToolActive("arcana_tools"),
+        target: '[data-guide="tool-arcana_tools"]',
+        prepare: ensureToolsEnabled,
+      },
+      {
+        textKey: "use_cases.rag_answer_verification.step3",
+        check: arcanaAddIdEntered,
+        target: '[data-guide="arcana-add-id"]',
+        prepare: () => ensureTool("arcana_tools"),
+      },
+      {
+        textKey: "use_cases.rag_answer_verification.step4",
+        completeOnEvent: "message-complete",
+        target: ".prompt-area",
+      },
+      {
+        textKey: "use_cases.rag_answer_verification.step5",
+        completeOnEvent: "message-complete",
+        target: ".prompt-area",
+      },
+    ],
+  },
   backup_migration: {
     category: "workflows",
     prompt:
@@ -412,9 +566,19 @@ export const useCases = {
 };
 
 export const USE_CASE_CATEGORIES = {
-  research: ["analyze_paper", "web_research", "rag_documents"],
+  research: [
+    "analyze_paper",
+    "web_research",
+    "rag_documents",
+    "rag_answer_verification",
+  ],
   organize: ["organize_topics", "find_chat", "summarize_chat"],
   create: ["generate_image", "share_setup"],
+  learning: [
+    "course_worked_examples",
+    "course_open_quiz",
+    "course_chat_worked_example",
+  ],
   workflows: [
     "compare_models",
     "local_conversion",
@@ -431,6 +595,11 @@ export const USE_CASE_CATEGORIES = {
 export const USE_CASE_AVAILABILITY = {
   web_research: () => isToolPanelAvailable(),
   rag_documents: () => isToolPanelAvailable() && isArcanasEnabled(),
+  rag_answer_verification: () =>
+    isToolPanelAvailable() && isArcanasEnabled(),
+  course_worked_examples: courseLearningAvailable,
+  course_open_quiz: courseLearningAvailable,
+  course_chat_worked_example: courseChatMaterialAvailable,
   find_chat: () => isFeatureEnabled("meta_chat"),
   memories: () => isFeatureEnabled("memories"),
   generate_image: () => isToolPanelAvailable(),
