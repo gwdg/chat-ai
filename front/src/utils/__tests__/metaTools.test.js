@@ -148,7 +148,7 @@ describe("Meta chat local tools", () => {
       },
     ]);
     vi.mocked(listFolders).mockResolvedValue([
-      { id: "topic-1", name: "Work", pinned: false },
+      { id: "topic-1", name: "Work", pinned: false, memoryGroupId: "work" },
     ]);
     vi.mocked(searchMessages).mockResolvedValue([
       {
@@ -203,6 +203,7 @@ describe("Meta chat local tools", () => {
         id: "ws-1",
         name: "Research",
         pinned: true,
+        memoryGroupId: "work",
         createdAt: Date.UTC(2025, 0, 2),
         lastModified: Date.UTC(2025, 0, 3),
         agentIds: [],
@@ -237,6 +238,7 @@ describe("Meta chat local tools", () => {
 
     const workspaces = await run("list_workspaces");
     expect(workspaces).toContain("pinned: yes");
+    expect(workspaces).toContain("memory group: Work (work)");
     expect(workspaces).toContain("created: 2025-01-02T00:00:00.000Z");
     expect(workspaces).toContain("modified: 2025-01-03T00:00:00.000Z");
     expect(workspaces).toContain('browser "Browser storage" (ready)');
@@ -428,6 +430,9 @@ describe("Meta chat local tools", () => {
 
     await expect(run("list_chats")).resolves.toContain("Random PNG");
     await expect(run("list_topics")).resolves.toContain("Work");
+    await expect(run("list_topics")).resolves.toContain(
+      "memory group: Work (work)",
+    );
     await expect(run("search_messages", { query: "png" })).resolves.toContain(
       "create a random png",
     );

@@ -116,6 +116,10 @@ export default {
     sync_auto_off: "Automatic synchronization off — resume it",
   },
   folders: {
+    new_chat: "New chat in this topic (inherits its settings)",
+    memory_group_label: "Memory group for new chats",
+    memory_group_hint:
+      "New chats in this topic inherit this memory group unless they choose their own group.",
     title: "Chats",
     all: "All chats",
     uncategorized: "Unsorted Chats",
@@ -312,6 +316,10 @@ export default {
     pin_topic_summary: "Pin topic “{{topic}}”",
     unpin_topic_summary: "Unpin topic “{{topic}}”",
     pin_workspace_summary: "Pin workspace “{{workspace}}”",
+    workspace_memory_group_summary:
+      "Set the memory group for workspace “{{workspace}}” to “{{group}}”",
+    topic_memory_group_summary:
+      "Set the memory group for topic “{{topic}}” to “{{group}}”",
     unpin_workspace_summary: "Unpin workspace “{{workspace}}”",
     pin_agent_summary: "Pin agent “{{agent}}”",
     unpin_agent_summary: "Unpin agent “{{agent}}”",
@@ -505,6 +513,11 @@ export default {
       title: "Your SAIA-FS storage in a workspace",
       step1: "Start a new workspace with Create workspace. Its Sources rail is where a workspace gets its files.",
       step2: "SAIA-FS is your cloud HPC storage. It is listed only while this deployment's saia-fs service answers its health check; open it to pick a folder and add it to the workspace.",
+    },
+    workspace_memory_group: {
+      title: "Memory group for workspaces and topics",
+      step1:
+        "The workspace or topic page keeps its chat settings and system prompt; new chats created there inherit all of them. Pick a workspace's memory group in the Workspace menu of an attached chat, or a topic's group and other defaults in its Edit dialog. The + button next to a workspace or topic also explains this inheritance; a chat can still override any setting.",
     },
     workspace_edit_storage: {
       title: "Manage a workspace",
@@ -1327,6 +1340,12 @@ export default {
       default_group_name: "Default",
       group_label: "Memory group",
       group_default: "Default ({{group}})",
+      group_workspace_default: "Workspace {{workspace}} ({{group}})",
+      group_workspace_hint:
+        "This chat follows the memory group of workspace “{{workspace}}” ({{group}}). Pick a group above to override it for this chat.",
+      group_topic_default: "Topic {{topic}} ({{group}})",
+      group_topic_hint:
+        "This chat follows the memory group of topic “{{topic}}” ({{group}}). Pick a group above to override it for this chat.",
       options: {
         default: {
           label: "Default",
@@ -3728,7 +3747,7 @@ export default {
     attach_chat: "Attach chat",
     attach_chat_error: "Could not attach the chat to the workspace",
     attach_session_error: "Could not attach the session to the workspace",
-    new_chat: "New chat in this workspace",
+    new_chat: "New chat in this workspace (inherits its settings)",
     detach_chat: "Detach chat",
     attach_chat_hint: "Attach any chat to this workspace.",
     attach_agent: "Attach agent",
@@ -3773,6 +3792,10 @@ export default {
       "The model gets no file tools. Attachments are still included in the message where their text can be read.",
     workspace_write_access_hint:
       "Let the model change files in the attached workspaces.",
+    memory_group_title: "Memory",
+    memory_group_hint:
+      "New chats in this workspace inherit this memory group unless they choose their own group.",
+    memory_group_label_for: "Memory group for {{workspace}}",
     settings_title: "Local agent",
     attach_from_workspace: "Attach from workspace",
     attach_from_workspace_hint:

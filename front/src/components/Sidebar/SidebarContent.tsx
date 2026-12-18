@@ -601,12 +601,14 @@ export default function SidebarContent({
     name: string;
     color?: string;
     icon?: string;
+    memoryGroupId?: string | null;
   }) => {
     openModal("renameFolder", {
       folderId: folder.id,
       initialName: folder.name,
       initialColor: folder.color ?? null,
       initialIcon: folder.icon ?? null,
+      initialMemoryGroupId: folder.memoryGroupId ?? null,
     });
   };
 
@@ -982,6 +984,7 @@ export default function SidebarContent({
     onToggleTopicPinned: handleToggleTopicPinned,
     onDeleteUnsortedChats: handleDeleteUnsortedChats,
     onOpenTopic: handleOpenTopic,
+    onNewConversation: handleNewConversation,
     draggingConversationId,
     dragOverTopicId,
     onDragEnterTopic: setDragOverTopicId,

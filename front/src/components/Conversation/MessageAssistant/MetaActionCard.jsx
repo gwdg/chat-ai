@@ -42,6 +42,7 @@ import {
   getFolder,
   newId,
   setConversationPinned,
+  setFolderMemoryGroup,
   setFolderPinned,
   updateConversationMeta,
   useConversationList,
@@ -56,6 +57,7 @@ import {
   hasWorkspaceAgentLink,
   hasWorkspaceChatLink,
   setWorkspacePinned,
+  updateWorkspace,
   useWorkspaceList,
 } from "../../../db/workspaceDb";
 import { getDefaultSettings } from "../../../utils/conversationUtils";
@@ -618,6 +620,19 @@ export default function MetaActionCard({
         },
       );
     }
+    if (action.type === "workspace_setting") {
+      return t("meta_chat.workspace_memory_group_summary", {
+        workspace:
+          workspaceById.get(action.workspaceId)?.name || action.workspaceId,
+        group: memoryGroupLabel(action.value),
+      });
+    }
+    if (action.type === "topic_setting") {
+      return t("meta_chat.topic_memory_group_summary", {
+        topic: folderById.get(action.topicId)?.name || action.topicId,
+        group: memoryGroupLabel(action.value),
+      });
+    }
     if (action.type === "pin_agent") {
       return t(
         action.pinned
@@ -805,6 +820,8 @@ export default function MetaActionCard({
           action.type === "mcp_server" ||
           action.type === "create_chat" ||
           action.type === "workspace_link" ||
+          action.type === "workspace_setting" ||
+          action.type === "topic_setting" ||
           action.type === "agent_action" ||
           action.type === "agent_session"
         ) {
@@ -1096,6 +1113,54 @@ export default function MetaActionCard({
         });
       }
 
+      const workspaceSettingsPlan = new Map();
+      for (const action of actions.filter(
+        (item) => item.type === "workspace_setting",
+      )) {
+        if (action.key !== "memory_group") continue;
+        const workspace =
+          workspaceById.get(action.workspaceId) ||
+          (await getWorkspace(action.workspaceId));
+        if (!workspace) throw new Error("Workspace not found");
+        const groupId = resolveMemoryGroupId(action.value ?? "default");
+        if (!groupId) throw new Error("Memory group not found");
+        const existing = workspaceSettingsPlan.get(workspace.id);
+        workspaceSettingsPlan.set(workspace.id, {
+          workspaceId: workspace.id,
+          previous:
+            existing?.previous ??
+            (typeof workspace.memoryGroupId === "string" &&
+            workspace.memoryGroupId.trim()
+              ? workspace.memoryGroupId.trim()
+              : "default"),
+          expected: groupId,
+        });
+      }
+
+      const topicSettingsPlan = new Map();
+      for (const action of actions.filter(
+        (item) => item.type === "topic_setting",
+      )) {
+        if (action.key !== "memory_group") continue;
+        const topic =
+          folderById.get(action.topicId) ||
+          (await getFolder(action.topicId));
+        if (!topic) throw new Error("Topic not found");
+        const groupId = resolveMemoryGroupId(action.value ?? "default");
+        if (!groupId) throw new Error("Memory group not found");
+        const existing = topicSettingsPlan.get(topic.id);
+        topicSettingsPlan.set(topic.id, {
+          topicId: topic.id,
+          previous:
+            existing?.previous ??
+            (typeof topic.memoryGroupId === "string" &&
+            topic.memoryGroupId.trim()
+              ? topic.memoryGroupId.trim()
+              : "default"),
+          expected: groupId,
+        });
+      }
+
       let e2eeModelsSnapshot = null;
       if (e2eeAssignments.length > 0) {
         const knownKeys = Array.isArray(userSettings.e2ee_keys)
@@ -1204,6 +1269,12 @@ export default function MetaActionCard({
           : null,
         createdChats,
         workspaceLinks: workspaceLinks.map((link) => ({ ...link })),
+        workspaceSettings: [...workspaceSettingsPlan.values()].map(
+          (entry) => ({ ...entry }),
+        ),
+        topicSettings: [...topicSettingsPlan.values()].map((entry) => ({
+          ...entry,
+        })),
         agentSessions: [],
         e2eeModels: e2eeModelsSnapshot,
       };
@@ -1365,6 +1436,15 @@ export default function MetaActionCard({
         } else {
           await detachWorkspaceChat(link.workspaceId, link.targetId);
         }
+      }
+
+      for (const entry of workspaceSettingsPlan.values()) {
+        await updateWorkspace(entry.workspaceId, {
+          memoryGroupId: entry.expected,
+        });
+      }
+      for (const entry of topicSettingsPlan.values()) {
+        await setFolderMemoryGroup(entry.topicId, entry.expected);
       }
 
       if (globalMcpSnapshot) {
@@ -1551,6 +1631,30 @@ export default function MetaActionCard({
         }
       }
 
+      for (const entry of snapshot.workspaceSettings || []) {
+        const workspace = await getWorkspace(entry.workspaceId);
+        const currentGroup =
+          typeof workspace?.memoryGroupId === "string" &&
+          workspace.memoryGroupId.trim()
+            ? workspace.memoryGroupId.trim()
+            : "default";
+        if (!workspace || currentGroup !== entry.expected) {
+          throw new Error("Workspace setting changed");
+        }
+      }
+
+      for (const entry of snapshot.topicSettings || []) {
+        const topic = await getFolder(entry.topicId);
+        const currentGroup =
+          typeof topic?.memoryGroupId === "string" &&
+          topic.memoryGroupId.trim()
+            ? topic.memoryGroupId.trim()
+            : "default";
+        if (!topic || currentGroup !== entry.expected) {
+          throw new Error("Topic setting changed");
+        }
+      }
+
       for (const entry of snapshot.agentSessions || []) {
         const agent = getAgents().find((item) => item.id === entry.agentId);
         if (!agent) throw new Error("Agent not found");
@@ -1678,6 +1782,16 @@ export default function MetaActionCard({
         } else {
           await detachWorkspaceChat(link.workspaceId, link.targetId);
         }
+      }
+
+      for (const entry of snapshot.workspaceSettings || []) {
+        await updateWorkspace(entry.workspaceId, {
+          memoryGroupId: entry.previous,
+        });
+      }
+
+      for (const entry of snapshot.topicSettings || []) {
+        await setFolderMemoryGroup(entry.topicId, entry.previous);
       }
 
       for (const chat of snapshot.createdChats || []) {

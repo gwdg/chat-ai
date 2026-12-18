@@ -170,7 +170,7 @@ describe("WorkspaceList band shape", () => {
     expect(count.className).toContain("text-[11px]");
     expect(count.className).toContain("tabular-nums");
     const addIndex = kids.findIndex(
-      (el) => el.getAttribute("aria-label") === "New chat in this workspace",
+      (el) => el.getAttribute("aria-label") === "New chat in this workspace (inherits its settings)",
     );
     const menuIndex = kids.findIndex((el) =>
       el.querySelector('[aria-label="Workspace options"]'),
@@ -572,7 +572,7 @@ describe("WorkspaceList new chats", () => {
 
     fireEvent.click(
       await screen.findByRole("button", {
-        name: "New chat in this workspace",
+        name: "New chat in this workspace (inherits its settings)",
       }),
     );
 

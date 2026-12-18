@@ -1,3 +1,4 @@
+import { useMemo } from "react";
 import { Brain, HelpCircle } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useSelector } from "react-redux";
@@ -10,6 +11,9 @@ import {
 } from "../../Redux/reducers/userSettingsReducer";
 import { useModal } from "../../modals/ModalContext";
 import { isFeatureEnabled } from "../../config/deployment";
+import { resolveMemoryGroup } from "../../utils/memoryGroups";
+import { useFolderList } from "../../db";
+import { useChatWorkspaces, useWorkspaceList } from "../../db/workspaceDb";
 
 const MEMORY_MODE_OPTIONS = [
   { value: "default", key: "default" },
@@ -27,6 +31,21 @@ export default function MemoryModeContainer({ localState, setLocalState }) {
   const memoryGroups = useSelector(selectMemoryGroups);
   const defaultMemoryGroup = useSelector(selectDefaultMemoryGroup);
   const memories = useSelector(selectAllMemories);
+  const conversationId = localState?.id;
+  const workspaceLinks = useChatWorkspaces(conversationId);
+  const allWorkspaces = useWorkspaceList();
+  const allFolders = useFolderList() ?? [];
+  const attachedWorkspaces = useMemo(() => {
+    const ids = new Set(workspaceLinks.map((link) => link.workspaceId));
+    return allWorkspaces.filter((workspace) => ids.has(workspace.id));
+  }, [workspaceLinks, allWorkspaces]);
+  const folder = useMemo(
+    () =>
+      localState?.folderId
+        ? allFolders.find((item) => item.id === localState.folderId) ?? null
+        : null,
+    [allFolders, localState?.folderId],
+  );
   // The conversation override only matters while the deployment offers memories.
   if (!isFeatureEnabled("memories")) return null;
   const globalKey = GLOBAL_MEMORY_KEYS[globalMemoryMode] ?? "none";
@@ -49,6 +68,25 @@ export default function MemoryModeContainer({ localState, setLocalState }) {
     memoryGroups.some((group) => group.id === rawGroupOverride)
       ? rawGroupOverride
       : "default";
+  const resolvedGroup = resolveMemoryGroup({
+    settings: localState?.settings,
+    memoryGroups,
+    defaultMemoryGroup,
+    workspaces: attachedWorkspaces,
+    folder,
+  });
+  const containerGroup =
+    resolvedGroup.source === "workspace" || resolvedGroup.source === "topic"
+      ? {
+          ...resolvedGroup,
+          groupName:
+            groupOptions.find((group) => group.id === resolvedGroup.groupId)
+              ?.name || resolvedGroup.groupId,
+        }
+      : null;
+  const defaultOptionGroupId = containerGroup
+    ? containerGroup.groupId
+    : defaultMemoryGroup;
 
   const rawValue = localState?.settings?.memory_mode_override;
   const currentValue =
@@ -163,12 +201,22 @@ export default function MemoryModeContainer({ localState, setLocalState }) {
           className="select select-bordered select-xs min-w-0 flex-1"
         >
           <option value="default">
-            {defaultMemoryGroup === "default"
-              ? t("settings.memory_mode.default_group_name")
-              : t("settings.memory_mode.group_default", {
-                  group: defaultGroupName,
-                })}{" "}
-            ({countForGroup(defaultMemoryGroup)})
+            {containerGroup
+              ? containerGroup.source === "workspace"
+                ? t("settings.memory_mode.group_workspace_default", {
+                    workspace: containerGroup.workspaceName,
+                    group: containerGroup.groupName,
+                  })
+                : t("settings.memory_mode.group_topic_default", {
+                    topic: containerGroup.folderName,
+                    group: containerGroup.groupName,
+                  })
+              : defaultMemoryGroup === "default"
+                ? t("settings.memory_mode.default_group_name")
+                : t("settings.memory_mode.group_default", {
+                    group: defaultGroupName,
+                  })}{" "}
+            ({countForGroup(defaultOptionGroupId)})
           </option>
           {memoryGroups.map((group) => (
             <option key={group.id} value={group.id}>
@@ -177,6 +225,19 @@ export default function MemoryModeContainer({ localState, setLocalState }) {
           ))}
         </select>
       </label>
+      {containerGroup && selectedGroup === "default" && (
+        <p className="text-[11px] text-base-content/60">
+          {containerGroup.source === "workspace"
+            ? t("settings.memory_mode.group_workspace_hint", {
+                workspace: containerGroup.workspaceName,
+                group: containerGroup.groupName,
+              })
+            : t("settings.memory_mode.group_topic_hint", {
+                topic: containerGroup.folderName,
+                group: containerGroup.groupName,
+              })}
+        </p>
+      )}
     </section>
   );
 }

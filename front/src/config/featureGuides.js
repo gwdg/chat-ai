@@ -98,6 +98,27 @@ export const featureGuides = {
       },
     ],
   },
+  workspace_memory_group: {
+    titleKey: "feature_guide.workspace_memory_group.title",
+    prompt:
+      "The workspace or topic page keeps its chat settings and system prompt, and new chats created there inherit all of them. Open the Workspace menu in the prompt box of a chat attached to a workspace and pick the memory group under Memory; for a topic, open its options menu and choose Edit to select its group. The new-chat '+' next to a group mentions that new chats inherit the group's settings. Each chat can still override the group in its Memory settings; Default on the group follows the global default.",
+    keywords: [
+      "workspace memory group",
+      "topic memory group",
+      "memory group workspace",
+      "memory group topic",
+      "assign memory group",
+      "project memory",
+      "workspace memories",
+    ],
+    steps: [
+      {
+        target: '[data-guide="workspace-memory-group"]',
+        textKey: "feature_guide.workspace_memory_group.step1",
+        prepare: openChatWorkspaces,
+      },
+    ],
+  },
   workspace_edit_storage: {
     titleKey: "feature_guide.workspace_edit_storage.title",
     prompt:
@@ -2552,6 +2573,8 @@ const metaChatAvailable = () => isFeatureEnabled("meta_chat");
 export const FEATURE_GUIDE_AVAILABILITY = {
   workspace_overview: () => isFeatureEnabled("workspaces"),
   manage_chat_data: () => isFeatureEnabled("workspaces"),
+  workspace_memory_group: () =>
+    isFeatureEnabled("workspaces") && isFeatureEnabled("memories"),
   workspace_edit_storage: () => isFeatureEnabled("workspaces"),
   workspace_clone: () => isFeatureEnabled("workspaces"),
   workspace_git: () => isFeatureEnabled("workspaces"),
@@ -2690,7 +2713,7 @@ export const FEATURE_CATEGORIES = {
     "summarize_conversation",
     "close_chat",
   ],
-  workspace: ["workspace_overview", "manage_chat_data", "pin_workspace", "pin_agent", "workspace_edit_storage", "workspace_clone", "workspace_git", "workspace_upload", "workspace_edit_file", "workspace_typst_preview", "workspace_multiselect", "arcana_filesystem", "workspace_saia_fs", "attach_from_workspace", "remote_agents", "agent_recovery", "close_group_sessions", "session_workspaces", "agent_workspace_access", "workspace_saia_rag"],
+  workspace: ["workspace_overview", "manage_chat_data", "workspace_memory_group", "pin_workspace", "pin_agent", "workspace_edit_storage", "workspace_clone", "workspace_git", "workspace_upload", "workspace_edit_file", "workspace_typst_preview", "workspace_multiselect", "arcana_filesystem", "workspace_saia_fs", "attach_from_workspace", "remote_agents", "agent_recovery", "close_group_sessions", "session_workspaces", "agent_workspace_access", "workspace_saia_rag"],
   personas: [
     "chat_with_persona",
     "courses_sidebar",
@@ -2776,6 +2799,7 @@ const germanGuideKeywords = {
   diagram_renderers: ["graphviz", "dot", "vega", "vega-lite", "chart.js", "chartjs", "diagramm", "diagramme", "diagramm zeichnen", "chart"],
   browser_storage: ["browserspeicher", "browser speicher", "arbeitsbereich", "arbeitsfläche", "opfs", "lokale dateien"],
   workspace_edit_storage: ["speicher bearbeit", "speicherort", "quelle hinzufüg", "quelle einhäng", "ordner hinzufüg", "speicher hinzufüg"],
+  workspace_memory_group: ["erinnerungsgruppe", "erinnerungen", "arbeitsbereich erinnerung", "thema erinnerung", "gedächtnisgruppe", "gruppe zuweisen"],
   workspace_saia_fs: ["saia dateien", "saia-dateien", "saia dateisystem", "kontoordner", "saia-fs"],
   workspace_saia_rag: ["saia rag", "rag", "dokumentensammlung", "dokumentensammlungen", "sammlung", "sammlungen", "wissensdatenbank", "freigabe", "teilen"],
   tools_overview: ["werkzeuge", "tools", "gwdg tools", "tool nutzung", "werkzeug verwend"],

@@ -65,6 +65,7 @@ const baseProps = {
   onToggleTopicPinned: vi.fn(),
   onDeleteUnsortedChats: vi.fn(),
   onOpenTopic: vi.fn(),
+  onNewConversation: vi.fn(),
   draggingConversationId: null,
   dragOverTopicId: null,
   onDragEnterTopic: vi.fn(),
@@ -85,6 +86,27 @@ beforeEach(() => {
   reduxMocks.topicSort = "created";
   reduxMocks.pathname = "/";
   reduxMocks.dispatch.mockClear();
+});
+
+describe("TopicList topic row new chat", () => {
+  it("starts a new chat in the topic from its + button, inheriting its settings", () => {
+    const onNewConversation = vi.fn();
+    render(
+      <TopicList
+        {...baseProps}
+        onNewConversation={onNewConversation}
+        topics={[{ id: "t1", name: "Project", color: "violet" }]}
+      />,
+    );
+
+    const add = document.querySelector('[data-guide="topic-new-chat"]');
+    expect(add).toHaveAttribute(
+      "title",
+      "New chat in this topic (inherits its settings)",
+    );
+    fireEvent.click(add);
+    expect(onNewConversation).toHaveBeenCalledWith("t1");
+  });
 });
 
 describe("TopicList pinned variant", () => {
@@ -537,7 +559,10 @@ describe("TopicList row controls", () => {
     // The count leads the group; no gap utility, so the menu sits flush.
     expect(tail.firstElementChild.textContent).toBe("1");
     expect([...tail.querySelectorAll("button")].map((b) => b.ariaLabel)).toEqual(
-      ["Topic options"],
+      [
+        "New chat in this topic (inherits its settings)",
+        "Topic options",
+      ],
     );
     expect(tail.className).not.toContain("gap-");
     // The band is the same 40px box as a workspace band.

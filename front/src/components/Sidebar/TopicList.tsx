@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { useDispatch, useSelector } from "react-redux";
 import { useLocation } from "react-router";
 import {
+  Add,
   BookmarkAdd,
   Calendar,
   ChevronDown,
@@ -62,6 +63,7 @@ type TopicRef = {
   color?: string;
   icon?: string;
   pinned?: boolean;
+  memoryGroupId?: string | null;
 };
 type DateGroup = { key: string; conversations: any[] };
 
@@ -206,6 +208,7 @@ export default function TopicList({
   onToggleTopicPinned,
   onDeleteUnsortedChats,
   onOpenTopic,
+  onNewConversation,
   draggingConversationId,
   dragOverTopicId,
   onDragEnterTopic,
@@ -231,6 +234,7 @@ export default function TopicList({
   /** Remove every chat in the Unsorted Chats bucket, after confirmation. */
   onDeleteUnsortedChats?: (conversations: any[]) => void;
   onOpenTopic: (topicId: string) => void;
+  onNewConversation?: (topicId: string | null) => void | Promise<void>;
   draggingConversationId: string | null;
   dragOverTopicId: string | null;
   onDragEnterTopic: (topicId: string) => void;
@@ -531,6 +535,25 @@ export default function TopicList({
               {count > 999 ? "999+" : count}
             </span>
 
+            {topic && onNewConversation ? (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  void onNewConversation(topic.id);
+                }}
+                data-guide="topic-new-chat"
+                aria-label={t("folders.new_chat")}
+                title={t("folders.new_chat")}
+                className={`flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-md hover:bg-base-300 transition ${
+                  menuTopicId === id || window.innerWidth < 1024
+                    ? "opacity-100"
+                    : "opacity-0 group-hover:opacity-100"
+                }`}
+              >
+                <Add size={14} className="text-base-content/70" />
+              </button>
+            ) : null}
             {topic ? (
               <button
                 type="button"
@@ -721,6 +744,7 @@ export default function TopicList({
                 name: topic.name,
                 color: topic.color,
                 icon: topic.icon,
+                memoryGroupId: topic.memoryGroupId ?? null,
               });
               closeTopicMenu();
             }}

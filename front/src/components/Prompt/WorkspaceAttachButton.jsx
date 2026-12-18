@@ -261,6 +261,7 @@ function WorkspaceMenu({
         <WorkspaceSettings
           localState={localState}
           setLocalState={setLocalState}
+          workspaces={attachedWorkspaces}
         />
       </div>
     </>

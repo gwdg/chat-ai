@@ -1,9 +1,11 @@
-import { render, screen } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   confirmAction: vi.fn(),
   workspace: { id: "ws-1", name: "Teaching", icon: "default", color: "violet" },
+  setWorkspaceSettings: vi.fn(async () => {}),
+  composerProps: null,
 }));
 
 vi.mock("react-router", () => ({
@@ -21,6 +23,7 @@ vi.mock("../../db/workspaceDb", () => ({
   seedWorkspaceAgentSessions: vi.fn(),
   syncAgentFilesSources: vi.fn(),
   syncChatStorageSources: vi.fn(),
+  setWorkspaceSettings: mocks.setWorkspaceSettings,
   updateWorkspace: vi.fn(),
   useWorkspace: () => mocks.workspace,
   useWorkspaceAgents: () => [],
@@ -49,7 +52,12 @@ vi.mock("../../components/Sidebar/SidebarWrapper", () => ({
 vi.mock("../../components/Header/AnnouncementBar", () => ({ default: () => null }));
 vi.mock("../../components/Header/Header", () => ({ default: () => null }));
 vi.mock("../../components/Footer/CollapsibleFooter", () => ({ default: () => null }));
-vi.mock("../../components/Workspace/WorkspaceComposer", () => ({ default: () => null }));
+vi.mock("../../components/Workspace/WorkspaceComposer", () => ({
+  default: (props) => {
+    mocks.composerProps = props;
+    return null;
+  },
+}));
 vi.mock("../../components/Workspace/WorkspaceRightPanel", () => ({ default: () => null }));
 
 vi.mock("../../components/Layout/AppFrame", () => ({
@@ -60,6 +68,8 @@ import WorkspacePage from "../WorkspacePage";
 
 beforeEach(() => {
   mocks.confirmAction.mockReset();
+  mocks.setWorkspaceSettings.mockClear();
+  mocks.composerProps = null;
   mocks.workspace = { id: "ws-1", name: "Teaching", icon: "default", color: "violet" };
 });
 
@@ -71,6 +81,44 @@ describe("WorkspacePage header", () => {
     expect(header.querySelector(".mx-auto")).toBeNull();
     expect(header.querySelector(".max-w-3xl")).toBeNull();
     expect(header).toHaveTextContent("Teaching");
+  });
+
+  it("hydrates the composer from workspace settings and preserves edits", async () => {
+    mocks.workspace = {
+      id: "ws-1",
+      name: "Teaching",
+      icon: "default",
+      color: "violet",
+      settings: {
+        temperature: 0.8,
+        top_p: 0.7,
+        tools: { web_search: true },
+      },
+      systemPrompt: "Workspace system prompt",
+    };
+    render(<WorkspacePage />);
+
+    await waitFor(() =>
+      expect(mocks.composerProps?.draftState.settings.temperature).toBe(0.8),
+    );
+    expect(mocks.composerProps.draftState.messages[0].content[0].text).toBe(
+      "Workspace system prompt",
+    );
+
+    await act(async () => {
+      mocks.composerProps.setDraftState((previous) => ({
+        ...previous,
+        settings: { ...previous.settings, temperature: 0.2 },
+      }));
+    });
+
+    await waitFor(() =>
+      expect(mocks.setWorkspaceSettings).toHaveBeenCalledWith(
+        "ws-1",
+        expect.objectContaining({ temperature: 0.2, top_p: 0.7 }),
+        "Workspace system prompt",
+      ),
+    );
   });
 
   it("floats the delete where a chat floats Close Chat", () => {

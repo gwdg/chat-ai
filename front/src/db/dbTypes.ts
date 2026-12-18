@@ -175,6 +175,13 @@ export type FolderRow = {
   // Pinned topics appear in the sidebar's pinned area, independent of grouping.
   pinned?: boolean
   sortOrder?: number
+  // Memory group new chats in this topic inherit unless the chat chooses its
+  // own group. Unindexed, so no Dexie version bump is needed.
+  memoryGroupId?: string | null
+  // Default chat settings (and system prompt) made on the topic page; new
+  // chats created in this topic inherit them. Unindexed, no Dexie bump.
+  settings?: Partial<ConversationSettings> | null
+  systemPrompt?: string | null
 }
 
 // ---------- Workspaces ----------
@@ -265,6 +272,14 @@ export type WorkspaceRow = {
   // pinned chats, topics and agents. Unset means "not pinned"; no backfill or
   // schema bump is needed because the field is never indexed.
   pinned?: boolean
+  // The memory group chats attached to this workspace use unless the chat picks
+  // its own group. "default" follows the user's global default group; unset is
+  // treated the same as "default". Unindexed, so no Dexie version bump.
+  memoryGroupId?: string | null
+  // Default chat settings (and system prompt) made on the workspace page; new
+  // chats created in this workspace inherit them. Unindexed, no Dexie bump.
+  settings?: Partial<ConversationSettings> | null
+  systemPrompt?: string | null
   createdAt: number
   lastModified: number
 }

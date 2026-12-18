@@ -21,6 +21,10 @@ import {
   chatStorageMountPath,
   chatStorageSourceId,
 } from "../workspace/chatStorage";
+import {
+  applyContainerSettings,
+  applyContainerSystemPrompt,
+} from "../utils/containerSettings";
 
 
 export { getDeviceId } from "../workspace/deviceId";
@@ -136,7 +140,11 @@ export async function listCloneTargets() {
 
 export async function createWorkspace(
   name: string,
-  options: { icon?: string; color?: string } = {},
+  options: {
+    icon?: string;
+    color?: string;
+    memoryGroupId?: string;
+  } = {},
 ): Promise<string> {
   const trimmed = name.trim();
   if (!trimmed) throw new Error("Workspace name is required");
@@ -157,11 +165,21 @@ export async function createWorkspace(
     typeof options.color === "string" && options.color.trim()
       ? options.color
       : undefined;
+  const memoryGroupId =
+    typeof options.memoryGroupId === "string" && options.memoryGroupId.trim()
+      ? options.memoryGroupId.trim().slice(0, 120)
+      : undefined;
   const workspace: WorkspaceRow = {
     id,
     name: trimmed,
     icon,
     ...(color ? { color } : {}),
+    ...(memoryGroupId
+      ? {
+          memoryGroupId,
+          settings: { memory_group_override: memoryGroupId },
+        }
+      : {}),
     createdAt: now(),
     lastModified: now(),
   };
@@ -438,7 +456,9 @@ export async function getWorkspace(id: string): Promise<WorkspaceRow | undefined
 
 export async function updateWorkspace(
   id: string,
-  patch: Partial<Pick<WorkspaceRow, "name" | "icon" | "color" | "pinned">>,
+  patch: Partial<
+    Pick<WorkspaceRow, "name" | "icon" | "color" | "pinned" | "memoryGroupId">
+  >,
 ): Promise<void> {
   const trimmed = patch.name?.trim();
   if (patch.name !== undefined && !trimmed) {
@@ -456,14 +476,50 @@ export async function updateWorkspace(
       throw new Error("A workspace with this name already exists");
     }
   }
-  const patchRow = {
+  let patchedMemoryGroupId: string | null = null;
+  if (patch.memoryGroupId !== undefined) {
+    patchedMemoryGroupId =
+      typeof patch.memoryGroupId === "string" && patch.memoryGroupId.trim()
+        ? patch.memoryGroupId.trim().slice(0, 120)
+        : "default";
+  }
+  const patchRow: Record<string, any> = {
     ...(trimmed ? { name: trimmed } : {}),
     ...(patch.icon ? { icon: patch.icon } : {}),
     ...(patch.color ? { color: patch.color } : {}),
     ...(typeof patch.pinned === "boolean" ? { pinned: patch.pinned } : {}),
+    ...(patchedMemoryGroupId !== null
+      ? { memoryGroupId: patchedMemoryGroupId }
+      : {}),
     lastModified: now(),
   };
+  if (patchedMemoryGroupId !== null) {
+    const existing = await db.workspaces.get(id);
+    patchRow.settings = {
+      ...(existing?.settings ?? {}),
+      memory_group_override: patchedMemoryGroupId,
+    };
+  }
   await db.workspaces.update(id, patchRow);
+}
+
+export async function setWorkspaceSettings(
+  id: string,
+  settings: Record<string, any>,
+  systemPrompt?: string,
+): Promise<void> {
+  if (!id) return;
+  const memoryGroupId =
+    typeof settings?.memory_group_override === "string" &&
+    settings.memory_group_override.trim()
+      ? settings.memory_group_override.trim().slice(0, 120)
+      : "default";
+  await db.workspaces.update(id, {
+    settings: { ...(settings ?? {}) },
+    ...(systemPrompt !== undefined ? { systemPrompt } : {}),
+    memoryGroupId,
+    lastModified: now(),
+  });
 }
 
 /** Pin or unpin a workspace; it moves between the pinned section and the workspace list. */
@@ -522,6 +578,7 @@ export async function listWorkspaceSummaries() {
     icon: workspace.icon,
     color: workspace.color,
     pinned: workspace.pinned === true,
+    memoryGroupId: workspace.memoryGroupId ?? "default",
     createdAt: workspace.createdAt,
     lastModified: workspace.lastModified,
     agentIds: agents
@@ -958,8 +1015,21 @@ export async function attachWorkspaceChat(
 export async function createAttachedChat(
   workspaceId: string,
   conversation: Parameters<typeof createConversation>[0],
+  options: { inheritSettings?: boolean } = {},
 ): Promise<string> {
-  const id = await createConversation(conversation);
+  const [workspace, folder] = await Promise.all([
+    db.workspaces.get(workspaceId),
+    conversation.folderId ? db.folders.get(conversation.folderId) : null,
+  ]);
+  const containers = { workspace: workspace ?? null, folder: folder ?? null };
+  const inherited = options.inheritSettings !== false;
+  const settings = inherited
+    ? applyContainerSettings(conversation.settings, containers)
+    : conversation.settings;
+  const messages = inherited
+    ? applyContainerSystemPrompt(conversation.messages, containers)
+    : conversation.messages;
+  const id = await createConversation({ ...conversation, settings, messages });
   await attachWorkspaceChat(workspaceId, id);
   return id;
 }
