@@ -54,6 +54,31 @@ describe("confirmMcpNameChange", () => {
     expect(state.flush).toBe(true);
   });
 
+  it("updates the global definition by ID when a selected server is confirmed", async () => {
+    const dispatch = vi.fn();
+    const setLocalState = vi.fn();
+    const openModal = vi.fn();
+
+    const accepted = confirmMcpNameChange({
+      openModal,
+      setLocalState,
+      dispatch,
+      conversationId: "conversation",
+      server: { ...server, globalId: "global-mcp" },
+      actualName: "New Name",
+    });
+
+    expect(dispatch).not.toHaveBeenCalled();
+    openModal.mock.calls[0][1].onConfirm();
+
+    await expect(accepted).resolves.toBe(true);
+    expect(dispatch).toHaveBeenCalledWith({
+      type: "user_settings/updateMcpServer",
+      payload: { id: "global-mcp", patch: { name: "New Name" } },
+    });
+    expect(setLocalState).not.toHaveBeenCalled();
+  });
+
   it("does not update the name when the user declines", async () => {
     const setLocalState = vi.fn();
     let modal;

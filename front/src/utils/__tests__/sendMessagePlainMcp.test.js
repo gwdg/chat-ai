@@ -251,4 +251,56 @@ describe("plain chat MCP tools", () => {
     const request = chatCompletions.mock.calls[0][0];
     expect(request.settings.function_tools).toBeUndefined();
   });
+
+  it("persists a confirmed server rename to the global MCP definition", async () => {
+    chatCompletions.mockImplementation(async function* () {
+      yield { choices: [{ delta: { content: "ok" } }] };
+    });
+    let options;
+    connectMcpServers.mockImplementation(async (_servers, _names, opts) => {
+      options = opts;
+      return { tools: [tool] };
+    });
+    let modal;
+    const openModal = vi.fn((type, props) => {
+      modal = { type, props };
+    });
+    const dispatch = vi.fn();
+    let current = {
+      ...state(),
+      settings: {
+        ...state().settings,
+        mcp_servers: [],
+        mcp_local_server_ids: ["global-mcp"],
+      },
+    };
+    await sendMessage({
+      localState: current,
+      setLocalState: (updater) => {
+        current = typeof updater === "function" ? updater(current) : updater;
+      },
+      globalMcpServers: [
+        { id: "global-mcp", url: "http://localhost:9000/mcp", name: "Old Name" },
+      ],
+      memories: [],
+      openModal,
+      notifyError: vi.fn(),
+      notifySuccess: vi.fn(),
+      dispatch,
+      timeout: 30000,
+    });
+
+    const resolved = connectMcpServers.mock.calls[0][0][0];
+    expect(resolved.globalId).toBe("global-mcp");
+    const accepted = options.onNameMismatch(resolved, "New Name");
+
+    expect(modal.type).toBe("mcpNameChange");
+    modal.props.onConfirm();
+
+    await expect(accepted).resolves.toBe(true);
+    expect(dispatch).toHaveBeenCalledWith({
+      type: "user_settings/updateMcpServer",
+      payload: { id: "global-mcp", patch: { name: "New Name" } },
+    });
+  });
 });
