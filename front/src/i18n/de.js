@@ -179,7 +179,7 @@ export default {
     suggestion_health: "Gesundheit",
     suggestion_research: "Forschung",
     sort_label: "Themen sortieren",
-    sort_created: "Neueste zuerst",
+    sort_created: "Standardreihenfolge",
     sort_activity: "Letzte Aktivität",
     sort_name: "Name (A–Z)",
     creating: "Wird erstellt…",

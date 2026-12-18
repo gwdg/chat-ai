@@ -22,6 +22,8 @@ export const DEVICE_ONLY_INTERFACE_SETTINGS = Object.freeze([
 ]);
 
 const CONVERSATION_GROUPINGS = new Set(["topic", "date", "created", "size"]);
+export const TOPIC_SORT_VALUES = ["created", "activity", "name"];
+const TOPIC_SORTS = new Set(TOPIC_SORT_VALUES);
 
 const interfaceSettingsSlice = createSlice({
   name: "interface_settings",
@@ -155,9 +157,10 @@ const interfaceSettingsSlice = createSlice({
         state.conversation_grouping = action.payload;
       }
     },
-    // Order of topics in the sidebar: "created" | "activity" | "name".
     setTopicSort: (state, action) => {
-      state.topic_sort = action.payload;
+      if (TOPIC_SORTS.has(action.payload)) {
+        state.topic_sort = action.payload;
+      }
     },
     markTutorialCompleted: (state, action) => {
       if (!action.payload) return;
@@ -257,6 +260,9 @@ const interfaceSettingsSlice = createSlice({
           if (key === "conversation_grouping" && !CONVERSATION_GROUPINGS.has(value)) {
             continue;
           }
+          if (key === "topic_sort" && !TOPIC_SORTS.has(value)) {
+            continue;
+          }
           state[key] = value;
         }
       }
@@ -277,9 +283,10 @@ export const selectShowUsageInSidebar = (state) =>
 export const selectWarning = (key) => (state) =>
   state.interface_settings[key] ?? true;
 export const selectCollapsedTopics = (state) => state.interface_settings.collapsed_topics;
-// Persisted state from before this key existed lacks it, hence the fallback.
-export const selectTopicSort = (state) =>
-  state.interface_settings.topic_sort ?? "created";
+export const selectTopicSort = (state) => {
+  const sort = state.interface_settings.topic_sort;
+  return TOPIC_SORTS.has(sort) ? sort : "created";
+};
 export const selectConversationSort = (state) =>
   state.interface_settings.conversation_sort ?? "created_desc";
 export const selectConversationGrouping = (state) => {

@@ -34,6 +34,7 @@ import { useDelayedSingleClick } from "../../hooks/useDelayedSingleClick";
 import {
   collapseTopics,
   expandTopics,
+  TOPIC_SORT_VALUES,
   selectCollapsedTopics,
   selectTopicSort,
   setTopicSort,
@@ -64,15 +65,41 @@ type DateGroup = { key: string; conversations: any[] };
 export const dateBucketCollapseId = (parentId: string, key: string) =>
   `${parentId}:${key}`;
 
-const TOPIC_SORTS = ["created", "activity", "name"] as const;
-type TopicSort = (typeof TOPIC_SORTS)[number];
+export type TopicSort = "created" | "activity" | "name";
 
 // Latest change inside a topic; an empty topic counts from its creation.
-function lastActivity(topic: FolderRow, conversations: any[] = []) {
+export function lastActivity(topic: FolderRow, conversations: any[] = []) {
   return conversations.reduce(
     (latest, conv) => Math.max(latest, conv.lastModified ?? 0),
     topic.createdAt ?? 0,
   );
+}
+
+/**
+ * "created" preserves the default folder order (a manual sortOrder when set,
+ * otherwise newest-first), while the other modes sort a copy.
+ */
+export function sortTopics(
+  topics: FolderRow[],
+  topicSort: TopicSort,
+  conversationsByTopic: Map<string, any[]>,
+) {
+  if (topicSort === "name") {
+    return [...topics].sort((a, b) =>
+      a.name.localeCompare(b.name, undefined, {
+        sensitivity: "base",
+        numeric: true,
+      }),
+    );
+  }
+  if (topicSort === "activity") {
+    return [...topics].sort(
+      (a, b) =>
+        lastActivity(b, conversationsByTopic.get(b.id)) -
+        lastActivity(a, conversationsByTopic.get(a.id)),
+    );
+  }
+  return topics;
 }
 
 /**
@@ -233,32 +260,23 @@ export default function TopicList({
     : null;
 
   const collapsedTopicIds = useSelector(selectCollapsedTopics) || [];
-  const storedSort = useSelector(selectTopicSort);
-  const topicSort: TopicSort = TOPIC_SORTS.includes(storedSort)
-    ? storedSort
-    : "created";
+  const topicSort = useSelector(selectTopicSort) as TopicSort;
 
   const cycleTopicSort = () => {
-    const next = TOPIC_SORTS[(TOPIC_SORTS.indexOf(topicSort) + 1) % TOPIC_SORTS.length];
+    const next = TOPIC_SORT_VALUES[
+      (TOPIC_SORT_VALUES.indexOf(topicSort) + 1) % TOPIC_SORT_VALUES.length
+    ];
     dispatch(setTopicSort(next));
   };
 
-  // `topics` arrives newest-first from useFolderList, which is the "created" order.
-  const sortedTopics = useMemo(() => {
-    if (topicSort === "name") {
-      return [...topics].sort((a, b) =>
-        a.name.localeCompare(b.name, undefined, { sensitivity: "base", numeric: true }),
-      );
-    }
-    if (topicSort === "activity") {
-      return [...topics].sort(
-        (a, b) =>
-          lastActivity(b, conversationsByTopic.get(b.id)) -
-          lastActivity(a, conversationsByTopic.get(a.id)),
-      );
-    }
-    return topics;
-  }, [topics, conversationsByTopic, topicSort]);
+  const sortedTopics = useMemo(
+    () => sortTopics(topics, topicSort, conversationsByTopic),
+    [topics, conversationsByTopic, topicSort],
+  );
+  const sortedPinnedTopics = useMemo(
+    () => sortTopics(pinnedTopics, topicSort, conversationsByTopic),
+    [pinnedTopics, conversationsByTopic, topicSort],
+  );
 
   const [menuTopicId, setMenuTopicId] = useState<string | null>(null);
   const [menuPosition, setMenuPosition] = useState({ x: 0, y: 0 });
@@ -722,7 +740,7 @@ export default function TopicList({
   if (variant === "pinned") {
     return (
       <div className="flex flex-col gap-1" data-guide="pinned-items">
-        {pinnedTopics.map((topic) => {
+        {sortedPinnedTopics.map((topic) => {
           const color = topicColor(topic);
           const emoji =
             topic.icon && !isTopicIconId(topic.icon) ? topic.icon : null;
