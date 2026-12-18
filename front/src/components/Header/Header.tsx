@@ -6,7 +6,6 @@ import HamburgerMenu from "./HamburgerMenu";
 import BrandHeader from "./BrandHeader";
 import ModelSelectorWrapper from "./ModelSelectorWrapper";
 import WarningExternalModel from "./WarningExternalModel";
-import { isFeatureEnabled } from "../../config/deployment";
 import { usePanelLayout } from "../../hooks/usePanelLayout";
 import {
   RIGHT_PANEL_STATE_EVENT,
@@ -20,7 +19,7 @@ function Header({
   modelsData,
   userData,
   // A page without a right side panel must not offer a dead toggle.
-  showRightPanelToggle = true,
+  showRightPanelToggle = false,
 }) {
   const { t } = useTranslation();
   const { isCompact } = usePanelLayout();
@@ -63,7 +62,7 @@ function Header({
           <div className="flex items-center gap-3">
             {/* External Model Warning */}
             <WarningExternalModel localState={localState} userData={userData} />
-            {showRightPanelToggle && isFeatureEnabled("workspaces") && (
+            {showRightPanelToggle && (
               <button
                 type="button"
                 onClick={toggleRightSidePanel}

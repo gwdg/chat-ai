@@ -804,8 +804,9 @@ sidebar, and an explicit collapse/expand (localStorage `chatai.meta.changes-coll
 the viewport on every later load **above the compact tier**. Its collapse/expand/resize labels say
 "right side panel", not "What's New". On compact (width < 768 px **or** height ≤ 520 px; see §4.38)
 the panel starts closed on every load and ignores the stored desktop preference; the compact `Header`
-renders a right-panel toggle next to `WarningExternalModel` instead (gated by the `workspaces`
-feature). It dispatches `chatai:toggle-right-side-panel`, `MetaChangesPanel` toggles and announces
+renders a right-panel toggle next to `WarningExternalModel` whenever `AppFrame` gets a `rightPanel`
+(the `showRightPanelToggle` prop; a page without one shows no dead toggle). It dispatches
+`chatai:toggle-right-side-panel`, `MetaChangesPanel` toggles and announces
 `chatai:right-side-panel-state` with `{open}`; `useRightPanelOpen` reads it, and `AppFrame` hides the
 central column while the panel is open on compact. The open panel takes the whole content column,
 shows a back control instead of the collapse chevron, and does not write the phone choice back to
@@ -3266,13 +3267,16 @@ hidden and whose prompt uses `arcana_chat.prompt_placeholder`. There is no `Page
 page: two stacked titles ("test" over "Chat about test") said the same thing twice, and the bar was
 full-width while the banner sat in the reading column. The head panel carries the collection name,
 `· Arcana · N file(s)` (file count `null` until the editor has read the collection, so it never
-claims "0 files"), the collection's own description when it has one (else `arcana_chat.subtitle`),
-the `New chat` reset and a page-supplied `actions` node —
-the editor toggle (`data-guide="arcana-editor-toggle"`). Below `lg` the head panel scrolls away with
-the chat column, so the editor's own chevron (`onClose`) is the way back from an open panel.
-Files, tags, search and sharing live in `ArcanaEditorPanel` on the right (`components/Arcana/`),
-which renders `ArcanaManager` with `framed={false}` so the panel is the card and there is no dialog
-any more.
+claims "0 files"), the collection's own description when it has one (else `arcana_chat.subtitle`)
+and the `New chat` reset. There is no in-chat editor toggle: files, tags, search and sharing live
+in `ArcanaEditorPanel` passed as `AppFrame`'s `rightPanel` (`components/Arcana/`), which renders
+`ArcanaManager` with `framed={false}` through the shared `MetaChangesPanel` shell. It therefore
+behaves like a chat's Files rail: collapsed rail below 1280 px or on an explicit fold, 64 px rail
+with its label and expand chevron, resizable width (`chatai.arcana.editor-width`, 320–1024 px),
+fold state (`chatai.arcana.editor-collapsed`, migrating the old `chatai.arcana.editor-open` once),
+and the compact header's right-panel toggle (full width, back control) on phones. The panel's
+labels come from `arcanas.page_editor*`; the panel keeps the `data-guide="arcana-editor"` hook and
+reports rows through `onFiles` for the header's file count.
 **The description is edited in that panel, not in the chat.** `ArcanaManager` shows it above the tab
 strip (`data-guide="arcana-description"`, the Edit control `arcana-description-edit`) and saves
 through `SaiaRagProvider.setCollectionDescription`, which calls the editor-only MCP tool
@@ -3281,14 +3285,13 @@ through `SaiaRagProvider.setCollectionDescription`, which calls the editor-only 
 only when the service advertises that tool **and** the row reports `can_write`
 (`provider.supportsTool("set_collection_description")`), so an older deployment shows the text and no
 Edit. `ArcanaCreateModal` sends an optional description with the create call.
-The panel's width (`chatai.arcana.editor-width`, drag on its left edge, 320–1024 px) and open state
-(`chatai.arcana.editor-open`, default from the viewport) are per browser; below `lg` an open panel
-replaces the chat instead of squeezing it. Sidebar menu entries navigate with `?tab=search`/`?tab=share`
-or `?upload=1`, and the page opens the panel for them, keyed on the router location so the same entry
-works twice; `ArcanaManager` syncs its tab from `initialTab`, so a mounted panel follows a new request.
-The editor writes through the shared provider and announces `ARCANA_FILES_CHANGED_EVENT`
-(`chatai:arcana-files-changed`), which is how the chat's writes reach the file list, and reports its
-rows through `onFiles` for the header's file count.
+The width and fold state are per browser and follow the shared panel rules above. Sidebar menu
+entries navigate with `?tab=search`/`?tab=share` or `?upload=1`, and the page raises the panel's
+`expandSignal` for them, keyed on the router location so the same entry works twice; `ArcanaManager`
+syncs its tab from `initialTab`, so a mounted panel follows a new request. The editor writes through
+the shared provider and announces `ARCANA_FILES_CHANGED_EVENT` (`chatai:arcana-files-changed`),
+which is how the chat's writes reach the file list, and reports its rows through `onFiles` for the
+header's file count.
 
 **The page chat is ephemeral and a write is an approval card, never a dialog.** It is not a
 conversation row: `utils/arcanaChatStore.js` keeps the thread in `sessionStorage` under

@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
@@ -92,39 +92,36 @@ vi.mock("../../components/Footer/CollapsibleFooter", () => ({
   default: () => null,
 }));
 vi.mock("../../components/Arcana/ArcanaChatPanel", () => ({
-  default: ({ collection, actions, fileCount }) => (
+  default: ({ collection, fileCount }) => (
     <div data-testid="arcana-chat" data-file-count={fileCount ?? ""}>
       {collection.name}
-      {actions}
     </div>
   ),
 }));
 vi.mock("../../components/Arcana/ArcanaEditorPanel", () => ({
-  default: ({ collection, initialTab, focus, onClose }) => (
+  default: ({ collection, initialTab, focus, expandSignal }) => (
     <div
       data-testid="arcana-editor"
       data-tab={initialTab}
       data-focus={focus ?? ""}
+      data-expand-signal={expandSignal ?? 0}
     >
       {collection.name}
-      <button type="button" onClick={onClose}>
-        Collapse
-      </button>
     </div>
   ),
 }));
 
 vi.mock("../../components/Layout/AppFrame", () => ({
-  default: ({ children }) => <div>{children}</div>,
+  default: ({ children, rightPanel, overlay }) => (
+    <div>
+      <div data-testid="app-frame-main">{children}</div>
+      <div data-testid="app-frame-right">{rightPanel}</div>
+      <div data-testid="app-frame-overlay">{overlay}</div>
+    </div>
+  ),
 }));
 
 import ArcanaPage from "../ArcanaPage";
-
-const toggle = () => {
-  const button = document.querySelector('[data-guide="arcana-editor-toggle"]');
-  if (!button) throw new Error("editor toggle is not rendered");
-  return button;
-};
 
 beforeEach(() => {
   window.localStorage.clear();
@@ -158,6 +155,7 @@ describe("ArcanaPage", () => {
 
     expect(screen.getByText("Loading Arcanas…")).toBeInTheDocument();
     expect(screen.queryByTestId("arcana-chat")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("arcana-editor")).not.toBeInTheDocument();
     expect(mocks.arcanasEnabled).not.toContain(true);
   });
 
@@ -171,6 +169,7 @@ describe("ArcanaPage", () => {
     // The collection list is not read from a service that did not answer.
     expect(mocks.arcanasEnabled).not.toContain(true);
     expect(screen.queryByTestId("arcana-chat")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("arcana-editor")).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Reload" }));
     expect(mocks.reload).toHaveBeenCalledTimes(1);
@@ -188,23 +187,27 @@ describe("ArcanaPage", () => {
     expect(screen.getByTestId("arcana-chat")).toHaveTextContent("Paper pile");
   });
 
-  it("puts the chat in the middle and the editor beside it", () => {
-    window.localStorage.setItem("chatai.arcana.editor-open", "true");
+  it("puts the chat in the middle and the editor in the shared right panel", () => {
     render(<ArcanaPage />);
 
-    expect(screen.getByTestId("arcana-chat")).toBeInTheDocument();
-    expect(screen.getByTestId("arcana-editor")).toBeInTheDocument();
-    expect(toggle()).toHaveAttribute("aria-pressed", "true");
+    const main = screen.getByTestId("app-frame-main");
+    const right = screen.getByTestId("app-frame-right");
+    expect(within(main).getByTestId("arcana-chat")).toBeInTheDocument();
+    expect(within(main).queryByTestId("arcana-editor")).toBeNull();
+    expect(within(right).getByTestId("arcana-editor")).toHaveTextContent(
+      "Paper pile",
+    );
+    // The old in-chat button is gone; the side panel owns its expand control.
+    expect(
+      document.querySelector('[data-guide="arcana-editor-toggle"]'),
+    ).toBeNull();
   });
 
   it("wears one head panel, not a page bar above the chat", () => {
-    window.localStorage.setItem("chatai.arcana.editor-open", "true");
     render(<ArcanaPage />);
 
     // The page-kind bar is gone; the Meta chat has no such row either.
     expect(screen.queryByTestId("arcana-page-header")).not.toBeInTheDocument();
-    // Its controls live in the chat's head panel instead.
-    expect(screen.getByTestId("arcana-chat")).toContainElement(toggle());
     // The count stays off until the editor has read the collection.
     expect(screen.getByTestId("arcana-chat")).toHaveAttribute(
       "data-file-count",
@@ -212,40 +215,25 @@ describe("ArcanaPage", () => {
     );
   });
 
-  it("collapses and reopens the editor from the header and the panel", () => {
-    window.localStorage.setItem("chatai.arcana.editor-open", "true");
-    render(<ArcanaPage />);
-
-    fireEvent.click(toggle());
-    expect(screen.queryByTestId("arcana-editor")).not.toBeInTheDocument();
-    expect(screen.getByTestId("arcana-chat")).toBeInTheDocument();
-
-    fireEvent.click(toggle());
-    expect(screen.getByTestId("arcana-editor")).toBeInTheDocument();
-
-    fireEvent.click(screen.getByText("Collapse"));
-    expect(screen.queryByTestId("arcana-editor")).not.toBeInTheDocument();
-  });
-
-  it("keeps the preference for the next visit", () => {
-    window.localStorage.setItem("chatai.arcana.editor-open", "false");
-    render(<ArcanaPage />);
-
-    expect(screen.queryByTestId("arcana-editor")).not.toBeInTheDocument();
-    fireEvent.click(toggle());
-    expect(window.localStorage.getItem("chatai.arcana.editor-open")).toBe(
-      "true",
-    );
-  });
-
-  it("opens the panel for a deep link even when it was closed", () => {
-    window.localStorage.setItem("chatai.arcana.editor-open", "false");
+  it("asks the right panel to unfold for a deep link", () => {
     mocks.searchParams = new URLSearchParams("tab=share&upload=1");
     render(<ArcanaPage />);
 
     const editor = screen.getByTestId("arcana-editor");
     expect(editor).toHaveAttribute("data-tab", "share");
     expect(editor).toHaveAttribute("data-focus", "upload");
+    expect(Number(editor.getAttribute("data-expand-signal"))).toBeGreaterThan(
+      0,
+    );
+  });
+
+  it("does not ask the panel to unfold for a plain collection visit", () => {
+    render(<ArcanaPage />);
+
+    expect(screen.getByTestId("arcana-editor")).toHaveAttribute(
+      "data-expand-signal",
+      "0",
+    );
   });
 
   it("reports a collection that is gone instead of an empty page", () => {
@@ -256,5 +244,6 @@ describe("ArcanaPage", () => {
       screen.getByText("This Arcana is not available"),
     ).toBeInTheDocument();
     expect(screen.queryByTestId("arcana-chat")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("arcana-editor")).not.toBeInTheDocument();
   });
 });

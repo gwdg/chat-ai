@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { useSelector } from "react-redux";
 import { Catalog } from "@carbon/icons-react";
@@ -22,8 +21,6 @@ type ArcanaChatPanelProps = {
   userData: unknown;
   /** Rows the editor last reported; `null` until it has read the collection. */
   fileCount?: number | null;
-  /** Page-level controls (the editor toggle), placed in the head panel. */
-  actions?: ReactNode;
 };
 
 /**
@@ -33,7 +30,7 @@ type ArcanaChatPanelProps = {
  * It is the middle column of the collection's page, so it reuses the ordinary
  * chat shell. The head panel is the page's only header — the Meta chat's
  * banner is the model: one card, as wide as the conversation column, carrying
- * the collection's name, what the chat does and the page's controls. There is
+ * the collection's name, what the chat does and the reset control. There is
  * no second page bar, because two stacked titles ("test" over "Chat about
  * test") said the same thing twice.
  *
@@ -46,7 +43,6 @@ export default function ArcanaChatPanel({
   modelsData,
   userData,
   fileCount = null,
-  actions,
 }: ArcanaChatPanelProps) {
   const { t } = useTranslation();
   const userSettings = useSelector(selectUserSettings);
@@ -137,7 +133,6 @@ export default function ArcanaChatPanel({
                     {t("arcana_chat.reset")}
                   </span>
                 </button>
-                {actions}
               </div>
             </div>
             <p className="mt-0.5 text-[11px] leading-relaxed text-base-content/70">

@@ -244,8 +244,9 @@ export function arcanaAddIdEntered() {
  * The tour runs from whatever screen the user is on, so it opens the page
  * itself. Clicking a row of the sidebar is enough; the tab click is retried
  * because the page mounts a moment later (it also has to read the collections
- * first, which is why the window is generous). The editor panel starts closed
- * on a narrow window, so the retry asks the header toggle to open it once.
+ * first, which is why the window is generous). The right side panel starts
+ * folded on a narrow window, so the retry opens it once through its rail
+ * chevron or the compact header's right-panel button.
  */
 export function openArcanaShare() {
   if (!find('[data-guide="arcana-tab-share"]')) {
@@ -260,9 +261,11 @@ export function openArcanaShare() {
         return true;
       }
       if (!askedForPanel) {
-        const toggle = find('[data-guide="arcana-editor-toggle"]');
-        if (toggle && toggle.getAttribute("aria-pressed") === "false") {
-          toggle.click();
+        const expand = find('[data-guide="expand-right-side-panel"]');
+        const toggle = find('[data-guide="open-right-side-panel"]');
+        const control = expand ?? toggle;
+        if (control) {
+          control.click();
           askedForPanel = true;
         }
       }
@@ -289,9 +292,11 @@ export function openArcanaFiles() {
     () => {
       if (find('[data-guide="arcana-edit-markdown"]')) return true;
       if (!askedForPanel) {
-        const toggle = find('[data-guide="arcana-editor-toggle"]');
-        if (toggle && toggle.getAttribute("aria-pressed") === "false") {
-          toggle.click();
+        const expand = find('[data-guide="expand-right-side-panel"]');
+        const toggle = find('[data-guide="open-right-side-panel"]');
+        const control = expand ?? toggle;
+        if (control) {
+          control.click();
           askedForPanel = true;
           return false;
         }

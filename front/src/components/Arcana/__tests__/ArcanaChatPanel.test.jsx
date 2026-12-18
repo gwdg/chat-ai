@@ -90,19 +90,16 @@ describe("ArcanaChatPanel", () => {
     expect(banner().textContent).toContain("arcanas.page_file_count:3");
   });
 
-  it("places the page's controls beside New chat", () => {
-    render(
-      <ArcanaChatPanel
-        collection={collection}
-        actions={<button type="button">Files and settings</button>}
-      />,
-    );
+  it("keeps the head panel to the collection and New chat", () => {
+    render(<ArcanaChatPanel collection={collection} />);
 
     const banner = document.querySelector('[data-guide="arcana-chat-banner"]');
     expect(
       banner.querySelector('[data-guide="arcana-chat-reset"]'),
     ).toBeInTheDocument();
-    expect(banner.textContent).toContain("Files and settings");
+    expect(
+      banner.querySelector('[data-guide="arcana-editor-toggle"]'),
+    ).toBeNull();
   });
 
   it("keeps the thread across a remount and resets it on demand", () => {

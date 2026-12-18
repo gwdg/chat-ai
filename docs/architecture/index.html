@@ -3497,26 +3497,29 @@ POST /api/session/&lt;id&gt;/permission/&lt;request&gt;/reply
       <h2>How it works</h2>
       <ol class="steps">
         <li>
-          <b>The page is a chat; the editor is a panel.</b> The middle column is the ordinary chat
-          shell for this one collection: one head panel, exactly like the Meta chat's banner, then
-          <code>Conversation</code> with the usual prompt box, tools and settings buttons hidden.
-          That banner is the page's only header - it is as wide as the prompt column, names the
-          collection with its file count, says what the chat does, and holds the
-          <code>New chat</code> reset and the editor toggle, so no second page bar repeats the title
-          above it. The files, tags, search and sharing
-          live in <code>ArcanaEditorPanel</code> on the right, which renders
-          <code>ArcanaManager</code> with <code>framed={false}</code> so the panel is the card. The
-          panel is resizable and remembers its width (<code>chatai.arcana.editor-width</code>); its
-          open state (<code>chatai.arcana.editor-open</code>) defaults to the viewport, because 320 px
-          beside a chat does not fit on a phone. Below <code>lg</code> the open panel replaces the
-          chat instead of squeezing it.
+          <b>The page is a chat; the editor is the shared right side panel.</b> The middle column
+          is the ordinary chat shell for this one collection: one head panel, exactly like the Meta
+          chat's banner, then <code>Conversation</code> with the usual prompt box, tools and
+          settings buttons hidden. That banner is the page's only header - it is as wide as the
+          prompt column, names the collection with its file count, says what the chat does and
+          holds the <code>New chat</code> reset, so no second page bar repeats the title above it
+          and there is no in-chat editor toggle. The files, tags, search and sharing live in
+          <code>ArcanaEditorPanel</code> passed as <code>AppFrame</code>'s <code>rightPanel</code>.
+          It renders <code>ArcanaManager</code> with <code>framed={false}</code> inside the shared
+          <code>MetaChangesPanel</code> shell, so it behaves like a chat's Files rail: collapsed on
+          a narrow window or after an explicit fold as a 64 px rail with its label and expand
+          chevron, resizable and remembered on the desktop (<code>chatai.arcana.editor-width</code>,
+          320-1024 px; fold state <code>chatai.arcana.editor-collapsed</code>, migrating the old
+          <code>chatai.arcana.editor-open</code>), and on a compact screen opened from the top
+          bar's right-panel button as a full-width panel with a back control.
         </li>
         <li>
-          <b>A sidebar deep link opens the panel.</b> "Add files" and "Search" navigate with
-          <code>?upload=1</code> / <code>?tab=search</code>, and the page opens the editor for any
-          such navigation - keyed on the router's location, so choosing the same menu entry twice
-          works. The panel then switches to the requested tab: <code>ArcanaManager</code> syncs its
-          tab from <code>initialTab</code>, so an already-mounted panel follows a new request.
+          <b>A sidebar deep link unfolds the panel.</b> "Add files" and "Search" navigate with
+          <code>?upload=1</code> / <code>?tab=search</code>, and the page raises the panel's
+          <code>expandSignal</code> for any such navigation - keyed on the router's location, so
+          choosing the same menu entry twice works. The panel then switches to the requested tab:
+          <code>ArcanaManager</code> syncs its tab from <code>initialTab</code>, so an already-mounted
+          panel follows a new request.
         </li>
         <li>
           <b>The section is opt-in twice; the probe only gates the list.</b> It renders only while
@@ -3846,15 +3849,16 @@ POST /api/session/&lt;id&gt;/permission/&lt;request&gt;/reply
           </tr>
           <tr>
             <td>Collection page</td>
-            <td>Header (file count, editor toggle), the chat column and the editor panel; reads
-                <code>?tab=</code> and <code>?upload=1</code> from the sidebar, opens the panel for
-                them and keeps its open state in <code>localStorage</code>.</td>
+            <td>The chat column (file count in its banner) and the shared right side panel; reads
+                <code>?tab=</code> and <code>?upload=1</code> from the sidebar and raises the
+                panel's <code>expandSignal</code> for them.</td>
             <td><span class="mono">front/src/Pages/ArcanaPage.tsx</span></td>
           </tr>
           <tr>
             <td>Editor panel</td>
-            <td>The right-hand card: remembered, draggable width, a collapse control, and the manager
-                inside it without a second border.</td>
+            <td>The right side panel through <code>MetaChangesPanel</code>: collapsed rail, compact
+                header toggle, remembered draggable width and fold state, and the manager inside it
+                without a second border.</td>
             <td><span class="mono">front/src/components/Arcana/ArcanaEditorPanel.tsx</span></td>
           </tr>
           <tr>
@@ -4053,8 +4057,8 @@ POST /api/session/&lt;id&gt;/permission/&lt;request&gt;/reply
         <li><span class="mono">front/src/modals/Arcana/ArcanaCreateModal.tsx</span> - creation</li>
         <li><span class="mono">front/src/Pages/ArcanaPage.tsx</span> - the page: params, chat column,
             editor panel, deep links</li>
-        <li><span class="mono">front/src/components/Arcana/ArcanaEditorPanel.tsx</span> - the docked,
-            resizable editor panel</li>
+        <li><span class="mono">front/src/components/Arcana/ArcanaEditorPanel.tsx</span> - the editor
+            in the shared expandable right side panel</li>
         <li><span class="mono">front/src/components/Arcana/ArcanaManager.tsx</span> - the collection
             description, files, tags,
             index, search, remove, members, the chat link and the Markdown edit/save path</li>

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useSelector } from "react-redux";
 import { useNavigate, useParams, useSearchParams, useLocation } from "react-router";
-import { Loader2, PanelRightClose, PanelRightOpen } from "lucide-react";
+import { Loader2 } from "lucide-react";
 
 import AppFrame from "../components/Layout/AppFrame";
 import ArcanaChatPanel from "../components/Arcana/ArcanaChatPanel";
@@ -22,32 +22,10 @@ import { parseArcanaShareRef } from "../utils/arcanaShareLink";
 import { useArcanas, findArcanaCollection } from "../workspace/arcanas";
 import type { RagFile } from "../workspace/providers/saiaRag";
 
-const EDITOR_OPEN_KEY = "chatai.arcana.editor-open";
-
-const readEditorOpen = () => {
-  try {
-    const stored = localStorage.getItem(EDITOR_OPEN_KEY);
-    if (stored === "true") return true;
-    if (stored === "false") return false;
-  } catch {
-    // A disabled store falls back to the viewport rule.
-  }
-  // The panel needs 320 px beside the chat, which a phone does not have.
-  return window.innerWidth >= 1024;
-};
-
-const saveEditorOpen = (open: boolean) => {
-  try {
-    localStorage.setItem(EDITOR_OPEN_KEY, open ? "true" : "false");
-  } catch {
-    // A disabled store only costs the preference.
-  }
-};
-
 /**
  * One Arcana as a page: the usual chat shell in the middle, with a chat for
- * this collection, and the collection's files, search and sharing docked on
- * the right.
+ * this collection, and the collection's files, search and sharing in the
+ * expandable right side panel, like a chat's Files rail.
  *
  * The page is addressed by the collection reference (`owner/name`, with the
  * slash percent-encoded), because two people can own a collection with the same
@@ -97,21 +75,21 @@ export default function ArcanaPage() {
   })();
   const focusUpload = searchParams.get("upload") === "1";
 
-  const [editorOpen, setEditorOpen] = useState(readEditorOpen);
+  const [editorOpenSignal, setEditorOpenSignal] = useState(() =>
+    initialTab !== "files" || focusUpload ? 1 : 0,
+  );
   const [files, setFiles] = useState<RagFile[] | null>(null);
   const [draftState, setDraftState] = useState(() =>
     getDefaultConversation(userSettings, null),
   );
 
-  useEffect(() => {
-    saveEditorOpen(editorOpen);
-  }, [editorOpen]);
-
   // A sidebar row that asks for a tab or an upload is a request to see the
   // panel, even when the last visit left it closed. `location.key` changes on
   // every navigation, so choosing the same menu entry twice works too.
   useEffect(() => {
-    if (initialTab !== "files" || focusUpload) setEditorOpen(true);
+    if (initialTab !== "files" || focusUpload) {
+      setEditorOpenSignal((value) => value + 1);
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [location.key, collectionKey]);
 
@@ -129,38 +107,24 @@ export default function ArcanaPage() {
     (loaded || error) &&
     !loading;
 
-  /**
-   * The editor toggle rides in the chat's head panel: the page has no bar of
-   * its own, exactly like the Meta chat, where the banner is the only header.
-   */
-  const editorToggle = (
-    <button
-      type="button"
-      onClick={() => setEditorOpen((open) => !open)}
-      data-guide="arcana-editor-toggle"
-      className={`btn btn-xs gap-1 ${editorOpen ? "btn-neutral" : "btn-ghost"}`}
-      aria-pressed={editorOpen}
-      title={
-        editorOpen
-          ? t("arcanas.page_editor_hide")
-          : t("arcanas.page_editor_show")
-      }
-    >
-      {editorOpen ? (
-        <PanelRightClose size={14} />
-      ) : (
-        <PanelRightOpen size={14} />
-      )}
-      <span className="hidden sm:inline">{t("arcanas.page_editor")}</span>
-    </button>
-  );
-
   return (
     <AppFrame
       localState={draftState}
       setLocalState={setDraftState}
       userData={userData}
       modelsData={modelsData}
+      rightPanel={
+        access === SAIA_RAG_AVAILABLE && collection ? (
+          <ArcanaEditorPanel
+            collection={collection}
+            initialTab={initialTab}
+            focus={focusUpload ? "upload" : undefined}
+            onFiles={setFiles}
+            expandSignal={editorOpenSignal}
+          />
+        ) : null
+      }
+      overlay={<ChatFilePreviewPanel />}
     >
         <h1 className="sr-only">
           {collection?.name || t("arcanas.section_title")}
@@ -219,31 +183,13 @@ export default function ArcanaPage() {
             </div>
           ) : collection ? (
             <div className="flex min-h-0 flex-1 gap-2 px-2 pb-2 pt-2">
-              <div
-                className={`min-h-0 min-w-0 flex-1 flex-col ${
-                  editorOpen ? "hidden lg:flex" : "flex"
-                }`}
-              >
-                <ArcanaChatPanel
-                  key={collection.collection}
-                  collection={collection}
-                  modelsData={modelsData}
-                  userData={userData}
-                  fileCount={files?.length ?? null}
-                  actions={editorToggle}
-                />
-              </div>
-              {editorOpen && (
-                <ArcanaEditorPanel
-                  key={collection.collection}
-                  collection={collection}
-                  initialTab={initialTab}
-                  focus={focusUpload ? "upload" : undefined}
-                  onFiles={setFiles}
-                  onClose={() => setEditorOpen(false)}
-                />
-              )}
-              <ChatFilePreviewPanel />
+              <ArcanaChatPanel
+                key={collection.collection}
+                collection={collection}
+                modelsData={modelsData}
+                userData={userData}
+                fileCount={files?.length ?? null}
+              />
             </div>
           ) : null}
         </div>

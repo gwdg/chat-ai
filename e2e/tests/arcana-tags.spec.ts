@@ -79,7 +79,7 @@ test.beforeEach(async ({ context, request }) => {
   // redux-persist hands a persisted slice to the reducer as-is: every default
   // the seed does not name (`memories`, `timeout`, …) would be missing.
   await context.addInitScript(() => {
-    localStorage.setItem("chatai.arcana.editor-open", "true");
+    localStorage.setItem("chatai.arcana.editor-collapsed", "false");
   });
 });
 

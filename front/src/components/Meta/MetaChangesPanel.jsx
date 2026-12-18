@@ -27,17 +27,22 @@ const DEFAULT_WIDTH = 240;
 const MIN_WIDTH = 200;
 const MAX_WIDTH = 1024;
 
-const clampWidth = (value) =>
-  Math.min(MAX_WIDTH, Math.max(MIN_WIDTH, value));
+const clampWidth = (value, min = MIN_WIDTH, max = MAX_WIDTH) =>
+  Math.min(max, Math.max(min, value));
 
-const readWidth = () => {
+const readWidth = (
+  storageKey = WIDTH_KEY,
+  defaultWidth = DEFAULT_WIDTH,
+  min = MIN_WIDTH,
+  max = MAX_WIDTH,
+) => {
   try {
-    const value = Number(localStorage.getItem(WIDTH_KEY));
+    const value = Number(localStorage.getItem(storageKey));
     return Number.isFinite(value) && value > 0
-      ? clampWidth(value)
-      : DEFAULT_WIDTH;
+      ? clampWidth(value, min, max)
+      : defaultWidth;
   } catch {
-    return DEFAULT_WIDTH;
+    return defaultWidth;
   }
 };
 
@@ -104,10 +109,22 @@ export default function MetaChangesPanel({
   // A compact screen gives an open panel the whole content column; it never
   // sits beside the chat.
   fullWidth: fullWidthProp = false,
+  widthStorageKey = WIDTH_KEY,
+  defaultWidth = DEFAULT_WIDTH,
+  minWidth = MIN_WIDTH,
+  maxWidth = MAX_WIDTH,
+  resizeLabel,
+  collapseLabel,
+  expandLabel,
+  ariaLabel,
+  dataGuide,
 }) {
   const { t, i18n } = useTranslation();
   const { isCompact } = usePanelLayout();
   const fullWidth = fullWidthProp || isCompact;
+  const resizeTitle = resizeLabel ?? t("meta_chat.resize_changes");
+  const collapseTitle = collapseLabel ?? t("meta_chat.collapse_changes");
+  const expandTitle = expandLabel ?? t("meta_chat.expand_changes");
   const [state, setState] = useState(() => readStored(scopeKey));
   // A caller that arrives with an expand signal (a click that opened a workspace or
   // one of its chats) starts unfolded, without waiting a frame in the rail.
@@ -120,7 +137,9 @@ export default function MetaChangesPanel({
         ? false
         : readCollapsed(collapsedStorageKey, defaultCollapsed),
   );
-  const [width, setWidth] = useState(readWidth);
+  const [width, setWidth] = useState(() =>
+    readWidth(widthStorageKey, defaultWidth, minWidth, maxWidth),
+  );
   const [innerTab, setInnerTab] = useState("changes");
   const activeTab = controlledTab ?? innerTab;
   const selectTab = (id) => {
@@ -281,13 +300,19 @@ export default function MetaChangesPanel({
     const startX = event.clientX;
     const startWidth = widthRef.current;
     const onMove = (moveEvent) => {
-      setWidth(clampWidth(startWidth + startX - moveEvent.clientX));
+      setWidth(
+        clampWidth(
+          startWidth + startX - moveEvent.clientX,
+          minWidth,
+          maxWidth,
+        ),
+      );
     };
     const onUp = () => {
       window.removeEventListener("pointermove", onMove);
       document.body.style.userSelect = "";
       try {
-        localStorage.setItem(WIDTH_KEY, String(widthRef.current));
+        localStorage.setItem(widthStorageKey, String(widthRef.current));
       } catch {}
     };
     document.body.style.userSelect = "none";
@@ -310,13 +335,18 @@ export default function MetaChangesPanel({
     // toggle is what opens it.
     if (isCompact) return null;
     return (
-      <aside className="hidden h-full min-h-0 w-16 shrink-0 self-stretch flex-col items-center overflow-hidden rounded-xl border border-base-300 bg-base-100 py-2 shadow-sm md:flex">
+      <aside
+        className="hidden h-full min-h-0 w-16 shrink-0 self-stretch flex-col items-center overflow-hidden rounded-xl border border-base-300 bg-base-100 py-2 shadow-sm md:flex"
+        aria-label={ariaLabel}
+        data-guide={dataGuide}
+      >
         <button
           type="button"
           onClick={toggleCollapsed}
           className="flex h-8 w-8 items-center justify-center rounded-md text-base-content/60 hover:bg-base-200 hover:text-base-content"
-          title={t("meta_chat.expand_changes")}
-          aria-label={t("meta_chat.expand_changes")}
+          title={expandTitle}
+          aria-label={expandTitle}
+          data-guide="expand-right-side-panel"
         >
           <ChevronLeft size={16} />
         </button>
@@ -340,14 +370,16 @@ export default function MetaChangesPanel({
           ? { width: "100%", maxWidth: "100%" }
           : { width: `${width}px`, maxWidth: "calc(100vw - 4rem)" }
       }
+      aria-label={ariaLabel}
+      data-guide={dataGuide}
     >
       {!fullWidth && (
         <button
           type="button"
           onPointerDown={startResize}
           className="absolute inset-y-0 -left-1 z-20 w-2 cursor-col-resize touch-none"
-          title={t("meta_chat.resize_changes")}
-          aria-label={t("meta_chat.resize_changes")}
+          title={resizeTitle}
+          aria-label={resizeTitle}
         />
       )}
       <div className="flex items-center gap-1.5 border-b border-base-300 px-2 py-2">
@@ -406,8 +438,8 @@ export default function MetaChangesPanel({
           type="button"
           onClick={toggleCollapsed}
           className="flex h-5 w-5 shrink-0 items-center justify-center rounded text-base-content/70 hover:bg-base-200 hover:text-base-content"
-          title={t(isCompact ? "document_panel.back_to_chat" : "meta_chat.collapse_changes")}
-          aria-label={t(isCompact ? "document_panel.back_to_chat" : "meta_chat.collapse_changes")}
+          title={isCompact ? t("document_panel.back_to_chat") : collapseTitle}
+          aria-label={isCompact ? t("document_panel.back_to_chat") : collapseTitle}
         >
           {isCompact ? <ChevronLeft size={14} /> : <ChevronRight size={14} />}
         </button>
