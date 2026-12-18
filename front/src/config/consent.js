@@ -16,11 +16,29 @@ export const consentPurposes = (gate) =>
     (purpose) => asObject(purpose) && typeof purpose.id === "string" && purpose.id,
   );
 
+/**
+ * The declared objection, e.g. to usage-data analysis. This is not a consent:
+ * the stored answer has positive polarity (`true` = not objected) and the UI
+ * shows an "I object" checkbox, so an absent record means no objection.
+ */
+export const consentObjection = (gate) => {
+  const objection = gate?.objection;
+  return asObject(objection) &&
+    typeof objection.id === "string" &&
+    objection.id
+    ? objection
+    : null;
+};
+
 /** Answers for a brand-new record: every purpose is opt-in, so all are off. */
-export const defaultConsentAnswers = (gate) =>
-  Object.fromEntries(
+export const defaultConsentAnswers = (gate) => {
+  const answers = Object.fromEntries(
     consentPurposes(gate).map((purpose) => [purpose.id, false]),
   );
+  const objection = consentObjection(gate);
+  if (objection) answers[objection.id] = true;
+  return answers;
+};
 
 /**
  * `true` when the gate exists and this device has no matching acceptance. A

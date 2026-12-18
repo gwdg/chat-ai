@@ -4,6 +4,7 @@ import {
   brandConsentPurposeState,
   brandConsentGate,
   CHAT_CONTENT_CONSENT_PURPOSE,
+  consentObjection,
   consentPurposes,
   consentText,
   defaultConsentAnswers,
@@ -43,6 +44,19 @@ describe("brand consent helpers", () => {
     expect(defaultConsentAnswers(gate)).toEqual({
       surveys: false,
       logging: false,
+    });
+  });
+
+  it("treats an objection as allowed until the user objects", () => {
+    const objection = { id: "usage_analysis", label: "Object" };
+    expect(consentObjection(gate)).toBeNull();
+    expect(consentObjection({ objection })).toBe(objection);
+    expect(consentObjection({ objection: { id: "" } })).toBeNull();
+    expect(consentObjection({ objection: true })).toBeNull();
+    expect(defaultConsentAnswers({ ...gate, objection })).toEqual({
+      surveys: false,
+      logging: false,
+      usage_analysis: true,
     });
   });
 

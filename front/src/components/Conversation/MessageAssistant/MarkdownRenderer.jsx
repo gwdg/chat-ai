@@ -176,6 +176,24 @@ const MarkdownLink = ({ href, children, plain = false }) => {
     );
   }
 
+  const infoPageMatch =
+    typeof href === "string" &&
+    /^\/(?:legal\/[a-z0-9/_-]+|about|accessibility|sitemap)$/i.test(href);
+  if (infoPageMatch) {
+    return (
+      <a
+        href={href}
+        className={linkClassName}
+        onClick={(event) => {
+          event.preventDefault();
+          navigate(href);
+        }}
+      >
+        {children}
+      </a>
+    );
+  }
+
   const settingsMatch =
     typeof href === "string" &&
     href.match(

@@ -4431,6 +4431,8 @@ export default {
       "Die Teilnahme ist freiwillig. Du kannst diese Auswahl jederzeit ändern.",
     accepted_on: "Akzeptiert am {{date}}.",
     not_accepted_yet: "Auf diesem Gerät noch nicht akzeptiert.",
+    declaration: "Einverständniserklärung lesen",
+    objection_checked: "Auf diesem Gerät widersprochen.",
   },
   // Nur für die Entwicklung: /dev/tool-form
   tool_form_demo: {
@@ -4462,6 +4464,19 @@ export default {
   },
   accessibility: {
     title: "Barrierefreiheit",
+  },
+  legal: {
+    terms: { title: "Nutzungsbedingungen" },
+    privacy: { title: "Datenschutzerklärung" },
+    consent: { title: "Einwilligungen und Erklärungen" },
+    consent_surveys: { title: "Einwilligung zu Umfragen" },
+    consent_advanced_logging: { title: "Einwilligung zu Chat- und Dokumentinhalten" },
+    consent_survey_linking: {
+      title: "Einwilligung zur Verknüpfung von Umfragen mit GAIA-Daten",
+    },
+    consent_data_linking: {
+      title: "Einwilligung zur Verknüpfung mit Prüfungsdaten",
+    },
   },
   sitemap: {
     title: "Sitemap",

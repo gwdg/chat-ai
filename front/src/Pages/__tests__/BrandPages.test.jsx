@@ -50,6 +50,36 @@ describe("brand information pages", () => {
     );
   });
 
+  it("renders the GAIA legal pages with internal legal links", () => {
+    currentBrand.current = getBrandProfile("gaia");
+    renderIn(<BrandPage page="terms" titleKey="legal.terms.title" />);
+
+    expect(
+      screen.getByRole("heading", { level: 1, name: "Terms of use" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/GAIA does not grade/),
+    ).toBeInTheDocument();
+    expect(
+      screen.getAllByRole("link", { name: /Privacy Policy/i })[0],
+    ).toHaveAttribute("href", "/legal/privacy");
+  });
+
+  it("lists the brand legal pages in the sitemap when present", () => {
+    currentBrand.current = getBrandProfile("gaia");
+    renderIn(<SitemapPage />);
+
+    expect(
+      screen.getByRole("link", { name: "Terms of use" }),
+    ).toHaveAttribute("href", "/legal/terms");
+    expect(
+      screen.getByRole("link", { name: "Privacy policy" }),
+    ).toHaveAttribute("href", "/legal/privacy");
+    expect(
+      screen.getByRole("link", { name: "Consents and declarations" }),
+    ).toHaveAttribute("href", "/legal/consent");
+  });
+
   it("lists the app's own pages in the sitemap", () => {
     currentBrand.current = getBrandProfile("chat-ai");
     renderIn(<SitemapPage />);

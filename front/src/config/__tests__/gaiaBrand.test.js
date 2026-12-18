@@ -91,6 +91,41 @@ describe("GAIA brand", () => {
     expect(tutor.restrictions.locks.html_rendering).toBe(true);
   });
 
+  it("ships current legal pages and the consent gate with an objection", () => {
+    const brand = gaia();
+    expect(brand.pages.terms.en).toContain("GAIA does not grade");
+    expect(brand.pages.terms.de).toContain("GAIA bewertet nicht");
+    expect(brand.pages.privacy.en).toContain("Last updated: 2026-12-18");
+    expect(brand.pages.privacy.de).toContain("Stand: 2026-12-18");
+    expect(brand.pages.consent.en).toContain("Surveys");
+    expect(brand.pages.consent_surveys.en).toContain(
+      "Declaration of Consent: Questionnaires",
+    );
+    expect(brand.pages.consent_data_linking.de).toContain("FlexNow");
+    // Local legal pages replace the external GAIA addresses.
+    expect(brand.links.privacy).toBe("/legal/privacy");
+    expect(brand.links.terms).toBe("/legal/terms");
+    expect(brand.footer.links.consents.url).toBe("/legal/consent");
+    expect(brand.consentGate.version).toBe("2026-10");
+    expect(brand.consentGate.purposes.map((purpose) => purpose.id)).toEqual([
+      "surveys",
+      "advanced_logging",
+      "survey_linking",
+      "data_linking",
+    ]);
+    for (const purpose of brand.consentGate.purposes) {
+      expect(purpose.declarationUrl).toMatch(/^\/legal\/consent\//);
+    }
+    expect(brand.consentGate.objection.id).toBe("usage_analysis");
+    expect(brand.consentGate.objection.label.en).toContain("I object");
+    expect(brand.consentGate.links.map((link) => link.url)).toEqual([
+      "/legal/terms",
+      "/legal/privacy",
+      "/legal/consent",
+      "/accessibility",
+    ]);
+  });
+
   it("ships with HTML blocks rendered, external references on and relaxed sanitization", () => {
     // The deployment (not the brand) owns these values; `locks.html_rendering`
     // only takes the controls away. Read the committed sample, which is the
@@ -168,7 +203,9 @@ describe("brand extends", () => {
     // Inherited from the parent folder.
     expect(tutor.name).toBe("GAIA");
     expect(tutor.assets.full).toContain("branding/gaia/logo.svg");
-    expect(tutor.consentGate.version).toBe("2026-02");
+    expect(tutor.consentGate.version).toBe("2026-10");
+    expect(tutor.pages.terms.en).toContain("GAIA Terms of Use");
+    expect(tutor.pages.privacy.en).toContain("Privacy Policy");
     expect(tutor.themes).toHaveLength(2);
     // The child does not define these, so they must not be erased to `null`
     // by the loader (a `null` would override the parent in `mergeBrand`).

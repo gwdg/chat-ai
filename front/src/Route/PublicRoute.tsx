@@ -30,6 +30,25 @@ const PublicRoute = () => {
         path="/accessibility"
         element={<BrandPage page="accessibility" titleKey="accessibility.title" />}
       />
+      <Route path="/legal/terms" element={<BrandPage page="terms" titleKey="legal.terms.title" />} />
+      <Route path="/legal/privacy" element={<BrandPage page="privacy" titleKey="legal.privacy.title" />} />
+      <Route path="/legal/consent" element={<BrandPage page="consent" titleKey="legal.consent.title" />} />
+      <Route
+        path="/legal/consent/surveys"
+        element={<BrandPage page="consent_surveys" titleKey="legal.consent_surveys.title" />}
+      />
+      <Route
+        path="/legal/consent/advanced_logging"
+        element={<BrandPage page="consent_advanced_logging" titleKey="legal.consent_advanced_logging.title" />}
+      />
+      <Route
+        path="/legal/consent/survey_linking"
+        element={<BrandPage page="consent_survey_linking" titleKey="legal.consent_survey_linking.title" />}
+      />
+      <Route
+        path="/legal/consent/data_linking"
+        element={<BrandPage page="consent_data_linking" titleKey="legal.consent_data_linking.title" />}
+      />
       <Route path="/sitemap" element={<SitemapPage />} />
       <Route path="/course/meta" element={<CourseMetaChatPage />} />
       <Route path="/course/:courseId" element={<CoursePage />} />

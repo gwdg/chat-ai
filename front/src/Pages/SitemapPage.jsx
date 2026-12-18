@@ -44,6 +44,15 @@ export default function SitemapPage() {
       links: [
         { to: "/about", label: t("about.title") },
         { to: "/accessibility", label: t("accessibility.title") },
+        ...(brand?.pages?.terms
+          ? [{ to: "/legal/terms", label: t("legal.terms.title") }]
+          : []),
+        ...(brand?.pages?.privacy
+          ? [{ to: "/legal/privacy", label: t("legal.privacy.title") }]
+          : []),
+        ...(brand?.pages?.consent
+          ? [{ to: "/legal/consent", label: t("legal.consent.title") }]
+          : []),
       ],
     },
     {

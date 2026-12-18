@@ -8,6 +8,7 @@ import BaseModal from "../../modals/BaseModal";
 import { useBrand } from "../../config/BrandProvider";
 import {
   brandConsentGate,
+  consentObjection,
   consentPurposes,
   consentText,
   defaultConsentAnswers,
@@ -43,6 +44,7 @@ export default function BrandConsentGate() {
 
   const open = requiresBrandConsent(brand, record);
   const purposes = consentPurposes(gate);
+  const objection = consentObjection(gate);
   const summary = useMemo(() => {
     const html = consentText(gate?.termsSummary, i18n.language);
     return html ? DOMPurify.sanitize(html, { ADD_ATTR: ["target"] }) : "";
@@ -157,6 +159,16 @@ export default function BrandConsentGate() {
                         {consentText(purpose.description, i18n.language)}
                       </p>
                     ) : null}
+                    {purpose.declarationUrl ? (
+                      <a
+                        href={purpose.declarationUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="link link-primary mt-1 inline-block text-xs"
+                      >
+                        {t("consent.declaration")}
+                      </a>
+                    ) : null}
                   </div>
                   <input
                     type="checkbox"
@@ -172,6 +184,34 @@ export default function BrandConsentGate() {
               </div>
             ))}
           </div>
+          {objection ? (
+            <div className="rounded-box border border-warning/50 bg-warning/5 p-3">
+              <div className="text-sm font-semibold">
+                {consentText(objection.title, i18n.language) || objection.id}
+              </div>
+              {consentText(objection.description, i18n.language) ? (
+                <p className="mt-1 text-xs leading-relaxed text-base-content/70">
+                  {consentText(objection.description, i18n.language)}
+                </p>
+              ) : null}
+              <label className="mt-2 flex items-start gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  className="checkbox checkbox-sm checkbox-warning mt-0.5"
+                  checked={answers[objection.id] === false}
+                  onChange={(event) =>
+                    setAnswers((current) => ({
+                      ...current,
+                      [objection.id]: !event.target.checked,
+                    }))
+                  }
+                />
+                <span>
+                  {consentText(objection.label, i18n.language) || objection.id}
+                </span>
+              </label>
+            </div>
+          ) : null}
           {consentText(gate.laterNote, i18n.language) ? (
             <p className="text-xs text-base-content/60">
               {consentText(gate.laterNote, i18n.language)}

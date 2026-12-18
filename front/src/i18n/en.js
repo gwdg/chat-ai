@@ -4394,6 +4394,8 @@ export default {
       "Participation is voluntary. You can change these choices at any time.",
     accepted_on: "Accepted on {{date}}.",
     not_accepted_yet: "Not accepted yet on this device.",
+    declaration: "Read the declaration of consent",
+    objection_checked: "Objected on this device.",
   },
   // Dev-only preview at /dev/tool-form
   tool_form_demo: {
@@ -4425,6 +4427,19 @@ export default {
   },
   accessibility: {
     title: "Accessibility",
+  },
+  legal: {
+    terms: { title: "Terms of use" },
+    privacy: { title: "Privacy policy" },
+    consent: { title: "Consents and declarations" },
+    consent_surveys: { title: "Consent to surveys" },
+    consent_advanced_logging: { title: "Consent to chat and document content" },
+    consent_survey_linking: {
+      title: "Consent to linking surveys with GAIA data",
+    },
+    consent_data_linking: {
+      title: "Consent to linking with examination data",
+    },
   },
   sitemap: {
     title: "Sitemap",

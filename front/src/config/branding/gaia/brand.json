@@ -258,7 +258,7 @@
     }
   },
   "consentGate": {
-    "version": "2026-02",
+    "version": "2026-10",
     "title": {
       "en": "Welcome to GAIA",
       "de": "Willkommen bei GAIA"
@@ -276,16 +276,16 @@
       "de": "Ich habe die Nutzungsbedingungen gelesen und akzeptiere sie."
     },
     "termsSummary": {
-      "en": "<h3>GAIA is for you. GAIA helps you learn. GAIA does not grade.</h3><ul><li><strong>Never enter sensitive data.</strong> In particular nothing about health, ethnic origin, religion, political opinions or sexual orientation — neither about yourself nor about others.</li><li><strong>Do not rely on GAIA.</strong> AI systems make mistakes. Check important answers.</li><li><strong>Only permitted data.</strong> Enter data only if you have the right to do so. Content stored in GAIA is generally protected by copyright.</li><li><strong>Security.</strong> Do not circumvent protection mechanisms or extract personal data.</li></ul><p>GAIA will never be used for examinations or grading. Teaching staff see only anonymous summaries. All AI models run at GWDG in Göttingen; your data is not used to train models.</p>",
-      "de": "<h3>GAIA ist für dich. GAIA hilft beim Lernen. GAIA benotet nicht.</h3><ul><li><strong>Gib niemals sensible Daten ein.</strong> Insbesondere nichts zu Gesundheit, ethnischer Herkunft, Religion, politischer Meinung oder sexueller Orientierung — weder über dich noch über andere.</li><li><strong>Verlass dich nicht auf GAIA.</strong> KI-Systeme machen Fehler. Prüfe wichtige Antworten.</li><li><strong>Nur erlaubte Daten.</strong> Gib Daten nur ein, wenn du dazu berechtigt bist. Inhalte in GAIA sind in der Regel urheberrechtlich geschützt.</li><li><strong>Sicherheit.</strong> Umgehe keine Schutzmechanismen und extrahiere keine personenbezogenen Daten.</li></ul><p>GAIA wird niemals für Prüfungen oder Benotung verwendet. Lehrende sehen nur anonymisierte Zusammenfassungen. Alle KI-Modelle laufen bei der GWDG in Göttingen; deine Daten werden nicht zum Training von Modellen verwendet.</p>"
+      "en": "<h3>GAIA is for you. GAIA helps you learn. GAIA does not grade.</h3><ul><li><strong>Never enter sensitive data.</strong> In particular nothing about health, ethnic origin, religion, political opinions or sexual orientation — neither about yourself nor about others.</li><li><strong>Do not rely on GAIA.</strong> AI systems make mistakes. Check important answers.</li><li><strong>Only permitted data.</strong> Enter data only if you have the right to do so. Content stored in GAIA is generally protected by copyright.</li><li><strong>Security.</strong> Do not circumvent protection mechanisms or extract personal data.</li></ul><p>GAIA will never be used for examinations or grading. Teaching staff see only aggregated anonymous summaries, not your personal learning level. The AI judge and the learning-level estimate are learning aids, not grades. The AI models offered in GAIA are operated by GWDG in Göttingen; your data are not used to train models. Your chats, uploaded files and settings stay in this browser on this device.</p><p><strong>For teaching staff:</strong> do not use GAIA for examinations or grading; student use is voluntary; upload only material you have the right to use.</p>",
+      "de": "<h3>GAIA ist für dich. GAIA hilft beim Lernen. GAIA benotet nicht.</h3><ul><li><strong>Gib niemals sensible Daten ein.</strong> Insbesondere nichts zu Gesundheit, ethnischer Herkunft, Religion, politischer Meinung oder sexueller Orientierung — weder über dich noch über andere.</li><li><strong>Verlass dich nicht auf GAIA.</strong> KI-Systeme machen Fehler. Prüfe wichtige Antworten.</li><li><strong>Nur erlaubte Daten.</strong> Gib Daten nur ein, wenn du dazu berechtigt bist. Inhalte in GAIA sind in der Regel urheberrechtlich geschützt.</li><li><strong>Sicherheit.</strong> Umgehe keine Schutzmechanismen und extrahiere keine personenbezogenen Daten aus der App oder ihren Antworten.</li></ul><p>GAIA wird niemals für Prüfungen oder Benotung verwendet. Lehrende sehen nur aggregierte anonyme Zusammenfassungen, nicht deinen persönlichen Lernstand. Die KI-Prüfung und die Lernstandseinschätzung sind Lernhilfen und keine Note. Die in GAIA angebotenen KI-Modelle werden von der GWDG in Göttingen betrieben; deine Daten werden nicht zum Training von Modellen verwendet. Deine Chats, hochgeladenen Dateien und Einstellungen bleiben in diesem Browser auf diesem Gerät.</p><p><strong>Für Lehrende:</strong> GAIA nicht für Prüfungen oder Noten einsetzen; die Nutzung durch Studierende bleibt freiwillig; nur Materialien hochladen, für die Nutzungsrechte bestehen.</p>"
     },
     "consentsTitle": {
       "en": "Your consents",
       "de": "Deine Einwilligungen"
     },
     "consentsIntro": {
-      "en": "Participation in the scientific study is voluntary and has no effect on how GAIA works for you. You can change these choices later in Privacy → Consents.",
-      "de": "Die Teilnahme an der wissenschaftlichen Studie ist freiwillig und hat keine Auswirkung darauf, wie GAIA für dich funktioniert. Du kannst diese Auswahl später unter Datenschutz → Einwilligungen ändern."
+      "en": "Participation in the scientific study is voluntary and has no effect on how GAIA works for you. The consents are stored on this device; data are only transferred when the corresponding function is connected and you have consented. You can change these choices later in Privacy → Consents.",
+      "de": "Die Teilnahme an der wissenschaftlichen Studie ist freiwillig und hat keine Auswirkung darauf, wie GAIA für dich funktioniert. Die Einwilligungen werden auf diesem Gerät gespeichert; Daten werden nur übertragen, wenn die entsprechende Funktion angebunden ist und du eingewilligt hast. Du kannst diese Auswahl später unter Datenschutz → Einwilligungen ändern."
     },
     "purposes": [
       {
@@ -295,9 +295,10 @@
           "de": "Umfragen zu GAIA"
         },
         "description": {
-          "en": "Your pseudonymised answers from the pre-, mid-, post- and follow-up questionnaires are used for the scientific effectiveness study.",
-          "de": "Deine pseudonymisierten Antworten aus Prä-, Mid-, Post- und Follow-Up-Fragebögen werden für die wissenschaftliche Wirksamkeitsprüfung verwendet."
-        }
+          "en": "I consent to my answers from surveys on GAIA being processed in pseudonymised form for the scientific effectiveness study. I can withdraw this consent at any time; the withdrawal takes effect for the future.",
+          "de": "Ich bin damit einverstanden, dass meine Antworten aus Umfragen zu GAIA pseudonymisiert für die wissenschaftliche Wirksamkeitsprüfung verarbeitet werden. Ich kann diese Einwilligung jederzeit zurücknehmen. Der Widerruf wirkt für die Zukunft."
+        },
+        "declarationUrl": "/legal/consent/surveys"
       },
       {
         "id": "advanced_logging",
@@ -306,9 +307,10 @@
           "de": "Inhalte von Chats und Dokumenten"
         },
         "description": {
-          "en": "The content of your chats and documents is analysed in pseudonymised form for the study.",
-          "de": "Die Inhalte deiner Chats und Dokumente werden pseudonymisiert für die Studie ausgewertet."
-        }
+          "en": "I consent to the content of my chats and my documents in GAIA being analysed in pseudonymised form for the scientific effectiveness study. In this app the consent currently also gates sending learning progress to saia-gaia and chat transcripts to the feedback service. I can withdraw it at any time; the withdrawal takes effect for the future.",
+          "de": "Ich bin damit einverstanden, dass die Inhalte meiner Chats und meiner Dokumente in GAIA pseudonymisiert für die wissenschaftliche Wirksamkeitsprüfung ausgewertet werden. In dieser App steuert die Einwilligung derzeit außerdem die Übermittlung von Lernfortschritt an saia-gaia und von Chatverläufen an den Feedback-Dienst. Ich kann sie jederzeit zurücknehmen. Der Widerruf wirkt für die Zukunft."
+        },
+        "declarationUrl": "/legal/consent/advanced_logging"
       },
       {
         "id": "survey_linking",
@@ -317,9 +319,10 @@
           "de": "Umfragen mit Nutzungsdaten verknüpfen"
         },
         "description": {
-          "en": "Your survey answers are linked with your GAIA usage data (and chat contents if you consented).",
-          "de": "Deine Umfrageantworten werden mit deinen Nutzungsdaten aus GAIA verknüpft (und mit Chat-Inhalten, falls du eingewilligt hast)."
-        }
+          "en": "I consent to my answers from surveys being linked with my usage data from GAIA (and, if I have consented, with the content of my chats and documents) for the scientific effectiveness study. I can withdraw this consent at any time; the withdrawal takes effect for the future.",
+          "de": "Ich bin damit einverstanden, dass meine Antworten aus Umfragen für die wissenschaftliche Wirksamkeitsprüfung mit meinen Nutzungsdaten aus GAIA (und, falls ich eingewilligt habe, mit den Inhalten meiner Chats und Dokumente) verknüpft werden. Ich kann diese Einwilligung jederzeit zurücknehmen. Der Widerruf wirkt für die Zukunft."
+        },
+        "declarationUrl": "/legal/consent/survey_linking"
       },
       {
         "id": "data_linking",
@@ -328,14 +331,15 @@
           "de": "Prüfungs- und Studiendaten (FlexNow)"
         },
         "description": {
-          "en": "Your examination and study data from FlexNow is retrieved and linked with your GAIA data.",
-          "de": "Deine Prüfungs- und Studiendaten aus FlexNow werden abgerufen und mit deinen Daten aus GAIA verknüpft."
-        }
+          "en": "I consent to my examination and study data being retrieved from FlexNow and linked with my data from GAIA for the scientific effectiveness study. I can withdraw this consent at any time; the withdrawal takes effect for the future.",
+          "de": "Ich bin damit einverstanden, dass meine Prüfungs- und Studiendaten aus FlexNow abgerufen und für die wissenschaftliche Wirksamkeitsprüfung mit meinen Daten aus GAIA verknüpft werden. Ich kann diese Einwilligung jederzeit zurücknehmen. Der Widerruf wirkt für die Zukunft."
+        },
+        "declarationUrl": "/legal/consent/data_linking"
       }
     ],
     "laterNote": {
-      "en": "You can withdraw any consent at any time. The withdrawal takes effect for the future.",
-      "de": "Du kannst jede Einwilligung jederzeit widerrufen. Der Widerruf wirkt für die Zukunft."
+      "en": "You can withdraw any consent at any time and object to usage analysis. A withdrawal takes effect for the future.",
+      "de": "Du kannst jede Einwilligung jederzeit widerrufen und der Nutzungsdatenauswertung widersprechen. Der Widerruf wirkt für die Zukunft."
     },
     "links": [
       {
@@ -344,15 +348,15 @@
           "en": "Terms of use",
           "de": "Nutzungsbedingungen"
         },
-        "url": "https://gaia.uni-goettingen.de/legal/nutzungsbedingungen"
+        "url": "/legal/terms"
       },
       {
         "id": "privacy",
         "label": {
-          "en": "Data protection",
-          "de": "Datenschutz"
+          "en": "Privacy policy",
+          "de": "Datenschutzerklärung"
         },
-        "url": "https://gaia.uni-goettingen.de/legal/data-protection"
+        "url": "/legal/privacy"
       },
       {
         "id": "consent",
@@ -360,7 +364,7 @@
           "en": "Declarations of consent",
           "de": "Einwilligungserklärungen"
         },
-        "url": "https://gaia.uni-goettingen.de/legal/consent"
+        "url": "/legal/consent"
       },
       {
         "id": "accessibility",
@@ -368,16 +372,31 @@
           "en": "Accessibility",
           "de": "Barrierefreiheit"
         },
-        "url": "https://gaia.uni-goettingen.de/accessibility"
+        "url": "/accessibility"
       }
-    ]
+    ],
+    "objection": {
+      "id": "usage_analysis",
+      "title": {
+        "en": "Objection to usage analysis",
+        "de": "Widerspruch gegen die Nutzungsdatenauswertung"
+      },
+      "description": {
+        "en": "The analysis of usage data for quality assurance is not a consent, but a statutory purpose. You can object at any time; GAIA then continues to work for you unchanged. In this app the analysis is currently not connected to a service; the objection is stored on this device and will be respected if a service is connected in future.",
+        "de": "Die Auswertung von Nutzungsdaten für die Qualitätssicherung ist keine Einwilligung, sondern ein gesetzlich vorgesehener Zweck. Du kannst jederzeit widersprechen; GAIA funktioniert für dich unverändert weiter. In dieser App ist die Auswertung derzeit nicht an einen Dienst angebunden; der Widerspruch wird auf diesem Gerät gespeichert und bei einer künftigen Anbindung berücksichtigt."
+      },
+      "label": {
+        "en": "I object to the analysis of my usage data.",
+        "de": "Ich widerspreche der Auswertung meiner Nutzungsdaten."
+      }
+    }
   },
   "links": {
     "imprint": "https://www.uni-goettingen.de/en/105.html",
-    "privacy": "https://gaia.uni-goettingen.de/legal/data-protection",
-    "terms": "https://gaia.uni-goettingen.de/legal/nutzungsbedingungen",
+    "privacy": "/legal/privacy",
+    "terms": "/legal/terms",
     "docs": "https://gaia.pages.gwdg.de/gaia/",
-    "accessibility": "https://gaia.uni-goettingen.de/accessibility"
+    "accessibility": "/accessibility"
   },
   "footer": {
     "isoCertified": false,
@@ -407,6 +426,13 @@
           "en": "Terms of use",
           "de": "Nutzungsbedingungen"
         }
+      },
+      "consents": {
+        "label": {
+          "en": "Consents",
+          "de": "Einwilligungen"
+        },
+        "url": "/legal/consent"
       },
       "docs": {}
     }
@@ -438,7 +464,7 @@
           "en": "Data protection",
           "de": "Datenschutz"
         },
-        "url": "https://gaia.uni-goettingen.de/legal/data-protection"
+        "url": "/legal/privacy"
       }
     ]
   },
@@ -488,6 +514,34 @@
     "accessibility": {
       "en": "accessibility.en.md",
       "de": "accessibility.de.md"
+    },
+    "terms": {
+      "en": "terms.en.md",
+      "de": "terms.de.md"
+    },
+    "privacy": {
+      "en": "privacy.en.md",
+      "de": "privacy.de.md"
+    },
+    "consent": {
+      "en": "consent.en.md",
+      "de": "consent.de.md"
+    },
+    "consent_surveys": {
+      "en": "consent_surveys.en.md",
+      "de": "consent_surveys.de.md"
+    },
+    "consent_advanced_logging": {
+      "en": "consent_advanced_logging.en.md",
+      "de": "consent_advanced_logging.de.md"
+    },
+    "consent_survey_linking": {
+      "en": "consent_survey_linking.en.md",
+      "de": "consent_survey_linking.de.md"
+    },
+    "consent_data_linking": {
+      "en": "consent_data_linking.en.md",
+      "de": "consent_data_linking.de.md"
     }
   }
 }

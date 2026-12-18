@@ -31,6 +31,7 @@ import {
 import { brandThemes, currentBrand } from "../config/brands";
 import {
   brandConsentGate,
+  consentObjection,
   consentPurposes,
   requiresBrandConsent,
 } from "../config/consent";
@@ -90,12 +91,19 @@ function consentLine(brand, interfaceSettings) {
   if (requiresBrandConsent(brand, record)) {
     return "not accepted on this device";
   }
-  const purposes = consentPurposes(gate)
-    .map(
-      (purpose) =>
-        `${purpose.id}=${record?.answers?.[purpose.id] ? "yes" : "no"}`,
-    )
-    .join(", ");
+  const parts = consentPurposes(gate).map(
+    (purpose) =>
+      `${purpose.id}=${record?.answers?.[purpose.id] ? "yes" : "no"}`,
+  );
+  const objection = consentObjection(gate);
+  if (objection) {
+    parts.push(
+      `${objection.id}=${
+        record?.answers?.[objection.id] === false ? "objected" : "not objected"
+      }`,
+    );
+  }
+  const purposes = parts.join(", ");
   return `accepted (version ${record?.version ?? "unknown"}${purposes ? `; ${purposes}` : ""})`;
 }
 
