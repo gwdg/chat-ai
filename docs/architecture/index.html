@@ -6163,7 +6163,7 @@ x-saia-bridge-depth: 2
           <b>The course page is the normal app shell.</b> <code>/course/:courseId</code> loads the course
           definition and its JSON through <code>utils/courseCatalog.js</code>, resolves document URLs
           against the definition's own URL, and renders <b>Learn</b> (learning path, skills browser, prerequisite tree,
-          practice quiz, learning pages, course material) and, for teaching staff, <b>Review</b> (the
+          practice quiz, learning pages, worked examples, course material) and, for teaching staff, <b>Review</b> (the
           course's own lecturer pages, coverage and analytics). The larger HTML pages are fetched only when
           their tab opens. One <code>CourseProgressProvider</code> reads the learner profile once and feeds
           the competence sidebar, the topic min-max bars, the skill detail and the learning path; without
@@ -6206,8 +6206,17 @@ x-saia-bridge-depth: 2
           interrupts the course.
         </li>
         <li>
-          <b>The practice quiz is local; the chat card is data, not model output.</b> The practice quiz
-          grades against the course's own <code>correct</code> indexes and starts fresh on reload. In a
+          <b>The practice quiz is local; open answers use an LLM judge.</b> The practice quiz
+          grades choice questions against the course's own <code>correct</code> indexes and starts fresh on reload.
+          Open questions (practice quiz, practice session, chat quiz card and worked examples) are compared with
+          the course's reference answer by an LLM judge (<code>utils/openAnswerJudge.js</code>, model from
+          <code>evaluationModel</code>/<code>VITE_EVALUATION_MODEL</code> or the default model): a strict JSON
+          verdict (<code>correct</code>/<code>partially_correct</code>/<code>incorrect</code>), scores, concepts and
+          feedback are shown to the learner; the answer text is treated as untrusted input, and a failed judge
+          falls back to the sample answer. Judged quiz answers go to <code>saia-gaia</code> through
+          <code>record_quiz_feedback</code> (empty selection, verdict/score; <code>partially_correct</code>
+          counts as partial credit in BKT/FSRS) behind the existing progress consent, so open questions count in
+          knowledge tracing too. In a
           course chat the model calls <code>show_course_quiz</code>, <code>show_course_page</code> or
           <code>get_course_skill_levels</code>; the reply carries only a <code>gaia-quiz</code> or
           <code>gaia-page</code> fence with the course and item id. The card loads the question or page
@@ -6223,6 +6232,34 @@ x-saia-bridge-depth: 2
           renders only the buttons whose tool is actually registered.
         </li>
         <li>
+          <b>Chat answers are verified against cited Arcana excerpts.</b> After a plain-path answer that used
+          Arcana Tools, <code>utils/answerVerification.js</code> labels each sentence with an LLM judge against
+          the cited <code>ArcanaDocument</code> excerpts (quotes are validated against the excerpt, invalid
+          quotes become <code>unsupported</code>). Verdicts are stored in the message meta and rendered as
+          inline markers (<code>VerdictMarker</code>) with an AI notice; a failed check loses only the markers.
+          Arcana documents also resolve embedded <code>![Image](id)</code> figures through the new
+          <code>get_image</code> RAG tool: tool results carry image blocks for vision models, and source-card
+          previews resolve them through <code>createArcanaImageResolver</code>.
+        </li>
+        <li>
+          <b>Worked examples are course content with a local player.</b> The optional
+          <code>workedExamples</code> file in the course block uses GAIA's <code>gaia-worked-examples</code>
+          shape (steps and questions; <code>answer</code>, <code>instruction</code> and
+          <code>tutor_prompt</code> are tutor-only and never rendered to learners). <code>CourseWorkedExamples</code>
+          reveals one event at a time, blocks on an unanswered question until it is answered or skipped, and keeps
+          sessions (active, completed, archived attempts) only in <code>localStorage</code> under
+          <code>chatai.course.worked-examples.v1:&lt;courseId&gt;</code>, like the planner and mistake notebook.
+          A course-chat <code>show_course_worked_example</code> tool renders an <code>gaia-worked-example</code>
+          card that starts the same player directly inside the chat (sharing the local session store);
+          steps and tutor-only fields never pass through the model. The player also embeds the lesson's LLM
+          tutor chat (<code>utils/workedExampleTutor.js</code>: only visible events, the current reference
+          answer/instruction and <code>tutorPrompt</code> reach the model; <code>weiter</code>/<code>continue</code>
+          advance without a model call; tutor messages live in the local session). Judged answers go to
+          <code>saia-gaia</code> through <code>record_worked_example_feedback</code> (example id, event index,
+          linked skills, verdict/score) behind the progress consent so worked examples also count for
+          knowledge tracing.
+        </li>
+        <li>
           <b>The sidebar's Courses section is a bookmark list.</b> The section is brand data
           (<code>ui.courses</code>). <code>CourseList</code> reads
           <code>chatai.course-subscriptions.v1</code> from <code>localStorage</code>, opens
@@ -6233,8 +6270,8 @@ x-saia-bridge-depth: 2
         </li>
         <li>
           <b>The course chat's additions live in the GAIA brand folder.</b>
-          <code>config/branding/gaia/features/course-material/index.js</code> registers the two fences, the
-          persona-banner ask row, the three chat tools and the feedback enrichment. The gate is
+          <code>config/branding/gaia/features/course-material/index.js</code> registers the fences, the
+          persona-banner ask row, the course chat tools and the feedback enrichment. The gate is
           <code>ui.course_material</code> in the merged brand profile; <code>brandFeatures.js</code> is
           the one reader. The course page and the course formats stay shared app code
           (<code>Pages/CoursePage.jsx</code>, <code>components/Course/</code>,
@@ -6306,6 +6343,11 @@ x-saia-bridge-depth: 2
             <td><span class="mono">config/courseRoles.js · Pages/CoursePage.jsx</span></td>
           </tr>
           <tr>
+            <td>Worked examples</td>
+            <td>Parser, one-at-a-time player, local session history/restart, print, chat tool/card and trainer list.</td>
+            <td><span class="mono">utils/workedExamples.js · hooks/useWorkedExamples.js · components/Course/CourseWorkedExamples.jsx · CourseWorkedExamplePlayer.jsx · config/branding/gaia/features/course-material/CourseWorkedExampleBlock.jsx</span></td>
+          </tr>
+          <tr>
             <td>Learning path</td>
             <td>New/strengthen/focus plans from prerequisites and levels; start, practice, details.</td>
             <td><span class="mono">components/Course/CourseLearningPath.jsx · utils/courseProgress.js</span></td>
@@ -6348,7 +6390,7 @@ x-saia-bridge-depth: 2
       <ul class="checks">
         <li><b>A brand only narrows.</b> GAIA students lose agents, workspaces and MCP; the tutor brand
             takes them back inside the same deployment.</li>
-        <li><b>Course content is data.</b> A quiz card or learning page is loaded by id from the course's
+        <li><b>Course content is data.</b> A quiz card, learning page or worked example is loaded by id from the course's
             own JSON/HTML, never taken from the model's reply text.</li>
         <li><b>A chat answer belongs to its message.</b> <code>meta.quizAnswers</code> survives a reload and
             travels with the conversation; the course page's practice quiz deliberately does not.</li>
@@ -6389,8 +6431,11 @@ x-saia-bridge-depth: 2
         <li>The learning path's readiness threshold and the analytics question-quality bands are coarse
             defaults (4/10 to start a dependent skill, 5 answers before a quality verdict). They are product
             policy, not data from the service.</li>
-        <li>Only choice questions are sent to the progress service. An open-ended answer has no automatic
-            correctness, so it stays local.</li>
+        <li>Choice questions and judged open questions are sent to the progress service when progress
+            consent is granted; open verdicts carry their partial-credit score, and a failed judge stays local.</li>
+        <li>Worked-example sessions and history are browser-local (like the planner and mistakes); only judged
+            question results go to <code>saia-gaia</code> with consent, and tutor-only answers/instructions never
+            reach the learner view.</li>
         <li>The student model is fixed and the tool/chat settings are locked; a GAIA student cannot switch
             to a model this deployment did not approve.</li>
         <li>Brand themes and consent records are device-local, so a second device starts with the default
@@ -7104,7 +7149,7 @@ x-saia-bridge-depth: 2
       <p>
         Sources: the repository at <span class="mono">gwdg/chat-ai</span>, its developer notes and the
         feature documents under <span class="mono">docs/</span>. Facts are checked against the code on
-        14 December 2026; this page is a reading aid, not a specification.
+        18 December 2026; this page is a reading aid, not a specification.
       </p>
       <p>
         Not covered here on purpose: visual polish and cosmetic sidebar work, tutorial copy, and internal

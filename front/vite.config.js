@@ -286,6 +286,9 @@ try {
     } else if (key == "proposalGenerationModel") {
       process.env["VITE_PROPOSAL_GENERATION_MODEL"] = value;
       console.log("Proposal generation model:", value);
+    } else if (key == "evaluationModel") {
+      process.env["VITE_EVALUATION_MODEL"] = value;
+      console.log("Evaluation model:", value);
     } else if (key == "agentGatewayTools") {
       process.env["VITE_AGENT_GATEWAY_TOOLS"] = value;
       console.log("Agent gateway tools:", value);
