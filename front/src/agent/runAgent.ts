@@ -297,6 +297,10 @@ export async function runAgentTurn({
   // Access storage is the master switch: with it off the model gets no data-access tools at all,
   // even when a local folder is mounted or the chat is attached to a workspace.
   const browserStorage = storageAccessEnabled(settings);
+  // A confidential chat carries no option that sends data outside the
+  // boundary; never offer web search or MCP there, whatever the stored
+  // switches say.
+  const confidential = settings?.data_classification === "confidential";
   // The chat's Arcana collections; the tools are read-only and each call is
   // limited to this list, so a prompt cannot point them at another collection.
   // They are data access, so "Access storage" off means they are not offered.
@@ -439,15 +443,14 @@ export async function runAgentTurn({
         console.warn("Could not load workspace tools", error);
       }
     }
+    const toolOptions = storageToolSettings(settings, {
+      vision,
+      attachedWorkspace: !!attachedWorkspace,
+      hasMounts: mounts.length > 0,
+    });
+    if (confidential) toolOptions.enabled.web_search = false;
     const tools = useTools
-      ? createTools(workspace, {
-          ...storageToolSettings(settings, {
-            vision,
-            attachedWorkspace: !!attachedWorkspace,
-            hasMounts: mounts.length > 0,
-          }),
-          files: workspaceFiles,
-        })
+      ? createTools(workspace, { ...toolOptions, files: workspaceFiles })
       : [];
     tools.push(...workspaceToolList);
     if (useTools && arcanaShares.length) {
@@ -479,7 +482,9 @@ export async function runAgentTurn({
     // With the advanced policy set to "never", the user's MCP servers are not contacted at all;
     // the agent's own file and workspace tools are unaffected.
     const servers =
-      useTools && mcpToolPolicy !== "never" ? activeMcpServers(settings) : [];
+      useTools && mcpToolPolicy !== "never" && !confidential
+        ? activeMcpServers(settings)
+        : [];
     let mcp: McpTools | undefined;
     if (servers.length) {
       try {

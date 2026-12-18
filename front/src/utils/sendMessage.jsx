@@ -38,6 +38,7 @@ import {
   parseArcanaShareRef,
 } from "./arcanaShareLink";
 import { isBrandExternalAllowed } from "../config/brandPolicy";
+import { isDataClassificationConfidential } from "../config/dataClassification";
 import { brandChatToolsFor } from "./brandChatTools";
 import { confirmMcpNameChange } from "./mcpNameChange";
 import { BINARY_DOCUMENT_TYPES, modelSupportsFileType } from "./modelCapabilities";
@@ -413,6 +414,9 @@ const sendMessage = async ({
 
     const arcanasModule = isArcanasEnabled();
     const externalModel = isExternalModel(localState.settings.model);
+    // Confidential chats never offer a tool that leaves the boundary, even if a
+    // stored settings object still has the switch on.
+    const confidential = isDataClassificationConfidential(localState);
     const agenticModeOff =
       isAgentEnabled() && localState.settings?.agentic_mode !== true;
     // A model without tool support never gets a tool. It uses the plain chat workflow instead of
@@ -610,6 +614,7 @@ const sendMessage = async ({
     if (
       plainPath &&
       toolsActive &&
+      !confidential &&
       isBrandExternalAllowed("web_search") &&
       toolSettings.web_search === true
     ) {
@@ -998,6 +1003,7 @@ const sendMessage = async ({
     const plainMcpServers =
       plainPath &&
       toolsActive &&
+      !confidential &&
       toolSettings.mcp === true &&
       mcpToolPolicy !== "never"
         ? effectiveMcpServers.filter(
@@ -1069,7 +1075,7 @@ const sendMessage = async ({
     // Legacy switch some gateways still read; never send it against a brand's policy.
     if (
       conversationForAPI.settings &&
-      !isBrandExternalAllowed("web_search")
+      (!isBrandExternalAllowed("web_search") || confidential)
     ) {
       conversationForAPI.settings.enable_web_search = false;
     }
