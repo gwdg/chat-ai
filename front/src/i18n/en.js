@@ -2982,6 +2982,14 @@ export default {
   },
   model_selector: {
     models: "Models",
+    choose_model: "Choose a model",
+    search_models: "Search models",
+    keyboard_hint: "Use the arrow keys to move through models and Enter to select one.",
+    view_mode: "Model view",
+    view_list: "List view",
+    view_extended: "Extended view",
+    view_grid: "Grid view",
+    sort_models: "Sort models",
     change_model: "Change model",
     locked: "The model is set by your institution",
     unavailable:

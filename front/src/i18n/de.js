@@ -2999,6 +2999,14 @@ export default {
   },
   model_selector: {
     models: "Modelle",
+    choose_model: "Modell auswählen",
+    search_models: "Modelle durchsuchen",
+    keyboard_hint: "Mit den Pfeiltasten durch die Modelle wechseln und mit Eingabetaste auswählen.",
+    view_mode: "Modellansicht",
+    view_list: "Listenansicht",
+    view_extended: "Erweiterte Ansicht",
+    view_grid: "Rasteransicht",
+    sort_models: "Modelle sortieren",
     change_model: "Modell wechseln",
     locked: "Das Modell wird von Ihrer Einrichtung vorgegeben",
     unavailable:
