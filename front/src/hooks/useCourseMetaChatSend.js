@@ -3,13 +3,18 @@ import { useTranslation } from "react-i18next";
 import { useSelector } from "react-redux";
 
 import { chatCompletions } from "../apis/chatCompletions";
-import { getCourseProfile } from "../apis/saiaGaia";
+import {
+  ensureCourseSynced,
+  getCourseProfile,
+  getMyKnowledgeTrace,
+} from "../apis/saiaGaia";
 import { modelSupportsTools } from "../apis/agentEndpoints";
 import { useToast } from "./useToast";
 import { extractMessageText } from "../utils/conversationSummary";
 import { getDefaultChatAIModel } from "../utils/conversationUtils";
 import { loadCourse } from "../utils/courseCatalog";
 import { courseProgressReport } from "../utils/courseProgress";
+import { knowledgeReport, normalizeKnowledgeTrace } from "../utils/courseKnowledge";
 import { useCourseProgressConsent } from "./useCourseProgressConsent";
 import {
   addExam as addExamToPlanner,
@@ -59,13 +64,18 @@ const COURSE_META_TOOLS = [
     function: {
       name: "get_course_progress",
       description:
-        "Read the learner's own skill levels for one course: which skills are mastered, practised, not started or due for repetition, with the topic grouping. Use this for questions like what the learner can already do in a course. The course can be an id or a title.",
+        "Read the learner's own skill levels for one course: which skills are mastered, practised, not started or due for repetition, with the topic grouping. Use this for questions like what the learner can already do in a course. The course can be an id or a title. Set include_gain when the user asks whether they improved or how much they gained; it adds the traced initial and final level per skill.",
       parameters: {
         type: "object",
         properties: {
           course: {
             type: "string",
             description: "Course id or title, for example c-programmierung.",
+          },
+          include_gain: {
+            type: "boolean",
+            description:
+              "Add the BKT learning gain and initial/final level per practised skill.",
           },
         },
         required: ["course"],
@@ -201,7 +211,7 @@ Planner note: ${JSON.stringify(planner?.notes || "")}.
 
 The planner is stored in this browser. Use the tools for the live state instead of repeating this snapshot when the user changed something. When the user asks to enter a plan, exam, deadline, focus or "what's next", call update_course_plan, add_exam or add_next_action with the values they gave; ask for a missing course or date instead of inventing one. Confirm what was stored in one short sentence. You may suggest a plan, but do not claim an exam date, deadline or course exists unless a tool returned it.
 
-When the user asks what they can already do in a course, which skills are strong or weak, or where they stand, call get_course_progress with that course. It returns the learner's own levels and the topic grouping. Never invent a level, a mastered skill or a progress value. Without the chat-content consent (or with the progress service down) the answer must say that levels are unavailable and may still name the course's skills from the tool result; do not guess them.
+When the user asks what they can already do in a course, which skills are strong or weak, or where they stand, call get_course_progress with that course. It returns the learner's own levels and the topic grouping. When they ask whether they improved or how much they gained, set include_gain: true; it adds the traced initial and final level per practised skill. Never invent a level, a gain, a mastered skill or a progress value. Without the chat-content consent (or with the progress service down) the answer must say that levels and gains are unavailable and may still name the course's skills from the tool result; do not guess them.
 
 Link a course as [<course title>](/course/<course id>). Student help: /gaia/studierende.html, teacher help: /gaia/lehrende.html.
 
@@ -310,7 +320,30 @@ export function createCourseToolRunner({ courses, consent }) {
             loaded.id,
             (loaded.skillsDoc?.skills || []).map((skill) => skill.key),
           );
-          return JSON.stringify(courseProgressReport(loaded, profile));
+          let report = courseProgressReport(loaded, profile);
+          if (args.include_gain) {
+            try {
+              await ensureCourseSynced(loaded);
+              const trace = await getMyKnowledgeTrace(loaded.id, {
+                includeCurves: false,
+              });
+              report = {
+                ...report,
+                learningGain: knowledgeReport(
+                  normalizeKnowledgeTrace(trace, "learner"),
+                ),
+              };
+            } catch (gainError) {
+              report = {
+                ...report,
+                learningGainError:
+                  gainError?.code === "TOOL_UNAVAILABLE"
+                    ? "Knowledge tracing is not available on this deployment."
+                    : "The learning gain could not be loaded.",
+              };
+            }
+          }
+          return JSON.stringify(report);
         } catch (error) {
           const report = courseProgressReport(loaded, null, { consent: true });
           return JSON.stringify({

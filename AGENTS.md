@@ -2540,7 +2540,9 @@ while editing:
   `--color-base-content` and `--color-accent`, emitted against `body:not(.dark) .brand-sidebar`
   and `body.dark .brand-sidebar`. `SidebarRail`, `SidebarPanel` and `SidebarDrawer` carry the
   class; a new surface needs its class on the component root and an entry in `SURFACE_TOKENS`,
-  because the rule works by overriding daisyUI variables for the utilities already there.
+  because the rule works by overriding daisyUI variables for the utilities already there. A
+  custom theme may carry its own `themes[].surfaces.sidebar`; `brandCss` emits it after the
+  brand-level rule, so a high-contrast theme repaints the sidebar too.
 - **The footer is brand data.** `CollapsibleFooter` iterates `brand.footer.links` (default:
   imprint, privacy, terms, docs), taking `label` (string or `{en, de}`), `url` (falling back
   to `brand.links[id]`) and `visible`; a new id appends a link. `footer.isoCertified: false`

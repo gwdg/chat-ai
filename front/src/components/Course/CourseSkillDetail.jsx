@@ -15,7 +15,14 @@ import { questionsForSkill } from "../../utils/gaiaContent";
 import { workedExamplesForSkill } from "../../utils/workedExamples";
 import { loadCourseMaterialFiles, materialMatchesSkill } from "../../utils/courseMaterials";
 import { topicProgress } from "../../utils/courseProgress";
+import {
+  formatKnowledgeGain,
+  formatKnowledgeLevel,
+  knowledgeSkillRows,
+} from "../../utils/courseKnowledge";
+import { useCourseKnowledge } from "../../hooks/useCourseKnowledge";
 import { useCourseProgress } from "./CourseProgressContext";
+import CourseMasteryChart from "./CourseMasteryChart";
 import TopicProgressBar from "./TopicProgressBar";
 
 const messageOf = (error) =>
@@ -42,6 +49,7 @@ export default function CourseSkillDetail({
 }) {
   const { t } = useTranslation();
   const { status, byKey } = useCourseProgress();
+  const knowledge = useCourseKnowledge(course, { scope: "learner" });
   const { openFilePreview } = useFilePreview();
   const { notifyError } = useToast();
   const [material, setMaterial] = useState({
@@ -68,6 +76,15 @@ export default function CourseSkillDetail({
     () => (group ? topicProgress(group.skills, byKey) : null),
     [group, byKey],
   );
+  const traceRow = useMemo(() => {
+    if (!knowledge.payload) return null;
+    return (
+      knowledgeSkillRows(knowledge.payload, course).find(
+        (entry) => entry.key === skillKey,
+      ) || null
+    );
+  }, [knowledge.payload, course, skillKey]);
+  const skillCurve = knowledge.payload?.curves?.skills?.[skillKey] || [];
   const row = skill ? byKey.get(skill.key) : null;
   const learningPages = useMemo(
     () => (course.lernseiten || []).filter((entry) => entry.skill === skillKey),
@@ -200,6 +217,36 @@ export default function CourseSkillDetail({
           </span>
         )}
       </div>
+
+      {traceRow?.attempts > 0 && (
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span
+            className={`badge badge-sm ${
+              Number(traceRow.gainLevel || 0) > 0.05
+                ? "badge-success badge-outline"
+                : Number(traceRow.gainLevel || 0) < -0.05
+                  ? "badge-error badge-outline"
+                  : "badge-ghost"
+            }`}
+          >
+            {t("course.knowledge.gain")} {formatKnowledgeGain(traceRow.gainLevel)}
+          </span>
+          <span className="text-[11px] text-base-content/60">
+            {t("course.skill_detail.trace_levels", {
+              initial: formatKnowledgeLevel(traceRow.initialLevel),
+              final: formatKnowledgeLevel(traceRow.finalLevel),
+            })}
+          </span>
+          {skillCurve.length > 1 && (
+            <details className="w-full">
+              <summary className="cursor-pointer text-[11px] text-base-content/60 hover:text-primary">
+                {t("course.skill_detail.trace_curve")}
+              </summary>
+              <CourseMasteryChart points={skillCurve} compact className="mt-1" />
+            </details>
+          )}
+        </div>
+      )}
 
       <div className="flex flex-wrap items-center gap-1.5">
         {onOpenLernseite &&

@@ -3,10 +3,14 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({
   loadCourse: vi.fn(),
   getCourseProfile: vi.fn(),
+  ensureCourseSynced: vi.fn(),
+  getMyKnowledgeTrace: vi.fn(),
 }));
 
 vi.mock("../../apis/saiaGaia", () => ({
   getCourseProfile: mocks.getCourseProfile,
+  ensureCourseSynced: mocks.ensureCourseSynced,
+  getMyKnowledgeTrace: mocks.getMyKnowledgeTrace,
 }));
 vi.mock("../../utils/courseCatalog", () => ({
   loadCourse: mocks.loadCourse,
@@ -31,6 +35,9 @@ const course = {
 beforeEach(() => {
   mocks.loadCourse.mockReset();
   mocks.getCourseProfile.mockReset();
+  mocks.ensureCourseSynced.mockReset();
+  mocks.getMyKnowledgeTrace.mockReset();
+  mocks.ensureCourseSynced.mockResolvedValue({});
   mocks.loadCourse.mockResolvedValue(course);
 });
 
@@ -118,5 +125,65 @@ describe("createCourseToolRunner course progress", () => {
     const runner = createCourseToolRunner({ courses: [], consent: true });
     const result = await runner("get_course_progress", { course: "nope" });
     expect(result).toContain("Unknown course");
+  });
+
+  it("adds the traced learning gain when asked", async () => {
+    mocks.getCourseProfile.mockResolvedValue({
+      overall: 6,
+      skills: [
+        { skill: "zeiger", level: 9, attempts: 3, correct: 3 },
+        { skill: "malloc", level: 3, attempts: 2, correct: 1 },
+      ],
+    });
+    mocks.getMyKnowledgeTrace.mockResolvedValue({
+      scope: "learner",
+      summary: {
+        attempts: 5,
+        average_final_level: 6,
+        average_gain_level: 1.2,
+      },
+      skills: [
+        {
+          skill: "zeiger",
+          name: "Zeiger",
+          attempts: 3,
+          initial_level: 6,
+          final_level: 9,
+          gain_level: 3,
+        },
+        {
+          skill: "malloc",
+          name: "Speicher",
+          attempts: 2,
+          initial_level: 3,
+          final_level: 3,
+          gain_level: 0,
+        },
+      ],
+    });
+    const runner = createCourseToolRunner({
+      courses: [{ id: "c", title: "C-Programmierung" }],
+      consent: true,
+    });
+
+    const result = JSON.parse(
+      await runner("get_course_progress", {
+        course: "c",
+        include_gain: true,
+      }),
+    );
+
+    expect(mocks.ensureCourseSynced).toHaveBeenCalledWith(course);
+    expect(mocks.getMyKnowledgeTrace).toHaveBeenCalledWith("c", {
+      includeCurves: false,
+    });
+    expect(result.learningGain).toMatchObject({
+      finalLevel: 6,
+      gainLevel: 1.2,
+      skills: [
+        { key: "zeiger", gainLevel: 3 },
+        { key: "malloc", gainLevel: 0 },
+      ],
+    });
   });
 });

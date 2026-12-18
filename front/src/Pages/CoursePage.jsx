@@ -8,6 +8,7 @@ import AppFrame from "../components/Layout/AppFrame";
 import InfoLayout from "../components/Others/InfoLayout";
 import ChatFilePreviewPanel from "../components/Conversation/ChatFilePreviewPanel";
 import CourseAnalytics from "../components/Course/CourseAnalytics";
+import CourseKnowledgePanel from "../components/Course/CourseKnowledgePanel";
 import { CourseProgressProvider } from "../components/Course/CourseProgressContext";
 import CourseLearningPath from "../components/Course/CourseLearningPath";
 import CourseMistakes from "../components/Course/CourseMistakes";
@@ -40,6 +41,11 @@ const LEARN_TABS = [
   { id: "skills", labelKey: "course.tab_skills", guide: "course-tab-skills" },
   { id: "tree", labelKey: "course.tab_tree", guide: "course-tab-tree" },
   { id: "path", labelKey: "course.tab_path", guide: "course-tab-path" },
+  {
+    id: "progress",
+    labelKey: "course.tab_progress",
+    guide: "course-tab-progress",
+  },
   { id: "session", labelKey: "course.tab_session", guide: "course-tab-session" },
   { id: "quiz", labelKey: "course.tab_quiz", guide: "course-tab-quiz" },
   { id: "mistakes", labelKey: "course.tab_mistakes", guide: "course-tab-mistakes" },
@@ -65,6 +71,11 @@ const REVIEW_TABS = [
     id: "analytics",
     labelKey: "course.tab_analytics",
     guide: "course-tab-analytics",
+  },
+  {
+    id: "knowledge",
+    labelKey: "course.tab_knowledge",
+    guide: "course-tab-knowledge",
   },
   {
     id: "skills",
@@ -474,9 +485,13 @@ export default function CoursePage() {
                         ? "course-tab-tree"
                         : tab.id === "path"
                           ? "course-tab-path"
-                          : tab.id === "analytics"
-                            ? "course-tab-analytics"
-                            : tab.id === "session"
+                          : tab.id === "progress"
+                            ? "course-tab-progress"
+                            : tab.id === "knowledge"
+                              ? "course-tab-knowledge"
+                              : tab.id === "analytics"
+                                ? "course-tab-analytics"
+                                : tab.id === "session"
                               ? "course-tab-session"
                               : tab.id === "mistakes"
                                 ? "course-tab-mistakes"
@@ -509,6 +524,8 @@ export default function CoursePage() {
                 )
               }
             />
+          ) : activeTab === "knowledge" ? (
+            <CourseKnowledgePanel course={course} scope="course" />
           ) : activeTab === "worked-examples" ? (
             <CourseWorkedExamples course={course} trainer />
           ) : (
@@ -547,6 +564,16 @@ export default function CoursePage() {
             }}
             onOpenMaterial={() => setLearnTab("material")}
             onOpenWorkedExample={openWorkedExample}
+          />
+        ) : activeTab === "progress" ? (
+          <CourseKnowledgePanel
+            course={course}
+            scope="learner"
+            framed={false}
+            onOpenSkill={(skillKey) => {
+              setSelectedSkill(skillKey);
+              setLearnTab("skills");
+            }}
           />
         ) : activeTab === "skills" ? (
           <CourseSkills

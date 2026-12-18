@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>GAIA für Lehrende – Aus Nutzung wird Rückmeldung</title>
-<meta name="description" content="Wie GAIA Lehrende unterstützt: Abdeckung, Teilnahme, Fragenqualität, Antwortverteilung, Materialwirkung, Lernseiten-Nutzung und Inhaltslücken.">
+<meta name="description" content="Wie GAIA Lehrende unterstützt: Abdeckung, Teilnahme, Fragenqualität, Antwortverteilung, Materialwirkung, Lernverlauf mit BKT, Fragenwirkung und Inhaltslücken.">
 <style>
   :root {
     --base-100: #f9f5ec;
@@ -124,6 +124,7 @@
     </a>
     <nav class="links" aria-label="Seiten">
       <a href="#sicht">Was du siehst</a>
+      <a href="#lernverlauf">Lernverlauf</a>
       <a href="#fragen">Fragen</a>
       <a href="#material">Material</a>
       <a href="#auswerten">Auswerten</a>
@@ -139,8 +140,9 @@
     <h1>Aus Nutzung wird Rückmeldung.<br>Aus Rückmeldung bessere Lehre.</h1>
     <p class="lead">
       GAIA zeigt dir, wie dein Kurs tatsächlich genutzt wird: welche Kompetenzen
-      erreicht werden, welche Fragen funktionieren, welches Material Wirkung zeigt
-      und wo Inhalte fehlen. Aggregiert, ohne einzelne Studierende zu entblößen.
+      erreicht werden, wie sich der Wissensstand über die Zeit entwickelt, welche
+      Fragen funktionieren, welches Material Wirkung zeigt und wo Inhalte fehlen.
+      Aggregiert, ohne einzelne Studierende zu entblößen.
     </p>
     <div class="cta">
       <a class="btn" href="/chat">Kurs öffnen</a>
@@ -152,14 +154,14 @@
     </p>
   </div>
 
-  <section class="alt" id="sicht">
+  <section id="sicht">
     <div class="wrap">
       <h2>Was du in der Lehrendenansicht siehst</h2>
       <p class="section-note">
         Der Rollenwechsel ändert das gesamte Menü: Lehrende sehen Analytics,
-        Skills, Skill-Tree, Quiz und Lernseiten; Studierende sehen den Lernpfad
-        und die Lernansicht. Die Abdeckung bleibt in beiden pädagogischen
-        Ansichten sichtbar.
+        Lernverlauf, Skills, Skill-Tree, Quiz und Lernseiten; Studierende sehen
+        den Lernpfad und die Lernansicht. Die Abdeckung bleibt in beiden
+        pädagogischen Ansichten sichtbar.
       </p>
       <div class="grid">
         <article class="card">
@@ -171,6 +173,11 @@
           <div class="icon" aria-hidden="true">◉</div>
           <h3>Teilnahme und Niveau</h3>
           <p>Anzahl Teilnehmende, Versuche, Richtigquote, Niveauverteilung und Niveaus je Skill – als Aggregate.</p>
+        </article>
+        <article class="card">
+          <div class="icon" aria-hidden="true">↗</div>
+          <h3>Lernverlauf (BKT)</h3>
+          <p>Wie sich der Wissensstand der Gruppe über die Zeit entwickelt: Lernkurven, Anfangs- und Endniveau je Skill, Zuwachs und Fragenwirkung.</p>
         </article>
         <article class="card">
           <div class="icon" aria-hidden="true">?</div>
@@ -202,6 +209,53 @@
           <h3>Unsicherheit sichtbar</h3>
           <p>Die Fragen-Tabelle zeigt im Tooltip ein 95-%-Konfidenzintervall; kleine Stichproben werden nicht als exakte Quote gelesen.</p>
         </article>
+      </div>
+    </div>
+  </section>
+
+  <section class="alt" id="lernverlauf">
+    <div class="wrap">
+      <h2>Lernverlauf: Was sich über die Zeit verändert</h2>
+      <p class="section-note">
+        Der Reiter „Lernverlauf“ spielt die gespeicherten Versuche mit Bayesian
+        Knowledge Tracing (BKT) nach. Er zeigt nicht nur den aktuellen Stand,
+        sondern die Entwicklung: Anfangs- und Endniveau je Skill, den Zuwachs,
+        die Lernkurve der Gruppe und welche Fragen den Wissensstand bewegt haben.
+      </p>
+      <div class="grid">
+        <article class="card">
+          <h3>Lernkurve der Gruppe</h3>
+          <p>Durchschnittlicher Wissensstand nach Versuchsnummer; zeigt, ob der Kurs insgesamt vorankommt.</p>
+        </article>
+        <article class="card">
+          <h3>Anfangs- und Endniveau</h3>
+          <p>Je Skill der geschätzte Stand vor dem ersten und nach dem letzten Versuch, dazu der Zuwachs in Punkten auf der 0–10-Skala.</p>
+        </article>
+        <article class="card">
+          <h3>Meistgeübte Skills</h3>
+          <p>Die Skills mit den meisten Versuchen, jeweils mit eigener Kurve und Zuwachs.</p>
+        </article>
+        <article class="card">
+          <h3>Fragenwirkung</h3>
+          <p>Welche Fragen den Wissensstand besonders bewegt haben: durchschnittlicher Zuwachs und ein Wirksamkeitsurteil (wirksam, schwach, gemischt, zu wenige Versuche).</p>
+        </article>
+        <article class="card">
+          <h3>BKT-Modell</h3>
+          <p>Die geschätzten Parameter Prior, Lernen, Raten und Fehler je Skill – als Einordnung, wie belastbar die Kurve ist.</p>
+        </article>
+        <article class="card">
+          <h3>Keine Einzelpersonen</h3>
+          <p>Der Lernverlauf ist ein Aggregat. Bei weniger als fünf Teilnehmenden werden Kurven und Fragenwirkung zurückgehalten.</p>
+        </article>
+      </div>
+      <div class="callout warn" style="margin-top:1.2rem">
+        <strong>Modell, kein Urteil.</strong>
+        <p>
+          Der Lernverlauf ist ein Nachspielen der gespeicherten Versuche. Er kann
+          leicht vom aktuellen Niveau in der Analytics-Tabelle abweichen, weil
+          dort der laufende Fortschritt steht. Nutze ihn als Hinweis auf
+          Entwicklung und Fragenqualität, nicht als Note.
+        </p>
       </div>
     </div>
   </section>
@@ -283,12 +337,16 @@
           <p>Mehr Materialkonsum und bessere Ergebnisse hängen zusammen – ob das Material die Ursache ist, zeigt die Statistik nicht.</p>
         </article>
         <article class="card">
+          <h3>Der Lernverlauf ist ein Modell</h3>
+          <p>BKT schätzt den Wissensstand aus den Antworten. Die Kurve ist eine Lernhilfe, keine Messung und keine Note; kleine Abweichungen zum aktuellen Niveau sind normal.</p>
+        </article>
+        <article class="card">
           <h3>Keine Benotung</h3>
           <p>GAIA ist ein Lernwerkzeug. Die Übungen und Niveaus sind keine Prüfungsleistung und nicht für Benotung gedacht.</p>
         </article>
         <article class="card">
           <h3>Kurs bleibt nutzbar</h3>
-          <p>Ohne Fortschrittsdienst funktionieren Lernseiten, Material und das lokale Quiz weiter; nur adaptive Empfehlungen und Analytics entfallen.</p>
+          <p>Ohne Fortschrittsdienst funktionieren Lernseiten, Material und das lokale Quiz weiter; nur adaptive Empfehlungen, Analytics und Lernverlauf entfallen.</p>
         </article>
       </div>
       <p class="small" style="margin-top:1rem">
@@ -304,7 +362,15 @@
       <h2>Häufige Fragen</h2>
       <details>
         <summary>Kann ich einzelne Studierende sehen?</summary>
-        <p>Nein. Die Analytics sind aggregiert. Das schützt die Studierenden und entspricht dem Datenschutzkonzept von GAIA.</p>
+        <p>Nein. Analytics und Lernverlauf sind aggregiert; bei weniger als fünf Teilnehmenden werden Kurven und Fragenwirkung zusätzlich zurückgehalten. Das schützt die Studierenden und entspricht dem Datenschutzkonzept von GAIA.</p>
+      </details>
+      <details>
+        <summary>Was zeigt der Reiter „Lernverlauf“?</summary>
+        <p>Er rechnet die gespeicherten Versuche mit BKT nach und zeigt die Lernkurve der Gruppe, Anfangs- und Endniveau je Skill, den Zuwachs, die Fragenwirkung und das geschätzte BKT-Modell – ohne einzelne Personen.</p>
+      </details>
+      <details>
+        <summary>Warum weicht der Lernverlauf von der Analytics-Tabelle ab?</summary>
+        <p>Der Lernverlauf ist ein Nachspielen der Versuche; die Analytics-Tabelle zeigt den laufenden Fortschritt. Kleine Abweichungen sind normal und kein Fehler.</p>
       </details>
       <details>
         <summary>Warum sind manche Fragen „zu wenige Antworten“?</summary>

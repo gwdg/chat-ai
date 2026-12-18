@@ -534,7 +534,9 @@ const fontCss = (fonts) => {
  *
  * A custom theme is emitted last, scoped to `[data-brand-theme="<id>"]` on both
  * `<html>` and `<body>`. Same specificity as the light/dark blocks but later in
- * the sheet, so it wins while the active theme is set.
+ * the sheet, so it wins while the active theme is set. A custom theme may carry
+ * its own sidebar surface values; they are emitted after the brand-level
+ * surfaces so a high-contrast palette can also repaint the sidebar.
  */
 export function brandCss(brand, activeThemeId = null) {
   const light = declarations(brand?.theme?.light);
@@ -547,6 +549,12 @@ export function brandCss(brand, activeThemeId = null) {
   const customBlock = custom
     ? `:root[data-brand-theme="${custom.id}"], body[data-brand-theme="${custom.id}"] { ${declarations(custom.colors)} ${shapeDeclarations(custom.shape ?? brand?.shape)} }`
     : "";
+  const themeSidebar = custom
+    ? declarations(custom?.surfaces?.sidebar, SURFACE_TOKENS)
+    : "";
+  const themeSidebarBlock = themeSidebar
+    ? `body[data-brand-theme="${custom.id}"] .brand-sidebar { ${themeSidebar} }`
+    : "";
   return [
     font,
     shape ? `:root { ${shape} }` : "",
@@ -555,6 +563,7 @@ export function brandCss(brand, activeThemeId = null) {
     sidebarLight ? `body:not(.dark) .brand-sidebar { ${sidebarLight} }` : "",
     sidebarDark ? `body.dark .brand-sidebar { ${sidebarDark} }` : "",
     customBlock,
+    themeSidebarBlock,
   ]
     .filter(Boolean)
     .join("\n");
