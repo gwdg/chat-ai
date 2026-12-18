@@ -91,7 +91,7 @@ export default function FolderPickerPanel({
 
       <div className="mt-1 max-h-40 min-h-[2rem] overflow-y-auto">
         {loading ? (
-          <p className="px-1 py-1 text-base-content/50">
+          <p className="px-1 py-1 text-base-content/70">
             {t("workspace.folder_picker_loading")}
           </p>
         ) : error ? (
@@ -102,7 +102,7 @@ export default function FolderPickerPanel({
             <span className="break-words">{error}</span>
           </p>
         ) : folders.length === 0 ? (
-          <p className="px-1 py-1 text-base-content/50">
+          <p className="px-1 py-1 text-base-content/70">
             {t("workspace.folder_picker_empty")}
           </p>
         ) : (

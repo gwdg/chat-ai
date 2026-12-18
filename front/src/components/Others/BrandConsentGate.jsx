@@ -88,7 +88,7 @@ export default function BrandConsentGate() {
               [&_h3]:font-semibold [&_h3]:text-base-content [&_h3]:mb-2
               [&_p]:mb-2 [&_p:last-child]:mb-0 [&_strong]:font-semibold
               [&_ul]:list-disc [&_ul]:pl-5 [&_ul]:space-y-1
-              [&_a]:text-accent [&_a:hover]:underline"
+              [&_a]:text-accent [&_a]:underline"
             dangerouslySetInnerHTML={{ __html: summary }}
           />
           <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm">

@@ -67,7 +67,7 @@ export default function PinnedSection({
           <PinFilled size={12} className="shrink-0" />
           <span className="truncate">{t("folders.pinned")}</span>
         </button>
-        <span className="text-[11px] font-normal tabular-nums text-base-content/35">
+        <span className="text-[11px] font-normal tabular-nums text-base-content/70">
           {count}
         </span>
       </div>

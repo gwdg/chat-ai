@@ -463,6 +463,7 @@ export default function AgentToolsModal({ isOpen, onClose, agent }) {
               )}
               <div className="flex flex-wrap items-center gap-2">
                 <select
+                  aria-label={t("agents.tools.revert")}
                   value={revertMessageId}
                   onChange={(event) => setRevertMessageId(event.target.value)}
                   className="select select-bordered select-sm min-w-0 flex-1"
@@ -761,7 +762,7 @@ export default function AgentToolsModal({ isOpen, onClose, agent }) {
                           <span className="block truncate">
                             {server.name || server.url}
                           </span>
-                          <span className="block truncate text-[10px] text-base-content/50">
+                          <span className="block truncate text-[10px] text-base-content/70">
                             {server.url}
                           </span>
                         </span>
@@ -931,7 +932,7 @@ export default function AgentToolsModal({ isOpen, onClose, agent }) {
                   >
                     {t("agents.tools.restore_action")}
                   </button>
-                  <span className="text-base-content/50">
+                  <span className="text-base-content/70">
                     {t("agents.tools.restore_hint")}
                   </span>
                 </div>

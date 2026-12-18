@@ -120,11 +120,11 @@ export default function GitBranchesModal({
         <GitErrorLine error={error} />
 
         <div className="flex max-h-[40vh] flex-col gap-1 overflow-y-auto pr-0.5">
-          <p className="px-1 text-[10px] font-semibold uppercase tracking-wide text-base-content/55">
+          <p className="px-1 text-[10px] font-semibold uppercase tracking-wide text-base-content/70">
             {t("workspace.git.local_branches")}
           </p>
           {local.length === 0 ? (
-            <p className="px-1 py-1 text-[10px] text-base-content/45">
+            <p className="px-1 py-1 text-[10px] text-base-content/70">
               {t("workspace.git.no_branches")}
             </p>
           ) : (
@@ -174,7 +174,7 @@ export default function GitBranchesModal({
 
           {remote.length > 0 ? (
             <>
-              <p className="mt-1 px-1 text-[10px] font-semibold uppercase tracking-wide text-base-content/55">
+              <p className="mt-1 px-1 text-[10px] font-semibold uppercase tracking-wide text-base-content/70">
                 {t("workspace.git.remote_branches")}
               </p>
               {remote.map((ref) => (
@@ -196,7 +196,7 @@ export default function GitBranchesModal({
         </div>
 
         <div className="rounded-lg border border-base-300 p-2">
-          <p className="mb-1.5 text-[10px] font-semibold uppercase tracking-wide text-base-content/55">
+          <p className="mb-1.5 text-[10px] font-semibold uppercase tracking-wide text-base-content/70">
             {t("workspace.git.new_branch")}
           </p>
           <div className="flex items-center gap-2">

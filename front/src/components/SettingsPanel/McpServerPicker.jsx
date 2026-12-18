@@ -90,7 +90,7 @@ export default function McpServerPicker({ localState, setLocalState, disabled = 
                 </span>
                 <McpTransportIndicator server={server} size={11} />
                 {serverDisabled && (
-                  <span className="shrink-0 text-[10px] text-base-content/50">
+                  <span className="shrink-0 text-[10px] text-base-content/70">
                     {t("mcp.server_disabled")}
                   </span>
                 )}

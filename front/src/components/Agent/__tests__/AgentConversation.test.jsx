@@ -771,7 +771,7 @@ describe("AgentConversation model selector", () => {
     );
 
     expect(await screen.findByText("Model A")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Change model" }));
+    fireEvent.click(screen.getByRole("button", { name: /Change model/ }));
     expect(screen.queryByText("Model B")).not.toBeInTheDocument();
   });
 });

@@ -227,7 +227,7 @@ export default function AddMountModal({
           />
           <span>
             {t("workspace.mount_read_only")}
-            <span className="ml-1 text-base-content/45">
+            <span className="ml-1 text-base-content/70">
               {t("workspace.mount_read_only_hint")}
             </span>
           </span>

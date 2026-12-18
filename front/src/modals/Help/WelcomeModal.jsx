@@ -11,7 +11,7 @@ import { localizeBrandValue } from "../../config/brands";
 
 export default function WelcomeModal({ isOpen, onClose, onRunTour }) {
   const dispatch = useDispatch();
-  const { i18n } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { brand } = useBrand();
   // A brand name may be localized (`{ en, de }`).
   const appName =
@@ -23,7 +23,16 @@ export default function WelcomeModal({ isOpen, onClose, onRunTour }) {
   }
 
   return (
-    <BaseModal isOpen={isOpen} onClose={onClose} minimal={true}>
+    <BaseModal
+      isOpen={isOpen}
+      onClose={onClose}
+      minimal={true}
+      titleNode={
+        <span className="sr-only">
+          {t("tour.welcome_message", { app: appName })} {packageJson.version}
+        </span>
+      }
+    >
         <div className="flex flex-col gap-4">
             <div className="pt-0 pb-2">
             <p className="text-base-content text-justify justify-center text-2xl">

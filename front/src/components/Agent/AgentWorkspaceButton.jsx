@@ -232,7 +232,7 @@ export default function AgentWorkspaceButton({
 
           {enabled && (
             <div className="mt-2 border-t border-base-300 pt-2">
-              <p className="text-[10px] font-semibold uppercase tracking-wide text-base-content/50">
+              <p className="text-[10px] font-semibold uppercase tracking-wide text-base-content/70">
                 {t("agents.bridge.options")}
               </p>
               <div className="mt-1.5 flex flex-col gap-1 text-[11px]">
@@ -265,10 +265,10 @@ export default function AgentWorkspaceButton({
               entirely (config/brandPolicy.js); the whole section is then absent. */}
           {isBrandExternalAllowed("mcp") && (
           <div className="mt-2 border-t border-base-300 pt-2">
-            <p className="text-[10px] font-semibold uppercase tracking-wide text-base-content/50">
+            <p className="text-[10px] font-semibold uppercase tracking-wide text-base-content/70">
               {t("agents.bridge.mcp_servers")}
             </p>
-            <p className="mt-0.5 text-[10px] leading-snug text-base-content/50">
+            <p className="mt-0.5 text-[10px] leading-snug text-base-content/70">
               {t("agents.bridge.session_scope")}
             </p>
             <div className="mt-1.5 flex flex-col gap-1 text-[11px]">
@@ -337,7 +337,7 @@ export default function AgentWorkspaceButton({
                       </span>
                       {injectFallback.length > 0 && (
                         <span
-                          className="mt-0.5 block truncate text-base-content/50"
+                          className="mt-0.5 block truncate text-base-content/70"
                           title={injectFallback
                             .map(
                               (server) =>
@@ -362,7 +362,7 @@ export default function AgentWorkspaceButton({
                       {!injectInjected.length &&
                         !injectFallback.length &&
                         !injectRelayed.length && (
-                          <span className="block text-base-content/50">
+                          <span className="block text-base-content/70">
                             {t("agents.bridge.inject_none")}
                           </span>
                         )}
@@ -409,10 +409,10 @@ export default function AgentWorkspaceButton({
           )}
 
           <div className="mt-3 flex items-center justify-between gap-2 border-t border-base-300 pt-2">
-            <span className="text-[10px] font-semibold uppercase tracking-wide text-base-content/50">
+            <span className="text-[10px] font-semibold uppercase tracking-wide text-base-content/70">
               {t("agents.workspaces")}
             </span>
-            <span className="text-[10px] text-base-content/50">
+            <span className="text-[10px] text-base-content/70">
               {attached.size}
             </span>
           </div>
@@ -472,7 +472,7 @@ export default function AgentWorkspaceButton({
             })}
           </div>
           {!workspaces.length && (
-            <p className="mt-2 text-[11px] text-base-content/50">
+            <p className="mt-2 text-[11px] text-base-content/70">
               {t("agents.workspaces_empty")}
             </p>
           )}

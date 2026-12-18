@@ -68,7 +68,7 @@ export default function TutorialCatalog({ open: controlledOpen, onOpenChange }) 
             <div className="relative min-w-[10rem] flex-1">
               <Search
                 size={14}
-                className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-base-content/50"
+                className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-base-content/70"
                 aria-hidden="true"
               />
               <input
@@ -146,7 +146,7 @@ export default function TutorialCatalog({ open: controlledOpen, onOpenChange }) 
                         </span>
                         <ChevronRight
                           size={14}
-                          className="shrink-0 text-base-content/40"
+                          className="shrink-0 text-base-content/70"
                           aria-hidden="true"
                         />
                       </button>

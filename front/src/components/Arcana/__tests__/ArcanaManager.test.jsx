@@ -184,7 +184,7 @@ describe("ArcanaManager", () => {
 
     await screen.findByText("a.md");
     fireEvent.click(
-      screen.getAllByRole("button", { name: "arcanas.preview_file" })[0],
+      screen.getByRole("button", { name: /a\.md/ }),
     );
 
     await waitFor(() =>
@@ -209,7 +209,7 @@ describe("ArcanaManager", () => {
     render(<ArcanaManager collection={collection} />);
 
     await screen.findByText("manual.pdf");
-    fireEvent.click(screen.getByRole("button", { name: "arcanas.preview_file" }));
+    fireEvent.click(screen.getByRole("button", { name: /manual\.pdf/ }));
 
     await waitFor(() =>
       expect(mocks.openFilePreview).toHaveBeenCalledWith(
@@ -234,7 +234,7 @@ describe("ArcanaManager", () => {
     await screen.findByText("a.md");
     expect(screen.getByText("b.md")).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: /alpha/ }));
+    fireEvent.click(screen.getByRole("button", { name: /^alpha/ }));
     await waitFor(() => expect(screen.queryByText("b.md")).not.toBeInTheDocument());
     expect(screen.getByText("a.md")).toBeInTheDocument();
 
@@ -248,7 +248,7 @@ describe("ArcanaManager", () => {
     );
 
     await screen.findByText("a.md");
-    fireEvent.click(screen.getByRole("button", { name: /alpha/ }));
+    fireEvent.click(screen.getByRole("button", { name: /^alpha/ }));
 
     fireEvent.click(screen.getByText("arcanas.tab_search"));
     fireEvent.change(

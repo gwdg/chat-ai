@@ -5,12 +5,12 @@ const LandingPage = () => {
   const navigate = useNavigate();
 
   return (
-    <div className="flex flex-col items-center justify-center h-full overflow-hidden bg-base-100 text-base-content select-none">
+    <main className="flex flex-col items-center justify-center h-full overflow-hidden bg-base-100 text-base-content select-none">
       <div className="text-center max-w-2xl px-4">
-        <p className="text-5xl font-bold mb-6">
+        <h1 className="text-5xl font-bold mb-6">
           {" "}
           <Trans i18nKey="landing.title"></Trans>
-        </p>
+        </h1>
 
         <div className="space-y-4 text-lg mb-6">
           <p className="text-base-content/70">
@@ -22,18 +22,18 @@ const LandingPage = () => {
               <Trans i18nKey="landing.reasonsTitle"></Trans>
             </p>
             <ul className="text-left text-base-content/70 space-y-2">
-              <p>
+              <li>
                 <Trans i18nKey="landing.reasons.deleted"></Trans>
-              </p>
-              <p>
+              </li>
+              <li>
                 <Trans i18nKey="landing.reasons.outdatedLink"></Trans>
-              </p>
-              <p>
+              </li>
+              <li>
                 <Trans i18nKey="landing.reasons.incorrectId"></Trans>
-              </p>
-              <p>
+              </li>
+              <li>
                 <Trans i18nKey="landing.reasons.historyCleared"></Trans>
-              </p>
+              </li>
             </ul>
           </div>
 
@@ -43,6 +43,7 @@ const LandingPage = () => {
         </div>
 
         <button
+          type="button"
           onClick={() =>
             (window.location.href = "/")
           }
@@ -51,7 +52,7 @@ const LandingPage = () => {
           <Trans i18nKey="landing.buttonText"></Trans>
         </button>
       </div>
-    </div>
+    </main>
   );
 };
 

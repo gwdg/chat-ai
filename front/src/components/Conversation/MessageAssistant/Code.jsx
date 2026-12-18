@@ -155,11 +155,11 @@ const Code = memo(({ language, children }) => {
             {open ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
             <span className="font-medium">{t("conversation.code")}</span>
             {language && (
-              <span className="text-[10px] uppercase tracking-wide text-base-content/50">
+              <span className="text-[10px] uppercase tracking-wide text-base-content/70">
                 {language}
               </span>
             )}
-            <span className="text-[10px] text-base-content/50">
+            <span className="text-[10px] text-base-content/70">
               {t("conversation.code_lines", { count: lineCount })}
             </span>
           </button>

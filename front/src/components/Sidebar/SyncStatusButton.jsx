@@ -57,7 +57,7 @@ export default function SyncStatusButton({ onOpenSettings }) {
   // claiming that synchronization is working. Blue = set up but not running on
   // its own (paused, or still locked); gray = nothing set up yet.
   const tone = !setup
-    ? "text-base-content/50"
+    ? "text-base-content/70"
     : auto && status.unlocked
       ? "text-success"
       : "text-info";

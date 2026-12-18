@@ -27,7 +27,7 @@ export default function HallucinationWarning() {
         <Link
           to="https://en.wikipedia.org/wiki/Hallucination_(artificial_intelligence)"
           target="_blank"
-          className="text-accent"
+          className="text-accent underline"
         >
           &nbsp;
           <Trans i18nKey="alert.hallucination.note3" />

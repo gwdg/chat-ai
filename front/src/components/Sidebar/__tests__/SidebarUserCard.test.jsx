@@ -13,16 +13,20 @@ const mocks = vi.hoisted(() => ({ openModal: vi.fn() }));
 vi.mock("../../../modals/ModalContext", () => ({
   useModal: () => ({ openModal: mocks.openModal }),
 }));
-vi.mock("../../Header/UserContainer", () => ({
+vi.mock("../../Header/UserContainer", async (importOriginal) => ({
+  ...(await importOriginal()),
   default: () => <div data-testid="avatar" />,
 }));
 vi.mock("../SyncStatusButton", () => ({
-  default: () => null,
+  default: () => <button type="button">Sync now</button>,
 }));
 
 import SidebarUserCard from "../SidebarUserCard";
 
-const renderCard = (level = "advanced") => {
+const renderCard = (
+  level = "advanced",
+  userData = { firstname: "Ada", lastname: "Lovelace" },
+) => {
   const store = configureStore({
     reducer: {
       user_settings: userSettingsReducer,
@@ -34,7 +38,7 @@ const renderCard = (level = "advanced") => {
     <Provider store={store}>
       <SidebarUserCard
         localState={{}}
-        userData={{ firstname: "Ada", lastname: "Lovelace" }}
+        userData={userData}
         modelsData={[]}
       />
     </Provider>,
@@ -70,5 +74,34 @@ describe("SidebarUserCard", () => {
       "userSettings",
       expect.objectContaining({ initialTab: "advanced" }),
     );
+  });
+
+  it("names the profile button with the visible user details", () => {
+    renderCard("advanced", {
+      username: "e2e.user",
+      firstname: "E2E",
+      lastname: "User",
+      organization: "GWDG",
+    });
+
+    expect(
+      screen.getByRole("button", {
+        name: "User Profile Settings: EU E2E User GWDG",
+      }),
+    ).toBeInTheDocument();
+  });
+
+  it("keeps the sync button a sibling of the profile button", () => {
+    renderCard("advanced", {
+      username: "e2e.user",
+      firstname: "E2E",
+      lastname: "User",
+    });
+
+    const profile = screen.getByRole("button", {
+      name: /User Profile Settings/,
+    });
+    const sync = screen.getByRole("button", { name: "Sync now" });
+    expect(profile.contains(sync)).toBe(false);
   });
 });

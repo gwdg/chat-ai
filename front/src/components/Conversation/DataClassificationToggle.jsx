@@ -166,7 +166,7 @@ export default function DataClassificationToggle({
         </button>
         {!switchable && (
           <span
-            className="join-item flex items-center rounded-r-xl border border-l-0 border-base-300 bg-base-200 px-2 text-base-content/50"
+            className="join-item flex items-center rounded-r-xl border border-l-0 border-base-300 bg-base-200 px-2 text-base-content/70"
             aria-label={t("conversation.data_classification.locked")}
           >
             <Lock size={12} aria-hidden="true" />
@@ -187,7 +187,7 @@ export default function DataClassificationToggle({
         </button>
       )}
 
-      <span className="hidden text-[11px] text-base-content/50 sm:inline">
+      <span className="hidden text-[11px] text-base-content/70 sm:inline">
         {t(
           confidential
             ? "conversation.data_classification.confidential_hint"
