@@ -55,6 +55,7 @@ const LIST_FILES_TOOL = "list_files";
 const READ_BASE64_TOOL = "read_file_base64";
 const WRITE_BASE64_TOOL = "upload_file_base64";
 const GET_FILE_TOOL = "get_file";
+const GET_IMAGE_TOOL = "get_image";
 const WRITE_CHUNK_TOOL = "upload_file_chunk";
 const UPLOAD_TEXT_TOOL = "upload_file";
 const UPDATE_TEXT_TOOL = "update_indexed_text";
@@ -1410,6 +1411,45 @@ export class SaiaRagProvider implements FileProvider {
       // the browser as `application/octet-stream` and downloaded.
       mime: mimeForName(name),
       readOnly: !collection.can_write,
+    };
+  }
+
+  async readEmbeddedImage(
+    path: string,
+    imageId: string,
+  ): Promise<{ mime: string; bytes: Uint8Array }> {
+    const parts = this.parts(path);
+    if (parts.length !== 2) {
+      throw new WorkspaceError("UNSUPPORTED", "Not a saia-rag file");
+    }
+    const [display, name] = parts;
+    const collection = await this.resolveCollection(display);
+    if (!this.has(GET_IMAGE_TOOL)) {
+      throw new WorkspaceError(
+        "UNSUPPORTED",
+        "This Arcana service cannot read embedded images",
+      );
+    }
+    const text = await this.call(GET_IMAGE_TOOL, {
+      collection: collection.collection,
+      filename: name,
+      image_id: Number(imageId),
+    });
+    const payload = parseJson(text);
+    if (
+      !payload ||
+      typeof payload.content_base64 !== "string" ||
+      typeof payload.type !== "string"
+    ) {
+      throw new WorkspaceError(
+        "PROVIDER_ERROR",
+        "saia-rag answered unreadable image data",
+      );
+    }
+    const type = payload.type.replace(/^image\//i, "");
+    return {
+      mime: `image/${type || "png"}`,
+      bytes: fromBase64(payload.content_base64),
     };
   }
 

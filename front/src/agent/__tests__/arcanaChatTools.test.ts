@@ -226,6 +226,35 @@ describe("Arcana chat tools", () => {
     });
   });
 
+  it("returns embedded search-result images as image content blocks", async () => {
+    mocks.callTool.mockImplementation(async ({ name }: any) => {
+      if (name === "search_chunks") {
+        return answer("[a.pdf p.1 score=0.500]\nPassage\n![Image](7)");
+      }
+      if (name === "get_image") {
+        return answer(
+          JSON.stringify({ type: "png", content_base64: "AAAA" }),
+        );
+      }
+      return answer("unexpected");
+    });
+    const { tools } = createArcanaChatTools([ref]);
+    const result = await toolNamed(tools, "search_arcana").execute("id", {
+      query: "water",
+    });
+
+    expect(result.content[0].text).toContain("![Image](7)");
+    expect(result.content[1]).toEqual({
+      type: "image",
+      data: "AAAA",
+      mimeType: "image/png",
+    });
+    expect(mocks.callTool).toHaveBeenCalledWith({
+      name: "get_image",
+      arguments: { collection: "alice/papers", filename: "a.pdf", image_id: 7 },
+    });
+  });
+
   it("uses the default count when none is given", async () => {
     mocks.callTool.mockResolvedValue(answer("passages"));
     const { tools } = createArcanaChatTools([ref]);

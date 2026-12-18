@@ -53,6 +53,8 @@ import { stripArcanaDocumentMarkers } from "../../../utils/arcanaDocuments";
 import { detectJsonDiagram } from "../../../utils/diagramSpec";
 import { downloadHtml, renderedFilename } from "../../../utils/download";
 import { brandFence } from "../../../config/brandFeatures";
+import { markAnswerVerdicts } from "../../../utils/answerVerification";
+import VerdictMarker from "./VerdictMarker";
 
 // Markdown images load automatically, so keep them on the same origin when
 // external references are disabled. Plain links are not fetched until clicked.
@@ -62,6 +64,8 @@ import { brandFence } from "../../../config/brandFeatures";
 // path into an object URL read from the same provider; a chat message has no
 // resolver, so its images are untouched.
 const MarkdownImageResolverContext = createContext(null);
+
+const MarkdownVerdictsContext = createContext([]);
 
 const MarkdownImage = ({ src, alt, ...props }) => {
   const loadExternal = useSelector(selectHtmlLoadExternal);
@@ -93,6 +97,13 @@ const MarkdownImage = ({ src, alt, ...props }) => {
 // Conversation links produced by the Meta chat navigate inside the SPA.
 const MarkdownLink = ({ href, children, plain = false }) => {
   const navigate = useNavigate();
+  const verdicts = useContext(MarkdownVerdictsContext);
+  const verdictMatch =
+    typeof href === "string" && href.match(/^#chatai-verdict:(\d+)$/);
+  if (verdictMatch) {
+    const verdict = verdicts?.[Number(verdictMatch[1])];
+    return verdict ? <VerdictMarker verdict={verdict} /> : null;
+  }
   const className =
     "text-info hover:text-info underline transition-colors text-sm";
   const actionLinkClassName =
@@ -1019,7 +1030,14 @@ const stripGuideMarkers = (content) => {
  * Main MarkdownRenderer
  * -------------------------------------------- */
 const MarkdownRenderer = memo(
-  ({ children, isDarkMode, isLoading, renderMode = "Default", resolveImage }) => {
+  ({
+    children,
+    isDarkMode,
+    isLoading,
+    renderMode = "Default",
+    resolveImage,
+    verdicts = [],
+  }) => {
     const loadExternal = useSelector(selectHtmlLoadExternal);
     // KaTeX styling
     useEffect(() => {
@@ -1145,6 +1163,9 @@ const MarkdownRenderer = memo(
     const renderContentByMode = useCallback(
       (content, { thinking = false } = {}) => {
         const contentToRender = content.trim();
+        const markedContent = !isLoading
+          ? markAnswerVerdicts(contentToRender, verdicts)
+          : contentToRender;
 
         // rendererComponents but with the html fence wired to receive isLoading
         // so HtmlBlock can avoid rendering partial HTML while streaming.
@@ -1200,7 +1221,7 @@ const MarkdownRenderer = memo(
                 ),
               }}
             >
-              {preprocessLaTeX(contentToRender)}
+              {preprocessLaTeX(markedContent)}
             </SafeMarkdown>
           );
 
@@ -1211,7 +1232,7 @@ const MarkdownRenderer = memo(
               enableKatex={false}
               components={components}
             >
-              {contentToRender}
+              {markedContent}
             </SafeMarkdown>
           );
 
@@ -1224,12 +1245,12 @@ const MarkdownRenderer = memo(
               loadExternal={loadExternal}
               components={components}
             >
-              {preprocessLaTeX(contentToRender)}
+              {preprocessLaTeX(markedContent)}
             </SafeMarkdown>
           );
         }
       },
-      [renderMode, isLoading, loadExternal],
+      [renderMode, isLoading, loadExternal, verdicts],
     );
 
     const renderThinkingContentByMode = useCallback(
@@ -1274,13 +1295,18 @@ const MarkdownRenderer = memo(
       </>
     );
 
+    const content = (
+      <MarkdownVerdictsContext.Provider value={verdicts || []}>
+        {rendered}
+      </MarkdownVerdictsContext.Provider>
+    );
     // A markdown file preview supplies the resolver; a chat message does not.
     return resolveImage ? (
       <MarkdownImageResolverContext.Provider value={resolveImage}>
-        {rendered}
+        {content}
       </MarkdownImageResolverContext.Provider>
     ) : (
-      rendered
+      content
     );
   }
 );

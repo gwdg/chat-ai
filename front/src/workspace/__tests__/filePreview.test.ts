@@ -81,6 +81,22 @@ describe("readProviderPreview", () => {
     expect(created).toEqual(["blob:preview-1"]);
   });
 
+  it("resolves an embedded numeric image id through readEmbeddedImage", async () => {
+    const readEmbeddedImage = vi.fn(async () => ({
+      mime: "image/png",
+      bytes: new Uint8Array([1, 2, 3]),
+    }));
+    const provider: FileProvider = {
+      ...providerFor({ "/recipes/notes.md": "![Image](7)" }),
+      readEmbeddedImage,
+    };
+    const preview = await readProviderPreview(provider, markdownEntry);
+
+    await expect(preview.resolveImage!("7")).resolves.toBe("blob:preview-1");
+    expect(readEmbeddedImage).toHaveBeenCalledWith("/recipes/notes.md", "7");
+    expect(blobs[0].type).toBe("image/png");
+  });
+
   it("leaves absolute and data URLs to the renderer's own policy", async () => {
     const provider = providerFor({ "/recipes/notes.md": "x" });
     const preview = await readProviderPreview(provider, markdownEntry);

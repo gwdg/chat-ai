@@ -59,6 +59,29 @@ const text = (value: string): AgentToolResult<any> => ({
   details: undefined,
 });
 
+/** Embedded images: at most four per tool result and 4 MiB each. */
+const IMAGE_TOOL = "get_image";
+const MAX_TOOL_IMAGES = 4;
+const MAX_TOOL_IMAGE_BYTES = 4 * 1024 * 1024;
+const IMAGE_REF = /!\[[^\]]*\]\((\d+)\)/g;
+
+type ToolImage = { data: string; mimeType: string };
+
+const withImages = (
+  value: string,
+  images: ToolImage[],
+): AgentToolResult<any> => ({
+  content: [
+    { type: "text", text: value },
+    ...images.map((image) => ({
+      type: "image" as const,
+      data: image.data,
+      mimeType: image.mimeType,
+    })),
+  ],
+  details: undefined,
+});
+
 const parseJson = (value: string): any => {
   try {
     return JSON.parse(value);
@@ -210,6 +233,55 @@ export function createArcanaChatTools(refs: ArcanaShareRef[]): ArcanaChatTools {
 
   const acceptsArgument = async (name: string, argument: string) =>
     (await advertisedArguments()).get(name)?.has(argument) === true;
+
+  const readImage = async (
+    collection: string,
+    filename: string,
+    imageId: string,
+  ): Promise<ToolImage | null> => {
+    try {
+      const advertised = await advertisedArguments();
+      if (advertised.size > 0 && !advertised.has(IMAGE_TOOL)) return null;
+      const answer = await call(IMAGE_TOOL, {
+        collection,
+        filename,
+        image_id: Number(imageId),
+      });
+      const payload = parseJson(answer);
+      if (!payload || typeof payload.content_base64 !== "string") return null;
+      if (payload.content_base64.length * 0.75 > MAX_TOOL_IMAGE_BYTES) {
+        return null;
+      }
+      const type = String(payload.type || "png").replace(/^image\//i, "");
+      return {
+        data: payload.content_base64,
+        mimeType: `image/${type || "png"}`,
+      };
+    } catch {
+      // An older service has no get_image tool; the text description still works.
+      return null;
+    }
+  };
+
+  const imagesForTexts = async (
+    collection: string,
+    entries: { filename: string; text: string }[],
+  ): Promise<ToolImage[]> => {
+    const images: ToolImage[] = [];
+    const seen = new Set<string>();
+    for (const entry of entries) {
+      if (!entry.filename) continue;
+      for (const match of entry.text.matchAll(IMAGE_REF)) {
+        if (images.length >= MAX_TOOL_IMAGES) return images;
+        const key = `${entry.filename}\u0000${match[1]}`;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        const image = await readImage(collection, entry.filename, match[1]);
+        if (image) images.push(image);
+      }
+    }
+    return images;
+  };
 
   /**
    * Resolve the `collection` argument against this chat's list. Both spellings
@@ -442,7 +514,13 @@ export function createArcanaChatTools(refs: ArcanaShareRef[]): ArcanaChatTools {
           args.tags = wanted;
         }
         const answer = await call("search_chunks", args);
-        return text(answer || "No results found.");
+        const answerValue = answer || "No results found.";
+        const hits = parseSearchResults(answerValue, "chunks");
+        const images = await imagesForTexts(
+          ref.collection,
+          hits.map((hit) => ({ filename: hit.filename, text: hit.text })),
+        );
+        return withImages(answerValue, images);
       },
     ),
     tool(
@@ -545,7 +623,13 @@ export function createArcanaChatTools(refs: ArcanaShareRef[]): ArcanaChatTools {
             `# ${name}\n\n${content.slice(0, MAX_DOCUMENT_CHARS)}\n\n[truncated; the file is longer]`,
           );
         }
-        return text(content ? `# ${name}\n\n${content}` : `# ${name}\n\n(empty file)`);
+        const value = content
+          ? `# ${name}\n\n${content}`
+          : `# ${name}\n\n(empty file)`;
+        const images = await imagesForTexts(ref.collection, [
+          { filename: name, text: content },
+        ]);
+        return withImages(value, images);
       },
     ),
     tool(
@@ -637,13 +721,15 @@ export function createArcanaChatTools(refs: ArcanaShareRef[]): ArcanaChatTools {
           excerpt.length > MAX_DOCUMENT_CHARS
             ? `${excerpt.slice(0, MAX_DOCUMENT_CHARS)}\n\n[truncated; the page is longer]`
             : excerpt;
-        return text(
-          `${name}${where}${
-            document ? " (shown as a source card under your answer)" : ""
-          }:\n\n${body}${
-            shownPage ? `\n\nCite "${name}", page ${shownPage}, in your answer.` : ""
-          }`,
-        );
+        const value = `${name}${where}${
+          document ? " (shown as a source card under your answer)" : ""
+        }:\n\n${body}${
+          shownPage ? `\n\nCite "${name}", page ${shownPage}, in your answer.` : ""
+        }`;
+        const images = await imagesForTexts(ref.collection, [
+          { filename: name, text: excerpt },
+        ]);
+        return withImages(value, images);
       },
     ),
   ];

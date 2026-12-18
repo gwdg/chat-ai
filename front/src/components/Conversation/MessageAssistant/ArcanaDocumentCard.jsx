@@ -11,6 +11,7 @@ import {
   documentPageRange,
   splitDocumentPages,
 } from "../../../utils/arcanaDocuments";
+import { createArcanaImageResolver } from "../../../utils/arcanaMarkdownImages";
 
 const pageLabel = (document, t) => {
   const range = documentPageRange(document);
@@ -76,6 +77,7 @@ export default function ArcanaDocumentCard({ documents = [] }) {
           )
           .join("\n\n")
       : String(document.excerpt ?? "");
+    const images = createArcanaImageResolver(document);
     openFilePreview({
       entry: {
         name: markdownName(document.filename),
@@ -83,6 +85,8 @@ export default function ArcanaDocumentCard({ documents = [] }) {
         size: text.length,
       },
       text,
+      resolveImage: images.resolve,
+      release: images.release,
     });
   };
 

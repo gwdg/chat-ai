@@ -91,6 +91,8 @@ describe("ArcanaDocumentCard", () => {
     expect(request.text).toContain("Immer noch nass.");
     // The converter's layout hints mean nothing to a reader.
     expect(request.text).not.toContain("[Y 10]");
+    expect(request.resolveImage).toBeTypeOf("function");
+    expect(request.release).toBeTypeOf("function");
   });
 
   it("labels a plain text file instead of inventing a page", () => {

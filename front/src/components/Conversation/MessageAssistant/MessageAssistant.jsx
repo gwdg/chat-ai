@@ -540,9 +540,22 @@ export default React.memo(({ localState, setLocalState, message_index, modelsDat
                 {isAgentTurn ? (
                   <AgentSteps agentMessages={message.meta.agent} isLoading={loading} renderMode={renderMode} />
                 ) : (
-                  <MarkdownRenderer isLoading={loading} renderMode={renderMode}>
+                  <MarkdownRenderer
+                    isLoading={loading}
+                    renderMode={renderMode}
+                    verdicts={message.meta?.verdicts || []}
+                  >
                     {message.content[0]?.text}
                   </MarkdownRenderer>
+                )}
+                {message.meta?.verifying && (
+                  <p
+                    role="status"
+                    className="flex items-center gap-2 text-xs text-base-content/60"
+                  >
+                    <span className="loading loading-dots loading-xs" />
+                    {t("conversation.answer_verification.verifying")}
+                  </p>
                 )}
               </AssistantMessageContext.Provider>
               {guideFeatureId && (

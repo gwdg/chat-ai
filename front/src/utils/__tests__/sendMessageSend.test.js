@@ -130,6 +130,7 @@ describe("sendMessage module gates", () => {
       ).toEqual([
         "show_course_quiz",
         "show_course_page",
+        "show_course_worked_example",
         "get_course_skill_levels",
       ]);
     } finally {

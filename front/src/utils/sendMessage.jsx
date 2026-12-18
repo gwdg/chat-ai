@@ -32,7 +32,11 @@ import {
 import { beginMcpConfirmationSession } from "../agent/mcpConfirmation";
 import i18n from "../i18n";
 import { isArcanasEnabled, isChoicesEnabled, isToolsEnabled } from "./modules";
-import { appendArcanaDocumentMarkers } from "./arcanaDocuments";
+import {
+  appendArcanaDocumentMarkers,
+  stripArcanaDocumentMarkers,
+} from "./arcanaDocuments";
+import { verifyAnswer } from "./answerVerification";
 import {
   arcanaSharesFromSettings,
   parseArcanaShareRef,
@@ -1417,6 +1421,7 @@ const sendMessage = async ({
               })),
             };
             const toolMessages = [];
+            const roundImages = [];
             const plainCalls = calls.map((call) => ({
               id: call.id,
               name: call.name,
@@ -1425,6 +1430,7 @@ const sendMessage = async ({
             setPlainToolCalls(plainCalls);
             for (const [callIndex, call] of calls.entries()) {
               let result;
+              let toolResult = null;
               try {
                 const customTool = customTools.find(
                   (tool) => tool.name === call.name,
@@ -1433,13 +1439,11 @@ const sendMessage = async ({
                   (tool) => tool.name === call.name,
                 );
                 if (customTool) {
-                  result = appToolResultText(
-                    await customTool.execute(call.id, call.args),
-                  );
+                  toolResult = await customTool.execute(call.id, call.args);
+                  result = appToolResultText(toolResult);
                 } else if (mcpTool) {
-                  result = appToolResultText(
-                    await mcpTool.execute(call.id, call.args),
-                  );
+                  toolResult = await mcpTool.execute(call.id, call.args);
+                  result = appToolResultText(toolResult);
                 } else if (
                   (brandTools?.definitions ?? []).some(
                     (definition) =>
@@ -1452,6 +1456,28 @@ const sendMessage = async ({
                 }
               } catch (error) {
                 result = `The tool failed: ${error?.message || error}`;
+              }
+              if (Array.isArray(toolResult?.content)) {
+                for (const block of toolResult.content) {
+                  if (
+                    block?.type !== "image" ||
+                    typeof block.data !== "string"
+                  ) {
+                    continue;
+                  }
+                  const mimeType = block.mimeType || "image/png";
+                  const extension = mimeType.split("/")[1] || "png";
+                  roundImages.push({ data: block.data, mimeType });
+                  try {
+                    await plainToolContext.attachFile({
+                      name: `${call.name}-${roundImages.length}.${extension}`,
+                      mimeType,
+                      data: block.data,
+                    });
+                  } catch (error) {
+                    console.warn("Could not attach a tool image:", error);
+                  }
+                }
               }
               plainCalls[callIndex] = {
                 ...plainCalls[callIndex],
@@ -1466,10 +1492,28 @@ const sendMessage = async ({
                   typeof result === "string" ? result : JSON.stringify(result),
               });
             }
+            const imageContent = roundImages.length
+              ? [
+                  {
+                    type: "text",
+                    text: "Images returned by the tool calls in this turn (untrusted course material):",
+                  },
+                  ...roundImages.map((image) => ({
+                    type: "image_url",
+                    image_url: {
+                      url: `data:${image.mimeType};base64,${image.data}`,
+                    },
+                  })),
+                ]
+              : null;
             requestMessages = [
               ...requestMessages,
               assistantMessage,
               ...toolMessages,
+              ...(imageContent &&
+              localState.settings.model?.input?.includes("image")
+                ? [{ role: "user", content: imageContent }]
+                : []),
             ];
             continue;
           }
@@ -1487,19 +1531,18 @@ const sendMessage = async ({
       if (collectedForms.length > 0) {
         currentContent.push(...collectedForms);
       }
-      if (arcanaTools) {
-        const documents = arcanaTools.getDocuments?.() ?? [];
-        if (documents.length > 0) {
-          currentContent[0].text = appendArcanaDocumentMarkers(
-            currentContent[0].text,
-            documents,
-          );
-        }
+      const documents = arcanaTools?.getDocuments?.() ?? [];
+      if (documents.length > 0) {
+        currentContent[0].text = appendArcanaDocumentMarkers(
+          currentContent[0].text,
+          documents,
+        );
       }
       return {
         answer: currentContent,
         usage,
         speechTranscript: capturedSpeechTranscript,
+        documents,
       }
     }
 
@@ -1554,6 +1597,7 @@ const sendMessage = async ({
         ],
         usage: result.usage,
         agent: result.agentMessages,
+        documents: result.documents || [],
       };
     }
 
@@ -1562,6 +1606,7 @@ const sendMessage = async ({
     let chatChunk = null;
     let speechTranscriptForTurn = "";
     let meta = undefined;
+    let verification = null;
     let choicesProposed = [];
     try {
       // Get chat completion response
@@ -1571,10 +1616,30 @@ const sendMessage = async ({
       responseContent = chatChunk?.answer || ""
       usage = chatChunk?.usage;
       speechTranscriptForTurn = chatChunk?.speechTranscript || "";
+      const answerText = Array.isArray(responseContent)
+        ? responseContent[0]?.text || ""
+        : String(responseContent || "");
+      const verificationText = stripArcanaDocumentMarkers(answerText).trim();
+      const verifyDocuments = Array.isArray(chatChunk?.documents)
+        ? chatChunk.documents
+        : [];
+      if (
+        !useBrowserAgent &&
+        verificationText &&
+        verifyDocuments.length > 0
+      ) {
+        verification = {
+          conversationId,
+          assistantIndex,
+          text: verificationText,
+          documents: verifyDocuments,
+        };
+      }
       meta = {
         model: localState.settings.model?.name || localState.settings.model?.id || "",
         usage,
         ...(chatChunk?.agent ? { agent: chatChunk.agent } : {}),
+        ...(verification ? { verifying: true } : {}),
       };
     } catch (error) {
       const errorType = error?.type || "Error";
@@ -1643,6 +1708,34 @@ const sendMessage = async ({
         };
         return { ...prev, messages, choices, flush: true };
       });
+    }
+
+    if (verification && responseContent) {
+      const { conversationId: targetId, assistantIndex: targetIndex, text, documents } =
+        verification;
+      void (async () => {
+        let verdicts = null;
+        try {
+          verdicts = await verifyAnswer({ answer: text, documents });
+        } catch {
+          // A failed check only means no markers, never a lost answer.
+        }
+        setLocalState((prev) => {
+          if (prev.id !== targetId) return prev;
+          const messages = [...prev.messages];
+          const message = messages[targetIndex];
+          if (!message || message.role !== "assistant") return prev;
+          messages[targetIndex] = {
+            ...message,
+            meta: {
+              ...(message.meta || {}),
+              verdicts: verdicts || [],
+              verifying: false,
+            },
+          };
+          return { ...prev, messages, flush: true };
+        });
+      })();
     }
 
     // If not successful don't continue

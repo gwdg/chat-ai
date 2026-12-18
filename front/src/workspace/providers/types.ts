@@ -58,6 +58,11 @@ export interface FileProvider {
    */
   rename?(path: string, newName: string): Promise<void>;
   quota?(): Promise<QuotaInfo | null>;
+  /** Reads an embedded image referenced as ![](id) in a provider's Markdown. */
+  readEmbeddedImage?(
+    path: string,
+    imageId: string,
+  ): Promise<{ mime: string; bytes: Uint8Array }>;
   close?(): void;
 }
 

@@ -60,8 +60,18 @@ const markdownImageResolver = (provider: FileProvider, entry: ProviderEntry) => 
     relative = relative.replace(/^\.\//, "");
     if (relative.startsWith("/")) relative = relative.replace(/^\/+/, "");
     if (!relative) return null;
-    const target = joinPath(parentPath(entry.path), relative);
     try {
+      if (/^\d+$/.test(relative) && provider.readEmbeddedImage) {
+        const image = await provider.readEmbeddedImage(entry.path, relative);
+        const buffer = new ArrayBuffer(image.bytes.byteLength);
+        new Uint8Array(buffer).set(image.bytes);
+        const url = URL.createObjectURL(
+          new Blob([buffer], { type: image.mime || "image/png" }),
+        );
+        urls.add(url);
+        return url;
+      }
+      const target = joinPath(parentPath(entry.path), relative);
       const bytes = await readAll(await provider.read(target));
       const buffer = new ArrayBuffer(bytes.byteLength);
       new Uint8Array(buffer).set(bytes);
