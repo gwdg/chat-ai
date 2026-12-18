@@ -21,6 +21,9 @@ export function createFoldersNamespace(): SyncNamespace {
           color: folder.color ?? null,
           pinned: folder.pinned === true,
           sortOrder: folder.sortOrder ?? null,
+          memoryGroupId: folder.memoryGroupId ?? null,
+          settings: folder.settings ?? null,
+          systemPrompt: folder.systemPrompt ?? null,
           createdAt: folder.createdAt,
           updatedAt: folder.updatedAt ?? folder.createdAt,
         };

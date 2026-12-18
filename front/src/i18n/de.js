@@ -116,6 +116,10 @@ export default {
     sync_auto_off: "Automatische Synchronisierung aus — fortsetzen",
   },
   folders: {
+    new_chat: "Neuer Chat in diesem Thema (erbt dessen Einstellungen)",
+    memory_group_label: "Erinnerungsgruppe für neue Chats",
+    memory_group_hint:
+      "Neue Chats in diesem Thema erben diese Erinnerungsgruppe, sofern sie keine eigene Gruppe wählen.",
     title: "Chats",
     all: "Alle Chats",
     uncategorized: "Nicht zugeordnete Chats",
@@ -315,6 +319,10 @@ export default {
     pin_topic_summary: "Thema „{{topic}}“ anheften",
     unpin_topic_summary: "Thema „{{topic}}“ nicht mehr anheften",
     pin_workspace_summary: "Arbeitsbereich „{{workspace}}“ anheften",
+    workspace_memory_group_summary:
+      "Erinnerungsgruppe des Arbeitsbereichs „{{workspace}}“ auf „{{group}}“ setzen",
+    topic_memory_group_summary:
+      "Erinnerungsgruppe des Themas „{{topic}}“ auf „{{group}}“ setzen",
     unpin_workspace_summary: "Arbeitsbereich „{{workspace}}“ nicht mehr anheften",
     pin_agent_summary: "Agenten „{{agent}}“ anheften",
     unpin_agent_summary: "Agenten „{{agent}}“ nicht mehr anheften",
@@ -515,6 +523,11 @@ export default {
       title: "Ihr SAIA-FS-Speicher in einem Arbeitsbereich",
       step1: "Erstellen Sie mit „Arbeitsbereich erstellen“ einen neuen Arbeitsbereich. In der Quellen-Leiste erhält er seine Dateien.",
       step2: "SAIA-FS ist Ihr Cloud-HPC-Speicher. Er erscheint nur, solange der Dienst saia-fs dieser Installation seinen Health-Check beantwortet; öffnen Sie ihn, wählen Sie einen Ordner und fügen Sie ihn dem Arbeitsbereich hinzu.",
+    },
+    workspace_memory_group: {
+      title: "Erinnerungsgruppe für Arbeitsbereiche und Themen",
+      step1:
+        "Die Arbeitsbereich- oder Themen-Seite speichert ihre Chat-Einstellungen und den System-Prompt; neue Chats dort erben alle Einstellungen. Wählen Sie die Erinnerungsgruppe eines Arbeitsbereichs im Arbeitsbereich-Menü eines verknüpften Chats oder Gruppe und weitere Vorgaben eines Themas in dessen Bearbeiten-Dialog. Auch die +-Schaltfläche neben Arbeitsbereich oder Thema erklärt diese Vererbung; ein Chat kann jede Einstellung weiterhin überschreiben.",
     },
     workspace_edit_storage: {
       title: "Einen Arbeitsbereich verwalten",
@@ -1342,6 +1355,12 @@ export default {
       default_group_name: "Standard",
       group_label: "Erinnerungsgruppe",
       group_default: "Standard ({{group}})",
+      group_workspace_default: "Arbeitsbereich {{workspace}} ({{group}})",
+      group_workspace_hint:
+        "Dieser Chat folgt der Erinnerungsgruppe des Arbeitsbereichs „{{workspace}}“ ({{group}}). Wähle oben eine Gruppe, um sie für diesen Chat zu überschreiben.",
+      group_topic_default: "Thema {{topic}} ({{group}})",
+      group_topic_hint:
+        "Dieser Chat folgt der Erinnerungsgruppe des Themas „{{topic}}“ ({{group}}). Wähle oben eine Gruppe, um sie für diesen Chat zu überschreiben.",
       options: {
         default: {
           label: "Standard",
@@ -3767,7 +3786,7 @@ export default {
       "Der Chat konnte nicht mit dem Arbeitsbereich verknüpft werden",
     attach_session_error:
       "Die Sitzung konnte nicht mit dem Arbeitsbereich verknüpft werden",
-    new_chat: "Neuer Chat in diesem Arbeitsbereich",
+    new_chat: "Neuer Chat in diesem Arbeitsbereich (erbt dessen Einstellungen)",
     detach_chat: "Chat trennen",
     attach_chat_hint: "Verknüpfen Sie einen Chat mit diesem Arbeitsbereich.",
     attach_agent: "Agent verknüpfen",
@@ -3813,6 +3832,10 @@ export default {
       "Das Modell erhält keine Dateiwerkzeuge. Anhänge werden weiterhin in die Nachricht aufgenommen, sofern ihr Text lesbar ist.",
     workspace_write_access_hint:
       "Das Modell darf Dateien in den verknüpften Arbeitsbereichen ändern.",
+    memory_group_title: "Erinnerungen",
+    memory_group_hint:
+      "Neue Chats in diesem Arbeitsbereich erben diese Erinnerungsgruppe, sofern sie keine eigene Gruppe wählen.",
+    memory_group_label_for: "Erinnerungsgruppe für {{workspace}}",
     settings_title: "Lokaler Agent",
     attach_from_workspace: "Aus Arbeitsbereich anhängen",
     attach_from_workspace_hint:

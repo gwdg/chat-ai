@@ -10,9 +10,10 @@ const conversation = {
   pinned: false,
 };
 
-const { dispatch, mockState, workspaceState, agentState } = vi.hoisted(() => ({
+const { dispatch, mockState, workspaceState, folderState, agentState } = vi.hoisted(() => ({
   dispatch: vi.fn(),
   workspaceState: { rows: [] },
+  folderState: { rows: [] },
   agentState: { rows: [], pinnedCalls: [] },
   mockState: {
     user_settings: {
@@ -39,6 +40,7 @@ vi.mock("../../../../db/workspaceDb", () => ({
   hasWorkspaceAgentLink: vi.fn(async () => false),
   hasWorkspaceChatLink: vi.fn(async () => false),
   setWorkspacePinned: vi.fn(async () => {}),
+  updateWorkspace: vi.fn(async () => {}),
   useWorkspaceList: () => workspaceState.rows,
 }));
 
@@ -60,20 +62,24 @@ vi.mock("../../../../db", () => ({
   getFolder: vi.fn(async () => null),
   newId: vi.fn(() => "new-mcp-id"),
   setConversationPinned: vi.fn(async () => {}),
+  setFolderMemoryGroup: vi.fn(async () => {}),
   setFolderPinned: vi.fn(async () => {}),
   updateConversationMeta: vi.fn(async () => {}),
   useConversationList: () => [conversation],
-  useFolderList: () => [],
+  useFolderList: () => folderState.rows,
 }));
 
 import {
   assignConversationToFolder,
   getConversationMeta,
+  getFolder,
+  setFolderMemoryGroup,
   updateConversationMeta,
 } from "../../../../db";
 import {
   getWorkspace,
   setWorkspacePinned,
+  updateWorkspace,
 } from "../../../../db/workspaceDb";
 
 const localState = {
@@ -87,9 +93,11 @@ describe("MetaActionCard", () => {
     vi.clearAllMocks();
     mockState.user_settings.memories = [];
     workspaceState.rows = [];
+    folderState.rows = [];
     agentState.rows = [];
     agentState.pinnedCalls = [];
     vi.mocked(getConversationMeta).mockResolvedValue(conversation);
+    vi.mocked(getFolder).mockResolvedValue(null);
     vi.mocked(getWorkspace).mockResolvedValue(null);
   });
 
@@ -397,6 +405,116 @@ describe("MetaActionCard", () => {
     );
     await waitFor(() =>
       expect(setWorkspacePinned).toHaveBeenCalledWith("ws-1", false),
+    );
+  });
+
+  it("applies and reverts a workspace memory group setting", async () => {
+    const workspace = {
+      id: "ws-1",
+      name: "Research",
+      memoryGroupId: "default",
+    };
+    workspaceState.rows = [workspace];
+    vi.mocked(getWorkspace).mockResolvedValue(workspace);
+
+    render(
+      <MetaActionCard
+        actions={[
+          {
+            type: "workspace_setting",
+            workspaceId: "ws-1",
+            key: "memory_group",
+            value: "private",
+          },
+        ]}
+        localState={localState}
+        setLocalState={vi.fn()}
+        message_index={0}
+      />,
+    );
+
+    expect(
+      screen.getByText(
+        /Set the memory group for workspace “Research” to “Private”/,
+      ),
+    ).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: /accept changes/i }));
+    await waitFor(() =>
+      expect(updateWorkspace).toHaveBeenCalledWith("ws-1", {
+        memoryGroupId: "private",
+      }),
+    );
+
+    vi.mocked(getWorkspace).mockResolvedValue({
+      ...workspace,
+      memoryGroupId: "private",
+    });
+    fireEvent.click(
+      await screen.findByRole("button", { name: /revert changes/i }),
+    );
+    await waitFor(() =>
+      expect(updateWorkspace).toHaveBeenLastCalledWith("ws-1", {
+        memoryGroupId: "default",
+      }),
+    );
+  });
+
+  it("applies and reverts a topic memory group setting", async () => {
+    const topic = {
+      id: "topic-1",
+      name: "Work",
+      memoryGroupId: "default",
+    };
+    folderState.rows = [topic];
+    vi.mocked(getConversationMeta).mockResolvedValue({
+      ...conversation,
+      folderId: "topic-1",
+    });
+    vi.mocked(getFolder).mockResolvedValue(topic);
+
+    render(
+      <MetaActionCard
+        actions={[
+          {
+            type: "topic_setting",
+            topicId: "topic-1",
+            key: "memory_group",
+            value: "private",
+          },
+        ]}
+        localState={localState}
+        setLocalState={vi.fn()}
+        message_index={0}
+      />,
+    );
+
+    expect(
+      screen.getByText(
+        /Set the memory group for topic “Work” to “Private”/,
+      ),
+    ).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: /accept changes/i }));
+    await waitFor(() =>
+      expect(setFolderMemoryGroup).toHaveBeenCalledWith(
+        "topic-1",
+        "private",
+      ),
+    );
+
+    vi.mocked(getFolder).mockResolvedValue({
+      ...topic,
+      memoryGroupId: "private",
+    });
+    fireEvent.click(
+      await screen.findByRole("button", { name: /revert changes/i }),
+    );
+    await waitFor(() =>
+      expect(setFolderMemoryGroup).toHaveBeenLastCalledWith(
+        "topic-1",
+        "default",
+      ),
     );
   });
 

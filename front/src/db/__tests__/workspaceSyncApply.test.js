@@ -95,6 +95,18 @@ describe("applying a synced workspace bundle", () => {
     expect(await listSourceNodes(SOURCE, "/")).toHaveLength(1);
   });
 
+  it("carries the workspace memory group through a sync bundle", async () => {
+    await applyWorkspaceBundle({
+      ...bundle([]),
+      workspace: {
+        ...bundle([]).workspace,
+        memoryGroupId: "work",
+      },
+    });
+
+    expect((await db.workspaces.get(WORKSPACE))?.memoryGroupId).toBe("work");
+  });
+
   it("stays at one row when the same bundle is applied twice", async () => {
     await applyWorkspaceBundle(bundle([fileEntry("/notes.txt", [1])]));
     const firstId = (await nodeIdsAt("/notes.txt"))[0];

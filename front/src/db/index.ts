@@ -1281,7 +1281,11 @@ async function getFolderByName(name: string): Promise<FolderRow | undefined> {
 
 export async function createFolder(
   name: string,
-  options: { icon?: string; color?: string } = {},
+  options: {
+    icon?: string;
+    color?: string;
+    memoryGroupId?: string;
+  } = {},
   id?: string | null,
 ): Promise<string> {
   const trimmed = name?.trim();
@@ -1290,6 +1294,10 @@ export async function createFolder(
   }
   const resId = id || newId();
   const now = Date.now();
+  const memoryGroupId =
+    typeof options.memoryGroupId === "string" && options.memoryGroupId.trim()
+      ? options.memoryGroupId.trim().slice(0, 120)
+      : undefined;
   await db.folders.add({
     id: resId,
     name: trimmed,
@@ -1297,6 +1305,12 @@ export async function createFolder(
     updatedAt: now,
     ...(options.icon ? { icon: options.icon } : {}),
     ...(options.color ? { color: options.color } : {}),
+    ...(memoryGroupId
+      ? {
+          memoryGroupId,
+          settings: { memory_group_override: memoryGroupId },
+        }
+      : {}),
   });
   return resId;
 }
@@ -1341,6 +1355,43 @@ export async function setFolderIcon(folderId: string, icon: string) {
 export async function setFolderPinned(folderId: string, pinned: boolean) {
   await db.folders.update(folderId, {
     pinned,
+    updatedAt: Date.now(),
+  });
+}
+
+/** Set the memory group that new chats in this topic inherit. Unindexed, no migration. */
+export async function setFolderMemoryGroup(folderId: string, memoryGroupId: string) {
+  const value =
+    typeof memoryGroupId === "string" && memoryGroupId.trim()
+      ? memoryGroupId.trim().slice(0, 120)
+      : "default";
+  const existing = await db.folders.get(folderId);
+  await db.folders.update(folderId, {
+    memoryGroupId: value,
+    settings: {
+      ...(existing?.settings ?? {}),
+      memory_group_override: value,
+    },
+    updatedAt: Date.now(),
+  });
+}
+
+/** Persist the topic page's chat settings and system prompt for new chats. */
+export async function setFolderSettings(
+  folderId: string,
+  settings: Record<string, any>,
+  systemPrompt?: string,
+) {
+  if (!folderId) return;
+  const memoryGroupId =
+    typeof settings?.memory_group_override === "string" &&
+    settings.memory_group_override.trim()
+      ? settings.memory_group_override.trim().slice(0, 120)
+      : "default";
+  await db.folders.update(folderId, {
+    settings: { ...(settings ?? {}) },
+    ...(systemPrompt !== undefined ? { systemPrompt } : {}),
+    memoryGroupId,
     updatedAt: Date.now(),
   });
 }
