@@ -32,10 +32,23 @@ export function useAttachments() {
     });
   };
 
-  const handleRemoveAttachment = ({ localState, setLocalState, index }) => {
+  const handleRemoveAttachment = ({
+    localState,
+    setLocalState,
+    index,
+    messageIndex = null,
+  }) => {
     setLocalState((prevState) => {
       const newMessages = [...prevState.messages];
-      newMessages[prevState.messages.length - 1].content.splice(index + 1, 1);
+      const targetIndex = Number.isInteger(messageIndex)
+        ? messageIndex
+        : newMessages.length - 1;
+      const message = newMessages[targetIndex];
+      if (!message || !Array.isArray(message.content)) return prevState;
+      newMessages[targetIndex] = {
+        ...message,
+        content: message.content.filter((_, itemIndex) => itemIndex !== index + 1),
+      };
       return {
         ...prevState,
         messages: newMessages,
