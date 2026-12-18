@@ -72,11 +72,50 @@ describe("useQuizFeedback", () => {
     );
   });
 
-  it("does nothing without consent or for an open question", async () => {
+  it("records a judged open question with an empty selection list", async () => {
+    const openQuestion = { id: "q-open", type: "open_end", skills: ["s1"] };
+    const evaluation = { verdict: "partially_correct", correct: false };
+    const { result } = renderHook(() => useQuizFeedback(course));
+
+    await act(async () => {
+      await result.current.submit({
+        question: openQuestion,
+        answer: { checked: true, text: "Eine Kopie", evaluation },
+        graded: evaluation,
+        attemptId: "a-open",
+      });
+    });
+
+    expect(mocks.recordQuizFeedback).toHaveBeenCalledWith({
+      courseId: "c",
+      questionId: "q-open",
+      correct: false,
+      selected: [],
+      verdict: "partially_correct",
+      score: undefined,
+      clientAttemptId: "a-open",
+    });
+  });
+
+  it("does nothing without consent or before an open answer was judged", async () => {
     mocks.consent = false;
     const { result } = renderHook(() => useQuizFeedback(course));
     await act(async () => {
-      await result.current.submit({ question, answer, graded: { correct: true } });
+      await result.current.submit({
+        question: { id: "q-open", type: "open_end", skills: ["s1"] },
+        answer: { checked: true, text: "x", evaluation: { correct: true } },
+        graded: { correct: true },
+      });
+    });
+    expect(mocks.recordQuizFeedback).not.toHaveBeenCalled();
+
+    mocks.consent = true;
+    await act(async () => {
+      await result.current.submit({
+        question: { id: "q-open", type: "open_end", skills: ["s1"] },
+        answer: { checked: true, text: "x" },
+        graded: {},
+      });
     });
     expect(mocks.recordQuizFeedback).not.toHaveBeenCalled();
   });

@@ -5,6 +5,10 @@ vi.mock("../../../hooks/useQuizFeedback", () => ({
   useQuizFeedback: () => ({ submit: vi.fn() }),
   newQuizAttemptId: () => "attempt-1",
 }));
+const judgeOpenAnswer = vi.hoisted(() => vi.fn());
+vi.mock("../../../utils/openAnswerJudge", () => ({
+  judgeOpenAnswer,
+}));
 
 import i18n from "../../../i18n";
 import { parseQuizDocument, parseSkillsDocument } from "../../../utils/gaiaContent";
@@ -48,6 +52,7 @@ const course = {
 
 beforeEach(async () => {
   await i18n.changeLanguage("en");
+  judgeOpenAnswer.mockReset();
 });
 
 describe("CourseQuiz", () => {
@@ -91,6 +96,38 @@ describe("CourseQuiz", () => {
     expect(
       screen.getByText("The parameter receives a copy."),
     ).toBeInTheDocument();
+  });
+
+  it("checks an open answer with the LLM judge and shows its verdict", async () => {
+    judgeOpenAnswer.mockResolvedValue({
+      verdict: "partially_correct",
+      correct: false,
+      correctness: 0.7,
+      completeness: 0.5,
+      relevance: 0.9,
+      keyConceptsFound: ["Kopie des Werts"],
+      missingConcepts: ["Adresse"],
+      misconceptions: [],
+      feedback: "Guter Ansatz, die Adresse fehlt noch.",
+    });
+    render(<CourseQuiz course={course} initialSkill="call_by_value" />);
+
+    fireEvent.change(screen.getByLabelText("Answer"), {
+      target: { value: "Die Funktion bekommt eine Kopie." },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /^check$/i }));
+
+    expect(await screen.findByText("Partly correct")).toBeInTheDocument();
+    expect(
+      screen.getByText("Guter Ansatz, die Adresse fehlt noch."),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Kopie des Werts")).toBeInTheDocument();
+    expect(screen.getByText("Adresse")).toBeInTheDocument();
+    expect(judgeOpenAnswer).toHaveBeenCalledWith({
+      question: "Explain call by value.",
+      referenceAnswer: "The parameter receives a copy.",
+      studentAnswer: "Die Funktion bekommt eine Kopie.",
+    });
   });
 
   it("filters the questions by skill and resets to the first one", () => {

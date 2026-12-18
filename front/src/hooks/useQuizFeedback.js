@@ -18,8 +18,10 @@ export function newQuizAttemptId() {
 }
 
 /**
- * Send one judged choice question to saia-gaia when the learner agreed.
- * Open questions have no automatic correctness, so they are not sent.
+ * Send one judged quiz attempt to saia-gaia when the learner agreed. Choice
+ * questions use their local grading; open questions are sent after the LLM
+ * judge produced a verdict (with an empty `selected` list and the binary
+ * correct flag derived from the verdict), so both reach knowledge tracing.
  */
 export function useQuizFeedback(course) {
   const consent = useCourseProgressConsent();
@@ -29,11 +31,21 @@ export function useQuizFeedback(course) {
 
   const submit = useCallback(
     async ({ question, answer, graded, attemptId }) => {
-      if (!consent || !isChoiceQuestion(question) || !question || !answer?.checked) {
-        return false;
-      }
+      if (!consent || !question || !answer?.checked) return false;
+      const choice = isChoiceQuestion(question);
+      const open = question.type === "open_end";
+      if (!choice && !open) return false;
       const selected = Array.isArray(answer.selection) ? answer.selection : [];
-      if (!selected.length || !courseId) return false;
+      if (choice && !selected.length) return false;
+      const evaluation =
+        answer?.evaluation ||
+        graded?.evaluation ||
+        (typeof graded?.verdict === "string" ? graded : null);
+      if (open && !evaluation) return false;
+      if (!courseId) return false;
+      const correct = open
+        ? evaluation.correct === true
+        : graded?.correct === true;
       const id = String(attemptId || newQuizAttemptId());
       if (inFlight.current.has(id)) return false;
       inFlight.current.add(id);
@@ -46,10 +58,17 @@ export function useQuizFeedback(course) {
         await recordQuizFeedback({
           courseId,
           questionId: question.id,
-          correct: graded?.correct === true,
+          correct,
           // Store the original option indexes, not the randomized display
           // positions, so wrong-answer data stays comparable across shuffles.
-          selected: originalSelection(question, selected),
+          // Open answers carry no choice indexes.
+          selected: choice ? originalSelection(question, selected) : [],
+          ...(open
+            ? {
+                verdict: evaluation.verdict,
+                score: evaluation.correctness,
+              }
+            : {}),
           clientAttemptId: id,
         });
         return true;

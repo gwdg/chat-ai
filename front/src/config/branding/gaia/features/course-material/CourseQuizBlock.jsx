@@ -13,7 +13,9 @@ import { ensureCourse } from "../../../../../utils/courseCatalog";
 import {
   evaluateQuestion,
   isChoiceQuestion,
+  sampleAnswer,
 } from "../../../../../utils/gaiaContent";
+import { judgeOpenAnswer } from "../../../../../utils/openAnswerJudge";
 import {
   newQuizAttemptId,
   useQuizFeedback,
@@ -142,11 +144,68 @@ export default function CourseQuizBlock({ source }) {
     });
   };
 
+  const judgeOpen = (targetQuestion, text, baseAnswer) => {
+    if (!targetQuestion || !text) return;
+    const pending = updateQuizAnswer(baseAnswer || answer, {
+      checked: true,
+      judging: true,
+      judgeError: "",
+      evaluation: null,
+    });
+    setAnswer(pending);
+    remember(pending);
+    void judgeOpenAnswer({
+      question: targetQuestion.question,
+      referenceAnswer: sampleAnswer(targetQuestion),
+      studentAnswer: text,
+    })
+      .then((evaluation) => {
+        const settled = updateQuizAnswer(pending, {
+          judging: false,
+          evaluation,
+          judgeError: "",
+          checked: true,
+        });
+        setAnswer(settled);
+        remember(settled);
+        void submitFeedback({
+          question: targetQuestion,
+          answer: settled,
+          graded: evaluation,
+          attemptId: newQuizAttemptId(),
+        });
+      })
+      .catch(() => {
+        const failed = updateQuizAnswer(pending, {
+          judging: false,
+          evaluation: null,
+          judgeError: "failed",
+          checked: true,
+        });
+        setAnswer(failed);
+        remember(failed);
+      });
+  };
+
   const changeAnswer = (patch) => {
     const next = {
       ...updateQuizAnswer(answer, patch),
       optionOrder: answer.optionOrder || question?.optionOrder,
     };
+    if (
+      patch?.checked === true &&
+      !answer.checked &&
+      question?.type === "open_end"
+    ) {
+      const studentText = String(next.text || "").trim();
+      if (studentText && !patch.showSolution) {
+        judgeOpen(question, studentText, next);
+        return;
+      }
+      setAnswer(next);
+      remember(next);
+      return;
+    }
     setAnswer(next);
     remember(next);
     if (
@@ -179,6 +238,11 @@ export default function CourseQuizBlock({ source }) {
         question={question}
         answer={answer}
         graded={evaluateQuestion(question, answer.selection)}
+        judging={Boolean(answer?.judging)}
+        judgeError={answer?.judgeError || ""}
+        onRetryJudge={() =>
+          judgeOpen(question, String(answer?.text || "").trim(), answer)
+        }
         onToggleOption={toggleOption}
         onChange={changeAnswer}
       />

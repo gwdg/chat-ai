@@ -5,7 +5,12 @@ import { ListChecks, RefreshCw } from "lucide-react";
 import { selectQuizQuestion } from "../../apis/saiaGaia";
 import { useCourseMistakes } from "../../hooks/useCourseMistakes";
 import { useQuizFeedback } from "../../hooks/useQuizFeedback";
-import { evaluateQuestion, questionsForSkill } from "../../utils/gaiaContent";
+import {
+  evaluateQuestion,
+  questionsForSkill,
+  sampleAnswer,
+} from "../../utils/gaiaContent";
+import { judgeOpenAnswer } from "../../utils/openAnswerJudge";
 import CourseQuizQuestion from "./CourseQuizQuestion";
 import { emptyAnswer, toggleQuizOption, updateQuizAnswer } from "./quizAnswer";
 import { useCourseProgress } from "./CourseProgressContext";
@@ -94,15 +99,97 @@ export default function CoursePracticeSession({
     if (!found) setError(t("course.session.empty"));
   };
 
+  const judgeOpen = (targetQuestion, studentText) => {
+    if (!targetQuestion || !studentText) return;
+    setGraded(null);
+    setAnswer((previous) =>
+      updateQuizAnswer(previous, {
+        checked: true,
+        judging: true,
+        judgeError: "",
+        evaluation: null,
+      }),
+    );
+    void judgeOpenAnswer({
+      question: targetQuestion.question,
+      referenceAnswer: sampleAnswer(targetQuestion),
+      studentAnswer: studentText,
+    })
+      .then((evaluation) => {
+        setAnswer((previous) =>
+          updateQuizAnswer(previous, {
+            judging: false,
+            evaluation,
+            judgeError: "",
+            checked: true,
+          }),
+        );
+        setGraded({
+          graded: true,
+          correct: evaluation.correct,
+          evaluation,
+          missing: [],
+          wrong: [],
+        });
+        setResults((previous) => [
+          ...previous,
+          { question: targetQuestion, correct: evaluation.correct, confidence },
+        ]);
+        void Promise.resolve(
+          submitFeedback({
+            question: targetQuestion,
+            answer: { checked: true, evaluation },
+            graded: evaluation,
+            attemptId: `session-${Date.now()}-${targetQuestion.id}`,
+          }),
+        ).then((recorded) => {
+          if (recorded) refreshProgress();
+        });
+      })
+      .catch(() => {
+        setAnswer((previous) =>
+          updateQuizAnswer(previous, {
+            judging: false,
+            evaluation: null,
+            judgeError: "failed",
+            checked: true,
+          }),
+        );
+        setGraded({
+          graded: false,
+          correct: null,
+          missing: [],
+          wrong: [],
+          error: true,
+        });
+      });
+  };
+
   const handleChange = (patch) => {
     if (!question) return;
     if (patch?.checked === true) {
+      if (question.type === "open_end") {
+        if (patch.showSolution) {
+          const result = evaluateQuestion(question, answer.selection);
+          setGraded(result);
+          setResults((previous) => [
+            ...previous,
+            { question, correct: false, confidence },
+          ]);
+          setAnswer((previous) =>
+            updateQuizAnswer(previous, { ...patch, checked: true }),
+          );
+          return;
+        }
+        const studentText = String(answer.text || "").trim();
+        if (!studentText) return;
+        judgeOpen(question, studentText);
+        return;
+      }
       const result = evaluateQuestion(question, answer.selection);
       setGraded(result);
-      if (question.type !== "open_end") {
-        if (result.correct) mistakes.markCorrect(question.id);
-        else mistakes.record(question.id);
-      }
+      if (result.correct) mistakes.markCorrect(question.id);
+      else mistakes.record(question.id);
       setResults((previous) => [
         ...previous,
         { question, correct: result.correct === true, confidence },
@@ -228,6 +315,11 @@ export default function CoursePracticeSession({
             question={question}
             answer={answer}
             graded={graded}
+            judging={Boolean(answer?.judging)}
+            judgeError={answer?.judgeError || ""}
+            onRetryJudge={() =>
+              judgeOpen(question, String(answer?.text || "").trim())
+            }
             onToggleOption={(optionIndex) =>
               updateAnswer({
                 selection: toggleQuizOption(question, answer, optionIndex)

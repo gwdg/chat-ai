@@ -3,6 +3,7 @@ import { Check, RotateCcw } from "lucide-react";
 
 import { isChoiceQuestion, sampleAnswer } from "../../utils/gaiaContent";
 import { QUIZ_TYPE_LABEL_KEY } from "./quizAnswer";
+import OpenAnswerEvaluation from "./OpenAnswerEvaluation";
 
 /**
  * One question card, used by the course page's practice quiz and by the quiz
@@ -21,6 +22,9 @@ export default function CourseQuizQuestion({
   progress = null,
   footer = null,
   allowReset = true,
+  judging = false,
+  judgeError = "",
+  onRetryJudge,
 }) {
   const { t } = useTranslation();
   if (!question) return null;
@@ -80,6 +84,7 @@ export default function CourseQuizQuestion({
           <textarea
             className="textarea textarea-bordered min-h-24 w-full text-sm"
             value={answer?.text || ""}
+            disabled={checked}
             onChange={(event) => onChange?.({ text: event.target.value })}
             aria-label={t("course.quiz.question_label")}
             placeholder={t("course.quiz.sample_answer")}
@@ -90,9 +95,22 @@ export default function CourseQuizQuestion({
       {checked && (
         <div className="mt-3 flex flex-col gap-2">
           {question.type === "open_end" ? (
-            <p className="rounded-lg bg-base-200 px-3 py-2 text-xs leading-relaxed text-base-content/80">
-              {t("course.quiz.open_note")}
-            </p>
+            judging ||
+            judgeError ||
+            answer?.judging ||
+            answer?.judgeError ||
+            answer?.evaluation ? (
+              <OpenAnswerEvaluation
+                evaluation={answer?.evaluation}
+                judging={judging || Boolean(answer?.judging)}
+                error={judgeError || answer?.judgeError || ""}
+                onRetry={onRetryJudge}
+              />
+            ) : (
+              <p className="rounded-lg bg-base-200 px-3 py-2 text-xs leading-relaxed text-base-content/80">
+                {t("course.quiz.open_note")}
+              </p>
+            )
           ) : (
             <p
               className={`rounded-lg px-3 py-2 text-xs font-medium ${
@@ -135,7 +153,11 @@ export default function CourseQuizQuestion({
             <button
               type="button"
               className="btn btn-accent btn-sm gap-1"
-              disabled={isChoiceQuestion(question) && selection.length === 0}
+              disabled={
+                question.type === "open_end"
+                  ? !String(answer?.text || "").trim()
+                  : selection.length === 0
+              }
               onClick={() => onChange?.({ checked: true })}
             >
               <Check size={14} aria-hidden="true" />
@@ -144,7 +166,7 @@ export default function CourseQuizQuestion({
             <button
               type="button"
               className="btn btn-ghost btn-sm"
-              onClick={() => onChange?.({ checked: true })}
+              onClick={() => onChange?.({ checked: true, showSolution: true })}
             >
               {t("course.quiz.show_solution")}
             </button>
@@ -153,7 +175,17 @@ export default function CourseQuizQuestion({
           <button
             type="button"
             className="btn btn-ghost btn-sm gap-1"
-            onClick={() => onChange?.({ checked: false, selection: [], text: "" })}
+            onClick={() =>
+              onChange?.({
+                checked: false,
+                selection: [],
+                text: "",
+                evaluation: null,
+                judging: false,
+                judgeError: "",
+                showSolution: false,
+              })
+            }
           >
             <RotateCcw size={14} aria-hidden="true" />
             {t("course.quiz.reset")}

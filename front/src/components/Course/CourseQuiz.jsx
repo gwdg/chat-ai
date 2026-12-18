@@ -6,7 +6,9 @@ import {
   evaluateQuestion,
   isChoiceQuestion,
   questionsForSkill,
+  sampleAnswer,
 } from "../../utils/gaiaContent";
+import { judgeOpenAnswer } from "../../utils/openAnswerJudge";
 import { newQuizAttemptId, useQuizFeedback } from "../../hooks/useQuizFeedback";
 import { shuffleQuizOptions } from "../../utils/quizOptions";
 import { useCourseMistakes } from "../../hooks/useCourseMistakes";
@@ -57,6 +59,66 @@ export default function CourseQuiz({ course, initialSkill = "" }) {
   const answer = (question && answers[question.id]) || emptyAnswer();
   const graded = question ? evaluateQuestion(question, answer.selection) : null;
 
+  const judgeOpen = (targetQuestion, studentText) => {
+    if (!targetQuestion || !studentText) return;
+    setAnswers((previous) => ({
+      ...previous,
+      [targetQuestion.id]: updateQuizAnswer(previous[targetQuestion.id], {
+        checked: true,
+        judging: true,
+        judgeError: "",
+        evaluation: null,
+      }),
+    }));
+    void judgeOpenAnswer({
+      question: targetQuestion.question,
+      referenceAnswer: sampleAnswer(targetQuestion),
+      studentAnswer: studentText,
+    })
+      .then((evaluation) => {
+        setAnswers((previous) => {
+          const currentAnswer = previous[targetQuestion.id];
+          if (!currentAnswer?.judging) return previous;
+          return {
+            ...previous,
+            [targetQuestion.id]: updateQuizAnswer(currentAnswer, {
+              judging: false,
+              evaluation,
+              judgeError: "",
+              checked: true,
+            }),
+          };
+        });
+        if (evaluation.correct) mistakes.markCorrect(targetQuestion.id);
+        else mistakes.record(targetQuestion.id);
+        void Promise.resolve(
+          submitFeedback({
+            question: targetQuestion,
+            answer: { checked: true, text: studentText, evaluation },
+            graded: evaluation,
+            attemptId: newQuizAttemptId(),
+          }),
+        ).then((recorded) => {
+          if (recorded) refreshProgress();
+        });
+      })
+      .catch(() => {
+        setAnswers((previous) => {
+          const currentAnswer = previous[targetQuestion.id];
+          if (!currentAnswer?.judging) return previous;
+          return {
+            ...previous,
+            [targetQuestion.id]: updateQuizAnswer(currentAnswer, {
+              judging: false,
+              evaluation: null,
+              judgeError: "failed",
+              checked: true,
+            }),
+          };
+        });
+      });
+  };
+
   const updateAnswer = (patch) => {
     if (!question) return;
     const current = answers[question.id] || emptyAnswer();
@@ -65,6 +127,16 @@ export default function CourseQuiz({ course, initialSkill = "" }) {
       ...previous,
       [question.id]: next,
     }));
+    if (
+      patch?.checked === true &&
+      !current.checked &&
+      question.type === "open_end"
+    ) {
+      const studentText = String(next.text || "").trim();
+      if (!studentText || patch.showSolution) return;
+      judgeOpen(question, studentText);
+      return;
+    }
     if (
       patch?.checked === true &&
       !current.checked &&
@@ -148,6 +220,13 @@ export default function CourseQuiz({ course, initialSkill = "" }) {
           question={question}
           answer={answer}
           graded={graded}
+          judging={Boolean(answer?.judging)}
+          judgeError={answer?.judgeError || ""}
+          onRetryJudge={() => {
+            if (question.type === "open_end") {
+              judgeOpen(question, String(answer?.text || "").trim());
+            }
+          }}
           onToggleOption={toggleOption}
           onChange={updateAnswer}
           progress={t("course.quiz.progress", {

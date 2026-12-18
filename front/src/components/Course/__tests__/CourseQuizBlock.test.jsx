@@ -8,6 +8,10 @@ vi.mock("../../../hooks/useQuizFeedback", () => ({
   useQuizFeedback: () => ({ submit: vi.fn() }),
   newQuizAttemptId: () => "attempt-1",
 }));
+const judgeOpenAnswer = vi.hoisted(() => vi.fn());
+vi.mock("../../../utils/openAnswerJudge", () => ({
+  judgeOpenAnswer,
+}));
 
 import i18n from "../../../i18n";
 import CourseQuizBlock from "../../../config/branding/gaia/features/course-material/CourseQuizBlock";
@@ -27,6 +31,17 @@ const course = {
       tags: [],
       status: "draft",
       explanation: "Option two is the correct one.",
+    },
+    {
+      id: "open-1",
+      type: "open_end",
+      question: "Explain call by value.",
+      answers: ["The parameter receives a copy."],
+      correct: [],
+      skills: [],
+      tags: [],
+      status: "active",
+      explanation: "",
     },
   ],
 };
@@ -50,6 +65,18 @@ beforeEach(async () => {
   await i18n.changeLanguage("en");
   ensureCourse.mockReset();
   ensureCourse.mockResolvedValue(course);
+  judgeOpenAnswer.mockReset();
+  judgeOpenAnswer.mockResolvedValue({
+    verdict: "correct",
+    correct: true,
+    correctness: 1,
+    completeness: 1,
+    relevance: 1,
+    keyConceptsFound: ["Kopie"],
+    missingConcepts: [],
+    misconceptions: [],
+    feedback: "Passt.",
+  });
 });
 
 describe("CourseQuizBlock", () => {
@@ -123,6 +150,36 @@ describe("CourseQuizBlock", () => {
       screen.getByRole("button", { name: /reset/i }),
     ).toBeInTheDocument();
     expect(screen.getByLabelText("Right")).toBeDisabled();
+  });
+
+  it("judges an open answer and keeps the verdict on the message", async () => {
+    let message = { id: "m-1", meta: {} };
+    renderBlock('{"course":"c-programmierung","id":"open-1"}', {
+      getMessage: () => message,
+      setMessageMeta: (patch) => {
+        const metaPatch =
+          typeof patch === "function" ? patch(message.meta) : patch;
+        message = { ...message, meta: { ...message.meta, ...metaPatch } };
+      },
+    });
+
+    expect(await screen.findByText("Explain call by value.")).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("Answer"), {
+      target: { value: "The function gets a copy." },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /^check$/i }));
+
+    expect(await screen.findByText("Passt.")).toBeInTheDocument();
+    expect(judgeOpenAnswer).toHaveBeenCalledWith({
+      question: "Explain call by value.",
+      referenceAnswer: "The parameter receives a copy.",
+      studentAnswer: "The function gets a copy.",
+    });
+    expect(message.meta.quizAnswers["open-1"]).toMatchObject({
+      checked: true,
+      judging: false,
+      evaluation: { verdict: "correct", feedback: "Passt." },
+    });
   });
 
   it("keeps a new answer on the message and drops it again on reset", async () => {
