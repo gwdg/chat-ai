@@ -93,6 +93,54 @@ async function callTool(name, args) {
   return payload;
 }
 
+/**
+ * The service may be older than the app. A tool that is not advertised makes a
+ * whole optional surface unavailable, which is a different outcome from a
+ * failing call: the caller hides the surface instead of showing an error.
+ */
+export class SaiaGaiaToolUnavailableError extends Error {
+  constructor(tool) {
+    super(`saia-gaia does not offer ${tool}`);
+    this.name = "SaiaGaiaToolUnavailableError";
+    this.code = "TOOL_UNAVAILABLE";
+    this.tool = tool;
+  }
+}
+
+let toolsPromise = null;
+
+/** The advertised tool names, listed once per page session. */
+export async function listSaiaGaiaTools() {
+  if (!toolsPromise) {
+    toolsPromise = (async () => {
+      const client = await connect();
+      const result = await client.listTools();
+      return new Set(
+        (result?.tools || [])
+          .map((tool) => String(tool?.name || ""))
+          .filter(Boolean),
+      );
+    })().catch((error) => {
+      // A transport failure is not "the tool is missing"; let the next call
+      // try again instead of caching an empty answer.
+      toolsPromise = null;
+      throw error;
+    });
+  }
+  return toolsPromise;
+}
+
+export async function saiaGaiaOffersTool(name) {
+  const tools = await listSaiaGaiaTools();
+  return tools.has(String(name || ""));
+}
+
+async function callAdvertisedTool(name, args) {
+  const offered = await saiaGaiaOffersTool(name);
+  if (!offered) throw new SaiaGaiaToolUnavailableError(name);
+  return callTool(name, args);
+}
+
 const syncedCourses = new Set();
 
 /** Upsert the course's question bank once per page session. */
@@ -119,6 +167,7 @@ export async function syncCourseQuiz(course) {
     ...(skills.length ? { skills } : {}),
   });
   syncedCourses.add(id);
+  invalidateCourseKnowledge(id);
   return result;
 }
 
@@ -182,6 +231,100 @@ export async function getCourseStatistics(
   });
 }
 
+/**
+ * The knowledge trace is a replay over every stored attempt, so it is heavier
+ * than a profile read. A short cache keeps the Progress tab, its skill detail
+ * and the course chat from replaying the same course three times in a row.
+ */
+const KNOWLEDGE_CACHE_TTL_MS = 60_000;
+const knowledgeCache = new Map();
+
+const knowledgeKey = (scope, courseId, includeCurves) =>
+  `${scope}:${courseId}:${includeCurves ? 1 : 0}`;
+
+const trimCourseId = (courseId) => String(courseId || "").trim();
+
+function readKnowledgeCache(key) {
+  const hit = knowledgeCache.get(key);
+  if (!hit) return null;
+  if (Date.now() - hit.at > KNOWLEDGE_CACHE_TTL_MS) {
+    knowledgeCache.delete(key);
+    return null;
+  }
+  return hit.payload;
+}
+
+function writeKnowledgeCache(key, payload) {
+  knowledgeCache.set(key, { at: Date.now(), payload });
+  if (knowledgeCache.size > 20) {
+    knowledgeCache.delete(knowledgeCache.keys().next().value);
+  }
+}
+
+/** Drop the cached trace of one course after a write that changes attempts. */
+export function invalidateCourseKnowledge(courseId) {
+  const id = trimCourseId(courseId);
+  if (!id) {
+    knowledgeCache.clear();
+    return;
+  }
+  for (const key of [...knowledgeCache.keys()]) {
+    if (key.split(":")[1] === id) knowledgeCache.delete(key);
+  }
+}
+
+/** Sync a course before a tool that requires its stored question bank. */
+export async function ensureCourseSynced(course) {
+  try {
+    return await syncCourseQuiz(course);
+  } catch {
+    // The knowledge call reports the missing bank with a readable error.
+    return null;
+  }
+}
+
+/**
+ * Aggregate BKT knowledge tracing for teaching staff. The service returns no
+ * learner identities; the trainer view only ever shows aggregates.
+ */
+export async function getCourseKnowledgeTrace(
+  courseId,
+  { includeCurves = true, refresh = false, fresh = false } = {},
+) {
+  const id = trimCourseId(courseId);
+  const key = knowledgeKey("course", id, includeCurves);
+  if (!fresh && !refresh) {
+    const cached = readKnowledgeCache(key);
+    if (cached) return cached;
+  }
+  const payload = await callAdvertisedTool("get_course_knowledge_trace", {
+    course: id,
+    include_curves: Boolean(includeCurves),
+    ...(refresh ? { refresh: true } : {}),
+  });
+  writeKnowledgeCache(key, payload);
+  return payload;
+}
+
+/** The calling learner's own BKT knowledge tracing. */
+export async function getMyKnowledgeTrace(
+  courseId,
+  { includeCurves = true, fresh = false } = {},
+) {
+  const id = trimCourseId(courseId);
+  const key = knowledgeKey("learner", id, includeCurves);
+  if (!fresh) {
+    const cached = readKnowledgeCache(key);
+    if (cached) return cached;
+  }
+  const payload = await callAdvertisedTool("get_my_knowledge_trace", {
+    course: id,
+    include_curves: Boolean(includeCurves),
+  });
+  writeKnowledgeCache(key, payload);
+  return payload;
+}
+
 export async function selectQuizQuestion(
   courseId,
   { candidates = [], skill = "", exclude = [] } = {},
@@ -212,7 +355,9 @@ export async function recordQuizFeedback({
   };
   if (verdict) args.verdict = String(verdict).trim();
   if (Number.isFinite(Number(score))) args.score = Number(score);
-  return callTool("record_quiz_feedback", args);
+  const result = await callTool("record_quiz_feedback", args);
+  invalidateCourseKnowledge(args.course);
+  return result;
 }
 
 /**
@@ -240,5 +385,7 @@ export async function recordWorkedExampleFeedback({
   };
   if (verdict) args.verdict = String(verdict).trim();
   if (Number.isFinite(Number(score))) args.score = Number(score);
-  return callTool("record_worked_example_feedback", args);
+  const result = await callTool("record_worked_example_feedback", args);
+  invalidateCourseKnowledge(args.course);
+  return result;
 }
