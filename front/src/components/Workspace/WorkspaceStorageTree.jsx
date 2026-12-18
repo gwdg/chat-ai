@@ -133,6 +133,7 @@ function StorageRow({ node, depth, api }) {
   const [children, setChildren] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [reconnecting, setReconnecting] = useState(false);
   // A folder a provider cannot list is reported once and then left alone. Without
   // this flag the auto-load effect below retries forever: a failed attempt ends with
   // `children === null` and `loading === false`, which is exactly the state it waits
@@ -176,6 +177,30 @@ function StorageRow({ node, depth, api }) {
     failedRef.current = false;
     await loadChildren();
   }, [loadChildren]);
+
+  const sourceProvider =
+    node.context?.provider ??
+    (node.entry?.mount
+      ? api.providerForSource?.(node.entry.mount.sourceId)
+      : null);
+  const canReconnect =
+    Boolean(error) &&
+    sourceProvider?.kind === "local" &&
+    /permission/i.test(error);
+  const reconnectFolder = async (event) => {
+    event?.stopPropagation?.();
+    if (!sourceProvider || reconnecting) return;
+    setReconnecting(true);
+    try {
+      const connected = await api.reconnectSource?.(sourceProvider.sourceId);
+      if (connected) {
+        failedRef.current = false;
+        await loadChildren();
+      }
+    } finally {
+      setReconnecting(false);
+    }
+  };
 
   // A row that comes back unfolded (after a tab switch) has nothing underneath it yet.
   useEffect(() => {
@@ -384,20 +409,46 @@ function StorageRow({ node, depth, api }) {
           {!loading && error && (
             <div
               data-guide="workspace-folder-error"
-              className="flex items-start gap-1 py-0.5 text-[10px] text-error"
+              className="flex flex-col gap-1 py-0.5 text-[10px]"
               style={{ paddingLeft: 18 + childDepth * 10 }}
             >
-              <WarningAlt
-                size={12}
-                className="mt-px shrink-0 text-warning"
-                aria-hidden="true"
-              />
-              <span className="break-words">
-                {t("workspace.folder_open_failed", {
-                  name: node.entry.name || node.displayPath,
-                })}
-                {errorDetail ? `: ${errorDetail}` : null}
-              </span>
+              <div className="flex items-start gap-1 text-error">
+                <WarningAlt
+                  size={12}
+                  className="mt-px shrink-0 text-warning"
+                  aria-hidden="true"
+                />
+                <span className="break-words">
+                  {t("workspace.folder_open_failed", {
+                    name: node.entry.name || node.displayPath,
+                  })}
+                  {errorDetail ? `: ${errorDetail}` : null}
+                </span>
+              </div>
+              {canReconnect && (
+                <div
+                  data-guide="workspace-source-permission"
+                  className="ml-4 flex flex-wrap items-center gap-1.5 text-warning"
+                >
+                  <span className="max-w-[26rem] leading-snug">
+                    {t("workspace.source_browser.permission_expired_hint")}
+                  </span>
+                  <button
+                    type="button"
+                    data-guide="workspace-source-reconnect"
+                    onClick={(event) => void reconnectFolder(event)}
+                    disabled={reconnecting}
+                    title={t("workspace.reconnect")}
+                    aria-label={t("workspace.reconnect")}
+                    className="btn btn-warning btn-xs shrink-0 gap-1"
+                  >
+                    {reconnecting && (
+                      <span className="loading loading-spinner loading-xs" />
+                    )}
+                    {t("workspace.source_browser.reconnect")}
+                  </button>
+                </div>
+              )}
             </div>
           )}
           {!loading &&
@@ -432,7 +483,7 @@ export default function WorkspaceStorageTree({
   const mounts = useWorkspaceMounts(workspaceId ?? undefined);
   useWorkspaceChats(workspaceId ?? undefined);
   const conversations = useConversationList() || [];
-  const { providers } = useWorkspaceProviders(sources);
+  const { providers, reconnect } = useWorkspaceProviders(sources);
   // Key session state (open folders, drafts, change events) by the storage this
   // tree shows: a workspace id, or the conversation id for a chat's own tree.
   const storageId = workspaceId ?? conversationId;
@@ -1194,11 +1245,31 @@ export default function WorkspaceStorageTree({
     [conversations],
   );
 
+  const ensureProviderConnected = useCallback(
+    async (provider) => {
+      if (provider.status === "connected") return;
+      if (provider.kind === "local") {
+        const connected = await reconnect(provider.sourceId);
+        if (connected) return;
+        throw new WorkspaceError(
+          provider.status === "needs-permission"
+            ? "PERMISSION_DENIED"
+            : "PROVIDER_ERROR",
+          provider.status === "needs-permission"
+            ? "Permission denied"
+            : "Folder handle is missing",
+        );
+      }
+      await provider.connect();
+    },
+    [reconnect],
+  );
+
   const loadChildren = useCallback(
     async (node) => {
       if (node.context) {
         const { provider, sourcePath, mount } = node.context;
-        if (provider.status !== "connected") await provider.connect();
+        await ensureProviderConnected(provider);
         const page = await provider.list(sourcePath);
         return withProviderChildren(
           { provider, sourcePath, mount },
@@ -1209,7 +1280,7 @@ export default function WorkspaceStorageTree({
         const mount = node.entry.mount;
         const provider = providersRef.current.get(mount.sourceId);
         if (!provider) throw new Error("Source is not available");
-        if (provider.status !== "connected") await provider.connect();
+        await ensureProviderConnected(provider);
         const page = await provider.list(mount.sourcePath);
         return withProviderChildren(
           { provider, sourcePath: mount.sourcePath, mount },
@@ -1228,7 +1299,7 @@ export default function WorkspaceStorageTree({
         displayPath: entry.path,
       }));
     },
-    [rootProvider, workspaceId],
+    [rootProvider, workspaceId, ensureProviderConnected],
   );
 
   const selectTarget = useCallback((node) => {
@@ -1894,6 +1965,9 @@ export default function WorkspaceStorageTree({
     onDropNode: dropOnNode,
     badgeFor,
     labelFor,
+    providerForSource: (sourceId) =>
+      providersRef.current.get(sourceId) ?? null,
+    reconnectSource: reconnect,
     loadChildren,
     registerRow,
     unregisterRow,

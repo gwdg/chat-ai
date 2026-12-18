@@ -2,6 +2,7 @@ import { act, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { WorkspaceSourceRow } from "../../db/dbTypes";
+import { WorkspaceError } from "../providers/types";
 
 const mocks = vi.hoisted(() => ({
   createProvider: vi.fn(),
@@ -147,6 +148,57 @@ describe("useWorkspaceProviders", () => {
     expect(mocks.createProvider).toHaveBeenCalledTimes(2);
     expect(first.result.current.providers.get("s1")).toBe(fixed);
     expect(second.result.current.providers.get("s1")).toBe(fixed);
+  });
+
+  it("renews a local folder's permission in place and records it", async () => {
+    const requestAccess = vi.fn(async () => {});
+    const provider = fakeProvider("s1", { kind: "local", requestAccess });
+    mocks.createProvider.mockReturnValue(provider);
+
+    const { result } = renderHook(() => useWorkspaceProviders([source()]));
+    await waitFor(() =>
+      expect(result.current.providers.get("s1")).toBe(provider),
+    );
+    mocks.updateSource.mockClear();
+
+    let connected = false;
+    await act(async () => {
+      connected = await result.current.reconnect("s1");
+    });
+
+    expect(connected).toBe(true);
+    expect(requestAccess).toHaveBeenCalledTimes(1);
+    expect(mocks.createProvider).toHaveBeenCalledTimes(1);
+    expect(mocks.updateSource).toHaveBeenCalledWith("s1", {
+      status: "connected",
+      capabilities,
+      error: undefined,
+    });
+  });
+
+  it("records a denied local folder permission request as needs-permission", async () => {
+    const requestAccess = vi.fn(async () => {
+      throw new WorkspaceError("PERMISSION_DENIED", "Permission denied");
+    });
+    const provider = fakeProvider("s1", { kind: "local", requestAccess });
+    mocks.createProvider.mockReturnValue(provider);
+
+    const { result } = renderHook(() => useWorkspaceProviders([source()]));
+    await waitFor(() =>
+      expect(result.current.providers.get("s1")).toBe(provider),
+    );
+    mocks.updateSource.mockClear();
+
+    let connected = true;
+    await act(async () => {
+      connected = await result.current.reconnect("s1");
+    });
+
+    expect(connected).toBe(false);
+    expect(mocks.updateSource).toHaveBeenCalledWith("s1", {
+      status: "needs-permission",
+      error: "Permission denied",
+    });
   });
 
   it("records why a connect failed", async () => {

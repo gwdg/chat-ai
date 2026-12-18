@@ -51,4 +51,58 @@ describe("LocalProvider permissions", () => {
     expect(handle.requestPermission).toHaveBeenCalledWith({ mode: "read" });
     expect(provider.status).toBe("connected");
   });
+
+  it("asks the browser again when a stored grant is only in the prompt state", async () => {
+    const handle = {
+      name: "project",
+      queryPermission: vi.fn(async () => "prompt"),
+      requestPermission: vi.fn(async () => "granted"),
+    };
+    getSourceHandle.mockResolvedValue(handle);
+
+    const provider = new LocalProvider("source-1", "source-1");
+    await provider.connect();
+
+    expect(handle.queryPermission).toHaveBeenCalledWith({
+      mode: "readwrite",
+    });
+    expect(handle.requestPermission).toHaveBeenCalledWith({
+      mode: "readwrite",
+    });
+    expect(provider.status).toBe("connected");
+  });
+
+  it("stays in needs-permission when the prompt cannot be shown", async () => {
+    const handle = {
+      name: "project",
+      queryPermission: vi.fn(async () => "prompt"),
+      requestPermission: vi.fn(async () => {
+        throw new Error("Must be handling a user gesture");
+      }),
+    };
+    getSourceHandle.mockResolvedValue(handle);
+
+    const provider = new LocalProvider("source-1", "source-1");
+    await expect(provider.connect()).rejects.toMatchObject({
+      code: "PERMISSION_DENIED",
+    });
+    expect(provider.status).toBe("needs-permission");
+  });
+
+  it("maps a refused requestPermission call to needs-permission", async () => {
+    const handle = {
+      name: "project",
+      queryPermission: vi.fn(async () => "prompt"),
+      requestPermission: vi.fn(async () => {
+        throw new Error("Must be handling a user gesture");
+      }),
+    };
+    getSourceHandle.mockResolvedValue(handle);
+
+    const provider = new LocalProvider("source-1", "source-1");
+    await expect(provider.requestAccess()).rejects.toMatchObject({
+      code: "PERMISSION_DENIED",
+    });
+    expect(provider.status).toBe("needs-permission");
+  });
 });

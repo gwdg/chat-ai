@@ -3862,7 +3862,10 @@ export default {
       title: "Speicherorte",
       source_broken: "„{{name}}“ funktioniert gerade nicht.",
       source_needs_permission:
-        "„{{name}}“ hat die Zugriffsberechtigung verloren — öffne sie und erlaube den Zugriff erneut.",
+        "„{{name}}“ hat die Zugriffsberechtigung verloren — verbinde den Ordner neu und erlaube den Zugriff. Wähle nach einem Browser-Neustart „Bei jedem Besuch zulassen“, damit die Freigabe erhalten bleibt.",
+      permission_expired_hint:
+        "Die Browser-Berechtigung für diesen Ordner ist abgelaufen. Verbinde ihn neu und wähle im Browser-Dialog „Bei jedem Besuch zulassen“, damit er nach einem Neustart zugänglich bleibt.",
+      reconnect: "Neu verbinden",
       source_unreachable:
         "„{{name}}“ ist nicht erreichbar — der Dienst antwortet gerade nicht.",
       source_error_detail: "„{{name}}“ konnte nicht geöffnet werden: {{detail}}",

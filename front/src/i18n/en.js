@@ -3830,7 +3830,10 @@ export default {
       title: "Storage locations",
       source_broken: "{{name}} is not working right now.",
       source_needs_permission:
-        "{{name}} has lost access permission — open it and allow access again.",
+        "{{name}} has lost access permission — reconnect the folder and allow access. After a browser restart, choose “Allow on every visit” so the permission persists.",
+      permission_expired_hint:
+        "Browser permission for this folder expired. Reconnect and choose “Allow on every visit” in the browser prompt so it stays accessible after a restart.",
+      reconnect: "Reconnect",
       source_unreachable:
         "{{name}} could not be reached — the service is not answering right now.",
       source_error_detail: "{{name}} could not be opened: {{detail}}",
