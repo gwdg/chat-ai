@@ -198,6 +198,7 @@ export default function AgentPage() {
       userData={userData}
       modelsData={modelsData}
     >
+        <h1 className="sr-only">{agent?.name || t("agents.not_found")}</h1>
         <div className="flex min-h-0 min-w-0 flex-1 gap-2">
           {agent && !isCompact &&
             (agent.projectId ? (

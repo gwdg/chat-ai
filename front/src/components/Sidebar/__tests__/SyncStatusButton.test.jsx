@@ -242,7 +242,7 @@ describe("SyncStatusButton", () => {
 
     expect(
       screen.getByRole("button", { name: /open sync settings/i }),
-    ).toHaveClass("text-base-content/50");
+    ).toHaveClass("text-base-content/70");
   });
 
   it("paints the sync button blue when automatic sync is paused", () => {
@@ -259,7 +259,7 @@ describe("SyncStatusButton", () => {
 
     expect(
       screen.getByRole("button", { name: /sync now/i }),
-    ).toHaveClass("text-base-content/50");
+    ).toHaveClass("text-base-content/70");
   });
 
   it("places the switch underneath the sync button", () => {

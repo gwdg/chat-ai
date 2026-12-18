@@ -188,14 +188,14 @@ export default function McpServerList() {
             <span className="block truncate">{t("mcp.section_title")}</span>
           </Tooltip>
         </button>
-        <span className="text-[11px] font-normal tabular-nums text-base-content/35">
+        <span className="text-[11px] font-normal tabular-nums text-base-content/70">
           {servers.length}
         </span>
         <button
           type="button"
           onClick={() => edit()}
           data-guide="mcp-servers-add"
-          className="flex h-6 w-6 items-center justify-center rounded-md text-base-content/50 transition hover:bg-base-200 hover:text-accent"
+          className="flex h-6 w-6 items-center justify-center rounded-md text-base-content/70 transition hover:bg-base-200 hover:text-accent"
           title={t("mcp.add")}
           aria-label={t("mcp.add")}
         >
@@ -269,7 +269,7 @@ export default function McpServerList() {
                     <McpTransportIndicator server={server} size={11} />
                   </span>
                   {server.name && (
-                    <span className="block truncate text-[10px] text-base-content/45">
+                    <span className="block truncate text-[10px] text-base-content/70">
                       {server.url}
                     </span>
                   )}
@@ -345,7 +345,7 @@ export default function McpServerList() {
               <Popover className="relative shrink-0">
                 <PopoverButton
                   onDoubleClick={(event) => event.stopPropagation()}
-                  className={`flex h-6 w-6 items-center justify-center rounded-md text-base-content/40 transition hover:bg-base-300 hover:text-base-content focus:opacity-100 group-hover:opacity-100 ${
+                  className={`flex h-6 w-6 items-center justify-center rounded-md text-base-content/70 transition hover:bg-base-300 hover:text-base-content focus:opacity-100 group-hover:opacity-100 ${
                     window.innerWidth < 1024 ? "opacity-100" : "opacity-0"
                   }`}
                   title={t("mcp.options")}

@@ -53,6 +53,22 @@ describe("AppFrame", () => {
     expect(screen.getByText("files")).toBeInTheDocument();
   });
 
+  it("exposes header, main and a skip link", () => {
+    mocks.isCompact = false;
+    mocks.rightPanelOpen = false;
+    render(
+      <AppFrame localState={{}} setLocalState={() => {}}>
+        <div>chat</div>
+      </AppFrame>,
+    );
+
+    expect(screen.getByRole("banner")).toBeInTheDocument();
+    expect(screen.getByRole("main")).toHaveAttribute("id", "main-content");
+    expect(
+      screen.getByRole("link", { name: "Skip to main content" }),
+    ).toHaveAttribute("href", "#main-content");
+  });
+
   it("does not hide the content for a stale open state without a panel", () => {
     mocks.isCompact = true;
     mocks.rightPanelOpen = true;

@@ -93,7 +93,7 @@ export default function CourseProgressSidebar({ course, onSelectSkill }) {
             {groups.map((group) => (
               <section key={group.topic.key} className="flex flex-col gap-1">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h3 className="min-w-0 flex-1 text-[11px] font-semibold uppercase tracking-wide text-base-content/50">
+                  <h3 className="min-w-0 flex-1 text-[11px] font-semibold uppercase tracking-wide text-base-content/70">
                     {group.topic.name}
                   </h3>
                   <TopicProgressBar progress={group.progress} />

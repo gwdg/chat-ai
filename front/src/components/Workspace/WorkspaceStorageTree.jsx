@@ -279,11 +279,11 @@ function StorageRow({ node, depth, api }) {
         >
           {isDir ? (
             open ? (
-              <ChevronDown size={12} className="shrink-0 text-base-content/50" />
+              <ChevronDown size={12} className="shrink-0 text-base-content/70" />
             ) : (
               <ChevronRight
                 size={12}
-                className="shrink-0 text-base-content/50"
+                className="shrink-0 text-base-content/70"
               />
             )
           ) : draft ? (
@@ -315,7 +315,7 @@ function StorageRow({ node, depth, api }) {
           {isDir ? (
             <Folder size={13} className="shrink-0 text-accent" />
           ) : (
-            <Document size={13} className="shrink-0 text-base-content/50" />
+            <Document size={13} className="shrink-0 text-base-content/70" />
           )}
           <span className="min-w-0 flex-1 truncate text-base-content">
             {label}
@@ -325,7 +325,7 @@ function StorageRow({ node, depth, api }) {
             it), so the column only appears when there is a number to show. */}
         {!isDir && typeof node.entry.size === "number" && (
           <span
-            className="w-14 shrink-0 text-right text-[10px] tabular-nums text-base-content/40"
+            className="w-14 shrink-0 text-right text-[10px] tabular-nums text-base-content/70"
             title={
               node.entry.size > 1024
                 ? `${node.entry.size} B`
@@ -345,7 +345,7 @@ function StorageRow({ node, depth, api }) {
               event.stopPropagation();
               api.deleteRow?.(node);
             }}
-            className="flex h-4 w-4 shrink-0 items-center justify-center rounded text-base-content/35 hover:bg-error/10 hover:text-error"
+            className="flex h-4 w-4 shrink-0 items-center justify-center rounded text-base-content/70 hover:bg-error/10 hover:text-error"
           >
             <TrashCan size={12} />
           </button>
@@ -362,7 +362,7 @@ function StorageRow({ node, depth, api }) {
         {/* The pill always ends the row and keeps one width, so every
             location lines up no matter how long its label is. */}
         {badge && (
-          <span className="inline-flex w-14 shrink-0 items-center justify-center rounded-full border border-base-300 px-1.5 py-px text-[9px] font-medium tracking-wide text-base-content/55">
+          <span className="inline-flex w-14 shrink-0 items-center justify-center rounded-full border border-base-300 px-1.5 py-px text-[9px] font-medium tracking-wide text-base-content/70">
             {badge}
           </span>
         )}
@@ -375,7 +375,7 @@ function StorageRow({ node, depth, api }) {
         >
           {loading && (
             <div
-              className="py-0.5 text-[10px] text-base-content/40"
+              className="py-0.5 text-[10px] text-base-content/70"
               style={{ paddingLeft: 18 + childDepth * 10 }}
             >
               …
@@ -1975,6 +1975,7 @@ export default function WorkspaceStorageTree({
           </button>
           <div
             data-guide="workspace-trash"
+            role="img"
             title={t("workspace.trash")}
             aria-label={t("workspace.trash")}
             onDragOver={dragOverTrash}
@@ -2132,7 +2133,7 @@ export default function WorkspaceStorageTree({
           }}
         >
           {showLoading && (
-            <div className="px-2 py-1 text-[10px] text-base-content/40">
+            <div className="px-2 py-1 text-[10px] text-base-content/70">
               {t("common.loading")}
             </div>
           )}
@@ -2183,10 +2184,10 @@ export default function WorkspaceStorageTree({
             })}
           {!showLoading && !rootError && rootEntries?.length === 0 && (
             <div className="flex flex-col items-center gap-2 px-3 py-6 text-center text-[11px] text-base-content/60">
-              <Folder size={20} className="text-base-content/30" />
+              <Folder size={20} className="text-base-content/70" />
               <p>{t("workspace.root_empty_hint")}</p>
               {rootProvider?.capabilities?.write === true && (
-                <p className="text-base-content/45">
+                <p className="text-base-content/70">
                   {t("workspace.drop_files_hint")}
                 </p>
               )}

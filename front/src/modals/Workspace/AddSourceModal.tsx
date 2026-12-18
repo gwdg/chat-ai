@@ -354,7 +354,7 @@ export default function AddSourceModal({
                 <span
                   data-testid="local-source-folder"
                   className={`truncate text-xs ${
-                    handle ? "text-base-content" : "text-base-content/50"
+                    handle ? "text-base-content" : "text-base-content/70"
                   }`}
                   title={handle?.name}
                 >
@@ -515,7 +515,7 @@ export default function AddSourceModal({
             />
             <span>
               {t("workspace.source_read_only")}
-              <span className="ml-1 text-base-content/45">
+              <span className="ml-1 text-base-content/70">
                 {t("workspace.source_read_only_hint")}
               </span>
             </span>

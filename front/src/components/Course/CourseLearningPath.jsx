@@ -123,7 +123,7 @@ export default function CourseLearningPath({
       >
         <div className="flex flex-wrap items-end gap-3">
           <label className="form-control">
-            <span className="mb-1 text-[10px] font-semibold uppercase tracking-wide text-base-content/50">
+            <span className="mb-1 text-[10px] font-semibold uppercase tracking-wide text-base-content/70">
               {t("course.plan.goal")}
             </span>
             <input
@@ -136,7 +136,7 @@ export default function CourseLearningPath({
             />
           </label>
           <label className="form-control">
-            <span className="mb-1 text-[10px] font-semibold uppercase tracking-wide text-base-content/50">
+            <span className="mb-1 text-[10px] font-semibold uppercase tracking-wide text-base-content/70">
               {t("course.plan.weekly")}
             </span>
             <select
@@ -248,7 +248,7 @@ export default function CourseLearningPath({
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div className="min-w-0">
                     <p className="text-sm font-semibold text-base-content">
-                      <span className="mr-1.5 text-base-content/40">
+                      <span className="mr-1.5 text-base-content/70">
                         {index + 1}.
                       </span>
                       {entry.skill.name}

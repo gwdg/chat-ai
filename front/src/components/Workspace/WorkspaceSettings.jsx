@@ -11,7 +11,7 @@ export default function WorkspaceSettings({ localState, setLocalState }) {
 
   return (
     <div className="space-y-2 border-t border-base-300 pt-3">
-      <p className="text-xs font-semibold uppercase tracking-wider text-base-content/45">
+      <p className="text-xs font-semibold uppercase tracking-wider text-base-content/70">
         {t("workspace.settings_title")}
       </p>
       {agentMode && (

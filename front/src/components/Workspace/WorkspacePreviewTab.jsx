@@ -226,7 +226,7 @@ export default function WorkspacePreviewTab({
   );
 
   const editorFallback = (
-    <div className="flex h-full items-center justify-center text-xs text-base-content/50">
+    <div className="flex h-full items-center justify-center text-xs text-base-content/70">
       {t("common.loading")}
     </div>
   );
@@ -271,7 +271,7 @@ export default function WorkspacePreviewTab({
             )}
           </h2>
           {subtitle && !isCompact && (
-            <p className="truncate text-[11px] text-base-content/50">
+            <p className="truncate text-[11px] text-base-content/70">
               {subtitle}
             </p>
           )}
@@ -371,7 +371,7 @@ export default function WorkspacePreviewTab({
               {t("workspace.unsaved_changes")}
             </span>
           ) : (
-            <span className="text-base-content/40">
+            <span className="text-base-content/70">
               {t("workspace.no_unsaved_changes")}
             </span>
           )}

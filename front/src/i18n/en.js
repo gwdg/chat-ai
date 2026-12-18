@@ -32,6 +32,8 @@ export default {
   },
   // Common phrases
   common: {
+    skip_to_main: "Skip to main content",
+    edit_message: "Edit message",
     loading: "Loading...",
     back: "Back",
     undo: "Undo",
@@ -98,6 +100,7 @@ export default {
   },
   // Sidebar
   sidebar: {
+    navigation_label: "Sidebar",
     new_conversation: "New Chat",
     import_persona: "Chat with Persona",
     expand: "Expand",
@@ -1098,7 +1101,8 @@ export default {
     },
     dark_mode: {
       title: "Switch theme",
-      step1: "Use the theme toggle in the footer to switch between light and dark mode.",
+      step1:
+        "Use the theme chooser in the footer to switch between light, dark and high contrast themes.",
     },
     brand_consent: {
       title: "Review your consents",
@@ -1320,6 +1324,8 @@ export default {
   },
   // Chat settings
   settings: {
+    temperature_label: "Temperature",
+    top_p_label: "Top-p",
     memory_mode: {
       label: "Memories",
       description: "Choose how this conversation uses your saved memories.",
@@ -2759,6 +2765,15 @@ export default {
       "top_p is a slider from 0 to 1 which adjusts the total population of probabilities considered for the next token. A top_p of 0.1 would mean only the top 10% of cumulative probabilities is considered. Variating top_p has a similar effect on predictability and creativity as temperature.",
   },
   model_selector: {
+    models: "Models",
+    choose_model: "Choose a model",
+    search_models: "Search models",
+    keyboard_hint: "Use the arrow keys to move through models and Enter to select one.",
+    view_mode: "Model view",
+    view_list: "List view",
+    view_extended: "Extended view",
+    view_grid: "Grid view",
+    sort_models: "Sort models",
     change_model: "Change model",
     locked: "The model is set by your institution",
     unavailable:

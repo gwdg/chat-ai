@@ -125,7 +125,7 @@ export default function ArcanaList() {
           </Tooltip>
         </button>
         {available && (
-          <span className="text-[11px] font-normal tabular-nums text-base-content/35">
+          <span className="text-[11px] font-normal tabular-nums text-base-content/70">
             {collections.length}
           </span>
         )}
@@ -134,7 +134,7 @@ export default function ArcanaList() {
           onClick={() => openModal("arcanaCreate")}
           disabled={!available}
           data-guide="arcanas-add"
-          className="flex h-6 w-6 items-center justify-center rounded-md text-base-content/50 transition hover:bg-base-200 hover:text-accent disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-base-content/50"
+          className="flex h-6 w-6 items-center justify-center rounded-md text-base-content/70 transition hover:bg-base-200 hover:text-accent disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-base-content/70"
           title={available ? t("arcanas.add") : t("arcanas.unavailable")}
           aria-label={t("arcanas.add")}
         >
@@ -145,7 +145,7 @@ export default function ArcanaList() {
       {collapsed ? null : !available ? (
         <div
           data-guide="arcanas-unavailable"
-          className="flex items-start gap-1.5 px-2 py-1 text-xs text-base-content/50"
+          className="flex items-start gap-1.5 px-2 py-1 text-xs text-base-content/70"
         >
           <span className="min-w-0 flex-1">
             {t(
@@ -178,7 +178,7 @@ export default function ArcanaList() {
           </button>
         </div>
       ) : !loaded && loading ? (
-        <p className="px-2 py-1 text-xs text-base-content/50">
+        <p className="px-2 py-1 text-xs text-base-content/70">
           {t("arcanas.loading")}
         </p>
       ) : collections.length === 0 ? (
@@ -233,7 +233,7 @@ export default function ArcanaList() {
                     <span className="block truncate text-xs font-medium">
                       {collection.name}
                     </span>
-                    <span className="block truncate text-[10px] text-base-content/45">
+                    <span className="block truncate text-[10px] text-base-content/70">
                       {collection.shared
                         ? t("arcanas.shared_by", {
                             owner: collection.owner,
@@ -245,7 +245,7 @@ export default function ArcanaList() {
                 </button>
                 <Popover className="relative shrink-0">
                   <PopoverButton
-                    className={`flex h-6 w-6 items-center justify-center rounded-md text-base-content/40 transition hover:bg-base-300 hover:text-base-content focus:opacity-100 group-hover:opacity-100 ${
+                    className={`flex h-6 w-6 items-center justify-center rounded-md text-base-content/70 transition hover:bg-base-300 hover:text-base-content focus:opacity-100 group-hover:opacity-100 ${
                       window.innerWidth < 1024 ? "opacity-100" : "opacity-0"
                     }`}
                     title={t("arcanas.options")}

@@ -38,7 +38,7 @@ function Header({
       {/* Compact top bar: below 768 px and on a short (landscape) viewport.
           The brand mark lives in the left sheet, so the bar stays for navigation. */}
       {isCompact && (
-        <nav className={`${className} flex top-0 left-0 z-[995] w-full h-14 bg-base-100 border-b border-base-300`}>
+        <div className={`${className} flex top-0 left-0 z-[995] w-full h-14 bg-base-100 border-b border-base-300`}>
         <div className="w-full pr-4 pl-2 flex items-center gap-3">
           {/* Left Section */}
           <div className="flex items-center gap-2 flex-shrink-0">
@@ -89,7 +89,7 @@ function Header({
             )}
           </div>
         </div>
-        </nav>
+        </div>
       )}
     </>
   );

@@ -329,7 +329,7 @@ export default function AddAgentModal({
                       setError("");
                     }}
                     className={`tab h-auto min-w-0 whitespace-normal px-2 py-2 text-center text-xs font-medium leading-tight ${
-                      selected ? "tab-active text-accent!" : ""
+                      selected ? "tab-active text-accent!" : "text-base-content/70!"
                     }`}
                   >
                     {t(`agents.mode_${option}`)}
@@ -381,7 +381,7 @@ export default function AddAgentModal({
               {/* The hint describes picking a project, which no denied user can
                   do; the warning below says why instead. */}
               {access !== AGENT_SERVICE_DENIED && (
-                <p className="text-[11px] leading-relaxed text-base-content/50">
+                <p className="text-[11px] leading-relaxed text-base-content/70">
                   {projectsError || t("agents.hpc_project_hint")}
                 </p>
               )}
@@ -422,7 +422,7 @@ export default function AddAgentModal({
                     const current = path === workspaceRoot;
                     return (
                       <span key={path} className="flex shrink-0 items-center gap-0.5">
-                        <span className="text-base-content/30">/</span>
+                        <span className="text-base-content/70">/</span>
                         <button
                           type="button"
                           className={`rounded px-1 py-0.5 hover:bg-base-200 ${current ? "font-medium" : "text-base-content/60"}`}
@@ -436,7 +436,7 @@ export default function AddAgentModal({
                   })}
                 </nav>
                 <span
-                  className="max-w-36 shrink-0 truncate font-mono text-[10px] text-base-content/40"
+                  className="max-w-36 shrink-0 truncate font-mono text-[10px] text-base-content/70"
                   title={`/${workspaceRoot}`}
                 >
                   /{workspaceRoot || ""}
@@ -467,7 +467,7 @@ export default function AddAgentModal({
                 {workspaceLoading ? (
                   <p
                     role="status"
-                    className="flex items-center gap-2 px-1 text-[11px] text-base-content/50"
+                    className="flex items-center gap-2 px-1 text-[11px] text-base-content/70"
                   >
                     <span
                       className="h-3 w-3 animate-spin rounded-full border-2 border-current border-t-transparent"
@@ -478,7 +478,7 @@ export default function AddAgentModal({
                 ) : workspaceError ? (
                   <p className="px-1 text-[11px] text-error">{workspaceError}</p>
                 ) : workspaceEntries.length === 0 ? (
-                  <p className="px-1 text-[11px] text-base-content/50">
+                  <p className="px-1 text-[11px] text-base-content/70">
                     {t("agents.no_subfolders")}
                   </p>
                 ) : (
@@ -511,11 +511,11 @@ export default function AddAgentModal({
                 </span>
               </div>
             ) : access === AGENT_SERVICE_CHECKING ? (
-              <p className="text-[11px] leading-relaxed text-base-content/50">
+              <p className="text-[11px] leading-relaxed text-base-content/70">
                 {t("agents.service_checking")}
               </p>
             ) : (
-              <p className="text-[11px] leading-relaxed text-base-content/50">
+              <p className="text-[11px] leading-relaxed text-base-content/70">
                 {t("agents.service_hint")}
               </p>
             )}
@@ -546,7 +546,7 @@ export default function AddAgentModal({
                 className="input input-bordered w-full"
               />
             </label>
-            <p className="text-[11px] leading-relaxed text-base-content/50">
+            <p className="text-[11px] leading-relaxed text-base-content/70">
               {t("agents.connect_hint")}
             </p>
           </>
