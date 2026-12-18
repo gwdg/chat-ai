@@ -6197,6 +6197,20 @@ x-saia-bridge-depth: 2
           five participants. No learner identity is returned.
         </li>
         <li>
+          <b>The knowledge trace is a replay, not a second progress store.</b> The learner's Progress tab
+          calls <code>get_my_knowledge_trace</code> and the teaching view's Knowledge tab calls
+          <code>get_course_knowledge_trace</code>. Both replay BKT over the stored attempts and return
+          initial/final/gain level per skill plus optional mastery curves. The learner view shows only the
+          trajectory and hides cohort counts, question effectiveness and the fitted model; the trainer
+          view adds the question table and the model, and withholds curves and question effects below five
+          participants. The trace can differ slightly from the live level, which comes from
+          <code>skill_state</code> and FSRS, so the UI labels it as a replay. The tools are optional:
+          <code>apis/saiaGaia.js</code> checks the advertised tool list and the surface says the deployment
+          does not offer it, while the course keeps working. The course chat exposes the same data as
+          <code>get_my_learning_gain</code> next to <code>get_course_skill_levels</code>; Course Meta adds it
+          to <code>get_course_progress</code> only when the model sets <code>include_gain</code>.
+        </li>
+        <li>
           <b>Openings are tracked only with consent; the correlation is aggregate.</b> A learner opening a
           learning page or a material file sends <code>record_material_view</code> (learning page URL or
           <code>collection/file</code>, plus the skill when known) through the same consent gate. The
@@ -6363,8 +6377,15 @@ x-saia-bridge-depth: 2
             <td><span class="mono">components/Course/CourseAnalytics.jsx</span></td>
           </tr>
           <tr>
+            <td>Knowledge tracing</td>
+            <td>Learner progress and teacher aggregate: BKT curves, initial/final/gain levels,
+                question effectiveness and the fitted model.</td>
+            <td><span class="mono">components/Course/CourseKnowledgePanel.jsx · CourseMasteryChart.jsx · hooks/useCourseKnowledge.js · utils/courseKnowledge.js</span></td>
+          </tr>
+          <tr>
             <td>Progress client</td>
-            <td>Health probe, MCP session, learning-progress calls and aggregate course statistics.</td>
+            <td>Health probe, MCP session, learning-progress calls, aggregate statistics and the knowledge
+                trace with its tool discovery and short cache.</td>
             <td><span class="mono">apis/saiaGaia.js · hooks/useQuizFeedback.js</span></td>
           </tr>
           <tr>
