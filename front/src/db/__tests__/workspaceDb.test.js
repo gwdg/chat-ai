@@ -38,6 +38,7 @@ import {
   seedWorkspaceAgentSessions,
   setWorkspaceMountReadOnly,
   setWorkspacePinned,
+  setWorkspaceSettings,
   syncAgentFilesSources,
   updateSource,
   updateWorkspace,
@@ -60,6 +61,7 @@ const reset = async () => {
   await db.workspace_nodes.clear();
   await db.workspace_blobs.clear();
   await db.workspace_file_references.clear();
+  await db.folders.clear();
 };
 
 describe("workspace database", () => {
@@ -119,6 +121,20 @@ describe("workspace database", () => {
 
     await setWorkspacePinned(workspaceId, false);
     expect((await getWorkspace(workspaceId))?.pinned).toBe(false);
+  });
+
+  it("stores a workspace memory group and exposes it in summaries", async () => {
+    const workspaceId = await createWorkspace("Grouped");
+    expect((await getWorkspace(workspaceId))?.memoryGroupId).toBeUndefined();
+
+    await updateWorkspace(workspaceId, { memoryGroupId: "work" });
+    expect((await getWorkspace(workspaceId))?.memoryGroupId).toBe("work");
+    expect(
+      (await listWorkspaceSummaries()).find((item) => item.id === workspaceId),
+    ).toMatchObject({ memoryGroupId: "work" });
+
+    await updateWorkspace(workspaceId, { memoryGroupId: "" });
+    expect((await getWorkspace(workspaceId))?.memoryGroupId).toBe("default");
   });
 
   it("creates only the browser source; other drives are provisioned on demand", async () => {
@@ -492,6 +508,87 @@ describe("workspace database", () => {
       .first();
     expect(mount).toBeTruthy();
 
+    await deleteConversation(id);
+  });
+
+  it("inherits the workspace or topic memory group into a new attached chat", async () => {
+    const workspaceId = await createWorkspace("Inherited group", {
+      memoryGroupId: "work",
+    });
+    const workspaceChat = await createAttachedChat(workspaceId, {
+      title: "Workspace chat",
+      settings: { memory_group_override: "default" },
+    });
+    expect(
+      (await db.conversations.get(workspaceChat))?.settings
+        ?.memory_group_override,
+    ).toBe("work");
+
+    const topicId = await db.folders.add({
+      id: "topic-inherit",
+      name: "Project",
+      createdAt: 1,
+      updatedAt: 1,
+      memoryGroupId: "private",
+    });
+    const topicChat = await createAttachedChat(workspaceId, {
+      title: "Topic chat",
+      folderId: topicId,
+      settings: { memory_group_override: "default" },
+    });
+    // Workspace wins over the topic when both carry a group.
+    expect(
+      (await db.conversations.get(topicChat))?.settings?.memory_group_override,
+    ).toBe("work");
+    await deleteConversation(workspaceChat);
+    await deleteConversation(topicChat);
+  });
+
+  it("inherits all saved workspace settings and system prompt into a new chat", async () => {
+    const workspaceId = await createWorkspace("Full settings");
+    await setWorkspaceSettings(
+      workspaceId,
+      {
+        model: { id: "model-b", name: "Model B", input: [], output: [] },
+        temperature: 0.9,
+        top_p: 0.8,
+        memory_mode_override: 2,
+        memory_group_override: "work",
+        tools: { web_search: true, mcp: true },
+      },
+      "You are a project assistant.",
+    );
+    const id = await createAttachedChat(workspaceId, {
+      title: "Inherited chat",
+      settings: {
+        model: { id: "model-a", name: "Model A", input: [], output: [] },
+        temperature: 0.1,
+        top_p: 0.1,
+        memory_mode_override: "default",
+        memory_group_override: "default",
+        tools: { web_search: false, mcp: false, browser_storage: true },
+      },
+      messages: [
+        { role: "system", content: [{ type: "text", text: "Default" }] },
+        { role: "user", content: [{ type: "text", text: "" }] },
+      ],
+    });
+
+    const chat = await db.conversations.get(id);
+    expect(chat?.settings).toMatchObject({
+      model: { id: "model-b", name: "Model B" },
+      temperature: 0.9,
+      top_p: 0.8,
+      memory_mode_override: 2,
+      memory_group_override: "work",
+      tools: { web_search: true, mcp: true, browser_storage: true },
+    });
+    const systemPrompt = await db.content_items
+      .where("messageId")
+      .equals((await db.messages.where("conversationId").equals(id).sortBy("idx"))[0].id)
+      .first()
+      .then((item) => item?.text);
+    expect(systemPrompt).toBe("You are a project assistant.");
     await deleteConversation(id);
   });
 

@@ -10,6 +10,8 @@ import {
   getLastModifiedConversationMeta,
   loadFile,
   saveFileReady,
+  setFolderMemoryGroup,
+  setFolderSettings,
   searchMessages,
   updateConversation,
 } from "../index";
@@ -277,6 +279,38 @@ describe("conversation persistence", () => {
     expect(sameId).toBe(folderId);
     await assignConversationToFolder("chat-1", folderId);
     expect((await getConversationMeta("chat-1")).folderId).toBe(folderId);
+  });
+
+  it("stores a topic memory group for new chats", async () => {
+    const folderId = await createFolder("Grouped topic", {}, "topic-grouped");
+    expect((await db.folders.get(folderId))?.memoryGroupId).toBeUndefined();
+
+    await setFolderMemoryGroup(folderId, "work");
+    expect((await db.folders.get(folderId))?.memoryGroupId).toBe("work");
+
+    await setFolderMemoryGroup(folderId, "");
+    expect((await db.folders.get(folderId))?.memoryGroupId).toBe("default");
+
+    const created = await createFolder(
+      "Prefilled topic",
+      { memoryGroupId: "private" },
+      "topic-prefilled",
+    );
+    expect((await db.folders.get(created))?.memoryGroupId).toBe("private");
+  });
+
+  it("persists topic page settings and system prompt for new chats", async () => {
+    const folderId = await createFolder("Settings topic", {}, "topic-settings");
+    await setFolderSettings(
+      folderId,
+      { temperature: 0.9, tools: { web_search: true } },
+      "Topic system prompt",
+    );
+    expect(await db.folders.get(folderId)).toMatchObject({
+      settings: { temperature: 0.9, tools: { web_search: true } },
+      systemPrompt: "Topic system prompt",
+      memoryGroupId: "default",
+    });
   });
 
   it("announces a topic move with the new lastModified", async () => {

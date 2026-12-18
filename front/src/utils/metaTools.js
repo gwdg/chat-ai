@@ -423,7 +423,9 @@ function topicLines(topics) {
     topics
       .map(
         (topic) =>
-          `- id: ${topic.id}\n  name: ${topic.name}\n  pinned: ${topic.pinned ? "yes" : "no"}`,
+          `- id: ${topic.id}\n  name: ${topic.name}\n  pinned: ${topic.pinned ? "yes" : "no"}${
+            topic.memoryGroup ? `\n  memory group: ${topic.memoryGroup}` : ""
+          }`,
       )
       .join("\n") || "(no topics available)"
   );
@@ -866,7 +868,7 @@ export const META_TOOL_DEFINITIONS = [
     "list_chats",
     "List the user's conversations with id, title, topic, pinned state, summary, per-chat settings, and last-modified time.",
   ),
-  tool("list_topics", "List the user's topics (folders) with id, name, and pinned state."),
+  tool("list_topics", "List the user's topics (folders) with id, name, memory group, and pinned state."),
   tool(
     "get_chat",
     "Get one conversation's metadata and current settings by id.",
@@ -909,7 +911,7 @@ export const META_TOOL_DEFINITIONS = [
   ),
   tool(
     "list_workspaces",
-    "List the user's workspaces with ids, names, pinned state, creation and modification times, attached agent and chat ids, file sources (kind, label, status), and mounts. Workspace file contents are not readable with this tool.",
+    "List the user's workspaces with ids, names, memory group, pinned state, creation and modification times, attached agent and chat ids, file sources (kind, label, status), and mounts. Workspace file contents are not readable with this tool.",
   ),
   tool(
     "list_agents",
@@ -1428,11 +1430,19 @@ export function createMetaToolRunner({
       case "list_topics": {
         const folders = await listFolders();
         return topicLines(
-          (folders || []).map((folder) => ({
-            id: folder.id,
-            name: (folder.name || "").trim() || "Untitled topic",
-            pinned: folder.pinned === true,
-          })),
+          (folders || []).map((folder) => {
+            const groupId = folder.memoryGroupId ?? "default";
+            const memoryGroup =
+              groupId === "default"
+                ? `global default (${memoryGroupName(userSettings, userSettings.default_memory_group ?? "default")})`
+                : `${memoryGroupName(userSettings, groupId)} (${groupId})`;
+            return {
+              id: folder.id,
+              name: (folder.name || "").trim() || "Untitled topic",
+              pinned: folder.pinned === true,
+              memoryGroup,
+            };
+          }),
         );
       }
 
@@ -1676,7 +1686,12 @@ export function createMetaToolRunner({
               const ownMounts = mounts.filter(
                 (mount) => mount.workspaceId === workspace.id,
               );
-              return `- id: ${workspace.id}\n  name: ${workspace.name}\n  pinned: ${workspace.pinned ? "yes" : "no"}\n  created: ${formatToolTimestamp(workspace.createdAt)}\n  modified: ${formatToolTimestamp(workspace.lastModified)}\n  agents: ${workspace.agentIds.join(", ") || "none"}\n  chats: ${workspace.conversationIds.join(", ") || "none"}\n  sources: ${
+              const workspaceGroupId = workspace.memoryGroupId ?? "default";
+              const workspaceGroupLine =
+                workspaceGroupId === "default"
+                  ? `global default (${memoryGroupName(userSettings, userSettings.default_memory_group ?? "default")})`
+                  : `${memoryGroupName(userSettings, workspaceGroupId)} (${workspaceGroupId})`;
+              return `- id: ${workspace.id}\n  name: ${workspace.name}\n  memory group: ${workspaceGroupLine}\n  pinned: ${workspace.pinned ? "yes" : "no"}\n  created: ${formatToolTimestamp(workspace.createdAt)}\n  modified: ${formatToolTimestamp(workspace.lastModified)}\n  agents: ${workspace.agentIds.join(", ") || "none"}\n  chats: ${workspace.conversationIds.join(", ") || "none"}\n  sources: ${
                 ownSources.length
                   ? ownSources
                       .map(
