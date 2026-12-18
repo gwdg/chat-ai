@@ -267,7 +267,7 @@ export default function ImportPersonaModal({
     if (!selectedPath) {
       return (
         <div className="flex flex-col items-center justify-center h-full text-base-content/70">
-          <Folder className="w-16 h-16 mb-4 text-base-content/30" />
+          <Folder className="w-16 h-16 mb-4 text-base-content/70" />
           <p className="text-sm font-medium">
             <Trans i18nKey="persona.selectFolder" />
           </p>
@@ -281,7 +281,7 @@ export default function ImportPersonaModal({
     if (currentFolderContents.length === 0) {
       return (
         <div className="flex flex-col items-center justify-center h-full text-base-content/70">
-          <FolderOpen className="w-16 h-16 mb-4 text-base-content/30" />
+          <FolderOpen className="w-16 h-16 mb-4 text-base-content/70" />
           <p className="text-sm">
             <Trans i18nKey="persona.emptyFolder" />
           </p>

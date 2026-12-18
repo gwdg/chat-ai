@@ -141,6 +141,8 @@ export default function TopicCreateBubble({
   return createPortal(
     <div
       ref={bubbleRef}
+      role="dialog"
+      aria-label={t("folders.new_topic")}
       className="fixed z-[999999] w-80 rounded-2xl p-4 shadow-2xl dark:shadow-dark
  border border-base-300
  bg-base-100 text-base-content"
@@ -209,7 +211,7 @@ export default function TopicCreateBubble({
               spellCheck={false}
               placeholder={t("folders.name_placeholder")}
               className="flex-1 min-w-0 bg-transparent text-sm text-base-content
-                         placeholder:text-base-content/50 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 disabled:opacity-50"
+                         placeholder:text-base-content/70 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 disabled:opacity-50"
             />
           </div>
           <p className="text-xs leading-5 text-base-content/70">

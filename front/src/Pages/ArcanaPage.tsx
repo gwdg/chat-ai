@@ -162,7 +162,10 @@ export default function ArcanaPage() {
       userData={userData}
       modelsData={modelsData}
     >
-        <main className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+        <h1 className="sr-only">
+          {collection?.name || t("arcanas.section_title")}
+        </h1>
+        <div className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
 
           {access === SAIA_RAG_CHECKING || notReady ? (
             <div className="flex flex-1 items-center justify-center gap-2 text-sm text-base-content/60">
@@ -243,7 +246,7 @@ export default function ArcanaPage() {
               <ChatFilePreviewPanel />
             </div>
           ) : null}
-        </main>
+        </div>
     </AppFrame>
   );
 }

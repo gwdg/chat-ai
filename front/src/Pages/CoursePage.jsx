@@ -309,15 +309,16 @@ export default function CoursePage() {
       userData={userData}
       modelsData={modelsData}
     >
-      <main className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+      <div className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
         {content}
-      </main>
+      </div>
     </AppFrame>
   );
 
   if (status === "loading") {
     return renderShell(
       <InfoLayout
+        landmark={false}
         title={title}
         subtitle={subtitle}
         maxWidthClass="max-w-6xl"
@@ -337,6 +338,7 @@ export default function CoursePage() {
   if (status === "error" || status === "not-a-course") {
     return renderShell(
       <InfoLayout
+        landmark={false}
         title={title}
         maxWidthClass="max-w-2xl"
         showBack={false}
@@ -372,6 +374,7 @@ export default function CoursePage() {
       <div className="flex min-h-0 flex-1">
         <div className="min-h-0 min-w-0 flex-1">
         <InfoLayout
+          landmark={false}
           title={title}
           subtitle={subtitle}
           maxWidthClass="max-w-6xl"

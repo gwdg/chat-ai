@@ -28,6 +28,7 @@ export default function InfoLayout({
   maxWidthClass = "max-w-3xl",
   showBack = true,
   showBrand = true,
+  landmark = true,
 }) {
   const { i18n, t } = useTranslation();
   const navigate = useNavigate();
@@ -45,8 +46,10 @@ export default function InfoLayout({
     };
   }, [navigate]);
 
+  const Root = landmark ? "main" : "div";
+
   return (
-    <div className="h-full w-full overflow-y-auto bg-base-100 text-base-content">
+    <Root className="h-full w-full overflow-y-auto bg-base-100 text-base-content">
       <article className={`mx-auto flex w-full ${maxWidthClass} flex-col gap-4 px-4 py-6`}>
         {(showBack || showBrand) && (
           <div className="flex items-center justify-between gap-3">
@@ -79,7 +82,7 @@ export default function InfoLayout({
               [&_h3]:mt-4 [&_h3]:mb-1.5 [&_h3]:text-base [&_h3]:font-semibold
               [&_p]:mb-3 [&_p:last-child]:mb-0 [&_ul]:mb-3 [&_ul]:list-disc [&_ul]:pl-6
               [&_ol]:mb-3 [&_ol]:list-decimal [&_ol]:pl-6 [&_li]:mb-1
-              [&_a]:text-accent [&_a:hover]:underline [&_strong]:font-semibold
+              [&_a]:text-accent [&_a]:underline [&_strong]:font-semibold
               [&_hr]:my-6 [&_hr]:border-base-300"
           >
             <SafeMarkdown components={plainRendererComponents}>
@@ -89,6 +92,6 @@ export default function InfoLayout({
         ) : null}
         {children}
       </article>
-    </div>
+    </Root>
   );
 }

@@ -191,7 +191,8 @@ describe("TopicList group colours", () => {
     render(<TopicList {...props} variant="pinned" />);
 
     const row = rowFor("Violet topic");
-    expect(row).toHaveAttribute("role", "button");
+    expect(row).toHaveAttribute("data-guide", "topic-row");
+    expect(row.querySelector('[role="button"]')).toBeTruthy();
     // #7C3AED: 6% behind the name in light mode.
     expect(row.style.getPropertyValue("--group-tint")).toBe(
       "rgba(124, 58, 237, 0.06)",
@@ -306,16 +307,19 @@ describe("TopicList group colours", () => {
     );
 
     const slotFor = (name) =>
-      rowFor(name).firstElementChild.querySelector("span.h-6.w-6");
+      rowFor(name)
+        .querySelector('button[role="button"]')
+        .querySelector("span.h-6.w-6");
     // A colourless group has no colour to show, so it keeps no slot: the name
     // moves into the space the icon would have taken.
     expect(slotFor("Unsorted Chats")).toBeNull();
     expect(rowFor("Unsorted Chats").querySelector(".rounded-full")).toBeNull();
     expect(slotFor("Violet topic")).not.toBeNull();
     // Its number still sits where a topic's number sits, beside the ••• menu.
+    expect(rowFor("Unsorted Chats").lastElementChild.tagName).toBe("BUTTON");
     expect(
-      rowFor("Unsorted Chats").lastElementChild.querySelector("button"),
-    ).not.toBeNull();
+      rowFor("Unsorted Chats").lastElementChild.getAttribute("aria-label"),
+    ).toBe("Unsorted chats options");
   });
 });
 
@@ -399,7 +403,7 @@ describe("TopicList grouping headings", () => {
     expect(label.className).toContain("font-semibold");
     expect(label.className).toContain("uppercase");
     expect(label.className).toContain("tracking-wider");
-    expect(label.className).toContain("text-base-content/45");
+    expect(label.className).toContain("text-base-content/70");
   });
 
   it("sits tight under the CHATS band instead of floating below it", () => {
@@ -496,15 +500,17 @@ describe("TopicList row controls", () => {
       />,
     );
 
-    const row = screen.getByText("Trailing topic").closest('[role="button"]');
+    const row = screen
+      .getByText("Trailing topic")
+      .closest('[data-guide="topic-row"]');
     const toggle = row.querySelector('button[aria-label="Collapse topic"]');
-    const lead = row.firstElementChild;
+    const openButton = row.querySelector('button[role="button"]');
 
     // The chevron opens the row, like the Chats and Workspaces bands; the
-    // emoji/icon slot follows it in the same 4px rhythm.
-    expect(lead.contains(toggle)).toBe(true);
-    expect(lead.firstElementChild).toBe(toggle);
-    expect(lead.className).toContain("gap-1");
+    // open/rename target is a sibling button so interactive controls are not
+    // nested inside one another.
+    expect(row.firstElementChild).toBe(toggle);
+    expect(openButton.contains(toggle)).toBe(false);
     expect(toggle).toHaveAttribute("aria-expanded", "true");
     // Nothing folds the topic from the tail any more.
     expect(row.lastElementChild.contains(toggle)).toBe(false);
@@ -522,14 +528,15 @@ describe("TopicList row controls", () => {
       />,
     );
 
-    const row = screen.getByText("Trailing topic").closest('[role="button"]');
-    const tail = row.lastElementChild;
-    // The count leads the group; no gap utility, so the menu sits flush.
-    expect(tail.firstElementChild.textContent).toBe("1");
-    expect([...tail.querySelectorAll("button")].map((b) => b.ariaLabel)).toEqual(
-      ["Topic options"],
-    );
-    expect(tail.className).not.toContain("gap-");
+    const row = screen
+      .getByText("Trailing topic")
+      .closest('[data-guide="topic-row"]');
+    const openButton = row.querySelector('button[role="button"]');
+    // The count lives in the open target; the menu is its own sibling button.
+    expect(openButton.textContent).toContain("1");
+    const menu = row.lastElementChild;
+    expect(menu.tagName).toBe("BUTTON");
+    expect(menu.getAttribute("aria-label")).toBe("Topic options");
     // The band is the same 40px box as a workspace band.
     expect(row.className).toContain("min-h-9");
     expect(row.className).toContain("px-1");
@@ -617,7 +624,9 @@ describe("TopicList double click", () => {
   it("leaves the disclosure arrow in charge of its own clicks", () => {
     render(<TopicList {...props} />);
 
-    const row = screen.getByText("Double topic").closest('[role="button"]');
+    const row = screen
+      .getByText("Double topic")
+      .closest('[data-guide="topic-row"]');
     const toggle = row.querySelector('button[aria-label="Collapse topic"]');
 
     fireEvent.doubleClick(toggle);

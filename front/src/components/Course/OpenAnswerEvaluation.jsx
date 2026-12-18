@@ -98,7 +98,7 @@ export default function OpenAnswerEvaluation({
           <Icon size={13} aria-hidden="true" />
           {t(VERDICT_KEY[verdict])}
         </span>
-        <span className="flex items-center gap-1 text-[10px] text-base-content/50">
+        <span className="flex items-center gap-1 text-[10px] text-base-content/70">
           <Bot size={12} aria-hidden="true" />
           {t("course.open_answer.ai_notice")}
         </span>

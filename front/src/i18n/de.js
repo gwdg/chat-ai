@@ -32,6 +32,8 @@ export default {
   },
   // Common phrases
   common: {
+    skip_to_main: "Zum Hauptinhalt springen",
+    edit_message: "Nachricht bearbeiten",
     loading: "Lädt...",
     back: "Zurück",
     undo: "Rückgängig",
@@ -98,6 +100,7 @@ export default {
   },
   // Sidebar
   sidebar: {
+    navigation_label: "Seitenleiste",
     new_conversation: "Neuer Chat",
     import_persona: "Mit Persona chatten",
     expand: "Ausklappen",
@@ -1127,7 +1130,7 @@ export default {
     dark_mode: {
       title: "Design wechseln",
       step1:
-        "Verwenden Sie den Design-Schalter in der Fußzeile, um zwischen hellem und dunklem Modus zu wechseln.",
+        "Verwenden Sie die Design-Auswahl in der Fußzeile, um zwischen hellem, dunklem Modus und kontrastreichen Themes zu wechseln.",
     },
     brand_consent: {
       title: "Einwilligungen prüfen",
@@ -1384,6 +1387,8 @@ export default {
   },
   // Settings panel
   settings: {
+    temperature_label: "Temperatur",
+    top_p_label: "Top-p",
     memory_mode: {
       label: "Erinnerungen",
       description:
@@ -2993,6 +2998,7 @@ export default {
       "top_p ist ein Schieberegler von 0 bis 1, der den Gesamtbestand der Wahrscheinlichkeiten anpasst, die für das nächste Token in Betracht gezogen werden. Ein top_p von 0,1 würde bedeuten, dass nur die oberen 10% der kumulativen Wahrscheinlichkeiten berücksichtigt werden. Die Variation von top_p hat einen ähnlichen Effekt auf Vorhersagbarkeit und Kreativität wie die Temperatur.",
   },
   model_selector: {
+    models: "Modelle",
     change_model: "Modell wechseln",
     locked: "Das Modell wird von Ihrer Einrichtung vorgegeben",
     unavailable:

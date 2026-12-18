@@ -160,7 +160,7 @@ export default function CourseSubscribeModal({
       )}
 
       <label className="mb-2 flex items-center gap-2 rounded-lg border border-base-300 px-2">
-        <Search size={14} className="shrink-0 text-base-content/40" />
+        <Search size={14} className="shrink-0 text-base-content/70" />
         <input
           className="input input-sm h-9 min-w-0 flex-1 border-0 bg-transparent px-0 focus:outline-none"
           value={query}
@@ -171,7 +171,7 @@ export default function CourseSubscribeModal({
       </label>
 
       {loading ? (
-        <p className="px-2 py-4 text-center text-xs text-base-content/50">
+        <p className="px-2 py-4 text-center text-xs text-base-content/70">
           {t("courses.loading")}
         </p>
       ) : error ? (
@@ -189,7 +189,7 @@ export default function CourseSubscribeModal({
           </button>
         </div>
       ) : visible.length === 0 ? (
-        <p className="px-2 py-4 text-center text-xs text-base-content/50">
+        <p className="px-2 py-4 text-center text-xs text-base-content/70">
           {courses.length === 0
             ? t("courses.none_available")
             : t("courses.no_results")}
@@ -214,7 +214,7 @@ export default function CourseSubscribeModal({
                     {course.title}
                   </span>
                   {course.description && (
-                    <span className="mt-0.5 line-clamp-2 block text-[11px] text-base-content/55">
+                    <span className="mt-0.5 line-clamp-2 block text-[11px] text-base-content/70">
                       {course.description}
                     </span>
                   )}

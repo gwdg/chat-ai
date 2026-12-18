@@ -232,16 +232,16 @@ describe("McpCatalogSection", () => {
   it("filters by sign-in type", () => {
     render(<McpCatalogSection onAdd={vi.fn()} onPrefill={vi.fn()} />);
 
-    fireEvent.click(screen.getByRole("button", { name: "OAuth sign-in" }));
+    fireEvent.click(screen.getByRole("button", { name: /^OAuth sign-in/ }));
     expect(screen.queryByText("Wolfram")).toBeNull();
     expect(screen.getByText("Notion")).toBeTruthy();
 
-    fireEvent.click(screen.getByRole("button", { name: "Ready to use" }));
+    fireEvent.click(screen.getByRole("button", { name: /^Ready to use/ }));
     expect(screen.getByText("Wolfram")).toBeTruthy();
     expect(screen.getByText("Dev Only")).toBeTruthy();
     expect(screen.queryByText("Notion")).toBeNull();
 
-    fireEvent.click(screen.getByRole("button", { name: "All sign-in types" }));
+    fireEvent.click(screen.getByRole("button", { name: /^All sign-in types/ }));
     expect(screen.getByText("Notion")).toBeTruthy();
     expect(screen.getByText("Wolfram")).toBeTruthy();
   });
@@ -250,7 +250,7 @@ describe("McpCatalogSection", () => {
     const first = render(
       <McpCatalogSection onAdd={vi.fn()} onPrefill={vi.fn()} />,
     );
-    fireEvent.click(screen.getByRole("button", { name: "OAuth sign-in" }));
+    fireEvent.click(screen.getByRole("button", { name: /^OAuth sign-in/ }));
     first.unmount();
 
     render(<McpCatalogSection onAdd={vi.fn()} onPrefill={vi.fn()} />);

@@ -2188,7 +2188,7 @@ export const featureGuides = {
   dark_mode: {
     titleKey: "feature_guide.dark_mode.title",
     prompt:
-      "Switch between light and dark mode with the theme toggle in the footer.",
+      "Switch between light, dark and high contrast themes with the theme chooser in the footer.",
     keywords: ["dark mode", "light mode", "theme"],
     steps: [
       {

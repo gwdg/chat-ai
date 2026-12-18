@@ -1,6 +1,7 @@
 import { useRef, useEffect } from "react";
 
 import { X, Send } from "lucide-react";
+import { useTranslation } from "react-i18next";
 
 import { useSendMessage } from "../../../hooks/useSendMessage";
 
@@ -15,6 +16,7 @@ export default function EditBox({
   message_index,
   setEditMode,
 }) {
+  const { t } = useTranslation();
   const message = localState.messages[message_index];
   const sendMessage = useSendMessage();
 
@@ -60,6 +62,7 @@ export default function EditBox({
       <textarea
         ref={editBox}
         className="p-1.5 outline-none text-sm rounded-xl w-full text-base-content bg-base-100 resize-none overflow-y-auto"
+        aria-label={t("common.edit_message")}
         defaultValue={message.content[0]?.text}
         style={{
           resize: `vertical`,
@@ -86,15 +89,18 @@ export default function EditBox({
       <div className="flex gap-1.5 justify-between w-full">
         {/* Clear edit box button */}
         <button
+          type="button"
           className="cursor-pointer"
+          aria-label={t("common.clear")}
+          title={t("common.clear")}
           onClick={() => {
             editBox.current.value = "";
           }}
         >
           {" "}
           <X
+            aria-hidden="true"
             className="h-[22px] w-[22px] cursor-pointer text-accent"
-            alt="clear"
           />
         </button>
         <div className="w-full flex flex-row justify-end gap-4 px-1">
@@ -114,7 +120,10 @@ export default function EditBox({
           </button>
           {/* Submit edited message button */}
           <button
+            type="button"
             className="cursor-pointer"
+            aria-label={t("common.send")}
+            title={t("common.send")}
             onClick={() => {
               setEditMode(false);
               handleSend();
@@ -122,8 +131,8 @@ export default function EditBox({
             // disabled={loading || loadingResend}
           >
             <Send
+              aria-hidden="true"
               className="cursor-pointer h-[22px] w-[22px] text-accent"
-              alt="send"
             />
           </button>
         </div>
