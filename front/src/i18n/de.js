@@ -3952,6 +3952,7 @@ export default {
     add_source: "Quelle hinzufügen",
     source_kind: "Quellentyp",
     choose_folder: "Ordner auswählen…",
+    choose_folder_import: "Ordner importieren (Kopie)…",
     no_sources: "Fügen Sie einen lokalen Ordner, ein Git-Repository oder einen MCP-Server hinzu.",
     select_source: "Wählen Sie eine Quelle, um ihre Dateien zu durchsuchen.",
     source_label: "Bezeichnung",
@@ -3969,6 +3970,9 @@ export default {
     "kind_saia-rag": "SAIA-Dokumentensammlungen",
     local_hint:
       "Der Browser fragt nach Zugriff auf den Ordner. Der Ordner bleibt auf diesem Gerät und wird nie hochgeladen.",
+    local_import_hint:
+      "Firefox erlaubt keinen Live-Zugriff auf einen lokalen Ordner. Der Ordner wird in den Browserspeicher dieses Arbeitsbereichs kopiert; spätere Änderungen im Originalordner werden nicht zurückgeschrieben.",
+    import_progress: "Dateien werden importiert… {{done}} / {{total}}",
     local_unsupported: "Dieser Browser kann keine lokalen Ordner öffnen.",
     local_insecure:
       "Lokale Ordner brauchen eine sichere Seite: https:// oder http://localhost.",

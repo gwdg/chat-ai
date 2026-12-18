@@ -3920,6 +3920,7 @@ export default {
     add_source: "Add source",
     source_kind: "Source type",
     choose_folder: "Choose folder…",
+    choose_folder_import: "Import folder (copy)…",
     no_sources: "Add a local folder, a Git repository, or an MCP server.",
     select_source: "Select a source to browse its files.",
     source_label: "Label",
@@ -3937,6 +3938,9 @@ export default {
     "kind_saia-rag": "SAIA document collections",
     local_hint:
       "The browser asks for access to the folder. The folder stays on this device and is never uploaded.",
+    local_import_hint:
+      "Firefox does not allow live access to a local folder. The folder will be copied into this workspace's browser storage; later changes in the original folder are not synced back.",
+    import_progress: "Importing files… {{done}} / {{total}}",
     local_unsupported: "This browser cannot open local folders.",
     local_insecure:
       "Opening local folders needs a secure page: use https:// or http://localhost.",
