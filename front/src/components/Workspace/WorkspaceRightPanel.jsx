@@ -21,7 +21,7 @@ import WorkspacePreviewTab from "./WorkspacePreviewTab";
 import WorkspaceStorageTree from "./WorkspaceStorageTree";
 
 const sectionHeading =
-  "mb-1 truncate px-1 text-[10px] font-semibold uppercase tracking-wider text-base-content/45";
+  "mb-1 truncate px-1 text-[10px] font-semibold uppercase tracking-wider text-base-content/70";
 
 /**
  * The workspace's right-hand column: What's new, Files, Preview.

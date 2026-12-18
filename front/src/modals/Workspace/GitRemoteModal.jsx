@@ -168,13 +168,13 @@ export default function GitRemoteModal({
         <GitFolderLine path={displayPath} />
 
         {loading ? (
-          <p className="px-1 py-2 text-xs text-base-content/50">
+          <p className="px-1 py-2 text-xs text-base-content/70">
             {t("common.loading")}
           </p>
         ) : (
           <>
             <label className="flex flex-col gap-1">
-              <span className="flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wide text-base-content/55">
+              <span className="flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wide text-base-content/70">
                 <Link size={11} />
                 {t("workspace.git.remote_url")}
               </span>
@@ -197,7 +197,7 @@ export default function GitRemoteModal({
             </label>
 
             <div className="rounded-lg border border-base-300 p-2">
-              <p className="mb-1.5 text-[10px] font-semibold uppercase tracking-wide text-base-content/55">
+              <p className="mb-1.5 text-[10px] font-semibold uppercase tracking-wide text-base-content/70">
                 {t("workspace.git.credentials_this_session")}
               </p>
               <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
@@ -218,7 +218,7 @@ export default function GitRemoteModal({
                 />
               </div>
               {remembered ? (
-                <div className="mt-1.5 flex items-center gap-2 text-[10px] text-base-content/55">
+                <div className="mt-1.5 flex items-center gap-2 text-[10px] text-base-content/70">
                   <span>{t("workspace.git.credentials_remembered")}</span>
                   <button
                     type="button"
@@ -229,7 +229,7 @@ export default function GitRemoteModal({
                   </button>
                 </div>
               ) : null}
-              <p className="mt-1.5 flex items-start gap-1 text-[10px] text-base-content/50">
+              <p className="mt-1.5 flex items-start gap-1 text-[10px] text-base-content/70">
                 <WarningAlt size={11} className="mt-px shrink-0 text-warning" />
                 <span>
                   {publicProxy
@@ -294,7 +294,7 @@ export default function GitRemoteModal({
                 {t("workspace.git.push")}
               </button>
               {!hasRemote ? (
-                <span className="text-[10px] text-base-content/50">
+                <span className="text-[10px] text-base-content/70">
                   {t("workspace.git.no_remote")}
                 </span>
               ) : null}

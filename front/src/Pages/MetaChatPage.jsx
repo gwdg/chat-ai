@@ -227,6 +227,9 @@ export default function MetaChatPage() {
           </>
         }
       >
+        <h1 className="sr-only">
+          {t("meta_chat.name")} · {t("meta_chat.title")}
+        </h1>
         <div className="mx-auto w-full md:max-w-[85vw] xl:max-w-[1300px]">
           <HallucinationWarning />
         </div>

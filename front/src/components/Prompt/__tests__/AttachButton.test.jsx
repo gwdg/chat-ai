@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import AttachButton from "../AttachButton";
 
@@ -39,6 +40,22 @@ describe("AttachButton", () => {
 
     expect(clickSpy).toHaveBeenCalledTimes(1);
     expect(screen.queryByText("From workspace")).not.toBeInTheDocument();
+    clickSpy.mockRestore();
+  });
+
+  it("exposes the upload control as a labelled keyboard-operable button", async () => {
+    const user = userEvent.setup();
+    const clickSpy = vi
+      .spyOn(HTMLInputElement.prototype, "click")
+      .mockImplementation(() => {});
+    render(<AttachButton localState={localState} setLocalState={vi.fn()} />);
+
+    const button = screen.getByRole("button", { name: "Attach File" });
+    await user.tab();
+    expect(button).toHaveFocus();
+    await user.keyboard("{Enter}");
+
+    expect(clickSpy).toHaveBeenCalledTimes(1);
     clickSpy.mockRestore();
   });
 

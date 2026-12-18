@@ -87,9 +87,9 @@ function DriveCard({
               </span>
             </Tooltip>
           )}
-          <ChevronRight size={14} className="shrink-0 text-base-content/35" />
+          <ChevronRight size={14} className="shrink-0 text-base-content/70" />
         </div>
-        <div className="mt-0.5 truncate text-[10px] text-base-content/50">
+        <div className="mt-0.5 truncate text-[10px] text-base-content/70">
           {subtitle}
         </div>
         <QuotaMeter quota={quota} label={usageLabel} />
@@ -151,7 +151,7 @@ export default function WorkspaceSourcesPanel({
       className={`min-w-0 rounded-xl border border-base-300 bg-base-100 p-1.5 ${className}`}
     >
       <div className="flex h-6 items-center justify-between px-1">
-        <span className="text-[10px] font-semibold uppercase tracking-wider text-base-content/45">
+        <span className="text-[10px] font-semibold uppercase tracking-wider text-base-content/70">
           {t("workspace.source_browser.title")}
         </span>
         <button
@@ -160,7 +160,7 @@ export default function WorkspaceSourcesPanel({
           onClick={onAddSource}
           aria-label={t("workspace.add_source")}
           title={t("workspace.add_source")}
-          className="flex h-5 w-5 items-center justify-center rounded text-base-content/55 transition hover:bg-base-200 hover:text-base-content"
+          className="flex h-5 w-5 items-center justify-center rounded text-base-content/70 transition hover:bg-base-200 hover:text-base-content"
         >
           <Plus size={14} />
         </button>

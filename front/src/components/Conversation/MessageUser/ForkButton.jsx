@@ -23,10 +23,17 @@ export default function ForkButton({ localState, message_index }) {
 
   return (
     <Tooltip text={t("common.fork")}>
-      <button onClick={handleFork} disabled={forking} className="flex">
+      <button
+        type="button"
+        onClick={handleFork}
+        disabled={forking}
+        aria-label={t("common.fork")}
+        title={t("common.fork")}
+        className="flex"
+      >
         <Workflow
+          aria-hidden="true"
           className="h-[20px] w-[20px] cursor-pointer text-accent"
-          alt="icon_fork"
         />
       </button>
     </Tooltip>

@@ -141,7 +141,7 @@ describe("WorkspaceRightPanel preview tab", () => {
     ]);
     // Grey, all-capital section labels: the shared heading style of this panel.
     expect(headings[0].className).toContain("uppercase");
-    expect(headings[0].className).toContain("text-base-content/45");
+    expect(headings[0].className).toContain("text-base-content/70");
     // The first section has no rule above it; each later one does.
     expect(view.container.querySelectorAll("div.h-px.bg-base-300")).toHaveLength(
       1,

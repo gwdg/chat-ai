@@ -24,7 +24,7 @@ function ChangeRow({ file, children }) {
       <span
         className={`w-5 shrink-0 text-center font-mono text-[10px] font-semibold ${
           untracked
-            ? "text-base-content/40"
+            ? "text-base-content/70"
             : deleted
               ? "text-error"
               : "text-accent"
@@ -163,7 +163,7 @@ export default function GitChangesModal({
         <GitErrorLine error={error} />
 
         {loading && !status ? (
-          <p className="px-1 py-3 text-xs text-base-content/50">
+          <p className="px-1 py-3 text-xs text-base-content/70">
             {t("workspace.git.reading_status")}
           </p>
         ) : status && status.files.length === 0 ? (
@@ -201,7 +201,7 @@ export default function GitChangesModal({
               </header>
               <div className="px-1 py-1">
                 {staged.length === 0 ? (
-                  <p className="px-1 py-1 text-[10px] text-base-content/45">
+                  <p className="px-1 py-1 text-[10px] text-base-content/70">
                     {t("workspace.git.nothing_staged")}
                   </p>
                 ) : (
@@ -250,7 +250,7 @@ export default function GitChangesModal({
               </header>
               <div className="px-1 py-1">
                 {unstaged.length === 0 ? (
-                  <p className="px-1 py-1 text-[10px] text-base-content/45">
+                  <p className="px-1 py-1 text-[10px] text-base-content/70">
                     {t("workspace.git.nothing_unstaged")}
                   </p>
                 ) : (
@@ -320,7 +320,7 @@ export default function GitChangesModal({
           className="flex flex-col gap-2 rounded-lg border border-base-300 p-2"
         >
           <label className="flex flex-col gap-1">
-            <span className="text-[10px] font-semibold uppercase tracking-wide text-base-content/55">
+            <span className="text-[10px] font-semibold uppercase tracking-wide text-base-content/70">
               {t("workspace.git.commit_message")}
             </span>
             <textarea
@@ -333,7 +333,7 @@ export default function GitChangesModal({
           </label>
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
             <label className="flex flex-col gap-1">
-              <span className="text-[10px] text-base-content/55">
+              <span className="text-[10px] text-base-content/70">
                 {t("workspace.git.author_name")}
               </span>
               <input
@@ -348,7 +348,7 @@ export default function GitChangesModal({
               />
             </label>
             <label className="flex flex-col gap-1">
-              <span className="text-[10px] text-base-content/55">
+              <span className="text-[10px] text-base-content/70">
                 {t("workspace.git.author_email")}
               </span>
               <input

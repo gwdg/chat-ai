@@ -1,6 +1,9 @@
 {
   "id": "chat-ai",
-  "aliases": ["chat ai", "chatai"],
+  "aliases": [
+    "chat ai",
+    "chatai"
+  ],
   "name": "Chat AI",
   "shortName": "Chat AI",
   "homeUrl": "https://chat-ai.academiccloud.de/",
@@ -15,6 +18,84 @@
     "light": {},
     "dark": {}
   },
+  "themes": [
+    {
+      "id": "high-contrast-dark",
+      "label": {
+        "en": "High contrast (dark)",
+        "de": "Hoher Kontrast (dunkel)"
+      },
+      "colorScheme": "dark",
+      "shape": {
+        "radiusSelector": "0.375rem",
+        "radiusField": "0.375rem",
+        "radiusBox": "0.5rem",
+        "border": "2px",
+        "depth": "0"
+      },
+      "colors": {
+        "base100": "#000000",
+        "base200": "#121212",
+        "base300": "#555555",
+        "baseContent": "#ffffff",
+        "primary": "#ff99d6",
+        "primaryContent": "#000000",
+        "secondary": "#c4b5fd",
+        "secondaryContent": "#000000",
+        "accent": "#2b8fd6",
+        "accentContent": "#000000",
+        "neutral": "#ffffff",
+        "neutralContent": "#000000",
+        "info": "#2b8fd6",
+        "infoContent": "#000000",
+        "success": "#86efac",
+        "successContent": "#000000",
+        "warning": "#fde047",
+        "warningContent": "#000000",
+        "error": "#fca5a5",
+        "errorContent": "#000000",
+        "chat": "#262626"
+      }
+    },
+    {
+      "id": "high-contrast-bright",
+      "label": {
+        "en": "High contrast (bright)",
+        "de": "Hoher Kontrast (hell)"
+      },
+      "colorScheme": "light",
+      "shape": {
+        "radiusSelector": "0.375rem",
+        "radiusField": "0.375rem",
+        "radiusBox": "0.5rem",
+        "border": "2px",
+        "depth": "0"
+      },
+      "colors": {
+        "base100": "#ffffff",
+        "base200": "#efefef",
+        "base300": "#8c8c8c",
+        "baseContent": "#000000",
+        "primary": "#7a0050",
+        "primaryContent": "#ffffff",
+        "secondary": "#372a8a",
+        "secondaryContent": "#ffffff",
+        "accent": "#005fa8",
+        "accentContent": "#ffffff",
+        "neutral": "#000000",
+        "neutralContent": "#ffffff",
+        "info": "#005fa8",
+        "infoContent": "#ffffff",
+        "success": "#00521a",
+        "successContent": "#ffffff",
+        "warning": "#5c3d00",
+        "warningContent": "#ffffff",
+        "error": "#990000",
+        "errorContent": "#ffffff",
+        "chat": "#fff3a3"
+      }
+    }
+  ],
   "services": true,
   "ui": {
     "data_classification": true

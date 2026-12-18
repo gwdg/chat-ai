@@ -1,4 +1,5 @@
 import { useParams } from "react-router-dom";
+import { useTranslation } from "react-i18next";
 import { useDispatch, useSelector } from "react-redux";
 import { getDefaultConversation } from "../utils/conversationUtils";
 
@@ -34,6 +35,7 @@ import { useNavigate } from "react-router";
 import { isFeatureEnabled } from "../config/deployment";
 
 export default function ChatPage() {
+  const { t } = useTranslation();
   const params = useParams();
  
   const { conversationId } = useParams();
@@ -161,6 +163,9 @@ export default function ChatPage() {
         </>
       }
     >
+      <h1 className="sr-only">
+        {localState?.title || t("conversation.untitled")}
+      </h1>
       {localState?.persona && (
         <PersonaChatBanner
           persona={localState.persona}

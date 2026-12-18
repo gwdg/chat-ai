@@ -46,11 +46,17 @@ export default function UndoButton({ localState, setLocalState }) {
   return (
     <Tooltip text={t("common.undo")}>
       <button
+        type="button"
         className="btn btn-circle shadow-lg"
         onClick={handleUndo}
         disabled={loading}
+        aria-label={t("common.undo")}
+        title={t("common.undo")}
       >
-        <Undo2 className="cursor-pointer h-5 w-5 text-accent hover:text-info transition-colors" />
+        <Undo2
+          aria-hidden="true"
+          className="cursor-pointer h-5 w-5 text-accent hover:text-info transition-colors"
+        />
       </button>
     </Tooltip>
   );
