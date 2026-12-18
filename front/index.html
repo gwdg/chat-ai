@@ -17,6 +17,87 @@
     <meta name="theme-color" content="#B4388D" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Chat AI</title>
+    <script>
+      (function () {
+        var probes = [
+          "(?<=a)b",
+          "(?<!a)b",
+          "\\p{L}",
+          "(?<name>a)",
+          "(?<name>a)\\k<name>",
+        ];
+        var supported = true;
+        for (var i = 0; i < probes.length; i += 1) {
+          try {
+            new RegExp(probes[i], "u");
+          } catch (error) {
+            supported = false;
+            break;
+          }
+        }
+
+        var shown = false;
+        function showUnsupportedNotice() {
+          if (shown || window.__chatAiReady) return;
+          shown = true;
+          document.documentElement.dataset.unsupportedBrowser = "true";
+
+          function mount() {
+            var root = document.getElementById("root");
+            if (root) root.style.display = "none";
+            if (document.getElementById("unsupported-browser")) return;
+
+            var overlay = document.createElement("div");
+            overlay.id = "unsupported-browser";
+            overlay.setAttribute("role", "alert");
+            overlay.style.cssText =
+              "position:fixed;inset:0;z-index:2147483647;display:flex;align-items:center;justify-content:center;padding:24px;background:#f8fafc;color:#111827;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;";
+
+            var card = document.createElement("div");
+            card.style.cssText =
+              "max-width:32rem;padding:24px;border:1px solid #d1d5db;border-radius:16px;background:#ffffff;box-shadow:0 10px 30px rgba(15,23,42,0.12);text-align:center;";
+
+            var title = document.createElement("h1");
+            title.style.cssText =
+              "margin:0 0 12px;font-size:1.25rem;line-height:1.4;";
+            title.textContent = "Browser too old / please update";
+
+            var message = document.createElement("p");
+            message.style.cssText =
+              "margin:0;font-size:0.95rem;line-height:1.6;color:#4b5563;";
+            var german = (navigator.language || "").toLowerCase().indexOf("de") === 0;
+            message.textContent = german
+              ? "Chat AI benötigt einen neueren Browser. Bitte aktualisieren Sie Ihren Browser (Chrome, Firefox, Edge oder eine neuere WebKit-Version) und laden Sie die Seite neu."
+              : "Chat AI needs a newer browser to run. Please update your browser (Chrome, Firefox, Edge or a newer WebKit version) and reload this page.";
+
+            card.appendChild(title);
+            card.appendChild(message);
+            overlay.appendChild(card);
+            document.body.appendChild(overlay);
+          }
+
+          if (document.body) mount();
+          else document.addEventListener("DOMContentLoaded", mount);
+        }
+
+        if (!supported) {
+          showUnsupportedNotice();
+        }
+
+        window.addEventListener(
+          "error",
+          function (event) {
+            if (window.__chatAiReady) return;
+            var message = (event && (event.message || (event.error && event.error.message))) || "";
+            var name = event && event.error && event.error.name;
+            if (name === "SyntaxError" || /SyntaxError|Invalid regular expression/i.test(message)) {
+              showUnsupportedNotice();
+            }
+          },
+          true
+        );
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>
