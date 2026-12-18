@@ -73,10 +73,15 @@ export default function ShareSettingsButton({ localState }) {
       const url = `${baseURL}/chat?settings=${encodedSettings}`;
 
       // Copy URL to clipboard
+      const isVeryLong = url.length > 1800;
       navigator.clipboard
         .writeText(url)
         .then(() => {
-          notifySuccess("URL copied successfully");
+          notifySuccess(
+            isVeryLong
+              ? `URL copied, but it is very long (${url.length} characters) and may be truncated by a login redirect such as SAML. Consider sharing a persona link instead.`
+              : "URL copied successfully",
+          );
         })
         .catch((err) => {
           console.error("Failed to copy text: ", err);
