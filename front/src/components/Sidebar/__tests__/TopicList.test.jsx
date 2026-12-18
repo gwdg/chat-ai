@@ -7,22 +7,31 @@ import TopicList, {
   SIZE_TOPIC_ID,
   UNSORTED_TOPIC_ID,
   dateBucketCollapseId,
+  sortTopics,
 } from "../TopicList";
 import {
   collapseTopics,
   expandTopics,
+  setTopicSort,
   toggleTopic,
 } from "../../../Redux/reducers/interfaceSettingsSlice";
 
 const reduxMocks = vi.hoisted(() => ({
   collapsed: [],
+  topicSort: "created",
   pathname: "/",
   dispatch: vi.fn(),
 }));
 
 vi.mock("react-redux", () => ({
   useDispatch: () => reduxMocks.dispatch,
-  useSelector: () => reduxMocks.collapsed,
+  useSelector: (selector) =>
+    selector({
+      interface_settings: {
+        collapsed_topics: reduxMocks.collapsed,
+        topic_sort: reduxMocks.topicSort,
+      },
+    }),
 }));
 vi.mock("react-router", () => ({
   useLocation: () => ({ pathname: reduxMocks.pathname }),
@@ -73,6 +82,7 @@ const pinnedTopic = { id: "t1", name: "Pinned topic", color: "#B4388D" };
 
 beforeEach(() => {
   reduxMocks.collapsed = [];
+  reduxMocks.topicSort = "created";
   reduxMocks.pathname = "/";
   reduxMocks.dispatch.mockClear();
 });
@@ -623,5 +633,71 @@ describe("TopicList double click", () => {
     fireEvent.doubleClick(toggle);
 
     expect(reduxMocks.dispatch).not.toHaveBeenCalled();
+  });
+});
+
+describe("TopicList sorting", () => {
+  const topics = [
+    { id: "t1", name: "Beta", color: "violet", createdAt: 300 },
+    { id: "t2", name: "alpha", color: "violet", createdAt: 100 },
+    { id: "t3", name: "Gamma", color: "violet", createdAt: 200 },
+  ];
+  const conversationsByTopic = new Map([
+    ["t1", [{ id: "c1", title: "Older", lastModified: 10 }]],
+    ["t2", [{ id: "c2", title: "Newest", lastModified: 40 }]],
+    ["t3", [{ id: "c3", title: "Middle", lastModified: 20 }]],
+  ]);
+  const visibleNames = () =>
+    screen
+      .getAllByText(/^(alpha|Beta|Gamma)$/)
+      .map((element) => element.textContent);
+
+  it("sorts a copy by activity and name while keeping default order", () => {
+    expect(sortTopics(topics, "created", conversationsByTopic)).toBe(topics);
+    expect(
+      sortTopics(topics, "activity", conversationsByTopic).map((topic) => topic.id),
+    ).toEqual(["t2", "t3", "t1"]);
+    expect(
+      sortTopics(topics, "name", conversationsByTopic).map((topic) => topic.name),
+    ).toEqual(["alpha", "Beta", "Gamma"]);
+    // An empty topic counts from its own creation time.
+    expect(
+      sortTopics(topics, "activity", new Map()).map((topic) => topic.id),
+    ).toEqual(["t1", "t3", "t2"]);
+  });
+
+  it("cycles the sort setting from the Topics header", () => {
+    render(<TopicList {...baseProps} topics={[topics[0]]} />);
+
+    fireEvent.click(screen.getByRole("button", { name: /Sort topics/i }));
+
+    expect(reduxMocks.dispatch).toHaveBeenCalledWith(setTopicSort("activity"));
+  });
+
+  it("applies the saved sort to pinned topics as well", () => {
+    reduxMocks.topicSort = "name";
+    render(
+      <TopicList
+        {...baseProps}
+        variant="pinned"
+        pinnedTopics={topics}
+        conversationsByTopic={conversationsByTopic}
+      />,
+    );
+
+    expect(visibleNames()).toEqual(["alpha", "Beta", "Gamma"]);
+  });
+
+  it("orders regular topics by recent activity", () => {
+    reduxMocks.topicSort = "activity";
+    render(
+      <TopicList
+        {...baseProps}
+        topics={topics}
+        conversationsByTopic={conversationsByTopic}
+      />,
+    );
+
+    expect(visibleNames()).toEqual(["alpha", "Gamma", "Beta"]);
   });
 });

@@ -62,6 +62,7 @@ import interfaceSettingsReducer, {
   markUseCaseCompleted,
   setBrandTheme,
   setConversationGrouping,
+  setTopicSort,
   setWarning,
   suppressTutorial,
   toggleTheme,
@@ -70,6 +71,7 @@ import interfaceSettingsReducer, {
   selectBrandTheme,
   selectConversationGrouping,
   selectSuppressedTutorials,
+  selectTopicSort,
 } from "../interfaceSettingsSlice";
 
 const init = (reducer) => reducer(undefined, { type: "@@INIT" });
@@ -575,6 +577,20 @@ describe("interface settings reducer", () => {
     expect(selectConversationGrouping({ interface_settings: state })).toBe("size");
   });
 
+  it("validates topic sorting and falls back for stale state", () => {
+    let state = init(interfaceSettingsReducer);
+    expect(selectTopicSort({ interface_settings: state })).toBe("created");
+    state = interfaceSettingsReducer(state, setTopicSort("activity"));
+    expect(selectTopicSort({ interface_settings: state })).toBe("activity");
+    state = interfaceSettingsReducer(state, setTopicSort("invalid"));
+    expect(selectTopicSort({ interface_settings: state })).toBe("activity");
+    expect(
+      selectTopicSort({
+        interface_settings: { ...state, topic_sort: "legacy-value" },
+      }),
+    ).toBe("created");
+  });
+
   it("tracks completed and suppressed tutorials without duplicates", () => {
     let state = init(interfaceSettingsReducer);
     state = interfaceSettingsReducer(state, markTutorialCompleted("upload_file"));
@@ -679,6 +695,7 @@ describe("interface settings reducer", () => {
         dark_mode: true,
         conversation_sort: "title_asc",
         conversation_grouping: "date",
+        topic_sort: "name",
         completed_tutorials: ["upload_file", 7, ""],
         show_tour: false,
         // A payload must not be able to rewrite this window's view state, its
@@ -698,6 +715,7 @@ describe("interface settings reducer", () => {
     expect(state.dark_mode).toBe(true);
     expect(state.conversation_sort).toBe("title_asc");
     expect(state.conversation_grouping).toBe("date");
+    expect(state.topic_sort).toBe("name");
     expect(state.completed_tutorials).toEqual(["upload_file"]);
     expect(state.show_tour).toBe(false);
 
@@ -719,12 +737,14 @@ describe("interface settings reducer", () => {
         dark_mode: "yes",
         conversation_sort: 7,
         conversation_grouping: "gallery",
+        topic_sort: "alphabetical",
         completed_tutorials: "upload_file",
       }),
     );
     expect(state.dark_mode).toBe(false);
     expect(state.conversation_sort).toBe("created_desc");
     expect(state.conversation_grouping).toBe("topic");
+    expect(state.topic_sort).toBe("created");
     expect(state.completed_tutorials).toEqual([]);
   });
 });

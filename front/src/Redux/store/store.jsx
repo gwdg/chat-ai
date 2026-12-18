@@ -45,6 +45,7 @@ const getDefaultState = () => {
       count_announcement: 0,
       show_usage_in_sidebar: true,
       collapsed_topics: [],
+      topic_sort: "created",
       expanded_agents: [],
       conversation_sort: "created_desc",
       conversation_grouping: "topic",
