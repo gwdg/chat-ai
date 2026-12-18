@@ -12,6 +12,7 @@ import {
 import { useFilePreview } from "../../context/FilePreviewContext";
 import { useToast } from "../../hooks/useToast";
 import { questionsForSkill } from "../../utils/gaiaContent";
+import { workedExamplesForSkill } from "../../utils/workedExamples";
 import { loadCourseMaterialFiles, materialMatchesSkill } from "../../utils/courseMaterials";
 import { topicProgress } from "../../utils/courseProgress";
 import { useCourseProgress } from "./CourseProgressContext";
@@ -35,6 +36,7 @@ export default function CourseSkillDetail({
   onQuizSkill,
   onChatSkill,
   onOpenMaterial,
+  onOpenWorkedExample,
   onFocusSkill,
   onViewMaterial,
 }) {
@@ -74,6 +76,10 @@ export default function CourseSkillDetail({
   const questionCount = useMemo(
     () => questionsForSkill(course.questions, skillKey).length,
     [course.questions, skillKey],
+  );
+  const workedExamples = useMemo(
+    () => workedExamplesForSkill(course.workedExamples, skillKey),
+    [course.workedExamples, skillKey],
   );
 
   useEffect(() => {
@@ -218,6 +224,18 @@ export default function CourseSkillDetail({
             {t("course.skills.quiz")}
           </button>
         )}
+        {onOpenWorkedExample &&
+          workedExamples.map((example) => (
+            <button
+              key={example.id}
+              type="button"
+              className="btn btn-ghost btn-xs gap-1"
+              onClick={() => onOpenWorkedExample(example)}
+            >
+              <FileText size={13} aria-hidden="true" />
+              {example.title}
+            </button>
+          ))}
         {onChatSkill && (
           <button
             type="button"

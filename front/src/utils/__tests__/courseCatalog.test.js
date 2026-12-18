@@ -33,6 +33,20 @@ const QUIZ = JSON.stringify({
     { type: "single_choice", question: "Q", answers: ["A"], correct: [1], skills: ["s"] },
   ],
 });
+const WORKED = JSON.stringify({
+  format: "gaia-worked-examples",
+  version: 1,
+  worked_examples: [
+    {
+      id: "we-1",
+      title: "Worked example",
+      infotext: "Watch.",
+      skills: ["s"],
+      attachments: ["trace.png"],
+      content: [{ type: "step", heading: "One", thoughts: "Text", example: "Code" }],
+    },
+  ],
+});
 
 const personaData = {
   title: "C-Programmierung",
@@ -218,6 +232,33 @@ describe("loadCourse", () => {
     ]);
     expect(course.questions).toHaveLength(1);
     expect(course.stats.questions).toBe(1);
+  });
+
+  it("loads worked examples and resolves their attachments", async () => {
+    mocks.fetchPersona.mockResolvedValue({
+      entry: { url: "https://raw.example/courses/c.json" },
+      data: {
+        ...personaData,
+        course: { ...personaData.course, workedExamples: "worked-examples.json" },
+      },
+    });
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (url) => {
+      const text = String(url);
+      if (text.endsWith("/skills.json")) return new Response(SKILLS, { status: 200 });
+      if (text.endsWith("/quiz.json")) return new Response(QUIZ, { status: 200 });
+      if (text.endsWith("/worked-examples.json")) {
+        return new Response(WORKED, { status: 200 });
+      }
+      return new Response("missing", { status: 404 });
+    });
+
+    const course = await loadCourse("c");
+
+    expect(course.workedExamples).toHaveLength(1);
+    expect(course.workedExamples[0].attachmentUrls).toEqual({
+      "trace.png": "https://raw.example/courses/c-programmierung/trace.png",
+    });
+    expect(course.stats.workedExamples).toBe(1);
   });
 
   it("resolves assets of a locally served persona directory", async () => {

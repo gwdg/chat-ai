@@ -964,6 +964,13 @@ export default {
       step2:
         "Klicken Sie im Banner auf „Lernseite anzeigen“. Der Tutor bettet eine Lernseite des Kurses direkt in seine Antwort ein, wo Sie sie lesen und bedienen können.",
     },
+    course_worked_examples: {
+      title: "Ein Musterbeispiel durcharbeiten",
+      step1:
+        "Öffnen Sie einen Kurs und wählen Sie den Reiter „Musterbeispiele“. Jede Karte startet oder öffnet ein geführtes Beispiel; der Verlauf hält frühere Versuche, „Neu starten“ archiviert den aktuellen.",
+      step2:
+        "Mit „Weiter“ erscheint der nächste Schritt oder die nächste Frage. Eine Frage wartet, bis Sie antworten oder sie überspringen.",
+    },
     share_conversation: {
       title: "Unterhaltungseinstellungen teilen",
       step1: "Öffnen Sie die Unterhaltungseinstellungen.",
@@ -1217,6 +1224,7 @@ export default {
       research: "Recherche",
       organize: "Organisieren",
       create: "Erstellen",
+      learning: "Lernen",
       workflows: "Arbeitsabläufe",
     },
     analyze_paper: {
@@ -1315,6 +1323,49 @@ export default {
       step2: "Kopieren Sie die heruntergeladene Datei auf das andere Gerät oder in den anderen Browser.",
       step3:
         "Stellen Sie sie dort mit derselben Passphrase wieder her. Passende Einträge werden überschrieben, neue hinzugefügt, nichts wird gelöscht.",
+    },
+    course_worked_examples: {
+      title: "Ein Musterbeispiel mit dem Tutor durcharbeiten",
+      description:
+        "Öffnen Sie einen Kurs, starten Sie ein Musterbeispiel, antworten Sie mit KI-Prüfung und fragen Sie den eingebetteten Tutor.",
+      step1: "Öffnen Sie einen abonnierten Kurs im Bereich „Kurse“ der Seitenleiste.",
+      step2: "Öffnen Sie den Reiter „Musterbeispiele“ des Kurses.",
+      step3: "Starten Sie ein Musterbeispiel (oder setzen Sie einen früheren Versuch fort).",
+      step4:
+        "Klicken Sie auf „Weiter“, um den nächsten Schritt oder die Frage aufzudecken. Beim Absenden prüft die KI Ihre Antwort und zeigt Urteil, Konzepte und Feedback.",
+      step5:
+        "Fragen Sie den Tutor im eingebetteten Chat zu den sichtbaren Schritten. Tippen Sie „weiter“, um fortzuschreiten, oder stellen Sie eine Frage zum Inhalt.",
+    },
+    course_open_quiz: {
+      title: "Eine offene Quizantwort mit der KI prüfen",
+      description:
+        "Beantworten Sie eine offene Quizfrage und lesen Sie Urteil, Konzepte und Feedback der KI-Prüfinstanz.",
+      step1: "Öffnen Sie einen abonnierten Kurs in der Seitenleiste.",
+      step2: "Öffnen Sie den Reiter „Quiz“ des Kurses.",
+      step3:
+        "Wählen Sie eine offene Frage, schreiben Sie Ihre Antwort und klicken Sie auf „Prüfen“. Die KI vergleicht sie mit der Musterantwort und zeigt Urteil, Feedback, genannte und fehlende Konzepte; mit Fortschritts-Einwilligung geht das Ergebnis auch ins Knowledge Tracing.",
+    },
+    course_chat_worked_example: {
+      title: "Ein Musterbeispiel direkt im Kurschat starten",
+      description:
+        "Bitten Sie den Kurs-Tutor um ein Musterbeispiel und nutzen Sie den Player direkt in der Chatkarte.",
+      step1: "Öffnen Sie einen abonnierten Kurs in der Seitenleiste.",
+      step2: "Starten Sie den Kurschat auf der Kursseite.",
+      step3: "Klicken Sie im Banner des Kurschats auf „Musterbeispiel anzeigen“.",
+      step4:
+        "Die Antwort des Tutors enthält eine Karte, die den Player direkt im Chat startet. Arbeiten Sie ihn dort durch, beantworten Sie die Frage oder fragen Sie den Tutor direkt danach.",
+    },
+    rag_answer_verification: {
+      title: "Eine Arcana-Antwort an ihren Quellen prüfen",
+      description:
+        "Fragen Sie zu einer Arcana-Sammlung und prüfen Sie Quellenkarten, Bilder und KI-Marker zur Antwortprüfung.",
+      step1: "Öffnen Sie die GWDG-Werkzeuge im Eingabefeld.",
+      step2: "Aktivieren Sie die Werkzeuge und wählen Sie Arcana Tools.",
+      step3: "Fügen Sie eine Sammlung hinzu: den Owner im ersten Feld, den Arcana-Namen im zweiten.",
+      step4:
+        "Fragen Sie zu einem Dokument, idealerweise mit Abbildung oder einer Aussage, die eine Quelle braucht. Die Antwort nutzt die Sammlung und zeigt gefundene Bilder und Quellenkarten.",
+      step5:
+        "Prüfen Sie die Quellenkarten und einen eventuellen Marker nach einem Satz: Ein Klick zeigt Urteil, Auszug und Zitat mit KI-Hinweis. Öffnen Sie eine Quellenkarte, um den zitierten Markdown-Text mit seinen Bildern zu lesen.",
     },
   },
   // Settings panel
@@ -1478,6 +1529,15 @@ export default {
 
   // Conversation
   conversation: {
+    answer_verification: {
+      verifying: "Antwort wird gegen die Quellen geprüft…",
+      verdict_partial: "Die Quellen stützen diesen Satz nur teilweise.",
+      verdict_contradicted: "Die Quellen widersprechen diesem Satz.",
+      verdict_unsupported: "Keine zitierte Quelle stützt diesen Satz.",
+      source: "Auszug {{n}}",
+      close: "Schließen",
+      ai_notice: "Von einer KI-Prüfinstanz geprüft; eine Einschätzung, keine Note.",
+    },
     meta_tokens: "Token",
     meta_cost: "Kosten",
     local_tools: "Browser & lokale Werkzeuge",
@@ -2283,6 +2343,7 @@ export default {
     tab_mistakes: "Fehlernotizbuch",
     tab_quiz: "Quiz",
     tab_lernseiten: "Lernseiten",
+    tab_worked_examples: "Musterbeispiele",
     tab_material: "Kursmaterial",
     tab_analytics: "Auswertung",
     tab_skills_review: "Skills (Prüfansicht)",
@@ -2292,6 +2353,7 @@ export default {
     stat_skills: "{{n}} Skills",
     stat_questions: "{{n}} Fragen",
     stat_lernseiten: "{{n}} Lernseiten",
+    stat_worked_examples: "{{n}} Musterbeispiele",
     skills: {
       search: "Skills durchsuchen",
       empty: "Keine Skills gefunden.",
@@ -2469,7 +2531,7 @@ export default {
       question_label: "Antwort",
       sample_answer: "Musterantwort",
       open_note:
-        "Offene Fragen werden nicht automatisch bewertet. Vergleichen Sie Ihre Antwort mit der Musterantwort.",
+        "Offene Fragen werden von einer KI-Prüfinstanz mit der Musterantwort verglichen; das Urteil ist eine Einschätzung, keine Note.",
       correct: "Richtig.",
       incorrect: "Noch nicht richtig.",
       explanation: "Erklärung",
@@ -2481,6 +2543,19 @@ export default {
       type_single: "Eine Antwort",
       type_multiple: "Mehrere Antworten",
       type_open: "Offene Frage",
+    },
+    open_answer: {
+      verdict_correct: "Richtig",
+      verdict_partially_correct: "Teilweise richtig",
+      verdict_incorrect: "Noch nicht richtig",
+      ai_notice: "Von einer KI-Prüfinstanz geprüft",
+      judging: "Antwort wird geprüft…",
+      judge_error:
+        "Die Antwort konnte nicht geprüft werden. Vergleichen Sie sie mit der Musterantwort oder versuchen Sie es erneut.",
+      retry: "Erneut prüfen",
+      key_concepts_found: "Genannte Konzepte",
+      missing_concepts: "Fehlende Konzepte",
+      misconceptions: "Zu korrigieren",
     },
     material_chat: {
       suggestion_progress: "Was kann ich schon?",
@@ -2499,6 +2574,72 @@ export default {
       block_error: "Diese Quizfrage konnte nicht geladen werden.",
       block_missing: "Diese Frage gehört nicht mehr zum Kurs.",
       block_loading: "Quizfrage wird geladen…",
+    },
+    worked_examples: {
+      title: "Musterbeispiele",
+      description:
+        "Geführte Beispiele Schritt für Schritt. Die App zeigt immer einen Schritt; Fragen warten, bis Sie antworten oder überspringen. Der Fortschritt bleibt in diesem Browser.",
+      description_review:
+        "Geführte Beispiele für Lernende. Entwürfe und archivierte Beispiele erscheinen hier; Lernende sehen nur aktive.",
+      empty: "Für diesen Kurs sind noch keine Musterbeispiele hinterlegt.",
+      short: "Musterbeispiel",
+      open: "Musterbeispiel öffnen",
+      open_course_page: "Auf der Kursseite öffnen",
+      start: "Starten",
+      continue: "Weiter",
+      view: "Ergebnis ansehen",
+      restart: "Neu starten",
+      restart_confirm_title: "Musterbeispiel neu starten?",
+      restart_confirm:
+        "Der aktuelle Fortschritt wird archiviert und ein neuer Versuch startet. Bisherige Versuche bleiben in der Historie.",
+      cancel: "Abbrechen",
+      close: "Schließen",
+      back: "Zurück zur Übersicht",
+      download: "Herunterladen",
+      download_aria: "Musterbeispiel {{name}} herunterladen",
+      history: "Verlauf",
+      history_title: "Bisherige Versuche",
+      history_empty: "Noch keine Versuche.",
+      open_session: "Öffnen",
+      progress: "{{done}} von {{total}} Abschnitten",
+      state_active: "In Bearbeitung",
+      state_completed: "Abgeschlossen",
+      state_archived: "Archiviert",
+      status_draft: "Entwurf",
+      status_active: "Aktiv",
+      status_archived: "Archiviert",
+      step: "Schritt",
+      step_number: "Schritt {{n}}",
+      thoughts: "Info",
+      example: "Beispiel",
+      question: "Frage",
+      answer_label: "Deine Antwort",
+      answer_placeholder: "Deine Antwort…",
+      your_answer: "Deine Antwort",
+      skipped: "Frage übersprungen.",
+      submit_answer: "Antwort absenden",
+      skip_question: "Frage überspringen",
+      outline: "Schritte",
+      completed: "Du hast dieses Musterbeispiel abgeschlossen.",
+      readonly: "Du siehst einen früheren Versuch. Er ist schreibgeschützt.",
+      readonly_end: "Dieser Versuch wurde archiviert und kann nicht fortgesetzt werden.",
+      print_intro: "Einführung",
+      chat_button: "Musterbeispiel anzeigen",
+      chat_prompt:
+        "Zeig mir bitte ein Musterbeispiel aus diesem Kurs zum Durcharbeiten.",
+      block_loading: "Musterbeispiel wird geladen…",
+      block_error: "Dieses Musterbeispiel konnte nicht geladen werden.",
+      block_missing: "Dieses Musterbeispiel gehört nicht mehr zum Kurs.",
+      tutor_title: "Den Tutor fragen",
+      tutor_hint:
+        "Frag zu den sichtbaren Abschnitten. Mit „weiter“ geht es zum nächsten Abschnitt.",
+      tutor_empty: "Noch keine Fragen.",
+      tutor_placeholder: "Frage zum Musterbeispiel stellen…",
+      tutor_send: "Senden",
+      tutor_busy: "Der Tutor antwortet…",
+      tutor_error: "Der Tutor konnte nicht antworten: {{reason}}",
+      tutor_continue_hint: "Tipp: Mit „weiter“ geht es zum nächsten Abschnitt.",
+      block_counts: "{{steps}} Schritte · {{questions}} Fragen",
     },
     page_chat: {
       button: "Lernseite anzeigen",

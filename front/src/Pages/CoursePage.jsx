@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useSelector } from "react-redux";
-import { useParams } from "react-router";
+import { useParams, useSearchParams } from "react-router";
 import { Bot, CircleHelp, RotateCcw, WifiOff } from "lucide-react";
 
 import AppFrame from "../components/Layout/AppFrame";
@@ -19,6 +19,7 @@ import CourseQuiz from "../components/Course/CourseQuiz";
 import CourseReview from "../components/Course/CourseReview";
 import CourseSkills from "../components/Course/CourseSkills";
 import CourseSkillTree from "../components/Course/CourseSkillTree";
+import CourseWorkedExamples from "../components/Course/CourseWorkedExamples";
 import { useBrand } from "../config/BrandProvider";
 import {
   brandForCourseRole,
@@ -48,6 +49,11 @@ const LEARN_TABS = [
     guide: "course-tab-lernseiten",
   },
   {
+    id: "worked-examples",
+    labelKey: "course.tab_worked_examples",
+    guide: "course-tab-worked-examples",
+  },
+  {
     id: "material",
     labelKey: "course.tab_material",
     guide: "course-tab-material",
@@ -72,6 +78,11 @@ const REVIEW_TABS = [
     labelKey: "course.tab_lernseiten",
     guide: "course-tab-lernseiten-review",
   },
+  {
+    id: "worked-examples",
+    labelKey: "course.tab_worked_examples",
+    guide: "course-tab-worked-examples",
+  },
 ];
 
 function Stats({ stats }) {
@@ -90,6 +101,11 @@ function Stats({ stats }) {
       <li className="badge badge-ghost badge-sm">
         {t("course.stat_lernseiten", { n: stats.lernseiten })}
       </li>
+      {stats.workedExamples > 0 && (
+        <li className="badge badge-ghost badge-sm">
+          {t("course.stat_worked_examples", { n: stats.workedExamples })}
+        </li>
+      )}
     </ul>
   );
 }
@@ -108,6 +124,7 @@ function Stats({ stats }) {
  */
 export default function CoursePage() {
   const { courseId } = useParams();
+  const [searchParams] = useSearchParams();
   const { t } = useTranslation();
   const userSettings = useSelector(selectUserSettings);
   const modelsData = useUpdateModelsData();
@@ -144,6 +161,7 @@ export default function CoursePage() {
   const [focusSkill, setFocusSkill] = useState("");
   const [sessionSkill, setSessionSkill] = useState("");
   const [sessionCandidates, setSessionCandidates] = useState([]);
+  const [workedExampleId, setWorkedExampleId] = useState("");
   const [starting, setStarting] = useState(false);
 
   useEffect(() => {
@@ -151,6 +169,16 @@ export default function CoursePage() {
     // the switch in the test phase changes both together.
     if (brandRole) setRole(brandRole);
   }, [brandRole]);
+
+  useEffect(() => {
+    const tab = searchParams.get("tab");
+    const example = searchParams.get("example");
+    if (example) setWorkedExampleId(example);
+    if (tab === "worked-examples") {
+      if (trainer) setReviewTab("worked-examples");
+      else setLearnTab("worked-examples");
+    }
+  }, [searchParams, trainer]);
 
   const switchRole = (next) => {
     if (!canSwitchRole || next === role) return;
@@ -249,6 +277,13 @@ export default function CoursePage() {
     setSessionSkill(key);
     setSessionCandidates(candidates);
     setLearnTab("session");
+  };
+
+  const openWorkedExample = (example) => {
+    const id = typeof example === "string" ? example : example?.id || "";
+    if (!id) return;
+    setWorkedExampleId(id);
+    setLearnTab("worked-examples");
   };
 
   const title = status === "ready" ? course.title : t("course.title");
@@ -426,7 +461,11 @@ export default function CoursePage() {
                     active ? "btn-active" : "btn-ghost"
                   }`}
                   data-guide={
-                    tab.id === "material"
+                    tab.id === "worked-examples"
+                      ? "course-tab-worked-examples"
+                      : tab.id === "quiz"
+                      ? "course-tab-quiz"
+                      : tab.id === "material"
                       ? "course-tab-material"
                       : tab.id === "tree"
                         ? "course-tab-tree"
@@ -467,6 +506,8 @@ export default function CoursePage() {
                 )
               }
             />
+          ) : activeTab === "worked-examples" ? (
+            <CourseWorkedExamples course={course} trainer />
           ) : (
           <CourseReview
             course={course}
@@ -502,6 +543,7 @@ export default function CoursePage() {
               setLearnTab("skills");
             }}
             onOpenMaterial={() => setLearnTab("material")}
+            onOpenWorkedExample={openWorkedExample}
           />
         ) : activeTab === "skills" ? (
           <CourseSkills
@@ -524,6 +566,7 @@ export default function CoursePage() {
                 }),
               )
             }
+            onOpenWorkedExample={openWorkedExample}
           />
         ) : activeTab === "tree" ? (
           <CourseSkillTree
@@ -544,6 +587,7 @@ export default function CoursePage() {
                 }),
               )
             }
+            onOpenWorkedExample={openWorkedExample}
           />
         ) : activeTab === "session" ? (
           <CoursePracticeSession
@@ -569,6 +613,12 @@ export default function CoursePage() {
             key={quizSkill || "all"}
             course={course}
             initialSkill={quizSkill}
+          />
+        ) : activeTab === "worked-examples" ? (
+          <CourseWorkedExamples
+            course={course}
+            trainer={trainer}
+            initialExampleId={trainer ? "" : workedExampleId}
           />
         ) : activeTab === "material" ? (
           <CourseMaterial

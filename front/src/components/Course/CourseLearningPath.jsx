@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { BookOpen, ListChecks, MessageSquare, Sparkles } from "lucide-react";
+import { BookOpen, FileText, ListChecks, MessageSquare, Sparkles } from "lucide-react";
 
 import { questionsForSkill } from "../../utils/gaiaContent";
+import { workedExamplesForSkill } from "../../utils/workedExamples";
 import { buildLearningPlan } from "../../utils/courseProgress";
 import { useCoursePlan } from "../../hooks/useCoursePlan";
 import { useCourseProgress } from "./CourseProgressContext";
@@ -32,6 +33,7 @@ export default function CourseLearningPath({
   onChatSkill,
   onSelectSkill,
   onOpenMaterial,
+  onOpenWorkedExample,
 }) {
   const { t } = useTranslation();
   const { status, byKey, profile } = useCourseProgress();
@@ -68,6 +70,8 @@ export default function CourseLearningPath({
     (course.lernseiten || []).find((entry) => entry.skill === skillKey) || null;
   const questionCount = (skillKey) =>
     questionsForSkill(course.questions, skillKey).length;
+  const workedExampleFor = (skillKey) =>
+    workedExamplesForSkill(course.workedExamples, skillKey)[0] || null;
 
   if (status === "consent") {
     return (
@@ -239,6 +243,7 @@ export default function CourseLearningPath({
           {plan.map((entry, index) => {
             const page = learningPageFor(entry.skill.key);
             const count = questionCount(entry.skill.key);
+            const workedExample = workedExampleFor(entry.skill.key);
             const level = Number(entry.row?.level || 0);
             return (
               <li
@@ -288,6 +293,16 @@ export default function CourseLearningPath({
                     >
                       <ListChecks size={13} aria-hidden="true" />
                       {t("course.skills.quiz")}
+                    </button>
+                  )}
+                  {workedExample && onOpenWorkedExample && (
+                    <button
+                      type="button"
+                      className="btn btn-ghost btn-xs gap-1"
+                      onClick={() => onOpenWorkedExample(workedExample)}
+                    >
+                      <FileText size={13} aria-hidden="true" />
+                      {t("course.worked_examples.short")}
                     </button>
                   )}
                   <button

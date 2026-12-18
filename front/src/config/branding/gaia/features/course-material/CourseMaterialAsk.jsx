@@ -1,10 +1,11 @@
 import { useTranslation } from "react-i18next";
-import { BookOpen, CircleHelp } from "lucide-react";
+import { BookOpen, CircleHelp, FileText } from "lucide-react";
 
 import { brandChatToolsFor } from "../../../../../utils/brandChatTools";
 import { sendPrompt } from "../../../../../utils/promptSend";
 import { COURSE_PAGE_TOOL } from "./coursePagePrompt";
 import { COURSE_QUIZ_TOOL } from "./courseQuizPrompt";
+import { COURSE_WORKED_EXAMPLE_TOOL } from "./courseWorkedExamplePrompt";
 import { COURSE_PROGRESS_TOOL } from "./courseProgressTool";
 
 /**
@@ -36,8 +37,9 @@ export default function CourseMaterialAsk({
   );
   const showQuiz = names.has(COURSE_QUIZ_TOOL);
   const showPage = names.has(COURSE_PAGE_TOOL);
+  const showWorkedExample = names.has(COURSE_WORKED_EXAMPLE_TOOL);
   const showProgress = names.has(COURSE_PROGRESS_TOOL);
-  if (!showQuiz && !showPage && !showProgress) return null;
+  if (!showQuiz && !showPage && !showWorkedExample && !showProgress) return null;
 
   const suggestions = [
     showProgress && {
@@ -106,6 +108,18 @@ export default function CourseMaterialAsk({
         >
           <BookOpen size={12} aria-hidden="true" />
           {t("course.page_chat.button")}
+        </button>
+      )}
+      {showWorkedExample && (
+        <button
+          type="button"
+          data-guide="course-worked-example-ask"
+          className="btn btn-ghost btn-xs gap-1"
+          disabled={disabled}
+          onClick={() => ask(t("course.worked_examples.chat_prompt"))}
+        >
+          <FileText size={12} aria-hidden="true" />
+          {t("course.worked_examples.chat_button")}
         </button>
       )}
     </div>

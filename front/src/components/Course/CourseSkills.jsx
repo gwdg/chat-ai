@@ -24,6 +24,7 @@ export default function CourseSkills({
   onQuizSkill,
   onChatSkill,
   onOpenMaterial,
+  onOpenWorkedExample,
   onFocusSkill,
   onViewMaterial,
 }) {
@@ -98,6 +99,7 @@ export default function CourseSkills({
           onQuizSkill={onQuizSkill}
           onChatSkill={onChatSkill}
           onOpenMaterial={onOpenMaterial}
+          onOpenWorkedExample={onOpenWorkedExample}
           onFocusSkill={onFocusSkill}
           onViewMaterial={onViewMaterial}
         />

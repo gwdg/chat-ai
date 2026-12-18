@@ -1,10 +1,12 @@
 /**
  * Readers for the GAIA course formats.
  *
- * A course ships two JSON documents next to its persona:
+ * A course ships two required JSON documents next to its persona, plus an
+ * optional worked-examples document:
  *
  *  - `gaia-skills` — topics and the skills (learning objectives) they contain,
- *  - `gaia-quiz`   — questions that point at one or more skills.
+ *  - `gaia-quiz`   — questions that point at one or more skills,
+ *  - `gaia-worked-examples` — guided step-by-step examples (see workedExamples.js).
  *
  * Both formats use 1-based answer indexes (`correct: [4]` means the fourth
  * answer). Everything the UI displays is derived here so the components never
@@ -242,7 +244,7 @@ export function skillKeysWithLernseite(lernseiten) {
   );
 }
 
-export function buildCourseStats({ skillsDoc, quizDoc, lernseiten }) {
+export function buildCourseStats({ skillsDoc, quizDoc, lernseiten, workedExamples = [] }) {
   const questions = quizDoc?.questions || [];
   const skills = skillsDoc?.skills || [];
   const withLernseite = skillKeysWithLernseite(lernseiten);
@@ -256,6 +258,9 @@ export function buildCourseStats({ skillsDoc, quizDoc, lernseiten }) {
     questions: questions.length,
     byType,
     lernseiten: (lernseiten || []).length,
+    workedExamples: (workedExamples || []).filter(
+      (example) => !example?.status || example.status === "active",
+    ).length,
     skillsWithLernseite: skills.filter((skill) => withLernseite.has(skill.key)).length,
     drafts: questions.filter((question) => question.status === "draft").length,
     withExplanation: questions.filter((question) => question.explanation).length,

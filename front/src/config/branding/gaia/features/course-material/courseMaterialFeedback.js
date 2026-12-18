@@ -23,6 +23,11 @@ import {
   parsePageFence,
 } from "./coursePagePrompt";
 import { QUIZ_FENCE_LANGUAGE, parseQuizFence } from "./courseQuizPrompt";
+import {
+  WORKED_EXAMPLE_FENCE_LANGUAGE,
+  findWorkedExample,
+  parseWorkedExampleFence,
+} from "./courseWorkedExamplePrompt";
 
 const TYPE_LABEL = {
   single_choice: "single answer",
@@ -89,7 +94,37 @@ export function formatQuizTranscript({ course, question, answer } = {}) {
     }
   }
 
+  if (answer?.evaluation) {
+    lines.push(`Judge verdict: ${answer.evaluation.verdict}`);
+    if (answer.evaluation.feedback) {
+      lines.push(`Feedback: ${answer.evaluation.feedback}`);
+    }
+    if (answer.evaluation.keyConceptsFound?.length) {
+      lines.push(`Concepts found: ${answer.evaluation.keyConceptsFound.join(", ")}`);
+    }
+    if (answer.evaluation.missingConcepts?.length) {
+      lines.push(`Missing concepts: ${answer.evaluation.missingConcepts.join(", ")}`);
+    }
+    if (answer.evaluation.misconceptions?.length) {
+      lines.push(`To correct: ${answer.evaluation.misconceptions.join("; ")}`);
+    }
+  }
   if (question.explanation) lines.push(`Explanation: ${question.explanation}`);
+  return lines.join("\n");
+}
+
+/** A worked example named by title and skills; its content is not copied. */
+export function formatWorkedExampleTranscript({ course, example } = {}) {
+  if (!example) return null;
+  const title = String(course?.title || course?.id || "").trim();
+  const skills = course ? skillNamesOf(example, skillMapOf(course)) : [];
+  const lines = [
+    `[Course worked example${title ? `: ${title}` : ""}${
+      course?.id ? ` (${course.id})` : ""
+    } – ${example.title || example.id}]`,
+  ];
+  if (skills.length) lines.push(`Skills: ${skills.join(", ")}`);
+  lines.push("The learner saw the worked example card linking to the course page.");
   return lines.join("\n");
 }
 
@@ -125,6 +160,15 @@ async function quizReplacement(source, message) {
   return formatQuizTranscript({ course, question, answer });
 }
 
+async function workedExampleReplacement(source) {
+  const payload = parseWorkedExampleFence(source);
+  if (!payload) return null;
+  const course = await ensureCourse(payload.course);
+  const example = findWorkedExample(course, payload.id);
+  if (!example) return null;
+  return formatWorkedExampleTranscript({ course, example });
+}
+
 async function pageReplacement(source) {
   const payload = parsePageFence(source);
   if (!payload) return null;
@@ -155,6 +199,8 @@ export async function courseMaterialFeedbackText(text, message) {
         replacement = await quizReplacement(match[2], message);
       } else if (language === PAGE_FENCE_LANGUAGE) {
         replacement = await pageReplacement(match[2]);
+      } else if (language === WORKED_EXAMPLE_FENCE_LANGUAGE) {
+        replacement = await workedExampleReplacement(match[2]);
       }
     } catch {
       // An unreachable course keeps the raw fence in the transcript.

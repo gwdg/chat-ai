@@ -9,6 +9,7 @@
 import CoursePageBlock from "./CoursePageBlock.jsx";
 import CourseMaterialAsk from "./CourseMaterialAsk.jsx";
 import CourseQuizBlock from "./CourseQuizBlock.jsx";
+import CourseWorkedExampleBlock from "./CourseWorkedExampleBlock.jsx";
 import { combineTools } from "./combineTools";
 import { coursePageTool } from "./coursePageTool";
 import { courseProgressTool } from "./courseProgressTool";
@@ -17,12 +18,14 @@ import {
   courseMaterialFeedbackText,
 } from "./courseMaterialFeedback";
 import { courseQuizTool } from "./courseQuizTool";
+import { courseWorkedExampleTool } from "./courseWorkedExampleTool";
 
 export default {
   key: "course_material",
   fences: {
     "gaia-quiz": CourseQuizBlock,
     "gaia-page": CoursePageBlock,
+    "gaia-worked-example": CourseWorkedExampleBlock,
   },
   personaBanner: CourseMaterialAsk,
   feedbackText: courseMaterialFeedbackText,
@@ -31,6 +34,7 @@ export default {
     combineTools(
       courseQuizTool({ courseId: persona?.courseId }),
       coursePageTool({ courseId: persona?.courseId }),
+      courseWorkedExampleTool({ courseId: persona?.courseId }),
       courseProgressTool({ courseId: persona?.courseId }),
     ),
 };

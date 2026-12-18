@@ -1573,6 +1573,31 @@ export const featureGuides = {
       },
     ],
   },
+  course_worked_examples: {
+    titleKey: "feature_guide.course_worked_examples.title",
+    prompt:
+      "Open a course and choose the Worked examples tab. Each card starts or resumes one guided example; the player reveals one step at a time and pauses on questions until you submit an answer or skip them. Progress and history stay in this browser; Restart archives the current attempt.",
+    keywords: [
+      "worked example",
+      "worked examples",
+      "musterbeispiel",
+      "musterbeispiele",
+      "guided example",
+      "tutoring",
+      "schritt für schritt",
+    ],
+    steps: [
+      {
+        target: '[data-guide="course-tab-worked-examples"]',
+        textKey: "feature_guide.course_worked_examples.step1",
+        completeOnTargetClick: true,
+      },
+      {
+        target: '[data-guide="course-worked-example-card"]',
+        textKey: "feature_guide.course_worked_examples.step2",
+      },
+    ],
+  },
   share_conversation: {
     titleKey: "feature_guide.share_conversation.title",
     prompt:
@@ -2578,6 +2603,8 @@ export const FEATURE_GUIDE_AVAILABILITY = {
   course_meta_chat: () => brandFeatureFlag("courses"),
   course_analytics: () =>
     brandFeatureFlag("courses") && currentBrand()?.id === "gaia-tutor",
+  course_worked_examples: () =>
+    brandFeatureFlag("courses") && currentBrand()?.id !== "gaia-tutor",
   // The quiz card ships with the brand feature that contributes its tool.
   course_quiz_chat: () => brandFeatureFlag("course_material"),
   // The consent section exists only for a brand that declares a consent gate.
@@ -2666,6 +2693,7 @@ export const FEATURE_CATEGORIES = {
     "course_learning_path",
     "course_analytics",
     "course_quiz_chat",
+    "course_worked_examples",
   ],
   settings: [
     "settings_overview",

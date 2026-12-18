@@ -9,6 +9,7 @@ import {
   parseQuizDocument,
   parseSkillsDocument,
 } from "./gaiaContent";
+import { parseWorkedExamplesDocument } from "./workedExamples";
 
 /**
  * Courses are personas with an extra `course` block, kept either in a course
@@ -23,7 +24,8 @@ import {
  *   "skills": "skills-c-programmierung.json",
  *   "quiz": "quiz-c-programmierung.json",
  *   "overviews": { "skills": "skills.html", "quiz": "quiz.html" },
- *   "lernseiten": [{ "skill": "call_by_value_erklaeren", "file": "lernseiten/call_by_value_erklaeren.html" }]
+ *   "lernseiten": [{ "skill": "call_by_value_erklaeren", "file": "lernseiten/call_by_value_erklaeren.html" }],
+ *   "workedExamples": "worked-examples-<slug>.json"
  * }
  * ```
  *
@@ -212,6 +214,25 @@ function normalizeOverviews(overviews, baseUrl) {
   };
 }
 
+/**
+ * Resolves the attachment files of a worked example against the course's
+ * `baseUrl` and keeps a name -> URL map for markdown images.
+ */
+function normalizeWorkedExamples(examples, baseUrl) {
+  const seen = new Set();
+  const out = [];
+  for (const example of examples || []) {
+    if (!example?.id || seen.has(example.id)) continue;
+    seen.add(example.id);
+    const attachmentUrls = {};
+    for (const name of example.attachments || []) {
+      attachmentUrls[name] = resolveAsset(baseUrl, name);
+    }
+    out.push({ ...example, attachmentUrls });
+  }
+  return out;
+}
+
 function normalizeLernseiten(list, baseUrl) {
   if (!Array.isArray(list)) return [];
   const seen = new Set();
@@ -268,15 +289,36 @@ export async function loadCourse(courseId, { force = false } = {}) {
     throw new Error("Course block is missing skills or quiz.");
   }
 
-  const [skillsText, quizText] = await Promise.all([
+  const rawWorkedExamples = block.workedExamples ?? block.worked_examples;
+  const workedExampleFiles = (
+    Array.isArray(rawWorkedExamples) ? rawWorkedExamples : [rawWorkedExamples]
+  )
+    .map(text)
+    .filter(Boolean);
+
+  const [skillsText, quizText, ...workedExamplesTexts] = await Promise.all([
     fetchText(resolveAsset(baseUrl, skillsFile)),
     fetchText(resolveAsset(baseUrl, quizFile)),
+    ...workedExampleFiles.map((file) =>
+      fetchText(resolveAsset(baseUrl, file)),
+    ),
   ]);
 
   const skillsDoc = parseSkillsDocument(skillsText);
   const quizDoc = parseQuizDocument(quizText);
   const lernseiten = normalizeLernseiten(block.lernseiten, baseUrl);
-  const stats = buildCourseStats({ skillsDoc, quizDoc, lernseiten });
+  const workedExamples = normalizeWorkedExamples(
+    workedExamplesTexts.flatMap(
+      (raw) => parseWorkedExamplesDocument(raw).examples,
+    ),
+    baseUrl,
+  );
+  const stats = buildCourseStats({
+    skillsDoc,
+    quizDoc,
+    lernseiten,
+    workedExamples,
+  });
 
   const course = {
     id: text(block.id) || courseIdFromPath(personaPath),
@@ -294,6 +336,7 @@ export async function loadCourse(courseId, { force = false } = {}) {
     groups: skillsDoc.groups,
     overviews: normalizeOverviews(block.overviews, baseUrl),
     lernseiten,
+    workedExamples,
     stats,
   };
 

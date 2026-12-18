@@ -25,6 +25,7 @@ export default function CourseSkillTree({
   onQuizSkill,
   onChatSkill,
   onOpenMaterial,
+  onOpenWorkedExample,
   onFocusSkill,
   onViewMaterial,
   showAllDefault = false,
@@ -243,6 +244,7 @@ export default function CourseSkillTree({
           onQuizSkill={onQuizSkill}
           onChatSkill={onChatSkill}
           onOpenMaterial={onOpenMaterial}
+          onOpenWorkedExample={onOpenWorkedExample}
           onFocusSkill={onFocusSkill}
           onViewMaterial={onViewMaterial}
         />

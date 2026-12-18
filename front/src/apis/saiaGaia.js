@@ -199,13 +199,46 @@ export async function recordQuizFeedback({
   questionId,
   correct,
   selected = [],
+  verdict,
+  score,
   clientAttemptId,
 }) {
-  return callTool("record_quiz_feedback", {
+  const args = {
     course: String(courseId || "").trim(),
     question_id: String(questionId || "").trim(),
     correct: Boolean(correct),
     selected: Array.isArray(selected) ? selected : [],
     client_attempt_id: String(clientAttemptId || "").trim(),
-  });
+  };
+  if (verdict) args.verdict = String(verdict).trim();
+  if (Number.isFinite(Number(score))) args.score = Number(score);
+  return callTool("record_quiz_feedback", args);
+}
+
+/**
+ * Record one judged worked-example question. Worked-example questions are not
+ * quiz-bank entries, so the service takes the example id, event index and the
+ * linked skills directly.
+ */
+export async function recordWorkedExampleFeedback({
+  courseId,
+  exampleId,
+  eventIndex,
+  verdict,
+  correct,
+  score,
+  skills = [],
+  clientAttemptId,
+}) {
+  const args = {
+    course: String(courseId || "").trim(),
+    example_id: String(exampleId || "").trim(),
+    event_index: Number(eventIndex),
+    correct: Boolean(correct),
+    skills: Array.isArray(skills) ? skills : [],
+    client_attempt_id: String(clientAttemptId || "").trim(),
+  };
+  if (verdict) args.verdict = String(verdict).trim();
+  if (Number.isFinite(Number(score))) args.score = Number(score);
+  return callTool("record_worked_example_feedback", args);
 }

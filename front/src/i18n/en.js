@@ -951,6 +951,13 @@ export default {
       step2:
         "Click Show a learning page in the banner. The tutor embeds one of the course's own learning pages in its reply, where you can read and interact with it without leaving the chat.",
     },
+    course_worked_examples: {
+      title: "Work through a worked example",
+      step1:
+        "Open a course and choose the Worked examples tab. Each card starts or resumes one guided example; the history keeps previous attempts and Restart archives the current one.",
+      step2:
+        "Use Continue to reveal the next step or question. A question waits until you submit an answer or skip it.",
+    },
     share_conversation: {
       title: "Share conversation settings",
       step1: "Open the conversation settings panel.",
@@ -1203,6 +1210,7 @@ export default {
       research: "Research",
       organize: "Organize",
       create: "Create",
+      learning: "Learning",
       workflows: "Workflows",
     },
     analyze_paper: {
@@ -1301,6 +1309,50 @@ export default {
       step2: "Copy the downloaded file to the other device or browser.",
       step3:
         "Restore it there with the same passphrase. Matching items are overwritten, new ones are added, and nothing is deleted.",
+    },
+    course_worked_examples: {
+      title: "Work through a worked example with the tutor",
+      description:
+        "Open a course, start a worked example, answer with the AI judge and ask the embedded tutor.",
+      step1: "Open a subscribed course from the Courses section in the sidebar.",
+      step2: "Open the Worked examples tab of the course.",
+      step3: "Start a worked example (or continue a previous attempt).",
+      step4:
+        "Use Weiter to reveal the next step or question. Submit an answer to get the AI judge's verdict, concepts and feedback.",
+      step5:
+        "Ask the tutor in the embedded chat about the visible steps. Type “weiter” to advance, or ask a question about the material.",
+    },
+    course_open_quiz: {
+      title: "Check an open quiz answer with the AI judge",
+      description:
+        "Answer an open course quiz question and read the LLM judge's verdict, concepts and feedback.",
+      step1: "Open a subscribed course from the sidebar.",
+      step2: "Open the Quiz tab of the course.",
+      step3:
+        "Choose an open question, write your answer and click Check. The AI judge compares it with the sample answer and shows its verdict, feedback, found concepts and gaps; with progress consent the result also reaches knowledge tracing.",
+    },
+    course_chat_worked_example: {
+      title: "Start a worked example in the course chat",
+      description:
+        "Ask the course tutor for a worked example and use the inline player right in the chat card.",
+      step1: "Open a subscribed course from the sidebar.",
+      step2: "Start the course chat from the course page.",
+      step3:
+        "Click “Show a worked example” in the course chat banner.",
+      step4:
+        "The tutor's reply contains a card that starts the player directly in the chat. Step through it, answer the question or ask the tutor there.",
+    },
+    rag_answer_verification: {
+      title: "Check an Arcana answer against its sources",
+      description:
+        "Ask about an Arcana collection and inspect source cards, images and AI answer-verification markers.",
+      step1: "Open GWDG Tools in the prompt box.",
+      step2: "Enable tools and select Arcana Tools.",
+      step3: "Add a collection: the owner in the first field, its Arcana name in the second.",
+      step4:
+        "Ask a question about a document, ideally one with a figure or a claim that needs a citation. The answer uses the collection and includes images and source cards where found.",
+      step5:
+        "Check the cited source cards and any verification marker after a sentence: clicking a marker shows the verdict, excerpt and quote with an AI notice. Open a source card to read the cited Markdown with its images.",
     },
   },
   // Chat settings
@@ -1465,6 +1517,15 @@ export default {
 
   // Conversation
   conversation: {
+    answer_verification: {
+      verifying: "Checking the answer against the sources…",
+      verdict_partial: "The sources support this sentence only in part.",
+      verdict_contradicted: "The sources contradict this sentence.",
+      verdict_unsupported: "No cited source supports this sentence.",
+      source: "Excerpt {{n}}",
+      close: "Close",
+      ai_notice: "Checked by an AI judge; an estimate, not a grade.",
+    },
     meta_tokens: "tokens",
     meta_cost: "cost",
     local_tools: "Browser & local tools",
@@ -2264,6 +2325,7 @@ export default {
     tab_mistakes: "Mistakes",
     tab_quiz: "Quiz",
     tab_lernseiten: "Learning pages",
+    tab_worked_examples: "Worked examples",
     tab_material: "Course material",
     tab_analytics: "Analytics",
     tab_skills_review: "Skills (review)",
@@ -2273,6 +2335,7 @@ export default {
     stat_skills: "{{n}} skills",
     stat_questions: "{{n}} questions",
     stat_lernseiten: "{{n}} learning pages",
+    stat_worked_examples: "{{n}} worked examples",
     skills: {
       search: "Search skills",
       empty: "No skills found.",
@@ -2449,7 +2512,7 @@ export default {
       question_label: "Answer",
       sample_answer: "Sample answer",
       open_note:
-        "Open questions are not graded automatically. Compare your answer with the sample answer.",
+        "Open questions are checked against the sample answer by an AI judge; the verdict is an estimate, not a grade.",
       correct: "Correct.",
       incorrect: "Not correct yet.",
       explanation: "Explanation",
@@ -2461,6 +2524,19 @@ export default {
       type_single: "Single answer",
       type_multiple: "Multiple answers",
       type_open: "Open question",
+    },
+    open_answer: {
+      verdict_correct: "Correct",
+      verdict_partially_correct: "Partly correct",
+      verdict_incorrect: "Not correct yet",
+      ai_notice: "Checked by an AI judge",
+      judging: "Checking answer…",
+      judge_error:
+        "The answer could not be checked. Compare it with the sample answer or try again.",
+      retry: "Check again",
+      key_concepts_found: "Concepts found",
+      missing_concepts: "Missing concepts",
+      misconceptions: "To correct",
     },
     material_chat: {
       suggestion_progress: "What can I already do?",
@@ -2479,6 +2555,72 @@ export default {
       block_error: "This quiz question could not be loaded.",
       block_missing: "This question is no longer part of the course.",
       block_loading: "Loading quiz question…",
+    },
+    worked_examples: {
+      title: "Worked examples",
+      description:
+        "Guided step-by-step examples. The app reveals one step at a time; questions pause until you answer or skip them. Progress stays in this browser.",
+      description_review:
+        "Guided step-by-step examples for learners. Drafts and archived examples are included here; learners only see active ones.",
+      empty: "This course has no worked examples yet.",
+      short: "Worked example",
+      open: "Open worked example",
+      open_course_page: "Open on course page",
+      start: "Start",
+      continue: "Continue",
+      view: "View result",
+      restart: "Restart",
+      restart_confirm_title: "Restart worked example?",
+      restart_confirm:
+        "Your current progress is archived and a fresh attempt starts. Previous attempts stay in the history.",
+      cancel: "Cancel",
+      close: "Close",
+      back: "Back to overview",
+      download: "Download",
+      download_aria: "Download worked example {{name}}",
+      history: "History",
+      history_title: "Previous attempts",
+      history_empty: "No attempts yet.",
+      open_session: "Open",
+      progress: "{{done}} of {{total}} sections",
+      state_active: "In progress",
+      state_completed: "Completed",
+      state_archived: "Archived",
+      status_draft: "Draft",
+      status_active: "Active",
+      status_archived: "Archived",
+      step: "Step",
+      step_number: "Step {{n}}",
+      thoughts: "Info",
+      example: "Example",
+      question: "Question",
+      answer_label: "Your answer",
+      answer_placeholder: "Your answer…",
+      your_answer: "Your answer",
+      skipped: "Question skipped.",
+      submit_answer: "Submit answer",
+      skip_question: "Skip question",
+      outline: "Steps",
+      completed: "You have completed this worked example.",
+      readonly: "You are viewing an earlier attempt. It is read-only.",
+      readonly_end: "This attempt was archived and cannot be continued.",
+      print_intro: "Introduction",
+      chat_button: "Show a worked example",
+      chat_prompt:
+        "Please show me a worked example from this course to work through.",
+      block_loading: "Loading worked example…",
+      block_error: "This worked example could not be loaded.",
+      block_missing: "This worked example is no longer part of the course.",
+      tutor_title: "Ask the tutor",
+      tutor_hint:
+        "Ask about the visible sections. Type “weiter” to move to the next section.",
+      tutor_empty: "No questions yet.",
+      tutor_placeholder: "Ask a question about this worked example…",
+      tutor_send: "Send",
+      tutor_busy: "The tutor is answering…",
+      tutor_error: "The tutor could not answer: {{reason}}",
+      tutor_continue_hint: "Tip: type “weiter” to move on.",
+      block_counts: "{{steps}} steps · {{questions}} questions",
     },
     page_chat: {
       button: "Show a learning page",
