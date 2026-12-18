@@ -79,6 +79,7 @@ export default function ModelButton({ localState, setLocalState, modelsData }) {
               setLocalState={setLocalState}
               modelsData={modelsData}
               listOnly
+              autoFocusSearch
               onSelected={close}
             />
           )}

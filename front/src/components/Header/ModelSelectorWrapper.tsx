@@ -17,7 +17,7 @@ import { useToast } from '../../hooks/useToast';
 import E2eeLock from '../Others/E2eeLock';
 import type { ModelInfo } from '../../types/models';
 
-function ModelSelectorWrapper({modelsData, localState, setLocalState, inHeader = false, listOnly = false, onSelected, selectedModel: selectedModelOverride, onChange}: {modelsData: [ModelInfo], localState: any, setLocalState: any, inHeader: boolean, listOnly?: boolean, onSelected?: () => void, selectedModel?: ModelInfo | null, onChange?: (model: ModelInfo) => void}) {
+function ModelSelectorWrapper({modelsData, localState, setLocalState, inHeader = false, listOnly = false, autoFocusSearch = false, onSelected, selectedModel: selectedModelOverride, onChange}: {modelsData: [ModelInfo], localState: any, setLocalState: any, inHeader: boolean, listOnly?: boolean, autoFocusSearch?: boolean, onSelected?: () => void, selectedModel?: ModelInfo | null, onChange?: (model: ModelInfo) => void}) {
   /*
   Render ModelSelectorExtended when the models carry SAIA metadata (detected via
   `description` on the first model), otherwise the plain OpenAI-compatible
@@ -169,9 +169,9 @@ function ModelSelectorWrapper({modelsData, localState, setLocalState, inHeader =
     <>
       {
         hasExtendedModels ? 
-          <ModelSelectorExtended selectedModel={selectedModel} modelsData={visibleModels} inHeader={inHeader} listOnly={listOnly} onSelected={onSelected} onChange={setModel} /> 
+          <ModelSelectorExtended selectedModel={selectedModel} modelsData={visibleModels} inHeader={inHeader} listOnly={listOnly} autoFocusSearch={autoFocusSearch} onSelected={onSelected} onChange={setModel} />
         : 
-          <ModelSelectorSimple selectedModel={selectedModel} modelsData={visibleModels} inHeader={inHeader} listOnly={listOnly} onSelected={onSelected} onChange={setModel} />
+          <ModelSelectorSimple selectedModel={selectedModel} modelsData={visibleModels} inHeader={inHeader} listOnly={listOnly} autoFocusSearch={autoFocusSearch} onSelected={onSelected} onChange={setModel} />
       }
     </>
   )
