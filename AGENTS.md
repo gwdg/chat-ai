@@ -413,6 +413,16 @@ model. A field the deployment *stops* sending is dropped from the snapshot rathe
 warning after the row itself became clean. A deployment without the field (the GWDG
 `chat-ai.academiccloud.de` service marks externality in the name only) therefore still ends up correct.
 
+**A locked brand model is resolved against `/models`, not read from the snapshot.** `models.fixed`
+may list equivalent ids (`deepseek-…` and `bridge/deepseek-…`), and a deployment usually offers only
+one spelling; a chat that kept the other one answered `404 Unknown model/service`. `apis/modelIds.js`
+caches `/models` for five minutes and exposes `pickOfferedModel(candidates)` (async) and
+`peekOfferedModel(candidates)` (cache-only, for synchronous defaults). `getDefaultSettings` seeds the
+offered row when the cache is warm, `useUpdateModelsData` and `ModelSelectorWrapper` replace a stored
+default/open chat with it, and `hooks/useSendMessage.jsx` resolves it again before every send, so
+neither a persisted profile nor an imported conversation can put the unoffered spelling on the wire.
+The order is the brand's, so which equivalent id wins is deterministic.
+
 The `(External)` marker is also what kept a model out of the demand updater, and that is
 why removing it from in-house bridge models needed a second skip: `bg_worker/demand_updater.py`
 skips names starting with `SAIA_BRIDGE_MODEL_PREFIX` too, because a bridge row is never in the

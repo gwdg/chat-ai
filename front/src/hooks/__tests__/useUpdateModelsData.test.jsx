@@ -122,6 +122,35 @@ describe("useUpdateModelsData", () => {
     );
   });
 
+  it("moves a locked brand default to the pinned id the deployment offers", async () => {
+    // The brand pins both spellings; `/models` lists only the bridge one. A
+    // profile that stored the bare spelling must not keep sending it: the
+    // gateway answers `404 Unknown model/service`.
+    api.brand.value = {
+      restrictions: {
+        models: {
+          fixed: ["deepseek-v4.1-flash-1017", "bridge/deepseek-v4.1-flash-1017"],
+        },
+      },
+    };
+    api.defaultModel.value = {
+      id: "deepseek-v4.1-flash-1017",
+      name: "DeepSeek V4.1 Flash 1017",
+    };
+    api.getModelsData.mockResolvedValue([
+      { id: "bridge/deepseek-v4.1-flash-1017", name: "DeepSeek V4.1 Flash 1017" },
+    ]);
+
+    renderHook(() => useUpdateModelsData());
+
+    await waitFor(() =>
+      expect(api.setDefaultModel).toHaveBeenCalledWith({
+        id: "bridge/deepseek-v4.1-flash-1017",
+        name: "DeepSeek V4.1 Flash 1017",
+      }),
+    );
+  });
+
   it("refreshes the stored default model when the deployment corrects it", async () => {
     // The default model was picked while the bridge still copied "(External)"
     // into an in-house model's name; `/models` now answers the same id without

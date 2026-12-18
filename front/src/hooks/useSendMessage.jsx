@@ -5,6 +5,8 @@ import { useModal } from "../modals/ModalContext";
 import { useToast } from "./useToast";
 import { MetaChatSendContext } from "../context/MetaChatContext";
 import { ArcanaChatSendContext } from "../context/ArcanaChatContext";
+import { brandModelPolicy, isBrandLocked } from "../config/brandPolicy";
+import { pickOfferedModel } from "../apis/modelIds";
 import {
   selectAllMemories,
   selectDefaultMemoryGroup,
@@ -39,6 +41,22 @@ export function useSendMessage() {
 
   // Make this async
   return async ({localState, setLocalState, formSubmission, speechMode = false}) => {
+    // A brand that locks the model decides it, so a cached or imported snapshot
+    // must not reach the request. Resolve the pinned id against `/models` (in the
+    // order the brand lists its equivalent spellings) and send that row; a
+    // gateway that lists only `bridge/…` answered `404 Unknown model/service`
+    // for the stored bare spelling.
+    if (isBrandLocked("model")) {
+      const { candidates } = brandModelPolicy();
+      const pinned = await pickOfferedModel(candidates);
+      if (pinned?.id && pinned.id !== localState?.settings?.model?.id) {
+        localState = {
+          ...localState,
+          settings: { ...localState.settings, model: pinned },
+        };
+      }
+    }
+
     const override = localState?.settings?.memory_mode_override;
     const effectiveMemoryMode =
       override === undefined || override === null || override === "default"

@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { getModelsData } from "../apis/getModelsData";
 import { withoutServiceModels } from "../apis/serviceModels";
-import { applyBrandModelPolicy } from "../config/brandPolicy";
+import { applyBrandModelPolicy, brandModelPolicy, isBrandLocked } from "../config/brandPolicy";
 import { useBrand } from "../config/BrandProvider";
 import { useToast } from "./useToast";
 import { useModal } from "../modals/ModalContext";
@@ -58,6 +58,21 @@ export function useUpdateModelsData() {
     const interval = setInterval(updateModelsData, 30000);
     return () => clearInterval(interval);
   }, [updateModelsData]);
+
+  // A locked brand model is the institution's choice, not a cached snapshot: as
+  // soon as `/models` answers, the default becomes the pinned row the deployment
+  // actually offers. Without this, a profile that stored the other spelling of
+  // an equivalent id kept sending it and the gateway answered
+  // `404 Unknown model/service`.
+  useEffect(() => {
+    if (!isBrandLocked("model", brand)) return;
+    const { candidates } = brandModelPolicy(brand);
+    const pinned = candidates
+      .map((id) => modelsData.find((model) => model?.id === id))
+      .find(Boolean);
+    if (!pinned || defaultModel?.id === pinned.id) return;
+    dispatch(setDefaultModel(pinned));
+  }, [brand, modelsData, defaultModel, dispatch]);
 
   /*
   `user_settings.model` is a snapshot of the row the user picked: it carries the

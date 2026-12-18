@@ -2,10 +2,11 @@ import { v4 as uuidv4 } from "uuid";
 import { getConversation, getFolder, listConversationMetas } from "../db";
 import { currentBrand, localizeBrandValue } from "../config/brands";
 import {
-  brandFixedModel,
+  brandModelPolicy,
   isBrandExternalAllowed,
   isBrandLocked,
 } from "../config/brandPolicy";
+import { peekOfferedModel } from "../apis/modelIds";
 import { dataClassificationDefault } from "../config/dataClassification";
 import { processContentItems } from "./sendMessage";
 import packageJson from "../../package.json";
@@ -107,12 +108,23 @@ export const getDefaultSettings = (userSettings = {}) => {
  * agent/mcp.ts).
  */
 const applyBrandRestrictionsToDefaults = (settings, deploymentDefaults = {}) => {
-  const fixedModel = brandFixedModel();
-  // Unknown capabilities are safer than the previous model's: the model selector
-  // replaces this stub with the real entry from `/models` once it loads, and a
-  // stale name would show the wrong model until then.
-  if (fixedModel && settings.model?.id !== fixedModel) {
-    settings.model = { id: fixedModel, name: fixedModel, input: [], output: [] };
+  const { candidates } = brandModelPolicy();
+  // A pinned model may be listed under more than one equivalent id. Use the row
+  // this deployment actually offers when `/models` has already answered, so a new
+  // chat never starts on the spelling the gateway rejects
+  // (`404 Unknown model/service`). Before the first fetch the preferred pin
+  // stands in; the send path resolves it again.
+  const offered = peekOfferedModel(candidates);
+  const pinnedModel = offered?.id || candidates[0] || null;
+  if (pinnedModel) {
+    if (offered) {
+      if (settings.model?.id !== offered.id) settings.model = { ...offered };
+    } else if (settings.model?.id !== pinnedModel) {
+      // Unknown capabilities are safer than the previous model's: the model
+      // selector replaces this stub with the real entry from `/models` once it
+      // loads, and a stale name would show the wrong model until then.
+      settings.model = { id: pinnedModel, name: pinnedModel, input: [], output: [] };
+    }
   }
   // Locked GWDG Tools: the deployment decides which tools a chat offers, so a
   // stored or imported preference cannot turn one on behind the institution.

@@ -84,4 +84,34 @@ describe("ModelSelectorWrapper data classification", () => {
     ]);
     expect(captured.selected.id).toBe("external");
   });
+
+  it("runs a locked brand model on the pinned id the deployment offers", () => {
+    brandState.brand = {
+      id: "test",
+      restrictions: {
+        models: { fixed: ["bare-model", "bridge/bare-model"] },
+      },
+    };
+    const setLocalState = vi.fn();
+    render(
+      <Provider
+        store={configureStore({
+          reducer: { user_settings: userSettingsReducer },
+        })}
+      >
+        <ModelSelectorWrapper
+          modelsData={[{ id: "bridge/bare-model", name: "Bare Model", input: [] }]}
+          localState={{ id: "chat-1", settings: { model: { id: "bare-model" } } }}
+          setLocalState={setLocalState}
+          inHeader={false}
+        />
+      </Provider>,
+    );
+
+    expect(setLocalState).toHaveBeenCalled();
+    const updater = setLocalState.mock.calls[0][0];
+    expect(
+      updater({ settings: { model: { id: "bare-model" } } }).settings.model,
+    ).toMatchObject({ id: "bridge/bare-model", name: "Bare Model" });
+  });
 });
