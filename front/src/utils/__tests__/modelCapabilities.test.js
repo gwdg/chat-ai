@@ -28,9 +28,8 @@ describe("modelSupportsReasoning", () => {
 });
 
 describe("modelSupportsFileType", () => {
-  it("lets every GPT model accept unprocessed PDF and DOCX files", () => {
+  it("lets GPT-5/6 models accept unprocessed PDF and DOCX files", () => {
     const ids = [
-      "openai-gpt-oss-120b",
       "openai-gpt5",
       "openai-gpt5-mini",
       "openai-gpt5-nano",
@@ -52,5 +51,15 @@ describe("modelSupportsFileType", () => {
       expect(modelSupportsFileType(model, "pdf")).toBe(true);
       expect(modelSupportsFileType(model, "docx")).toBe(true);
     }
+  });
+
+  it("does not mark the text-only gpt-oss-120b as supporting binary documents", () => {
+    const model = {
+      id: "openai-gpt-oss-120b",
+      input: ["text"],
+      output: ["text"],
+    };
+    expect(modelSupportsFileType(model, "pdf")).toBe(false);
+    expect(modelSupportsFileType(model, "docx")).toBe(false);
   });
 });

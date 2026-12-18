@@ -1,5 +1,4 @@
 {
     "reasoning_effort": 1,
-    "reasoning_options": ["low", "medium", "high"],
-    "supports_binary": true
+    "reasoning_options": ["low", "medium", "high"]
 }
