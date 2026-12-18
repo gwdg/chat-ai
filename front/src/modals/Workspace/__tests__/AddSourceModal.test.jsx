@@ -9,6 +9,8 @@ const api = vi.hoisted(() => ({
   agents: [],
   settings: { tools: { mcp: false }, mcp_servers: [] },
   importGit: true,
+  supportsImport: false,
+  importFolder: vi.fn(),
 }));
 
 vi.mock("../../../db/workspaceDb", () => ({
@@ -28,6 +30,15 @@ vi.mock("../../../agents/agentStore", () => ({
 
 vi.mock("../../../workspace/cloneIntoWorkspace", () => ({
   cloneIntoWorkspace: (...args) => api.cloneIntoWorkspace(...args),
+}));
+
+vi.mock("../../../workspace/importLocalFolder", () => ({
+  supportsDirectoryImport: () => api.supportsImport,
+  localFolderName: (files) =>
+    files[0]?.webkitRelativePath?.split("/")[0] ||
+    files[0]?.name ||
+    "folder",
+  importLocalFolderFiles: (...args) => api.importFolder(...args),
 }));
 
 vi.mock("../../../config/deployment", () => ({
@@ -70,8 +81,18 @@ beforeEach(() => {
   api.cloneIntoWorkspace.mockReset();
   api.agents = [];
   api.importGit = true;
+  api.supportsImport = false;
+  api.importFolder.mockReset();
+  api.importFolder.mockResolvedValue({
+    name: "project",
+    path: "/project",
+    imported: 2,
+    failed: 0,
+    errors: [],
+  });
   api.settings.tools.mcp = false;
   api.settings.mcp_servers = [];
+  delete window.showDirectoryPicker;
   vi.spyOn(console, "warn").mockImplementation(() => {});
   Object.defineProperty(window, "isSecureContext", {
     value: true,
@@ -214,6 +235,82 @@ describe("AddSourceModal local folder", () => {
 
     expect(screen.getByText(/needs a secure page/i)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Choose folder…" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "OK" })).toBeDisabled();
+  });
+});
+
+describe("AddSourceModal Firefox folder fallback", () => {
+  const relativeFile = (path, text) => {
+    const file = new File([text], path.split("/").pop(), {
+      type: "text/plain",
+    });
+    Object.defineProperty(file, "webkitRelativePath", { value: path });
+    return file;
+  };
+
+  it("imports a copied folder when showDirectoryPicker is unavailable", async () => {
+    api.supportsImport = true;
+    const files = [
+      relativeFile("project/a.txt", "a"),
+      relativeFile("project/sub/b.txt", "b"),
+    ];
+    const onClose = vi.fn();
+    const onAdded = vi.fn();
+
+    render(
+      <AddSourceModal
+        isOpen
+        workspaceId="ws-1"
+        onClose={onClose}
+        onAdded={onAdded}
+      />,
+    );
+
+    expect(
+      screen.getByText(/Firefox does not allow live access/i),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("checkbox", { name: /read-only/i }),
+    ).toBeNull();
+    expect(screen.getByRole("button", { name: "OK" })).toBeDisabled();
+
+    fireEvent.change(screen.getByTestId("local-folder-import-input"), {
+      target: { files },
+    });
+
+    expect(await screen.findByTestId("local-source-folder")).toHaveTextContent(
+      "project",
+    );
+    expect(screen.getByRole("button", { name: "OK" })).toBeEnabled();
+    confirm();
+
+    await waitFor(() =>
+      expect(api.importFolder).toHaveBeenCalledWith(
+        "ws-1",
+        files,
+        expect.objectContaining({ onProgress: expect.any(Function) }),
+      ),
+    );
+    expect(api.addSource).not.toHaveBeenCalled();
+    await waitFor(() =>
+      expect(onAdded).toHaveBeenCalledWith(
+        expect.objectContaining({ path: "/project" }),
+      ),
+    );
+    expect(onClose).toHaveBeenCalled();
+  });
+
+  it("says so when neither a directory picker nor folder import is available", () => {
+    api.supportsImport = false;
+
+    render(<AddSourceModal isOpen workspaceId="ws-1" onClose={vi.fn()} />);
+
+    expect(
+      screen.getByText("This browser cannot open local folders."),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Import folder (copy)…" }),
+    ).toBeDisabled();
     expect(screen.getByRole("button", { name: "OK" })).toBeDisabled();
   });
 });

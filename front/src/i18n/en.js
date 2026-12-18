@@ -3830,7 +3830,10 @@ export default {
       title: "Storage locations",
       source_broken: "{{name}} is not working right now.",
       source_needs_permission:
-        "{{name}} has lost access permission — open it and allow access again.",
+        "{{name}} has lost access permission — reconnect the folder and allow access. After a browser restart, choose “Allow on every visit” so the permission persists.",
+      permission_expired_hint:
+        "Browser permission for this folder expired. Reconnect and choose “Allow on every visit” in the browser prompt so it stays accessible after a restart.",
+      reconnect: "Reconnect",
       source_unreachable:
         "{{name}} could not be reached — the service is not answering right now.",
       source_error_detail: "{{name}} could not be opened: {{detail}}",
@@ -3917,6 +3920,7 @@ export default {
     add_source: "Add source",
     source_kind: "Source type",
     choose_folder: "Choose folder…",
+    choose_folder_import: "Import folder (copy)…",
     no_sources: "Add a local folder, a Git repository, or an MCP server.",
     select_source: "Select a source to browse its files.",
     source_label: "Label",
@@ -3934,6 +3938,9 @@ export default {
     "kind_saia-rag": "SAIA document collections",
     local_hint:
       "The browser asks for access to the folder. The folder stays on this device and is never uploaded.",
+    local_import_hint:
+      "Firefox does not allow live access to a local folder. The folder will be copied into this workspace's browser storage; later changes in the original folder are not synced back.",
+    import_progress: "Importing files… {{done}} / {{total}}",
     local_unsupported: "This browser cannot open local folders.",
     local_insecure:
       "Opening local folders needs a secure page: use https:// or http://localhost.",
