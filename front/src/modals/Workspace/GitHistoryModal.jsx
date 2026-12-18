@@ -75,7 +75,7 @@ export default function GitHistoryModal({
         <GitErrorLine error={error} />
 
         {loading ? (
-          <p className="px-1 py-3 text-xs text-base-content/50">
+          <p className="px-1 py-3 text-xs text-base-content/70">
             {t("common.loading")}
           </p>
         ) : commits && commits.length === 0 ? (
@@ -91,13 +91,13 @@ export default function GitHistoryModal({
               >
                 <History
                   size={13}
-                  className="mt-0.5 shrink-0 text-base-content/40"
+                  className="mt-0.5 shrink-0 text-base-content/70"
                 />
                 <div className="min-w-0 flex-1">
                   <p className="whitespace-pre-wrap break-words text-xs font-medium text-base-content">
                     {commit.message || t("workspace.git.no_message")}
                   </p>
-                  <p className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[10px] text-base-content/50">
+                  <p className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[10px] text-base-content/70">
                     <span className="truncate">
                       {commit.author || t("workspace.git.unknown_author")}
                     </span>

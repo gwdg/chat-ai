@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { useTranslation } from "react-i18next";
 
 import CollapsibleFooter from "../Footer/CollapsibleFooter";
 import AnnouncementBar from "../Header/AnnouncementBar";
@@ -39,6 +40,7 @@ export default function AppFrame({
   rightPanel = null,
   overlay = null,
 }: AppFrameProps) {
+  const { t } = useTranslation();
   const { isCompact } = usePanelLayout();
   const rightPanelOpen = useRightPanelOpen();
   // A compact screen shows one panel at a time; the announced state of a panel
@@ -49,8 +51,14 @@ export default function AppFrame({
 
   return (
     <div className="flex h-dvh min-h-0">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-[2000] focus:rounded-xl focus:bg-base-100 focus:px-3 focus:py-2 focus:text-sm focus:text-base-content focus:shadow-lg focus:outline-none focus:ring-2 focus:ring-accent/50"
+      >
+        {t("common.skip_to_main")}
+      </a>
       <div className="grid min-h-0 min-w-0 flex-1 grid-rows-[auto_1fr]">
-        <div className="min-w-0 overflow-x-clip">
+        <header className="min-w-0 overflow-x-clip">
           {isFeatureEnabled("tutorials") && <TourManager />}
           <AnnouncementBar />
           <Header
@@ -60,7 +68,7 @@ export default function AppFrame({
             userData={userData}
             showRightPanelToggle={Boolean(rightPanel)}
           />
-        </div>
+        </header>
 
         <div
           className={`relative grid min-h-0 grid-cols-1 grid-rows-[1fr_auto] gap-y-1 overflow-hidden bg-base-200 ${
@@ -78,9 +86,13 @@ export default function AppFrame({
 
         <div className="flex min-h-0 min-w-0 flex-1 gap-2">
           {showCenter && (
-            <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+            <main
+              id="main-content"
+              tabIndex={-1}
+              className="flex min-h-0 min-w-0 flex-1 flex-col focus:outline-none"
+            >
               {children}
-            </div>
+            </main>
           )}
           {rightPanel}
         </div>

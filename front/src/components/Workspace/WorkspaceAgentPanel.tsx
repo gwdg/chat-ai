@@ -48,14 +48,14 @@ function AgentOption({
       <Icon
         size={17}
         className={`mt-0.5 shrink-0 ${
-          selected ? "text-accent" : "text-base-content/55"
+          selected ? "text-accent" : "text-base-content/70"
         }`}
       />
       <span className="min-w-0 flex-1">
         <span className="block text-xs font-semibold leading-tight text-base-content">
           {title}
         </span>
-        <span className="mt-0.5 line-clamp-2 block text-[11px] leading-snug text-base-content/55">
+        <span className="mt-0.5 line-clamp-2 block text-[11px] leading-snug text-base-content/70">
           {description}
         </span>
       </span>
@@ -177,7 +177,7 @@ export default function WorkspaceAgentPanel({
     >
       {framed && (
         <div className="flex items-center justify-between px-1 py-0.5">
-          <span className="text-[10px] font-semibold uppercase tracking-wider text-base-content/45">
+          <span className="text-[10px] font-semibold uppercase tracking-wider text-base-content/70">
             {t("workspace.agent.title")}
           </span>
         </div>
@@ -213,20 +213,20 @@ export default function WorkspaceAgentPanel({
       {pickerKind && (
         <div className="mt-1.5 border-t border-base-300 pt-1.5">
           <div className="flex items-center justify-between px-1 pb-1">
-            <span className="text-[10px] font-semibold uppercase tracking-wider text-base-content/45">
+            <span className="text-[10px] font-semibold uppercase tracking-wider text-base-content/70">
               {t("workspace.agent.choose_existing")}
             </span>
             <button
               type="button"
               onClick={() => setPickerKind(null)}
-              className="rounded px-1 text-[10px] font-semibold text-base-content/50 transition hover:text-base-content"
+              className="rounded px-1 text-[10px] font-semibold text-base-content/70 transition hover:text-base-content"
             >
               {t("workspace.agent.back")}
             </button>
           </div>
           <div className="flex flex-col gap-1">
             {agentsOfKind.length === 0 ? (
-              <p className="px-1 py-1 text-[10px] text-base-content/50">
+              <p className="px-1 py-1 text-[10px] text-base-content/70">
                 {t("workspace.agent.no_agents")}
               </p>
             ) : (
@@ -247,7 +247,7 @@ export default function WorkspaceAgentPanel({
                       <span className="block truncate text-xs font-medium text-base-content">
                         {agent.name}
                       </span>
-                      <span className="block truncate text-[10px] text-base-content/50">
+                      <span className="block truncate text-[10px] text-base-content/70">
                         {attached
                           ? t("workspace.agent.in_use")
                           : t("workspace.agent.available")}

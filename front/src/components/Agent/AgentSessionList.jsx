@@ -99,13 +99,13 @@ const SessionRow = ({
           title={t(`agents.status_${effectiveStatus}`)}
           aria-label={t(`agents.status_${effectiveStatus}`)}
         />
-        <Icon size={11} className="shrink-0 text-base-content/45" />
+        <Icon size={11} className="shrink-0 text-base-content/70" />
         <span className="min-w-0 flex-1 truncate">
           {sessionDisplayLabel(agent, session, ordinal)}
         </span>
         {lastUserAt ? (
           <span
-            className="shrink-0 text-[9px] tabular-nums text-base-content/45"
+            className="shrink-0 text-[9px] tabular-nums text-base-content/70"
             title={t("agents.last_user_message")}
           >
             {formatRelativeTime(lastUserAt)}
@@ -119,7 +119,7 @@ const SessionRow = ({
       </button>
       <Popover className="relative shrink-0">
         <PopoverButton
-          className="flex h-5 w-5 items-center justify-center rounded text-base-content/40 opacity-0 transition hover:bg-base-300 hover:text-base-content focus:opacity-100 group-hover:opacity-100"
+          className="flex h-5 w-5 items-center justify-center rounded text-base-content/70 opacity-0 transition hover:bg-base-300 hover:text-base-content focus:opacity-100 group-hover:opacity-100"
           title={t("agents.session_options")}
           aria-label={t("agents.session_options")}
         >
@@ -135,7 +135,7 @@ const SessionRow = ({
             <>
               {workspaces.length > 0 && (
                 <>
-                  <div className="px-2 pb-0.5 pt-1 text-[10px] font-semibold uppercase tracking-wide text-base-content/45">
+                  <div className="px-2 pb-0.5 pt-1 text-[10px] font-semibold uppercase tracking-wide text-base-content/70">
                     {t("agents.attach_to_workspace")}
                   </div>
                   {workspaces.map((workspace) => {
@@ -312,7 +312,7 @@ export default function AgentSessionList({
     >
       {showHeader && (
         <div className="mb-1 flex items-center justify-between px-1">
-          <span className="flex min-w-0 items-center gap-1 truncate text-[10px] font-semibold uppercase tracking-wide text-base-content/45">
+          <span className="flex min-w-0 items-center gap-1 truncate text-[10px] font-semibold uppercase tracking-wide text-base-content/70">
             <span className="truncate">
               {t("agents.sessions")}
               {tree?.all?.length ? ` (${tree.all.length})` : ""}
@@ -334,7 +334,7 @@ export default function AgentSessionList({
               type="button"
               onClick={() => onCreate?.(agent)}
               disabled={creating}
-              className="flex h-5 w-5 items-center justify-center rounded text-base-content/50 hover:bg-base-200 hover:text-base-content disabled:opacity-50"
+              className="flex h-5 w-5 items-center justify-center rounded text-base-content/70 hover:bg-base-200 hover:text-base-content disabled:opacity-50"
               title={t("agents.new_session")}
               aria-label={t("agents.new_session")}
             >
@@ -349,7 +349,7 @@ export default function AgentSessionList({
       )}
       <div className="max-h-56 space-y-0.5 overflow-y-auto">
         {roots.length === 0 && (
-          <p className="px-2 py-1 text-[10px] text-base-content/45">
+          <p className="px-2 py-1 text-[10px] text-base-content/70">
             {t(emptyKey)}
           </p>
         )}

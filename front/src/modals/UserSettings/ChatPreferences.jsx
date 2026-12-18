@@ -160,7 +160,7 @@ export function MemoryPreference() {
               type="button"
               aria-pressed={selected}
               onClick={() => dispatch(setMemoryMode(option.value))}
-              className={`tab min-w-0 text-xs font-medium ${selected ? "tab-active text-accent!" : ""}`}
+              className={`tab min-w-0 text-xs font-medium ${selected ? "tab-active text-accent!" : "text-base-content/70!"}`}
             >
               <span className="block truncate">
                 {t(
@@ -388,7 +388,7 @@ function SegmentedPreference({ label, description, options, value, onChange }) {
               type="button"
               aria-pressed={selected}
               onClick={() => onChange(option.value)}
-              className={`tab text-xs font-medium ${selected ? "tab-active text-accent!" : ""}`}
+              className={`tab text-xs font-medium ${selected ? "tab-active text-accent!" : "text-base-content/70!"}`}
             >
               {option.label}
             </button>

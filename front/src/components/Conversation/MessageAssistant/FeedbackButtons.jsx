@@ -46,6 +46,8 @@ export default function FeedbackButtons({
         type="button"
         onClick={sendFeedbackThumbsUp}
         title={t("feedback.thumbsup")}
+        aria-label={t("feedback.thumbsup")}
+        aria-pressed={msg?.feedback?.rating == 1}
         className="inline-grid h-[22px] w-[22px] cursor-pointer place-items-center"
       >
         <ThumbsUp
@@ -57,6 +59,8 @@ export default function FeedbackButtons({
         type="button"
         onClick={sendFeedbackThumbsDown}
         title={t("feedback.thumbsdown")}
+        aria-label={t("feedback.thumbsdown")}
+        aria-pressed={msg?.feedback?.rating == -1}
         className="inline-grid h-[22px] w-[22px] cursor-pointer place-items-center"
       >
         <ThumbsDown
@@ -68,6 +72,7 @@ export default function FeedbackButtons({
         type="button"
         onClick={editFeedback}
         title={t("feedback.send")}
+        aria-label={t("feedback.send")}
         className="inline-grid h-[22px] w-[22px] cursor-pointer place-items-center"
       >
         <MessageCircleReply

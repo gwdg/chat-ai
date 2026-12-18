@@ -191,7 +191,7 @@ export default function CourseMetaChatPage() {
     <MetaChatSendContext.Provider value={send}>
       <div className="flex h-dvh min-h-0">
         <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-          <div className="min-w-0 overflow-x-clip">
+          <header className="min-w-0 overflow-x-clip">
             <AnnouncementBar />
             <Header
               className="md:hidden"
@@ -200,7 +200,7 @@ export default function CourseMetaChatPage() {
               modelsData={modelsData}
               userData={userData}
             />
-          </div>
+          </header>
 
           <div
             className="
@@ -221,7 +221,13 @@ export default function CourseMetaChatPage() {
             />
 
             <div className="flex min-h-0 min-w-0 flex-1 gap-2">
-              <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+              <main
+                id="main-content"
+                className="flex min-h-0 min-w-0 flex-1 flex-col"
+              >
+                <h1 className="sr-only">
+                  {t("course.meta.title")} · {t("course.meta.subtitle")}
+                </h1>
                 <div className="mx-auto w-full md:max-w-[85vw] xl:max-w-[1300px]">
                   <HallucinationWarning />
                 </div>
@@ -301,7 +307,7 @@ export default function CourseMetaChatPage() {
                     hideCloseButton
                   />
                 </div>
-              </div>
+              </main>
               {showPlanner && (
                 <CoursePlannerPanel
                   courses={courses}

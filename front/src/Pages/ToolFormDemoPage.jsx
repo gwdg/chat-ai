@@ -13,7 +13,7 @@ export default function ToolFormDemoPage() {
   const [submitted, setSubmitted] = useState(null);
 
   return (
-    <div className="min-h-dvh bg-base-100 px-4 py-8 text-base-content">
+    <main className="min-h-dvh bg-base-100 px-4 py-8 text-base-content">
       <div className="mx-auto flex w-full max-w-2xl flex-col gap-4">
         <div className="flex flex-col gap-1">
           <h1 className="text-xl font-semibold">{t("tool_form_demo.title")}</h1>
@@ -38,6 +38,6 @@ export default function ToolFormDemoPage() {
           </div>
         )}
       </div>
-    </div>
+    </main>
   );
 }

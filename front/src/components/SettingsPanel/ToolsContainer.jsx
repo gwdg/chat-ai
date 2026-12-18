@@ -323,6 +323,18 @@ export default function ToolsContainer({ localState, setLocalState }) {
     : null;
   const detailState = detailTool ? getToolState(detailTool.key) : null;
 
+  const decorativeToggle = (checked, className = "") => (
+    <span
+      aria-hidden="true"
+      aria-checked={checked ? "true" : "false"}
+      style={{ "--size": "1.25rem" }}
+      className={[
+        "toggle toggle-sm toggle-success pointer-events-none shrink-0",
+        className,
+      ].join(" ")}
+    />
+  );
+
   const toolSwitch = ({
     active,
     onToggle,
@@ -331,29 +343,20 @@ export default function ToolsContainer({ localState, setLocalState }) {
     className = "",
     dataGuide,
   }) => (
-    <button
-      type="button"
+    <input
+      type="checkbox"
       role="switch"
+      checked={active}
       aria-checked={active}
       aria-label={label}
       data-guide={dataGuide}
       disabled={disabled}
-      onClick={onToggle}
+      onChange={onToggle}
       className={[
-        "inline-flex shrink-0 cursor-pointer disabled:cursor-not-allowed disabled:opacity-50",
+        "toggle toggle-sm toggle-success shrink-0 cursor-pointer disabled:cursor-not-allowed disabled:opacity-50",
         className,
       ].join(" ")}
-    >
-      <input
-        type="checkbox"
-        readOnly
-        checked={active}
-        disabled={disabled}
-        className="toggle toggle-sm toggle-success pointer-events-none"
-        tabIndex={-1}
-        aria-hidden="true"
-      />
-    </button>
+    />
   );
 
   const warningTooltip = (key) =>
@@ -384,14 +387,7 @@ export default function ToolsContainer({ localState, setLocalState }) {
               onClick={() => toggleAgenticMode(!agenticMode)}
               className="inline-flex shrink-0 cursor-pointer"
             >
-              <input
-                type="checkbox"
-                readOnly
-                checked={agenticMode}
-                className="toggle toggle-sm toggle-success pointer-events-none"
-                tabIndex={-1}
-                aria-hidden="true"
-              />
+              {decorativeToggle(agenticMode)}
             </button>
             {agenticMode ? (
               <span className="text-sm font-medium text-success">
@@ -407,6 +403,7 @@ export default function ToolsContainer({ localState, setLocalState }) {
         <div className="flex items-center gap-3 select-none">
           <button
             type="button"
+            aria-pressed={toolsEnabled}
             onClick={() =>
               setLocalState((prev) => ({
                 ...prev,
@@ -422,12 +419,9 @@ export default function ToolsContainer({ localState, setLocalState }) {
                 : t("settings.tools_disabled")
             }
           >
-            <input
-              type="checkbox"
+            <span
               aria-hidden="true"
-              tabIndex={-1}
-              readOnly
-              checked={toolsEnabled}
+              aria-checked={toolsEnabled ? "true" : "false"}
               className="toggle toggle-success pointer-events-none"
             />
           </button>
@@ -561,7 +555,11 @@ export default function ToolsContainer({ localState, setLocalState }) {
                     <button
                       type="button"
                       onClick={() => setDetailKey(key)}
-                      aria-label={t("settings.tool_details", { name: label })}
+                      aria-label={t("settings.tool_details", {
+                        name: legacy
+                          ? `${label} ${t("settings.arcana_legacy_badge")}`
+                          : label,
+                      })}
                       data-guide={`tool-${key}`}
                       title={title}
                       className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 text-left"
@@ -574,9 +572,12 @@ export default function ToolsContainer({ localState, setLocalState }) {
                         {label}
                       </span>
                       {legacy && (
-                        <span className="badge badge-ghost badge-xs shrink-0">
-                          {t("settings.arcana_legacy_badge")}
-                        </span>
+                        <>
+                          {" "}
+                          <span className="badge badge-ghost badge-xs shrink-0">
+                            {t("settings.arcana_legacy_badge")}
+                          </span>
+                        </>
                       )}
                       {(key === "web_search" || key === "mcp") && (
                         <Tooltip text={warningTooltip(key)}>
@@ -600,7 +601,7 @@ export default function ToolsContainer({ localState, setLocalState }) {
                         onClick={() => setDetailKey(key)}
                         tabIndex={-1}
                         aria-hidden="true"
-                        className="flex h-3.5 w-3.5 shrink-0 cursor-pointer items-center justify-center rounded text-base-content/50 hover:text-base-content"
+                        className="flex h-3.5 w-3.5 shrink-0 cursor-pointer items-center justify-center rounded text-base-content/70 hover:text-base-content"
                       >
                         <ChevronRight className="h-3.5 w-3.5" />
                       </button>
@@ -646,15 +647,7 @@ export default function ToolsContainer({ localState, setLocalState }) {
                       data-testid="tool-row-trail"
                       className="flex shrink-0 items-center gap-0.5"
                     >
-                      <input
-                        type="checkbox"
-                        aria-hidden="true"
-                        tabIndex={-1}
-                        readOnly
-                        checked={active}
-                        disabled={disabled}
-                        className="toggle toggle-sm toggle-success pointer-events-none shrink-0"
-                      />
+                      {decorativeToggle(active)}
                       <span aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />
                     </span>
                   </button>

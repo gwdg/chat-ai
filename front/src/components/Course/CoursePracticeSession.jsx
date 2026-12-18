@@ -251,7 +251,7 @@ export default function CoursePracticeSession({
       {!started && (
         <div className="flex flex-wrap items-end gap-3">
           <label className="form-control">
-            <span className="mb-1 text-[10px] font-semibold uppercase tracking-wide text-base-content/50">
+            <span className="mb-1 text-[10px] font-semibold uppercase tracking-wide text-base-content/70">
               {t("course.session.size")}
             </span>
             <select

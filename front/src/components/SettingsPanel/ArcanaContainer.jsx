@@ -261,7 +261,7 @@ const ArcanaContainer = ({
                 className="input w-full font-mono text-xs"
               />
               <span
-                className="shrink-0 text-xs text-base-content/40"
+                className="shrink-0 text-xs text-base-content/70"
                 aria-hidden="true"
               >
                 /

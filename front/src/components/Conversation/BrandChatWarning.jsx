@@ -48,7 +48,7 @@ export default function BrandChatWarning() {
     <div className="mx-auto w-full max-w-3xl select-none rounded-lg border border-base-300 bg-base-100 px-3 py-2 flex gap-2 items-center shadow-sm dark:shadow-dark">
       <TriangleAlert className="h-[18px] min-w-[18px] text-accent" />
       <div
-        className="flex-1 text-base-content text-sm [&_p]:mb-1 [&_p:last-child]:mb-0 [&_strong]:font-semibold [&_a]:text-accent [&_a:hover]:underline"
+        className="flex-1 text-base-content text-sm [&_p]:mb-1 [&_p:last-child]:mb-0 [&_strong]:font-semibold [&_a]:text-accent [&_a]:underline"
         dangerouslySetInnerHTML={{ __html: clean }}
       />
       {dismissible && (

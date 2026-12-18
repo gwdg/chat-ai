@@ -87,7 +87,7 @@ import { SECTION_BOTTOM, SECTION_TOP } from "./sectionSpacing";
 import PinnedSection from "./PinnedSection";
 import { showAdvancedSidebarSections } from "./sidebarVisibility";
 import SidebarUserCard from "./SidebarUserCard";
-import UserContainer from "../Header/UserContainer";
+import UserContainer, { getUserInitials } from "../Header/UserContainer";
 import { usePanelLayout } from "../../hooks/usePanelLayout";
 import AiServicesMenu from "./AiServicesMenu";
 import { useToast } from "../../hooks/useToast";
@@ -899,7 +899,7 @@ export default function SidebarContent({
               // pulled 4px left and keeps the same 20px footprint.
               <span
                 aria-hidden="true"
-                className="-ml-1 mr-2 flex h-5 w-5 shrink-0 select-none items-center justify-center text-xs leading-none text-base-content/50"
+                className="-ml-1 mr-2 flex h-5 w-5 shrink-0 select-none items-center justify-center text-xs leading-none text-base-content/70"
               >
                 -
               </span>
@@ -1004,7 +1004,12 @@ export default function SidebarContent({
       onClick={() =>
         openModal("userSettings", { localState, userData, modelsData })
       }
-      aria-label={t("user_settings.title")}
+      aria-label={[
+        t("user_settings.title"),
+        getUserInitials(userData?.username),
+      ]
+        .filter(Boolean)
+        .join(": ")}
       title={t("user_settings.title")}
       data-guide="user-settings"
       className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg transition-colors hover:bg-base-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
@@ -1217,7 +1222,7 @@ export default function SidebarContent({
               <Chat size={12} className="shrink-0" />
               <span className="truncate">{t("folders.title")}</span>
             </button>
-            <span className="text-[11px] font-normal tabular-nums text-base-content/35">
+            <span className="text-[11px] font-normal tabular-nums text-base-content/70">
               {chatConversations.length}
             </span>
             {!(chatsCollapsed && !hasSearch) && (
@@ -1239,13 +1244,13 @@ export default function SidebarContent({
                 </PopoverButton>
                 <PopoverPanel
                   anchor={{ to: "bottom end", gap: 4, padding: 8 }}
-                  role="menu"
+                  role="region"
                   aria-label={t("folders.sort_label")}
                   data-guide="sort-menu"
                   className="z-50 w-64 rounded-xl border border-base-300 bg-base-100 p-1 shadow-lg"
                 >
                   {({ close }) => (
-                    <>
+                    <div role="menu" aria-label={t("folders.sort_label")}>
                       <button
                         type="button"
                         role="menuitemradio"
@@ -1330,7 +1335,7 @@ export default function SidebarContent({
                           />
                         )}
                       </button>
-                    </>
+                    </div>
                   )}
                 </PopoverPanel>
               </Popover>
@@ -1374,7 +1379,7 @@ export default function SidebarContent({
             }`}
           >
             <div className="relative rounded-xl border border-base-300 bg-base-200 transition">
-              <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-base-content/50 pointer-events-none" />
+              <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-base-content/70 pointer-events-none" />
               <input
                 ref={searchInputRef}
                 data-guide="search-input"
@@ -1396,12 +1401,12 @@ export default function SidebarContent({
                 }}
                 aria-label={t("folders.search_placeholder")}
                 placeholder={t("folders.search_placeholder")}
-                className="w-full bg-transparent pl-9 pr-9 py-2 text-xs text-base-content placeholder:text-base-content/50 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
+                className="w-full bg-transparent pl-9 pr-9 py-2 text-xs text-base-content placeholder:text-base-content/70 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
               />
               {searchQuery.length > 0 ? (
                 <button
                   type="button"
-                  className="absolute inset-y-0 right-0 flex items-center pr-2 text-base-content/50 hover:text-base-content/70"
+                  className="absolute inset-y-0 right-0 flex items-center pr-2 text-base-content/70 hover:text-base-content/70"
                   aria-label={t("folders.clear_search")}
                   onClick={() => setSearchQuery("")}
                 >
@@ -1410,7 +1415,7 @@ export default function SidebarContent({
               ) : (
                 <button
                   type="button"
-                  className="absolute inset-y-0 right-0 flex items-center pr-2 text-base-content/50 hover:text-base-content/70"
+                  className="absolute inset-y-0 right-0 flex items-center pr-2 text-base-content/70 hover:text-base-content/70"
                   aria-label={t("common.cancel")}
                   onClick={closeSearch}
                 >

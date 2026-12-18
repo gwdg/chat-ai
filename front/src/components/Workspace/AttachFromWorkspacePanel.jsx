@@ -71,9 +71,9 @@ function TreeRow({ entry, depth, loadChildren, onAttach, attaching }) {
       >
         {isDir ? (
           open ? (
-            <ChevronDown size={12} className="shrink-0 text-base-content/50" />
+            <ChevronDown size={12} className="shrink-0 text-base-content/70" />
           ) : (
-            <ChevronRight size={12} className="shrink-0 text-base-content/50" />
+            <ChevronRight size={12} className="shrink-0 text-base-content/70" />
           )
         ) : (
           <span className="w-3 shrink-0" />
@@ -81,7 +81,7 @@ function TreeRow({ entry, depth, loadChildren, onAttach, attaching }) {
         {isDir ? (
           <Folder size={13} className="shrink-0 text-accent" />
         ) : (
-          <Document size={13} className="shrink-0 text-base-content/50" />
+          <Document size={13} className="shrink-0 text-base-content/70" />
         )}
         <span className="min-w-0 flex-1 truncate">{entry.name}</span>
       </button>
@@ -89,7 +89,7 @@ function TreeRow({ entry, depth, loadChildren, onAttach, attaching }) {
         <div>
           {loading && (
             <div
-              className="py-0.5 text-[10px] text-base-content/40"
+              className="py-0.5 text-[10px] text-base-content/70"
               style={{ paddingLeft: 18 + depth * 12 }}
             >
               …
@@ -255,11 +255,11 @@ function WorkspaceAttachmentSection({
       {error ? (
         <p className="px-1 text-[11px] text-error">{error}</p>
       ) : entries === null ? (
-        <p className="px-1 text-[11px] text-base-content/50">
+        <p className="px-1 text-[11px] text-base-content/70">
           {t("workspace.attach_from_workspace_loading")}
         </p>
       ) : entries.length === 0 ? (
-        <p className="px-1 text-[11px] text-base-content/50">
+        <p className="px-1 text-[11px] text-base-content/70">
           {t("workspace.empty_folder")}
         </p>
       ) : (

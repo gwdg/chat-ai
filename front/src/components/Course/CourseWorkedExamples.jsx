@@ -159,7 +159,7 @@ function ExampleCard({
             </button>
           )}
           {latest && (
-            <span className="text-[11px] text-base-content/50">
+            <span className="text-[11px] text-base-content/70">
               {latest.state === "completed"
                 ? t("course.worked_examples.state_completed")
                 : t("course.worked_examples.progress", {

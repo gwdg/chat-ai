@@ -183,10 +183,14 @@ export default function SidebarWrapper({
     <>
       {showRail && (
         <div className="relative flex min-h-0 min-w-[4rem]">
-          <div className={`h-full absolute
+          <div
+            aria-hidden={showSidebar && isDockedSidebar ? true : undefined}
+            inert={Boolean(showSidebar && isDockedSidebar)}
+            className={`h-full absolute
                         transition-all duration-300 ease-in-out
                         ${showSidebar && isDockedSidebar ? "w-[13vw] opacity-0 pointer-events-none" : "w-[4rem] opacity-100"}
-          `}>
+          `}
+          >
             <SidebarRail
               localState={localState}
               setLocalState={setLocalState}
@@ -198,9 +202,13 @@ export default function SidebarWrapper({
           </div>
 
           {showDockedPanel && (
-            <div className={`h-full
+            <div
+              aria-hidden={!showSidebar ? true : undefined}
+              inert={!showSidebar}
+              className={`h-full
                           transition-all duration-300 ease-in-out overflow-hidden
-            ${showSidebar ? "opacity-100 w-[15rem]" : "w-[4rem] opacity-0 pointer-events-none"}`}>
+            ${showSidebar ? "opacity-100 w-[15rem]" : "w-[4rem] opacity-0 pointer-events-none"}`}
+            >
               <SidebarPanel>{sidebarContent}</SidebarPanel>
             </div>
           )}

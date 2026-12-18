@@ -274,7 +274,7 @@ export default function WorkspacePage() {
         ) : null
       }
     >
-        <main className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+        <div className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
           {workspaceMissing ? (
             <div className="flex flex-1 items-center justify-center p-6">
               <div className="w-full max-w-md rounded-2xl border border-base-300 bg-base-100 p-6 text-center shadow-sm">
@@ -345,7 +345,7 @@ export default function WorkspacePage() {
                   <div className="mx-auto flex w-full max-w-3xl flex-col gap-2">
                     {sortedChats.length === 0 ? (
                       <div className="flex flex-col items-center justify-center gap-2 py-16 text-center">
-                        <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-base-100 text-base-content/40 shadow-sm">
+                        <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-base-100 text-base-content/70 shadow-sm">
                           <Chat size={22} />
                         </div>
                         <h2 className="text-base font-semibold text-base-content">
@@ -395,7 +395,7 @@ export default function WorkspacePage() {
                             </span>
                             <ChevronRight
                               size={16}
-                              className="shrink-0 text-base-content/40 transition-transform group-hover:translate-x-0.5"
+                              className="shrink-0 text-base-content/70 transition-transform group-hover:translate-x-0.5"
                             />
                           </button>
                         );
@@ -418,7 +418,7 @@ export default function WorkspacePage() {
                 </div>
             </div>
           ) : null}
-        </main>
+        </div>
     </AppFrame>
   );
 }

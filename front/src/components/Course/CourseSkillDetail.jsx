@@ -259,7 +259,7 @@ export default function CourseSkillDetail({
 
       <div className="flex flex-col gap-1">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <p className="text-[11px] font-semibold uppercase tracking-wide text-base-content/50">
+          <p className="text-[11px] font-semibold uppercase tracking-wide text-base-content/70">
             {t("course.skill_detail.material_title")}
           </p>
           {onOpenMaterial && (

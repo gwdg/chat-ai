@@ -126,7 +126,7 @@ export default function PanelShell({
         </span>
         <div className="min-w-0 flex-1 pr-12">
           <h2 className="truncate text-sm font-semibold">{title}</h2>
-          {subtitle && <p className="truncate text-[11px] text-base-content/50">{subtitle}</p>}
+          {subtitle && <p className="truncate text-[11px] text-base-content/70">{subtitle}</p>}
         </div>
         {actions && (
           <div className="absolute left-1/2 top-1/2 z-10 -translate-x-1/2 -translate-y-1/2">

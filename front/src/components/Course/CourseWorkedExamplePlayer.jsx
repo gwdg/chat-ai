@@ -130,7 +130,7 @@ function TutorChat({
             placeholder={t("course.worked_examples.tutor_placeholder")}
           />
           <div className="flex items-center justify-between gap-2">
-            <span className="text-[11px] text-base-content/50">
+            <span className="text-[11px] text-base-content/70">
               {t("course.worked_examples.tutor_continue_hint")}
             </span>
             <button
@@ -176,7 +176,7 @@ function QuestionCard({
       className="rounded-xl border border-base-300 bg-base-100 p-4"
       data-guide="course-worked-example-question"
     >
-      <p className="text-[10px] font-semibold uppercase tracking-wide text-base-content/50">
+      <p className="text-[10px] font-semibold uppercase tracking-wide text-base-content/70">
         {t("course.worked_examples.question")}
       </p>
       <div className="mt-2">
@@ -253,7 +253,7 @@ function StepCard({ event, number, example }) {
       data-guide="course-worked-example-step"
     >
       <h3 className="flex items-baseline gap-2 text-sm font-semibold text-base-content">
-        <span className="text-base-content/50">
+        <span className="text-base-content/70">
           {t("course.worked_examples.step_number", { n: number })}
         </span>
         <span>{event.heading}</span>
@@ -263,7 +263,7 @@ function StepCard({ event, number, example }) {
       >
         {event.thoughts && (
           <div className="min-w-0">
-            <p className="mb-1 text-[10px] font-semibold uppercase tracking-wide text-base-content/50">
+            <p className="mb-1 text-[10px] font-semibold uppercase tracking-wide text-base-content/70">
               {t("course.worked_examples.thoughts")}
             </p>
             <Markdown content={event.thoughts} example={example} />
@@ -271,7 +271,7 @@ function StepCard({ event, number, example }) {
         )}
         {hasExample && (
           <div className="min-w-0 rounded-lg border border-base-300 bg-base-200 p-3">
-            <p className="mb-1 text-[10px] font-semibold uppercase tracking-wide text-base-content/50">
+            <p className="mb-1 text-[10px] font-semibold uppercase tracking-wide text-base-content/70">
               {t("course.worked_examples.example")}
             </p>
             <Markdown content={event.example} example={example} />
@@ -417,7 +417,7 @@ export default function CourseWorkedExamplePlayer({
                         ? "font-semibold text-base-content"
                         : done
                           ? "text-base-content"
-                          : "text-base-content/50"
+                          : "text-base-content/70"
                     }`}
                     aria-current={current ? "step" : undefined}
                   >

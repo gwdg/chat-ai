@@ -58,6 +58,7 @@
   --color-primary: #f472b6;
   --color-primary-content: #1a1a1a;
   --color-accent: #38bdf8;
+  --color-accent-content: #0b1220;
   --color-neutral: #e5e7eb;
   --color-neutral-content: #1a1a1a;
   --color-info: #60a5fa;
@@ -702,4 +703,14 @@ body {
   .speech-mode-orb-core {
     animation: none !important;
   }
+}
+
+/* Active topic rows sit on a group-tint wash; darken the accent slightly in
+   the light scheme so the 12px label stays at least 4.5:1 on every topic
+   colour, while dark schemes keep the brighter accent token. */
+.topic-row-open {
+  color: color-mix(in oklab, var(--color-accent) 85%, black);
+}
+.dark .topic-row-open {
+  color: var(--color-accent);
 }
