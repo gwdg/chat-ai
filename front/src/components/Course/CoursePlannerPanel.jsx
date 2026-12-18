@@ -69,7 +69,7 @@ export default function CoursePlannerPanel({ courses = [], className = "" }) {
       </header>
 
       <label className="form-control">
-        <span className="mb-1 text-[10px] font-semibold uppercase tracking-wide text-base-content/50">
+        <span className="mb-1 text-[10px] font-semibold uppercase tracking-wide text-base-content/70">
           {t("course.planner.notes")}
         </span>
         <textarea
@@ -199,7 +199,7 @@ export default function CoursePlannerPanel({ courses = [], className = "" }) {
                   {item.kind === "next" && (
                     <button
                       type="button"
-                      className="mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded border border-base-300 text-base-content/40 hover:border-success hover:text-success"
+                      className="mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded border border-base-300 text-base-content/70 hover:border-success hover:text-success"
                       aria-label={t("course.planner.mark_done")}
                       title={t("course.planner.mark_done")}
                       onClick={() => planner.toggleNextAction(item.id, true)}
@@ -213,7 +213,7 @@ export default function CoursePlannerPanel({ courses = [], className = "" }) {
                         ? t("course.planner.exam_row", { title: item.title })
                         : item.text}
                     </p>
-                    <p className="text-base-content/55">
+                    <p className="text-base-content/70">
                       {item.courseTitle ? `${item.courseTitle} · ` : ""}
                       {dateText(item.date) || t("course.planner.no_date")}
                       {item.daysLeft !== null && (
@@ -230,7 +230,7 @@ export default function CoursePlannerPanel({ courses = [], className = "" }) {
                   </div>
                   <button
                     type="button"
-                    className="shrink-0 text-base-content/40 hover:text-error"
+                    className="shrink-0 text-base-content/70 hover:text-error"
                     aria-label={t("course.planner.remove")}
                     title={t("course.planner.remove")}
                     onClick={() =>
@@ -243,7 +243,7 @@ export default function CoursePlannerPanel({ courses = [], className = "" }) {
                   </button>
                 </div>
                 {item.kind === "exam" && item.note && (
-                  <p className="mt-1 pl-0 text-base-content/55">{item.note}</p>
+                  <p className="mt-1 pl-0 text-base-content/70">{item.note}</p>
                 )}
               </li>
             ))}

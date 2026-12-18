@@ -82,7 +82,7 @@ export default function ShortcutTooltip({
           >
             <span>{label}</span>
             {shortcut ? (
-              <span className="ml-2 text-base-content/50">
+              <span className="ml-2 text-base-content/70">
                 {shortcut}
               </span>
             ) : null}

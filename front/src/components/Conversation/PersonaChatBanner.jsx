@@ -51,7 +51,7 @@ export default function PersonaChatBanner({
           </p>
         )}
         {category && (
-          <p className="mt-0.5 text-[11px] leading-relaxed text-base-content/50">
+          <p className="mt-0.5 text-[11px] leading-relaxed text-base-content/70">
             {t("persona.category_label")}: {category}
           </p>
         )}

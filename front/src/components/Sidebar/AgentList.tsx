@@ -585,14 +585,14 @@ export default function AgentList({
           <span className="block truncate">{t("agents.section_title")}</span>
         </Tooltip>
       </button>
-      <span className="text-[11px] font-normal tabular-nums text-base-content/35">
+      <span className="text-[11px] font-normal tabular-nums text-base-content/70">
         {listedAgents.length}
       </span>
       <button
         type="button"
         onClick={spawn}
         data-guide="agents-spawn"
-        className="flex h-6 w-6 items-center justify-center rounded-md text-base-content/50 transition hover:bg-base-200 hover:text-accent"
+        className="flex h-6 w-6 items-center justify-center rounded-md text-base-content/70 transition hover:bg-base-200 hover:text-accent"
         title={t("agents.spawn")}
         aria-label={t("agents.spawn")}
       >
@@ -638,7 +638,7 @@ export default function AgentList({
               <button
                 type="button"
                 onClick={() => toggleSessions(agent.id)}
-                className="flex h-5 w-4 shrink-0 items-center justify-center rounded text-base-content/40 hover:bg-base-300 hover:text-base-content"
+                className="flex h-6 w-6 shrink-0 items-center justify-center rounded text-base-content/70 hover:bg-base-300 hover:text-base-content"
                 title={t("agents.sessions")}
                 aria-label={t("agents.sessions")}
                 aria-expanded={sessionOpen}
@@ -662,7 +662,7 @@ export default function AgentList({
                 >
                   <span className={`h-2 w-2 rounded-full ${statusClass}`} />
                 </span>
-                <Bot size={14} className="shrink-0 text-base-content/50" />
+                <Bot size={14} className="shrink-0 text-base-content/70" />
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-xs leading-relaxed">
                     {agent.name}
@@ -676,7 +676,7 @@ export default function AgentList({
                 type="button"
                 onClick={() => void createSession(agent)}
                 disabled={creatingSession === agent.id}
-                className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-base-content/45 transition hover:bg-base-300 hover:text-base-content disabled:opacity-50"
+                className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-base-content/70 transition hover:bg-base-300 hover:text-base-content disabled:opacity-50"
                 title={t("agents.new_session")}
                 aria-label={t("agents.new_session")}
               >
@@ -694,7 +694,7 @@ export default function AgentList({
                 <Popover className="relative shrink-0">
                   <PopoverButton
                     data-guide="agent-menu"
-                    className="flex h-6 w-6 items-center justify-center rounded-md text-base-content/40 opacity-0 transition hover:bg-base-300 hover:text-base-content focus:opacity-100 group-hover:opacity-100"
+                    className="flex h-6 w-6 items-center justify-center rounded-md text-base-content/70 opacity-0 transition hover:bg-base-300 hover:text-base-content focus:opacity-100 group-hover:opacity-100"
                     title={t("agents.options")}
                     aria-label={t("agents.options")}
                   >
@@ -872,12 +872,12 @@ export default function AgentList({
                             : ""
                         }`}
                       >
-                        <div className="flex items-center gap-1 rounded-md px-1 py-0.5 text-[10px] text-base-content/55">
+                        <div className="flex items-center gap-1 rounded-md px-1 py-0.5 text-[10px] text-base-content/70">
                           <button
                             type="button"
                             disabled={sessionIds.size === 0}
                             onClick={() => dispatch(toggleTopic(groupKey))}
-                            className={`flex h-4 w-4 shrink-0 items-center justify-center rounded text-base-content/40 ${
+                            className={`flex h-6 w-6 shrink-0 items-center justify-center rounded text-base-content/70 ${
                               sessionIds.size > 0
                                 ? "hover:bg-base-300 hover:text-base-content"
                                 : "cursor-default opacity-30"
@@ -914,7 +914,7 @@ export default function AgentList({
                             ]}
                             groupName={workspace.name}
                           />
-                          <span className="shrink-0 tabular-nums text-base-content/35">
+                          <span className="shrink-0 tabular-nums text-base-content/70">
                             {sessionIds.size}
                           </span>
                           <button
@@ -923,7 +923,7 @@ export default function AgentList({
                               void createSession(agent, workspace.id)
                             }
                             disabled={creatingSession === agent.id}
-                            className="flex h-4 w-4 shrink-0 items-center justify-center rounded text-base-content/40 hover:bg-base-300 hover:text-base-content disabled:opacity-50"
+                            className="flex h-4 w-4 shrink-0 items-center justify-center rounded text-base-content/70 hover:bg-base-300 hover:text-base-content disabled:opacity-50"
                             title={t("agents.new_session")}
                             aria-label={t("agents.new_session")}
                           >
@@ -971,11 +971,11 @@ export default function AgentList({
                   })}
                   {unassigned.size > 0 && (
                     <div>
-                      <div className="flex items-center gap-1 px-1 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-base-content/45">
+                      <div className="flex items-center gap-1 px-1 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-base-content/70">
                         <button
                           type="button"
                           onClick={() => dispatch(toggleTopic(unassignedKey))}
-                          className="flex h-4 w-4 shrink-0 items-center justify-center rounded text-base-content/40 hover:bg-base-300 hover:text-base-content"
+                          className="flex h-6 w-6 shrink-0 items-center justify-center rounded text-base-content/70 hover:bg-base-300 hover:text-base-content"
                           title={t("agents.sessions_in_workspace", {
                             workspace: t("agents.unassigned_sessions"),
                           })}

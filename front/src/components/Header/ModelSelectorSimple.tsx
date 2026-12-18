@@ -123,10 +123,11 @@ export default function ModelSelectorSimple({ selectedModel, modelsData, onChang
   // use memo to not rerender on search input
   const ListElement = memo(({ idx, model, selected, onClick }: { idx: number, model: BaseModelInfo, selected: boolean, onClick: () => void }) => {
     return (
-      <div
+      <button
+        type="button"
         onClick={onClick}
-        data-index={idx} data-id={model.id} tabIndex={idx}
-        className={`item cursor-pointer my-1 px-2 py-1 hover:bg-base-200 rounded-2xl border bg-base-100 ${selected ? "border-info" : "border-base-300"}`}
+        data-index={idx} data-id={model.id}
+        className={`item w-full cursor-pointer my-1 px-2 py-1 text-left hover:bg-base-200 rounded-2xl border bg-base-100 ${selected ? "border-info" : "border-base-300"}`}
       >
         <div className="flex items-center justify-between gap-2 min-w-0">
           <div className="flex items-center gap-2 min-w-0">
@@ -152,7 +153,7 @@ export default function ModelSelectorSimple({ selectedModel, modelsData, onChang
             {modelSupportsReasoning(model) && <Tooltip text={"Thinking"}><FontAwesomeIcon icon={faBrain} /></Tooltip>}
           </div>
         </div>
-      </div>
+      </button>
     );
   });
 
@@ -221,7 +222,7 @@ export default function ModelSelectorSimple({ selectedModel, modelsData, onChang
         {/** Controls **/}
         <div className={`text-sm flex items-center gap-2 p-2 border-b border-base-300 shrink-0`}>
           <div className="relative flex-1 min-w-0">
-            <FontAwesomeIcon icon={faMagnifyingGlass} className="absolute left-3 top-1/2 -translate-y-1/2 text-base-content/50" />
+            <FontAwesomeIcon icon={faMagnifyingGlass} className="absolute left-3 top-1/2 -translate-y-1/2 text-base-content/70" />
             <input
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
@@ -268,7 +269,7 @@ export default function ModelSelectorSimple({ selectedModel, modelsData, onChang
 
         {/** Results List **/}
         <div
-          id="model-listbox" role="listbox" aria-label="Models" tabIndex={-1}
+          id="model-listbox" role="group" aria-label={t("model_selector.models")}
           className="px-2 flex-1 min-h-0 max-h-96 overflow-auto"
         >
           <div className="rounded-xl overflow-hidden">
@@ -297,7 +298,7 @@ export default function ModelSelectorSimple({ selectedModel, modelsData, onChang
                       />
                       <FontAwesomeIcon icon={faFolder} className="text-accent" />
                       <span className="font-medium truncate">{group.key}</span>
-                      <span className="ml-auto text-[10px] font-normal text-base-content/50">
+                      <span className="ml-auto text-[10px] font-normal text-base-content/70">
                         {group.models.length}
                       </span>
                     </button>

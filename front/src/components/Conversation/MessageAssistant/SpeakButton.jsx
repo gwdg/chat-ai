@@ -117,17 +117,33 @@ export default function SpeakButton({
 
   return speechModule && (
     !isSpeaking ? (
-        <button onClick={handleSpeak} data-guide="speak" title="Speak" className="inline-grid h-[22px] w-[22px] cursor-pointer" disabled={isSpeaking}>
+        <button
+          type="button"
+          onClick={handleSpeak}
+          data-guide="speak"
+          title="Speak"
+          aria-label="Speak"
+          className="inline-grid h-[22px] w-[22px] cursor-pointer"
+          disabled={isSpeaking}
+        >
         <Volume2
+            aria-hidden="true"
             className="opacity-20 group-hover:opacity-100 transition-opacity duration-300 h-[22px] w-[22px] cursor-pointer text-accent"
-            alt="speak_icon"
         />
         </button>
       ) : (
-        <button onClick={handleStop} data-guide="speak" title="Stop" className="inline-grid h-[22px] w-[22px] cursor-pointer" disabled={!isSpeaking}>
+        <button
+          type="button"
+          onClick={handleStop}
+          data-guide="speak"
+          title="Stop"
+          aria-label="Stop"
+          className="inline-grid h-[22px] w-[22px] cursor-pointer"
+          disabled={!isSpeaking}
+        >
         <Square
+            aria-hidden="true"
             className="opacity-20 group-hover:opacity-100 transition-opacity duration-300 h-[22px] w-[22px] cursor-pointer text-accent"
-            alt="stop_icon"
         />
         </button>
       )

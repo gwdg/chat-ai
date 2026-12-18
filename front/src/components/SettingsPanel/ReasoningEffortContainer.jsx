@@ -61,7 +61,7 @@ const ReasoningEffortContainer = ({ localState, setLocalState }) => {
               type="button"
               aria-pressed={selected}
               onClick={() => setReasoningEffort(index)}
-              className={`tab min-w-0 text-xs font-medium ${selected ? "tab-active text-accent!" : ""}`}
+              className={`tab min-w-0 text-xs font-medium ${selected ? "tab-active text-accent!" : "text-base-content/70!"}`}
             >
               <span className="block truncate">
                 {t(`settings.reasoning_effort.options.${option}.label`)}

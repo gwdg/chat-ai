@@ -628,7 +628,7 @@ export default React.memo(({ localState, setLocalState, message_index, modelsDat
                   {/* Vertical seperator like | */}
                   <div className="hidden md:flex w-px h-6 bg-base-300 opacity-25 group-hover:opacity-100 transition-opacity duration-300"></div>
                   {/* Render Mode Selector on the bottom left*/}
-                  <div className="hidden md:flex h-6 bg-base-300 rounded-xl overflow-hidden opacity-25 group-hover:opacity-100 transition-opacity duration-300 ">
+                  <div className="hidden md:flex h-6 bg-base-300 rounded-xl overflow-hidden">
                     {renderModes.map((mode) => (
                       <button
                         key={mode}
@@ -638,7 +638,7 @@ export default React.memo(({ localState, setLocalState, message_index, modelsDat
                     ${
                       renderMode === mode
                         ? "bg-accent text-accent-content rounded-xl"
-                        : "bg-base-300 text-base-content/70 hover:bg-base-300"
+                        : "bg-base-300 text-base-content/80 hover:bg-base-300"
                     }
                     `}
                         disabled={loading}

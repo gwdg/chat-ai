@@ -41,13 +41,9 @@ export default function ProfilePreferenceSwitch({
           </span>
         )}
       </span>
-      <input
-        type="checkbox"
+      <span
         aria-hidden="true"
-        tabIndex={-1}
-        readOnly
-        disabled={disabled}
-        checked={checked}
+        aria-checked={checked ? "true" : "false"}
         className="toggle toggle-accent pointer-events-none shrink-0"
       />
     </button>

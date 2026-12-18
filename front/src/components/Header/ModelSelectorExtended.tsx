@@ -145,7 +145,7 @@ export default function ModelSelectorSimple({ selectedModel, modelsData, onChang
         <FontAwesomeIcon icon={open ? faChevronDown : faChevronRight} className="text-[10px]" />
         <FontAwesomeIcon icon={faFolder} className="text-accent" />
         <span className="font-medium">{group.key}</span>
-        <span className="ml-auto text-[10px] font-normal text-base-content/50">
+        <span className="ml-auto text-[10px] font-normal text-base-content/70">
           {group.models.length}
         </span>
       </button>
@@ -190,10 +190,11 @@ export default function ModelSelectorSimple({ selectedModel, modelsData, onChang
   // use memo to not rerender on search input
   const ListElement = memo(({ idx, model, onClick }: { idx: number, model: ExtendedModelInfo, onClick: () => void }) => {
     return (
-      <div
+      <button
+        type="button"
         onClick={onClick}
-        tabIndex={idx} data-index={idx} data-id={model.id}
-        className="item cursor-pointer px-2 py-1 hover:bg-base-200 rounded-2xl border border-base-300"
+        data-index={idx} data-id={model.id}
+        className="item w-full cursor-pointer px-2 py-1 text-left hover:bg-base-200 rounded-2xl border border-base-300"
       >
         <div className="flex flex-wrap justify-between gap-1 min-w-0">
           <div className="flex items-center md:gap-2 gap-1 min-w-0">
@@ -229,16 +230,17 @@ export default function ModelSelectorSimple({ selectedModel, modelsData, onChang
             </div>
           </div>
         </div>
-      </div>
+      </button>
     );
   });
 
   const ExtendedListElement = memo(({ idx, model, onClick }: { idx: number, model: ExtendedModelInfo, onClick: () => void }) => {
     return (
-      <div
+      <button
+        type="button"
         onClick={onClick}
-        tabIndex={idx} data-index={idx} data-id={model.id}
-        className="item cursor-pointer px-4 py-3 hover:bg-base-200 rounded-2xl border border-base-300"
+        data-index={idx} data-id={model.id}
+        className="item w-full cursor-pointer px-4 py-3 text-left hover:bg-base-200 rounded-2xl border border-base-300"
       >
         <div className="flex items-center md:gap-2 gap-1">
           <div className="pl-1">
@@ -275,16 +277,17 @@ export default function ModelSelectorSimple({ selectedModel, modelsData, onChang
         </div>
         <p className="mt-2 text-sm text-base-content">{model.description}</p>
 
-      </div>
+      </button>
     );
   });
 
   const GridElement = memo(({ idx, model, onClick }: { idx: number, model: ExtendedModelInfo, onClick: () => void }) => {
     return (
-      <div
+      <button
+        type="button"
         onClick={onClick}
-        tabIndex={idx} data-index={idx} data-id={model.id}
-        className="group rounded-2xl border border-base-300 p-3 h-full hover:bg-base-200 hover:shadow-md transition focus-within:ring-2 focus-within:ring-primary flex flex-col justify-between"
+        data-index={idx} data-id={model.id}
+        className="group w-full rounded-2xl border border-base-300 p-3 h-full text-left hover:bg-base-200 hover:shadow-md transition focus-within:ring-2 focus-within:ring-primary flex flex-col justify-between"
       >
         <div className="grid grid-cols-[1fr_auto] gap-2 items-start">
           <div className="">
@@ -345,7 +348,7 @@ export default function ModelSelectorSimple({ selectedModel, modelsData, onChang
           </div>
         </div>
 
-      </div>
+      </button>
     )
   });
 
@@ -428,7 +431,7 @@ export default function ModelSelectorSimple({ selectedModel, modelsData, onChang
         {/** Search Controls **/}
         <div className="text-sm flex items-center gap-2 p-2 border-b border-base-300 to-white">
           <div className="relative flex-1">
-            <FontAwesomeIcon icon={faMagnifyingGlass} className="absolute left-3 top-1/2 -translate-y-1/2 text-base-content/50" />
+            <FontAwesomeIcon icon={faMagnifyingGlass} className="absolute left-3 top-1/2 -translate-y-1/2 text-base-content/70" />
             <input
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
@@ -520,7 +523,7 @@ export default function ModelSelectorSimple({ selectedModel, modelsData, onChang
         </div>
 
         {/** Results List **/}
-        <div id="model-listbox" role="listbox" aria-label="Models" tabIndex={-1} className="max-h-110 overflow-auto px-2">
+        <div id="model-listbox" role="group" aria-label={t("model_selector.models")} className="max-h-110 overflow-auto px-2">
           {resultViewMode === 'list' && (
             <div className="rounded-xl overflow-hidden grid gap-1 py-2">
               {groupedModels ? (
@@ -585,11 +588,9 @@ export default function ModelSelectorSimple({ selectedModel, modelsData, onChang
           {resultViewMode === 'grid' && (
             <div className="overflow-hidden grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-2 py-2">
               {filteredModelsList.map((m, idx) => (
-                <span
-                  onClick={() => { onChange?.(m); setDropdownOpen(false); onSelected?.(); }}
-                >
+                <span key={m.id} className="h-full">
                   <GridElement
-                    key={m.id} idx={idx} model={m}
+                    idx={idx} model={m}
                     onClick={() => { onChange?.(m); setDropdownOpen(false); onSelected?.(); }} />
                 </span>
               ))}

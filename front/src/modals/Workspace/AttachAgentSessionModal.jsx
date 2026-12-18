@@ -343,7 +343,7 @@ export default function AttachAgentSessionModal({
                           ) : (
                             <Add
                               size={12}
-                              className="shrink-0 text-base-content/50"
+                              className="shrink-0 text-base-content/70"
                             />
                           )}
                           <span className="min-w-0 flex-1 truncate">

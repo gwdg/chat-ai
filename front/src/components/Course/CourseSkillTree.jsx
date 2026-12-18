@@ -286,7 +286,7 @@ export default function CourseSkillTree({
             const tone = current
               ? "border-primary bg-primary/10 text-base-content"
               : !related
-                ? "border-base-300/60 bg-base-100/60 text-base-content/40"
+                ? "border-base-300/60 bg-base-100/60 text-base-content/70"
                 : practised
                   ? level >= 8
                     ? "border-success/60 bg-success/5 text-base-content"
@@ -322,7 +322,7 @@ export default function CourseSkillTree({
                 <span className="line-clamp-2 text-[11px] font-medium leading-snug">
                   {node.skill.name}
                 </span>
-                <span className="flex items-center justify-between gap-1 text-[10px] text-base-content/50">
+                <span className="flex items-center justify-between gap-1 text-[10px] text-base-content/70">
                   <span className="truncate">
                     {node.skill.concept || node.skill.topicKey}
                   </span>
@@ -385,7 +385,7 @@ export default function CourseSkillTree({
                       <span className="block truncate font-medium">
                         {node.skill.name}
                       </span>
-                      <span className="text-[10px] text-base-content/50">
+                      <span className="text-[10px] text-base-content/70">
                         {node.skill.topicKey}
                       </span>
                     </span>

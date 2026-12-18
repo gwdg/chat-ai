@@ -59,7 +59,7 @@ export default function TopicProgressBar({ progress, className = "" }) {
       </span>
       <span
         className={`text-[10px] tabular-nums ${
-          started ? "text-base-content/60" : "text-base-content/40"
+          started ? "text-base-content/60" : "text-base-content/70"
         }`}
       >
         {started ? `${min.toFixed(1)}–${max.toFixed(1)}` : "—"}

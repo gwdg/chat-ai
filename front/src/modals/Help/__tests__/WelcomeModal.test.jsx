@@ -32,15 +32,23 @@ describe("WelcomeModal", () => {
     brandState.brand = getBrandProfile("gaia");
     renderModal();
     expect(
-      screen.getByText(new RegExp(`Welcome to GAIA ${packageJson.version}`)),
+      screen.getByRole("dialog", {
+        name: new RegExp(`Welcome to GAIA ${packageJson.version}`),
+      }),
     ).toBeInTheDocument();
+    expect(
+      screen.getAllByText(new RegExp(`Welcome to GAIA ${packageJson.version}`))
+        .length,
+    ).toBeGreaterThan(0);
   });
 
   it("keeps the Chat AI greeting for the default brand", () => {
     brandState.brand = getBrandProfile("chat-ai");
     renderModal();
     expect(
-      screen.getByText(new RegExp(`Welcome to Chat AI ${packageJson.version}`)),
+      screen.getByRole("dialog", {
+        name: new RegExp(`Welcome to Chat AI ${packageJson.version}`),
+      }),
     ).toBeInTheDocument();
   });
 
@@ -53,7 +61,9 @@ describe("WelcomeModal", () => {
     );
     const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
     expect(
-      screen.getByText(new RegExp(`Welcome to ${escaped} ${packageJson.version}`)),
+      screen.getByRole("dialog", {
+        name: new RegExp(`Welcome to ${escaped} ${packageJson.version}`),
+      }),
     ).toBeInTheDocument();
   });
 });

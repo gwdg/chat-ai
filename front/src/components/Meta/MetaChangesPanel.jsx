@@ -66,7 +66,7 @@ const tabClass = (active) =>
   `shrink-0 whitespace-nowrap rounded-md px-1 py-1 text-[11px] font-semibold ${
     active
       ? "bg-base-200 text-base-content"
-      : "text-base-content/55 hover:text-base-content"
+      : "text-base-content/70 hover:text-base-content"
   }`;
 
 const readStored = (scopeKey = "") => {
@@ -334,7 +334,7 @@ export default function MetaChangesPanel({
           <ChevronLeft size={16} />
         </button>
         <span
-          className="mt-3 text-[10px] font-semibold uppercase tracking-wider text-base-content/45"
+          className="mt-3 text-[10px] font-semibold uppercase tracking-wider text-base-content/70"
           style={{ writingMode: "vertical-rl" }}
         >
           {activeContentTab ? activeContentTab.label : changesTitle}
@@ -418,7 +418,7 @@ export default function MetaChangesPanel({
         <button
           type="button"
           onClick={toggleCollapsed}
-          className="flex h-5 w-5 shrink-0 items-center justify-center rounded text-base-content/45 hover:bg-base-200 hover:text-base-content"
+          className="flex h-5 w-5 shrink-0 items-center justify-center rounded text-base-content/70 hover:bg-base-200 hover:text-base-content"
           title={t(isCompact ? "document_panel.back_to_chat" : "meta_chat.collapse_changes")}
           aria-label={t(isCompact ? "document_panel.back_to_chat" : "meta_chat.collapse_changes")}
         >
@@ -439,7 +439,7 @@ export default function MetaChangesPanel({
             <time
               data-guide="meta-last-check"
               dateTime={new Date(state.at).toISOString()}
-              className="mb-2 block text-[11px] text-base-content/60"
+              className="mb-2 block text-[11px] text-base-content/70"
               title={formatFullTimestamp(state.at, i18n.language)}
             >
               {t("meta_chat.last_checked", {
