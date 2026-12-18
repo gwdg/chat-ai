@@ -643,9 +643,9 @@ describe("TopicList sorting", () => {
     { id: "t3", name: "Gamma", color: "violet", createdAt: 200 },
   ];
   const conversationsByTopic = new Map([
-    ["t1", [{ id: "c1", title: "Older", lastModified: 10 }]],
-    ["t2", [{ id: "c2", title: "Newest", lastModified: 40 }]],
-    ["t3", [{ id: "c3", title: "Middle", lastModified: 20 }]],
+    ["t1", [{ id: "c1", title: "Older", lastModified: 400 }]],
+    ["t2", [{ id: "c2", title: "Newest", lastModified: 600 }]],
+    ["t3", [{ id: "c3", title: "Middle", lastModified: 500 }]],
   ]);
   const visibleNames = () =>
     screen
@@ -664,6 +664,16 @@ describe("TopicList sorting", () => {
     expect(
       sortTopics(topics, "activity", new Map()).map((topic) => topic.id),
     ).toEqual(["t1", "t3", "t2"]);
+    // A topic created after its chats were last active still counts its own
+    // creation as the latest change.
+    const olderChats = new Map([
+      ["t1", [{ id: "c1", title: "Older", lastModified: 10 }]],
+      ["t2", [{ id: "c2", title: "Newest", lastModified: 40 }]],
+      ["t3", [{ id: "c3", title: "Middle", lastModified: 20 }]],
+    ]);
+    expect(
+      sortTopics(topics, "activity", olderChats).map((topic) => topic.id),
+    ).toEqual(["t1", "t3", "t2"]);
   });
 
   it("cycles the sort setting from the Topics header", () => {
@@ -676,6 +686,35 @@ describe("TopicList sorting", () => {
     fireEvent.click(button);
 
     expect(reduxMocks.dispatch).toHaveBeenCalledWith(setTopicSort("activity"));
+  });
+
+  it("shows the current sort mode in a tooltip", () => {
+    render(<TopicList {...baseProps} topics={[topics[0]]} />);
+
+    const button = screen.getByRole("button", { name: /Sort topics/i });
+    fireEvent.mouseOver(button);
+
+    expect(screen.getByRole("tooltip")).toHaveTextContent(
+      "Sort topics: Creation date",
+    );
+  });
+
+  it("uses a different icon for each topic sort mode", () => {
+    const iconMarkup = (mode) => {
+      reduxMocks.topicSort = mode;
+      const { unmount } = render(
+        <TopicList {...baseProps} topics={[topics[0]]} />,
+      );
+      const svg = document.querySelector('[data-guide="sort-topics"] svg');
+      const markup = svg ? svg.innerHTML : "";
+      unmount();
+      return markup;
+    };
+
+    const icons = ["created", "activity", "name"].map(iconMarkup);
+
+    expect(icons.every(Boolean)).toBe(true);
+    expect(new Set(icons).size).toBe(3);
   });
 
   it("applies the saved sort to pinned topics as well", () => {

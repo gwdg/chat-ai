@@ -4,7 +4,6 @@ import { useTranslation } from "react-i18next";
 import { useDispatch, useSelector } from "react-redux";
 import { useLocation } from "react-router";
 import {
-  ArrowsVertical,
   BookmarkAdd,
   Calendar,
   ChevronDown,
@@ -15,8 +14,11 @@ import {
   Pin,
   PinFilled,
   SortAscending,
+  SortingAToZ,
+  Time,
   TrashCan,
 } from "@carbon/icons-react";
+import type { CarbonIconType } from "@carbon/icons-react";
 
 import type { FolderRow } from "../../db/dbTypes";
 import {
@@ -28,6 +30,7 @@ import {
   withAlpha,
 } from "./topicColors";
 import { isTopicIconId, topicIcon } from "./topicIcons";
+import Tooltip from "../Others/Tooltip";
 
 import { useModal } from "../../modals/ModalContext";
 import { useDelayedSingleClick } from "../../hooks/useDelayedSingleClick";
@@ -67,7 +70,13 @@ export const dateBucketCollapseId = (parentId: string, key: string) =>
 
 export type TopicSort = "created" | "activity" | "name";
 
-// Latest change inside a topic; an empty topic counts from its creation.
+const TOPIC_SORT_ICONS: Record<TopicSort, CarbonIconType> = {
+  created: SortAscending,
+  activity: Time,
+  name: SortingAToZ,
+};
+
+// Latest change inside a topic, never earlier than the topic's creation.
 export function lastActivity(topic: FolderRow, conversations: any[] = []) {
   return conversations.reduce(
     (latest, conv) => Math.max(latest, conv.lastModified ?? 0),
@@ -268,6 +277,9 @@ export default function TopicList({
     ];
     dispatch(setTopicSort(next));
   };
+
+  const TopicSortIcon = TOPIC_SORT_ICONS[topicSort] ?? SortAscending;
+  const topicSortLabel = `${t("folders.sort_topics_label")}: ${t(`folders.sort_${topicSort}`)}`;
 
   const sortedTopics = useMemo(
     () => sortTopics(topics, topicSort, conversationsByTopic),
@@ -781,16 +793,18 @@ export default function TopicList({
             dataGuide="collapse-all-topics"
             actions={
               <>
-                <button
-                  type="button"
-                  onClick={cycleTopicSort}
-                  data-guide="sort-topics"
-                  title={`${t("folders.sort_topics_label")}: ${t(`folders.sort_${topicSort}`)}`}
-                  aria-label={`${t("folders.sort_topics_label")}: ${t(`folders.sort_${topicSort}`)}`}
-                  className="flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded-lg text-base-content/60 transition-colors hover:bg-base-300 hover:text-base-content"
-                >
-                  <ArrowsVertical size={16} />
-                </button>
+                <Tooltip text={topicSortLabel}>
+                  <button
+                    type="button"
+                    onClick={cycleTopicSort}
+                    data-guide="sort-topics"
+                    title={topicSortLabel}
+                    aria-label={topicSortLabel}
+                    className="flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded-lg text-base-content/60 transition-colors hover:bg-base-300 hover:text-base-content"
+                  >
+                    <TopicSortIcon size={16} />
+                  </button>
+                </Tooltip>
                 <button
                   type="button"
                   ref={createButtonRef}
