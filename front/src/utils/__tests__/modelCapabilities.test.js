@@ -28,13 +28,29 @@ describe("modelSupportsReasoning", () => {
 });
 
 describe("modelSupportsFileType", () => {
-  it("lets GPT-5.6 Sol accept unprocessed PDF and DOCX files", () => {
-    const model = {
-      id: "openai-gpt5.6-sol",
-      input: ["text", "image"],
-      output: ["text"],
-    };
-    expect(modelSupportsFileType(model, "pdf")).toBe(true);
-    expect(modelSupportsFileType(model, "docx")).toBe(true);
+  it("lets every GPT model accept unprocessed PDF and DOCX files", () => {
+    const ids = [
+      "openai-gpt-oss-120b",
+      "openai-gpt5",
+      "openai-gpt5-mini",
+      "openai-gpt5-nano",
+      "openai-gpt5.1",
+      "openai-gpt5.2",
+      "openai-gpt5.4",
+      "openai-gpt5.4-mini",
+      "openai-gpt5.4-nano",
+      "openai-gpt5.5",
+      "openai-gpt5.6-luna",
+      "openai-gpt5.6-sol",
+      "openai-gpt5.6-terra",
+      "openai-gpt6-astra",
+      "openai-gpt6-luna",
+      "openai-gpt6-sol",
+    ];
+    for (const id of ids) {
+      const model = { id, input: ["text", "image"], output: ["text"] };
+      expect(modelSupportsFileType(model, "pdf")).toBe(true);
+      expect(modelSupportsFileType(model, "docx")).toBe(true);
+    }
   });
 });
