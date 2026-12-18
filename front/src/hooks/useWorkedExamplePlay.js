@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 
 import { createBackendClient } from "../apis/openaiClient";
+import { getModelIds } from "../apis/modelIds";
 import {
   recordWorkedExampleFeedback,
   syncCourseQuiz,
 } from "../apis/saiaGaia";
-import { brandFixedModel } from "../config/brandPolicy";
+import { brandModelPolicy } from "../config/brandPolicy";
 import { getDefaultSettings } from "../utils/conversationUtils";
 import {
   buildWorkedExampleTutorMessages,
@@ -26,13 +27,23 @@ import {
  * with the LLM judge, skip a question and persist every change through `save`.
  * Shared by the course page player and the chat's embedded player.
  */
-function tutorSettings(course) {
+async function tutorSettings(course) {
   const defaults = getDefaultSettings();
   const personaModel =
     typeof course?.persona?.model === "string"
       ? course.persona.model
       : course?.persona?.model?.id;
-  const model = brandFixedModel() || personaModel || defaults.model?.id;
+  // A brand may pin several equivalent ids (`deepseek-…` and `bridge/deepseek-…`)
+  // because a gateway exposes the same model under either name. Sending the first
+  // one blindly fails with the gateway's `404 Unknown model/service` when this
+  // deployment lists only the other spelling, so prefer the candidate it offers.
+  const { candidates } = brandModelPolicy();
+  let model = candidates[0] || personaModel || defaults.model?.id;
+  if (candidates.length > 1) {
+    const offered = await getModelIds();
+    const available = candidates.find((id) => offered?.has(id));
+    if (available) model = available;
+  }
   const temperature = Number(course?.persona?.temperature);
   const topP = Number(course?.persona?.top_p);
   return {
@@ -87,6 +98,17 @@ export function useWorkedExamplePlay({
     const result = revealNextWorkedExampleEvent(example, session);
     if (result.changed) save(result.session);
   };
+
+  // A fresh session starts with only the course intro visible, so the tutor
+  // would answer from the infotext alone until the learner presses "Weiter".
+  // Reveal the first event on start, so the first section is visible right away.
+  useEffect(() => {
+    if (!example || !session || session.state !== "active") return;
+    if (Number(session.nextEventIndex || 0) > 0) return;
+    reveal();
+    // `revealNextWorkedExampleEvent` is pure; `reveal` re-runs on a new session.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [example?.id, session?.id, session?.state, Number(session?.nextEventIndex || 0)]);
 
   const answer = async (eventIndex, value) => {
     if (!example || !session) return;
@@ -172,7 +194,7 @@ export function useWorkedExamplePlay({
       reveal();
       return;
     }
-    const settings = tutorSettings(course);
+    const settings = await tutorSettings(course);
     if (!settings.model) {
       setTutorError("No model is configured for the course tutor.");
       return;

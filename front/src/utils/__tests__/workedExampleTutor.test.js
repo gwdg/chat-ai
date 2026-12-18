@@ -69,6 +69,17 @@ describe("worked-example tutor prompt", () => {
     expect(prompt).not.toContain("Geheim");
   });
 
+  it("presents the intro as visible content even before the first event", () => {
+    const prompt = buildWorkedExampleTutorPrompt({
+      course,
+      example,
+      session: { ...session, nextEventIndex: 0 },
+    });
+    expect(prompt).toContain("Einstiegstext:\nEinführung");
+    expect(prompt).toContain("Der Einstiegstext oben ist der einzige sichtbare Inhalt");
+    expect(prompt).toContain("sage niemals, die Ansicht sei leer");
+  });
+
   it("builds model messages with the persisted tutor history", () => {
     const messages = buildWorkedExampleTutorMessages({
       course,

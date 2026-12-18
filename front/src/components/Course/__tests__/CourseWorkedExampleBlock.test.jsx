@@ -68,10 +68,12 @@ describe("CourseWorkedExampleBlock", () => {
     expect(await screen.findByText("Sum a list")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /^start$/i }));
     expect(screen.getByText("Watch the example.")).toBeInTheDocument();
+    // The first step is revealed on start, so the tutor has visible content.
+    expect(screen.getAllByText("Secret step").length).toBeGreaterThan(0);
     expect(
       screen.getByRole("button", { name: /^continue$/i }),
     ).toBeInTheDocument();
-    expect(screen.queryByText(/Secret thought/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Secret question/)).not.toBeInTheDocument();
     expect(screen.queryByText(/Secret answer/)).not.toBeInTheDocument();
   });
 
