@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 
-import { modelSupportsReasoning } from "../modelCapabilities";
+import {
+  modelSupportsFileType,
+  modelSupportsReasoning,
+} from "../modelCapabilities";
 
 describe("modelSupportsReasoning", () => {
   it("trusts the models endpoint when it lists the thought output", () => {
@@ -21,5 +24,17 @@ describe("modelSupportsReasoning", () => {
       false,
     );
     expect(modelSupportsReasoning(undefined)).toBe(false);
+  });
+});
+
+describe("modelSupportsFileType", () => {
+  it("lets GPT-5.6 Sol accept unprocessed PDF and DOCX files", () => {
+    const model = {
+      id: "openai-gpt5.6-sol",
+      input: ["text", "image"],
+      output: ["text"],
+    };
+    expect(modelSupportsFileType(model, "pdf")).toBe(true);
+    expect(modelSupportsFileType(model, "docx")).toBe(true);
   });
 });

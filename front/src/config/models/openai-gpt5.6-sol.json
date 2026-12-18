@@ -1,4 +1,11 @@
 {
     "reasoning_effort": 2,
-    "reasoning_options": ["none", "low", "medium", "high", "xhigh"]
+    "reasoning_options": [
+        "none",
+        "low",
+        "medium",
+        "high",
+        "xhigh"
+    ],
+    "supports_binary": true
 }
