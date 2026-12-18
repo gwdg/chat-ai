@@ -944,6 +944,20 @@ export default {
       step2:
         "Filter the questions by quality or competency, open one with its answers and explanation, and jump into practice for that skill.",
     },
+    course_progress: {
+      title: "Watch your learning progress",
+      step1:
+        "Open a course and choose the Progress tab. It replays your stored attempts and shows your mastery curve, the skills you improved most and where practice is still worthwhile.",
+      step2:
+        "Open a skill to see its own curve and gain; the Skills tab keeps the current level and the materials for that skill.",
+    },
+    course_knowledge: {
+      title: "Read the course knowledge tracing",
+      step1:
+        "In the teaching view open the Knowledge tab. It shows the cohort's mastery curve, the most practised skills with their gain, and the fitted BKT model.",
+      step2:
+        "The Question effectiveness table shows which questions moved mastery; the skill table lists the initial and final level per competency.",
+    },
     course_quiz_chat: {
       title: "Practise inside the course chat",
       step1:
@@ -2327,7 +2341,9 @@ export default {
     tab_lernseiten: "Learning pages",
     tab_worked_examples: "Worked examples",
     tab_material: "Course material",
+    tab_progress: "Progress",
     tab_analytics: "Analytics",
+    tab_knowledge: "Knowledge",
     tab_skills_review: "Skills (review)",
     tab_quiz_review: "Quiz (review)",
     tab_lernseiten_review: "Learning pages (review)",
@@ -2462,6 +2478,8 @@ export default {
       material_loading: "Loading material…",
       material_error: "The material could not be loaded.",
       material_empty: "No material is tagged for this skill yet.",
+      trace_levels: "From {{initial}} to {{final}} over your attempts",
+      trace_curve: "Mastery curve",
       focus: "Work on this skill",
     },
     path: {
@@ -2755,6 +2773,77 @@ export default {
       viewer_rate: "With material",
       non_viewer_rate: "Without material",
       lift: "Difference",
+    },
+    knowledge: {
+      title: "Knowledge tracing",
+      subtitle:
+        "BKT mastery replayed from the stored attempts: how the cohort's skills moved, which questions help, and the fitted model. No learner identities are shown.",
+      learner_title: "Your learning progress",
+      learner_subtitle:
+        "How your mastery developed over your attempts: where you improved and where practice is still worthwhile.",
+      consent_required:
+        "Knowledge tracing needs your consent to use chat and document contents for the effectiveness study. You can grant it in Privacy → Consents; the course works without it.",
+      loading: "Loading knowledge tracing…",
+      retry: "Refresh",
+      load_error: "The knowledge trace could not be loaded.",
+      unavailable:
+        "This deployment does not offer knowledge tracing yet. The course and its practice quiz keep working.",
+      participants: "Participants",
+      attempts: "Attempts",
+      correct_rate: "Correct",
+      average_final: "Average final level",
+      average_gain: "Average gain",
+      skills_practiced: "Skills practised",
+      overall_curve: "Mastery over attempts",
+      overall_curve_description:
+        "Average BKT mastery across the course's skills after each attempt number.",
+      most_practiced: "Most practised skills",
+      most_improved: "Most improved",
+      needs_attention: "Worth another look",
+      skill_curve_meta:
+        "{{learners}} learners · {{attempts}} attempts · gain {{gain}}",
+      skills_title: "Skill trajectory",
+      skills_description:
+        "Initial and final BKT level per skill and the gain between them.",
+      skill: "Skill",
+      learners: "Learners",
+      initial: "Initial",
+      final: "Final",
+      gain: "Gain",
+      not_started: "Not started",
+      questions_title: "Question effectiveness",
+      questions_description:
+        "How each question moved mastery. Effective questions are answered correctly often enough to show learning without being trivial.",
+      question: "Question",
+      type: "Type",
+      question_gain: "Average gain",
+      effectiveness: "Effect",
+      no_questions: "No question has been practised yet.",
+      effectiveness_effective: "Effective",
+      effectiveness_weak: "Weak",
+      effectiveness_mixed: "Mixed",
+      effectiveness_few_attempts: "Too few attempts",
+      effectiveness_unseen: "Unseen",
+      small_cohort:
+        "Fewer than five learners have participated. Counts are shown, but curves and question effects are withheld to protect individuals.",
+      model_defaults:
+        "No BKT parameters are fitted for this course yet, so the default parameters are used. Fitting is a server-side opt-in.",
+      bkt_title: "Fitted BKT model",
+      bkt_description:
+        "Prior, learn, guess and slip per skill, as estimated from the stored attempts.",
+      bkt_prior: "Prior",
+      bkt_learn: "Learn",
+      bkt_guess: "Guess",
+      bkt_slip: "Slip",
+      bkt_observations: "Answers",
+      model_note:
+        "BKT mastery is replayed per learner and skill for every stored attempt. Gain is the average increase from the first to the last replay; the current level on the course page comes from the live state and can differ slightly.",
+      learner_note:
+        "This is a replay of your stored attempts, not a grade. Your current skill levels on the course page come from the live progress state and can differ slightly.",
+      chart_label: "Mastery over attempts",
+      chart_point:
+        "Attempt {{attempt}}: {{level}}/10 · {{learners}} learners",
+      no_curve: "No attempts to trace yet.",
     },
     review: {
       description:

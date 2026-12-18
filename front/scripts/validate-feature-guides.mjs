@@ -78,6 +78,12 @@ const hasDynamicCourseMaterialTab = sourceText.includes(
 const hasDynamicCourseTreeTab = sourceText.includes('? "course-tab-tree"');
 const hasDynamicCourseQuizTab = sourceText.includes('? "course-tab-quiz"');
 const hasDynamicCoursePathTab = sourceText.includes('? "course-tab-path"');
+const hasDynamicCourseProgressTab = sourceText.includes(
+  '? "course-tab-progress"',
+);
+const hasDynamicCourseKnowledgeTab = sourceText.includes(
+  '? "course-tab-knowledge"',
+);
 const hasDynamicCourseAnalyticsTab = sourceText.includes(
   '? "course-tab-analytics"',
 );
@@ -120,6 +126,8 @@ function checkTarget(target, featureId, label, errors) {
         !(value === "course-tab-tree" && hasDynamicCourseTreeTab) &&
         !(value === "course-tab-quiz" && hasDynamicCourseQuizTab) &&
         !(value === "course-tab-path" && hasDynamicCoursePathTab) &&
+        !(value === "course-tab-progress" && hasDynamicCourseProgressTab) &&
+        !(value === "course-tab-knowledge" && hasDynamicCourseKnowledgeTab) &&
         !(value === "course-tab-analytics" && hasDynamicCourseAnalyticsTab) &&
         !(value === "course-tab-session" && hasDynamicCourseSessionTab) &&
         !(value === "course-tab-mistakes" && hasDynamicCourseMistakesTab) &&

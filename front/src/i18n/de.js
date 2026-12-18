@@ -957,6 +957,20 @@ export default {
       step2:
         "Filtern Sie die Fragen nach Qualität oder Kompetenz, öffnen Sie eine Frage mit Antworten und Erklärung und springen Sie in die Übung für diesen Skill.",
     },
+    course_progress: {
+      title: "Den eigenen Lernfortschritt beobachten",
+      step1:
+        "Öffnen Sie einen Kurs und wählen Sie den Reiter „Fortschritt“. Er spielt Ihre gespeicherten Versuche nach und zeigt Ihre Lernkurve, die größten Fortschritte und wo Üben weiterhilft.",
+      step2:
+        "Öffnen Sie eine Kompetenz, um ihre eigene Kurve und den Zuwachs zu sehen; der Reiter „Kompetenzen“ hält das aktuelle Niveau und die Materialien.",
+    },
+    course_knowledge: {
+      title: "Den Lernverlauf des Kurses lesen",
+      step1:
+        "Öffnen Sie in der Lehrendenansicht den Reiter „Lernverlauf“. Er zeigt die Lernkurve der Gruppe, die meistgeübten Kompetenzen mit ihrem Zuwachs und das angepasste BKT-Modell.",
+      step2:
+        "Die Tabelle „Wirksamkeit der Fragen“ zeigt, welche Fragen den Wissensstand bewegt haben; die Kompetenztabelle nennt Anfangs- und Endniveau.",
+    },
     course_quiz_chat: {
       title: "Im Kurs-Chat üben",
       step1:
@@ -2345,7 +2359,9 @@ export default {
     tab_lernseiten: "Lernseiten",
     tab_worked_examples: "Musterbeispiele",
     tab_material: "Kursmaterial",
+    tab_progress: "Fortschritt",
     tab_analytics: "Auswertung",
+    tab_knowledge: "Lernverlauf",
     tab_skills_review: "Skills (Prüfansicht)",
     tab_quiz_review: "Quiz (Prüfansicht)",
     tab_lernseiten_review: "Lernseiten (Prüfansicht)",
@@ -2480,6 +2496,8 @@ export default {
       material_loading: "Material wird geladen…",
       material_error: "Das Material konnte nicht geladen werden.",
       material_empty: "Zu diesem Skill ist noch kein Material verschlagwortet.",
+      trace_levels: "Von {{initial}} auf {{final}} über deine Versuche",
+      trace_curve: "Lernkurve",
       focus: "An diesem Skill arbeiten",
     },
     path: {
@@ -2774,6 +2792,77 @@ export default {
       viewer_rate: "Mit Material",
       non_viewer_rate: "Ohne Material",
       lift: "Unterschied",
+    },
+    knowledge: {
+      title: "Lernverlauf",
+      subtitle:
+        "BKT-Wissensstand aus den gespeicherten Versuchen: wie sich die Kompetenzen der Gruppe entwickelt haben, welche Fragen helfen und das angepasste Modell. Es werden keine Identitäten von Lernenden angezeigt.",
+      learner_title: "Dein Lernfortschritt",
+      learner_subtitle:
+        "Wie sich dein Wissensstand über deine Versuche entwickelt hat: wo du dich verbessert hast und wo Üben weiterhilft.",
+      consent_required:
+        "Der Lernverlauf benötigt deine Einwilligung zur Nutzung von Chat- und Dokumentinhalten für die Wirksamkeitsstudie. Du kannst sie unter Datenschutz → Einwilligungen erteilen; der Kurs funktioniert auch ohne.",
+      loading: "Lernverlauf wird geladen…",
+      retry: "Aktualisieren",
+      load_error: "Der Lernverlauf konnte nicht geladen werden.",
+      unavailable:
+        "Diese Installation bietet den Lernverlauf noch nicht an. Der Kurs und das Übungsquiz funktionieren weiterhin.",
+      participants: "Teilnehmende",
+      attempts: "Versuche",
+      correct_rate: "Richtig",
+      average_final: "Durchschnittliches Endniveau",
+      average_gain: "Durchschnittlicher Zuwachs",
+      skills_practiced: "Geübte Kompetenzen",
+      overall_curve: "Wissensstand über die Versuche",
+      overall_curve_description:
+        "Durchschnittlicher BKT-Wissensstand über die Kompetenzen des Kurses nach jeder Versuchsnummer.",
+      most_practiced: "Meistgeübte Kompetenzen",
+      most_improved: "Größte Fortschritte",
+      needs_attention: "Noch einmal ansehen",
+      skill_curve_meta:
+        "{{learners}} Lernende · {{attempts}} Versuche · Zuwachs {{gain}}",
+      skills_title: "Entwicklung je Kompetenz",
+      skills_description:
+        "Anfangs- und Endniveau je Kompetenz und der Zuwachs dazwischen.",
+      skill: "Kompetenz",
+      learners: "Lernende",
+      initial: "Anfang",
+      final: "Ende",
+      gain: "Zuwachs",
+      not_started: "Nicht begonnen",
+      questions_title: "Wirksamkeit der Fragen",
+      questions_description:
+        "Wie stark jede Frage den Wissensstand bewegt hat. Wirksame Fragen werden oft genug richtig beantwortet, um Lernen zu zeigen, ohne trivial zu sein.",
+      question: "Frage",
+      type: "Typ",
+      question_gain: "Durchschnittlicher Zuwachs",
+      effectiveness: "Wirkung",
+      no_questions: "Noch keine Frage wurde geübt.",
+      effectiveness_effective: "Wirksam",
+      effectiveness_weak: "Schwach",
+      effectiveness_mixed: "Gemischt",
+      effectiveness_few_attempts: "Zu wenige Versuche",
+      effectiveness_unseen: "Ungesehen",
+      small_cohort:
+        "Weniger als fünf Lernende haben teilgenommen. Zahlen werden angezeigt, Kurven und Fragenwirkung zum Schutz Einzelner zurückgehalten.",
+      model_defaults:
+        "Für diesen Kurs sind noch keine BKT-Parameter angepasst; es gelten die Standardparameter. Das Anpassen ist serverseitig optional.",
+      bkt_title: "Angepasstes BKT-Modell",
+      bkt_description:
+        "Prior, Lernen, Raten und Fehler je Kompetenz, geschätzt aus den gespeicherten Versuchen.",
+      bkt_prior: "Prior",
+      bkt_learn: "Lernen",
+      bkt_guess: "Raten",
+      bkt_slip: "Fehler",
+      bkt_observations: "Antworten",
+      model_note:
+        "Der BKT-Wissensstand wird je Lernendem und Kompetenz für jeden gespeicherten Versuch nachgespielt. Der Zuwachs ist der durchschnittliche Anstieg vom ersten zum letzten Durchlauf; das aktuelle Niveau auf der Kursseite stammt aus dem laufenden Zustand und kann leicht abweichen.",
+      learner_note:
+        "Dies ist ein Nachspielen deiner gespeicherten Versuche, keine Note. Deine aktuellen Kompetenzniveaus auf der Kursseite stammen aus dem laufenden Fortschritt und können leicht abweichen.",
+      chart_label: "Wissensstand über die Versuche",
+      chart_point:
+        "Versuch {{attempt}}: {{level}}/10 · {{learners}} Lernende",
+      no_curve: "Noch keine Versuche zum Nachspielen.",
     },
     review: {
       description:

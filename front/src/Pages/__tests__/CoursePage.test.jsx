@@ -93,8 +93,23 @@ vi.mock("../../config/BrandProvider", () => ({
 }));
 
 vi.mock("../../apis/saiaGaia", () => ({
+  ensureCourseSynced: vi.fn().mockResolvedValue({}),
   getCourseProfile: vi.fn().mockResolvedValue(mocks.profile),
   getCourseStatistics: vi.fn().mockResolvedValue(mocks.statistics),
+  getCourseKnowledgeTrace: vi.fn().mockResolvedValue({
+    scope: "course",
+    summary: {},
+    skills: [],
+    questions: [],
+    curves: { overall: [], skills: {} },
+  }),
+  getMyKnowledgeTrace: vi.fn().mockResolvedValue({
+    scope: "learner",
+    summary: {},
+    skills: [],
+    questions: [],
+    curves: { overall: [], skills: {} },
+  }),
   getLearningRecommendations: vi.fn().mockResolvedValue({ skills: [] }),
 }));
 
@@ -244,6 +259,20 @@ describe("CoursePage", () => {
     expect(screen.getByText("Which answer is correct?")).toBeInTheDocument();
   });
 
+  it("gives a learner a progress tab with the knowledge trace", async () => {
+    renderPage();
+
+    await screen.findByRole("heading", { level: 1, name: "C-Programmierung" });
+    fireEvent.click(screen.getByRole("tab", { name: "Progress" }));
+
+    expect(
+      await screen.findByText("Your learning progress"),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("tab", { name: "Knowledge" }),
+    ).not.toBeInTheDocument();
+  });
+
   it("starts the course chat with the course persona", async () => {
     renderPage();
 
@@ -282,6 +311,19 @@ describe("CoursePage", () => {
     expect(mocks.loadCourseDocument).toHaveBeenCalledWith(
       "https://raw.example/courses/c/skills.html",
     );
+  });
+
+  it("gives a trainer a knowledge tab with the aggregate trace", async () => {
+    mocks.brand.brandId = "gaia-tutor";
+    renderPage();
+
+    await screen.findByRole("heading", { level: 1, name: "C-Programmierung" });
+    fireEvent.click(screen.getByRole("tab", { name: "Knowledge" }));
+
+    expect(await screen.findByText("Knowledge tracing")).toBeInTheDocument();
+    expect(
+      screen.queryByRole("tab", { name: "Progress" }),
+    ).not.toBeInTheDocument();
   });
 
   it("offers the role switch for the test phase and hides review from students", async () => {

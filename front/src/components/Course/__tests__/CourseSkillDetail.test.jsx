@@ -10,6 +10,14 @@ vi.mock("../../../hooks/useToast", () => ({
 vi.mock("../../../context/FilePreviewContext", () => ({
   useFilePreview: () => ({ openFilePreview: vi.fn() }),
 }));
+vi.mock("../../../hooks/useCourseKnowledge", () => ({
+  useCourseKnowledge: () => ({
+    status: "idle",
+    payload: null,
+    consent: false,
+    reload: vi.fn(),
+  }),
+}));
 
 import CourseSkillDetail from "../CourseSkillDetail";
 

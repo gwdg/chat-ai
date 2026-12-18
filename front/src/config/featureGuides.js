@@ -1545,6 +1545,57 @@ export const featureGuides = {
       },
     ],
   },
+  course_progress: {
+    titleKey: "feature_guide.course_progress.title",
+    prompt:
+      "Open a course and choose the Progress tab. It replays your stored attempts and shows your mastery curve, the skills you improved most and where practice is still worthwhile. Open a skill in the Skills tab to see its own curve and gain.",
+    keywords: [
+      "progress",
+      "fortschritt",
+      "improve",
+      "verbessert",
+      "learning gain",
+      "lernzuwachs",
+      "mastery curve",
+      "lernkurve",
+    ],
+    steps: [
+      {
+        target: '[data-guide="course-tab-progress"]',
+        textKey: "feature_guide.course_progress.step1",
+        completeOnTargetClick: true,
+      },
+      {
+        target: '[data-guide="course-knowledge"]',
+        textKey: "feature_guide.course_progress.step2",
+      },
+    ],
+  },
+  course_knowledge: {
+    titleKey: "feature_guide.course_knowledge.title",
+    prompt:
+      "Open a course in the teaching view and choose the Knowledge tab. It shows the cohort's mastery curve, the most practised skills with their gain, the fitted BKT model and the question effectiveness. Counts and per-question data are withheld for cohorts below five learners.",
+    keywords: [
+      "knowledge tracing",
+      "lernverlauf",
+      "bkt",
+      "mastery gain",
+      "wissenszuwachs",
+      "question effectiveness",
+      "fragenwirkung",
+    ],
+    steps: [
+      {
+        target: '[data-guide="course-tab-knowledge"]',
+        textKey: "feature_guide.course_knowledge.step1",
+        completeOnTargetClick: true,
+      },
+      {
+        target: '[data-guide="course-knowledge"]',
+        textKey: "feature_guide.course_knowledge.step2",
+      },
+    ],
+  },
   course_quiz_chat: {
     titleKey: "feature_guide.course_quiz_chat.title",
     prompt:
@@ -2603,6 +2654,10 @@ export const FEATURE_GUIDE_AVAILABILITY = {
   course_meta_chat: () => brandFeatureFlag("courses"),
   course_analytics: () =>
     brandFeatureFlag("courses") && currentBrand()?.id === "gaia-tutor",
+  course_progress: () =>
+    brandFeatureFlag("courses") && currentBrand()?.id !== "gaia-tutor",
+  course_knowledge: () =>
+    brandFeatureFlag("courses") && currentBrand()?.id === "gaia-tutor",
   course_worked_examples: () =>
     brandFeatureFlag("courses") && currentBrand()?.id !== "gaia-tutor",
   // The quiz card ships with the brand feature that contributes its tool.
@@ -2691,7 +2746,9 @@ export const FEATURE_CATEGORIES = {
     "course_view",
     "course_meta_chat",
     "course_learning_path",
+    "course_progress",
     "course_analytics",
+    "course_knowledge",
     "course_quiz_chat",
     "course_worked_examples",
   ],
