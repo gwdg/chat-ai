@@ -8,11 +8,31 @@ const mocks = vi.hoisted(() => ({
   recordWorkedExampleFeedback: vi.fn(),
   save: vi.fn(),
   update: vi.fn(),
+  brandCandidates: [],
+  offeredIds: null,
 }));
 
 vi.mock("../../apis/openaiClient", () => ({
   createBackendClient: () => ({ chat: { completions: { create: mocks.create } } }),
 }));
+vi.mock("../../apis/modelIds", () => ({
+  getModelIds: vi.fn(async () => mocks.offeredIds),
+  pickOfferedModel: vi.fn(async (candidates) =>
+    (candidates || []).map((id) => ({ id })).find((row) => mocks.offeredIds?.has(row.id)) || null,
+  ),
+  peekOfferedModel: () => null,
+}));
+vi.mock("../../config/brandPolicy", async (importOriginal) => {
+  const actual = await importOriginal();
+  return {
+    ...actual,
+    brandModelPolicy: () => ({
+      fixed: mocks.brandCandidates[0] || null,
+      candidates: mocks.brandCandidates,
+      allowed: null,
+    }),
+  };
+});
 vi.mock("../../apis/saiaGaia", () => ({
   syncCourseQuiz: mocks.syncCourseQuiz,
   recordWorkedExampleFeedback: mocks.recordWorkedExampleFeedback,
@@ -74,6 +94,8 @@ beforeEach(() => {
   mocks.judgeOpenAnswer.mockReset();
   mocks.syncCourseQuiz.mockReset();
   mocks.recordWorkedExampleFeedback.mockReset();
+  mocks.brandCandidates = [];
+  mocks.offeredIds = null;
 });
 
 describe("useWorkedExamplePlay tutor chat", () => {
@@ -131,6 +153,54 @@ describe("useWorkedExamplePlay tutor chat", () => {
     expect(mocks.save).not.toHaveBeenCalled();
   });
 
+  it("reveals the first event on a fresh session so the tutor sees the intro and a step", async () => {
+    const fresh = { ...baseSession, id: "fresh", nextEventIndex: 0 };
+    mocks.create.mockResolvedValue(
+      (async function* () {
+        yield { choices: [{ delta: { content: "Hallo" } }] };
+      })(),
+    );
+
+    const { result, rerender } = renderHook(
+      (props) =>
+        useWorkedExamplePlay({
+          example,
+          course,
+          save: mocks.save,
+          update: mocks.update,
+          ...props,
+        }),
+      { initialProps: { session: fresh } },
+    );
+
+    expect(mocks.save).toHaveBeenCalledTimes(1);
+    const revealed = mocks.save.mock.calls[0][0];
+    expect(revealed).toMatchObject({ id: "fresh", nextEventIndex: 1 });
+
+    rerender({ session: revealed });
+    await act(async () => {
+      await result.current.sendTutorMessage("Worum geht es?");
+    });
+
+    const systemPrompt = mocks.create.mock.calls[0][0].messages[0].content;
+    expect(systemPrompt).toContain("Einführung");
+    expect(systemPrompt).toContain("Sichtbarer Schritt");
+  });
+
+  it("does not reveal again for a session that already has a visible event", () => {
+    renderHook(() =>
+      useWorkedExamplePlay({
+        example,
+        session: { ...baseSession },
+        save: mocks.save,
+        update: mocks.update,
+        course,
+      }),
+    );
+
+    expect(mocks.save).not.toHaveBeenCalled();
+  });
+
   it("treats weiter as advancing the lesson instead of calling the model", async () => {
     const session = { ...baseSession };
     const { result } = renderHook(() =>
@@ -150,6 +220,70 @@ describe("useWorkedExamplePlay tutor chat", () => {
     expect(mocks.create).not.toHaveBeenCalled();
     expect(mocks.save).toHaveBeenCalledWith(
       expect.objectContaining({ nextEventIndex: 2 }),
+    );
+  });
+
+  it("uses the pinned model id this deployment offers", async () => {
+    mocks.brandCandidates = [
+      "deepseek-v4.1-flash-1017",
+      "bridge/deepseek-v4.1-flash-1017",
+    ];
+    mocks.offeredIds = new Set(["bridge/deepseek-v4.1-flash-1017"]);
+    mocks.create.mockResolvedValue(
+      (async function* () {
+        yield { choices: [{ delta: { content: "Hallo" } }] };
+      })(),
+    );
+
+    const session = { ...baseSession };
+    const { result } = renderHook(() =>
+      useWorkedExamplePlay({
+        example,
+        session,
+        save: mocks.save,
+        update: mocks.update,
+        course,
+      }),
+    );
+
+    await act(async () => {
+      await result.current.sendTutorMessage("Hilfe");
+    });
+
+    expect(mocks.create.mock.calls[0][0].model).toBe(
+      "bridge/deepseek-v4.1-flash-1017",
+    );
+  });
+
+  it("keeps the preferred pinned id when the deployment lists neither", async () => {
+    mocks.brandCandidates = [
+      "deepseek-v4.1-flash-1017",
+      "bridge/deepseek-v4.1-flash-1017",
+    ];
+    mocks.offeredIds = new Set(["some-other-model"]);
+    mocks.create.mockResolvedValue(
+      (async function* () {
+        yield { choices: [{ delta: { content: "Hallo" } }] };
+      })(),
+    );
+
+    const session = { ...baseSession };
+    const { result } = renderHook(() =>
+      useWorkedExamplePlay({
+        example,
+        session,
+        save: mocks.save,
+        update: mocks.update,
+        course,
+      }),
+    );
+
+    await act(async () => {
+      await result.current.sendTutorMessage("Hilfe");
+    });
+
+    expect(mocks.create.mock.calls[0][0].model).toBe(
+      "deepseek-v4.1-flash-1017",
     );
   });
 });

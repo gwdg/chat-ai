@@ -9,7 +9,7 @@ import { useModal } from '../../modals/ModalContext';
 import { selectUserSettings } from '../../Redux/reducers/userSettingsReducer';
 import { getDefaultChatAIModel, storedModelNeedsRefresh } from '../../utils/conversationUtils';
 import { resolveModelSelection } from '../../utils/modelSelection';
-import { isBrandLocked, isBrandUiVisible } from '../../config/brandPolicy';
+import { isBrandLocked, isBrandUiVisible, brandModelPolicy } from '../../config/brandPolicy';
 import { isDataClassificationConfidential } from '../../config/dataClassification';
 import { isExternalModel } from '../../utils/modelExternality';
 import { useBrand } from '../../config/BrandProvider';
@@ -97,6 +97,23 @@ function ModelSelectorWrapper({modelsData, localState, setLocalState, inHeader =
           : modelsData)
       : modelsData;
     if(!Array.isArray(candidates) || candidates.length === 0) return;
+
+    // A locked brand model is not a user choice: always run the pinned id this
+    // deployment offers, even when the stored snapshot names an equivalent
+    // spelling (`deepseek-…` vs `bridge/deepseek-…`) the gateway rejects.
+    if (isBrandLocked("model", brand)) {
+      const { candidates: pinnedIds } = brandModelPolicy(brand);
+      const pinned = pinnedIds
+        .map((id) => candidates.find((model) => model?.id === id))
+        .find(Boolean);
+      if (pinned) {
+        warnedModelRef.current = null;
+        setModel(pinned);
+        return;
+      }
+      // None of the pinned ids is offered: fall through so the missing-model
+      // warning names the problem instead of choosing another model.
+    }
 
     const { model, missing } = resolveModelSelection({
       modelsData: candidates,

@@ -1,5 +1,14 @@
 import { describe, expect, it, vi } from "vitest";
 import { getBrandProfile, setCurrentBrand } from "../../config/brands";
+
+const modelIds = vi.hoisted(() => ({ offered: null }));
+vi.mock("../../apis/modelIds", () => ({
+  peekOfferedModel: (candidates) =>
+    modelIds.offered && candidates.includes(modelIds.offered.id)
+      ? modelIds.offered
+      : null,
+}));
+
 import {
   getDefaultChatAIModel,
   getDefaultConversation,
@@ -105,6 +114,28 @@ describe("conversation defaults", () => {
       expect(settings.tools.image_generation).toBe(true);
     } finally {
       setCurrentBrand(null);
+    }
+  });
+
+  it("uses the pinned row the deployment offers when /models has answered", () => {
+    setCurrentBrand(getBrandProfile("gaia"));
+    modelIds.offered = {
+      id: "bridge/deepseek-v4.1-flash-1017",
+      name: "DeepSeek V4.1 Flash 1017",
+      input: ["text"],
+      output: ["text"],
+    };
+    try {
+      const settings = getDefaultSettings({
+        model: { id: "deepseek-v4.1-flash-1017", name: "DeepSeek" },
+      });
+      // The bare spelling is a cached snapshot; this deployment lists only the
+      // bridge one, and sending the other answered `404 Unknown model/service`.
+      expect(settings.model.id).toBe("bridge/deepseek-v4.1-flash-1017");
+      expect(settings.model.input).toEqual(["text"]);
+    } finally {
+      setCurrentBrand(null);
+      modelIds.offered = null;
     }
   });
 

@@ -12,6 +12,7 @@ import {
 
 const DESCRIPTION = [
   "Show one of this course's existing quiz questions to the learner as an interactive card.",
+  "Single-answer, multiple-answer and open free-text questions are all supported; the learner answers in the card and the app grades it, so never say a question can only be done on the course page.",
   "Call it when the learner asks for a quiz or practice question, or when a question would help them check a skill.",
   "Pass search with the learner's own words, or skill with a skill key or name, to choose a suitable question.",
   "The tool returns the question and the block to include. The card renders the question and its answers itself:",

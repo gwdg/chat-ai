@@ -94,12 +94,10 @@ describe("CourseWorkedExamples", () => {
 
     fireEvent.click(screen.getByRole("button", { name: /^start$/i }));
     expect(screen.getByText("Watch the example.")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /^continue$/i })).toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole("button", { name: /^continue$/i }));
-    expect(screen.getAllByText("Read the task").length).toBeGreaterThan(0);
+    // Starting reveals the first step right away; the outline also names it.
     expect(screen.getByText("Sum all numbers.")).toBeInTheDocument();
     expect(screen.queryByText("Tutor-only instruction")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^continue$/i })).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: /^continue$/i }));
     expect(screen.getByText("What is the first sum?")).toBeInTheDocument();

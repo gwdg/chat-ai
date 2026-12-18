@@ -413,6 +413,16 @@ model. A field the deployment *stops* sending is dropped from the snapshot rathe
 warning after the row itself became clean. A deployment without the field (the GWDG
 `chat-ai.academiccloud.de` service marks externality in the name only) therefore still ends up correct.
 
+**A locked brand model is resolved against `/models`, not read from the snapshot.** `models.fixed`
+may list equivalent ids (`deepseek-…` and `bridge/deepseek-…`), and a deployment usually offers only
+one spelling; a chat that kept the other one answered `404 Unknown model/service`. `apis/modelIds.js`
+caches `/models` for five minutes and exposes `pickOfferedModel(candidates)` (async) and
+`peekOfferedModel(candidates)` (cache-only, for synchronous defaults). `getDefaultSettings` seeds the
+offered row when the cache is warm, `useUpdateModelsData` and `ModelSelectorWrapper` replace a stored
+default/open chat with it, and `hooks/useSendMessage.jsx` resolves it again before every send, so
+neither a persisted profile nor an imported conversation can put the unoffered spelling on the wire.
+The order is the brand's, so which equivalent id wins is deterministic.
+
 The `(External)` marker is also what kept a model out of the demand updater, and that is
 why removing it from in-house bridge models needed a second skip: `bg_worker/demand_updater.py`
 skips names starting with `SAIA_BRIDGE_MODEL_PREFIX` too, because a bridge row is never in the
@@ -451,7 +461,8 @@ Verified in `back/service.mjs`:
 **Entry point.** `rendererComponents.code` in `MarkdownRenderer.jsx` handles fenced blocks:
 ` ```mermaid ` goes to `MermaidDiagram.jsx`, ` ```latex ` / ` ```tex ` goes to `LatexBlock.jsx`
 (§4.10), ` ```typst ` / ` ```typ ` goes to `TypstBlock.jsx` (rendering defaults to off via the
-preference), and every other language also goes to `TypstBlock.jsx` with `defaultRender={false}`.
+preference), and every other language goes to `Code.jsx` as highlighted source. Typst is a renderer
+for typst blocks only, never a fallback for languages this app cannot render.
 Inline code is returned directly and never rendered.
 
 **Pipeline.** `TypstBlock.jsx` lazily imports `@myriaddreamin/typst.ts` on the first render. Its
@@ -472,10 +483,10 @@ compilations through a module-level promise queue; a cancelled render is ignored
 Compile errors fall back to the raw source.
 
 **Per-block UI.** ` ```typst ` / ` ```typ ` blocks start rendered or as code according to the
-`user_settings.render_typst` flag (Chat preferences → Rendering). All other code blocks start as
-code. Every block keeps a "Render as Typst" / "Show code" toggle regardless of the preference; the
-preference only selects the default view. The selector defaults the flag to `false`, so blocks are
-shown as code unless rendering is enabled.
+`user_settings.render_typst` flag (Chat preferences → Rendering). Only those blocks carry the
+"Render as Typst" / "Show code" toggle; the preference only selects the default view. The selector
+defaults the flag to `false`, so typst blocks are shown as code unless rendering is enabled. Every
+other code fence renders as highlighted source with no Typst control.
 
 **Resources and security.** The WASM modules are served from the app's own build output. The
 default text fonts are vendored in `front/public/typst-assets/` (from
