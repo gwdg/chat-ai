@@ -81,7 +81,8 @@ test("an MCP server added in one tab is not lost when another tab saves", async 
       shows: "the app rendered in dark mode with the sidebar visible",
     },
     async () => {
-      await other.locator('[data-guide="theme-toggle"]').click();
+      await other.locator('[data-guide="theme-toggle"] > button').click();
+      await other.getByRole("button", { name: "Dark" }).click();
       // The class on <body> is what actually paints the theme; waiting for it
       // also gives redux-persist the turn that writes the settings back.
       await expect(other.locator("body")).toHaveClass(/\bdark\b/);
