@@ -2,11 +2,15 @@ import { beforeEach, describe, expect, it } from "vitest";
 import {
   buildWorkspaceInstructionsPrompt,
   captureConversationInstructionsForTest,
+  hasConversationInstructionFileForTest,
   INSTRUCTIONS_HARD_LIMIT_BYTES,
   INSTRUCTIONS_SOFT_LIMIT_BYTES,
 } from "../instructions";
 import { db } from "../../db";
-import { getConversationInstructions, keepFirstConversationInstructions, putConversationInstructions } from "../../db/conversationInstructions";
+import { getWorkspaceInstructionMounts } from "../../db/workspaceInstructionSource";
+import { defaultCapabilities } from "../capabilities";
+import { joinPath } from "../paths";
+import { getConversationInstructions, keepFirstConversationInstructions, putConversationInstructions, setConversationInstructionsDisabled } from "../../db/conversationInstructions";
 
 const bytes = (text: string) => new TextEncoder().encode(text);
 
@@ -116,9 +120,67 @@ describe("conversation instructions", () => {
     expect((await getConversationInstructions("chat-1"))?.entries[0].content).toBe("Reloaded rules");
   });
 
+  it("keeps the snapshot but stops injecting it when unloaded", async () => {
+    await keepFirstConversationInstructions(await capture("Rules", {}));
+    await setConversationInstructionsDisabled("chat-1", true);
+    const row = await getConversationInstructions("chat-1");
+    expect(row?.entries[0].content).toBe("Rules");
+    expect(buildWorkspaceInstructionsPrompt(row)).toBe("");
+    await setConversationInstructionsDisabled("chat-1", false);
+    expect(buildWorkspaceInstructionsPrompt(await getConversationInstructions("chat-1"))).toContain("Rules");
+  });
+
   it("records a missing chat file without injecting anything when there is no workspace", async () => {
     const row = await capture(undefined, {});
     expect(row.entries).toEqual([]);
     expect(buildWorkspaceInstructionsPrompt(row)).toBe("");
+  });
+});
+
+describe("instruction file presence", () => {
+  it("reports a file before it has been captured and follows chat precedence", async () => {
+    const options = (chat?: string, workspace?: string) => ({
+      openChat: () => source(chat),
+      openWorkspaceSources: async (id: string, name: string) => [
+        { id, label: name, source: source(workspace), path: "/AGENTS.md" },
+      ],
+      listWorkspaces: async () => [{ workspaceId: "a", name: "Project a" }],
+    });
+    expect(await hasConversationInstructionFileForTest("chat-1", options("Chat", "Workspace"))).toBe(true);
+    expect(await hasConversationInstructionFileForTest("chat-1", options(undefined, "Workspace"))).toBe(true);
+    expect(await hasConversationInstructionFileForTest("chat-1", options(undefined, undefined))).toBe(false);
+  });
+});
+
+describe("linked workspace instruction sources", () => {
+  it("includes SAIA-FS and SAIA-RAG mounts but not derived chat or agent folders", async () => {
+    await db.workspace_sources.clear();
+    await db.workspace_mounts.clear();
+    const base = {
+      workspaceId: "w1",
+      config: {},
+      capabilities: defaultCapabilities("browser"),
+      status: "connected",
+      createdAt: 1,
+      lastModified: 1,
+    };
+    await db.workspace_sources.bulkAdd([
+      { ...base, id: "fs", kind: "saia-fs", label: "SAIA FS" },
+      { ...base, id: "rag", kind: "saia-rag", label: "SAIA RAG", capabilities: defaultCapabilities("saia-rag") },
+      { ...base, id: "chat", kind: "chat", label: "Chat" },
+      { ...base, id: "agent", kind: "agent", label: "Agent" },
+    ]);
+    await db.workspace_mounts.bulkAdd([
+      { id: "m3", workspaceId: "w1", sourceId: "fs", sourcePath: "/project", path: "/project", createdAt: 1, lastModified: 1 },
+      { id: "m1", workspaceId: "w1", sourceId: "rag", sourcePath: "/docs", path: "/docs", createdAt: 1, lastModified: 1 },
+      { id: "m2", workspaceId: "w1", sourceId: "chat", sourcePath: "/", path: "/chats/c", createdAt: 1, lastModified: 1 },
+      { id: "m4", workspaceId: "w1", sourceId: "agent", sourcePath: "/", path: "/agent", createdAt: 1, lastModified: 1 },
+    ]);
+    const mounts = await getWorkspaceInstructionMounts("w1");
+    expect(mounts.map(({ mount }) => mount.sourceId)).toEqual(["rag", "fs"]);
+    expect(mounts.map(({ mount }) => joinPath(mount.sourcePath, "AGENTS.md"))).toEqual([
+      "/docs/AGENTS.md",
+      "/project/AGENTS.md",
+    ]);
   });
 });

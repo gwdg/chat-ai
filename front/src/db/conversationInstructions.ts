@@ -30,6 +30,15 @@ export async function putConversationInstructions(
   await db.conversation_instructions.put(row);
 }
 
+export async function setConversationInstructionsDisabled(
+  conversationId: string,
+  disabled: boolean,
+): Promise<void> {
+  const row = await db.conversation_instructions.get(conversationId);
+  if (!row) return;
+  await db.conversation_instructions.put({ ...row, disabled });
+}
+
 export async function deleteConversationInstructions(conversationId: string) {
   await db.conversation_instructions.delete(conversationId);
 }

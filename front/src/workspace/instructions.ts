@@ -48,56 +48,61 @@ type CaptureOptions = {
   ) => Promise<{ workspaceId: string; name: string }[]>;
 };
 
+async function listWorkspaceInstructionSources(
+  workspaceId: string,
+  name: string,
+): Promise<InstructionSource[]> {
+  // A linked source (SAIA-FS, a local folder, ...) is part of the workspace
+  // without becoming a separate tool. Its mounted folder's AGENTS.md counts
+  // just like the workspace root; attached chat and agent folders do not.
+  const mounts = await getWorkspaceInstructionMounts(workspaceId);
+  const sources: InstructionSource[] = [];
+  const seen = new Set<string>();
+  const rootMounts = mounts.filter(({ mount }) => {
+    const path = normalizePath(mount.path);
+    return path === "/" || path === "";
+  });
+  if (rootMounts.length) {
+    const { mount, source } = rootMounts[0];
+    const key = `${source.id}|${mount.sourcePath || "/"}`;
+    seen.add(key);
+    sources.push({
+      id: workspaceId,
+      label: name,
+      source: createProvider(source) as unknown as Source,
+      path: joinPath(mount.sourcePath || "/", "AGENTS.md"),
+    });
+  } else {
+    sources.push({
+      id: workspaceId,
+      label: name,
+      source: createWorkspaceRootProvider(workspaceId),
+      path: INSTRUCTIONS_FILE,
+    });
+  }
+  for (const { mount, source } of mounts) {
+    const mountPath = normalizePath(mount.path);
+    if (mountPath === "/" || mountPath === "") continue;
+    const key = `${source.id}|${mount.sourcePath || "/"}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    sources.push({
+      id: `${workspaceId}:mount:${mount.id}`,
+      label: `${name} (${mountPath})`,
+      source: createProvider(source) as unknown as Source,
+      path: joinPath(mount.sourcePath || "/", "AGENTS.md"),
+    });
+  }
+  return sources;
+}
+
 const defaultOptions: CaptureOptions = {
   openChat: (conversationId) =>
     new ConversationStorageProvider(
       "conversation-instructions",
       conversationId,
     ),
-  openWorkspaceSources: async (workspaceId, name) => {
-    // A linked source (SAIA-FS, a local folder, ...) is part of the workspace
-    // without becoming a separate tool. Its mounted folder's AGENTS.md counts
-    // just like the workspace root; attached chat and agent folders do not.
-    const mounts = await getWorkspaceInstructionMounts(workspaceId);
-    const sources: InstructionSource[] = [];
-    const seen = new Set<string>();
-    const rootMounts = mounts.filter(({ mount }) => {
-      const path = normalizePath(mount.path);
-      return path === "/" || path === "";
-    });
-    if (rootMounts.length) {
-      const { mount, source } = rootMounts[0];
-      const key = `${source.id}|${mount.sourcePath || "/"}`;
-      seen.add(key);
-      sources.push({
-        id: workspaceId,
-        label: name,
-        source: createProvider(source) as unknown as Source,
-        path: joinPath(mount.sourcePath || "/", "AGENTS.md"),
-      });
-    } else {
-      sources.push({
-        id: workspaceId,
-        label: name,
-        source: createWorkspaceRootProvider(workspaceId),
-        path: INSTRUCTIONS_FILE,
-      });
-    }
-    for (const { mount, source } of mounts) {
-      const mountPath = normalizePath(mount.path);
-      if (mountPath === "/" || mountPath === "") continue;
-      const key = `${source.id}|${mount.sourcePath || "/"}`;
-      if (seen.has(key)) continue;
-      seen.add(key);
-      sources.push({
-        id: `${workspaceId}:mount:${mount.id}`,
-        label: `${name} (${mountPath})`,
-        source: createProvider(source) as unknown as Source,
-        path: joinPath(mount.sourcePath || "/", "AGENTS.md"),
-      });
-    }
-    return sources;
-  },
+  openWorkspaceSources: listWorkspaceInstructionSources,
   listWorkspaces: getChatWorkspaceLinksWithNames,
 };
 
@@ -156,6 +161,61 @@ async function inspect(
       source.close?.();
     } catch {}
   }
+}
+
+async function probe(source: Source, path: string): Promise<boolean> {
+  try {
+    await source.connect();
+    const stat = await source.stat(path);
+    return stat.kind === "file";
+  } catch {
+    return false;
+  } finally {
+    try {
+      source.close?.();
+    } catch {}
+  }
+}
+
+async function hasInstructionFile(
+  conversationId: string,
+  options: CaptureOptions,
+): Promise<boolean> {
+  if (!conversationId) return false;
+  if (
+    await probe(
+      options.openChat(conversationId),
+      INSTRUCTIONS_FILE,
+    )
+  ) {
+    return true;
+  }
+  try {
+    const workspaces = await options.listWorkspaces(conversationId);
+    for (const workspace of workspaces) {
+      const sources = await options.openWorkspaceSources(
+        workspace.workspaceId,
+        workspace.name,
+      );
+      for (const candidate of sources) {
+        if (await probe(candidate.source, candidate.path)) return true;
+      }
+    }
+  } catch {
+    return false;
+  }
+  return false;
+}
+
+/**
+ * Whether an instruction file exists right now. The settings button uses this
+ * before the first request has captured anything, so a file can be reported as
+ * found-but-not-loaded.
+ */
+export async function hasConversationInstructionFile(
+  conversationId: string,
+): Promise<boolean> {
+  return hasInstructionFile(conversationId, defaultOptions);
 }
 
 async function capture(
@@ -247,7 +307,7 @@ export async function getConversationInstructionSnapshot(
 export function buildWorkspaceInstructionsPrompt(
   snapshot: ConversationInstructionsRow | undefined,
 ): string {
-  if (!snapshot) return "";
+  if (!snapshot || snapshot.disabled) return "";
   const loaded = snapshot.entries.filter(
     (entry) =>
       entry.status === "loaded" &&
@@ -292,3 +352,5 @@ export async function getWorkspaceInstructionsPrompt(
 
 /** Test seam: run a capture with fake providers and without the database. */
 export const captureConversationInstructionsForTest = capture;
+
+export const hasConversationInstructionFileForTest = hasInstructionFile;

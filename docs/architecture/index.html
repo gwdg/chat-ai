@@ -7118,14 +7118,14 @@ x-saia-bridge-depth: 2
         <tbody>
           <tr><td><span class="mono">workspace/instructions.ts</span></td><td>reads a source with its normal <span class="mono">FileProvider</span>, applies the size and encoding rules, captures the row and renders the prompt section</td></tr>
           <tr><td><span class="mono">db/conversationInstructions.ts</span></td><td>the only table access, the keep-first write and the live-query hook</td></tr>
-          <tr><td><span class="mono">Prompt/InstructionsIndicator.jsx</span></td><td>shows the loaded/warning state and opens the viewer</td></tr>
+          <tr><td><span class="mono">Prompt/InstructionsIndicator.jsx</span></td><td>probes for a file before capture and shows found, loaded, unloaded and warning states above the chat and beside System prompt</td></tr>
           <tr><td><span class="mono">modals/Chat/WorkspaceInstructionsModal.jsx</span></td><td>read-only view of the captured text, source and statuses</td></tr>
         </tbody>
       </table>
 
       <h2>Invariants worth keeping</h2>
       <ul class="checks">
-        <li><b>One snapshot per chat unless the user reloads it.</b> The capture is written once on the first turn; only the viewer's explicit Reload button overwrites it. Normal turns never reread the file.</li>
+        <li><b>One snapshot per chat unless the user reloads it.</b> The capture is written once on the first turn; only the viewer's explicit Reload button overwrites it. Unload keeps the row but suppresses the prompt section, and normal turns never reread the file.</li>
         <li><b>Chat folder beats workspaces.</b> An existing chat-folder file suppresses the workspace files even when it is skipped, so a broken override does not silently fall back to another rule set.</li>
         <li><b>Full file or none.</b> Files are never truncated. The per-file and total byte caps bound the prompt; skipped and oversized files are shown to the user with the reason.</li>
         <li><b>The section is guidance.</b> It is placed below application rules and repeated with a statement that it grants no tools or permissions. Tool policies and confirmations remain the security boundary.</li>

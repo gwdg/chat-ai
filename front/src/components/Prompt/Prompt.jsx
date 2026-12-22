@@ -11,7 +11,6 @@ import ModelButton from "./ModelButton";
 import ToolsButton from "./ToolsButton";
 import AttachButton from "./AttachButton";
 import WorkspaceAttachButton from "./WorkspaceAttachButton";
-import InstructionsIndicator from "./InstructionsIndicator";
 import { isFeatureEnabled } from "../../config/deployment";
 import AttachMediaButton from "./AttachMediaButton";
 import PromptTextArea from "./PromptTextArea";
@@ -243,7 +242,6 @@ export default function Prompt({
                     setLocalState={setLocalState}
                   />
                 )}
-                <InstructionsIndicator conversationId={localState.id} />
                 {/* Tools Button */}
                 <ToolsButton
                   localState={localState}

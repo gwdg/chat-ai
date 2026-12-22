@@ -462,4 +462,6 @@ export type ConversationInstructionsRow = {
   capturedAt: number
   entries: ConversationInstructionEntry[]
   totalBytes: number
+  /** Explicitly unloaded by the user; the snapshot is kept for later reload. */
+  disabled?: boolean
 }
