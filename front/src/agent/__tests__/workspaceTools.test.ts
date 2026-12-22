@@ -263,6 +263,43 @@ describe("createWorkspaceTools", () => {
     expect(root.close).toHaveBeenCalled();
   });
 
+  it("hides an unlinked SAIA drive from workspace tools until the user mounts it", async () => {
+    const saiaFs = {
+      ...browserSource,
+      id: "src-saia-fs",
+      kind: "saia-fs",
+      label: "SAIA filesystem",
+    };
+    const saiaRag = {
+      ...browserSource,
+      id: "src-saia-rag",
+      kind: "saia-rag",
+      label: "SAIA RAG",
+    };
+    mocks.sources.mockResolvedValue([browserSource, saiaFs, saiaRag]);
+    mocks.mounts.mockResolvedValue([
+      mount,
+      {
+        ...mount,
+        id: "mount-rag",
+        sourceId: "src-saia-rag",
+        sourcePath: "/docs",
+        path: "/docs",
+      },
+    ]);
+
+    const list = await tool("workspace_list");
+    const output = textOf(await list.run({}));
+    expect(output).not.toContain("SAIA filesystem");
+    expect(output).toContain("SAIA RAG");
+
+    const files = await tool("workspace_files");
+    const missing = textOf(
+      await files.run({ source: "SAIA filesystem" }),
+    );
+    expect(missing).toContain("Source not found");
+  });
+
   it("lists a source that is not mounted", async () => {
     const provider = providerWith({
       list: vi.fn(async () => ({
