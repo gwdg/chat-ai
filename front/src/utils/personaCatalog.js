@@ -125,6 +125,17 @@ export function isIgnoredPersonaFolder(name) {
  * Whether a persona path lies inside a hidden folder, e.g. `_tests/foo.json` or
  * `writing/_drafts/foo.json`.
  */
+// Project metadata files at the persona repository's root are not personas.
+// Only root-level names are excluded: a nested package.json may belong to a
+// category or course with its own content.
+const PERSONA_METADATA_PATTERN =
+  /^(?:package(?:-lock)?\.json|npm-shrinkwrap\.json|tsconfig(?:\.[^.]+)*\.json|jsconfig\.json)$/i;
+
+export function isPersonaMetadataPath(path) {
+  const normalized = String(path || "").replace(/^\/+/, "");
+  return !normalized.includes("/") && PERSONA_METADATA_PATTERN.test(normalized);
+}
+
 export function isIgnoredPersonaPath(path) {
   return String(path || "")
     .split("/")
@@ -221,7 +232,8 @@ export async function loadPersonaCatalog({ force = false } = {}) {
             /\.json$/i.test(item.path || "") &&
             !String(item.path).startsWith(".github/") &&
             !isCourseAssetPath(item.path) &&
-            !isIgnoredPersonaPath(item.path),
+            !isIgnoredPersonaPath(item.path) &&
+            !isPersonaMetadataPath(item.path),
         )
         .map((item) => item.path);
     }
