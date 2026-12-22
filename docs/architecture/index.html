@@ -7100,11 +7100,100 @@ x-saia-bridge-depth: 2
             user-settings checks</li>
       </ul>
     </section>
+    <section class="feature-page" id="workspace-instructions" data-title="Workspace instructions" data-category="Workspace" data-summary="a frozen AGENTS.md snapshot injected into a chat's system context" data-added="2026-12">
+      <div class="eyebrow"><span>Workspace</span><span class="chip">code paths · workspace/instructions.ts · db/conversationInstructions.ts</span></div>
+      <h1>Workspace instructions</h1>
+      <p class="lead">A chat can start with project rules from an <span class="mono">AGENTS.md</span> file. The file is ordinary workspace storage, but its text is captured once and added to every model call in that conversation, so the conventions are present from the first message without the model having to discover them.</p>
+
+      <h2>How it works</h2>
+      <ol class="steps">
+        <li>The first model request for a chat calls <span class="mono">getWorkspaceInstructionsPrompt()</span> before either chat path sends anything. The helper reads the chat folder's <span class="mono">/AGENTS.md</span> first. If it exists, it wins; only when it is absent are the attached workspaces' root files and the root files of their linked sources (for example a mounted SAIA-FS folder) read, in workspace-link and mount order.</li>
+        <li>The capture is stored in the <span class="mono">conversation_instructions</span> Dexie table, keyed by conversation id and written with a keep-first transaction. Every later request reads that row instead of the file, so edits, deletions and newly attached workspaces do not change the chat.</li>
+        <li><span class="mono">buildWorkspaceInstructionsPrompt()</span> formats only the loaded entries and appends the section to the system prompt. Both the ordinary request and the browser Pi agent receive the same string; no hidden chat message is created.</li>
+      </ol>
+
+      <h2>Components</h2>
+      <table class="table">
+        <thead><tr><th>Piece</th><th>Responsibility</th></tr></thead>
+        <tbody>
+          <tr><td><span class="mono">workspace/instructions.ts</span></td><td>reads a source with its normal <span class="mono">FileProvider</span>, applies the size and encoding rules, captures the row and renders the prompt section</td></tr>
+          <tr><td><span class="mono">db/conversationInstructions.ts</span></td><td>the only table access, the keep-first write and the live-query hook</td></tr>
+          <tr><td><span class="mono">Prompt/InstructionsIndicator.jsx</span></td><td>probes for a file before capture and shows found, loaded, unloaded and warning states above the chat and beside System prompt</td></tr>
+          <tr><td><span class="mono">modals/Chat/WorkspaceInstructionsModal.jsx</span></td><td>read-only view of the captured text, source and statuses</td></tr>
+        </tbody>
+      </table>
+
+      <h2>Invariants worth keeping</h2>
+      <ul class="checks">
+        <li><b>One snapshot per chat unless the user reloads it.</b> The capture is written once on the first turn; only the viewer's explicit Reload button overwrites it. Unload keeps the row but suppresses the prompt section, and normal turns never reread the file.</li>
+        <li><b>Chat folder beats workspaces.</b> An existing chat-folder file suppresses the workspace files even when it is skipped, so a broken override does not silently fall back to another rule set.</li>
+        <li><b>Full file or none.</b> Files are never truncated. The per-file and total byte caps bound the prompt; skipped and oversized files are shown to the user with the reason.</li>
+        <li><b>The section is guidance.</b> It is placed below application rules and repeated with a statement that it grants no tools or permissions. Tool policies and confirmations remain the security boundary.</li>
+        <li><b>Capture is outside conversation autosave.</b> The table is separate from the conversation row, so writing a snapshot cannot bump <span class="mono">lastModified</span> or trigger the conflict dialog.</li>
+      </ul>
+      <h3>Limits</h3>
+      <ul class="checks limits">
+        <li>Only an <span class="mono">AGENTS.md</span> at the workspace root or at the root of a folder the user linked into the workspace is read; nested files are not.</li>
+        <li>There is no file watcher or automatic refresh. New chats capture edits; an existing chat changes only through the explicit Reload button.</li>
+        <li>OpenCode agent sessions are outside this path; their project has its own native conventions.</li>
+        <li>The snapshot is not a secret store: loaded text is sent to the model on every turn.</li>
+      </ul>
+
+      <h2>Where to look</h2>
+      <ul class="paths">
+        <li><span class="mono">front/src/workspace/instructions.ts</span> - capture, precedence, limits and prompt rendering</li>
+        <li><span class="mono">front/src/utils/sendMessage.jsx</span> - the single call that appends the section for both chat paths</li>
+        <li><span class="mono">front/src/workspace/__tests__/instructions.test.ts</span> - precedence, ordering, size and keep-first coverage</li>
+      </ul>
+    </section>
+    <section class="feature-page" id="workspace-personas" data-title="Workspace personas" data-category="Workspace" data-summary="persona JSON files stored in a workspace and offered by the Persona Library" data-added="2026-12">
+      <div class="eyebrow"><span>Workspace</span><span class="chip">code paths · utils/workspacePersonas.js · ImportPersonaModal.jsx</span></div>
+      <h1>Workspace personas</h1>
+      <p class="lead">A workspace can carry its own persona definitions as ordinary JSON files under <span class="mono">personas/</span>. The Persona Library reads them through the workspace providers and starts a chat with the workspace attached, so project-specific instructions and their files stay together.</p>
+
+      <h2>How it works</h2>
+      <ol class="steps">
+        <li>The library scans <span class="mono">/personas</span> in the workspace root and in each folder the user linked into the workspace, reading every JSON file that parses and has a non-empty <span class="mono">messages</span> array. Metadata files and files without a persona schema are skipped. A workspace's instruction <span class="mono">AGENTS.md</span> is also offered as a pseudo-persona; selecting it copies the file into the new chat's root and attaches the workspace, so the normal chat-folder snapshot owns it from then on.</li>
+        <li>Entries are grouped under the workspace name in the sidebar. Selecting one passes the parsed persona plus <span class="mono">source: "workspace"</span>, the workspace id and name to the normal import path, and attaches that workspace to the new chat.</li>
+        <li>The conversation stores the persona title, description and workspace origin. <span class="mono">PersonaChatBanner</span> shows the origin, keeping a workspace persona visibly distinct from a public catalog entry.</li>
+      </ol>
+
+      <h2>Components</h2>
+      <table class="table">
+        <thead><tr><th>Piece</th><th>Responsibility</th></tr></thead>
+        <tbody>
+          <tr><td><span class="mono">utils/workspacePersonas.js</span></td><td>reads and validates workspace persona files through the normal providers</td></tr>
+          <tr><td><span class="mono">ImportPersonaModal.jsx</span></td><td>groups workspace personas by origin and imports the selected definition</td></tr>
+          <tr><td><span class="mono">PersonaChatBanner.jsx</span></td><td>shows the workspace origin on the resulting chat</td></tr>
+        </tbody>
+      </table>
+
+      <h2>Invariants worth keeping</h2>
+      <ul class="checks">
+        <li><b>Files stay authoritative.</b> A persona is a normal JSON file in workspace storage, editable with the workspace file manager; the library never copies it into another store.</li>
+        <li><b>Only real personas are listed.</b> A JSON file needs a messages array, and project metadata such as package.json is ignored.</li>
+        <li><b>Origin stays visible.</b> Workspace and catalog personas use the same start flow, but a workspace persona carries its workspace label into the chat.</li>
+        <li><b>No automatic drive access.</b> Only the workspace root and folders the user mounted are scanned, not unlinked account drives.</li>
+      </ul>
+      <h3>Limits</h3>
+      <ul class="checks limits">
+        <li>Only <span class="mono">personas/</span> is scanned; a persona JSON elsewhere in the tree is not listed.</li>
+        <li>Starting a workspace persona attaches the workspace it came from; choosing another workspace is not offered in the first version.</li>
+        <li>Saving the current chat as a new persona file is not part of this version; use the workspace file manager.</li>
+      </ul>
+
+      <h2>Where to look</h2>
+      <ul class="paths">
+        <li><span class="mono">front/src/utils/workspacePersonas.js</span> - discovery, validation and workspace-origin metadata</li>
+        <li><span class="mono">front/src/components/Sidebar/Modals/ImportPersonaModal.jsx</span> - workspace groups and selection</li>
+        <li><span class="mono">front/src/components/Conversation/PersonaChatBanner.jsx</span> - origin label on the chat</li>
+      </ul>
+    </section>
     <footer class="page-footer">
       <p>
         Sources: the repository at <span class="mono">gwdg/chat-ai</span>, its developer notes and the
         feature documents under <span class="mono">docs/</span>. Facts are checked against the code on
-        14 December 2026; this page is a reading aid, not a specification.
+        22 December 2026; this page is a reading aid, not a specification.
       </p>
       <p>
         Not covered here on purpose: visual polish and cosmetic sidebar work, tutorial copy, and internal

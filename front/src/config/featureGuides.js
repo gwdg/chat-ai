@@ -48,6 +48,25 @@ import { brandConsentGate } from "./consent.js";
 import { brandFeatureFlag } from "./brandFeatures.js";
 
 export const featureGuides = {
+  workspace_instructions: {
+    titleKey: "feature_guide.workspace_instructions.title",
+    prompt:
+      "Save instructions for a chat in an AGENTS.md file. Open the Workspace menu in the prompt box. A chat has its own folder; a workspace also has a root file. Put AGENTS.md in the chat folder to make it apply to that chat alone and take precedence over every workspace file. Otherwise, an AGENTS.md at the root of each attached workspace and at the root of each linked workspace source (such as a SAIA-FS folder) is used. Create or edit the file through the file manager. A chat reads the file once when its first message is sent, adds it to the assistant's context, and does not read later edits again in that chat.",
+    keywords: ["agents.md", "instructions", "workspace rules", "project conventions", "chat folder"],
+    steps: [
+      {
+        target: '[data-guide="chat-workspaces"]',
+        textKey: "feature_guide.workspace_instructions.step1",
+        prepare: openChatWorkspaces,
+        completeOnTargetClick: true,
+      },
+      {
+        target: '[data-guide="file-manager"]',
+        textKey: "feature_guide.workspace_instructions.step2",
+        prepare: openChatWorkspaces,
+      },
+    ],
+  },
   workspace_overview: {
     titleKey: "feature_guide.workspace_overview.title",
     prompt:
@@ -1365,7 +1384,7 @@ export const featureGuides = {
   chat_with_persona: {
     titleKey: "feature_guide.chat_with_persona.title",
     prompt:
-      "Open the persona library with the Chat with Persona button in the sidebar. Choose a category, then select a persona to start a new chat with its title, model, and system prompt.",
+      "Open the persona library with the Chat with Persona button in the sidebar. Choose a category, then select a persona to start a new chat with its title, model, and system prompt. Personas stored as JSON files under personas/ in a workspace appear under From workspaces with the workspace name; selecting one starts the chat with that workspace attached. A workspace's AGENTS.md appears there too and starts a chat that copies it into the chat root as its own AGENTS.md and attaches the workspace.",
     keywords: [
       "persona",
       "personas",
@@ -2551,6 +2570,7 @@ const metaChatAvailable = () => isFeatureEnabled("meta_chat");
 // guide's first target lives behind a module or feature switch.
 export const FEATURE_GUIDE_AVAILABILITY = {
   workspace_overview: () => isFeatureEnabled("workspaces"),
+  workspace_instructions: () => isFeatureEnabled("workspaces"),
   manage_chat_data: () => isFeatureEnabled("workspaces"),
   workspace_edit_storage: () => isFeatureEnabled("workspaces"),
   workspace_clone: () => isFeatureEnabled("workspaces"),
@@ -2690,7 +2710,7 @@ export const FEATURE_CATEGORIES = {
     "summarize_conversation",
     "close_chat",
   ],
-  workspace: ["workspace_overview", "manage_chat_data", "pin_workspace", "pin_agent", "workspace_edit_storage", "workspace_clone", "workspace_git", "workspace_upload", "workspace_edit_file", "workspace_typst_preview", "workspace_multiselect", "arcana_filesystem", "workspace_saia_fs", "attach_from_workspace", "remote_agents", "agent_recovery", "close_group_sessions", "session_workspaces", "agent_workspace_access", "workspace_saia_rag"],
+  workspace: ["workspace_overview", "workspace_instructions", "manage_chat_data", "pin_workspace", "pin_agent", "workspace_edit_storage", "workspace_clone", "workspace_git", "workspace_upload", "workspace_edit_file", "workspace_typst_preview", "workspace_multiselect", "arcana_filesystem", "workspace_saia_fs", "attach_from_workspace", "remote_agents", "agent_recovery", "close_group_sessions", "session_workspaces", "agent_workspace_access", "workspace_saia_rag"],
   personas: [
     "chat_with_persona",
     "courses_sidebar",

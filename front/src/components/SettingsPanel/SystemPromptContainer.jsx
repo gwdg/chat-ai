@@ -3,6 +3,7 @@ import { Trans, useTranslation } from "react-i18next";
 import { CircleHelp, MessageSquareText } from "lucide-react";
 import { useModal } from "../../modals/ModalContext";
 import { useDebounce } from "../../hooks/useDebounce";
+import InstructionsIndicator from "../Prompt/InstructionsIndicator";
 
 export default function SystemPromptContainer({ localState, setLocalState }) {
   const { openModal } = useModal();
@@ -72,6 +73,7 @@ export default function SystemPromptContainer({ localState, setLocalState }) {
           alt="help"
           onClick={() => openModal("helpSystemPrompt")}
         />
+        <InstructionsIndicator conversationId={localState.id} />
       </div>
       <div className="w-full relative z-10 flex-grow">
           <textarea
