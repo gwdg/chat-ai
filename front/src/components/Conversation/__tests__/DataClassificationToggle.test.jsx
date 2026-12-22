@@ -77,6 +77,26 @@ describe("DataClassificationToggle", () => {
     expect(update(start).settings.data_classification).toBe("confidential");
   });
 
+  it("clears web search and MCP when switching a public chat to confidential", () => {
+    const start = publicState({
+      enable_web_search: true,
+      tools: { web_search: true, fetch_url: true, mcp: true, image_generation: true },
+    });
+    const { setLocalState } = renderToggle(start);
+
+    fireEvent.click(screen.getByRole("button", { name: /Confidential data/i }));
+    const next = setLocalState.mock.calls[0][0](start);
+
+    expect(next.settings.data_classification).toBe("confidential");
+    expect(next.settings.enable_web_search).toBe(false);
+    expect(next.settings.tools).toMatchObject({
+      web_search: false,
+      fetch_url: false,
+      mcp: false,
+      image_generation: true,
+    });
+  });
+
   it("never switches a confidential chat back to public", () => {
     const start = state();
     const { setLocalState } = renderToggle(start);

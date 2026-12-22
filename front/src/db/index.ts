@@ -39,7 +39,8 @@ import type {
   WorkspaceBlobRow,
   WorkspaceFileReferenceRow,
   SyncMetaRow,
-  SyncRecordRow
+  SyncRecordRow,
+  ConversationInstructionsRow
 } from "./dbTypes"
 
 // ---------- Dexie DB ----------
@@ -66,6 +67,7 @@ export class AppDB extends Dexie {
   workspace_file_references!: Table<WorkspaceFileReferenceRow, string>
   sync_meta!: Table<SyncMetaRow, string>
   sync_records!: Table<SyncRecordRow, [string, string]>
+  conversation_instructions!: Table<ConversationInstructionsRow, string>
 
   constructor() {
     super('app-conversations-db')
@@ -390,6 +392,13 @@ export class AppDB extends Dexie {
     // service, never in this database; only the source rows and their mounts are
     // left over, and a source without a provider would break the workspace page.
     this.version(20).stores({}).upgrade(removeLegacyArcanaSourcesUpgrade);
+
+    // The /AGENTS.md snapshot a chat captured when it started. It is separate
+    // from the conversation row so capturing it never competes with autosave or
+    // bumps lastModified.
+    this.version(21).stores({
+      conversation_instructions: 'conversationId',
+    });
   }
 }
 
@@ -1163,8 +1172,11 @@ export async function deleteConversation(conversationId: string) {
     db.workspace_chats,
     db.workspace_sources,
     db.workspace_mounts,
-    db.workspace_file_references],
+    db.workspace_file_references,
+    db.conversation_instructions],
     async () => {
+      await db.conversation_instructions.delete(conversationId);
+
       // Delete all files for this conversation (meta + data)
       const fileIds = await db.files_meta
         .where('conversationId')

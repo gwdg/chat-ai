@@ -19,6 +19,7 @@ import ChatAgentSidebar from "../components/Workspace/ChatAgentSidebar";
 import AgentFilePreviewPanel from "../components/Agent/AgentFilePreviewPanel";
 import ChatFilePreviewPanel from "../components/Conversation/ChatFilePreviewPanel";
 import PersonaChatBanner from "../components/Conversation/PersonaChatBanner";
+import InstructionsIndicator from "../components/Prompt/InstructionsIndicator";
 import { useEffect, useState } from "react";
 import {
   activeMcpServers,
@@ -168,6 +169,11 @@ export default function ChatPage() {
           setLocalState={setLocalState}
           sendMessage={sendMessage}
         />
+      )}
+      {localState?.id && (
+        <div className="mx-auto flex w-full justify-end px-2 md:max-w-[85vw] xl:max-w-[1300px]">
+          <InstructionsIndicator conversationId={localState.id} />
+        </div>
       )}
       <div className="min-h-0 flex-1">
         <Conversation
