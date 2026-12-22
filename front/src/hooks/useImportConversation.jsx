@@ -15,6 +15,7 @@ import {
 import { isBrandLocked } from "../config/brandPolicy";
 import { ConversationStorageProvider } from "../workspace/providers/conversation";
 import { streamOf } from "../workspace/bytes";
+import { isFeatureEnabled } from "../config/deployment";
 import { importPersonaLinkedSkills } from "../utils/skills";
 
 /**
@@ -548,7 +549,11 @@ export function useImportConversation() {
           });
         }
       }
-      if (!options.metaChat && Array.isArray(data?.skills)) {
+      if (
+        !options.metaChat &&
+        isFeatureEnabled("skills") &&
+        Array.isArray(data?.skills)
+      ) {
         await importPersonaLinkedSkills(newId, data.skills);
       }
       console.log("Navigating to new chat");
