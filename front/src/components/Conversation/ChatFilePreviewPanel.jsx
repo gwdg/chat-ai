@@ -5,6 +5,7 @@ import FilePreviewPanel from "../DocumentPanel/FilePreviewPanel";
 import { loadFile } from "../../db";
 import { useFilePreview } from "../../context/FilePreviewContext";
 import { useConversationFilePreview } from "../../hooks/useConversationFilePreview";
+import { useLiveFilePreview } from "../../hooks/useLiveFilePreview";
 import { useToast } from "../../hooks/useToast";
 import { downloadBlob } from "../../utils/download";
 
@@ -20,6 +21,9 @@ export default function ChatFilePreviewPanel() {
   const { notifyError } = useToast();
   const { preview, closeFilePreview, hosts } = useFilePreview();
   const external = Boolean(preview?.entry);
+  const livePreview = useLiveFilePreview(
+    external && hosts === 0 ? preview : null,
+  );
   const filePreview = useConversationFilePreview(
     external ? undefined : preview?.fileId,
     preview?.name,
@@ -35,13 +39,13 @@ export default function ChatFilePreviewPanel() {
 
   const shown = external
     ? {
-        entry: preview.entry ?? {},
-        url: preview.url,
-        text: preview.text,
-        data: preview.data,
-        page: preview.page,
-        loading: preview.loading === true,
-        error: preview.error,
+        entry: livePreview.entry ?? {},
+        url: livePreview.url,
+        text: livePreview.text,
+        data: livePreview.data,
+        page: livePreview.page,
+        loading: livePreview.loading === true,
+        error: livePreview.error,
         loaded: true,
       }
     : { ...filePreview, page: preview.page };

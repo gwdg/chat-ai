@@ -373,6 +373,50 @@ describe("createWorkspaceTools", () => {
     expect(output).toContain("Wrote /docs/new.md");
   });
 
+  it("announces a mounted-source write, append and rename for the files tree", async () => {
+    const provider = providerWith({
+      stat: vi
+        .fn()
+        .mockRejectedValueOnce(new Error("not found"))
+        .mockResolvedValueOnce({ name: "new.md" }),
+    });
+    mocks.createProvider.mockReturnValue(provider);
+    const seen: any[] = [];
+    const listen = (event: Event) => {
+      seen.push((event as CustomEvent).detail);
+    };
+    window.addEventListener("chatai:workspace-files-changed", listen);
+    try {
+      const write = await tool("workspace_write_file");
+      await write.run({
+        source: "Shared documents",
+        path: "/shared/new.md",
+        content: "hi",
+      });
+      await write.run({
+        source: "Shared documents",
+        path: "/shared/new.md",
+        content: "again",
+      });
+
+      const rename = await tool("workspace_rename");
+      await rename.run({
+        source: "Shared documents",
+        path: "/shared/new.md",
+        new_name: "final.md",
+      });
+    } finally {
+      window.removeEventListener("chatai:workspace-files-changed", listen);
+    }
+
+    expect(seen).toEqual([
+      { workspaceId: "ws-1", path: "/shared/new.md", kind: "create" },
+      { workspaceId: "ws-1", path: "/shared/new.md", kind: "modify" },
+      { workspaceId: "ws-1", path: "/shared/new.md", kind: "remove" },
+      { workspaceId: "ws-1", path: "/shared/final.md", kind: "create" },
+    ]);
+  });
+
   it("writes a root file through the chat VFS when it is the primary workspace", async () => {
     const workspaceVfs = vfs();
 

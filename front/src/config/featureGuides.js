@@ -233,7 +233,7 @@ export const featureGuides = {
         prepare: openWorkspaceFiles,
       },
       {
-        target: '[data-guide="workspace-delete"]',
+        target: '[data-guide="workspace-trash"]',
         textKey: "feature_guide.workspace_multiselect.step3",
       },
     ],

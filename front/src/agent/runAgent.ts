@@ -33,6 +33,7 @@ import { type Change, observe } from "./vfs";
 import { getWorkspace, listMounts } from "./workspace";
 import { WorkspaceAgentVfs } from "../workspace/agentVfs";
 import { getChatWorkspaceBundle } from "../workspace/agentBridge";
+import { notifyWorkspaceFilesChanged } from "../workspace/filesChanged";
 import { isFeatureEnabled } from "../config/deployment";
 import { brandChatTool } from "../config/brandFeatures";
 
@@ -334,7 +335,17 @@ export async function runAgentTurn({
       : storage;
     // Files the agent writes outside /artefacts become attachments of its reply.
     const written = createWrittenFiles(conversationId, agentStorage);
-    const workspace = observe(agentStorage, (change: Change) => written.observe(change));
+    const workspace = observe(agentStorage, (change: Change) => {
+      written.observe(change);
+      // A chat without a workspace edits its own OPFS tree directly, so the
+      // file browser (and an open preview) must hear about those writes too.
+      if (!attachedWorkspace) {
+        notifyWorkspaceFilesChanged(conversationId, {
+          path: change.path,
+          kind: change.kind === "remove" ? "remove" : "modify",
+        });
+      }
+    });
     // Mounted folders show up in the prompt and count as local storage while access storage is on.
     const mounts = [
       ...listMounts(conversationId),

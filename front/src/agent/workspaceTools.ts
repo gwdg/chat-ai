@@ -25,6 +25,7 @@ import {
 import { DEVICE_PLANE_KINDS, getDeviceId } from "../workspace/deviceId";
 import { streamOf, toBytes } from "../workspace/bytes";
 import { appendToProvider, renameProviderEntry } from "../workspace/entries";
+import { notifyWorkspaceFilesChanged } from "../workspace/filesChanged";
 import {
   baseName,
   isWithinPath,
@@ -428,6 +429,46 @@ export async function createWorkspaceTools(
     );
   };
 
+  /** The workspace-space path a target is shown under, for the files tree's change feed. */
+  const displayPathFor = (target: FileTarget, fallbackPath?: string) => {
+    if (target.mount) {
+      const mountPath = normalizePath(target.mount.path);
+      const sourcePath = normalizePath(target.mount.sourcePath || "/");
+      const inner = normalizePath(target.path);
+      const relative =
+        inner === sourcePath
+          ? ""
+          : isWithinPath(inner, sourcePath)
+            ? inner.slice(sourcePath.length).replace(/^\/+/, "")
+            : "";
+      return relative ? joinPath(mountPath, relative) : mountPath;
+    }
+    return normalizePath(fallbackPath ?? target.path);
+  };
+
+  const providerHasPath = async (
+    provider: FileProvider,
+    path: string,
+  ): Promise<boolean> => {
+    try {
+      return Boolean(await provider.stat(path));
+    } catch {
+      return false;
+    }
+  };
+
+  const announce = (
+    bundle: WorkspaceBundle,
+    target: FileTarget,
+    kind: "create" | "modify" | "remove",
+    fallbackPath?: string,
+  ) => {
+    notifyWorkspaceFilesChanged(bundle.workspace.id, {
+      path: displayPathFor(target, fallbackPath),
+      kind,
+    });
+  };
+
   const writeTarget = async (
     bundle: WorkspaceBundle,
     target: FileTarget,
@@ -438,7 +479,8 @@ export async function createWorkspaceTools(
       if (target.source.readOnly || !target.source.capabilities?.write) {
         throw new Error(`Source "${target.source.label}" is read-only.`);
       }
-      await withProvider(target.source, async (provider) => {
+      const existed = await withProvider(target.source, async (provider) => {
+        const existed = await providerHasPath(provider, target.path);
         const directory = parentPath(target.path);
         if (
           directory !== "/" &&
@@ -448,7 +490,9 @@ export async function createWorkspaceTools(
           await provider.mkdir(directory).catch(() => {});
         }
         await provider.write(target.path, streamOf(data), { overwrite: true });
+        return existed;
       });
+      announce(bundle, target, existed ? "modify" : "create");
       return;
     }
     if (primaryWorkspaceId && bundle.workspace.id === primaryWorkspaceId) {
@@ -457,11 +501,14 @@ export async function createWorkspaceTools(
       await workspace.writeFile(target.path, data);
       return;
     }
-    await withRoot(bundle, async (provider) => {
+    const existed = await withRoot(bundle, async (provider) => {
+      const existed = await providerHasPath(provider, target.path);
       const directory = parentPath(target.path);
       if (directory !== "/") await provider.mkdir(directory).catch(() => {});
       await provider.write(target.path, streamOf(data), { overwrite: true });
+      return existed;
     });
+    announce(bundle, target, existed ? "modify" : "create");
   };
 
   const appendTarget = async (
@@ -474,9 +521,12 @@ export async function createWorkspaceTools(
       if (target.source.readOnly || !target.source.capabilities?.write) {
         throw new Error(`Source "${target.source.label}" is read-only.`);
       }
-      await withProvider(target.source, (provider) =>
-        appendToProvider(provider, target.path, data),
-      );
+      const existed = await withProvider(target.source, async (provider) => {
+        const existed = await providerHasPath(provider, target.path);
+        await appendToProvider(provider, target.path, data);
+        return existed;
+      });
+      announce(bundle, target, existed ? "modify" : "create");
       return;
     }
     if (primaryWorkspaceId && bundle.workspace.id === primaryWorkspaceId) {
@@ -488,9 +538,12 @@ export async function createWorkspaceTools(
       await workspace.appendFile(target.path, data);
       return;
     }
-    await withRoot(bundle, (provider) =>
-      appendToProvider(provider, target.path, data),
-    );
+    const existed = await withRoot(bundle, async (provider) => {
+      const existed = await providerHasPath(provider, target.path);
+      await appendToProvider(provider, target.path, data);
+      return existed;
+    });
+    announce(bundle, target, existed ? "modify" : "create");
   };
 
   const renameTarget = async (
@@ -503,9 +556,15 @@ export async function createWorkspaceTools(
       if (target.source.readOnly || !target.source.capabilities?.write) {
         throw new Error(`Source "${target.source.label}" is read-only.`);
       }
-      await withProvider(target.source, (provider) =>
+      const fromPath = displayPathFor(target);
+      const renamed = await withProvider(target.source, (provider) =>
         renameProviderEntry(provider, target.path, newName),
       );
+      announce(bundle, target, "remove", fromPath);
+      notifyWorkspaceFilesChanged(bundle.workspace.id, {
+        path: joinPath(parentPath(fromPath), baseName(renamed) || newName),
+        kind: "create",
+      });
       return;
     }
     if (primaryWorkspaceId && bundle.workspace.id === primaryWorkspaceId) {
@@ -515,9 +574,15 @@ export async function createWorkspaceTools(
       await workspace.rename(target.path, newName);
       return;
     }
-    await withRoot(bundle, (provider) =>
+    const fromPath = displayPathFor(target);
+    const renamed = await withRoot(bundle, (provider) =>
       renameProviderEntry(provider, target.path, newName),
     );
+    announce(bundle, target, "remove", fromPath);
+    notifyWorkspaceFilesChanged(bundle.workspace.id, {
+      path: joinPath(parentPath(fromPath), baseName(renamed) || newName),
+      kind: "create",
+    });
   };
 
   /** A rename in place must never rename the folder a mount stands for. */

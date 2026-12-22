@@ -10,6 +10,7 @@ import { createProvider } from "./providers";
 import { ConversationStorageProvider } from "./providers/conversation";
 import type { FileProvider } from "./providers/types";
 import { runTransfer } from "./transfer";
+import { notifyWorkspaceFilesChanged } from "./filesChanged";
 import { createWorkspaceRootProvider } from "./workspaceRoot";
 
 export type WorkspaceSelection = {
@@ -151,6 +152,10 @@ export async function addSelectionToWorkspace(
       const entry = await ownSelection(item);
       if (entry.kind === "dir" && isChatRoot(entry)) {
         await attachWorkspaceChat(workspaceId, entry.conversationId!);
+        notifyWorkspaceFilesChanged(workspaceId, {
+          path: `/chats/${entry.conversationId}`,
+          kind: "create",
+        });
         mounted += 1;
       } else if (
         entry.kind === "dir" &&
@@ -168,12 +173,17 @@ export async function addSelectionToWorkspace(
             "A saia-rag collection is mounted, not the whole collection list.",
           );
         }
+        const mountPath = uniqueMountPath(entry);
         await addWorkspaceMount({
           workspaceId,
           sourceId: entry.sourceId,
           sourcePath: entry.path,
-          path: uniqueMountPath(entry),
+          path: mountPath,
           readOnly: entry.readOnly === true,
+        });
+        notifyWorkspaceFilesChanged(workspaceId, {
+          path: mountPath,
+          kind: "create",
         });
         mounted += 1;
       } else {
@@ -194,6 +204,10 @@ export async function addSelectionToWorkspace(
           entry: copyEntry,
           targetDir: "/",
           strategy: "copy",
+        });
+        notifyWorkspaceFilesChanged(workspaceId, {
+          path: `/${entry.name}`,
+          kind: "create",
         });
         copied += 1;
       }
