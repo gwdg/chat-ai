@@ -32,7 +32,15 @@ import {
 import { beginMcpConfirmationSession } from "../agent/mcpConfirmation";
 import i18n from "../i18n";
 import { isArcanasEnabled, isChoicesEnabled, isToolsEnabled } from "./modules";
+import { isFeatureEnabled } from "../config/deployment";
 import { appendArcanaDocumentMarkers } from "./arcanaDocuments";
+import {
+  buildSkillsCatalogPrompt,
+  listAvailableSkills,
+  notifySkillLoaded,
+  skillInvocationMode,
+  useSkillById,
+} from "./skills";
 import {
   arcanaSharesFromSettings,
   parseArcanaShareRef,
@@ -1055,6 +1063,42 @@ const sendMessage = async ({
         throw error;
       }
     }
+    const skillsEnabled = isFeatureEnabled("skills");
+    const skillMode = skillInvocationMode(localState.settings);
+    let availableSkills = [];
+    if (skillsEnabled) {
+      try {
+        availableSkills = await listAvailableSkills(conversationId);
+      } catch (error) {
+        console.warn("Could not list skills", error);
+      }
+    }
+    if (skillsEnabled && plainPath && toolsActive && availableSkills.length) {
+      customTools.push({
+        name: "use_skill",
+        description:
+          "Load a task skill by id when its description matches the user's request. Returns the skill instructions and resources for this response.",
+        parameters: {
+          type: "object",
+          properties: {
+            skill: { type: "string", description: "Skill id from the available skills list" },
+          },
+          required: ["skill"],
+        },
+        execute: async (_id, args) => {
+          const entry = availableSkills.find(
+            (skill) =>
+              skill.id === args?.skill || skill.name.toLowerCase() === String(args?.skill || "").toLowerCase(),
+          );
+          if (!entry) return `Unknown skill: ${args?.skill || ""}`;
+          const loaded = await useSkillById(entry, skillMode);
+          if (!loaded) return "The skill could not be loaded.";
+          if (loaded.snapshot) notifySkillLoaded(conversationId, loaded.snapshot);
+          return loaded.text;
+        },
+      });
+    }
+
     const appToolDefinitions = [
       ...(brandTools?.definitions ?? []),
       ...[...customTools, ...(mcpTools?.tools ?? [])].map((tool) => ({
@@ -1111,6 +1155,17 @@ const sendMessage = async ({
         },
         { role: "assistant", content: null }
       );
+    }
+
+    const skillToolAvailable =
+      skillsEnabled && modelSupports && (useBrowserAgent || toolsActive);
+    const skillCatalogPrompt = skillToolAvailable
+      ? buildSkillsCatalogPrompt(availableSkills, skillMode)
+      : "";
+    if (skillCatalogPrompt) {
+      systemPromptAPI = systemPromptAPI
+        ? `${systemPromptAPI}\n\n${skillCatalogPrompt}`
+        : skillCatalogPrompt;
     }
 
     // Set system prompt in conversationForAPI

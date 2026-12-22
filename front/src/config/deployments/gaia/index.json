@@ -11,13 +11,14 @@
     "sync": true
   },
   "features": {
+    "skills": true,
     "meta_chat": true,
     "workspaces": true,
     "mcp_servers": true,
     "e2ee": false,
     "tutorials": true,
     "import_git": false,
-    "memories": false
+    "memories": true
   },
   "brands": {
     "default": "gaia",

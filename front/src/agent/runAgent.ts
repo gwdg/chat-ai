@@ -27,6 +27,12 @@ import type { ArcanaDocument } from "../utils/arcanaDocuments";
 import { stripArcanaDocumentMarkers } from "../utils/arcanaDocuments";
 import { isArcanasEnabled } from "../utils/modules";
 import { createConnectedAgentTools, type ConnectedAgentContext } from "./connectedAgentTools";
+import {
+  listAvailableSkills,
+  notifySkillLoaded,
+  skillInvocationMode,
+  useSkillById,
+} from "../utils/skills";
 import { createWorkspaceTools, type WorkspaceFileAccess, type WorkspaceToolContext } from "./workspaceTools";
 import { storageAccessEnabled, storageToolSettings, writeAccessEnabled } from "./storageAccess";
 import { type Change, observe } from "./vfs";
@@ -536,6 +542,46 @@ export async function runAgentTurn({
             },
           } as AgentTool<any>);
         }
+      }
+    }
+
+    if (useTools && isFeatureEnabled("skills")) {
+      try {
+        const mode = skillInvocationMode(settings);
+        const catalog = await listAvailableSkills(conversationId);
+        if (catalog.length) {
+          tools.push({
+            name: "use_skill",
+            label: "Use skill",
+            description:
+              "Load a task skill by id when its description matches the user's request. Returns the skill instructions and resources for this response.",
+            parameters: {
+              type: "object",
+              properties: {
+                skill: { type: "string", description: "Skill id from the available skills list" },
+              },
+              required: ["skill"],
+            },
+            execute: async (_id: string, args: any) => {
+              const entry = catalog.find(
+                (skill) =>
+                  skill.id === args?.skill ||
+                  skill.name.toLowerCase() === String(args?.skill || "").toLowerCase(),
+              );
+              if (!entry) {
+                return { content: [{ type: "text", text: `Unknown skill: ${args?.skill || ""}` }], details: undefined };
+              }
+              const loaded = await useSkillById(entry, mode);
+              if (loaded?.snapshot) notifySkillLoaded(conversationId, loaded.snapshot);
+              return {
+                content: [{ type: "text", text: loaded?.text || "The skill could not be loaded." }],
+                details: undefined,
+              };
+            },
+          } as AgentTool<any>);
+        }
+      } catch (error) {
+        console.warn("Could not list skills for agent", error);
       }
     }
 

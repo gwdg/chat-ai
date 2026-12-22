@@ -1973,10 +1973,14 @@ export default function WorkspaceStorageTree({
           >
             <DocumentAdd size={14} />
           </button>
-          <div
+          <button
+            type="button"
             data-guide="workspace-trash"
             title={t("workspace.trash")}
             aria-label={t("workspace.trash")}
+            onClick={() => {
+              if (selection.length) deleteSelection();
+            }}
             onDragOver={dragOverTrash}
             onDragLeave={dragLeaveTrash}
             onDrop={dropOnTrash}
@@ -1984,10 +1988,10 @@ export default function WorkspaceStorageTree({
               dropKey === TRASH_DROP_KEY
                 ? "bg-error/10 text-error ring-1 ring-inset ring-error"
                 : "text-error"
-            }`}
+            } ${selection.length === 0 ? "opacity-50" : ""}`}
           >
             <TrashCan size={14} />
-          </div>
+          </button>
           <div className="ml-auto flex items-center gap-1">
             {selection.length > 1 && (
               <div className="flex shrink-0 items-center gap-0.5">
@@ -2031,19 +2035,6 @@ export default function WorkspaceStorageTree({
                 className="btn btn-ghost btn-xs btn-square shrink-0"
               >
                 <Download size={14} />
-              </button>
-            )}
-            {selection.length > 0 &&
-              selection.every((item) => item.deletable && item.provider) && (
-              <button
-                type="button"
-                data-guide="workspace-delete"
-                onClick={deleteSelection}
-                title={t("common.delete")}
-                aria-label={t("common.delete")}
-                className="btn btn-ghost btn-xs btn-square shrink-0 text-error"
-              >
-                <TrashCan size={14} />
               </button>
             )}
             {allowDetach && selected && (

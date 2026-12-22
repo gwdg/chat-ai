@@ -1,3 +1,5 @@
+import { parseSkill } from "./skillFrontmatter";
+
 const PERSONA_REPO_OWNER = "gwdg";
 const PERSONA_REPO_NAME = "chat-ai-personas";
 const PERSONA_REPO_BRANCH = "main";
@@ -251,6 +253,141 @@ export async function loadPersonaCatalog({ force = false } = {}) {
   } finally {
     catalogPromise = null;
   }
+}
+
+const localPersonaSkillPaths = () => {
+  const raw = import.meta.env.VITE_PERSONA_SKILL_PATHS;
+  if (!raw) return [];
+  try {
+    const parsed = typeof raw === "string" ? JSON.parse(raw) : raw;
+    return Array.isArray(parsed)
+      ? parsed.filter(
+          (entry) =>
+            typeof entry === "string" && entry.startsWith("_skills/"),
+        )
+      : [];
+  } catch {
+    return [];
+  }
+};
+
+async function curatedSkillPaths() {
+  if (localPersonaBase()) return localPersonaSkillPaths();
+  const response = await fetch(
+    `https://api.github.com/repos/${PERSONA_REPO_OWNER}/${PERSONA_REPO_NAME}/git/trees/${PERSONA_REPO_BRANCH}?recursive=1`,
+    { headers: { Accept: "application/vnd.github+json" } },
+  );
+  if (!response.ok) {
+    throw new Error(`Failed to load curated skills: ${response.status}`);
+  }
+  const tree = await response.json();
+  return (tree?.tree || [])
+    .filter(
+      (item) =>
+        item?.type === "blob" &&
+        String(item.path || "").startsWith("_skills/"),
+    )
+    .map((item) => item.path);
+}
+
+function curatedGroups(paths) {
+  const groups = new Map();
+  for (const path of paths) {
+    if (!path.endsWith("/SKILL.md")) continue;
+    const root = path.slice(0, -"/SKILL.md".length);
+    const parts = root.split("/");
+    if (parts[0] !== "_skills") continue;
+    let category = "";
+    let id = "";
+    if (parts.length === 2) {
+      id = parts[1];
+    } else if (parts.length === 3) {
+      category = parts[1];
+      id = parts[2];
+    } else {
+      continue;
+    }
+    const files = paths
+      .filter((candidate) => candidate.startsWith(`${root}/`))
+      .map((candidate) => ({
+        path: candidate,
+        relative: candidate.slice(root.length + 1),
+      }));
+    groups.set(id, { id, category, files });
+  }
+  return groups;
+}
+
+function categoryLabel(slug) {
+  if (!slug) return "Other";
+  return String(slug)
+    .split(/[-_]+/)
+    .filter(Boolean)
+    .map((word) => word[0].toUpperCase() + word.slice(1))
+    .join(" ");
+}
+
+export async function loadCuratedSkillsCatalog({ force = false } = {}) {
+  if (!force && curatedSkillCatalog) return curatedSkillCatalog;
+  const groups = curatedGroups(await curatedSkillPaths());
+  let categories = {};
+  try {
+    const response = await fetch(getPersonaDownloadUrl("_skills/index.json"), {
+      cache: "force-cache",
+    });
+    if (response.ok) categories = await response.json();
+  } catch {
+    categories = {};
+  }
+  const entries = [];
+  for (const [id, group] of groups) {
+    const files = group.files;
+    const skillFile = files.find((file) => file.relative === "SKILL.md");
+    if (!skillFile) continue;
+    try {
+      const response = await fetch(getPersonaDownloadUrl(skillFile.path), {
+        cache: "force-cache",
+      });
+      if (!response.ok) continue;
+      const parsed = parseSkill(await response.text(), id);
+      if (!parsed.description) continue;
+      entries.push({
+        id,
+        path: skillFile.path,
+        category: String(categories?.[id] || categoryLabel(group.category)),
+        files: files.map((file) => file.relative).sort(),
+        ...parsed,
+      });
+    } catch {
+      // One bad curated skill does not hide the rest.
+    }
+  }
+  entries.sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
+  curatedSkillCatalog = entries;
+  return entries;
+}
+
+let curatedSkillCatalog = null;
+
+export async function fetchCuratedSkillPackage(name) {
+  const id = String(name || "").trim();
+  if (!/^[A-Za-z0-9_-]+$/.test(id)) return null;
+  const groups = curatedGroups(await curatedSkillPaths());
+  const group = groups.get(id);
+  const files = group?.files;
+  if (!files?.some((file) => file.relative === "SKILL.md")) return null;
+  const out = [];
+  for (const file of files) {
+    const response = await fetch(getPersonaDownloadUrl(file.path), {
+      cache: "force-cache",
+    });
+    if (!response.ok) continue;
+    out.push({
+      path: file.relative,
+      bytes: new Uint8Array(await response.arrayBuffer()),
+    });
+  }
+  return out;
 }
 
 export function hasPersonaStartLink(text) {

@@ -16,7 +16,8 @@
     "mcp_servers": false,
     "e2ee": false,
     "tutorials": false,
-    "import_git": false
+    "import_git": false,
+    "skills": false
   },
   "brands": {
     "default": "chat-ai"
