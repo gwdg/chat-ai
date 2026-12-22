@@ -7146,6 +7146,49 @@ x-saia-bridge-depth: 2
         <li><span class="mono">front/src/workspace/__tests__/instructions.test.ts</span> - precedence, ordering, size and keep-first coverage</li>
       </ul>
     </section>
+    <section class="feature-page" id="workspace-personas" data-title="Workspace personas" data-category="Workspace" data-summary="persona JSON files stored in a workspace and offered by the Persona Library" data-added="2026-12">
+      <div class="eyebrow"><span>Workspace</span><span class="chip">code paths · utils/workspacePersonas.js · ImportPersonaModal.jsx</span></div>
+      <h1>Workspace personas</h1>
+      <p class="lead">A workspace can carry its own persona definitions as ordinary JSON files under <span class="mono">personas/</span>. The Persona Library reads them through the workspace providers and starts a chat with the workspace attached, so project-specific instructions and their files stay together.</p>
+
+      <h2>How it works</h2>
+      <ol class="steps">
+        <li>The library scans <span class="mono">/personas</span> in the workspace root and in each folder the user linked into the workspace, reading every JSON file that parses and has a non-empty <span class="mono">messages</span> array. Metadata files and files without a persona schema are skipped.</li>
+        <li>Entries are grouped under the workspace name in the sidebar. Selecting one passes the parsed persona plus <span class="mono">source: "workspace"</span>, the workspace id and name to the normal import path, and attaches that workspace to the new chat.</li>
+        <li>The conversation stores the persona title, description and workspace origin. <span class="mono">PersonaChatBanner</span> shows the origin, keeping a workspace persona visibly distinct from a public catalog entry.</li>
+      </ol>
+
+      <h2>Components</h2>
+      <table class="table">
+        <thead><tr><th>Piece</th><th>Responsibility</th></tr></thead>
+        <tbody>
+          <tr><td><span class="mono">utils/workspacePersonas.js</span></td><td>reads and validates workspace persona files through the normal providers</td></tr>
+          <tr><td><span class="mono">ImportPersonaModal.jsx</span></td><td>groups workspace personas by origin and imports the selected definition</td></tr>
+          <tr><td><span class="mono">PersonaChatBanner.jsx</span></td><td>shows the workspace origin on the resulting chat</td></tr>
+        </tbody>
+      </table>
+
+      <h2>Invariants worth keeping</h2>
+      <ul class="checks">
+        <li><b>Files stay authoritative.</b> A persona is a normal JSON file in workspace storage, editable with the workspace file manager; the library never copies it into another store.</li>
+        <li><b>Only real personas are listed.</b> A JSON file needs a messages array, and project metadata such as package.json is ignored.</li>
+        <li><b>Origin stays visible.</b> Workspace and catalog personas use the same start flow, but a workspace persona carries its workspace label into the chat.</li>
+        <li><b>No automatic drive access.</b> Only the workspace root and folders the user mounted are scanned, not unlinked account drives.</li>
+      </ul>
+      <h3>Limits</h3>
+      <ul class="checks limits">
+        <li>Only <span class="mono">personas/</span> is scanned; a persona JSON elsewhere in the tree is not listed.</li>
+        <li>Starting a workspace persona attaches the workspace it came from; choosing another workspace is not offered in the first version.</li>
+        <li>Saving the current chat as a new persona file is not part of this version; use the workspace file manager.</li>
+      </ul>
+
+      <h2>Where to look</h2>
+      <ul class="paths">
+        <li><span class="mono">front/src/utils/workspacePersonas.js</span> - discovery, validation and workspace-origin metadata</li>
+        <li><span class="mono">front/src/components/Sidebar/Modals/ImportPersonaModal.jsx</span> - workspace groups and selection</li>
+        <li><span class="mono">front/src/components/Conversation/PersonaChatBanner.jsx</span> - origin label on the chat</li>
+      </ul>
+    </section>
     <footer class="page-footer">
       <p>
         Sources: the repository at <span class="mono">gwdg/chat-ai</span>, its developer notes and the
