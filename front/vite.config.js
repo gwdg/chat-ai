@@ -6,6 +6,11 @@ import path from "path";
 import { createRequire } from "module";
 import { servePrecompressed, staticAssetsBuild } from "./vite-plugins/staticAssets.js";
 import { assertInstalledDependencies } from "./vite-plugins/installedDeps.js";
+import {
+  courseJsonPaths,
+  personaJsonPaths,
+  walkPersonaFiles,
+} from "./vite-plugins/personaPaths.js";
 
 const require = createRequire(import.meta.url);
 const fasterLatexRoot = path.dirname(
@@ -92,38 +97,6 @@ const PERSONA_ASSET_DIR = "persona-source";
 // so `utils/courseCatalog.js` does not need the persona library for them.
 const COURSE_URL_PREFIX = "/course-source/";
 const COURSE_ASSET_DIR = "course-source";
-const PERSONA_IGNORED_DIRS = new Set([".git", ".github", "node_modules"]);
-const COURSE_ASSET_PATTERN = /^courses\/[^/]+\/.+\.json$/i;
-
-const walkPersonaFiles = (directory, base = directory) =>
-  fs.readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
-    if (
-      PERSONA_IGNORED_DIRS.has(entry.name) ||
-      entry.name.startsWith("_")
-    ) {
-      return [];
-    }
-    const full = path.join(directory, entry.name);
-    return entry.isDirectory()
-      ? walkPersonaFiles(full, base)
-      : [path.relative(base, full).split(path.sep).join("/")];
-  });
-
-/** Persona JSON files, using the same rules as the catalog's web branch. */
-const personaJsonPaths = (directory) =>
-  walkPersonaFiles(directory)
-    .filter((rel) => /\.json$/i.test(rel) && !COURSE_ASSET_PATTERN.test(rel))
-    .sort((a, b) => a.localeCompare(b));
-
-/**
- * Course JSON files. A course repository keeps one definition per course at
- * its root (`<course-id>.json`); the JSON files below `<course-id>/` are the
- * course's datasets and are loaded by the course, not listed as courses.
- */
-const courseJsonPaths = (directory) =>
-  walkPersonaFiles(directory)
-    .filter((rel) => /^[^/]+\.json$/i.test(rel))
-    .sort((a, b) => a.localeCompare(b));
 
 const PERSONA_CONTENT_TYPES = {
   ".css": "text/css; charset=utf-8",

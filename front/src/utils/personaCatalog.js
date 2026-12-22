@@ -104,6 +104,8 @@ export function getPersonaDownloadUrl(path) {
 const isUnderscoreSegment = (value) => String(value || "").startsWith("_");
 
 const COURSE_ASSET_PATTERN = /^courses\/[^/]+\/.+\.json$/i;
+const PERSONA_METADATA_PATTERN =
+  /(?:^|\/)(?:package(?:-lock)?|npm-shrinkwrap)\.json$/i;
 
 /**
  * JSON files below `courses/<id>/` belong to a course (skills, quiz), not to
@@ -111,6 +113,14 @@ const COURSE_ASSET_PATTERN = /^courses\/[^/]+\/.+\.json$/i;
  */
 export function isCourseAssetPath(path) {
   return COURSE_ASSET_PATTERN.test(String(path || ""));
+}
+
+/**
+ * Package-manager metadata is not a persona definition even though it is a
+ * JSON file in the library repository.
+ */
+export function isPersonaMetadataPath(path) {
+  return PERSONA_METADATA_PATTERN.test(String(path || ""));
 }
 
 /**
@@ -203,7 +213,9 @@ export async function loadPersonaCatalog({ force = false } = {}) {
   if (catalogPromise) return catalogPromise;
 
   catalogPromise = (async () => {
-    let paths = local ? localPersonaPaths() : null;
+    let paths = local
+      ? localPersonaPaths().filter((path) => !isPersonaMetadataPath(path))
+      : null;
     if (!paths) {
       const treeResponse = await fetch(
         `https://api.github.com/repos/${PERSONA_REPO_OWNER}/${PERSONA_REPO_NAME}/git/trees/${PERSONA_REPO_BRANCH}?recursive=1`,
@@ -221,7 +233,8 @@ export async function loadPersonaCatalog({ force = false } = {}) {
             /\.json$/i.test(item.path || "") &&
             !String(item.path).startsWith(".github/") &&
             !isCourseAssetPath(item.path) &&
-            !isIgnoredPersonaPath(item.path),
+            !isIgnoredPersonaPath(item.path) &&
+            !isPersonaMetadataPath(item.path),
         )
         .map((item) => item.path);
     }
