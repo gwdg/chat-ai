@@ -13,6 +13,7 @@ import {
 import type { ApplyContext, LocalRecord, RemoteRecord, SyncNamespace } from "../types";
 import { hashPayload } from "../canonical";
 import { setConversationPersonaForSync } from "../../db/syncAdapters";
+import { getConversationInstructions, putConversationInstructions } from "../../db/conversationInstructions";
 import { AssetCollector, MAX_SYNC_FILE_BYTES } from "./assets";
 
 /**
@@ -99,6 +100,8 @@ async function serializeConversation(
     ? await getFolder(conversation.folderId).catch(() => null)
     : null;
 
+  const instructions = await getConversationInstructions(conversation.id);
+
   const payload = {
     id: conversation.id,
     title: conversation.title ?? "Untitled Chat",
@@ -108,6 +111,7 @@ async function serializeConversation(
     persona: conversation.persona ?? null,
     settings: conversation.settings ?? {},
     hasFirstPrompt: conversation.hasFirstPrompt === true,
+    ...(instructions ? { instructions } : {}),
     messages,
   };
 
@@ -129,6 +133,14 @@ export function createConversationsNamespace(): SyncNamespace {
     const payload = remote.payload ?? {};
     const id = overrides.id ?? payload.id ?? remote.id;
     const title = overrides.title ?? payload.title ?? "Untitled Chat";
+    const instructions = payload.instructions;
+    if (instructions && instructions.conversationId) {
+      await putConversationInstructions({
+        ...instructions,
+        conversationId: id,
+      });
+    }
+
     const files = new Map<string, string>();
 
     const messages: any[] = [];

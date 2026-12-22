@@ -430,3 +430,36 @@ export type SyncMetaRow = {
   key: string
   value: any
 }
+
+export type ConversationInstructionStatus =
+  | "loaded"
+  | "missing"
+  | "too_large"
+  | "over_total_limit"
+  | "unsupported"
+  | "error"
+
+export type ConversationInstructionEntry = {
+  kind: "chat" | "workspace"
+  /** The conversation id for the chat folder, otherwise the workspace id. */
+  id: string
+  label: string
+  status: ConversationInstructionStatus
+  /** UTF-8 size of the file, when it could be read. */
+  bytes?: number
+  /** True above the soft limit; the content is still loaded. */
+  warn?: boolean
+  content?: string
+  error?: string
+}
+
+/**
+ * The `/AGENTS.md` snapshot captured when a chat starts. It is frozen for the
+ * conversation, so later file edits do not change what the model was given.
+ */
+export type ConversationInstructionsRow = {
+  conversationId: string
+  capturedAt: number
+  entries: ConversationInstructionEntry[]
+  totalBytes: number
+}

@@ -7100,11 +7100,57 @@ x-saia-bridge-depth: 2
             user-settings checks</li>
       </ul>
     </section>
+    <section class="feature-page" id="workspace-instructions" data-title="Workspace instructions" data-category="Workspace" data-summary="a frozen AGENTS.md snapshot injected into a chat's system context" data-added="2026-12">
+      <div class="eyebrow"><span>Workspace</span><span class="chip">code paths · workspace/instructions.ts · db/conversationInstructions.ts</span></div>
+      <h1>Workspace instructions</h1>
+      <p class="lead">A chat can start with project rules from an <span class="mono">AGENTS.md</span> file. The file is ordinary workspace storage, but its text is captured once and added to every model call in that conversation, so the conventions are present from the first message without the model having to discover them.</p>
+
+      <h2>How it works</h2>
+      <ol class="steps">
+        <li>The first model request for a chat calls <span class="mono">getWorkspaceInstructionsPrompt()</span> before either chat path sends anything. The helper reads the chat folder's <span class="mono">/AGENTS.md</span> first. If it exists, it wins; only when it is absent are the attached workspaces' root files and the root files of their linked sources (for example a mounted SAIA-FS folder) read, in workspace-link and mount order.</li>
+        <li>The capture is stored in the <span class="mono">conversation_instructions</span> Dexie table, keyed by conversation id and written with a keep-first transaction. Every later request reads that row instead of the file, so edits, deletions and newly attached workspaces do not change the chat.</li>
+        <li><span class="mono">buildWorkspaceInstructionsPrompt()</span> formats only the loaded entries and appends the section to the system prompt. Both the ordinary request and the browser Pi agent receive the same string; no hidden chat message is created.</li>
+      </ol>
+
+      <h2>Components</h2>
+      <table class="table">
+        <thead><tr><th>Piece</th><th>Responsibility</th></tr></thead>
+        <tbody>
+          <tr><td><span class="mono">workspace/instructions.ts</span></td><td>reads a source with its normal <span class="mono">FileProvider</span>, applies the size and encoding rules, captures the row and renders the prompt section</td></tr>
+          <tr><td><span class="mono">db/conversationInstructions.ts</span></td><td>the only table access, the keep-first write and the live-query hook</td></tr>
+          <tr><td><span class="mono">Prompt/InstructionsIndicator.jsx</span></td><td>shows the loaded/warning state and opens the viewer</td></tr>
+          <tr><td><span class="mono">modals/Chat/WorkspaceInstructionsModal.jsx</span></td><td>read-only view of the captured text, source and statuses</td></tr>
+        </tbody>
+      </table>
+
+      <h2>Invariants worth keeping</h2>
+      <ul class="checks">
+        <li><b>One snapshot per chat unless the user reloads it.</b> The capture is written once on the first turn; only the viewer's explicit Reload button overwrites it. Normal turns never reread the file.</li>
+        <li><b>Chat folder beats workspaces.</b> An existing chat-folder file suppresses the workspace files even when it is skipped, so a broken override does not silently fall back to another rule set.</li>
+        <li><b>Full file or none.</b> Files are never truncated. The per-file and total byte caps bound the prompt; skipped and oversized files are shown to the user with the reason.</li>
+        <li><b>The section is guidance.</b> It is placed below application rules and repeated with a statement that it grants no tools or permissions. Tool policies and confirmations remain the security boundary.</li>
+        <li><b>Capture is outside conversation autosave.</b> The table is separate from the conversation row, so writing a snapshot cannot bump <span class="mono">lastModified</span> or trigger the conflict dialog.</li>
+      </ul>
+      <h3>Limits</h3>
+      <ul class="checks limits">
+        <li>Only an <span class="mono">AGENTS.md</span> at the workspace root or at the root of a folder the user linked into the workspace is read; nested files are not.</li>
+        <li>There is no file watcher or automatic refresh. New chats capture edits; an existing chat changes only through the explicit Reload button.</li>
+        <li>OpenCode agent sessions are outside this path; their project has its own native conventions.</li>
+        <li>The snapshot is not a secret store: loaded text is sent to the model on every turn.</li>
+      </ul>
+
+      <h2>Where to look</h2>
+      <ul class="paths">
+        <li><span class="mono">front/src/workspace/instructions.ts</span> - capture, precedence, limits and prompt rendering</li>
+        <li><span class="mono">front/src/utils/sendMessage.jsx</span> - the single call that appends the section for both chat paths</li>
+        <li><span class="mono">front/src/workspace/__tests__/instructions.test.ts</span> - precedence, ordering, size and keep-first coverage</li>
+      </ul>
+    </section>
     <footer class="page-footer">
       <p>
         Sources: the repository at <span class="mono">gwdg/chat-ai</span>, its developer notes and the
         feature documents under <span class="mono">docs/</span>. Facts are checked against the code on
-        14 December 2026; this page is a reading aid, not a specification.
+        22 December 2026; this page is a reading aid, not a specification.
       </p>
       <p>
         Not covered here on purpose: visual polish and cosmetic sidebar work, tutorial copy, and internal
