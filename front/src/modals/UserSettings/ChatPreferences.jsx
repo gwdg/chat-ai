@@ -472,6 +472,7 @@ export function SkillInvocationPreference() {
   const dispatch = useDispatch();
   const { t } = useTranslation();
   const mode = useSelector(selectSkillInvocationMode);
+  if (!isFeatureEnabled("skills")) return null;
 
   return (
     <section className="flex flex-col gap-2" data-guide="skill-invocation-preference">

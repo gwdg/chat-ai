@@ -161,7 +161,7 @@ export default function Prompt({
         return;
       }
       const slash = promptToSend.match(/^\/([A-Za-z0-9_-]+)(?:\s+([\s\S]*))?$/);
-      if (slash) {
+      if (isFeatureEnabled("skills") && slash) {
         try {
           const key = slash[1].toLocaleLowerCase();
           const skills = await listAvailableSkills(localState.id, workspaceId);

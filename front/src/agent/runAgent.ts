@@ -545,7 +545,7 @@ export async function runAgentTurn({
       }
     }
 
-    if (useTools) {
+    if (useTools && isFeatureEnabled("skills")) {
       try {
         const mode = skillInvocationMode(settings);
         const catalog = await listAvailableSkills(conversationId);

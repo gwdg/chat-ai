@@ -13,6 +13,7 @@ import {
   parseArcanaShareRef,
 } from "../utils/arcanaShareLink";
 import { isBrandLocked } from "../config/brandPolicy";
+import { isFeatureEnabled } from "../config/deployment";
 import { importPersonaLinkedSkills } from "../utils/skills";
 
 /**
@@ -531,7 +532,11 @@ export function useImportConversation() {
       if (options.workspaceId && !options.metaChat) {
         await attachWorkspaceChat(options.workspaceId, newId);
       }
-      if (!options.metaChat && Array.isArray(data?.skills)) {
+      if (
+        !options.metaChat &&
+        isFeatureEnabled("skills") &&
+        Array.isArray(data?.skills)
+      ) {
         await importPersonaLinkedSkills(newId, data.skills);
       }
       console.log("Navigating to new chat");

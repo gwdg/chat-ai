@@ -131,6 +131,7 @@ const SettingsPanel = ({ localState, setLocalState, userData, modelsData, worksp
             localState={localState}
             setLocalState={setLocalState}
           />
+          {isFeatureEnabled("skills") && (
           <div className="flex flex-col items-end gap-2">
             <p className="self-start text-sm font-medium">{t("skills.button")}</p>
             <div className="flex flex-wrap items-center justify-end gap-2">
@@ -221,6 +222,7 @@ const SettingsPanel = ({ localState, setLocalState, userData, modelsData, worksp
                 </div>
               )}
           </div>
+          )}
           {/* System Prompt */}
           <SystemPromptContainer
             localState={localState}

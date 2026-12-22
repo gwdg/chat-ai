@@ -7,7 +7,8 @@
     "e2ee": true,
     "tutorials": true,
     "import_git": true,
-    "data_classification": true
+    "data_classification": true,
+    "skills": true
   },
   "brands": {
     "default": "chat-ai",

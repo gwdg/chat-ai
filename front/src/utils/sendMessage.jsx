@@ -32,6 +32,7 @@ import {
 import { beginMcpConfirmationSession } from "../agent/mcpConfirmation";
 import i18n from "../i18n";
 import { isArcanasEnabled, isChoicesEnabled, isToolsEnabled } from "./modules";
+import { isFeatureEnabled } from "../config/deployment";
 import { appendArcanaDocumentMarkers } from "./arcanaDocuments";
 import {
   buildSkillsCatalogPrompt,
@@ -1062,14 +1063,17 @@ const sendMessage = async ({
         throw error;
       }
     }
+    const skillsEnabled = isFeatureEnabled("skills");
     const skillMode = skillInvocationMode(localState.settings);
     let availableSkills = [];
-    try {
-      availableSkills = await listAvailableSkills(conversationId);
-    } catch (error) {
-      console.warn("Could not list skills", error);
+    if (skillsEnabled) {
+      try {
+        availableSkills = await listAvailableSkills(conversationId);
+      } catch (error) {
+        console.warn("Could not list skills", error);
+      }
     }
-    if (plainPath && toolsActive && availableSkills.length) {
+    if (skillsEnabled && plainPath && toolsActive && availableSkills.length) {
       customTools.push({
         name: "use_skill",
         description:
@@ -1154,7 +1158,7 @@ const sendMessage = async ({
     }
 
     const skillToolAvailable =
-      modelSupports && (useBrowserAgent || toolsActive);
+      skillsEnabled && modelSupports && (useBrowserAgent || toolsActive);
     const skillCatalogPrompt = skillToolAvailable
       ? buildSkillsCatalogPrompt(availableSkills, skillMode)
       : "";
