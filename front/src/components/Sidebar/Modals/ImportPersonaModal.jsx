@@ -35,6 +35,7 @@ export default function ImportPersonaModal({
   workspaceId = null,
 }) {
   const [selectedPath, setSelectedPath] = useState(null);
+  const [selectedWorkspaceId, setSelectedWorkspaceId] = useState(null);
   const [rootContents, setRootContents] = useState({ folders: [], files: [] });
   const [currentFolderContents, setCurrentFolderContents] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -156,6 +157,7 @@ export default function ImportPersonaModal({
   useEffect(() => {
     if (!isOpen) {
       setSelectedPath(null);
+      setSelectedWorkspaceId(null);
       setRootContents({ folders: [], files: [] });
       setCurrentFolderContents([]);
       setFolderStructure({});
@@ -165,6 +167,7 @@ export default function ImportPersonaModal({
   }, [isOpen]);
 
   const handleFolderClick = (folder) => {
+    setSelectedWorkspaceId(null);
     // If clicking the same folder, toggle visibility
     if (selectedPath === folder.path) {
       setSelectedPath(null);
@@ -180,6 +183,15 @@ export default function ImportPersonaModal({
         setCurrentFolderContents(folderStructure[folder.path]);
       }
     }
+  };
+
+  const handleWorkspaceClick = (workspaceId) => {
+    setSelectedPath(null);
+    setCurrentFolderContents([]);
+    setSelectedWorkspaceId((current) =>
+      current === workspaceId ? null : workspaceId,
+    );
+    setSidebarOpen(false);
   };
 
   const handleFileImport = async (file) => {
@@ -329,11 +341,64 @@ export default function ImportPersonaModal({
     );
   };
 
+  const selectedWorkspace = workspaceGroups.find(
+    (group) => group.workspaceId === selectedWorkspaceId,
+  );
+
+  const renderFileCard = (file) => (
+    <div
+      key={file.sha}
+      onClick={() => handleFileImport(file)}
+      className="flex flex-col items-center p-3 hover:bg-base-200 rounded-lg cursor-pointer transition-all hover:shadow-md group"
+    >
+      {file.course ? (
+        <GraduationCap className="w-10 h-10 mb-2 text-accent group-hover:scale-110 transition-transform" />
+      ) : (
+        <Bot className="w-10 h-10 mb-2 text-info group-hover:scale-110 transition-transform" />
+      )}
+      <p className="text-xs font-medium text-base-content text-center line-clamp-2">
+        {file.title}
+      </p>
+      {file.course && (
+        <span
+          data-guide="persona-course-badge"
+          className="badge badge-accent badge-outline badge-sm mt-1"
+        >
+          {i18n.t("course.badge")}
+        </span>
+      )}
+      <p className="text-xs text-base-content/70 mt-1 text-center line-clamp-1">
+        {file.subtitle}
+      </p>
+    </div>
+  );
+
   const renderContentGrid = () => {
     if (loadingFolder) {
       return (
         <div className="flex items-center justify-center h-full">
           <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-info"></div>
+        </div>
+      );
+    }
+
+    if (selectedWorkspace) {
+      if (selectedWorkspace.personas.length === 0) {
+        return (
+          <div className="flex flex-col items-center justify-center h-full text-base-content/70">
+            <FolderOpen className="w-16 h-16 mb-4 text-base-content/30" />
+            <p className="text-sm">
+              <Trans i18nKey="persona.emptyFolder" />
+            </p>
+          </div>
+        );
+      }
+      return (
+        <div
+          data-guide="persona-files"
+          className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 gap-3 p-4"
+        >
+          {selectedWorkspace.personas.map(renderFileCard)}
         </div>
       );
     }
@@ -368,33 +433,7 @@ export default function ImportPersonaModal({
         data-guide="persona-files"
         className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 gap-3 p-4"
       >
-        {currentFolderContents.map((file) => (
-          <div
-            key={file.sha}
-            onClick={() => handleFileImport(file)}
-            className="flex flex-col items-center p-3 hover:bg-base-200 rounded-lg cursor-pointer transition-all hover:shadow-md group"
-          >
-            {file.course ? (
-              <GraduationCap className="w-10 h-10 mb-2 text-accent group-hover:scale-110 transition-transform" />
-            ) : (
-              <Bot className="w-10 h-10 mb-2 text-info group-hover:scale-110 transition-transform" />
-            )}
-            <p className="text-xs font-medium text-base-content text-center line-clamp-2">
-              {file.title}
-            </p>
-            {file.course && (
-              <span
-                data-guide="persona-course-badge"
-                className="badge badge-accent badge-outline badge-sm mt-1"
-              >
-                {i18n.t("course.badge")}
-              </span>
-            )}
-            <p className="text-xs text-base-content/70 mt-1 text-center line-clamp-1">
-              {file.subtitle}
-            </p>
-          </div>
-        ))}
+        {currentFolderContents.map(renderFileCard)}
       </div>
     );
   };
@@ -505,11 +544,23 @@ export default function ImportPersonaModal({
                     </span>
                   </h3>
                   {workspaceGroups.map((group) => (
-                    <div key={group.workspaceId} className="mb-3">
-                      <div className="px-2 py-1 text-[11px] font-semibold text-base-content/70 flex items-center gap-1">
-                        <span className="truncate">{group.workspaceName}</span>
-                      </div>
-                      {group.personas.map(renderSidebarFile)}
+                    <div
+                      key={group.workspaceId}
+                      onClick={() => handleWorkspaceClick(group.workspaceId)}
+                      className={`flex items-center gap-2 px-3 py-1.5 rounded cursor-pointer transition-colors ${
+                        selectedWorkspaceId === group.workspaceId
+                          ? "bg-info/10 text-info"
+                          : "hover:bg-base-200 text-base-content"
+                      }`}
+                    >
+                      {selectedWorkspaceId === group.workspaceId ? (
+                        <FolderOpen className="w-4 h-4 text-info flex-shrink-0" />
+                      ) : (
+                        <Folder className="w-4 h-4 text-info flex-shrink-0" />
+                      )}
+                      <span className="text-xs font-medium truncate flex-1">
+                        {group.workspaceName}
+                      </span>
                     </div>
                   ))}
                 </div>
