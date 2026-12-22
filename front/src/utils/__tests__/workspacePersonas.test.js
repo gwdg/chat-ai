@@ -5,7 +5,7 @@ vi.mock("../../workspace/workspaceRoot", () => ({
   createWorkspaceRootProvider: (...args) => rootProvider(...args),
 }));
 
-import { loadWorkspacePersonas } from "../workspacePersonas";
+import { agentsPersonaTitle, agentsTitleBase, loadWorkspacePersonas } from "../workspacePersonas";
 
 const streamText = (text) => {
   const bytes = new TextEncoder().encode(text);
@@ -106,5 +106,15 @@ describe("workspace personas", () => {
         workspaceName: "Library",
       }),
     ]);
+  });
+
+  it("does not stack AGENTS.md in generated titles", () => {
+    expect(agentsTitleBase("Report-AGENTS.md")).toBe("Report");
+    expect(agentsTitleBase("Report – AGENTS.md")).toBe("Report");
+    expect(agentsTitleBase("Report-AGENTS.md-AGENTS.md")).toBe("Report");
+    expect(agentsPersonaTitle("Report-AGENTS.md", "Library")).toBe(
+      "Report-AGENTS.md",
+    );
+    expect(agentsPersonaTitle("Report", "Library")).toBe("Report-AGENTS.md");
   });
 });

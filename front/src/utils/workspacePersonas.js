@@ -17,6 +17,27 @@ const MAX_PERSONA_BYTES = 256 * 1024;
 const MAX_DEPTH = 3;
 const MAX_FILES = 200;
 
+/** Removes existing `-AGENTS.md` endings so generated titles cannot stack. */
+export function agentsTitleBase(value) {
+  let text = String(value || "").trim();
+  let previous;
+  do {
+    previous = text;
+    text = text
+      .replace(/(?:\s*[-–—:·]\s*|\s+)AGENTS\.md$/i, "")
+      .trim();
+  } while (text !== previous);
+  return /^AGENTS\.md$/i.test(text) || !text ? "" : text;
+}
+
+export function agentsPersonaTitle(chatTitle, workspaceName) {
+  const base =
+    agentsTitleBase(chatTitle) ||
+    agentsTitleBase(workspaceName) ||
+    String(workspaceName || "").trim();
+  return base ? `${base}-AGENTS.md` : "AGENTS.md";
+}
+
 const isDir = (entry) => entry.kind === "dir";
 const isPersonaFile = (entry) =>
   entry.kind === "file" &&
@@ -175,7 +196,7 @@ export async function loadWorkspacePersonas(workspaces) {
       for (const chat of await getWorkspaceChatsWithTitles(workspace.id)) {
         const content = await readChatInstructionFile(chat.conversationId);
         if (content === null) continue;
-        const title = `${chat.title}-AGENTS.md`;
+        const title = agentsPersonaTitle(chat.title, workspace.name);
         entries.push({
           id: `workspace:${workspace.id}:chat:${chat.conversationId}:agents-md`,
           sha: `workspace:${workspace.id}:chat:${chat.conversationId}:agents-md`,

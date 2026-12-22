@@ -12,7 +12,10 @@ import {
 import { useToast } from "../../../hooks/useToast";
 import { useWorkspaceList } from "../../../db/workspaceDb";
 import { isFeatureEnabled } from "../../../config/deployment";
-import { loadWorkspacePersonas } from "../../../utils/workspacePersonas";
+import {
+  agentsTitleBase,
+  loadWorkspacePersonas,
+} from "../../../utils/workspacePersonas";
 import { getDefaultSystemPrompt } from "../../../utils/conversationUtils";
 import { readWorkspaceInstructionFile } from "../../../workspace/instructions";
 import {
@@ -212,9 +215,11 @@ export default function ImportPersonaModal({
       }
       const parsed = isAgentsPersona
         ? {
-            title: file.chatName
-              ? `${file.chatName}-AGENTS.md`
-              : `${file.workspaceName}-AGENTS.md`,
+            title:
+              agentsTitleBase(file.chatName) ||
+              agentsTitleBase(file.workspaceName) ||
+              file.workspaceName ||
+              "AGENTS.md",
             messages: [
               { role: "system", content: getDefaultSystemPrompt() },
             ],
