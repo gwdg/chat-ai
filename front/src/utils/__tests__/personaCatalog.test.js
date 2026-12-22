@@ -7,6 +7,7 @@ import {
   isCourseAssetPath,
   isIgnoredPersonaFolder,
   isIgnoredPersonaPath,
+  isPersonaMetadataPath,
   isLocalPersonaSource,
   loadPersonaCatalog,
   parsePersonaText,
@@ -57,6 +58,15 @@ describe("persona catalog", () => {
     expect(isCourseAssetPath("writing/editor.json")).toBe(false);
   });
 
+  it("does not treat package metadata as a persona", () => {
+    expect(isPersonaMetadataPath("package.json")).toBe(true);
+    expect(isPersonaMetadataPath("package-lock.json")).toBe(true);
+    expect(isPersonaMetadataPath("npm-shrinkwrap.json")).toBe(true);
+    expect(isPersonaMetadataPath("writing/package.json")).toBe(true);
+    expect(isPersonaMetadataPath("assistant.json")).toBe(false);
+    expect(isPersonaMetadataPath("writing/my-package.json")).toBe(false);
+  });
+
   it("fetches a persona and caches it", async () => {
     vi.spyOn(globalThis, "fetch").mockResolvedValue(
       new Response('{"title":"Tutor","subtitle":"Helps study"}', { status: 200 }),
@@ -72,6 +82,11 @@ describe("persona catalog", () => {
       new Response(
         JSON.stringify({
           tree: [
+            { path: "assistant.json", type: "blob" },
+            { path: "package.json", type: "blob" },
+            { path: "package-lock.json", type: "blob" },
+            { path: "npm-shrinkwrap.json", type: "blob" },
+            { path: "writing/package.json", type: "blob" },
             { path: "writing/editor.json", type: "blob" },
             { path: "_tests/report.json", type: "blob" },
             { path: "writing/_drafts/editor.json", type: "blob" },
@@ -82,8 +97,9 @@ describe("persona catalog", () => {
     );
 
     const personas = await loadPersonaCatalog({ force: true });
-    expect(personas).toEqual([
-      expect.objectContaining({ id: "writing/editor.json", title: "editor" }),
+    expect(personas.map((persona) => persona.id)).toEqual([
+      "assistant.json",
+      "writing/editor.json",
     ]);
   });
 
@@ -124,7 +140,13 @@ describe("persona catalog", () => {
     vi.stubEnv("VITE_PERSONA_BASE_PATH", "/persona-source/");
     vi.stubEnv(
       "VITE_PERSONA_PATHS",
-      JSON.stringify(["learning/tutor.json", "assistant.json"]),
+      JSON.stringify([
+        "learning/tutor.json",
+        "assistant.json",
+        "package.json",
+        "package-lock.json",
+        "npm-shrinkwrap.json",
+      ]),
     );
     const fetchMock = vi
       .spyOn(globalThis, "fetch")
