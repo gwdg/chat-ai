@@ -17,6 +17,7 @@ export default function PersonaChatBanner({
   const description = String(persona?.description || "").trim();
   const category = String(persona?.category || "").trim();
   const courseId = String(persona?.courseId || "").trim();
+  const workspaceName = String(persona?.workspaceName || "").trim();
 
   if (!title && !description) return null;
 
@@ -53,6 +54,11 @@ export default function PersonaChatBanner({
         {category && (
           <p className="mt-0.5 text-[11px] leading-relaxed text-base-content/50">
             {t("persona.category_label")}: {category}
+          </p>
+        )}
+        {workspaceName && (
+          <p className="mt-0.5 text-[11px] leading-relaxed text-base-content/50">
+            {t("persona.workspace_origin", { name: workspaceName })}
           </p>
         )}
         {courseId && (

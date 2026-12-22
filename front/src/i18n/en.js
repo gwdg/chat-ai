@@ -2246,6 +2246,9 @@ export default {
     selectFolderDescription:
       "Select a category from the sidebar to view personas",
     emptyFolder: "This folder is empty",
+    workspaceSources: "From workspaces",
+    workspace_origin: "From workspace: {{name}}",
+    workspaceSourcesEmpty: "No workspace personas yet. In a workspace, create a folder personas/ and place a JSON persona file there with a messages array and optionally title, model and tool settings. It appears here automatically.",
     categoryCount: "{{folders}} categories • {{files}} personas",
     chat_label: "Persona chat",
     category_label: "Category",

@@ -131,9 +131,13 @@ export function isIgnoredPersonaFolder(name) {
 const PERSONA_METADATA_PATTERN =
   /^(?:package(?:-lock)?\.json|npm-shrinkwrap\.json|tsconfig(?:\.[^.]+)*\.json|jsconfig\.json)$/i;
 
+export function isPersonaMetadataFileName(name) {
+  return PERSONA_METADATA_PATTERN.test(String(name || ""));
+}
+
 export function isPersonaMetadataPath(path) {
   const normalized = String(path || "").replace(/^\/+/, "");
-  return !normalized.includes("/") && PERSONA_METADATA_PATTERN.test(normalized);
+  return !normalized.includes("/") && isPersonaMetadataFileName(normalized);
 }
 
 export function isIgnoredPersonaPath(path) {

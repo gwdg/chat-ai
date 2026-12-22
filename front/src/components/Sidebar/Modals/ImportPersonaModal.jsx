@@ -10,12 +10,16 @@ import {
   loadPersonaCatalog,
 } from "../../../utils/personaCatalog";
 import { useToast } from "../../../hooks/useToast";
+import { useWorkspaceList } from "../../../db/workspaceDb";
+import { isFeatureEnabled } from "../../../config/deployment";
+import { loadWorkspacePersonas } from "../../../utils/workspacePersonas";
 import {
   Folder,
   FolderOpen,
   Bot,
   GraduationCap,
   Menu,
+  CircleHelp,
 } from "lucide-react";
 
 export default function ImportPersonaModal({
@@ -36,10 +40,15 @@ export default function ImportPersonaModal({
   const [error, setError] = useState(null);
   const [folderStructure, setFolderStructure] = useState({});
   const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [workspaceGroups, setWorkspaceGroups] = useState([]);
+  const workspaceList = useWorkspaceList();
 
   const { notifySuccess, notifyError } = useToast();
   const importConversation = useImportConversation();
   const navigate = useNavigate();
+  const workspaceSignature = workspaceList
+    .map((workspace) => `${workspace.id}:${workspace.name || ""}`)
+    .join("|");
 
   const toFileEntry = (persona) => {
     const name = persona.path.split("/").pop() || persona.path;
@@ -127,6 +136,23 @@ export default function ImportPersonaModal({
 
   useEffect(() => {
     if (!isOpen) {
+      setWorkspaceGroups([]);
+      return;
+    }
+    let cancelled = false;
+    const scoped = workspaceId
+      ? workspaceList.filter((workspace) => workspace.id === workspaceId)
+      : workspaceList;
+    void loadWorkspacePersonas(scoped).then((groups) => {
+      if (!cancelled) setWorkspaceGroups(groups);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [isOpen, workspaceId, workspaceSignature]);
+
+  useEffect(() => {
+    if (!isOpen) {
       setSelectedPath(null);
       setRootContents({ folders: [], files: [] });
       setCurrentFolderContents([]);
@@ -157,7 +183,10 @@ export default function ImportPersonaModal({
   const handleFileImport = async (file) => {
     try {
       setLoading(true);
-      const { data: parsed } = await fetchPersona(file.path);
+      const parsed =
+        file.source === "workspace"
+          ? file.data
+          : (await fetchPersona(file.path)).data;
 
       const courseId = String(parsed?.course?.id || file.courseId || "").trim();
       if (courseId) {
@@ -167,16 +196,25 @@ export default function ImportPersonaModal({
       }
 
       await importConversation(parsed, false, topicId, {
-        workspaceId,
+        workspaceId: file.source === "workspace" ? file.workspaceId : workspaceId,
         persona: {
           title: parsed?.title || file.title,
           description:
             parsed?.subtitle || parsed?.description || file.subtitle || "",
           category:
-            typeof file.path === "string"
-              ? file.path.split("/").slice(0, -1).join("/")
-              : "",
+            file.source === "workspace"
+              ? ""
+              : typeof file.path === "string"
+                ? file.path.split("/").slice(0, -1).join("/")
+                : "",
           path: file.path,
+          ...(file.source === "workspace"
+            ? {
+                source: "workspace",
+                workspaceId: file.workspaceId,
+                workspaceName: file.workspaceName,
+              }
+            : {}),
         },
       });
       onClose();
@@ -413,6 +451,33 @@ export default function ImportPersonaModal({
                   {rootContents.files.map(renderSidebarFile)}
                 </div>
               )}
+
+              {/* Workspace Personas */}
+              {isFeatureEnabled("workspaces") && (
+                <div data-guide="persona-workspaces" className="mt-4">
+                  <h3 className="text-xs font-semibold text-base-content/70 uppercase tracking-wider mb-2 px-1 flex items-center gap-1">
+                    <Trans i18nKey="persona.workspaceSources" />
+                    <span
+                      title={i18n.t("persona.workspaceSourcesEmpty")}
+                      className="normal-case"
+                    >
+                      <CircleHelp
+                        size={12}
+                        aria-label={i18n.t("persona.workspaceSourcesEmpty")}
+                        className="text-base-content/50"
+                      />
+                    </span>
+                  </h3>
+                  {workspaceGroups.map((group) => (
+                    <div key={group.workspaceId} className="mb-3">
+                      <div className="px-2 py-1 text-[11px] font-semibold text-base-content/70 flex items-center gap-1">
+                        <span className="truncate">{group.workspaceName}</span>
+                      </div>
+                      {group.personas.map(renderSidebarFile)}
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
           )}
         </div>
@@ -458,7 +523,12 @@ export default function ImportPersonaModal({
               i18nKey="persona.categoryCount"
               values={{
                 folders: rootContents.folders.length,
-                files: rootContents.files.length,
+                files:
+                  rootContents.files.length +
+                  workspaceGroups.reduce(
+                    (count, group) => count + group.personas.length,
+                    0,
+                  ),
               }}
             />
           </p>
