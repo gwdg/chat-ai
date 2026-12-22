@@ -89,6 +89,7 @@ export default function WorkspaceComposer({
       userData={userData}
       modelsData={modelsData}
       sendMessage={sendMessage}
+      workspaceId={workspaceId}
       placeholder={t("workspace.composer_placeholder", {
         name: workspaceName,
       })}

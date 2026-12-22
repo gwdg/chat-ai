@@ -15,6 +15,7 @@ import {
 import { isBrandLocked } from "../config/brandPolicy";
 import { ConversationStorageProvider } from "../workspace/providers/conversation";
 import { streamOf } from "../workspace/bytes";
+import { importPersonaLinkedSkills } from "../utils/skills";
 
 /**
  * `arcana_v2` and `remote_file_access` were the previous names of the
@@ -546,6 +547,9 @@ export function useImportConversation() {
             overwrite: true,
           });
         }
+      }
+      if (!options.metaChat && Array.isArray(data?.skills)) {
+        await importPersonaLinkedSkills(newId, data.skills);
       }
       console.log("Navigating to new chat");
       if (!silent && !options.metaChat) navigate(`/chat/${newId}`, { replace: true });

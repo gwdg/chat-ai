@@ -28,6 +28,7 @@ import {
   RenderingPreferences,
   SubmissionPreference,
   SuggestionPreference,
+  SkillInvocationPreference,
 } from "./ChatPreferences";
 import DataSettings from "./DataSettings";
 import UsageSettings from "./UsageSettings";
@@ -326,6 +327,7 @@ export default function UserSettingsModal({
                 </div>
               )}
               {choicesModule && <SuggestionPreference reveal={revealHidden} />}
+              <SkillInvocationPreference />
               {(!beginner || revealHidden) && <TimeoutSetter />}
             </>
           )}

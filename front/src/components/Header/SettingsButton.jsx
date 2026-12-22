@@ -6,7 +6,7 @@ import Tooltip from "../Others/Tooltip";
 import SettingsContent from "../SettingsPanel/SettingsContent";
 import { isBrandLocked } from "../../config/brandPolicy";
 
-export default function SettingsButton({ localState, setLocalState, userData, modelsData }) {
+export default function SettingsButton({ localState, setLocalState, userData, modelsData, workspaceId = null }) {
     const { t } = useTranslation();
     // A brand may fix the chat settings (temperature, top_p, reasoning effort,
     // memory mode, the system prompt). The panel would only show controls that
@@ -38,6 +38,7 @@ export default function SettingsButton({ localState, setLocalState, userData, mo
                         setLocalState={setLocalState}
                         userData={userData}
                         modelsData={modelsData}
+                        workspaceId={workspaceId}
                     />
                 </PopoverPanel>
             </Transition>
