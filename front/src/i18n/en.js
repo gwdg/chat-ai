@@ -1802,6 +1802,14 @@ export default {
       title: "Chat preferences",
       description:
         "These preferences apply to every conversation on this device.",
+      skills: {
+        label: "Skills",
+        options: {
+          manual: { label: "Manual", description: "Only use a skill when you select it or type /skill-name." },
+          ask: { label: "Ask first", description: "The assistant may propose a matching skill; you confirm before it is loaded." },
+          auto: { label: "Automatic", description: "The assistant may load a matching skill without asking." },
+        },
+      },
       memory: {
         label: "Memory",
         description: "Choose how Chat AI uses your saved memories.",
@@ -2218,6 +2226,30 @@ export default {
     logout: "Logout",
   },
   // Import Persona Modal
+  skills: {
+    unload_all: "Unload all",
+    unload_named: "Unload skill {{name}}",
+    enable: "Enable skill",
+    loaded_label: "Loaded skills",
+    import_button: "Import skills",
+    import_title: "Import skills from the persona library",
+    import_hint: "Choose curated skills from the persona library. They are copied into this chat or workspace under .skills and can then be invoked with /skill-name.",
+    import_selected: "Import ({{count}})",
+    importing: "Importing…",
+    imported: "{{count}} skill(s) imported",
+    import_failed: "Could not import skills",
+    button: "Skills",
+    search_placeholder: "Search skills",
+    search_label: "Search skills",
+    loading: "Loading skills…",
+    empty: "No skills found. Add .skills/<name>/SKILL.md in this chat or an attached workspace.",
+    source_chat: "Chat",
+    active_label: "Active skills",
+    remove: "Remove skill {{name}}",
+    resources: "Resources",
+    resource_not_inlined: "not loaded into the prompt",
+    default_prompt: "Apply the {{name}} skill.",
+  },
   persona: {
     selectPersona: "Select Persona",
     browsePersonas: "Browse and import AI personas",

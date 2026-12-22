@@ -38,6 +38,8 @@ import {
   setAdvancedMode,
   selectMcpToolPolicy,
   setMcpToolPolicy,
+  selectSkillInvocationMode,
+  setSkillInvocationMode,
 } from "../../Redux/reducers/userSettingsReducer";
 import { isToolsEnabled } from "../../utils/modules";
 import {
@@ -73,6 +75,8 @@ const DOCUMENT_CONVERSION_OPTIONS = [
   { value: "browser", key: "browser" },
   { value: "choice", key: "choice" },
 ];
+
+const SKILL_MODE_OPTIONS = ["ask", "auto"];
 
 const MCP_TOOL_POLICY_OPTIONS = [
   { value: "ask", key: "ask" },
@@ -460,6 +464,29 @@ export function McpToolPolicyPreference() {
       <p className="px-2 text-xs text-base-content/70">
         {t("user_settings.chat_preferences.mcp_tools.note")}
       </p>
+    </section>
+  );
+}
+
+export function SkillInvocationPreference() {
+  const dispatch = useDispatch();
+  const { t } = useTranslation();
+  const mode = useSelector(selectSkillInvocationMode);
+
+  return (
+    <section className="flex flex-col gap-2" data-guide="skill-invocation-preference">
+      <SegmentedPreference
+        label={t("user_settings.chat_preferences.skills.label")}
+        description={t(
+          `user_settings.chat_preferences.skills.options.${mode}.description`,
+        )}
+        options={SKILL_MODE_OPTIONS.map((value) => ({
+          value,
+          label: t(`user_settings.chat_preferences.skills.options.${value}.label`),
+        }))}
+        value={mode}
+        onChange={(value) => dispatch(setSkillInvocationMode(value))}
+      />
     </section>
   );
 }

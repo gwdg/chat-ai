@@ -13,6 +13,7 @@ import {
   parseArcanaShareRef,
 } from "../utils/arcanaShareLink";
 import { isBrandLocked } from "../config/brandPolicy";
+import { importPersonaLinkedSkills } from "../utils/skills";
 
 /**
  * `arcana_v2` and `remote_file_access` were the previous names of the
@@ -529,6 +530,9 @@ export function useImportConversation() {
       // one) joins that workspace, exactly like "New chat" does.
       if (options.workspaceId && !options.metaChat) {
         await attachWorkspaceChat(options.workspaceId, newId);
+      }
+      if (!options.metaChat && Array.isArray(data?.skills)) {
+        await importPersonaLinkedSkills(newId, data.skills);
       }
       console.log("Navigating to new chat");
       if (!silent && !options.metaChat) navigate(`/chat/${newId}`, { replace: true });

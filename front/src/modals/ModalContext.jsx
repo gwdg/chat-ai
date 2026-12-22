@@ -37,6 +37,7 @@ import MigrateDataModal from "./Alert/MigrateDataModal";
 import McpServerNameModal from "./Alert/McpServerNameModal";
 import ConversationConflict from "./Chat/ConversationConflict";
 import SummarizeChatModal from "./Chat/SummarizeChatModal";
+import ImportSkillsModal from "./Chat/ImportSkillsModal";
 
 import { useDispatch, useStore } from "react-redux";
 import { selectWarning } from "../Redux/reducers/interfaceSettingsSlice";
@@ -308,6 +309,9 @@ export function ModalProvider({ children }) {
       )}
       {modalType === "agentTools" && (
         <AgentToolsModal isOpen onClose={closeModal} {...modalProps} />
+      )}
+      {modalType === "importSkills" && (
+        <ImportSkillsModal isOpen onClose={closeModal} {...modalProps} />
       )}
       {modalType === "summarizeChat" && (
         <SummarizeChatModal isOpen onClose={closeModal} {...modalProps} />

@@ -25,12 +25,22 @@ import { getDefaultSettings } from "../../utils/conversationUtils";
 import ReasoningEffortContainer from "./ReasoningEffortContainer";
 import { getSpeechModule } from "../../utils/speechAudio";
 import { isFeatureEnabled } from "../../config/deployment";
+import { useModal } from "../../modals/ModalContext";
+import { useTranslation } from "react-i18next";
+import {
+  unloadAllLoadedSkills,
+  unloadLoadedSkill,
+} from "../../utils/skills";
+import { BookOpen, ChevronDown, LibraryBig, Trash2 } from "lucide-react";
 
 const sleep = (delay) => new Promise((resolve) => setTimeout(resolve, delay));
 const SPEECH_MODULE_ENABLED = Boolean(getSpeechModule());
 
-const SettingsPanel = ({ localState, setLocalState, userData, modelsData }) => {
+const SettingsPanel = ({ localState, setLocalState, userData, modelsData, workspaceId = null }) => {
   const conversations = useConversationList();
+  const { openModal } = useModal();
+  const { t } = useTranslation();
+  const [showLoadedSkills, setShowLoadedSkills] = useState(false);
 
   //Hooks
   const userSettings = useSelector(selectUserSettings);
@@ -121,6 +131,96 @@ const SettingsPanel = ({ localState, setLocalState, userData, modelsData }) => {
             localState={localState}
             setLocalState={setLocalState}
           />
+          <div className="flex flex-col items-end gap-2">
+            <p className="self-start text-sm font-medium">{t("skills.button")}</p>
+            <div className="flex flex-wrap items-center justify-end gap-2">
+              {(localState?.settings?.loaded_skills ?? []).length > 0 && (
+                <button
+                  type="button"
+                  data-guide="loaded-skills-toggle"
+                  aria-expanded={showLoadedSkills}
+                  onClick={() => setShowLoadedSkills((open) => !open)}
+                  className="btn btn-outline btn-sm gap-2"
+                >
+                  <BookOpen size={15} aria-hidden="true" />
+                  {t("skills.loaded_label")} ({localState.settings.loaded_skills.length})
+                  <ChevronDown
+                    size={14}
+                    aria-hidden="true"
+                    className={showLoadedSkills ? "rotate-180 transition-transform" : "transition-transform"}
+                  />
+                </button>
+              )}
+              <button
+                type="button"
+                data-guide="import-skills"
+                className="btn btn-accent btn-sm gap-2 w-fit"
+                onClick={() =>
+                  openModal("importSkills", {
+                    conversationId: localState?.id,
+                    workspaceId,
+                  })
+                }
+              >
+                <LibraryBig size={15} aria-hidden="true" />
+                {t("skills.import_button")}
+              </button>
+            </div>
+            {showLoadedSkills &&
+              (localState?.settings?.loaded_skills ?? []).length > 0 && (
+                <div
+                  className="w-full rounded-box border border-base-300 p-2"
+                  data-guide="loaded-skills-list"
+                >
+                  <div className="mb-1 flex justify-end">
+                    <button
+                      type="button"
+                      className="btn btn-ghost btn-xs gap-1 text-error"
+                      onClick={() =>
+                        setLocalState((previous) => ({
+                          ...previous,
+                          settings: unloadAllLoadedSkills(previous.settings),
+                          flush: true,
+                        }))
+                      }
+                    >
+                      <Trash2 size={13} aria-hidden="true" />
+                      {t("skills.unload_all")}
+                    </button>
+                  </div>
+                  <div className="flex flex-col gap-1">
+                    {localState.settings.loaded_skills.map((skill) => (
+                      <div
+                        key={skill.id}
+                        className="flex items-center gap-2 rounded px-1 py-0.5 hover:bg-base-200"
+                      >
+                        <span
+                          className="min-w-0 flex-1 truncate text-xs font-medium"
+                          title={skill.description}
+                        >
+                          {skill.name}
+                        </span>
+                        <button
+                          type="button"
+                          className="btn btn-ghost btn-xs btn-square text-error"
+                          aria-label={t("skills.unload_named", { name: skill.name })}
+                          title={t("skills.unload_named", { name: skill.name })}
+                          onClick={() =>
+                            setLocalState((previous) => ({
+                              ...previous,
+                              settings: unloadLoadedSkill(previous.settings, skill.id),
+                              flush: true,
+                            }))
+                          }
+                        >
+                          <Trash2 size={14} aria-hidden="true" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+          </div>
           {/* System Prompt */}
           <SystemPromptContainer
             localState={localState}

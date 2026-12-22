@@ -1818,6 +1818,14 @@ export default {
       title: "Chat-Einstellungen",
       description:
         "Diese Einstellungen gelten für alle Unterhaltungen auf diesem Gerät.",
+      skills: {
+        label: "Skills",
+        options: {
+          manual: { label: "Manuell", description: "Skills nur verwenden, wenn du sie auswählst oder /skill-name eingibst." },
+          ask: { label: "Vorher fragen", description: "Der Assistent darf einen passenden Skill vorschlagen; du bestätigst, bevor er geladen wird." },
+          auto: { label: "Automatisch", description: "Der Assistent darf einen passenden Skill ohne Rückfrage laden." },
+        },
+      },
       memory: {
         label: "Erinnerungen",
         description:
@@ -2237,6 +2245,30 @@ export default {
     logout: "Abmelden",
   },
   // Import Persona Modal
+  skills: {
+    unload_all: "Alle entladen",
+    unload_named: "Skill {{name}} entladen",
+    enable: "Skill aktivieren",
+    loaded_label: "Geladene Skills",
+    import_button: "Skills importieren",
+    import_title: "Skills aus der Persona-Bibliothek importieren",
+    import_hint: "Wähle kuratierte Skills aus der Persona-Bibliothek. Sie werden in diesen Chat oder Workspace unter .skills kopiert und können danach mit /skill-name aufgerufen werden.",
+    import_selected: "Importieren ({{count}})",
+    importing: "Wird importiert…",
+    imported: "{{count}} Skill(s) importiert",
+    import_failed: "Skills konnten nicht importiert werden",
+    button: "Skills",
+    search_placeholder: "Skills durchsuchen",
+    search_label: "Skills durchsuchen",
+    loading: "Skills werden geladen…",
+    empty: "Keine Skills gefunden. Lege .skills/<name>/SKILL.md in diesem Chat oder einem angehängten Workspace an.",
+    source_chat: "Chat",
+    active_label: "Aktive Skills",
+    remove: "Skill {{name}} entfernen",
+    resources: "Ressourcen",
+    resource_not_inlined: "nicht in den Prompt geladen",
+    default_prompt: "Wende den Skill {{name}} an.",
+  },
   persona: {
     selectPersona: "Persona auswählen",
     browsePersonas: "KI-Personas durchsuchen und importieren",

@@ -32,6 +32,7 @@ import { isDataClassificationBlocked } from "../../utils/dataSafety";
 import UndoButton from "../Conversation/UndoButton";
 import { MetaChatSendContext } from "../../context/MetaChatContext";
 import { ArcanaChatSendContext } from "../../context/ArcanaChatContext";
+import { listAvailableSkills } from "../../utils/skills";
 
 export default function Prompt({
   localState,
@@ -40,6 +41,7 @@ export default function Prompt({
   modelsData,
   placeholder,
   sendMessage: sendMessageOverride,
+  workspaceId = null,
 }) {
   const { t } = useTranslation();
   const metaChatSend = useContext(MetaChatSendContext);
@@ -145,7 +147,7 @@ export default function Prompt({
   // Handle form submission with prompt and files
   const handleSend = async (event, nextPrompt) => {
       event.preventDefault();
-      const promptToSend = typeof nextPrompt === "string" ? nextPrompt : prompt;
+      let promptToSend = typeof nextPrompt === "string" ? nextPrompt : prompt;
       if (promptToSend?.trim() === "" && attachments.length === 0) return;
       if (isDataClassificationBlocked(localState)) {
         notifyError(
@@ -158,6 +160,25 @@ export default function Prompt({
         openModal("unprocessedFiles");
         return;
       }
+      const slash = promptToSend.match(/^\/([A-Za-z0-9_-]+)(?:\s+([\s\S]*))?$/);
+      if (slash) {
+        try {
+          const key = slash[1].toLocaleLowerCase();
+          const skills = await listAvailableSkills(localState.id, workspaceId);
+          const matches = skills.filter(
+            (skill) =>
+              skill.id.toLocaleLowerCase() === key ||
+              skill.name.toLocaleLowerCase() === key,
+          );
+          if (matches.length === 1) {
+            const rest = slash[2]?.trim();
+            promptToSend = `Use the skill "${matches[0].id}" for this request.${rest ? ` ${rest}` : ""}`;
+          }
+        } catch (error) {
+          console.warn("Could not invoke skill by slash command", error);
+        }
+      }
+      if (promptToSend?.trim() === "" && attachments.length === 0) return;
       debouncedSave.cancel();
       savePrompt(promptToSend, { clearChoices: true });
       setShouldSend(true);
@@ -255,6 +276,7 @@ export default function Prompt({
               setLocalState={setLocalState}
               userData={userData}
               modelsData={modelsData}
+              workspaceId={workspaceId}
             />
             {/* Model Selector — the compact header keeps its own.
                 It shrinks first, so Abort/Send never lose their place. */}

@@ -99,7 +99,8 @@ const walkPersonaFiles = (directory, base = directory) =>
   fs.readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
     if (
       PERSONA_IGNORED_DIRS.has(entry.name) ||
-      entry.name.startsWith("_")
+      (entry.name.startsWith("_") &&
+        !(directory === base && entry.name === "_skills"))
     ) {
       return [];
     }
@@ -112,7 +113,12 @@ const walkPersonaFiles = (directory, base = directory) =>
 /** Persona JSON files, using the same rules as the catalog's web branch. */
 const personaJsonPaths = (directory) =>
   walkPersonaFiles(directory)
-    .filter((rel) => /\.json$/i.test(rel) && !COURSE_ASSET_PATTERN.test(rel))
+    .filter(
+      (rel) =>
+        /\.json$/i.test(rel) &&
+        !rel.startsWith("_skills/") &&
+        !COURSE_ASSET_PATTERN.test(rel),
+    )
     .sort((a, b) => a.localeCompare(b));
 
 /**
@@ -342,6 +348,11 @@ try {
           const paths = personaJsonPaths(personaDirectory);
           process.env["VITE_PERSONA_BASE_PATH"] = PERSONA_URL_PREFIX;
           process.env["VITE_PERSONA_PATHS"] = JSON.stringify(paths);
+          process.env["VITE_PERSONA_SKILL_PATHS"] = JSON.stringify(
+            walkPersonaFiles(personaDirectory).filter((rel) =>
+              rel.startsWith("_skills/"),
+            ),
+          );
           console.log(
             `Personas: ${configured} (${paths.length} from ${personaDirectory})`
           );

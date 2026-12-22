@@ -29,6 +29,7 @@ import { resetMcpConfirmationSession } from "../agent/mcpConfirmation";
 import { isAgentEnabled } from "../apis/agentEndpoints";
 import { setLastConversation } from "../Redux/reducers/lastConversationSlice";
 import { selectGlobalMcpServers, selectMcpToolPolicy } from "../Redux/reducers/userSettingsReducer";
+import { recordLoadedSkill } from "../utils/skills";
 
 import { useNavigate } from "react-router";
 import { isFeatureEnabled } from "../config/deployment";
@@ -51,6 +52,25 @@ export default function ChatPage() {
   const sendMessage = useSendMessage();
   const globalMcpServers = useSelector(selectGlobalMcpServers);
   const mcpToolPolicy = useSelector(selectMcpToolPolicy);
+
+  useEffect(() => {
+    const onSkillLoaded = (event: Event) => {
+      const detail = (event as CustomEvent).detail;
+      const skill = detail?.skill;
+      if (!skill || detail?.conversationId !== localState?.id) return;
+      setLocalState((previous) =>
+        previous?.id === detail.conversationId
+          ? {
+              ...previous,
+              settings: recordLoadedSkill(previous.settings, skill),
+              flush: true,
+            }
+          : previous,
+      );
+    };
+    window.addEventListener("chatai:skill-loaded", onSkillLoaded);
+    return () => window.removeEventListener("chatai:skill-loaded", onSkillLoaded);
+  }, [localState?.id]);
 
   useSettingsDeepLink({ localState, userData, modelsData });
   // Restores the stored sync status and keeps the five-minute timer alive. The

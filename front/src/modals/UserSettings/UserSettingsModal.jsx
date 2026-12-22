@@ -26,6 +26,7 @@ import {
   RenderingPreferences,
   SubmissionPreference,
   SuggestionPreference,
+  SkillInvocationPreference,
 } from "./ChatPreferences";
 import DataSettings from "./DataSettings";
 import UsageSettings from "./UsageSettings";
@@ -251,6 +252,7 @@ export default function UserSettingsModal({
             <DocumentConversionPreference />
           </div>
           {choicesModule && <SuggestionPreference />}
+          <SkillInvocationPreference />
           <TimeoutSetter />
         </div>
       );
