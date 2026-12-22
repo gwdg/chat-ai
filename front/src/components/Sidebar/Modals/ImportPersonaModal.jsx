@@ -13,6 +13,8 @@ import { useToast } from "../../../hooks/useToast";
 import { useWorkspaceList } from "../../../db/workspaceDb";
 import { isFeatureEnabled } from "../../../config/deployment";
 import { loadWorkspacePersonas } from "../../../utils/workspacePersonas";
+import { getDefaultSystemPrompt } from "../../../utils/conversationUtils";
+import { readWorkspaceInstructionFile } from "../../../workspace/instructions";
 import {
   Folder,
   FolderOpen,
@@ -183,8 +185,29 @@ export default function ImportPersonaModal({
   const handleFileImport = async (file) => {
     try {
       setLoading(true);
-      const parsed =
-        file.source === "workspace"
+      const isAgentsPersona =
+        file.source === "workspace-agents" || file.source === "chat-agents";
+      const agentsContent = isAgentsPersona
+        ? file.source === "chat-agents"
+          ? file.agentsContent ?? null
+          : await readWorkspaceInstructionFile(
+              file.workspaceId,
+              file.workspaceName,
+            )
+        : null;
+      if (isAgentsPersona && agentsContent === null) {
+        throw new Error("Could not read AGENTS.md");
+      }
+      const parsed = isAgentsPersona
+        ? {
+            title: file.chatName
+              ? `${file.chatName}-AGENTS.md`
+              : `${file.workspaceName}-AGENTS.md`,
+            messages: [
+              { role: "system", content: getDefaultSystemPrompt() },
+            ],
+          }
+        : file.source === "workspace"
           ? file.data
           : (await fetchPersona(file.path)).data;
 
@@ -196,23 +219,36 @@ export default function ImportPersonaModal({
       }
 
       await importConversation(parsed, false, topicId, {
-        workspaceId: file.source === "workspace" ? file.workspaceId : workspaceId,
+        rootFiles: isAgentsPersona
+          ? [{ path: "/AGENTS.md", content: agentsContent }]
+          : undefined,
+        workspaceId:
+          file.source === "workspace" ||
+          file.source === "workspace-agents" ||
+          file.source === "chat-agents"
+            ? file.workspaceId
+            : workspaceId,
         persona: {
           title: parsed?.title || file.title,
           description:
             parsed?.subtitle || parsed?.description || file.subtitle || "",
           category:
-            file.source === "workspace"
+            file.source === "workspace" ||
+            file.source === "workspace-agents" ||
+            file.source === "chat-agents"
               ? ""
               : typeof file.path === "string"
                 ? file.path.split("/").slice(0, -1).join("/")
                 : "",
           path: file.path,
-          ...(file.source === "workspace"
+          ...(file.source === "workspace" ||
+          file.source === "workspace-agents" ||
+          file.source === "chat-agents"
             ? {
                 source: "workspace",
                 workspaceId: file.workspaceId,
                 workspaceName: file.workspaceName,
+                ...(file.chatName ? { chatName: file.chatName } : {}),
               }
             : {}),
         },

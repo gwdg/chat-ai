@@ -1,7 +1,14 @@
 import { parsePersonaText, isPersonaMetadataFileName } from "./personaCatalog";
 import { createWorkspaceRootProvider } from "../workspace/workspaceRoot";
 import { createProvider } from "../workspace/providers";
-import { getWorkspaceInstructionMounts } from "../db/workspaceInstructionSource";
+import {
+  getWorkspaceInstructionMounts,
+  getWorkspaceChatsWithTitles,
+} from "../db/workspaceInstructionSource";
+import {
+  hasWorkspaceInstructionFile,
+  readChatInstructionFile,
+} from "../workspace/instructions";
 import { readAll } from "../workspace/bytes";
 import { joinPath } from "../workspace/paths";
 
@@ -140,6 +147,51 @@ export async function loadWorkspacePersonas(workspaces) {
         entries,
       );
     }
+    // A plain AGENTS.md is a usable "persona": selecting it starts a chat in
+    // this workspace, whose normal instruction loader reads the file.
+    try {
+      if (
+        await hasWorkspaceInstructionFile(
+          workspace.id,
+          workspace.name || workspace.id,
+        )
+      ) {
+        entries.push({
+          id: `workspace:${workspace.id}:agents-md`,
+          sha: `workspace:${workspace.id}:agents-md`,
+          name: "AGENTS.md",
+          path: "/AGENTS.md",
+          title: "AGENTS.md",
+          description: "",
+          workspaceId: workspace.id,
+          workspaceName: workspace.name || workspace.id,
+          source: "workspace-agents",
+        });
+      }
+    } catch {}
+    // A chat in this workspace can carry its own AGENTS.md. Use the visible
+    // chat title in the entry name instead of the conversation id.
+    try {
+      for (const chat of await getWorkspaceChatsWithTitles(workspace.id)) {
+        const content = await readChatInstructionFile(chat.conversationId);
+        if (content === null) continue;
+        const title = `${chat.title}-AGENTS.md`;
+        entries.push({
+          id: `workspace:${workspace.id}:chat:${chat.conversationId}:agents-md`,
+          sha: `workspace:${workspace.id}:chat:${chat.conversationId}:agents-md`,
+          name: title,
+          path: "/AGENTS.md",
+          title,
+          description: "",
+          workspaceId: workspace.id,
+          workspaceName: workspace.name || workspace.id,
+          chatId: chat.conversationId,
+          chatName: chat.title,
+          source: "chat-agents",
+          agentsContent: content,
+        });
+      }
+    } catch {}
     if (entries.length) {
       entries.sort((a, b) => a.title.localeCompare(b.title));
       groups.push({

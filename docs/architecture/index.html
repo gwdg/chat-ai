@@ -7153,7 +7153,7 @@ x-saia-bridge-depth: 2
 
       <h2>How it works</h2>
       <ol class="steps">
-        <li>The library scans <span class="mono">/personas</span> in the workspace root and in each folder the user linked into the workspace, reading every JSON file that parses and has a non-empty <span class="mono">messages</span> array. Metadata files and files without a persona schema are skipped.</li>
+        <li>The library scans <span class="mono">/personas</span> in the workspace root and in each folder the user linked into the workspace, reading every JSON file that parses and has a non-empty <span class="mono">messages</span> array. Metadata files and files without a persona schema are skipped. A workspace's instruction <span class="mono">AGENTS.md</span> is also offered as a pseudo-persona; selecting it copies the file into the new chat's root and attaches the workspace, so the normal chat-folder snapshot owns it from then on.</li>
         <li>Entries are grouped under the workspace name in the sidebar. Selecting one passes the parsed persona plus <span class="mono">source: "workspace"</span>, the workspace id and name to the normal import path, and attaches that workspace to the new chat.</li>
         <li>The conversation stores the persona title, description and workspace origin. <span class="mono">PersonaChatBanner</span> shows the origin, keeping a workspace persona visibly distinct from a public catalog entry.</li>
       </ol>

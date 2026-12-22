@@ -1384,7 +1384,7 @@ export const featureGuides = {
   chat_with_persona: {
     titleKey: "feature_guide.chat_with_persona.title",
     prompt:
-      "Open the persona library with the Chat with Persona button in the sidebar. Choose a category, then select a persona to start a new chat with its title, model, and system prompt. Personas stored as JSON files under personas/ in a workspace appear under From workspaces with the workspace name; selecting one starts the chat with that workspace attached.",
+      "Open the persona library with the Chat with Persona button in the sidebar. Choose a category, then select a persona to start a new chat with its title, model, and system prompt. Personas stored as JSON files under personas/ in a workspace appear under From workspaces with the workspace name; selecting one starts the chat with that workspace attached. A workspace's AGENTS.md appears there too and starts a chat that copies it into the chat root as its own AGENTS.md and attaches the workspace.",
     keywords: [
       "persona",
       "personas",

@@ -46,6 +46,10 @@ function provider(files) {
       return { entries: [...entries.values()] };
     }),
     read: vi.fn(async (path) => streamText(files[path])),
+    stat: vi.fn(async (path) => {
+      if (files[path] === undefined) throw { code: "NOT_FOUND" };
+      return { kind: "file", size: files[path].length };
+    }),
   };
 }
 
@@ -81,5 +85,26 @@ describe("workspace personas", () => {
       path: "/personas/team/editor.json",
     });
     expect(groups[0].personas[1].data.enable_tools).toBe(true);
+  });
+
+  it("offers a workspace AGENTS.md as a persona entry", async () => {
+    rootProvider.mockReturnValue(
+      provider({
+        "/AGENTS.md": "# Project rules",
+      }),
+    );
+
+    const groups = await loadWorkspacePersonas([
+      { id: "w1", name: "Library" },
+    ]);
+
+    expect(groups[0].personas).toEqual([
+      expect.objectContaining({
+        title: "AGENTS.md",
+        source: "workspace-agents",
+        workspaceId: "w1",
+        workspaceName: "Library",
+      }),
+    ]);
   });
 });
