@@ -12,6 +12,15 @@ import {
   setDefaultModel,
 } from "../Redux/reducers/userSettingsReducer";
 
+// A 401 means the gateway session is gone. Polling every 30 seconds (and every
+// newly mounted page hook) used to open the forced notice again and again. Once
+// seen, stay quiet until the page is actually reloaded.
+let sessionExpired = false;
+
+export function resetSessionExpiredGuard() {
+  sessionExpired = false;
+}
+
 export function useUpdateModelsData() {
   const [allModels, setAllModels] = useState([]);
   const { notifyError } = useToast();
@@ -27,12 +36,19 @@ export function useUpdateModelsData() {
   );
 
   const updateModelsData = useCallback(async () => {
+    if (sessionExpired) return;
     try {
       const data = await getModelsData();
 
       if (data instanceof Response) {
-        if (data.status === 401) openModal("errorSessionExpired");
-        else notifyError(`Failed to fetch models: ${data.status} ${data.statusText}`);
+        if (data.status === 401) {
+          if (!sessionExpired) {
+            sessionExpired = true;
+            openModal("errorSessionExpired");
+          }
+        } else {
+          notifyError(`Failed to fetch models: ${data.status} ${data.statusText}`);
+        }
         return;
       }
 
