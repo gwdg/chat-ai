@@ -73,4 +73,33 @@ describe("Agentic mode off", () => {
     expect(conversation.settings.enable_tools).toBeUndefined();
     expect(conversation.settings.tools).toEqual([]);
   });
+
+  it("refuses web search in a confidential chat even when the stored switch is on", async () => {
+    const confidential = {
+      ...localState,
+      settings: {
+        ...localState.settings,
+        data_classification: "confidential",
+        enable_web_search: true,
+      },
+    };
+    await sendMessage({
+      localState: confidential,
+      setLocalState: undefined,
+      memories: [],
+      openModal: vi.fn(),
+      notifyError: vi.fn(),
+      notifySuccess: vi.fn(),
+      dispatch: vi.fn(),
+      timeout: 30000,
+    });
+
+    const conversation = chatCompletions.mock.calls[0][0];
+    expect(
+      conversation.settings.function_tools.map(
+        (definition) => definition.function.name,
+      ),
+    ).not.toContain("web_search");
+    expect(conversation.settings.enable_web_search).toBe(false);
+  });
 });

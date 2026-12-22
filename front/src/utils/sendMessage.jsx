@@ -38,6 +38,7 @@ import {
   parseArcanaShareRef,
 } from "./arcanaShareLink";
 import { isBrandExternalAllowed } from "../config/brandPolicy";
+import { isDataClassificationConfidential } from "../config/dataClassification";
 import { brandChatToolsFor } from "./brandChatTools";
 import { confirmMcpNameChange } from "./mcpNameChange";
 import { BINARY_DOCUMENT_TYPES, modelSupportsFileType } from "./modelCapabilities";
@@ -413,6 +414,9 @@ const sendMessage = async ({
 
     const arcanasModule = isArcanasEnabled();
     const externalModel = isExternalModel(localState.settings.model);
+    // Confidential chats never offer a tool that leaves the boundary, even if a
+    // stored settings object still has the switch on.
+    const confidential = isDataClassificationConfidential(localState);
     const agenticModeOff =
       isAgentEnabled() && localState.settings?.agentic_mode !== true;
     // A model without tool support never gets a tool. It uses the plain chat workflow instead of
@@ -610,6 +614,7 @@ const sendMessage = async ({
     if (
       plainPath &&
       toolsActive &&
+      !confidential &&
       isBrandExternalAllowed("web_search") &&
       toolSettings.web_search === true
     ) {
@@ -998,6 +1003,7 @@ const sendMessage = async ({
     const plainMcpServers =
       plainPath &&
       toolsActive &&
+      !confidential &&
       toolSettings.mcp === true &&
       mcpToolPolicy !== "never"
         ? effectiveMcpServers.filter(
@@ -1069,7 +1075,7 @@ const sendMessage = async ({
     // Legacy switch some gateways still read; never send it against a brand's policy.
     if (
       conversationForAPI.settings &&
-      !isBrandExternalAllowed("web_search")
+      (!isBrandExternalAllowed("web_search") || confidential)
     ) {
       conversationForAPI.settings.enable_web_search = false;
     }
@@ -1164,9 +1170,22 @@ const sendMessage = async ({
       };
     });
 
+    // What has arrived so far, kept outside the stream readers so a mid-stream
+    // error can still persist the partial message the user already saw instead
+    // of replacing it with an empty error bubble.
+    let streamedContent = null;
+    let streamedThinking = false;
+    let streamedUsage = null;
+    let streamedSpeechTranscript = speechTranscriptBefore;
+    let streamedAgent = null;
+
     // Stream assistant response into localState
     async function getChatChunk(conversationId, messageId = null) {
       let currentContent = [{"type": "text", "text": ""}];
+      streamedContent = currentContent;
+      streamedThinking = false;
+      streamedUsage = null;
+      streamedSpeechTranscript = speechTranscriptBefore;
       plainToolContext.attachFile = (fileId) => {
         currentContent.push({ type: "file", fileId });
         setLocalState((prev) => {
@@ -1222,7 +1241,10 @@ const sendMessage = async ({
           // A usage-only chunk (common with `stream_options.include_usage`) has
           // no choices, so index it defensively instead of failing the chunk.
           const delta = chunk?.choices?.[0]?.delta;
-          if (chunk?.usage) usage = chunk.usage;
+          if (chunk?.usage) {
+            usage = chunk.usage;
+            streamedUsage = chunk.usage;
+          }
           // Check if reasoning exists
           if (delta?.reasoning) {
             process_block += delta.reasoning;
@@ -1264,6 +1286,7 @@ const sendMessage = async ({
                 ) {
                   const transcript = arg.transcription.trim();
                   capturedSpeechTranscript = transcript;
+                  streamedSpeechTranscript = transcript;
                   setLocalState((prev) => {
                     if (prev.id !== conversationId) return prev;
                     const userIndex = assistantIndex - 1;
@@ -1369,6 +1392,7 @@ const sendMessage = async ({
           }
           // UI update
           currentContent[0].text = message_text;
+          streamedThinking = inThinking;
           setLocalState(prev => {
             if (prev.id !== conversationId) {
               return prev;
@@ -1507,8 +1531,9 @@ const sendMessage = async ({
     // Run the turn through the agent loop, which calls tools in the browser
     async function getAgentChunk(conversationId) {
       const { runAgentTurn } = await import("../agent/runAgent");
-      const showTurn = ({ text, files, agentMessages }) =>
-        setLocalState(prev => {
+      const showTurn = ({ text, files, agentMessages, documents }) => {
+        streamedAgent = { text, files, agentMessages, documents };
+        return setLocalState(prev => {
           if (prev.id !== conversationId) {
             return prev;
           }
@@ -1522,6 +1547,7 @@ const sendMessage = async ({
           };
           return { ...prev, messages, ignoreConflict: true };
         });
+      };
       const handleMcpNameMismatch = (server, actualName) =>
         confirmMcpNameChange({
           openModal,
@@ -1565,6 +1591,7 @@ const sendMessage = async ({
     let speechTranscriptForTurn = "";
     let meta = undefined;
     let choicesProposed = [];
+    let streamFailed = false;
     try {
       // Get chat completion response
       chatChunk = useBrowserAgent
@@ -1588,12 +1615,45 @@ const sendMessage = async ({
         model: localState.settings.model?.name || localState.settings.model?.id || "",
         error: `${errorType} ${errorStatus}: ${errorMsg.toString()}`
       };
+      streamFailed = true;
+      // Keep whatever arrived before the error. A plain stream exposes the live
+      // content array; an agent turn records its last update as it streams.
+      if (streamedAgent && (streamedAgent.text || streamedAgent.files?.length)) {
+        responseContent = [
+          {
+            type: "text",
+            text: appendArcanaDocumentMarkers(
+              streamedAgent.text ?? "",
+              streamedAgent.documents ?? [],
+            ),
+          },
+          ...(streamedAgent.files ?? []),
+        ];
+        if (streamedAgent.agentMessages?.length) {
+          meta.agent = streamedAgent.agentMessages;
+        }
+      } else if (
+        Array.isArray(streamedContent) &&
+        streamedContent.some((item) =>
+          item?.type === "text" ? Boolean(item.text) : item?.type !== "text",
+        )
+      ) {
+        responseContent = streamedContent.map((item, index) =>
+          index === 0 && item?.type === "text" && streamedThinking
+            ? { ...item, text: `${item.text || ""}</think>` }
+            : item,
+        );
+        if (streamedUsage) meta.usage = streamedUsage;
+        if (streamedSpeechTranscript) {
+          speechTranscriptForTurn = streamedSpeechTranscript;
+        }
+      }
     } finally {
       try {
         arcanaTools?.close?.();
       } catch {}
       // Update choices
-      if (choicesModule && suggestUserPrompts) {
+      if (!streamFailed && choicesModule && suggestUserPrompts) {
         try {
           const content = localState.messages.map((message) => {
           if (Array.isArray(message.content)){
@@ -1648,7 +1708,7 @@ const sendMessage = async ({
     }
 
     // If not successful don't continue
-    if (!responseContent) {
+    if (streamFailed || !responseContent) {
       // TODO clean up localState
       return;
     }

@@ -154,6 +154,65 @@ describe("sendMessage module gates", () => {
   });
 });
 
+describe("mid-stream failures", () => {
+  const runWithState = async (state, notifyError = vi.fn()) => {
+    let current = state;
+    await sendMessage({
+      localState: state,
+      setLocalState: (updater) => {
+        current = typeof updater === "function" ? updater(current) : updater;
+      },
+      memories: [],
+      openModal: vi.fn(),
+      notifyError,
+      notifySuccess: vi.fn(),
+      dispatch: vi.fn(),
+      timeout: 30000,
+    });
+    return { state: current, notifyError };
+  };
+
+  it("keeps the partial answer when the stream fails mid-response", async () => {
+    chatCompletions.mockImplementation(async function* failing() {
+      yield { choices: [{ delta: { content: "Partial " } }] };
+      yield { choices: [{ delta: { content: "answer" } }] };
+      throw Object.assign(new Error("connection lost"), { status: 502 });
+    });
+
+    const { state, notifyError } = await runWithState(localState());
+    const assistant = state.messages.find((message) => message.role === "assistant");
+
+    expect(assistant.content[0].text).toBe("Partial answer");
+    expect(assistant.loading).toBe(false);
+    expect(assistant.meta.error).toContain("connection lost");
+    expect(notifyError).toHaveBeenCalled();
+  });
+
+  it("closes an open thinking block in the retained partial answer", async () => {
+    chatCompletions.mockImplementation(async function* failingThinking() {
+      yield { choices: [{ delta: { reasoning: "Still thinking" } }] };
+      throw new Error("stream broke");
+    });
+
+    const { state } = await runWithState(localState());
+    const assistant = state.messages.find((message) => message.role === "assistant");
+
+    expect(assistant.content[0].text).toBe("<think>Still thinking</think>");
+  });
+
+  it("keeps the error bubble when the stream fails before any content", async () => {
+    chatCompletions.mockImplementation(async function* failingEarly() {
+      throw new Error("no response");
+    });
+
+    const { state } = await runWithState(localState());
+    const assistant = state.messages.find((message) => message.role === "assistant");
+
+    expect(assistant.content).toBe("");
+    expect(assistant.meta.error).toContain("no response");
+  });
+});
+
 describe("brand tool rounds", () => {
   const fence = ['```gaia-quiz', '{"course":"c-programmierung","id":"q-1"}', "```"].join("\n");
 
