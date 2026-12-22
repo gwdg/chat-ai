@@ -69,6 +69,7 @@ import { useWorkspaceProviders } from "../../workspace/useWorkspaceProviders";
 import {
   WORKSPACE_FILES_CHANGED_EVENT,
   notifyWorkspaceFilesChanged,
+  workspaceFileChangeVersion,
 } from "../../workspace/filesChanged";
 import {
   createWorkspaceRootProvider,
@@ -945,6 +946,10 @@ export default function WorkspaceStorageTree({
               // The same change feed the agent's writes use: every open folder
               // re-lists and the moved row is marked as new where it landed.
               notifyWorkspaceFilesChanged(storageId, {
+                path: item.displayPath,
+                kind: "remove",
+              });
+              notifyWorkspaceFilesChanged(storageId, {
                 path: joinPath(target.displayDir, item.entry.name),
                 kind: "create",
               });
@@ -1403,6 +1408,10 @@ export default function WorkspaceStorageTree({
         anchorKeyRef.current = null;
         // Re-list through the change feed, which also marks the new row.
         notifyWorkspaceFilesChanged(storageId, {
+          path: current.displayPath,
+          kind: "remove",
+        });
+        notifyWorkspaceFilesChanged(storageId, {
           path: joinPath(folder, name),
           kind: "create",
         });
@@ -1569,6 +1578,10 @@ export default function WorkspaceStorageTree({
     setActionError("");
     try {
       await removeWorkspaceMount(workspaceId, mount.id);
+      notifyWorkspaceFilesChanged(storageId, {
+        path: mount.path,
+        kind: "remove",
+      });
       setSelection([]);
       anchorKeyRef.current = null;
       setTarget(rootTarget());
@@ -1723,7 +1736,7 @@ export default function WorkspaceStorageTree({
                 overwrite: true,
               });
               notifyWorkspaceFilesChanged(storageId, {
-                path: target,
+                path: joinPath(parentPath(node.displayPath), fileName),
                 kind: "create",
               });
               // Leave the image and show its description, selected, so the result
@@ -1731,20 +1744,15 @@ export default function WorkspaceStorageTree({
               return openDescription(fileName, data.byteLength);
             }
           : undefined;
-      try {
-        if (provider.status !== "connected") await provider.connect();
-        const result = await readProviderPreview(provider, {
-          ...node.entry,
-          path: sourcePath,
-          kind: "file",
-        });
-        if (sequence !== previewSeqRef.current) {
-          result.release?.();
-          return;
-        }
-        if ("error" in result) {
-          onPreview({ ...result, key: previewKey });
-        } else {
+      const loadPreview = async () => {
+        try {
+          if (provider.status !== "connected") await provider.connect();
+          const result = await readProviderPreview(provider, {
+            ...node.entry,
+            path: sourcePath,
+            kind: "file",
+          });
+          if ("error" in result) return { ...result };
           const size =
             typeof result.entry.size === "number"
               ? result.entry.size
@@ -1754,9 +1762,8 @@ export default function WorkspaceStorageTree({
           const editable =
             typeof result.text === "string" &&
             (typeof size !== "number" || size <= MAX_EDIT_BYTES);
-          onPreview({
+          return {
             ...result,
-            key: previewKey,
             ...(typst ? { typst } : {}),
             ...(editable
               ? {
@@ -1770,8 +1777,29 @@ export default function WorkspaceStorageTree({
             descriptionExists,
             openDescription,
             ...(saveDescription ? { saveDescription } : {}),
-          });
+          };
+        } catch (reason) {
+          return { entry, error: errorMessage(reason) };
         }
+      };
+      // The pane watches the same change feed as the tree: a write, rename or
+      // delete by the model (or another view) re-reads this file while its
+      // request key stays the same, so the preview follows without a re-click.
+      const live = {
+        storageId,
+        path: node.displayPath,
+        refresh: loadPreview,
+        version: storageId
+          ? workspaceFileChangeVersion(storageId, node.displayPath)
+          : 0,
+      };
+      try {
+        const payload = await loadPreview();
+        if (sequence !== previewSeqRef.current) {
+          payload.release?.();
+          return;
+        }
+        onPreview({ ...payload, key: previewKey, live });
       } catch (reason) {
         if (sequence !== previewSeqRef.current) return;
         onPreview({ entry, error: errorMessage(reason), key: previewKey });
@@ -1814,7 +1842,9 @@ export default function WorkspaceStorageTree({
       );
       for (const file of files) {
         if (failed.has(file.name)) continue;
-        markFile(joinPath(destination.displayDir, file.name), "create");
+        const path = joinPath(destination.displayDir, file.name);
+        markFile(path, "create");
+        notifyWorkspaceFilesChanged(storageId, { path, kind: "create" });
       }
       await destination.reload?.();
     } catch (reason) {
@@ -1854,8 +1884,13 @@ export default function WorkspaceStorageTree({
           await provider.mkdir(path);
         } else {
           await provider.write(path, emptyStream(), { overwrite: false });
-          markFile(joinPath(folder.path, name), "create");
         }
+        const displayPath = joinPath(folder.path, name);
+        markFile(displayPath, "create");
+        notifyWorkspaceFilesChanged(storageId, {
+          path: displayPath,
+          kind: "create",
+        });
         await folder.reload?.();
       },
     };
@@ -1935,6 +1970,10 @@ export default function WorkspaceStorageTree({
               target.mount ? readOnlyFor({ context: { mount: target.mount } }) : false
             }
             onChanged={() => {
+              notifyWorkspaceFilesChanged(storageId, {
+                path: target.path ?? "/",
+                kind: "modify",
+              });
               bumpRevision();
               target.reload?.();
             }}

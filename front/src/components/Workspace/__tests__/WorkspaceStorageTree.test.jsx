@@ -425,6 +425,32 @@ describe("WorkspaceStorageTree", () => {
     expect(files).toEqual([file]);
   });
 
+  it("announces uploaded files to the workspace change feed", async () => {
+    h.listWorkspaceRoot.mockResolvedValue([]);
+    render(<WorkspaceStorageTree workspaceId="ws-1" />);
+    await waitFor(() => expect(h.listWorkspaceRoot).toHaveBeenCalled());
+
+    const seen = [];
+    const listen = (event) => seen.push(event.detail);
+    window.addEventListener("chatai:workspace-files-changed", listen);
+    try {
+      const file = new File(["hello"], "notes.txt", { type: "text/plain" });
+      fireEvent.drop(
+        document.querySelector('[data-guide="workspace-files"]'),
+        { dataTransfer: { types: ["Files"], files: [file] } },
+      );
+      await waitFor(() =>
+        expect(seen).toContainEqual({
+          workspaceId: "ws-1",
+          path: "/notes.txt",
+          kind: "create",
+        }),
+      );
+    } finally {
+      window.removeEventListener("chatai:workspace-files-changed", listen);
+    }
+  });
+
   it("uploads files dropped on a folder row into that folder", async () => {
     h.listWorkspaceRoot.mockImplementation(async ({ path }) => {
       if (path === "/") return [entry("/Docs", "dir")];

@@ -15,6 +15,7 @@ import {
 } from "./importProject";
 import { createWorkspaceRootProvider } from "./workspaceRoot";
 import { addLocalSource } from "./localWorkspace";
+import { notifyWorkspaceFilesChanged } from "./filesChanged";
 
 export type CloneIntoWorkspaceTarget =
   | "browser"
@@ -313,6 +314,11 @@ export async function cloneIntoWorkspace({
         path,
       });
     }
+
+    notifyWorkspaceFilesChanged(workspaceId, {
+      path,
+      kind: "create",
+    });
 
     return {
       path,
