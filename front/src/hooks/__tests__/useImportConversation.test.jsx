@@ -15,8 +15,19 @@ const workspaceMocks = vi.hoisted(() => ({
   attachWorkspaceChat: vi.fn(async () => {}),
 }));
 
+const providerMocks = vi.hoisted(() => ({
+  connect: vi.fn(async () => {}),
+  write: vi.fn(async () => {}),
+}));
+
 vi.mock("../../db", () => dbMocks);
 vi.mock("../../db/workspaceDb", () => workspaceMocks);
+vi.mock("../../workspace/providers/conversation", () => ({
+  ConversationStorageProvider: class {
+    connect = providerMocks.connect;
+    write = providerMocks.write;
+  },
+}));
 
 vi.mock("react-router-dom", () => ({
   useNavigate: () => vi.fn(),
@@ -340,5 +351,22 @@ describe("useImportConversation", () => {
     });
 
     expect(workspaceMocks.attachWorkspaceChat).not.toHaveBeenCalled();
+  });
+
+  it("writes imported root files into the new chat before navigation", async () => {
+    const { result } = renderHook(() => useImportConversation());
+
+    await act(async () => {
+      await result.current({ title: "AGENTS chat", messages: [] }, true, null, {
+        rootFiles: [{ path: "/AGENTS.md", content: "Project rules" }],
+      });
+    });
+
+    expect(providerMocks.connect).toHaveBeenCalled();
+    expect(providerMocks.write).toHaveBeenCalledWith(
+      "/AGENTS.md",
+      expect.anything(),
+      { overwrite: true },
+    );
   });
 });

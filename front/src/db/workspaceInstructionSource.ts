@@ -30,3 +30,26 @@ export async function getWorkspaceInstructionMounts(workspaceId: string) {
   }
   return rows;
 }
+
+/** Chats attached to a workspace, used to find chat-root AGENTS.md personas. */
+export async function getWorkspaceChatsWithTitles(workspaceId: string) {
+  const links = await db.workspace_chats
+    .where("workspaceId")
+    .equals(workspaceId)
+    .toArray();
+  links.sort(
+    (a, b) =>
+      a.createdAt - b.createdAt ||
+      (a.id < b.id ? -1 : a.id > b.id ? 1 : 0),
+  );
+  const rows: { conversationId: string; title: string }[] = [];
+  for (const link of links) {
+    const conversation = await db.conversations.get(link.conversationId);
+    if (!conversation || conversation.isMetaChat) continue;
+    rows.push({
+      conversationId: link.conversationId,
+      title: conversation.title || "Untitled Chat",
+    });
+  }
+  return rows;
+}

@@ -218,6 +218,63 @@ export async function hasConversationInstructionFile(
   return hasInstructionFile(conversationId, defaultOptions);
 }
 
+/** Reads a chat folder's own AGENTS.md (used by the workspace persona library). */
+export async function readChatInstructionFile(
+  conversationId: string,
+): Promise<string | null> {
+  if (!conversationId) return null;
+  const entry = await inspect(
+    new ConversationStorageProvider(
+      "conversation-instructions",
+      conversationId,
+    ),
+    { kind: "chat", id: conversationId, label: "Chat folder" },
+  );
+  return entry.status === "loaded" && entry.content !== undefined
+    ? entry.content
+    : null;
+}
+
+/** Reads the current workspace AGENTS.md, e.g. to copy it into a new persona chat. */
+export async function readWorkspaceInstructionFile(
+  workspaceId: string,
+  name = workspaceId,
+): Promise<string | null> {
+  try {
+    const sources = await listWorkspaceInstructionSources(workspaceId, name);
+    for (const candidate of sources) {
+      const entry = await inspect(
+        candidate.source,
+        {
+          kind: "workspace",
+          id: candidate.id,
+          label: candidate.label,
+        },
+        undefined,
+        candidate.path,
+      );
+      if (entry.status === "loaded" && entry.content !== undefined) {
+        return entry.content;
+      }
+    }
+  } catch {}
+  return null;
+}
+
+/** Whether a workspace (root or linked source) currently has an AGENTS.md. */
+export async function hasWorkspaceInstructionFile(
+  workspaceId: string,
+  name = workspaceId,
+): Promise<boolean> {
+  try {
+    const sources = await listWorkspaceInstructionSources(workspaceId, name);
+    for (const candidate of sources) {
+      if (await probe(candidate.source, candidate.path)) return true;
+    }
+  } catch {}
+  return false;
+}
+
 async function capture(
   conversationId: string,
   options: CaptureOptions,
