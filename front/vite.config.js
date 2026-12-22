@@ -94,6 +94,9 @@ const COURSE_URL_PREFIX = "/course-source/";
 const COURSE_ASSET_DIR = "course-source";
 const PERSONA_IGNORED_DIRS = new Set([".git", ".github", "node_modules"]);
 const COURSE_ASSET_PATTERN = /^courses\/[^/]+\/.+\.json$/i;
+// Keep in step with personaCatalog.js: root project metadata is not a persona.
+const PERSONA_METADATA_PATTERN =
+  /^(?:package(?:-lock)?\.json|npm-shrinkwrap\.json|tsconfig(?:\.[^.]+)*\.json|jsconfig\.json)$/i;
 
 const walkPersonaFiles = (directory, base = directory) =>
   fs.readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
@@ -112,7 +115,12 @@ const walkPersonaFiles = (directory, base = directory) =>
 /** Persona JSON files, using the same rules as the catalog's web branch. */
 const personaJsonPaths = (directory) =>
   walkPersonaFiles(directory)
-    .filter((rel) => /\.json$/i.test(rel) && !COURSE_ASSET_PATTERN.test(rel))
+    .filter(
+      (rel) =>
+        /\.json$/i.test(rel) &&
+        !COURSE_ASSET_PATTERN.test(rel) &&
+        !PERSONA_METADATA_PATTERN.test(rel),
+    )
     .sort((a, b) => a.localeCompare(b));
 
 /**
