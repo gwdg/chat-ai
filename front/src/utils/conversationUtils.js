@@ -3,9 +3,11 @@ import { getConversation, getFolder, listConversationMetas } from "../db";
 import { currentBrand, localizeBrandValue } from "../config/brands";
 import {
   brandFixedModel,
+  brandModelPolicy,
   isBrandExternalAllowed,
   isBrandLocked,
 } from "../config/brandPolicy";
+import { isExternalModel } from "./modelExternality";
 import { dataClassificationDefault } from "../config/dataClassification";
 import { processContentItems } from "./sendMessage";
 import packageJson from "../../package.json";
@@ -14,7 +16,11 @@ import i18n from "../i18n";
 const DEFAULT_SYSTEM_PROMPT = "You are a helpful assistant.";
 
 /** The active brand's localized system prompt, or the Chat AI default. */
-export const getDefaultSystemPrompt = () => {
+export const getDefaultSystemPrompt = (userSettings = {}) => {
+  const saved = userSettings?.default_chat_settings?.systemPrompt;
+  if (!isBrandLocked("chat_settings") && typeof saved === "string" && saved.trim()) {
+    return saved;
+  }
   const prompt = localizeBrandValue(currentBrand()?.systemPrompt, i18n.language);
   return (
     (typeof prompt === "string" ? prompt.trim() : "") || DEFAULT_SYSTEM_PROMPT
@@ -76,12 +82,23 @@ export const getDefaultSettings = (userSettings = {}) => {
   };
 
   // Merged default settings
+  const savedDefault = userSettings?.default_chat_settings?.settings;
   const mergedSettings = Object.fromEntries(
     Object.keys(defaultSettings).map(key => [
       key,
-      userSettings?.[key] ?? envSettings?.[key] ?? defaultSettings[key]
+      savedDefault?.[key] ??
+        userSettings?.[key] ??
+        envSettings?.[key] ??
+        defaultSettings[key]
     ])
   );
+  // A saved standard may contain chat settings with no entry in the built-in
+  // list yet (MCP selections, tool-call limits, newer switches). Keep them.
+  if (savedDefault && typeof savedDefault === "object") {
+    for (const [key, value] of Object.entries(savedDefault)) {
+      if (!(key in mergedSettings)) mergedSettings[key] = value;
+    }
+  }
   const tools = mergedSettings.tools;
   // `arcana_v2` and `remote_file_access` are the previous names of the toggle.
   if (tools && typeof tools === "object" && tools.arcana_tools === undefined) {
@@ -94,6 +111,15 @@ export const getDefaultSettings = (userSettings = {}) => {
     }
   }
   applyBrandRestrictionsToDefaults(mergedSettings, {
+    model: envSettings?.model ?? defaultSettings.model,
+    temperature: envSettings?.temperature ?? defaultSettings.temperature,
+    top_p: envSettings?.top_p ?? defaultSettings.top_p,
+    reasoning_effort:
+      envSettings?.reasoning_effort ?? defaultSettings.reasoning_effort,
+    memory_mode_override:
+      envSettings?.memory_mode_override ?? defaultSettings.memory_mode_override,
+    memory_group_override:
+      envSettings?.memory_group_override ?? defaultSettings.memory_group_override,
     enable_tools: envSettings?.enable_tools ?? defaultSettings.enable_tools,
     tools: { ...defaultSettings.tools, ...(envSettings?.tools ?? {}) },
   });
@@ -113,6 +139,16 @@ const applyBrandRestrictionsToDefaults = (settings, deploymentDefaults = {}) => 
   // stale name would show the wrong model until then.
   if (fixedModel && settings.model?.id !== fixedModel) {
     settings.model = { id: fixedModel, name: fixedModel, input: [], output: [] };
+  } else if (!fixedModel && settings.model?.id) {
+    const policy = brandModelPolicy();
+    const forbiddenAllowed =
+      Boolean(policy.allowed) && !policy.allowed.includes(settings.model.id);
+    const forbiddenExternal =
+      !isBrandExternalAllowed("external_models") &&
+      isExternalModel(settings.model);
+    if (forbiddenAllowed || forbiddenExternal) {
+      settings.model = deploymentDefaults.model ?? settings.model;
+    }
   }
   // Locked GWDG Tools: the deployment decides which tools a chat offers, so a
   // stored or imported preference cannot turn one on behind the institution.
@@ -120,6 +156,19 @@ const applyBrandRestrictionsToDefaults = (settings, deploymentDefaults = {}) => 
     settings.enable_tools = Boolean(deploymentDefaults.enable_tools);
     if (deploymentDefaults.tools) {
       settings.tools = { ...deploymentDefaults.tools };
+    }
+  }
+  if (isBrandLocked("chat_settings")) {
+    for (const key of [
+      "temperature",
+      "top_p",
+      "reasoning_effort",
+      "memory_mode_override",
+      "memory_group_override",
+    ]) {
+      if (deploymentDefaults[key] !== undefined) {
+        settings[key] = deploymentDefaults[key];
+      }
     }
   }
   if (!isBrandExternalAllowed("web_search")) {
@@ -193,7 +242,7 @@ export const getDefaultConversation = (userSettings = {}, folderId = null) => {
         content: [
           {
             type: "text",
-            text: getDefaultSystemPrompt()
+            text: getDefaultSystemPrompt(userSettings)
           }
         ],
       }, {

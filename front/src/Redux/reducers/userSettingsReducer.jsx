@@ -64,6 +64,10 @@ function baseInitialState() {
     // Data tab explains the encryption before it is switched on; `auto` runs a
     // pass every five minutes while the vault is unlocked in this tab.
     sync: { enabled: false, auto: true },
+    // Complete standard settings for new chats, captured from a conversation's
+    // settings panel; named presets use the same shape.
+    default_chat_settings: null,
+    chat_settings_presets: [],
   };
 }
 
@@ -72,6 +76,12 @@ const RENDER_MODES = ["render", "code", "off"];
 const SANITIZATION_MODES = ["strict", "relaxed"];
 const DOCUMENT_CONVERSION_MODES = ["server", "browser", "choice"];
 const MCP_TOOL_POLICIES = ["ask", "always", "never"];
+
+function ensureChatSettingsPresetState(state) {
+  if (!Array.isArray(state.chat_settings_presets)) {
+    state.chat_settings_presets = [];
+  }
+}
 
 function ensureMemoryState(state) {
   if (!Array.isArray(state.memories)) state.memories = [];
@@ -258,6 +268,42 @@ function importUserSettingsState(state, incoming) {
     state.mcp_tool_policy = incoming.mcp_tool_policy;
   }
   if (incoming.model !== undefined) state.model = incoming.model;
+  if (
+    incoming.default_chat_settings &&
+    typeof incoming.default_chat_settings === "object" &&
+    !Array.isArray(incoming.default_chat_settings)
+  ) {
+    state.default_chat_settings = {
+      systemPrompt: String(incoming.default_chat_settings.systemPrompt ?? ""),
+      settings:
+        incoming.default_chat_settings.settings &&
+        typeof incoming.default_chat_settings.settings === "object"
+          ? { ...incoming.default_chat_settings.settings }
+          : {},
+      updatedAt: Number(incoming.default_chat_settings.updatedAt) || Date.now(),
+    };
+  }
+  if (Array.isArray(incoming.chat_settings_presets)) {
+    state.chat_settings_presets = incoming.chat_settings_presets
+      .filter(
+        (preset) =>
+          preset &&
+          typeof preset.id === "string" &&
+          preset.id &&
+          typeof preset.name === "string" &&
+          preset.name.trim(),
+      )
+      .map((preset) => ({
+        id: preset.id,
+        name: preset.name.trim(),
+        systemPrompt: String(preset.systemPrompt ?? ""),
+        settings:
+          preset.settings && typeof preset.settings === "object"
+            ? { ...preset.settings }
+            : {},
+        updatedAt: Number(preset.updatedAt) || Date.now(),
+      }));
+  }
   if (incoming.sync && typeof incoming.sync === "object" && !Array.isArray(incoming.sync)) {
     state.sync = {
       enabled: incoming.sync.enabled === true,
@@ -444,6 +490,61 @@ const userSettingsSlice = createSlice({
     // Set default model
     setDefaultModel: (state, action) => {
       state.model = action.payload;
+      if (state.default_chat_settings) {
+        state.default_chat_settings.settings = {
+          ...(state.default_chat_settings.settings ?? {}),
+          model: action.payload,
+        };
+      }
+    },
+
+    setDefaultChatSettings: (state, action) => {
+      const snapshot = action.payload ?? {};
+      state.default_chat_settings = {
+        systemPrompt: String(snapshot.systemPrompt ?? ""),
+        settings: { ...(snapshot.settings ?? {}) },
+        updatedAt: Date.now(),
+      };
+      if (snapshot.settings?.model) state.model = snapshot.settings.model;
+    },
+
+    saveChatSettingsPreset: (state, action) => {
+      ensureChatSettingsPresetState(state);
+      const snapshot = action.payload ?? {};
+      const name = String(snapshot.name ?? "").trim();
+      if (!name) return;
+      const existing = state.chat_settings_presets.find(
+        (preset) => preset.id === snapshot.id,
+      );
+      if (existing) {
+        existing.name = name;
+        existing.systemPrompt = String(snapshot.systemPrompt ?? "");
+        existing.settings = { ...(snapshot.settings ?? {}) };
+        existing.updatedAt = Date.now();
+      } else {
+        state.chat_settings_presets.push({
+          id:
+            (typeof snapshot.id === "string" && snapshot.id) ||
+            (typeof crypto !== "undefined" && "randomUUID" in crypto
+              ? crypto.randomUUID()
+              : `preset-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`),
+          name,
+          systemPrompt: String(snapshot.systemPrompt ?? ""),
+          settings: { ...(snapshot.settings ?? {}) },
+          updatedAt: Date.now(),
+        });
+      }
+    },
+
+    deleteChatSettingsPreset: (state, action) => {
+      ensureChatSettingsPresetState(state);
+      state.chat_settings_presets = state.chat_settings_presets.filter(
+        (preset) => preset.id !== action.payload,
+      );
+    },
+
+    clearDefaultChatSettings: (state) => {
+      state.default_chat_settings = null;
     },
 
     setMemoryMode: (state, action) => {
@@ -684,7 +785,7 @@ export const {
   addMcpServer, updateMcpServer, removeMcpServer,
   addE2eeKey, updateE2eeKey, removeE2eeKey, clearE2eeKeys, setE2eeModelKey,
   setTimeoutTime, resetTimeoutTime, setTimeoutInSeconds,
-  setDefaultModel, setMemoryMode, setSuggestUserPrompts, setHtmlRenderMode,
+  setDefaultModel, setDefaultChatSettings, saveChatSettingsPreset, deleteChatSettingsPreset, clearDefaultChatSettings, setMemoryMode, setSuggestUserPrompts, setHtmlRenderMode,
   setHtmlLoadExternal, setHtmlSanitization, setSetTitleOnce, setRenderTypst,
   setRenderLatex, setRenderGraphviz, setRenderVega, setRenderChartjs,
   setCollapseReasoningWhileStreaming, setDocumentConversionMode,

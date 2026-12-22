@@ -12,7 +12,7 @@ import {
 } from "lucide-react";
 
 import BaseModal from "../BaseModal";
-import DefaultModelSelector from "./DefaultModelSelector";
+import DefaultChatSettingsSection from "./DefaultChatSettingsSection";
 import ProfileSettings from "./ProfileSettings";
 import TimeoutSetter from "./TimeoutSetter";
 import UserMemoryContainer from "./UserMemoryContainer";
@@ -163,9 +163,13 @@ export default function UserSettingsModal({
   const resolveTab = (tab) =>
     availableTabs.some((entry) => entry.id === tab) ? tab : "profile";
   const initialSelection = parseInitialTab(initialTab);
+  const [editingChatPreset, setEditingChatPreset] = useState(false);
   const [activeTab, setActiveTab] = useState(() =>
     resolveTab(initialSelection.tab),
   );
+  useEffect(() => {
+    if (activeTab !== "chat") setEditingChatPreset(false);
+  }, [activeTab]);
   // The active tab's own section, if it has one: Profile (`user`/`institution`)
   // or Data (`manage`/`backup`/`sync`). Each screen ignores a value that is not
   // one of its own, so one state is enough for both.
@@ -235,23 +239,24 @@ export default function UserSettingsModal({
     if (activeTab === "chat") {
       return (
         <div className="flex flex-col gap-5">
-          {modelsData ? (
-            <DefaultModelSelector modelsData={modelsData} />
-          ) : (
-            <p className="text-sm text-base-content/70">
-              {t("common.loading")}
-            </p>
+          <DefaultChatSettingsSection
+            modelsData={modelsData}
+            onEditingChange={setEditingChatPreset}
+          />
+          {!editingChatPreset && (
+            <>
+              <div data-guide="submission-preference">
+                <SubmissionPreference />
+              </div>
+              <ConversationSummaryPreference />
+              <MessageDisplayPreference />
+              <div data-guide="document-conversion-preference">
+                <DocumentConversionPreference />
+              </div>
+              {choicesModule && <SuggestionPreference />}
+              <TimeoutSetter />
+            </>
           )}
-          <div data-guide="submission-preference">
-            <SubmissionPreference />
-          </div>
-          <ConversationSummaryPreference />
-          <MessageDisplayPreference />
-          <div data-guide="document-conversion-preference">
-            <DocumentConversionPreference />
-          </div>
-          {choicesModule && <SuggestionPreference />}
-          <TimeoutSetter />
         </div>
       );
     }

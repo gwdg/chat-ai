@@ -48,6 +48,24 @@ import { brandConsentGate } from "./consent.js";
 import { brandFeatureFlag } from "./brandFeatures.js";
 
 export const featureGuides = {
+  chat_settings_presets: {
+    titleKey: "feature_guide.chat_settings_presets.title",
+    prompt:
+      "Save all settings of a chat as the standard for new chats or under a name. Open the chat settings panel and use Standard Chat Settings: load a saved set into the current chat, or save the current system prompt, model, parameters, tools and per-chat overrides as the standard or as a named preset. Saving over an existing standard or preset asks before overwriting. The same standard and named presets are listed in User Settings → Chat.",
+    keywords: ["default settings", "chat preset", "standard chat settings", "save settings", "load settings"],
+    steps: [
+      {
+        target: '[data-guide="chat-settings-presets"]',
+        textKey: "feature_guide.chat_settings_presets.step1",
+        prepare: openConversationSettings,
+      },
+      {
+        target: '[data-guide="default-chat-settings"]',
+        textKey: "feature_guide.chat_settings_presets.step2",
+        prepare: () => selectSettingsTab("chat"),
+      },
+    ],
+  },
   workspace_overview: {
     titleKey: "feature_guide.workspace_overview.title",
     prompt:
@@ -2702,6 +2720,7 @@ export const FEATURE_CATEGORIES = {
   ],
   settings: [
     "settings_overview",
+    "chat_settings_presets",
     "institution",
     "e2ee",
     "sync_setup",
