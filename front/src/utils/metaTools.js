@@ -196,8 +196,12 @@ function buildSettingsLines(userSettings = {}, interfaceSettings = {}) {
     return `${modelId} (key: ${key?.name || keyId})`;
   });
 
+  const chatPresets = Array.isArray(userSettings.chat_settings_presets)
+    ? userSettings.chat_settings_presets.map((preset) => preset.name).join(", ")
+    : "";
   return [
     `- Default model: ${modelName}`,
+    `- Standard chat settings: ${userSettings.default_chat_settings ? "saved" : "not saved"}; named presets: ${chatPresets || "none"}`,
     ...(memoriesFeature
       ? [
           `- Memory mode: ${memoryMode}`,

@@ -22,10 +22,6 @@ vi.mock("../../../utils/modules", async (importOriginal) => ({
   isChoicesEnabled: () => true,
   isToolsEnabled: () => true,
 }));
-// The model list is unrelated to the preferences under test.
-vi.mock("../DefaultModelSelector", () => ({
-  default: () => <div data-testid="default-model-selector" />,
-}));
 // GAIA switches the memories feature off; this profile stands in for it so the
 // tab list can be checked against a deployment that narrowed it.
 vi.mock("../../../config/deployment", async (importOriginal) => {
@@ -66,7 +62,9 @@ describe("User settings tabs", () => {
   it("keeps the chat tab to chat preferences, without advanced mode or rendering", () => {
     renderTab("chat");
 
-    expect(screen.getByTestId("default-model-selector")).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "Saved Chat Settings" }),
+    ).toBeInTheDocument();
     expect(
       screen.queryByRole("switch", { name: "Advanced mode" }),
     ).not.toBeInTheDocument();

@@ -9,6 +9,7 @@ import { useSelector } from "react-redux";
 import AudioSettingsContainer from "./AudioSettingsContainer";
 import ShareSettingsButton from "./ShareSettingsButton";
 import SystemPromptContainer from "./SystemPromptContainer";
+import ChatSettingsPresetControls from "./ChatSettingsPresetControls";
 import TemperatureSlider from "./TemperatureSlider";
 import TopPSlider from "./TopPSlider";
 import MemoryModeContainer from "./MemoryModeContainer";
@@ -95,6 +96,11 @@ const SettingsPanel = ({ localState, setLocalState, userData, modelsData }) => {
         {/* Settings Panel */}
         <div className="flex flex-col gap-3 p-3 lg:p-4 h-full w-full min-h-0 overflow-y-auto">
 
+          {/* Save/load standard chat settings */}
+          <ChatSettingsPresetControls
+            localState={localState}
+            setLocalState={setLocalState}
+          />
           {/* Warning for external models */}
           <DataSafetyText localState={localState} userData={userData} />
           {SPEECH_MODULE_ENABLED && (
