@@ -26,6 +26,7 @@ import {
 } from "../apis/agentEndpoints";
 import {
   connectMcpServers,
+  enabledBrowserExtensionServers,
   McpUnavailableError,
   resolveMcpServers,
 } from "../agent/mcp";
@@ -403,6 +404,9 @@ const sendMessage = async ({
     localState.settings,
     globalMcpServers,
   )
+  // The browser extension is built in: it runs in every chat once the global
+  // switch is on, without the MCP feature flag, MCP tool switch or tool policy.
+  const extensionServers = enabledBrowserExtensionServers(globalMcpServers)
   // Index of the assistant placeholder this turn will stream into. Using a
   // fixed index keeps updates correct when a barge-in starts another turn
   // before this one has fully unwound.
@@ -1055,9 +1059,57 @@ const sendMessage = async ({
         throw error;
       }
     }
+    // The browser extension is a direct integration: independent of the MCP
+    // feature flag, the GWDG Tools MCP switch and the MCP tool policy. The
+    // extension itself confirms every tab access.
+    const plainExtensionServers =
+      plainPath &&
+      modelSupports &&
+      !confidential &&
+      !speechMode &&
+      localState.settings?.tools?.browser_extension !== false
+        ? extensionServers
+        : [];
+    let extensionMcpTools = null;
+    if (plainExtensionServers.length > 0) {
+      const takenNames = new Set([
+        ...(brandTools?.definitions ?? [])
+          .map((definition) => definition?.function?.name)
+          .filter(Boolean),
+        ...customTools.map((tool) => tool.name),
+        ...(mcpTools?.tools ?? []).map((tool) => tool.name),
+      ]);
+      try {
+        extensionMcpTools = await connectMcpServers(
+          plainExtensionServers,
+          takenNames,
+          // The extension enforces its own per-category Ask/Allow/Never.
+          { policy: "always" },
+        );
+      } catch (error) {
+        // The browser extension is built in and on by default. An unavailable
+        // extension must not stop the whole chat; the sidebar status turns red
+        // and the turn continues without browser tools.
+        if (error instanceof McpUnavailableError) {
+          console.warn("Browser extension is not reachable:", error.message);
+          extensionMcpTools = null;
+        } else {
+          throw error;
+        }
+      }
+    }
+    if (extensionMcpTools?.tools?.length) {
+      systemPromptAPI += `\n\n--- Browser extension tools ---\nYou can use the installed browser extension tools (${extensionMcpTools.tools
+        .map((tool) => tool.name)
+        .join(", ")}) to inspect the user's browser. Every tab access needs the user's approval in the extension window.`;
+    }
     const appToolDefinitions = [
       ...(brandTools?.definitions ?? []),
-      ...[...customTools, ...(mcpTools?.tools ?? [])].map((tool) => ({
+      ...[
+        ...customTools,
+        ...(mcpTools?.tools ?? []),
+        ...(extensionMcpTools?.tools ?? []),
+      ].map((tool) => ({
         type: "function",
         function: {
           name: tool.name,
@@ -1439,6 +1491,9 @@ const sendMessage = async ({
                 const mcpTool = (mcpTools?.tools ?? []).find(
                   (tool) => tool.name === call.name,
                 );
+                const extensionTool = (extensionMcpTools?.tools ?? []).find(
+                  (tool) => tool.name === call.name,
+                );
                 if (customTool) {
                   result = appToolResultText(
                     await customTool.execute(call.id, call.args),
@@ -1446,6 +1501,10 @@ const sendMessage = async ({
                 } else if (mcpTool) {
                   result = appToolResultText(
                     await mcpTool.execute(call.id, call.args),
+                  );
+                } else if (extensionTool) {
+                  result = appToolResultText(
+                    await extensionTool.execute(call.id, call.args),
                   );
                 } else if (
                   (brandTools?.definitions ?? []).some(
@@ -1545,6 +1604,7 @@ const sendMessage = async ({
         settings: { ...localState.settings, mcp_servers: effectiveMcpServers },
         persona: localState.persona,
         mcpToolPolicy,
+        browserExtensionServers: extensionServers,
         onUpdate: showTurn,
         onMcpNameMismatch: handleMcpNameMismatch,
       });

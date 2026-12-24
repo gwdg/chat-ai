@@ -34,7 +34,10 @@ export default function McpTransportIndicator({
     );
   }
 
-  const trustAllowed = security === "https" || security === "http-local";
+  const trustAllowed =
+    security === "https" ||
+    security === "http-local" ||
+    security === "extension";
   const trusted = trustAllowed && server?.trusted === true;
   if (trusted) {
     const label = t("mcp.transport_trusted");
@@ -47,6 +50,20 @@ export default function McpTransportIndicator({
         aria-label={label}
       >
         <ShieldCheck size={size} aria-hidden="true" />
+      </span>
+    );
+  }
+
+  if (security === "extension") {
+    const label = t("mcp.transport_extension");
+    return (
+      <span
+        data-mcp-transport={security}
+        className={`inline-flex shrink-0 items-center text-success ${className}`}
+        title={label}
+        aria-label={label}
+      >
+        <Lock size={size} aria-hidden="true" />
       </span>
     );
   }

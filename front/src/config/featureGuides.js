@@ -46,6 +46,7 @@ import { isFeedbackReportEnabled, isChatFeedbackEnabled } from "../apis/feedback
 import { currentBrand } from "./brands.js";
 import { brandConsentGate } from "./consent.js";
 import { brandFeatureFlag } from "./brandFeatures.js";
+import { configuredChromeExtensionId, isFirefoxBrowser } from "../agent/chromeExtensionMcp.js";
 
 export const featureGuides = {
   workspace_overview: {
@@ -1078,6 +1079,28 @@ export const featureGuides = {
         target: '[data-guide="mcp-tool-policy"]',
         prepare: () => selectSettingsTab("advanced"),
         textKey: "feature_guide.mcp_server.policy",
+      },
+    ],
+  },
+  browser_extension: {
+    titleKey: "feature_guide.browser_extension.title",
+    prompt:
+      "Use the Chat AI Browser Control Chrome extension so Chat AI can open, read and interact with tabs in your own browser without installing a local relay. Install the extension from the Chrome Web Store (or your organisation's force-install policy), then switch on Use browser extension in Settings → Chat preferences. It works in every chat without any MCP setup; the extension asks for your approval on each tab before it reads or controls it.",
+    keywords: [
+      "browser extension",
+      "chrome extension",
+      "browser control",
+      "browser agent",
+      "web page",
+      "tab",
+      "chromium",
+    ],
+    steps: [
+      {
+        target: '[data-guide="browser-extension-preference"]',
+        prepare: () => selectSettingsTab("chat"),
+        textKey: "feature_guide.browser_extension.step1",
+        completeOnTargetClick: true,
       },
     ],
   },
@@ -2589,6 +2612,8 @@ export const FEATURE_GUIDE_AVAILABILITY = {
   arcana_manager: () => isArcanasEnabled(),
   arcana_share: () => isArcanasEnabled(),
   mcp_server: () => isFeatureEnabled("mcp_servers") && isToolPanelAvailable(),
+  browser_extension: () =>
+    Boolean(configuredChromeExtensionId()) || isFirefoxBrowser(),
   feedback: () => isChatFeedbackEnabled(),
   // The install button renders only while the browser offers an install prompt;
   // a tour whose target is missing would never start, so the guide follows it.
@@ -2673,6 +2698,7 @@ export const FEATURE_CATEGORIES = {
     "arcana_manager",
     "arcana_share",
     "mcp_server",
+    "browser_extension",
   ],
   chats: [
     "search_chats",
@@ -2773,6 +2799,7 @@ const germanGuideKeywords = {
   audio_generation: ["audio erzeug", "audio generier", "audio", "sprache erzeug", "sprache generier", "ton erzeug"],
   arcana_tools: ["arcana tools", "arcane tools", "arcana v2", "arcanav2", "arcana", "rag index", "freigabe", "teilen"],
   mcp_server: ["mcp", "mcp server", "mcp-server", "model context protocol"],
+  browser_extension: ["browser extension", "chrome extension", "browser control", "tab"],
   diagram_renderers: ["graphviz", "dot", "vega", "vega-lite", "chart.js", "chartjs", "diagramm", "diagramme", "diagramm zeichnen", "chart"],
   browser_storage: ["browserspeicher", "browser speicher", "arbeitsbereich", "arbeitsfläche", "opfs", "lokale dateien"],
   workspace_edit_storage: ["speicher bearbeit", "speicherort", "quelle hinzufüg", "quelle einhäng", "ordner hinzufüg", "speicher hinzufüg"],

@@ -7100,11 +7100,158 @@ x-saia-bridge-depth: 2
             user-settings checks</li>
       </ul>
     </section>
+    <section class="feature-page" id="browser-extension"
+             data-title="Browser control extension"
+             data-category="Platform"
+             data-summary="A Chromium extension that lets Chat AI use the user's browser without a local relay"
+             data-added="2026-12">
+      <div class="eyebrow">
+        <span>Platform</span>
+        <span class="chip">chromeExtensionMcp · extension/mcpServer.js · chromium-mcp</span>
+      </div>
+      <h1>The Chat AI browser-control extension</h1>
+      <p class="lead">
+        The <span class="mono">chromium-mcp</span> extension gives Chat AI tools for the
+        user's own browser — open pages, read tabs, click and fill forms, take screenshots.
+        The extension installed from the Chrome Web Store can be used directly: the Chat AI
+        page calls it through <span class="mono">externally_connectable</span>, so the user
+        installs no relay or local service. The existing local MCP relay stays available as a
+        second transport for other MCP clients.
+      </p>
+
+      <h2>How it works</h2>
+      <ol class="steps">
+        <li>
+          <b>Manifest and origin gate.</b> <span class="mono">extension/manifest.json</span>
+          lists the allowed Chat AI origins in <span class="mono">externally_connectable</span>.
+          The service worker's <span class="mono">onMessageExternal</span> listener checks
+          <span class="mono">sender.origin</span> against those same manifest patterns before it
+          dispatches anything, so a non-allowed page cannot even reach the tool catalogue.
+        </li>
+        <li>
+          <b>One tool catalogue, two transports.</b> The tool definitions and the
+          <span class="mono">initialize</span> / <span class="mono">tools/list</span> /
+          <span class="mono">tools/call</span> handler live in
+          <span class="mono">extension/mcpServer.js</span>. The relay imports the same module
+          and supplies <span class="mono">relay.call</span>; the extension's direct mode
+          supplies the same browser command handlers without a WebSocket.
+        </li>
+        <li>
+          <b>Tab consent is independent of the relay.</b> Every direct-mode call is tagged by
+          the extension itself (<span class="mono">DIRECT_CONSENT_FLAG</span>) so it always
+          enters the per-tab confirmation window, even when the optional relay was started
+          without <span class="mono">--ask-confirmation</span>. Grants are scoped to tab id and
+          origin and live in <span class="mono">chrome.storage.session</span>; nothing is
+          written to disk.
+        </li>
+        <li>
+          <b>Chat AI's MCP client gets a custom transport.</b>
+          <span class="mono">front/src/agent/chromeExtensionMcp.js</span> exposes the URL shape
+          <span class="mono">chrome-extension://&lt;id&gt;/mcp</span> and implements the MCP SDK
+          transport over <span class="mono">chrome.runtime.sendMessage</span>.
+          <span class="mono">front/src/agent/mcp.ts</span> selects it for that URL scheme; every
+          other server keeps using <span class="mono">StreamableHTTPClientTransport</span>.
+          A keepalive message every 20 seconds keeps the service worker alive while a
+          confirmation window is open.
+        </li>
+        <li>
+          <b>Discovery and one-click add.</b> <span class="mono">chromiumMcpExtensionId</span>
+          in <span class="mono">secrets/front.json</span> reaches the app as
+          <span class="mono">VITE_CHROMIUM_MCP_EXTENSION_ID</span>. The MCP add dialog probes the
+          id with a <span class="mono">ping</span> and offers <b>Add browser extension</b> only
+          when the extension is installed and allows this page. The primary switch lives in
+          Settings → Chat preferences ("Use browser extension"), where it shows the detection
+          state and adds, pauses or re-enables the entry. Internally the entry is stored in
+          <span class="mono">user_settings.mcp_servers</span>, but it is a built-in integration:
+          <span class="mono">enabledBrowserExtensionServers</span> returns it regardless of the
+          MCP feature flag, brand restriction, GWDG Tools MCP switch and MCP tool policy, and
+          <span class="mono">resolveMcpServers</span> excludes it. Both chat paths connect it
+          separately through the per-chat GWDG Tools toggle "Browser extensions"
+          (default on) with <span class="mono">policy: "ask"</span>, using the entry's
+          per-action permissions and the existing/self-created page categories
+          (existing pages ask first, self-created pages allow by default).
+          Chat AI transmits those permissions with every direct call; the extension
+          follows them by default and its strict-mode option restores the per-tab
+          confirmation window.
+        </li>
+        <li>
+          <b>Distribution.</b> <span class="mono">scripts/build-extension.mjs --prod</span>
+          produces the store ZIP: the development <span class="mono">key</span> is removed and
+          <span class="mono">externally_connectable</span> is restricted to the production
+          origins. The public Chrome Web Store item is also the enterprise force-install source
+          (<span class="mono">ExtensionInstallForcelist</span> with
+          <span class="mono">https://clients2.google.com/service/update2/crx</span>), so both
+          channels share the same extension id.
+        </li>
+      </ol>
+
+      <h2>Components</h2>
+      <table class="table">
+        <thead><tr><th>Piece</th><th>Role</th></tr></thead>
+        <tbody>
+          <tr><td><span class="mono">tools/chromium-mcp/extension/background.js</span></td>
+              <td>Service worker: browser handlers, confirmation window, optional relay WebSocket, external message listener</td></tr>
+          <tr><td><span class="mono">tools/chromium-mcp/extension/mcpServer.js</span></td>
+              <td>Shared tool schema and MCP method handler for relay and direct mode</td></tr>
+          <tr><td><span class="mono">front/src/agent/chromeExtensionMcp.js</span></td>
+              <td>URL parsing, extension probe, MCP transport over <span class="mono">chrome.runtime</span></td></tr>
+          <tr><td><span class="mono">front/src/modals/McpServer/McpServerModal.jsx</span></td>
+              <td>Detects the extension and adds it as a server; extension-aware transport state</td></tr>
+          <tr><td><span class="mono">tools/chromium-mcp/scripts/build-extension.mjs</span></td>
+              <td>Dev/prod staging, store ZIP without the dev key, origin allowlist</td></tr>
+        </tbody>
+      </table>
+
+      <h2>Invariants worth keeping</h2>
+      <ul class="checks">
+        <li>The manifest allowlist and the service worker's origin check must agree; never add
+            <span class="mono">&lt;all_urls&gt;</span> or a local development origin to the store
+            build.</li>
+        <li>Direct mode always requires per-tab confirmation; a relay setting must never weaken
+            it. The marker is set by the extension, never read from page input.</li>
+        <li><span class="mono">normalizeMcpUrl</span> accepts only a 32-character
+            <span class="mono">[a-p]</span> extension id and the <span class="mono">/mcp</span>
+            path; the transport security value is <span class="mono">extension</span>.</li>
+        <li>The store build must not contain the development <span class="mono">key</span>; the
+            Web Store assigns the published id, which is then written into
+            <span class="mono">chromiumMcpExtensionId</span> in the deployment config.</li>
+        <li>Long-running tool calls need the keepalive loop; without it the MV3 service worker
+            can be stopped while the confirmation window is open.</li>
+      </ul>
+      <h3>Limits</h3>
+      <ul class="checks limits">
+        <li>The extension does not control <span class="mono">chrome://</span>,
+            <span class="mono">file:</span> or other non-http(s) pages.</li>
+        <li>The direct mode works only on origins baked into
+            <span class="mono">externally_connectable</span>; another deployment host needs its
+            own store build or keeps using the relay.</li>
+        <li>Incognito tabs are not part of this feature yet; the extension uses the default
+            spanning incognito mode and is not opted into incognito access.</li>
+        <li>Chrome/Chromium use `externally_connectable`; the Firefox build in
+            <span class="mono">tools/firefox-mcp</span> instead uses a content-script
+            <span class="mono">window.postMessage</span> bridge on the same allowed origins.</li>
+      </ul>
+
+      <h2>Where to look</h2>
+      <ul class="paths">
+        <li><span class="mono">tools/chromium-mcp/extension/background.js</span> - external
+            listener, direct MCP wrapper, consent flag</li>
+        <li><span class="mono">tools/chromium-mcp/extension/mcpServer.js</span> - tool catalogue
+            shared with the relay</li>
+        <li><span class="mono">tools/chromium-mcp/extension/manifest.json</span> - dev manifest
+            with fixed key and local origins</li>
+        <li><span class="mono">tools/chromium-mcp/STORE.md</span> and
+            <span class="mono">enterprise/</span> - publishing, privacy, force-install policies</li>
+        <li><span class="mono">front/src/agent/chromeExtensionMcp.js</span> - transport and probe</li>
+        <li><span class="mono">front/src/agent/__tests__/chromeExtensionMcp.test.js</span> and
+            <span class="mono">tools/chromium-mcp/test/</span> - URL, transport, build and relay tests</li>
+      </ul>
+    </section>
     <footer class="page-footer">
       <p>
         Sources: the repository at <span class="mono">gwdg/chat-ai</span>, its developer notes and the
         feature documents under <span class="mono">docs/</span>. Facts are checked against the code on
-        14 December 2026; this page is a reading aid, not a specification.
+        24 December 2026; this page is a reading aid, not a specification.
       </p>
       <p>
         Not covered here on purpose: visual polish and cosmetic sidebar work, tutorial copy, and internal

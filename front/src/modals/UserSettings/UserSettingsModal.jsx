@@ -18,6 +18,7 @@ import TimeoutSetter from "./TimeoutSetter";
 import UserMemoryContainer from "./UserMemoryContainer";
 import {
   AdvancedModePreference,
+  BrowserExtensionPreference,
   ConversationSummaryPreference,
   DocumentConversionPreference,
   McpToolPolicyPreference,
@@ -242,6 +243,7 @@ export default function UserSettingsModal({
               {t("common.loading")}
             </p>
           )}
+          <BrowserExtensionPreference />
           <div data-guide="submission-preference">
             <SubmissionPreference />
           </div>

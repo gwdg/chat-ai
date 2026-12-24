@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import { HelpCircle } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useDispatch, useSelector } from "react-redux";
@@ -38,8 +39,22 @@ import {
   setAdvancedMode,
   selectMcpToolPolicy,
   setMcpToolPolicy,
+  selectGlobalMcpServers,
+  addMcpServer,
+  updateMcpServer,
 } from "../../Redux/reducers/userSettingsReducer";
 import { isToolsEnabled } from "../../utils/modules";
+import { newId } from "../../db";
+import {
+  FIREFOX_EXTENSION_MCP_URL,
+  chromeExtensionMcpUrl,
+  configuredChromeExtensionId,
+  effectiveBrowserExtensionUrl,
+  isBrowserExtensionMcpUrl,
+  isFirefoxBrowser,
+  probeBrowserExtension,
+} from "../../agent/chromeExtensionMcp";
+import { normalizeMcpUrl } from "../../agent/mcpUrl";
 import {
   isBrandExternalAllowed,
   isBrandLocked,
@@ -424,6 +439,106 @@ export function DocumentConversionPreference() {
         value={documentConversionMode}
         onChange={(value) => dispatch(setDocumentConversionMode(value))}
       />
+    </section>
+  );
+}
+
+export function BrowserExtensionPreference() {
+  const dispatch = useDispatch();
+  const { t } = useTranslation();
+  const servers = useSelector(selectGlobalMcpServers) ?? [];
+  const chromeId = configuredChromeExtensionId();
+  const chromeUrl = chromeId ? chromeExtensionMcpUrl(chromeId) : "";
+  const firefox = isFirefoxBrowser();
+  const candidateUrl = chromeUrl || (firefox ? FIREFOX_EXTENSION_MCP_URL : "");
+  const existing =
+    servers.find(
+      (server) =>
+        candidateUrl &&
+        normalizeMcpUrl(server.url) === normalizeMcpUrl(candidateUrl),
+    ) ??
+    servers.find((server) => isBrowserExtensionMcpUrl(server.url));
+  const shouldProbe = Boolean(chromeId || firefox);
+  const [probeResult, setProbeResult] = useState(shouldProbe ? null : false);
+
+  useEffect(() => {
+    if (!shouldProbe) {
+      setProbeResult((current) => (current === false ? current : false));
+      return undefined;
+    }
+    let cancelled = false;
+    setProbeResult(null);
+    void probeBrowserExtension().then((response) => {
+      if (!cancelled) setProbeResult(response ?? false);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [shouldProbe, chromeId, firefox]);
+
+  if (!chromeId && !firefox && !existing) return null;
+
+  const serverUrl =
+    probeResult?.url ||
+    candidateUrl ||
+    effectiveBrowserExtensionUrl(existing?.url || "") ||
+    existing?.url ||
+    "";
+  if (!serverUrl) return null;
+  const enabled = Boolean(existing && existing.disabled !== true);
+  const detected = Boolean(probeResult);
+  const statusKey = probeResult === null
+    ? "checking"
+    : detected
+      ? "ready"
+      : shouldProbe
+        ? "not_detected"
+        : "not_configured";
+
+  const handleChange = (next) => {
+    if (next) {
+      if (existing) {
+        const patch = { disabled: false };
+        if (normalizeMcpUrl(existing.url) !== normalizeMcpUrl(serverUrl)) {
+          patch.url = serverUrl;
+        }
+        dispatch(updateMcpServer({ id: existing.id, patch }));
+      } else {
+        dispatch(
+          addMcpServer({
+            id: newId(),
+            name: t("mcp.browser_extension_name"),
+            url: serverUrl,
+          }),
+        );
+      }
+      return;
+    }
+    if (existing) {
+      dispatch(updateMcpServer({ id: existing.id, patch: { disabled: true } }));
+    }
+  };
+
+  return (
+    <section
+      className="flex flex-col gap-1"
+      data-guide="browser-extension-preference"
+    >
+      <ProfilePreferenceSwitch
+        label={t(
+          "user_settings.chat_preferences.browser_extension.label",
+        )}
+        description={t(
+          `user_settings.chat_preferences.browser_extension.${statusKey}`,
+        )}
+        checked={enabled}
+        onChange={handleChange}
+      />
+      {enabled && statusKey !== "ready" && (
+        <p className="px-2 text-xs text-base-content/70">
+          {t("user_settings.chat_preferences.browser_extension.inactive_hint")}
+        </p>
+      )}
     </section>
   );
 }

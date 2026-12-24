@@ -156,6 +156,12 @@ function importUserSettingsState(state, incoming) {
         ...(normalizeMcpToolPolicies(server.toolPolicies)
           ? { toolPolicies: normalizeMcpToolPolicies(server.toolPolicies) }
           : {}),
+        ...(normalizeMcpToolPolicies(server.existingToolPolicies)
+          ? { existingToolPolicies: normalizeMcpToolPolicies(server.existingToolPolicies) }
+          : {}),
+        ...(normalizeMcpToolPolicies(server.selfCreatedToolPolicies)
+          ? { selfCreatedToolPolicies: normalizeMcpToolPolicies(server.selfCreatedToolPolicies) }
+          : {}),
       }));
   }
   const timeout = Number(incoming.timeout);
