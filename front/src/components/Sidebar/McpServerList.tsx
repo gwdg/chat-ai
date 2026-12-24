@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useDispatch, useSelector } from "react-redux";
 import {
@@ -40,6 +40,7 @@ import {
   toggleTopic,
 } from "../../Redux/reducers/interfaceSettingsSlice";
 import { normalizeMcpUrl, getMcpServerStatus, testMcpServer } from "../../agent/mcp";
+import { isBrowserExtensionMcpUrl } from "../../agent/chromeExtensionMcp";
 import {
   clearMcpOAuth,
   isMcpOAuthConnected,
@@ -68,7 +69,15 @@ export default function McpServerList() {
   const canManageServers = canManage("mcp_servers");
   const { notifySuccess, notifyError } = useToast();
   const { schedule, cancel } = useDelayedSingleClick();
-  const servers = useSelector(selectGlobalMcpServers) as GlobalMcpServer[];
+  // The browser extension has its own sidebar section.
+  const allServers = useSelector(selectGlobalMcpServers) as GlobalMcpServer[];
+  const servers = useMemo(
+    () =>
+      (allServers ?? []).filter(
+        (server) => !isBrowserExtensionMcpUrl(server.url),
+      ),
+    [allServers],
+  );
   const collapsedTopicIds = useSelector(selectCollapsedTopics) ?? [];
   const collapsed = collapsedTopicIds.includes("__mcp_servers__");
   const [statuses, setStatuses] = useState<Record<string, McpListStatus>>(() =>

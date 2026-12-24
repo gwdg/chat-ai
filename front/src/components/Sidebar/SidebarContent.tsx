@@ -111,6 +111,7 @@ import AgentList from "./AgentList";
 import ArcanaList from "./ArcanaList";
 import CourseList from "./CourseList";
 import McpServerList from "./McpServerList";
+import BrowserExtensionList from "./BrowserExtensionList";
 import { useBrand } from "../../config/BrandProvider";
 import { brandFeatureFlag } from "../../config/brandFeatures";
 import { isFeatureEnabled } from "../../config/deployment";
@@ -1502,6 +1503,7 @@ export default function SidebarContent({
               {showMcpServers &&
                 isFeatureEnabled("mcp_servers") &&
                 isBrandExternalAllowed("mcp") && <McpServerList />}
+              <BrowserExtensionList />
             </>
           )}
         </div>

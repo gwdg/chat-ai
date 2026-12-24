@@ -20,6 +20,7 @@ import TimeoutSetter from "./TimeoutSetter";
 import UserMemoryContainer from "./UserMemoryContainer";
 import {
   ExperiencePreference,
+  BrowserExtensionPreference,
   ConversationSummaryPreference,
   DocumentConversionPreference,
   McpToolPolicyPreference,
@@ -311,6 +312,7 @@ export default function UserSettingsModal({
           />
           {!editingChatPreset && (
             <>
+              <BrowserExtensionPreference />
               <div data-guide="submission-preference">
                 <SubmissionPreference />
               </div>
