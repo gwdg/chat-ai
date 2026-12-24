@@ -323,7 +323,7 @@ export async function probeChromeExtension(
  * streaming HTTP transport does.
  */
 export class ChromeExtensionMcpTransport {
-  constructor(url, { sendMessage, keepaliveIntervalMs, toolPolicies } = {}) {
+  constructor(url, { sendMessage, keepaliveIntervalMs, toolPolicies, siteRules } = {}) {
     const extensionId = parseChromeExtensionMcpUrl(url);
     const firefox = isFirefoxExtensionMcpUrl(url);
     if (!extensionId && !firefox) {
@@ -346,6 +346,12 @@ export class ChromeExtensionMcpTransport {
     this.toolPolicies = {
       existing: { ...(toolPolicies?.existing ?? {}) },
       selfCreated: { ...(toolPolicies?.selfCreated ?? {}) },
+    };
+    this.siteRules = {
+      blocked: Array.isArray(siteRules?.blocked) ? [...siteRules.blocked] : [],
+      alwaysAsk: Array.isArray(siteRules?.alwaysAsk)
+        ? [...siteRules.alwaysAsk]
+        : [],
     };
     this.sendMessage =
       sendMessage ||
@@ -411,6 +417,12 @@ export class ChromeExtensionMcpTransport {
         envelope.permissions = {
           existing: this.toolPolicies.existing[tool] ?? "ask",
           selfCreated: this.toolPolicies.selfCreated[tool] ?? "allow",
+          ...(this.siteRules.blocked.length
+            ? { blockedSites: this.siteRules.blocked }
+            : {}),
+          ...(this.siteRules.alwaysAsk.length
+            ? { alwaysAskSites: this.siteRules.alwaysAsk }
+            : {}),
         };
       }
       const response = await this.sendMessage(envelope);

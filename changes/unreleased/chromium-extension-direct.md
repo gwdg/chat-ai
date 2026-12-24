@@ -16,10 +16,16 @@ MCP tool policy. The per-chat GWDG Tools row "Browser extensions" defaults to on
 and the sidebar has a dedicated "Browser extension" block (once the extension was
 added once in Chat preferences) with a details dialog for per-action permissions
 with two permission columns per action (existing pages ask first by default,
-self-created pages allow by default). Chat AI sends the action's pair with each
+self-created pages allow by default; `browser_status` is always allowed and not configurable). Chat AI sends the action's pair with each
 call and the extension enforces it per tab; strict mode in the extension options
 overrides Allow/Ask with per-tab confirmation. The extension can also close tabs
-(`browser_close_tab`, `browser_close_tabs`). The extension is published to the Chrome Web Store and can be force-installed
+(`browser_close_tab`, `browser_close_tabs`).
+
+Version 0.95 adds extraction, element/full-page screenshots, hover/drag,
+modifier keys, uploads, clipboard, console/network capture, accessibility
+outline, tab/window management, bookmarks/history/downloads and recently closed
+tabs, plus site rules, an audit log in the popup and a per-minute rate limit.
+All tools and settings are shared by the Chromium and Firefox builds. The extension is published to the Chrome Web Store and can be force-installed
 through the same store item (`ExtensionInstallForcelist`); the production build strips the
 development key and local test origins. Docs: `chat-ai-tools/tools/chromium-mcp/STORE.md`,
 `PRIVACY.md` and `enterprise/`. Read-only support for incognito tabs is not included yet.

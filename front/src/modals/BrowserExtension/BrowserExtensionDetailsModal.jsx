@@ -8,7 +8,7 @@ import {
   selectGlobalMcpServers,
   updateMcpServer,
 } from "../../Redux/reducers/userSettingsReducer";
-import { listMcpServerTools } from "../../agent/mcp";
+import { listMcpServerTools, normalizeSiteRules } from "../../agent/mcp";
 import { isBrowserExtensionMcpUrl } from "../../agent/chromeExtensionMcp";
 
 const DEFAULT_EXISTING = "ask";
@@ -38,6 +38,8 @@ export default function BrowserExtensionDetailsModal({
     servers.find((item) => item?.url && isBrowserExtensionMcpUrl(item.url));
   const [existingPolicies, setExistingPolicies] = useState({});
   const [selfCreatedPolicies, setSelfCreatedPolicies] = useState({});
+  const [blockedText, setBlockedText] = useState("");
+  const [alwaysAskText, setAlwaysAskText] = useState("");
   const [tools, setTools] = useState([]);
   const [toolsLoading, setToolsLoading] = useState(false);
   const [toolsError, setToolsError] = useState("");
@@ -68,6 +70,8 @@ export default function BrowserExtensionDetailsModal({
     if (!isOpen || !resolved) return;
     setExistingPolicies({ ...(resolved.existingToolPolicies ?? {}) });
     setSelfCreatedPolicies({ ...(resolved.selfCreatedToolPolicies ?? {}) });
+    setBlockedText((resolved.blockedSites ?? []).join("\n"));
+    setAlwaysAskText((resolved.alwaysAskSites ?? []).join("\n"));
     setTools([]);
     setToolsError("");
     void loadTools();
@@ -94,6 +98,12 @@ export default function BrowserExtensionDetailsModal({
           selfCreatedPages: undefined,
           existingToolPolicies: cleanPolicies(existingPolicies),
           selfCreatedToolPolicies: cleanPolicies(selfCreatedPolicies),
+          blockedSites: normalizeSiteRules(
+            blockedText.split(/[\n,]+/).map((item) => item.trim()),
+          ),
+          alwaysAskSites: normalizeSiteRules(
+            alwaysAskText.split(/[\n,]+/).map((item) => item.trim()),
+          ),
         },
       }),
     );
@@ -142,6 +152,43 @@ export default function BrowserExtensionDetailsModal({
         <p className="text-xs leading-relaxed text-base-content/70">
           {t("browser_extension.details_hint")}
         </p>
+
+        <div className="rounded-xl border border-base-300 bg-base-200/40 p-3">
+          <p className="text-xs font-medium">
+            {t("browser_extension.site_rules_title")}
+          </p>
+          <p className="mt-0.5 text-[11px] leading-snug text-base-content/55">
+            {t("browser_extension.site_rules_hint")}
+          </p>
+          <div className="mt-2 grid gap-2 sm:grid-cols-2">
+            <label className="flex flex-col gap-1">
+              <span className="text-xs font-medium">
+                {t("browser_extension.blocked_sites_label")}
+              </span>
+              <textarea
+                value={blockedText}
+                onChange={(event) => setBlockedText(event.target.value)}
+                rows={3}
+                placeholder="bank.example.com"
+                className="textarea textarea-bordered textarea-sm w-full font-mono text-xs"
+                data-guide="browser-extension-blocked-sites"
+              />
+            </label>
+            <label className="flex flex-col gap-1">
+              <span className="text-xs font-medium">
+                {t("browser_extension.always_ask_sites_label")}
+              </span>
+              <textarea
+                value={alwaysAskText}
+                onChange={(event) => setAlwaysAskText(event.target.value)}
+                rows={3}
+                placeholder="intranet.example.org"
+                className="textarea textarea-bordered textarea-sm w-full font-mono text-xs"
+                data-guide="browser-extension-always-ask-sites"
+              />
+            </label>
+          </div>
+        </div>
 
         <div className="rounded-xl border border-base-300 p-3">
           <div className="flex flex-wrap items-start justify-between gap-2">
