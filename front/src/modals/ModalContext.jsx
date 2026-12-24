@@ -65,6 +65,7 @@ import GitRemoteModal from "./Workspace/GitRemoteModal";
 import GitHistoryModal from "./Workspace/GitHistoryModal";
 import McpServerModal from "./McpServer/McpServerModal";
 import McpServerDetailsModal from "./McpServer/McpServerDetailsModal";
+import BrowserExtensionDetailsModal from "./BrowserExtension/BrowserExtensionDetailsModal";
 import ArcanaCreateModal from "./Arcana/ArcanaCreateModal";
 import AddAgentModal from "./Agent/AddAgentModal";
 import AgentToolsModal from "./Agent/AgentToolsModal";
@@ -293,6 +294,13 @@ export function ModalProvider({ children }) {
       )}
       {modalType === "mcpServerDetails" && (
         <McpServerDetailsModal isOpen onClose={closeModal} {...modalProps} />
+      )}
+      {modalType === "browserExtensionDetails" && (
+        <BrowserExtensionDetailsModal
+          isOpen
+          onClose={closeModal}
+          {...modalProps}
+        />
       )}
       {modalType === "arcanaCreate" && (
         <ArcanaCreateModal isOpen onClose={closeModal} {...modalProps} />

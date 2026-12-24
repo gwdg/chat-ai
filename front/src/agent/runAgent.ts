@@ -274,6 +274,7 @@ export async function runAgentTurn({
   settings,
   persona,
   mcpToolPolicy = "ask",
+  browserExtensionServers = [],
   onUpdate,
   onMcpNameMismatch,
 }: {
@@ -285,6 +286,8 @@ export async function runAgentTurn({
   persona?: any;
   /** Advanced setting: "ask" (default), "always", or "never" for user MCP servers. */
   mcpToolPolicy?: McpToolPolicy;
+  /** Built-in browser extension servers, independent of MCP settings. */
+  browserExtensionServers?: McpServer[];
   onUpdate: (update: TurnUpdate) => void;
   onMcpNameMismatch?: (server: McpServer, actualName: string) => Promise<boolean>;
 }): Promise<TurnResult> {
@@ -501,6 +504,35 @@ export async function runAgentTurn({
       }
       tools.push(...mcp.tools);
     }
+    // The browser extension is built in: it runs in every chat once the global
+    // switch is on, without the MCP feature flag, MCP tool switch or tool
+    // policy. The extension still asks for every tab access itself.
+    let extensionTools: McpTools | undefined;
+    if (
+      useTools &&
+      !confidential &&
+      browserExtensionServers.length &&
+      settings?.tools?.browser_extension !== false
+    ) {
+      try {
+        extensionTools = await connectMcpServers(
+          browserExtensionServers,
+          new Set(tools.map((tool) => tool.name)),
+          // The extension enforces its own per-category Ask/Allow/Never.
+          { policy: "always" },
+        );
+      } catch (error) {
+        // The extension is built in and on by default; an unavailable
+        // extension must not abort the turn. The sidebar status shows the error.
+        if (error instanceof McpUnavailableError) {
+          console.warn("Browser extension is not reachable:", error.message);
+          extensionTools = undefined;
+        } else {
+          throw error;
+        }
+      }
+      if (extensionTools) tools.push(...extensionTools.tools);
+    }
 
     // A brand feature may contribute its own app-side tools (the GAIA course quiz).
     // They do not touch a workspace or a server, so they are offered whenever the
@@ -570,6 +602,11 @@ export async function runAgentTurn({
           browserStorage &&
           !writeAccess
             ? "The user has turned off writing and editing files: you can read files but not change them."
+            : "",
+          extensionTools?.tools?.length
+            ? `Browser extension tools (${extensionTools.tools
+                .map((tool) => tool.name)
+                .join(", ")}) use the user's browser. Every tab access needs the user's approval in the extension window.`
             : "",
           `Current date: ${new Date().toLocaleString()}`,
         ]

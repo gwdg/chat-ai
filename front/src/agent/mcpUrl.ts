@@ -20,6 +20,28 @@ function isValidMcpHost(hostname: string): boolean {
 export function normalizeMcpUrl(value: unknown): string {
   const raw = String(value ?? "").trim();
   if (!raw) return "";
+  if (/^chrome-extension:\/\//i.test(raw)) {
+    try {
+      const url = new URL(raw);
+      if (url.protocol !== "chrome-extension:") return "";
+      if (!/^[a-p]{32}$/.test(url.hostname)) return "";
+      if (url.pathname !== "/mcp" && url.pathname !== "/" && url.pathname !== "") return "";
+      return `chrome-extension://${url.hostname}/mcp`;
+    } catch {
+      return "";
+    }
+  }
+  if (/^firefox-extension:\/\//i.test(raw)) {
+    try {
+      const url = new URL(raw);
+      if (url.protocol !== "firefox-extension:") return "";
+      if (url.hostname !== "browser-control") return "";
+      if (url.pathname !== "/mcp" && url.pathname !== "/" && url.pathname !== "") return "";
+      return "firefox-extension://browser-control/mcp";
+    } catch {
+      return "";
+    }
+  }
   const candidate = /^[a-z][a-z0-9+.-]*:\/\//i.test(raw)
     ? raw
     : `${LOCAL_HOST.test(raw) ? "http" : "https"}://${raw}`;
@@ -36,6 +58,7 @@ export type McpTransportSecurity =
   | "https"
   | "http-local"
   | "http-insecure"
+  | "extension"
   | "none";
 
 /** Whether a parsed host is the local machine, where plain http is not sent over a network. */
@@ -60,6 +83,12 @@ export function isLoopbackMcpHost(hostname: unknown): boolean {
 export function getMcpTransportSecurity(value: unknown): McpTransportSecurity {
   const normalized = normalizeMcpUrl(value);
   if (!normalized) return "none";
+  if (
+    normalized.startsWith("chrome-extension://") ||
+    normalized.startsWith("firefox-extension://")
+  ) {
+    return "extension";
+  }
   try {
     const url = new URL(normalized);
     if (url.protocol === "https:") return "https";

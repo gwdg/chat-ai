@@ -22,6 +22,7 @@ import {
   FileText,
   ScanEye,
   Server,
+  Puzzle,
   TriangleAlert,
   ChevronLeft,
   ChevronRight,
@@ -35,6 +36,7 @@ import { isArcanasEnabled } from "../../utils/modules";
 import { isBrandExternalAllowed } from "../../config/brandPolicy";
 import { isDataClassificationConfidential } from "../../config/dataClassification";
 import { isFeatureEnabled } from "../../config/deployment";
+import { isBrowserExtensionMcpUrl } from "../../agent/chromeExtensionMcp";
 
 // Tools the agent has no counterpart for
 const AGENT_UNAVAILABLE = new Set(
@@ -67,6 +69,13 @@ export default function ToolsContainer({ localState, setLocalState }) {
   const agreedWebSearch = useSelector(selectAgreeWebSearch);
   const globalMcpServers = useSelector(selectGlobalMcpServers);
   const mcpToolPolicy = useSelector(selectMcpToolPolicy);
+  const browserExtensionServer = (globalMcpServers ?? []).find(
+    (server) => server?.url && isBrowserExtensionMcpUrl(server.url),
+  );
+  const showBrowserExtension = Boolean(browserExtensionServer);
+  const browserExtensionGloballyEnabled =
+    Boolean(browserExtensionServer) &&
+    browserExtensionServer.disabled !== true;
   
   const settings = localState?.settings || {};
 
@@ -147,6 +156,12 @@ export default function ToolsContainer({ localState, setLocalState }) {
         label: t("mcp.section_title"),
         detail: true,
       },
+      {
+        key: "browser_extension",
+        Icon: Puzzle,
+        label: t("settings.label_browser_extension"),
+        detail: true,
+      },
     ],
     [t, arcanasEnabled]
   )
@@ -157,6 +172,8 @@ export default function ToolsContainer({ localState, setLocalState }) {
     )
     // A deployment (or brand) without the MCP feature gets no MCP row at all.
     .filter(({ key }) => key !== "mcp" || isFeatureEnabled("mcp_servers"))
+    // The browser extension is built in and independent of MCP.
+    .filter(({ key }) => key !== "browser_extension" || showBrowserExtension)
     // A brand may forbid the options that leave the institution. Hiding the row
     // is the "removed option"; the request builders drop it as well.
     .filter(
@@ -298,22 +315,30 @@ export default function ToolsContainer({ localState, setLocalState }) {
     const active =
       key === "mcp"
         ? mcpEnabled
-        : !agentMode
-          ? !!toolsState[key]
-          : unavailable
-            ? false
-            : AGENT_OPT_IN.has(key)
-              ? toolsState[key] === true
-              : toolsState[key] !== false;
+        : key === "browser_extension"
+          ? browserExtensionGloballyEnabled && toolsState[key] !== false
+          : !agentMode
+            ? !!toolsState[key]
+            : unavailable
+              ? false
+              : AGENT_OPT_IN.has(key)
+                ? toolsState[key] === true
+                : toolsState[key] !== false;
     const onToggle =
       key === "web_search"
         ? () => handleToggleWebSearch(!active)
         : key === "mcp"
           ? () => handleToggleMcp(!active)
           : () => toggleTool(key, !active);
-    const leavesBoundary = key === "web_search" || key === "mcp";
+    const leavesBoundary =
+      key === "web_search" || key === "mcp" || key === "browser_extension";
     const disabled =
-      (agentMode ? unavailable || agentWithoutTools : !toolsEnabled) ||
+      (agentMode
+        ? unavailable || agentWithoutTools
+        : key === "browser_extension"
+          ? false
+          : !toolsEnabled) ||
+      (key === "browser_extension" && !browserExtensionGloballyEnabled) ||
       (confidential && leavesBoundary);
     return { active, onToggle, disabled, unavailable };
   };
@@ -357,7 +382,11 @@ export default function ToolsContainer({ localState, setLocalState }) {
   );
 
   const warningTooltip = (key) =>
-    key === "web_search" ? t("alert.web_search_usage") : t("alert.mcp_usage");
+    key === "web_search"
+      ? t("alert.web_search_usage")
+      : key === "browser_extension"
+        ? t("alert.browser_extension_usage")
+        : t("alert.mcp_usage");
 
   return (
     <div className="w-full space-y-3" data-guide="tools-panel">
@@ -517,6 +546,20 @@ export default function ToolsContainer({ localState, setLocalState }) {
                 </p>
               )}
             </div>
+          ) : detailTool.key === "browser_extension" ? (
+            <div className="space-y-3">
+              <p className="text-xs leading-relaxed text-base-content/70">
+                {t("browser_extension.tool_hint")}
+              </p>
+              <button
+                type="button"
+                className="btn btn-sm"
+                onClick={() => openModal("browserExtensionDetails")}
+                data-guide="browser-extension-details"
+              >
+                {t("browser_extension.open_details")}
+              </button>
+            </div>
           ) : detailState.active && !detailState.disabled ? (
             <div className="space-y-3">
               {mcpToolPolicy === "never" && (
@@ -578,7 +621,9 @@ export default function ToolsContainer({ localState, setLocalState }) {
                           {t("settings.arcana_legacy_badge")}
                         </span>
                       )}
-                      {(key === "web_search" || key === "mcp") && (
+                      {(key === "web_search" ||
+                        key === "mcp" ||
+                        key === "browser_extension") && (
                         <Tooltip text={warningTooltip(key)}>
                           <TriangleAlert
                             className="h-3.5 w-3.5 shrink-0 text-warning"

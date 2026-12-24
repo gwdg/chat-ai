@@ -425,6 +425,15 @@ try {
       // talk to the remote directly; absent uses isomorphic-git's public one.
       process.env["VITE_GIT_CORS_PROXY"] = String(value ?? "");
       console.log("Git CORS proxy:", value ? value : "none");
+    } else if (key == "chromiumMcpExtensionId") {
+      // Chrome Web Store id of the Chat AI Browser Control extension. The page
+      // calls it directly through externally_connectable; empty hides the
+      // one-click "add browser extension" entry.
+      process.env["VITE_CHROMIUM_MCP_EXTENSION_ID"] = String(value ?? "").trim();
+      console.log(
+        "Chromium MCP extension:",
+        value ? String(value).trim() : "none"
+      );
     } else if (key == "announcement") {
       process.env["VITE_ANNOUNCEMENT"] = value;
       console.log("Announcement:", value);

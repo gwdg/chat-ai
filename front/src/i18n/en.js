@@ -811,6 +811,11 @@ export default {
       policy:
         "In a server's settings, mark it as Trusted to run its tools without confirmation, or use Load tools to require confirmation for individual tools. In Settings → Advanced, choose whether chat turns may call tools of your MCP servers: Ask (the default, confirm each call), Always, or Never. This only affects your MCP servers; Chat AI's own file, workspace and agent tools stay available.",
     },
+    browser_extension: {
+      title: "Use the browser extension",
+      step1: "Open Settings → Chat preferences and switch on Use browser extension. The switch shows whether the extension is detected; in chats the assistant can then use the browser tools, and the extension asks for your approval on every tab. No MCP server has to be enabled.",
+      step2: "When the Chat AI Browser Control extension is detected, choose Add browser extension. Then enable MCP Servers in GWDG Tools; Chat AI asks the extension for your approval on each tab before it reads or controls it.",
+    },
     tools_overview: {
       title: "Use GWDG Tools",
       step1: "Open GWDG Tools in the prompt box.",
@@ -1445,6 +1450,7 @@ export default {
     arcana_legacy_notice:
       "Legacy: this row sends a single collection id with the request and lets the server run the retrieval. The chat's collections and the tools that read them now live under Arcana Tools.",
     label_mcp_server: "MCP Server",
+    label_browser_extension: "Browser extensions",
     label_write_access: "Allow write",
     label_browser_storage: "Browser storage",
     label_create_docx: "Word document",
@@ -1475,6 +1481,7 @@ export default {
     mcp_test_success: "{{name}} is reachable ({{count}} tools).",
     mcp_test_failed: "MCP test failed: {{error}}",
     mcp_test_invalid_url: "Enter a valid MCP server URL first.",
+    mcp_extension_unreachable: "The Chat AI browser extension is not installed, not enabled for this page, or not connected.",
     mcp_toggle: "Use this server",
   },
 
@@ -1842,6 +1849,14 @@ export default {
           description:
             "Show Agents, MCP servers and Arcanas in the sidebar. When this is off, the sidebar shows only chats and topics.",
         },
+      },
+      browser_extension: {
+        label: "Use browser extension",
+        ready: "Enables the installed Chat AI Browser Control Chrome extension directly in every chat, without any MCP setup. The assistant can open, read and interact with browser tabs; every tab still needs your approval in the extension window.",
+        checking: "Checking for the browser extension…",
+        not_detected: "The browser extension is not detected in this browser. Install it from the Chrome Web Store (or your organisation's policy), allow this page in the extension, and reload.",
+        not_configured: "The extension is added as an MCP server, but this deployment has no extension ID configured.",
+        inactive_hint: "The switch is on, but the extension is not reachable right now. Tools that need the browser will fail until it is installed and allowed on this page.",
       },
       mcp_tools: {
         label: "MCP tool calls in chats",
@@ -2868,6 +2883,7 @@ export default {
     web_search_usage:
       "PRIVACY WARNING: Your chat history may be sent to a search engine (e.g., Google)",
     mcp_usage: "PRIVACY WARNING: Your data may be sent to external servers.",
+    browser_extension_usage: "The assistant can open, read and change tabs in your browser through the installed browser extension. Page content it reads is sent to the model.",
     arcana_export:
       "Warning: Exporting Arcana details to a file may compromise your private data, as it can be accessed by others.",
     mcp_export:
@@ -3087,6 +3103,31 @@ export default {
     source_markdown_open: "Open the cited pages as Markdown",
     source_failed: "The document could not be opened: {{reason}}",
   },
+  browser_extension: {
+    section_title: "Browser extension",
+    tooltip: "The installed Chat AI Browser Control Chrome extension is a built-in browser integration. It works without MCP servers and applies the per-action permissions for existing and self-created pages; strict mode in the extension asks for every tab.",
+    details_title: "Browser extension",
+    details_hint: "The browser extension is stored internally, but works independently of MCP servers. Configure which actions the assistant may use and how pages it opened itself are handled.",
+    pages_title: "Page permissions",
+    pages_hint: "Existing tabs and pages the assistant opened itself can use different consent. Ask first shows the extension confirmation window; Allow follows Chat AI without the extension window. Strict mode in the extension overrides both.",
+    self_created_label: "Self-created pages",
+    site_rules_title: "Site rules",
+    site_rules_hint: "One hostname per line or comma-separated. Rules match the domain and all subdomains. Blocked sites are always refused; always-ask sites open the extension confirmation window even when the action would otherwise be allowed.",
+    blocked_sites_label: "Blocked sites",
+    always_ask_sites_label: "Always ask",
+    column_action: "Action",
+    permission_ask: "Ask first",
+    permission_allow: "Allow",
+    permission_never: "Never",
+    existing_pages_label: "Existing pages",
+    existing_pages_hint: "Tabs you opened yourself",
+    self_created_hint: "Pages the assistant opened",
+    page_policy_ask: "Ask first",
+    page_policy_relaxed: "Allow without asking",
+    permissions_hint: "Choose per action what happens on existing pages and on self-created pages. Ask first shows the extension confirmation window; Allow runs directly; Never blocks the action for that page category. If both columns are Never the action is hidden from the model. The extension's strict mode still overrides Ask/Allow.",
+    tool_hint: "The browser extension works in this chat when its switch above is on and the extension is enabled in the sidebar. Its permissions and the existing/self-created page categories are configured in the extension dialog.",
+    open_details: "Open details and permissions",
+  },
   mcp: {
     section_title: "MCP Servers",
     tab_public: "Public servers",
@@ -3126,6 +3167,18 @@ export default {
     tooltip: "MCP servers expose extra tools and files to the assistant through the Model Context Protocol. This app connects to them directly from this device.",
     uses_credentials: "Uses stored credentials",
     transport_https: "Encrypted connection (HTTPS)",
+    transport_extension: "Browser extension connection",
+    transport_extension_hint:
+      "This MCP server runs inside the installed Chat AI browser extension. No local network service is involved.",
+    browser_extension_title: "Chat AI Browser Control extension",
+    browser_extension_name: "Browser control",
+    browser_extension_hint:
+      "The browser extension is installed and allows this page to use its browser tools. No relay service is needed.",
+    browser_extension_not_detected:
+      "The browser extension is not installed or not enabled for this page. Install it in Chrome and reload.",
+    browser_extension_checking: "Looking for the browser extension…",
+    browser_extension_add: "Add browser extension",
+    browser_extension_added: "Added",
     transport_https_hint:
       "Traffic to this MCP server is encrypted with HTTPS.",
     transport_http_local:

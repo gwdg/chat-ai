@@ -823,6 +823,11 @@ export default {
       policy:
         "Markieren Sie in den Einstellungen eines Servers ihn als vertrauenswürdig, um seine Werkzeuge ohne Bestätigung auszuführen, oder laden Sie die Werkzeuge, um Bestätigungen pro Werkzeug einzustellen. Wählen Sie unter Einstellungen → Erweitert, ob Chat-Turns Werkzeuge Ihrer MCP-Server aufrufen dürfen: Fragen (Standard, jeder Aufruf wird bestätigt), Immer oder Nie. Dies betrifft nur Ihre MCP-Server; die eigenen Datei-, Arbeitsbereichs- und Agentenwerkzeuge von Chat AI bleiben verfügbar.",
     },
+    browser_extension: {
+      title: "Die Browsererweiterung verwenden",
+      step1: "Öffnen Sie Einstellungen → Chat-Einstellungen und schalten Sie Browser-Plugin verwenden ein. Der Schalter zeigt an, ob die Erweiterung erkannt wurde; in Chats kann der Assistent danach die Browserwerkzeuge nutzen, und die Erweiterung fragt für jeden Tab um Freigabe. MCP-Server müssen dafür nicht eingeschaltet werden.",
+      step2: "Wenn die Chat AI Browser Control-Erweiterung erkannt wird, wählen Sie Browsererweiterung hinzufügen. Schalten Sie danach in GWDG Tools MCP-Server ein; Chat AI fragt die Erweiterung vor jedem Lesen oder Steuern eines Tabs um Freigabe.",
+    },
     tools_overview: {
       title: "GWDG Tools verwenden",
       step1: "Öffnen Sie GWDG Tools im Eingabefeld.",
@@ -1458,6 +1463,7 @@ export default {
     arcana_legacy_notice:
       "Veraltet: Diese Zeile sendet eine einzelne Collection-ID mit der Anfrage und lässt die Suche auf dem Server laufen. Die Collections des Chats und die Werkzeuge, die sie lesen, liegen jetzt unter Arcana Tools.",
     label_mcp_server: "MCP-Server",
+    label_browser_extension: "Browser-Erweiterungen",
     label_write_access: "Schreiben erlauben",
     label_browser_storage: "Browserspeicher",
     label_create_docx: "Word-Dokument",
@@ -1488,6 +1494,7 @@ export default {
     mcp_test_success: "{{name}} ist erreichbar ({{count}} Werkzeuge).",
     mcp_test_failed: "MCP-Test fehlgeschlagen: {{error}}",
     mcp_test_invalid_url: "Bitte geben Sie zuerst eine gültige MCP-Server-URL ein.",
+    mcp_extension_unreachable: "Die Chat-AI-Browsererweiterung ist nicht installiert, für diese Seite nicht freigegeben oder nicht verbunden.",
     mcp_toggle: "Diesen Server verwenden",
   },
 
@@ -1861,6 +1868,14 @@ export default {
           description:
             "Zeigt Agenten, MCP-Server und Arcanas in der Seitenleiste. Ausgeschaltet zeigt die Seitenleiste nur Chats und Themen.",
         },
+      },
+      browser_extension: {
+        label: "Browser-Plugin verwenden",
+        ready: "Aktiviert die installierte Chat AI Browser Control-Erweiterung direkt in jedem Chat, ohne MCP-Einrichtung. Der Assistent kann Tabs im Browser öffnen, lesen und bedienen; jeder Tab benötigt weiterhin Ihre Freigabe im Fenster der Erweiterung.",
+        checking: "Suche nach der Browsererweiterung…",
+        not_detected: "Die Browsererweiterung wurde in diesem Browser nicht erkannt. Installieren Sie sie aus dem Chrome Web Store (oder per Richtlinie Ihrer Organisation), erlauben Sie dieser Seite den Zugriff in der Erweiterung und laden Sie die Seite neu.",
+        not_configured: "Die Erweiterung ist als MCP-Server hinzugefügt, aber für dieses Deployment ist keine Erweiterungs-ID konfiguriert.",
+        inactive_hint: "Der Schalter ist an, aber die Erweiterung ist gerade nicht erreichbar. Werkzeuge, die den Browser brauchen, schlagen fehl, bis sie installiert und für diese Seite freigegeben ist.",
       },
       mcp_tools: {
         label: "MCP-Werkzeugaufrufe in Chats",
@@ -2888,6 +2903,7 @@ export default {
       "PRIVACY WARNUNG: Ihr Verlauf kann an eine Suchmaschine (z. B. Google) gesendet werden",
     mcp_usage:
       "PRIVACY WARNUNG: Ihre Daten können an externe Server gesendet werden.",
+    browser_extension_usage: "Der Assistent kann über die installierte Browsererweiterung Tabs in Ihrem Browser öffnen, lesen und ändern. Gelesene Seiteninhalte werden an das Modell gesendet.",
     arcana_export:
       "Warnung: Das Exportieren von Arcana-Details in eine Datei kann Ihre privaten Daten gefährden, da sie für andere zugänglich sind.",
     mcp_export:
@@ -3111,6 +3127,31 @@ export default {
     source_markdown_open: "Die zitierten Seiten als Markdown öffnen",
     source_failed: "Das Dokument konnte nicht geöffnet werden: {{reason}}",
   },
+  browser_extension: {
+    section_title: "Browser-Erweiterung",
+    tooltip: "Die installierte Chat AI Browser Control-Erweiterung ist eine eingebaute Browser-Integration. Sie funktioniert ohne MCP-Server und wendet die Aktionsberechtigungen für bestehende und selbst erzeugte Seiten an; der strenge Modus der Erweiterung fragt für jeden Tab.",
+    details_title: "Browser-Erweiterung",
+    details_hint: "Die Browsererweiterung wird intern abgelegt, funktioniert aber unabhängig von MCP-Servern. Legen Sie fest, welche Aktionen der Assistent nutzen darf und wie mit selbst geöffneten Seiten umgegangen wird.",
+    pages_title: "Seitenberechtigungen",
+    pages_hint: "Bestehende Tabs und selbst geöffnete Seiten des Assistenten können unterschiedliche Freigaben nutzen. „Zuerst fragen“ zeigt das Bestätigungsfenster der Erweiterung; „Ohne Nachfrage erlauben“ folgt Chat AI ohne Erweiterungsfenster. Der strenge Modus der Erweiterung überschreibt beides.",
+    self_created_label: "Selbst erzeugte Seiten",
+    site_rules_title: "Website-Regeln",
+    site_rules_hint: "Ein Hostname pro Zeile oder kommagetrennt. Regeln gelten für die Domain und alle Subdomains. Gesperrte Seiten werden immer abgelehnt; „Immer fragen“-Seiten öffnen das Bestätigungsfenster der Erweiterung, auch wenn die Aktion sonst erlaubt wäre.",
+    blocked_sites_label: "Gesperrte Seiten",
+    always_ask_sites_label: "Immer fragen",
+    column_action: "Aktion",
+    permission_ask: "Zuerst fragen",
+    permission_allow: "Erlauben",
+    permission_never: "Nie",
+    existing_pages_label: "Bestehende Seiten",
+    existing_pages_hint: "Tabs, die Sie selbst geöffnet haben",
+    self_created_hint: "Seiten, die der Assistent geöffnet hat",
+    page_policy_ask: "Zuerst fragen",
+    page_policy_relaxed: "Ohne Nachfrage erlauben",
+    permissions_hint: "Legen Sie pro Aktion fest, was auf bestehenden Seiten und auf selbst erstellten Seiten geschieht: Zuerst fragen zeigt das Bestätigungsfenster der Erweiterung, Erlauben führt direkt aus, Nie sperrt die Aktion für diese Seitenkategorie. Sind beide Spalten Nie, wird die Aktion dem Modell nicht angeboten. Der strenge Modus der Erweiterung überschreibt Zuerst fragen/Erlauben weiterhin.",
+    tool_hint: "Die Browsererweiterung arbeitet in diesem Chat, wenn der Schalter oben eingeschaltet und die Erweiterung in der Seitenleiste aktiviert ist. Berechtigungen und die Seitenkategorien „Bestehende Seiten“ und „Selbst erzeugte Seiten“ werden im Dialog der Erweiterung konfiguriert.",
+    open_details: "Details und Berechtigungen öffnen",
+  },
   mcp: {
     section_title: "MCP-Server",
     tab_public: "Öffentliche Server",
@@ -3150,6 +3191,18 @@ export default {
     tooltip: "MCP-Server stellen dem Assistenten über das Model Context Protocol zusätzliche Werkzeuge und Dateien bereit. Diese App verbindet sich direkt von diesem Gerät aus mit ihnen.",
     uses_credentials: "Verwendet gespeicherte Zugangsdaten",
     transport_https: "Verschlüsselte Verbindung (HTTPS)",
+    transport_extension: "Verbindung über die Browsererweiterung",
+    transport_extension_hint:
+      "Dieser MCP-Server läuft innerhalb der installierten Chat-AI-Browsererweiterung. Es ist kein lokaler Netzwerkdienst beteiligt.",
+    browser_extension_title: "Chat AI Browser Control-Erweiterung",
+    browser_extension_name: "Browser-Steuerung",
+    browser_extension_hint:
+      "Die Browsererweiterung ist installiert und erlaubt dieser Seite die Nutzung ihrer Browserwerkzeuge. Ein Relay-Dienst ist nicht nötig.",
+    browser_extension_not_detected:
+      "Die Browsererweiterung ist nicht installiert oder für diese Seite nicht freigegeben. Installieren Sie sie in Chrome und laden Sie die Seite neu.",
+    browser_extension_checking: "Suche nach der Browsererweiterung…",
+    browser_extension_add: "Browsererweiterung hinzufügen",
+    browser_extension_added: "Hinzugefügt",
     transport_https_hint:
       "Die Verbindung zu diesem MCP-Server ist per HTTPS verschlüsselt.",
     transport_http_local:

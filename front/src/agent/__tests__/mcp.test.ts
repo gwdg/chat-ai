@@ -5,6 +5,7 @@ import {
   callMcpServerToolResult,
   connectMcpServers,
   describeMcpServer,
+  enabledBrowserExtensionServers,
   getMcpServerStatus,
   hasLocalMcpServerValue,
   getMcpTransportSecurity,
@@ -741,6 +742,71 @@ describe("MCP connections use the URL the settings test uses", () => {
       /Could not reach the MCP server at http:\/\/blocked\.test\/mcp.*CORS/,
     );
     expect(getMcpServerStatus("http://blocked.test/mcp")).toBe("error");
+  });
+});
+
+describe("browser extension server", () => {
+  it("keeps the built-in extension server out of the MCP resolution and policy", () => {
+    const extensionUrl =
+      "chrome-extension://bknpgnjodjmejhlbenhmppbhkbfcglfo/mcp";
+    const globals = [
+      { id: "ext", name: "Browser control", url: extensionUrl },
+      { id: "notes", name: "Notes", url: "http://localhost:9000/mcp" },
+    ];
+    expect(enabledBrowserExtensionServers(globals)).toEqual([
+      {
+        url: extensionUrl,
+        name: "Browser control",
+        enabled: true,
+        globalId: "ext",
+      },
+    ]);
+    expect(
+      enabledBrowserExtensionServers([
+        { id: "ext", url: extensionUrl, disabled: true },
+      ]),
+    ).toEqual([]);
+    const resolved = resolveMcpServers(
+      { mcp_local_server_ids: ["ext", "notes"] },
+      globals,
+    );
+    expect(resolved.map((server) => server.url)).toEqual([
+      "http://localhost:9000/mcp",
+    ]);
+  });
+
+  it("keeps the two per-action columns and hides an action only when both are never", () => {
+    const extensionUrl =
+      "chrome-extension://bknpgnjodjmejhlbenhmppbhkbfcglfo/mcp";
+    const [server] = enabledBrowserExtensionServers([
+      {
+        id: "ext",
+        name: "Browser control",
+        url: extensionUrl,
+        existingToolPolicies: { browser_read: "never", browser_open: "allow" },
+        selfCreatedToolPolicies: { browser_read: "never", browser_close_tab: "allow" },
+      },
+    ]);
+    expect(server.existingToolPolicies).toMatchObject({
+      browser_read: "never",
+      browser_open: "allow",
+    });
+    expect(server.selfCreatedToolPolicies).toMatchObject({
+      browser_read: "never",
+      browser_close_tab: "allow",
+    });
+    // browser_read is never on both columns; the others stay available.
+    expect(server.toolPolicies).toEqual({ browser_read: "never" });
+  });
+
+  it("uses the extension transport for chrome-extension URLs", async () => {
+    const extensionUrl =
+      "chrome-extension://bknpgnjodjmejhlbenhmppbhkbfcglfo/mcp";
+    sdk.names.set(extensionUrl, "chromium-mcp");
+
+    const result = await testMcpServer({ url: extensionUrl, enabled: true });
+    expect(result).toEqual({ name: "chromium-mcp", toolCount: 1 });
+    expect(getMcpServerStatus(extensionUrl)).toBe("ready");
   });
 });
 
