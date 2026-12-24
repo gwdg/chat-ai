@@ -9,6 +9,7 @@ import { isFeedbackEnabled } from "../../utils/modules";
 import {
   normalizeMcpHeaders,
   normalizeMcpToolPolicies,
+  normalizeSiteRules,
 } from "../../agent/mcp";
 import {
   DEFAULT_EXPERIENCE_LEVEL,
@@ -183,6 +184,12 @@ function importUserSettingsState(state, incoming) {
           : {}),
         ...(normalizeMcpToolPolicies(server.selfCreatedToolPolicies)
           ? { selfCreatedToolPolicies: normalizeMcpToolPolicies(server.selfCreatedToolPolicies) }
+          : {}),
+        ...(normalizeSiteRules(server.blockedSites).length
+          ? { blockedSites: normalizeSiteRules(server.blockedSites) }
+          : {}),
+        ...(normalizeSiteRules(server.alwaysAskSites).length
+          ? { alwaysAskSites: normalizeSiteRules(server.alwaysAskSites) }
           : {}),
       }));
   }

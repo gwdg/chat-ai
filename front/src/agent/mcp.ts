@@ -39,6 +39,8 @@ export interface McpServer {
   /** Browser extension: per-action permissions for existing / self-created pages. */
   existingToolPolicies?: Record<string, McpToolPermission>;
   selfCreatedToolPolicies?: Record<string, McpToolPermission>;
+  blockedSites?: string[];
+  alwaysAskSites?: string[];
 }
 
 export interface GlobalMcpServer {
@@ -52,6 +54,8 @@ export interface GlobalMcpServer {
   /** Browser extension: per-action permissions for existing / self-created pages. */
   existingToolPolicies?: Record<string, McpToolPermission>;
   selfCreatedToolPolicies?: Record<string, McpToolPermission>;
+  blockedSites?: string[];
+  alwaysAskSites?: string[];
   /** Disabled servers stay configured but are hidden from chat turns. */
   disabled?: boolean;
 }
@@ -106,6 +110,24 @@ export function normalizeMcpToolPolicies(
     )
     .map(([name, policy]) => [name, policy as McpToolPermission]);
   return entries.length ? Object.fromEntries(entries) : undefined;
+}
+
+export function normalizeSiteRules(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const item of value) {
+    const host = String(item ?? "")
+      .trim()
+      .toLowerCase()
+      .replace(/^[a-z]+:\/\//, "")
+      .split(/[/?#]/)[0]
+      .replace(/^\*\./, "");
+    if (!host || !/^[a-z0-9.-]+$/.test(host) || seen.has(host)) continue;
+    seen.add(host);
+    out.push(host);
+  }
+  return out;
 }
 
 /** Trust and auto-allow are only available over HTTPS or on localhost. */
@@ -219,6 +241,12 @@ export function enabledBrowserExtensionServers(
       ...(Object.keys(hidden).length ? { toolPolicies: hidden } : {}),
       ...(existingToolPolicies ? { existingToolPolicies } : {}),
       ...(selfCreatedToolPolicies ? { selfCreatedToolPolicies } : {}),
+      ...(normalizeSiteRules(server.blockedSites).length
+        ? { blockedSites: normalizeSiteRules(server.blockedSites) }
+        : {}),
+      ...(normalizeSiteRules(server.alwaysAskSites).length
+        ? { alwaysAskSites: normalizeSiteRules(server.alwaysAskSites) }
+        : {}),
     });
   }
   return servers;
@@ -589,6 +617,8 @@ const keyOf = (server: McpServer) => {
     // transport, so changing them must not reuse an old connection.
     sortedPolicies(server.existingToolPolicies),
     sortedPolicies(server.selfCreatedToolPolicies),
+    normalizeSiteRules(server.blockedSites),
+    normalizeSiteRules(server.alwaysAskSites),
   ]);
 };
 
@@ -675,6 +705,10 @@ async function open(server: McpServer): Promise<Connection> {
         toolPolicies: {
           existing: server.existingToolPolicies ?? {},
           selfCreated: server.selfCreatedToolPolicies ?? {},
+        },
+        siteRules: {
+          blocked: normalizeSiteRules(server.blockedSites),
+          alwaysAsk: normalizeSiteRules(server.alwaysAskSites),
         },
       })
     : new extensionTransport.StreamableHTTPClientTransport(new URL(url), {
