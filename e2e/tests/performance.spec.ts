@@ -130,6 +130,12 @@ test.describe("performance budgets", () => {
 
   test("typing a long prompt does not block the main thread", async ({ page }) => {
     await page.goto("/");
+    // The shell creates and loads its first conversation right after boot.
+    // Wait for that render to settle so the loop measures typing, not the load.
+    await expect(
+      page.locator('[data-guide="conversation-menu"]').first(),
+    ).toBeVisible();
+    await page.waitForTimeout(300);
     const input = page.locator('textarea[name="prompt"]');
     await expect(input).toBeVisible();
     await input.click();
