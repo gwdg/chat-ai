@@ -28,7 +28,10 @@ export function DataClassificationPreference() {
 
   return (
     <section className="flex flex-col gap-2">
-      <div data-guide="data-classification-preference">
+      <div
+        data-guide="data-classification-preference"
+        data-settings-anchor="data-classification"
+      >
         <ProfilePreferenceSwitch
           label={t(
             "user_settings.chat_preferences.data_classification.label",
@@ -64,6 +67,7 @@ export default function PrivacySettings() {
               : undefined
           }
           data-guide="privacy-consents"
+          data-settings-anchor="brand-consents"
         >
           <BrandConsentSettings />
         </div>

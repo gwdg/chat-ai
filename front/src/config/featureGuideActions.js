@@ -173,6 +173,11 @@ export function openWorkspaceFiles() {
   if (tab && tab.getAttribute("aria-selected") !== "true") tab.click();
 }
 
+export function openWorkspaceTeam() {
+  const tab = find('[data-guide="meta-tab-team"]');
+  if (tab && tab.getAttribute("aria-selected") !== "true") tab.click();
+}
+
 export function openAgentMenu() {
   if (!find('[data-guide="pin-agent-menu-item"]')) {
     click('[data-guide="agent-menu"]');

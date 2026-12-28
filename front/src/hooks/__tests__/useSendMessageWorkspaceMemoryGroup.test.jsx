@@ -53,6 +53,9 @@ vi.mock("../../config/deployment", async (importOriginal) => ({
   ...(await importOriginal()),
   isFeatureEnabled: (name) => name === "memories",
 }));
+vi.mock("../useExperience", () => ({
+  useExperience: () => ({ level: "advanced" }),
+}));
 
 const localState = (settings = {}) => ({
   id: "chat-1",

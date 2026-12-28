@@ -126,8 +126,25 @@ describe("Conversation top and floating actions", () => {
     expect(undoButton.querySelector("svg")).toBeInTheDocument();
   });
 
-  it("keeps the floating cluster empty when the conversation is too short to undo", () => {
+  it("offers undo when the last LLM reply can be removed even without a trailing draft", () => {
     renderConversation({ localState: shortLocalState });
+
+    expect(
+      screen.getByRole("button", { name: "Close chat" }),
+    ).toBeInTheDocument();
+    expect(within(getFloatingCluster()).getAllByRole("button")).toHaveLength(1);
+  });
+
+  it("keeps the floating cluster empty when there is no reply to undo", () => {
+    renderConversation({
+      localState: {
+        id: "chat-1",
+        messages: [
+          { id: "system", role: "system", content: [] },
+          { id: "user", role: "user", content: [] },
+        ],
+      },
+    });
 
     expect(
       screen.getByRole("button", { name: "Close chat" }),

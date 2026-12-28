@@ -30,17 +30,24 @@ import { ScenarioDocumentation } from "./documentation";
 export async function seedUserSettings(
   target: Page | BrowserContext,
   settings: Record<string, unknown>,
+  interfaceSettings: Record<string, unknown> | null = null,
 ): Promise<void> {
-  await target.addInitScript((seed) => {
-    if (localStorage.getItem("persist:root")) return;
-    localStorage.setItem(
-      "persist:root",
-      JSON.stringify({
-        user_settings: JSON.stringify(seed),
-        _persist: JSON.stringify({ version: 11, reflushed: true }),
-      }),
-    );
-  }, settings);
+  await target.addInitScript(
+    ({ seed, interfaceSeed }) => {
+      if (localStorage.getItem("persist:root")) return;
+      localStorage.setItem(
+        "persist:root",
+        JSON.stringify({
+          user_settings: JSON.stringify(seed),
+          ...(interfaceSeed
+            ? { interface_settings: JSON.stringify(interfaceSeed) }
+            : {}),
+          _persist: JSON.stringify({ version: 11, reflushed: true }),
+        }),
+      );
+    },
+    { seed: settings, interfaceSeed: interfaceSettings },
+  );
 }
 
 export const MOCK_MODELS = [
@@ -258,6 +265,36 @@ export async function dismissWelcome(page: Page): Promise<void> {
     await expect(skip).toBeHidden();
   } catch {
     // First visit only; later navigations in the same test do not show it.
+    return;
+  }
+  // The one-time level chooser opens shortly after the tour closes. Left
+  // open it covers the page, so the next click would be intercepted.
+  const stay = page.locator('[data-guide="experience-onboarding-skip"]');
+  try {
+    await stay.waitFor({ state: "visible", timeout: 2_000 });
+    await stay.click();
+    await expect(stay).toBeHidden();
+  } catch {
+    // The chooser only follows a first visit; a seeded profile never sees it.
+  }
+}
+
+/**
+ * The first-run experience chooser appears once per browser, after the welcome
+ * tour, for a profile still on Beginner. Staying at Beginner is what every
+ * scenario that does not set a level expects; a test that seeds a level never
+ * sees the dialog at all.
+ */
+export async function dismissExperienceChooser(page: Page): Promise<void> {
+  const stay = page.getByRole("button", {
+    name: /^(Stay at Beginner|Bei Einfach bleiben)$/,
+  });
+  try {
+    await stay.waitFor({ state: "visible", timeout: 5_000 });
+    await stay.click();
+    await expect(stay).toBeHidden();
+  } catch {
+    // No chooser on this profile.
   }
 }
 
@@ -265,6 +302,7 @@ export async function dismissWelcome(page: Page): Promise<void> {
 export async function openApp(page: Page, path = "/"): Promise<void> {
   await page.goto(path);
   await dismissWelcome(page);
+  await dismissExperienceChooser(page);
 }
 
 /**

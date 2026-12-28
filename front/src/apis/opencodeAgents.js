@@ -545,7 +545,10 @@ export async function setOpencodeModel(agent, sessionId, model) {
   return request(agent, `/session/${encodeURIComponent(sessionId)}/model`, {
     method: "POST",
     body: JSON.stringify({
-      model: { id: model.id, providerID: model.providerID },
+      model: {
+        id: model.opencodeModelId ?? model.id,
+        providerID: model.providerID,
+      },
     }),
   });
 }

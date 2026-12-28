@@ -70,6 +70,41 @@ export async function getChatWorkspaceBundle(
         provider.close?.();
       }
     }
+
+    // The bundle's own tree is the oldest linked workspace. A chat attached to
+    // several workspaces still has to reach the other workspaces' chat folders:
+    // `/chats/<conversation id>` is unique, so merging those mounts adds no
+    // collision and `ls /chats/<id>` works for a folder `workspace_list` named.
+    for (const extra of links.slice(1)) {
+      const extraSources = await db.workspace_sources
+        .where("workspaceId")
+        .equals(extra.workspaceId)
+        .toArray();
+      const extraMounts = await db.workspace_mounts
+        .where("workspaceId")
+        .equals(extra.workspaceId)
+        .toArray();
+      for (const mount of extraMounts) {
+        const path = mount.path.startsWith("/")
+          ? mount.path
+          : `/${mount.path}`;
+        if (!path.startsWith("/chats/")) continue;
+        const source = extraSources.find(
+          (candidate) => candidate.id === mount.sourceId,
+        );
+        if (!source || source.kind !== "chat") continue;
+        if (mounts.some(({ mount: existing }) => existing.path === path)) {
+          continue;
+        }
+        const provider = createProvider(source);
+        try {
+          await provider.connect();
+          mounts.push({ mount, provider });
+        } catch {
+          provider.close?.();
+        }
+      }
+    }
   } catch (error) {
     close();
     throw error;

@@ -38,6 +38,9 @@ vi.mock("../../../context/FeatureGuideContext", () => ({
 vi.mock("react-redux", () => ({
   useSelector: () => [],
 }));
+vi.mock("../../../hooks/useExperience", () => ({
+  useExperience: () => ({ level: "advanced" }),
+}));
 
 const openCatalog = () =>
   fireEvent.click(screen.getByRole("button", { name: /browse tutorials/i }));

@@ -702,7 +702,7 @@ export default function EncryptionSettings({ modelsData }) {
   };
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-6" data-settings-anchor="e2ee-keys">
       <p className="text-xs leading-relaxed text-base-content/70">
         {t("e2ee.description")}
       </p>

@@ -39,7 +39,7 @@ export default function DefaultModelSelector({ modelsData }) {
   };
 
   return (
-    <section className="flex flex-col gap-3">
+    <section className="flex flex-col gap-3" data-settings-anchor="default-model">
       <div className="flex min-w-0 items-start justify-between gap-3">
         <div className="min-w-0">
           <h3 className="text-sm font-medium text-base-content">

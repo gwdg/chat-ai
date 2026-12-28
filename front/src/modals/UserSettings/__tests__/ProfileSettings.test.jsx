@@ -194,13 +194,15 @@ describe("ProfileSettings", () => {
 
     // The switch moved out of Chat preferences into this section.
     expect(
-      screen.queryByRole("switch", { name: /Send feedback to the operator/ }),
+      screen.queryByRole("switch", {
+        name: /Send answer feedback to the operator/,
+      }),
     ).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("tab", { name: "Feedback" }));
 
     const preference = screen.getByRole("switch", {
-      name: /Send feedback to the operator/,
+      name: /Send answer feedback to the operator/,
     });
     // The store stub resolves the preference to on.
     expect(preference).toHaveAttribute("aria-checked", "true");

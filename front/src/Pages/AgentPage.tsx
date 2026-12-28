@@ -186,15 +186,34 @@ export default function AgentPage() {
     }
   }, [agent, bridge.status, bridge.error, t]);
 
-  const sidebarState = useMemo(
-    () => ({ id: "", title: "", messages: [], folderId: null, settings: { model: "" } }),
-    [],
-  );
+  // The header and the agent composer share one model state, so both pickers
+  // show and change the agent's actual model with the main chat's model list.
+  const [modelState, setModelState] = useState(() => ({
+    id: "",
+    title: "",
+    messages: [],
+    folderId: null,
+    settings: {
+      model: null,
+      data_classification: agent?.dataClassification,
+    },
+  }));
+  useEffect(() => {
+    if (!agent) return;
+    setModelState((prev) => ({
+      ...prev,
+      id: "",
+      settings: {
+        ...prev.settings,
+        data_classification: agent.dataClassification,
+      },
+    }));
+  }, [agent?.id, agent?.dataClassification]);
 
   return (
     <AppFrame
-      localState={sidebarState}
-      setLocalState={() => {}}
+      localState={modelState}
+      setLocalState={setModelState}
       userData={userData}
       modelsData={modelsData}
     >
@@ -214,6 +233,9 @@ export default function AgentPage() {
               <AgentConversation
                 agent={agent}
                 modelsData={modelsData}
+                userData={userData}
+                modelState={modelState}
+                setModelState={setModelState}
                 onOpenFile={openConversationFile}
                 bridgeStatus={bridge.status}
                 bridgeError={bridge.error}

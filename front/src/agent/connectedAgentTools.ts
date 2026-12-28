@@ -73,6 +73,24 @@ export type ConnectedAgentContext = {
   agents: ConnectedAgent[];
 };
 
+/**
+ * The system-prompt paragraph that names the agents attached to this chat's workspace.
+ * It is empty when there are none: a "no agents attached" line made models open a
+ * greeting with that observation instead of answering, and `connected_agentic_coding_status`
+ * is what answers the question when the user asks. An empty paragraph also keeps the
+ * tools' own descriptions as the only place that mentions agentic coding agents.
+ */
+export function connectedAgentsPrompt(
+  agents: { agent: { id: string; name?: string } }[],
+): string {
+  if (!agents.length) return "";
+  return `Agentic coding agents connected to this chat's workspace: ${agents
+    .map(({ agent }) => `${agent.name || agent.id} (${agent.id})`)
+    .join(
+      ", ",
+    )}. They are available through connected_agentic_coding_status, connected_agentic_coding_list_sessions, connected_agentic_coding_history, connected_agentic_coding_switch_session, connected_agentic_coding_remove_session, connected_agentic_coding_files, connected_agentic_coding_read_file, and connected_agentic_coding_fetch_file. Access is limited to those agents and to the sessions attached to this chat's workspace; use connected_agentic_coding_list_sessions to see them, connected_agentic_coding_switch_session to change the active session, connected_agentic_coding_remove_session only when the user explicitly asks to remove one, and connected_agentic_coding_fetch_file for images, PDFs, and other binary files. Never claim to see sessions that are not listed.`;
+}
+
 async function connectedAgents(
   conversationId: string,
 ): Promise<ConnectedAgentContext> {
@@ -173,16 +191,16 @@ export async function createConnectedAgentTools(
   };
 
   const statusTool: AgentTool<any> = {
-    name: "connected_agents_status",
-    label: "Connected agent status",
+    name: "connected_agentic_coding_status",
+    label: "Connected agentic coding agent status",
     description:
-      "Check the connection and session status of agents connected to this chat's workspace. Call without an agent to list every connected agent.",
+      "Check the connection and session status of agentic coding agents connected to this chat's workspace. Call without an agent to list every connected agentic coding agent.",
     parameters: Type.Object({
       agent: Type.Optional(Type.String()),
     }),
     execute: async (_id, args) => {
       if (!agents.length) {
-        return text("No agents are attached to this chat's workspace.");
+        return text("No agentic coding agents are attached to this chat's workspace.");
       }
       const selected = args.agent
         ? [findEntry(args.agent)].filter(Boolean)
@@ -215,10 +233,10 @@ export async function createConnectedAgentTools(
   };
 
   const historyTool: AgentTool<any> = {
-    name: "connected_agent_history",
-    label: "Connected agent history",
+    name: "connected_agentic_coding_history",
+    label: "Connected agentic coding agent history",
     description:
-      "Read recent messages from an agent connected to this chat's workspace. Only sessions attached to this chat's workspace are readable; the active session is used by default. Pass a session id or title from connected_agent_list_sessions to read another session or subagent.",
+      "Read recent messages from an agentic coding agent connected to this chat's workspace. Only sessions attached to this chat's workspace are readable; the active session is used by default. Pass a session id or title from connected_agentic_coding_list_sessions to read another session or subagent.",
     parameters: Type.Object({
       agent: Type.String(),
       session: Type.Optional(Type.String()),
@@ -233,7 +251,7 @@ export async function createConnectedAgentTools(
         const { session } = await findSession(entry, args.session);
         if (!session) {
           return text(
-            "Session not found. Only sessions attached to this chat's workspace are reachable; use connected_agent_list_sessions to see them.",
+            "Session not found. Only sessions attached to this chat's workspace are reachable; use connected_agentic_coding_list_sessions to see them.",
           );
         }
         sessionId = session.id;
@@ -243,7 +261,7 @@ export async function createConnectedAgentTools(
         const allowed = await allowedSessionIds(entry);
         if (allowed && !allowed.has(sessionId)) {
           return text(
-            `The agent's active session (${sessionId}) is not attached to this chat's workspace. Use connected_agent_list_sessions to see the sessions this chat can read.`,
+            `The agent's active session (${sessionId}) is not attached to this chat's workspace. Use connected_agentic_coding_list_sessions to see the sessions this chat can read.`,
           );
         }
       }
@@ -276,10 +294,10 @@ export async function createConnectedAgentTools(
   };
 
   const sessionsTool: AgentTool<any> = {
-    name: "connected_agent_list_sessions",
-    label: "List connected agent sessions",
+    name: "connected_agentic_coding_list_sessions",
+    label: "List connected agentic coding agent sessions",
     description:
-      "List the sessions of an agent connected to this chat's workspace, including nested subagent sessions, with their ids and the active session. Only sessions attached to this chat's workspace are listed.",
+      "List the sessions of an agentic coding agent connected to this chat's workspace, including nested subagent sessions, with their ids and the active session. Only sessions attached to this chat's workspace are listed.",
     parameters: Type.Object({
       agent: Type.String(),
     }),
@@ -310,10 +328,10 @@ export async function createConnectedAgentTools(
   };
 
   const switchSessionTool: AgentTool<any> = {
-    name: "connected_agent_switch_session",
-    label: "Switch connected agent session",
+    name: "connected_agentic_coding_switch_session",
+    label: "Switch connected agentic coding agent session",
     description:
-      "Switch an agent connected to this chat's workspace to one of its sessions or subagent sessions. Only sessions attached to this chat's workspace can be switched to. Use connected_agent_list_sessions first to get the session id or title.",
+      "Switch an agentic coding agent connected to this chat's workspace to one of its sessions or subagent sessions. Only sessions attached to this chat's workspace can be switched to. Use connected_agentic_coding_list_sessions first to get the session id or title.",
     parameters: Type.Object({
       agent: Type.String(),
       session: Type.String(),
@@ -352,10 +370,10 @@ export async function createConnectedAgentTools(
   };
 
   const removeSessionTool: AgentTool<any> = {
-    name: "connected_agent_remove_session",
-    label: "Remove connected agent session",
+    name: "connected_agentic_coding_remove_session",
+    label: "Remove connected agentic coding agent session",
     description:
-      "Delete a session or subagent session from an agent connected to this chat's workspace. Only sessions attached to this chat's workspace can be removed. Only use this when the user explicitly asks to remove that session. If the active session is removed, another session is selected or a new one is created.",
+      "Delete a session or subagent session from an agentic coding agent connected to this chat's workspace. Only sessions attached to this chat's workspace can be removed. Only use this when the user explicitly asks to remove that session. If the active session is removed, another session is selected or a new one is created.",
     parameters: Type.Object({
       agent: Type.String(),
       session: Type.String(),
@@ -384,10 +402,10 @@ export async function createConnectedAgentTools(
   };
 
   const filesTool: AgentTool<any> = {
-    name: "connected_agent_files",
-    label: "Connected agent files",
+    name: "connected_agentic_coding_files",
+    label: "Connected agentic coding agent files",
     description:
-      "List files in an agent connected to this chat's workspace.",
+      "List files in an agentic coding agent connected to this chat's workspace.",
     parameters: Type.Object({
       agent: Type.String(),
       path: Type.Optional(Type.String()),
@@ -421,10 +439,10 @@ export async function createConnectedAgentTools(
   };
 
   const readTool: AgentTool<any> = {
-    name: "connected_agent_read_file",
-    label: "Read connected agent file",
+    name: "connected_agentic_coding_read_file",
+    label: "Read connected agentic coding agent file",
     description:
-      "Read a UTF-8 file from an agent connected to this chat's workspace.",
+      "Read a UTF-8 file from an agentic coding agent connected to this chat's workspace.",
     parameters: Type.Object({
       agent: Type.String(),
       path: Type.String(),
@@ -462,10 +480,10 @@ export async function createConnectedAgentTools(
   };
 
   const fetchTool: AgentTool<any> = {
-    name: "connected_agent_fetch_file",
-    label: "Fetch connected agent file",
+    name: "connected_agentic_coding_fetch_file",
+    label: "Fetch connected agentic coding agent file",
     description:
-      "Copy any file, including images and PDFs, from an agent connected to this chat's workspace into this chat as an attachment.",
+      "Copy any file, including images and PDFs, from an agentic coding agent connected to this chat's workspace into this chat as an attachment.",
     parameters: Type.Object({
       agent: Type.String(),
       path: Type.String(),

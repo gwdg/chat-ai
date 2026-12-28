@@ -3,6 +3,7 @@ import {
   isCompactViewport,
   openApp,
   openSidebar,
+  seedUserSettings,
   sendPrompt,
   test,
 } from "./fixtures";
@@ -29,6 +30,29 @@ const rightPanel = (page: Parameters<typeof isCompactViewport>[0]) =>
     .locator("aside")
     .filter({ has: page.locator('[data-guide="meta-tab-strip"]') })
     .last();
+
+// The layout specs are about the shell, not the experience presets: the right
+// panel and the Data tab are Intermediate surfaces, so the profile is seeded at
+// that level before each test. A partial interface seed replaces the slice, so
+// the docked sidebar is named as well.
+test.beforeEach(async ({ page }) => {
+  await seedUserSettings(
+    page,
+    {
+      experience: {
+        level: "intermediate",
+        manage: { arcanas: false, mcp_servers: false, agents: false },
+        ui: {},
+      },
+    },
+    {
+      show_tour: false,
+      experience_onboarding_dismissed: true,
+      show_sidebar: true,
+      show_settings: false,
+    },
+  );
+});
 
 test.describe("panel layout", () => {
   test("keeps the left sheet, the chat and the right panel in one stack", async ({
@@ -254,6 +278,10 @@ test.describe("panel layout", () => {
     // The preview is the fourth layer: a chat attachment opens it above the
     // panel stack, full screen in compact mode.
     await openApp(page, "/chat");
+    // `/chat` resolves to a stored conversation (or a new one) in an effect, so
+    // the URL settles a moment after the page loads. Sending before that lands
+    // on a conversation the navigation then replaces.
+    await expect(page).toHaveURL(/\/chat\/[0-9a-f-]{36}/);
     await page
       .locator('.prompt-area input[type="file"]:not([accept])')
       .first()

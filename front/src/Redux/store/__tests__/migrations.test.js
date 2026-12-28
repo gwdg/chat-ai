@@ -7,7 +7,7 @@ import { migrations } from "../migrations";
  * in place therefore has to return the state as well, or an upgrade resets
  * every persisted setting to its default.
  */
-const migrateFrom = (state, inboundVersion, currentVersion = 12) =>
+const migrateFrom = (state, inboundVersion, currentVersion = 13) =>
   Object.keys(migrations)
     .map(Number)
     .filter((version) => version > inboundVersion && version <= currentVersion)
@@ -30,7 +30,8 @@ describe("redux migration contract", () => {
 
     const migrated = migrateFrom(state, 10);
 
-    expect(migrated.user_settings.advanced_mode).toBe(true);
+    expect(migrated.user_settings.experience.level).toBe("advanced");
+    expect(migrated.user_settings).not.toHaveProperty("advanced_mode");
     expect(migrated.user_settings.memories).toEqual([{ id: "m1" }]);
   });
 
@@ -46,7 +47,8 @@ describe("redux migration contract", () => {
 
     const migrated = migrateFrom(state, 8);
 
-    expect(migrated.user_settings.advanced_mode).toBe(true);
+    expect(migrated.user_settings.experience.level).toBe("advanced");
+    expect(migrated.user_settings).not.toHaveProperty("advanced_mode");
     expect(migrated.user_settings.mcp_servers).toEqual([
       { id: "mine", url: "http://localhost:9000/mcp" },
     ]);
@@ -126,5 +128,61 @@ describe("redux migration 12", () => {
     const state = {};
     migrate(state);
     expect(state.user_settings).toEqual({});
+  });
+});
+
+describe("redux migration 13", () => {
+  const migrate = (state) => migrations[13](state);
+
+  it("maps advanced_mode true to Advanced with every edit area on", () => {
+    const state = { user_settings: { advanced_mode: true } };
+    migrate(state);
+    expect(state.user_settings.experience).toEqual({
+      level: "advanced",
+      manage: { arcanas: true, mcp_servers: true, agents: true },
+    });
+    expect(state.user_settings).not.toHaveProperty("advanced_mode");
+  });
+
+  it("maps advanced_mode false to Beginner with the edit areas off", () => {
+    const state = { user_settings: { advanced_mode: false } };
+    migrate(state);
+    expect(state.user_settings.experience).toEqual({
+      level: "beginner",
+      manage: { arcanas: false, mcp_servers: false, agents: false },
+    });
+    expect(state.user_settings).not.toHaveProperty("advanced_mode");
+  });
+
+  it("defaults a profile without the old flag to Beginner", () => {
+    const state = { user_settings: {} };
+    migrate(state);
+    expect(state.user_settings.experience.level).toBe("beginner");
+  });
+
+  it("keeps an experience level that already exists", () => {
+    const state = {
+      user_settings: {
+        advanced_mode: true,
+        experience: {
+          level: "intermediate",
+          manage: { arcanas: false, mcp_servers: true, agents: false },
+        },
+      },
+    };
+    migrate(state);
+    expect(state.user_settings.experience.level).toBe("intermediate");
+    expect(state.user_settings.experience.manage).toEqual({
+      arcanas: false,
+      mcp_servers: true,
+      agents: false,
+    });
+    expect(state.user_settings).not.toHaveProperty("advanced_mode");
+  });
+
+  it("works without a user_settings slice", () => {
+    const state = {};
+    migrate(state);
+    expect(state.user_settings.experience.level).toBe("beginner");
   });
 });

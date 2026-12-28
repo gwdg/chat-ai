@@ -7,7 +7,14 @@ import {
   isSafeSettings,
 } from "../../utils/dataSafety";
 
-export default function SendButton({localState, setLocalState, handleSend, prompt}) {
+export default function SendButton({
+  localState,
+  setLocalState,
+  handleSend,
+  prompt,
+  teamMembers = [],
+  modelsData = [],
+}) {
     const { t } = useTranslation();
     const sendWithEnter = useSendWithEnter();
     const sendShortcutKey = sendWithEnter
@@ -18,8 +25,9 @@ export default function SendButton({localState, setLocalState, handleSend, promp
     ? localState.messages[localState.messages.length - 2]?.loading || false
     : false;
     const attachments = localState.messages[localState.messages.length - 1].content.slice(1);
-    const isSafe = isSafeSettings(localState);
-    const blocked = isDataClassificationBlocked(localState);
+    const safetyContext = { teamMembers, modelsData };
+    const isSafe = isSafeSettings(localState, safetyContext);
+    const blocked = isDataClassificationBlocked(localState, safetyContext);
 
     if (loading) return null;
 

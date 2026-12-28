@@ -33,6 +33,7 @@ type ArcanaEditorPanelProps = {
   focus?: "upload";
   onFiles?: (files: RagFile[]) => void;
   onClose?: () => void;
+  readOnly?: boolean;
 };
 
 /**
@@ -50,6 +51,7 @@ export default function ArcanaEditorPanel({
   focus,
   onFiles,
   onClose,
+  readOnly = false,
 }: ArcanaEditorPanelProps) {
   const { t } = useTranslation();
   const [width, setWidth] = useState(readWidth);
@@ -126,6 +128,7 @@ export default function ArcanaEditorPanel({
           focus={focus}
           onFiles={onFiles}
           framed={false}
+          readOnly={readOnly}
         />
       </div>
     </aside>

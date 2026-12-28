@@ -8,6 +8,7 @@ import {
   isAgentServerUnavailable,
   listOpencodeFiles,
   listOpencodeSessionChildren,
+  setOpencodeModel,
   subscribeOpencodeEvents,
 } from "../opencodeAgents";
 
@@ -414,6 +415,32 @@ describe("opencodeAgents tunnel mode", () => {
     expect(JSON.parse(fetch.mock.calls[0][1].body).chat_ai_http).toMatchObject({
       path: "/agents/service-1/opencode/v1/api/event",
       stream: true,
+    });
+  });
+});
+
+
+describe("setOpencodeModel", () => {
+  it("prefers the OpenCode model id when set", async () => {
+    const fetch = vi.fn(async () => jsonResponse({}));
+    vi.stubGlobal("fetch", fetch);
+    const agent = {
+      id: "local-1",
+      serverUrl: "http://127.0.0.1:9000",
+      username: "opencode",
+      password: "secret",
+    };
+
+    await setOpencodeModel(agent, "session-1", {
+      id: "model-a",
+      opencodeModelId: "provider/model-a",
+      providerID: "gwdg",
+    });
+
+    const [url, init] = fetch.mock.calls[0];
+    expect(url).toBe("http://127.0.0.1:9000/api/session/session-1/model");
+    expect(JSON.parse(init.body)).toEqual({
+      model: { id: "provider/model-a", providerID: "gwdg" },
     });
   });
 });

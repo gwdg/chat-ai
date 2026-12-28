@@ -39,6 +39,9 @@ vi.mock("../../../db", () => ({
 vi.mock("../../../modals/ModalContext", () => ({
   useModal: () => ({ openModal }),
 }));
+vi.mock("../../../hooks/useExperience", () => ({
+  useExperience: () => ({ level: "advanced" }),
+}));
 
 const localState = { settings: { memory_mode_override: "default" } };
 
