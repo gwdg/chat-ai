@@ -33,6 +33,7 @@ import { beginMcpConfirmationSession } from "../agent/mcpConfirmation";
 import i18n from "../i18n";
 import { isArcanasEnabled, isChoicesEnabled, isToolsEnabled } from "./modules";
 import { appendArcanaDocumentMarkers } from "./arcanaDocuments";
+import { getWorkspaceInstructionsPrompt } from "../workspace/instructions";
 import {
   arcanaSharesFromSettings,
   parseArcanaShareRef,
@@ -1111,6 +1112,15 @@ const sendMessage = async ({
         },
         { role: "assistant", content: null }
       );
+    }
+
+    // Workspace and chat-folder instructions are captured once, on the first
+    // request. Later edits stay out of this chat; the snapshot is reused.
+    const workspaceInstructions = await getWorkspaceInstructionsPrompt(conversationId);
+    if (workspaceInstructions) {
+      systemPromptAPI = systemPromptAPI
+        ? `${systemPromptAPI}\n\n${workspaceInstructions}`
+        : workspaceInstructions;
     }
 
     // Set system prompt in conversationForAPI

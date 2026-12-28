@@ -260,14 +260,14 @@ into the nested shape the UI uses. Raw table access (`db.messages`, `db.content_
 
 ### 4.3 Dexie migrations
 
-`db/index.ts` is at **version 20**. A new *indexed* field needs a new `this.version(n).stores({...})`
+`db/index.ts` is at **version 21**. A new *indexed* field needs a new `this.version(n).stores({...})`
 block plus an `.upgrade()` that backfills existing rows — this is how `folderId` (v3),
 `hasFirstPrompt` (v4), `lastOpenedAt` (v5), the workspace tables (v6-v8),
 `workspace_file_references` (v9), the default Arcana filesystem source (v10), the default
 browser source with the shared browser tree (v11), the `arcana_v2` → `arcana_tools` tool-toggle
 rename (v15), the per-workspace browser tree (v16), the `tools.browser_storage` default flip
 (v17), the encrypted-sync bookkeeping tables (v18), the workspace-tree duplicate collapse
-(v19), and the removal of the retired Arcana drives and their mounts (v20) were added. A field that is only stored and never
+(v19), the removal of the retired Arcana drives and their mounts (v20), and the per-conversation `/AGENTS.md` instruction snapshot (v21) were added. A field that is only stored and never
 queried needs **no** version bump; Dexie keeps unindexed properties on the row as-is. A version
 bump and `.upgrade()` are still appropriate when existing rows need a backfill. Never edit an
 existing version block: users have live databases.

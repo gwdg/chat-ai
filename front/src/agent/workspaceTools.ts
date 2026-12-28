@@ -108,6 +108,22 @@ const noWorkspaceFiles: WorkspaceFileAccess = (() => {
   };
 })();
 
+// SAIA account drives are provisioned into every workspace as soon as their
+// health probe answers. They become chat-accessible only after the user mounts
+// something from them; an unlinked drive must not be reachable just because its
+// source row exists.
+const LINK_REQUIRED_KINDS = new Set(["saia-fs", "saia-rag"]);
+
+function chatAccessibleSources(
+  sources: WorkspaceSourceRow[],
+  mounts: WorkspaceMountRow[],
+): WorkspaceSourceRow[] {
+  const linked = new Set(mounts.map((mount) => mount.sourceId));
+  return sources.filter(
+    (source) => !LINK_REQUIRED_KINDS.has(source.kind) || linked.has(source.id),
+  );
+}
+
 async function loadWorkspaces(workspaceIds: string[]): Promise<WorkspaceBundle[]> {
   const [rows, sources, mounts, links] = await Promise.all([
     listWorkspacesByIds(workspaceIds),
@@ -115,18 +131,26 @@ async function loadWorkspaces(workspaceIds: string[]): Promise<WorkspaceBundle[]
     listWorkspaceMounts(workspaceIds),
     getWorkspaceAgentLinks(workspaceIds),
   ]);
-  return rows.map((workspace) => ({
-    workspace,
-    sources: sources.filter((source) => source.workspaceId === workspace.id),
-    mounts: mounts.filter((mount) => mount.workspaceId === workspace.id),
-    agentIds: [
-      ...new Set(
-        links
-          .filter((link) => link.workspaceId === workspace.id)
-          .map((link) => link.agentId),
+  return rows.map((workspace) => {
+    const workspaceMounts = mounts.filter(
+      (mount) => mount.workspaceId === workspace.id,
+    );
+    return {
+      workspace,
+      sources: chatAccessibleSources(
+        sources.filter((source) => source.workspaceId === workspace.id),
+        workspaceMounts,
       ),
-    ],
-  }));
+      mounts: workspaceMounts,
+      agentIds: [
+        ...new Set(
+          links
+            .filter((link) => link.workspaceId === workspace.id)
+            .map((link) => link.agentId),
+        ),
+      ],
+    };
+  });
 }
 
 export async function createWorkspaceTools(
