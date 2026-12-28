@@ -40,6 +40,23 @@ describe("ReadOnlyProvider", () => {
     });
   });
 
+  it("forwards a permission request to the wrapped provider", async () => {
+    const requestAccess = vi.fn(async () => {});
+    const provider = new ReadOnlyProvider(inner({ requestAccess }));
+
+    await provider.requestAccess();
+
+    expect(requestAccess).toHaveBeenCalledTimes(1);
+  });
+
+  it("refuses a permission request when the wrapped provider has no grant to renew", async () => {
+    const provider = new ReadOnlyProvider(inner());
+
+    await expect(provider.requestAccess()).rejects.toMatchObject({
+      code: "UNSUPPORTED",
+    });
+  });
+
   it("passes reads through and refuses every write", async () => {
     const wrapped = inner();
     const provider = new ReadOnlyProvider(wrapped);

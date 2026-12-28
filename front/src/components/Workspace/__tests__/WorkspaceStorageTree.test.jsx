@@ -61,6 +61,7 @@ const h = vi.hoisted(() => ({
   pickDirectory: vi.fn(),
   saveEntries: vi.fn(async () => []),
   runTransfer: vi.fn(async () => {}),
+  reconnect: vi.fn(async () => true),
 }));
 
 vi.mock("../../../db/workspaceDb", () => ({
@@ -82,7 +83,10 @@ vi.mock("../../../modals/ModalContext", () => ({
 }));
 
 vi.mock("../../../workspace/useWorkspaceProviders", () => ({
-  useWorkspaceProviders: () => ({ providers: h.providers, reconnect: vi.fn() }),
+  useWorkspaceProviders: () => ({
+    providers: h.providers,
+    reconnect: h.reconnect,
+  }),
 }));
 
 vi.mock("../../../workspace/workspaceRoot", () => ({
@@ -154,6 +158,8 @@ beforeEach(() => {
   h.saveEntries.mockResolvedValue([]);
   h.runTransfer.mockReset();
   h.runTransfer.mockResolvedValue(undefined);
+  h.reconnect.mockReset();
+  h.reconnect.mockResolvedValue(true);
   h.rootProvider.remove.mockClear();
   h.rootProvider.connect.mockClear();
   h.rootProvider.rename.mockClear();
@@ -315,6 +321,111 @@ describe("WorkspaceStorageTree", () => {
 
     expect(await screen.findByText("a.jpg")).toBeInTheDocument();
     expect(provider.list).toHaveBeenCalledWith("/Photos");
+  });
+
+  it("renews a local folder's permission before opening it", async () => {
+    const provider = {
+      sourceId: "dev-1",
+      kind: "local",
+      status: "needs-permission",
+      capabilities: {},
+      connect: vi.fn(async () => {}),
+      list: vi.fn(async () => ({
+        entries: [
+          {
+            sourceId: "dev-1",
+            path: "/Photos/a.jpg",
+            name: "a.jpg",
+            kind: "file",
+          },
+        ],
+      })),
+    };
+    h.sources = [
+      {
+        id: "dev-1",
+        kind: "local",
+        label: "Phone",
+        readOnly: false,
+        status: "needs-permission",
+      },
+    ];
+    h.mounts = [mountRow];
+    h.providers = new Map([["dev-1", provider]]);
+    h.listWorkspaceRoot.mockResolvedValue([
+      entry("/Phone", "dir", { local: false, mount: mountRow }),
+    ]);
+    h.reconnect.mockImplementation(async (sourceId) => {
+      if (sourceId !== "dev-1") return false;
+      provider.status = "connected";
+      return true;
+    });
+
+    render(<WorkspaceStorageTree workspaceId="ws-1" />);
+    fireEvent.click(await screen.findByText("Phone"));
+
+    expect(await screen.findByText("a.jpg")).toBeInTheDocument();
+    expect(h.reconnect).toHaveBeenCalledWith("dev-1");
+    expect(provider.connect).not.toHaveBeenCalled();
+  });
+
+  it("offers reconnect on a mounted folder that lost permission", async () => {
+    const provider = {
+      sourceId: "dev-1",
+      kind: "local",
+      status: "connected",
+      capabilities: {},
+      connect: vi.fn(async () => {}),
+      list: vi
+        .fn()
+        .mockRejectedValueOnce(
+          new WorkspaceError("PERMISSION_DENIED", "Permission denied"),
+        )
+        .mockResolvedValue({
+          entries: [
+            {
+              sourceId: "dev-1",
+              path: "/Photos/a.jpg",
+              name: "a.jpg",
+              kind: "file",
+            },
+          ],
+        }),
+    };
+    h.sources = [
+      {
+        id: "dev-1",
+        kind: "local",
+        label: "Phone",
+        readOnly: false,
+        status: "needs-permission",
+      },
+    ];
+    h.mounts = [mountRow];
+    h.providers = new Map([["dev-1", provider]]);
+    h.listWorkspaceRoot.mockResolvedValue([
+      entry("/Phone", "dir", { local: false, mount: mountRow }),
+    ]);
+
+    render(<WorkspaceStorageTree workspaceId="ws-1" />);
+    fireEvent.click(await screen.findByText("Phone"));
+
+    expect(
+      await screen.findByText(
+        "Could not open “Phone”: Permission denied",
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/Browser permission for this folder expired/i),
+    ).toBeInTheDocument();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Reconnect folder" }),
+    );
+
+    await waitFor(() =>
+      expect(h.reconnect).toHaveBeenCalledWith("dev-1"),
+    );
+    expect(await screen.findByText("a.jpg")).toBeInTheDocument();
   });
 
   it("titles the pane and refreshes without a path or add-source button", async () => {

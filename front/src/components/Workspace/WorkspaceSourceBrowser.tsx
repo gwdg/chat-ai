@@ -175,7 +175,7 @@ export function QuotaMeter({
  * source, plus the aggregated numbers each drive card shows.
  */
 export function useSourceQuotas(sources: WorkspaceSourceRow[]) {
-  const { providers } = useWorkspaceProviders(sources);
+  const { providers, reconnect } = useWorkspaceProviders(sources);
   const [quotas, setQuotas] = useState<Record<string, QuotaInfo | null>>({});
 
   const localSources = useMemo(
@@ -254,6 +254,7 @@ export function useSourceQuotas(sources: WorkspaceSourceRow[]) {
 
   return {
     providers,
+    reconnect,
     quotas,
     localSources,
     mcpSources,
@@ -308,13 +309,22 @@ export default function WorkspaceSourceBrowser({
     () => (conversationRows ?? []) as Conversation[],
     [conversationRows],
   );
-  const { providers, quotas, localSources, mcpSources, ragSource, saiaSource } =
-    useSourceQuotas(sources);
+  const {
+    providers,
+    reconnect,
+    quotas,
+    localSources,
+    mcpSources,
+    ragSource,
+    saiaSource,
+  } = useSourceQuotas(sources);
   const [view, setView] = useState<View | null>(null);
   const [path, setPath] = useState("/");
   const [rows, setRows] = useState<Row[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [connectionRevision, setConnectionRevision] = useState(0);
+  const [reconnectingId, setReconnectingId] = useState<string | null>(null);
   const [selected, setSelected] = useState<Map<string, SourcesSelection>>(
     new Map(),
   );
@@ -601,6 +611,7 @@ export default function WorkspaceSourceBrowser({
     conversations,
     conversationTitle,
     ragRevision,
+    connectionRevision,
     t,
   ]);
 
@@ -797,6 +808,22 @@ export default function WorkspaceSourceBrowser({
     });
   };
 
+  const reconnectSource = useCallback(
+    async (sourceId: string) => {
+      setReconnectingId(sourceId);
+      try {
+        await reconnect(sourceId);
+      } catch {
+        // The source row still carries the failure; relist below.
+      } finally {
+        // Relist even when the request was refused so the error stays visible.
+        setConnectionRevision((value) => value + 1);
+        setReconnectingId(null);
+      }
+    },
+    [reconnect],
+  );
+
   const openRow = (row: Row) => {
     if (!view) return;
     if (view.drive === "device" && view.level === "drives") {
@@ -804,13 +831,27 @@ export default function WorkspaceSourceBrowser({
         ? localById.get(row.referenceId)
         : undefined;
       if (source) {
-        setPath("/");
-        setView({
-          drive: "device",
-          level: "source",
-          sourceId: source.id,
-          label: source.label?.trim() || source.id,
-        });
+        const provider = providers.get(source.id);
+        const needsAccess =
+          source.kind === "local" &&
+          (source.status === "needs-permission" ||
+            provider?.status === "needs-permission");
+        const open = () => {
+          setPath("/");
+          setView({
+            drive: "device",
+            level: "source",
+            sourceId: source.id,
+            label: source.label?.trim() || source.id,
+          });
+        };
+        if (needsAccess) {
+          // Opening the source is a user gesture, so this is where the browser
+          // can show its permission dialog again after a restart.
+          void reconnectSource(source.id).then(open);
+        } else {
+          open();
+        }
       }
       return;
     }
@@ -1099,6 +1140,14 @@ export default function WorkspaceSourceBrowser({
   const deviceRoot = view?.drive === "device" && view.level === "drives";
   const deviceEmpty =
     deviceRoot && !loading && !error && rows.length === 0;
+  const openDeviceSource =
+    view?.drive === "device" && view.level === "source"
+      ? localById.get(view.sourceId)
+      : undefined;
+  const openDeviceNeedsPermission =
+    openDeviceSource?.kind === "local" &&
+    (openDeviceSource.status === "needs-permission" ||
+      viewProvider?.status === "needs-permission");
 
   // The same pills the workspace tree shows, so a folder reads "device" here and in the tree.
   const badgeForSource = useCallback(
@@ -1421,9 +1470,39 @@ export default function WorkspaceSourceBrowser({
                 </span>
               </div>
             ) : error ? (
-              <div className="flex items-start gap-1.5 p-2 text-[11px] text-error">
-                <AlertCircle size={14} className="mt-0.5 shrink-0" />
-                <span className="min-w-0 break-words">{error}</span>
+              <div
+                data-guide="workspace-source-error"
+                className="flex flex-col gap-1.5 p-2 text-[11px]"
+              >
+                <div className="flex items-start gap-1.5 text-error">
+                  <AlertCircle size={14} className="mt-0.5 shrink-0" />
+                  <span className="min-w-0 break-words">{error}</span>
+                </div>
+                {openDeviceNeedsPermission && openDeviceSource && (
+                  <div
+                    data-guide="workspace-source-permission"
+                    className="flex flex-col gap-1.5 rounded-lg border border-warning/40 bg-warning/10 p-2 text-warning"
+                  >
+                    <span className="text-[10px] leading-snug">
+                      {t("workspace.source_browser.permission_expired_hint")}
+                    </span>
+                    <button
+                      type="button"
+                      data-guide="workspace-source-reconnect"
+                      onClick={() =>
+                        void reconnectSource(openDeviceSource.id)
+                      }
+                      disabled={reconnectingId === openDeviceSource.id}
+                      title={t("workspace.reconnect")}
+                      className="btn btn-warning btn-xs w-fit gap-1"
+                    >
+                      {reconnectingId === openDeviceSource.id && (
+                        <span className="loading loading-spinner loading-xs" />
+                      )}
+                      {t("workspace.source_browser.reconnect")}
+                    </button>
+                  </div>
+                )}
               </div>
             ) : deviceEmpty ? (
               <div className="flex h-full min-h-[10rem] items-stretch p-1">
@@ -1529,6 +1608,9 @@ export default function WorkspaceSourceBrowser({
                     const quota = quotas[source.id] ?? null;
                     const problem = sourceProblem(source, t);
                     const readOnlyLabel = t("workspace.mount_read_only");
+                    const needsPermission =
+                      source.kind === "local" &&
+                      source.status === "needs-permission";
                     return (
                       <div
                         key={row.id}
@@ -1601,6 +1683,16 @@ export default function WorkspaceSourceBrowser({
                               {badgeForSource(source)}
                             </span>
                           </span>
+                          {needsPermission && (
+                            <span
+                              data-guide="workspace-source-permission-hint"
+                              className="mt-0.5 block text-[10px] leading-snug text-warning"
+                            >
+                              {t(
+                                "workspace.source_browser.permission_expired_hint",
+                              )}
+                            </span>
+                          )}
                           <QuotaMeter quota={quota} label={usageLabel(quota)} />
                         </button>
                         {inWorkspace && (
@@ -1609,8 +1701,31 @@ export default function WorkspaceSourceBrowser({
                             {inWorkspaceLabel}
                           </span>
                         )}
-                        {(onToggleSourceReadOnly || onRemoveSource) && (
+                        {(needsPermission ||
+                          onToggleSourceReadOnly ||
+                          onRemoveSource) && (
                           <span className="flex shrink-0 items-center gap-0.5">
+                            {needsPermission && (
+                              <button
+                                type="button"
+                                data-guide="workspace-source-reconnect"
+                                onClick={(event) => {
+                                  event.stopPropagation();
+                                  void reconnectSource(source.id);
+                                }}
+                                disabled={reconnectingId === source.id}
+                                title={t("workspace.reconnect")}
+                                aria-label={t("workspace.reconnect")}
+                                className="btn btn-warning btn-xs shrink-0 gap-1"
+                              >
+                                {reconnectingId === source.id && (
+                                  <span className="loading loading-spinner loading-xs" />
+                                )}
+                                <span>
+                                  {t("workspace.source_browser.reconnect")}
+                                </span>
+                              </button>
+                            )}
                             {source.kind === "local" &&
                               onToggleSourceReadOnly && (
                                 <button

@@ -26,6 +26,11 @@ export interface FileProvider {
   readonly capabilities: WorkspaceCapabilities;
   readonly status: "connected" | "needs-permission" | "offline" | "error";
   connect(): Promise<void>;
+  /**
+   * Ask the browser for the access a connected source needs (a local folder's
+   * File System Access permission). Providers without such a grant omit this.
+   */
+  requestAccess?(): Promise<void>;
   list(path: string, cursor?: string): Promise<DirectoryPage>;
   stat(path: string): Promise<ProviderEntry>;
   read(

@@ -29,7 +29,7 @@ type SharedEntry = {
   refs: number;
   /** Bumped when `reconnect` swaps the provider, so a late answer is ignored. */
   epoch: number;
-  connecting?: Promise<void>;
+  connecting?: Promise<boolean>;
 };
 
 const entries = new Map<string, SharedEntry>();
@@ -44,27 +44,29 @@ const statusFor = (error: unknown) => {
   return code === "PERMISSION_DENIED" ? "needs-permission" : "error";
 };
 
-const connectEntry = (entry: SharedEntry) => {
+const connectEntry = (entry: SharedEntry): Promise<boolean> => {
   if (entry.connecting) return entry.connecting;
   const epoch = entry.epoch;
-  let promise: Promise<void> | undefined;
+  let promise: Promise<boolean> | undefined;
   promise = (async () => {
     const stillWanted = () =>
       entries.get(entry.key) === entry && entry.epoch === epoch;
     try {
       await entry.provider.connect();
-      if (!stillWanted()) return;
+      if (!stillWanted()) return false;
       await updateSource(entry.source.id, {
         status: "connected",
         capabilities: entry.provider.capabilities,
         error: undefined,
       });
+      return true;
     } catch (error) {
-      if (!stillWanted()) return;
+      if (!stillWanted()) return false;
       await updateSource(entry.source.id, {
         status: statusFor(error),
         error: error instanceof Error ? error.message : String(error),
       }).catch(() => {});
+      return false;
     } finally {
       if (entry.connecting === promise) entry.connecting = undefined;
       notify();
@@ -180,31 +182,36 @@ export function useWorkspaceProviders(sources: WorkspaceSourceRow[]) {
   );
 
   const reconnect = useCallback(
-    async (sourceId: string) => {
+    async (sourceId: string): Promise<boolean> => {
       const key = [...ownedRef.current].find(
         (candidate) => entries.get(candidate)?.sourceId === sourceId,
       );
       const entry = key ? entries.get(key) : undefined;
-      if (!key || !entry) return;
-      if ("requestAccess" in entry.provider) {
+      if (!key || !entry) return false;
+      // A read-only source wraps the provider; permission is still the inner
+      // provider's grant, so resolve it before asking.
+      const base =
+        "innerProvider" in entry.provider
+          ? (entry.provider as unknown as { innerProvider: FileProvider })
+              .innerProvider
+          : entry.provider;
+      if (base.requestAccess) {
         try {
-          await (
-            entry.provider as unknown as {
-              requestAccess: () => Promise<void>;
-            }
-          ).requestAccess();
+          await base.requestAccess();
           await updateSource(sourceId, {
             status: "connected",
             capabilities: entry.provider.capabilities,
             error: undefined,
           });
           notify();
-          return;
+          return true;
         } catch (error) {
           await updateSource(sourceId, {
-            status: "needs-permission",
+            status: statusFor(error),
             error: error instanceof Error ? error.message : String(error),
           }).catch(() => {});
+          notify();
+          return false;
         }
       }
       // Replace in place so every hook that holds this source sees the new
@@ -214,7 +221,7 @@ export function useWorkspaceProviders(sources: WorkspaceSourceRow[]) {
       entry.epoch += 1;
       entry.connecting = undefined;
       notify();
-      await connectEntry(entry);
+      return connectEntry(entry);
     },
     [],
   );

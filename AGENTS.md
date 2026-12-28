@@ -1179,8 +1179,9 @@ call site through a module-level registry keyed `${source.id}|${kind}|${readOnly
 ref-counted: the three consumers a page can mount for the same source (the Sources rail, the source
 browser and the storage tree) used to each build and connect their own, which meant three handshakes
 and, for `saia-rag`, three `list_collections` requests — the call that makes the service open every
-collection it can see, and the reason clicking the drive waited. `reconnect(sourceId)` swaps the
-provider in place so every holder sees it, and the last release closes it. `SaiaRagProvider` caches
+collection it can see, and the reason clicking the drive waited. `reconnect(sourceId)` first asks a
+provider with `requestAccess()` (local folders) to renew its browser permission, and otherwise swaps
+the provider in place so every holder sees it; the last release closes it. `SaiaRagProvider` caches
 the collection list for 5 s per instance, lets concurrent reads share one request, and seeds that
 cache from the handshake's own session check, so a connect costs one read instead of two; on top of
 that a **60 s list is shared between instances of one endpoint** (`sharedCollections`), which only the
@@ -1219,7 +1220,10 @@ click; that is why a LAN IP over plain `http://` cannot add a local folder. The 
 selector, not an action: with only one kind available it is a plain heading. The local folder is
 picked by a "Choose folder…" button inside the local section, above the label field, and the dialog
 only creates the source from the footer's OK, so the chosen folder is visible before anything is
-written; OK stays disabled while no folder is chosen.
+written; OK stays disabled while no folder is chosen. Firefox has no File System Access API
+(`showDirectoryPicker` and `requestPermission` are absent), so `AddSourceModal` and the storage
+manager's device empty state fall back to a `<input webkitdirectory>` copy into the workspace browser
+root (`workspace/importLocalFolder.ts`); an imported folder is a snapshot, not a live local source.
 The Local tools panel was removed;
 GWDG Tools now contains the document-creation and image-analysis toggles, while the tool-call limit
 moved to the Workspace popover.

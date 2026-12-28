@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import type { ChangeEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { useSelector } from "react-redux";
 
@@ -20,6 +21,12 @@ import {
   addLocalSourceToWorkspace,
   pickDirectory,
 } from "../../workspace/localWorkspace";
+import {
+  importLocalFolderFiles,
+  localFolderName,
+  supportsDirectoryImport,
+} from "../../workspace/importLocalFolder";
+import { notifyWorkspaceFilesChanged } from "../../workspace/filesChanged";
 import { baseName } from "../../workspace/paths";
 import { formatBytes } from "../../utils/formatBytes";
 
@@ -50,6 +57,8 @@ export default function AddSourceModal({
   const [label, setLabel] = useState("");
   const [readOnly, setReadOnly] = useState(false);
   const [handle, setHandle] = useState<FileSystemDirectoryHandle | null>(null);
+  const [importFiles, setImportFiles] = useState<File[] | null>(null);
+  const folderImportInputRef = useRef<HTMLInputElement | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [gitUrl, setGitUrl] = useState("");
@@ -121,18 +130,27 @@ export default function AddSourceModal({
   }, [gitFolderEdited, suggestedFolder]);
 
   // Chrome only exposes showDirectoryPicker() on a secure page, and a blocked picker used to look
-  // like a dead click. Say why up front instead of failing after the button is pressed.
-  const localBlocker =
-    window.isSecureContext === false
+  // like a dead click. Say why up front instead of failing after the button is pressed. Firefox
+  // has no File System Access API, so it falls back to importing a folder snapshot.
+  const directoryPickerSupported =
+    typeof window !== "undefined" && "showDirectoryPicker" in window;
+  const folderImportSupported = supportsDirectoryImport();
+  const localBlocker = directoryPickerSupported
+    ? window.isSecureContext === false
       ? t("workspace.local_insecure")
-      : !("showDirectoryPicker" in window)
-        ? t("workspace.local_unsupported")
-        : "";
+      : ""
+    : folderImportSupported
+      ? ""
+      : t("workspace.local_unsupported");
+  const importedFolderName = importFiles ? localFolderName(importFiles) : "";
+  const chosenFolderName = handle?.name ?? importedFolderName;
 
   /** OK is the only action that creates the source, so it stays off until the form can succeed. */
   const canSubmit =
     kind === "local"
-      ? !!handle && !localBlocker
+      ? directoryPickerSupported
+        ? !!handle && !localBlocker
+        : !!importFiles?.length
       : kind === "mcp"
         ? !!mcpEndpoint.trim()
         : !!gitUrl.trim() && !!cloneAgent;
@@ -142,6 +160,10 @@ export default function AddSourceModal({
     setLabel("");
     setReadOnly(false);
     setHandle(null);
+    setImportFiles(null);
+    if (folderImportInputRef.current) {
+      folderImportInputRef.current.value = "";
+    }
     setError("");
     setBusy(false);
     setGitUrl("");
@@ -201,6 +223,14 @@ export default function AddSourceModal({
    */
   const chooseFolder = async () => {
     if (busy) return;
+    if (!directoryPickerSupported) {
+      if (!folderImportSupported) {
+        setError(t("workspace.local_unsupported"));
+        return;
+      }
+      folderImportInputRef.current?.click();
+      return;
+    }
     setError("");
     setBusy(true);
     try {
@@ -231,6 +261,15 @@ export default function AddSourceModal({
     }
   };
 
+  const pickImportFolder = (event: ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(event.target.files ?? []);
+    event.target.value = "";
+    if (files.length === 0) return;
+    setError("");
+    setHandle(null);
+    setImportFiles(files);
+  };
+
   const progressText = (event: CloneIntoWorkspaceProgress) => {
     if (event.step === "clone") return t("workspace.clone_progress_clone");
     if (event.step === "manifest") return t("workspace.clone_progress_manifest");
@@ -251,14 +290,40 @@ export default function AddSourceModal({
     setBusy(true);
     try {
       if (kind === "local") {
-        if (!handle) throw new Error(t("workspace.choose_folder_required"));
-        await finish({
-          kind,
-          label: label.trim() || handle.name,
-          config: { handleKey: "" },
-          handle,
-          status: "offline",
+        if (directoryPickerSupported) {
+          if (!handle) throw new Error(t("workspace.choose_folder_required"));
+          await finish({
+            kind,
+            label: label.trim() || handle.name,
+            config: { handleKey: "" },
+            handle,
+            status: "offline",
+          });
+          return;
+        }
+        if (!importFiles?.length) {
+          throw new Error(t("workspace.choose_folder_required"));
+        }
+        const imported = await importLocalFolderFiles(
+          workspaceId,
+          importFiles,
+          {
+            onProgress: (done, total) =>
+              setProgress(t("workspace.import_progress", { done, total })),
+          },
+        );
+        if (imported.failed > 0) {
+          console.warn(
+            "[workspace] some imported files failed",
+            imported.errors,
+          );
+        }
+        notifyWorkspaceFilesChanged(workspaceId, {
+          path: imported.path,
+          kind: "create",
         });
+        onAdded?.(imported);
+        close();
         return;
       }
       if (kind === "mcp") {
@@ -343,27 +408,45 @@ export default function AddSourceModal({
                 {t("workspace.source_folder")}
               </span>
               <div className="flex min-w-0 items-center gap-2">
+                <input
+                  ref={folderImportInputRef}
+                  type="file"
+                  multiple
+                  className="hidden"
+                  data-testid="local-folder-import-input"
+                  aria-label={t("workspace.choose_folder_import")}
+                  onChange={pickImportFolder}
+                  {...({ webkitdirectory: "" } as Record<string, string>)}
+                />
                 <button
                   type="button"
                   onClick={chooseFolder}
                   disabled={busy || !!localBlocker}
                   className="btn btn-sm shrink-0"
                 >
-                  {t("workspace.choose_folder")}
+                  {t(
+                    directoryPickerSupported
+                      ? "workspace.choose_folder"
+                      : "workspace.choose_folder_import",
+                  )}
                 </button>
                 <span
                   data-testid="local-source-folder"
                   className={`truncate text-xs ${
-                    handle ? "text-base-content" : "text-base-content/50"
+                    chosenFolderName ? "text-base-content" : "text-base-content/50"
                   }`}
-                  title={handle?.name}
+                  title={chosenFolderName || undefined}
                 >
-                  {handle ? handle.name : t("workspace.no_folder_chosen")}
+                  {chosenFolderName || t("workspace.no_folder_chosen")}
                 </span>
               </div>
             </div>
             <p className="text-xs leading-relaxed text-base-content/60">
-              {t("workspace.local_hint")}
+              {t(
+                directoryPickerSupported
+                  ? "workspace.local_hint"
+                  : "workspace.local_import_hint",
+              )}
             </p>
             {localBlocker && (
               <p className="text-xs leading-relaxed text-error">{localBlocker}</p>
@@ -505,7 +588,8 @@ export default function AddSourceModal({
         {DEVICE_PLANE_KINDS.has(kind) && (
           <p className="text-xs text-warning">{t("workspace.device_only_hint")}</p>
         )}
-        {kind !== "git" && (
+        {(kind === "mcp" ||
+          (kind === "local" && directoryPickerSupported)) && (
           <label className="flex items-center gap-2 text-xs text-base-content/70">
             <input
               type="checkbox"
@@ -522,6 +606,11 @@ export default function AddSourceModal({
           </label>
         )}
 
+        {kind === "local" && busy && progress && (
+          <p className="text-xs text-base-content/60" role="status">
+            {progress}
+          </p>
+        )}
         {error && <p className="text-xs text-error">{error}</p>}
 
         <div className="mt-2 flex justify-end gap-2">

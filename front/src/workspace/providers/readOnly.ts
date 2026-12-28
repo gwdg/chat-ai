@@ -51,6 +51,16 @@ export class ReadOnlyProvider implements FileProvider {
     return this.inner.connect();
   }
 
+  async requestAccess() {
+    if (!this.inner.requestAccess) {
+      throw new WorkspaceError(
+        "UNSUPPORTED",
+        "This source cannot request access",
+      );
+    }
+    await this.inner.requestAccess();
+  }
+
   list(path: string, cursor?: string) {
     return this.inner.list(path, cursor);
   }
