@@ -12,6 +12,8 @@ import DatabaseGate from "./components/Others/DatabaseGate.jsx";
 import { BrandProvider } from "./config/BrandProvider.jsx";
 
 // Render the app inside the root element using createRoot for better performance
+window.__chatAiReady = true;
+
 ReactDOM.createRoot(document.getElementById("root")).render(
   <Provider store={store}>
     {/* PersistGate ensures Redux store rehydration before rendering */}
