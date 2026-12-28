@@ -143,7 +143,9 @@ export default function PromptTextArea({
             autoFocus
             ref={textareaRef}
             className={`transition-opacity duration-300 ease-in-out outline-none w-full text-base-content bg-base-100 overflow-y-auto ${
-              isShort ? "p-2 text-sm" : "p-4 text-base md:p-5"
+              isShort
+                ? "py-2 pl-2 pr-10 text-sm"
+                : "py-4 pl-4 pr-12 text-base md:py-5 md:pl-5 md:pr-14"
             } ${choices.length > 0 ? "" : "rounded-t-2xl"}`}
             value={prompt}
             name="prompt"
