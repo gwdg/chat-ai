@@ -265,6 +265,17 @@ export async function dismissWelcome(page: Page): Promise<void> {
     await expect(skip).toBeHidden();
   } catch {
     // First visit only; later navigations in the same test do not show it.
+    return;
+  }
+  // The one-time level chooser opens shortly after the tour closes. Left
+  // open it covers the page, so the next click would be intercepted.
+  const stay = page.locator('[data-guide="experience-onboarding-skip"]');
+  try {
+    await stay.waitFor({ state: "visible", timeout: 2_000 });
+    await stay.click();
+    await expect(stay).toBeHidden();
+  } catch {
+    // The chooser only follows a first visit; a seeded profile never sees it.
   }
 }
 

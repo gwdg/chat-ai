@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
-import { dismissWelcome, mockApi } from "./fixtures";
+import { mockApi, seedUserSettings } from "./fixtures";
 
 declare global {
   interface Window {
@@ -69,6 +69,13 @@ test.describe("performance budgets", () => {
   test.beforeEach(async ({ page }) => {
     await installLongTaskObserver(page);
     await mockApi(page);
+    // The first-visit dialogs (the welcome tour and the one-time level
+    // chooser behind it) would open during the measured window and blur the
+    // shell, so seed them as answered rather than dismissing them.
+    await seedUserSettings(page, {}, {
+      show_tour: false,
+      experience_onboarding_dismissed: true,
+    });
     test.info().annotations.push(
       { type: "perf", description: `profile=${BUDGET_PROFILE}` },
       {
@@ -87,7 +94,6 @@ test.describe("performance budgets", () => {
   }) => {
     const start = Date.now();
     await page.goto("/");
-    await dismissWelcome(page);
     await expect(page.getByRole("button", { name: "Chat settings" })).toBeVisible();
     const readyMs = Date.now() - start;
 
@@ -124,7 +130,6 @@ test.describe("performance budgets", () => {
 
   test("typing a long prompt does not block the main thread", async ({ page }) => {
     await page.goto("/");
-    await dismissWelcome(page);
     const input = page.locator('textarea[name="prompt"]');
     await expect(input).toBeVisible();
     await input.click();
