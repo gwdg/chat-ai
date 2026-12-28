@@ -8,6 +8,7 @@ import {
   isIgnoredPersonaFolder,
   isIgnoredPersonaPath,
   isLocalPersonaSource,
+  isPersonaMetadataPath,
   loadPersonaCatalog,
   parsePersonaText,
   PERSONA_MARKER_PATTERN,
@@ -50,6 +51,14 @@ describe("persona catalog", () => {
     expect(isIgnoredPersonaPath("writing/editor.json")).toBe(false);
   });
 
+  it("excludes project metadata at the persona library root", () => {
+    expect(isPersonaMetadataPath("package.json")).toBe(true);
+    expect(isPersonaMetadataPath("package-lock.json")).toBe(true);
+    expect(isPersonaMetadataPath("tsconfig.json")).toBe(true);
+    expect(isPersonaMetadataPath("assistant.json")).toBe(false);
+    expect(isPersonaMetadataPath("project/package.json")).toBe(false);
+  });
+
   it("treats nested course JSON as material, not as a persona", () => {
     expect(isCourseAssetPath("courses/c/skills.json")).toBe(true);
     expect(isCourseAssetPath("courses/c/nested/quiz.json")).toBe(true);
@@ -73,6 +82,8 @@ describe("persona catalog", () => {
         JSON.stringify({
           tree: [
             { path: "writing/editor.json", type: "blob" },
+            { path: "package.json", type: "blob" },
+            { path: "package-lock.json", type: "blob" },
             { path: "_tests/report.json", type: "blob" },
             { path: "writing/_drafts/editor.json", type: "blob" },
           ],

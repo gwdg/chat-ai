@@ -1,7 +1,7 @@
 import { renderHook, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { useUpdateModelsData } from "../useUpdateModelsData";
+import { resetSessionExpiredGuard, useUpdateModelsData } from "../useUpdateModelsData";
 
 const api = vi.hoisted(() => ({
   getModelsData: vi.fn(),
@@ -37,6 +37,7 @@ vi.mock("../../Redux/reducers/userSettingsReducer", () => ({
 }));
 
 beforeEach(() => {
+  resetSessionExpiredGuard();
   api.getModelsData.mockReset();
   api.notifyError.mockReset();
   api.openModal.mockReset();
@@ -208,5 +209,17 @@ describe("useUpdateModelsData", () => {
       }),
     );
     expect(api.setDefaultModel.mock.calls.at(-1)[0]).not.toHaveProperty("external");
+  });
+
+  it("opens the expired-session notice once across polls and page hooks", async () => {
+    api.getModelsData.mockResolvedValue(new Response(null, { status: 401 }));
+
+    renderHook(() => useUpdateModelsData());
+    renderHook(() => useUpdateModelsData());
+
+    await waitFor(() =>
+      expect(api.openModal).toHaveBeenCalledWith("errorSessionExpired"),
+    );
+    expect(api.openModal).toHaveBeenCalledTimes(1);
   });
 });

@@ -2284,6 +2284,9 @@ export default {
     selectFolderDescription:
       "Wählen Sie eine Kategorie aus der Seitenleiste, um Personas anzuzeigen",
     emptyFolder: "Dieser Ordner ist leer",
+    workspaceSources: "Aus Workspaces",
+    workspace_origin: "Aus Workspace: {{name}}",
+    workspaceSourcesEmpty: "Lege in einem Workspace den Ordner personas/ an und darin eine JSON-Persona-Datei mit einem messages-Array sowie optional title, model und Tool-Einstellungen. Sie erscheint hier automatisch. Eine Workspace- oder Chat-AGENTS.md wird ebenfalls angeboten.",
     categoryCount: "{{folders}} Kategorien • {{files}} Personas",
     chat_label: "Persona-Chat",
     category_label: "Kategorie",

@@ -13,6 +13,8 @@ import {
   parseArcanaShareRef,
 } from "../utils/arcanaShareLink";
 import { isBrandLocked } from "../config/brandPolicy";
+import { ConversationStorageProvider } from "../workspace/providers/conversation";
+import { streamOf } from "../workspace/bytes";
 
 /**
  * `arcana_v2` and `remote_file_access` were the previous names of the
@@ -529,6 +531,21 @@ export function useImportConversation() {
       // one) joins that workspace, exactly like "New chat" does.
       if (options.workspaceId && !options.metaChat) {
         await attachWorkspaceChat(options.workspaceId, newId);
+      }
+      // Some persona imports seed the chat's own root (for example a workspace
+      // AGENTS.md), before the first message can capture instructions.
+      if (Array.isArray(options.rootFiles) && options.rootFiles.length) {
+        const provider = new ConversationStorageProvider(
+          "imported-chat-files",
+          newId,
+        );
+        await provider.connect();
+        for (const file of options.rootFiles) {
+          if (!file?.path || typeof file.content !== "string") continue;
+          await provider.write(file.path, streamOf(file.content), {
+            overwrite: true,
+          });
+        }
       }
       console.log("Navigating to new chat");
       if (!silent && !options.metaChat) navigate(`/chat/${newId}`, { replace: true });
