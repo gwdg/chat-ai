@@ -66,7 +66,9 @@ export default React.memo(({
                     setLocalState={setLocalState}
                     attachment={attachment}
                     index={i}
+                    messageIndex={message_index}
                     inHistory={true}
+                    allowRemove={editMode}
                     suppressUnsupportedWarning={message.meta?.speechAudio === true}
                 />
             ))}

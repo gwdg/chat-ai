@@ -31,6 +31,8 @@ export default function Attachment({
   index,
   inHistory = false,
   inAssistant = false,
+  allowRemove = false,
+  messageIndex = null,
   suppressUnsupportedWarning = false,
 }) {
   const { toggleFilePreview } = useFilePreview();
@@ -66,11 +68,13 @@ export default function Attachment({
     ? isVideoSupported
     : true;
 
+  const showRemove = !inHistory || allowRemove;
   const handleRemove = () => {
     removeAttachment({
       localState,
       setLocalState,
       index,
+      messageIndex,
     });
   };
 
@@ -316,7 +320,7 @@ export default function Attachment({
             </span>
           </div>
 
-          {!inHistory && (
+          {showRemove && (
             <button
               className="btn btn-ghost btn-xs btn-circle absolute top-1 right-1 bg-base-100/30 hover:bg-base-100/90"
               onClick={(e) => {
@@ -371,7 +375,7 @@ export default function Attachment({
                     while that button is shown. */}
                 <button
                   className={`btn btn-ghost btn-xs btn-circle absolute top-1 ${
-                    inHistory || inAssistant ? "right-1" : "right-9"
+                    showRemove ? "right-9" : "right-1"
                   } bg-base-100/30 hover:bg-base-100/90`}
                   onClick={handleDownload}
                   aria-label={t("file_preview.download_aria")}
@@ -380,16 +384,12 @@ export default function Attachment({
                   <Download size={16} className="opacity-70 hover:opacity-100 transition-opacity" />
                 </button>
                 {/* Remove button - positioned at card corner */}
-                {!inHistory && (
+                {showRemove && (
                   <button
                     className="btn btn-ghost btn-xs btn-circle absolute top-1 right-1 bg-base-100/30 hover:bg-base-100/90"
                     onClick={(e) => {
                       e.stopPropagation();
-                      removeAttachment({
-                        localState,
-                        setLocalState,
-                        index,
-                      });
+                      handleRemove();
                     }}
                     aria-label="Remove file"
                   >
