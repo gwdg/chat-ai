@@ -14,7 +14,7 @@ import { parseArcanaShareRef } from "./arcanaShareLink";
 import { normalizeMcpToolPolicies } from "../agent/mcp";
 
 const ACTION_TYPES =
-  "CREATE_CHAT|RENAME_CHAT|MOVE_CHAT|PIN_CHAT|PIN_TOPIC|PIN_WORKSPACE|PIN_AGENT|SET_SETTING|SET_CONVERSATION_SETTING|WORKSPACE_LINK|AGENT_ACTION|AGENT_SESSION|MCP_SERVER|ADD_MEMORY|UPDATE_MEMORY|DELETE_MEMORY|CLEAR_MEMORIES|E2EE_ASSIGN";
+  "CREATE_CHAT|RENAME_CHAT|MOVE_CHAT|PIN_CHAT|PIN_TOPIC|PIN_WORKSPACE|PIN_AGENT|SET_SETTING|SET_CONVERSATION_SETTING|SET_WORKSPACE_SETTING|SET_TOPIC_SETTING|WORKSPACE_LINK|AGENT_ACTION|AGENT_SESSION|MCP_SERVER|ADD_MEMORY|UPDATE_MEMORY|DELETE_MEMORY|CLEAR_MEMORIES|E2EE_ASSIGN";
 const ACTION_SOURCE = `\\[\\[(${ACTION_TYPES}):\\s*(\\{[\\s\\S]*?\\})\\]\\]`;
 
 const BARE_CLEAR_SOURCE =
@@ -344,7 +344,9 @@ export function getMetaActionProposals(text) {
     // Workspace links and pins have no meaning when the feature is absent.
     if (
       !workspacesEnabled &&
-      ["WORKSPACE_LINK", "PIN_WORKSPACE"].includes(type)
+      ["WORKSPACE_LINK", "PIN_WORKSPACE", "SET_WORKSPACE_SETTING"].includes(
+        type,
+      )
     ) {
       continue;
     }
@@ -523,6 +525,52 @@ export function getMetaActionProposals(text) {
         agentId,
         ...(sessionId ? { sessionId } : {}),
         ...(title ? { title } : {}),
+      });
+      continue;
+    }
+
+    if (type === "SET_WORKSPACE_SETTING") {
+      if (!memoriesEnabled) continue;
+      const key = String(payload.key || "").trim();
+      if (key !== "memory_group") continue;
+      const workspaceId = String(
+        payload.workspaceId ?? payload.workspace_id ?? payload.id ?? "",
+      ).trim();
+      if (!workspaceId) continue;
+      if (!Object.prototype.hasOwnProperty.call(payload, "value")) continue;
+      const raw = payload.value;
+      const value =
+        raw === null || raw === undefined || String(raw).trim() === ""
+          ? "default"
+          : String(raw).trim().slice(0, 120);
+      proposals.set(`workspace-setting:${workspaceId}:${key}`, {
+        type: "workspace_setting",
+        workspaceId,
+        key,
+        value,
+      });
+      continue;
+    }
+
+    if (type === "SET_TOPIC_SETTING") {
+      if (!memoriesEnabled) continue;
+      const key = String(payload.key || "").trim();
+      if (key !== "memory_group") continue;
+      const topicId = String(
+        payload.topicId ?? payload.topic_id ?? payload.folderId ?? payload.id ?? "",
+      ).trim();
+      if (!topicId) continue;
+      if (!Object.prototype.hasOwnProperty.call(payload, "value")) continue;
+      const raw = payload.value;
+      const value =
+        raw === null || raw === undefined || String(raw).trim() === ""
+          ? "default"
+          : String(raw).trim().slice(0, 120);
+      proposals.set(`topic-setting:${topicId}:${key}`, {
+        type: "topic_setting",
+        topicId,
+        key,
+        value,
       });
       continue;
     }
@@ -787,7 +835,7 @@ export function stripMetaActionMarkers(text) {
     .replace(new RegExp(ACTION_SOURCE, "gi"), "")
     .replace(new RegExp(BARE_CLEAR_SOURCE, "gi"), "")
     .replace(
-      /\[\[(?:RENAME_CHAT|MOVE_CHAT|PIN_CHAT|PIN_TOPIC|PIN_WORKSPACE|PIN_AGENT|SET_SETTING|SET_CONVERSATION_SETTING|MCP_SERVER|ADD_MEMORY|UPDATE_MEMORY|DELETE_MEMORY|CLEAR_MEMORIES|CLEAR_ALL_MEMORIES|DELETE_ALL_MEMORIES):[\s\S]*$/i,
+      /\[\[(?:RENAME_CHAT|MOVE_CHAT|PIN_CHAT|PIN_TOPIC|PIN_WORKSPACE|PIN_AGENT|SET_SETTING|SET_CONVERSATION_SETTING|SET_WORKSPACE_SETTING|SET_TOPIC_SETTING|MCP_SERVER|ADD_MEMORY|UPDATE_MEMORY|DELETE_MEMORY|CLEAR_MEMORIES|CLEAR_ALL_MEMORIES|DELETE_ALL_MEMORIES):[\s\S]*$/i,
       "",
     )
     .replace(/\n{3,}/g, "\n\n")

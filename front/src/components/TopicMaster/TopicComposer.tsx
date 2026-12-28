@@ -3,8 +3,13 @@ import { useNavigate } from "react-router";
 import { useTranslation } from "react-i18next";
 import { useSelector } from "react-redux";
 
-import { createConversation } from "../../db";
+import { createConversation, getFolder } from "../../db";
 import { getDefaultConversation } from "../../utils/conversationUtils";
+import {
+  applyContainerSettings,
+  applyContainerSystemPrompt,
+  applySystemPromptText,
+} from "../../utils/containerSettings";
 import { selectUserSettings } from "../../Redux/reducers/userSettingsReducer";
 import { useToast } from "../../hooks/useToast";
 import Prompt from "../Prompt/Prompt";
@@ -58,10 +63,24 @@ export default function TopicComposer({
       // Attachments are stored against the draft's id, so the new chat must
       // keep it or they would be orphaned.
       conversation.id = localState?.id ?? conversation.id;
+      const folder = folderId ? await getFolder(folderId) : null;
+      const containers = { folder: folder ?? null };
+      conversation.settings = applyContainerSettings(
+        conversation.settings,
+        containers,
+      );
+      conversation.messages = applyContainerSystemPrompt(
+        conversation.messages,
+        containers,
+      );
       conversation.settings = {
         ...conversation.settings,
         ...(localState?.settings ?? {}),
       };
+      conversation.messages = applySystemPromptText(
+        conversation.messages,
+        localState?.messages?.[0]?.content?.[0]?.text,
+      );
 
       try {
         await createConversation(conversation);

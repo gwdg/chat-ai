@@ -18,6 +18,7 @@ import {
   useWorkspaceAgents,
   useWorkspaceAgentSessionLinks,
   useWorkspaceChats,
+  setWorkspaceSettings,
   updateWorkspace,
 } from "../db/workspaceDb";
 import { useModal } from "../modals/ModalContext";
@@ -25,6 +26,7 @@ import { useToast } from "../hooks/useToast";
 import { useUpdateModelsData } from "../hooks/useUpdateModelsData";
 import { useUpdateUserData } from "../hooks/useUpdateUserData";
 import { getDefaultConversation } from "../utils/conversationUtils";
+import { hydrateDraft } from "../utils/containerSettings";
 import { formatRelativeTime } from "../utils/conversationDates";
 import {
   selectConversationSummaries,
@@ -147,14 +149,53 @@ export default function WorkspacePage() {
   const [draftState, setDraftState] = useState(() =>
     getDefaultConversation(userSettings, null),
   );
+  const hydratedWorkspaceRef = useRef<string | null>(null);
+  const lastSavedSettingsRef = useRef<string | null>(null);
+  const skipSaveRef = useRef(false);
+  const draftSystemPrompt =
+    draftState?.messages?.[0]?.content?.[0]?.text ?? "";
 
   useEffect(() => {
-    // Switching workspaces starts with a fresh composer instead of carrying
-    // the previous workspace's draft text and settings over.
-    setDraftState(getDefaultConversation(userSettings, null));
+    if (!workspaceId) return;
+    if (hydratedWorkspaceRef.current === workspaceId) return;
+    if (!workspace || workspace.id !== workspaceId) {
+      if (hydratedWorkspaceRef.current !== null) {
+        hydratedWorkspaceRef.current = null;
+        lastSavedSettingsRef.current = null;
+        setDraftState(getDefaultConversation(userSettings, null));
+      }
+      return;
+    }
+    hydratedWorkspaceRef.current = workspaceId;
+    const draft = hydrateDraft(
+      getDefaultConversation(userSettings, null),
+      { workspace },
+    );
+    lastSavedSettingsRef.current = JSON.stringify({
+      settings: draft.settings,
+      systemPrompt: draft.messages?.[0]?.content?.[0]?.text ?? "",
+    });
+    skipSaveRef.current = true;
+    setDraftState(draft);
     // Only react to workspace changes; composer edits must not reset themselves.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [workspaceId]);
+  }, [workspaceId, workspace]);
+
+  useEffect(() => {
+    if (!workspaceId || hydratedWorkspaceRef.current !== workspaceId) return;
+    if (skipSaveRef.current) {
+      skipSaveRef.current = false;
+      return;
+    }
+    const settings = draftState?.settings ?? {};
+    const snapshot = JSON.stringify({
+      settings,
+      systemPrompt: draftSystemPrompt,
+    });
+    if (lastSavedSettingsRef.current === snapshot) return;
+    lastSavedSettingsRef.current = snapshot;
+    void setWorkspaceSettings(workspaceId, settings, draftSystemPrompt);
+  }, [workspaceId, draftState?.settings, draftSystemPrompt]);
 
   useEffect(() => {
     void removeOrphanWorkspaceAgents(agents.map((agent) => agent.id));

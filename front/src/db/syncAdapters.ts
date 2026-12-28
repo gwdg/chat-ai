@@ -39,6 +39,15 @@ export async function upsertFolder(payload: any): Promise<void> {
     ...(payload.color ? { color: String(payload.color) } : {}),
     ...(payload.pinned === true ? { pinned: true } : {}),
     ...(Number.isFinite(payload.sortOrder) ? { sortOrder: payload.sortOrder } : {}),
+    ...(typeof payload.memoryGroupId === "string" && payload.memoryGroupId
+      ? { memoryGroupId: payload.memoryGroupId }
+      : {}),
+    ...(payload.settings && typeof payload.settings === "object"
+      ? { settings: payload.settings }
+      : {}),
+    ...(typeof payload.systemPrompt === "string"
+      ? { systemPrompt: payload.systemPrompt }
+      : {}),
   } as FolderRow;
   await db.folders.put(row);
 }

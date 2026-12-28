@@ -5,6 +5,7 @@ import { useSelector } from "react-redux";
 
 import { createAttachedChat } from "../../db/workspaceDb";
 import { getDefaultConversation } from "../../utils/conversationUtils";
+import { applySystemPromptText } from "../../utils/containerSettings";
 import { selectUserSettings } from "../../Redux/reducers/userSettingsReducer";
 import { useToast } from "../../hooks/useToast";
 import Prompt from "../Prompt/Prompt";
@@ -56,9 +57,15 @@ export default function WorkspaceComposer({
         ...conversation.settings,
         ...(localState?.settings ?? {}),
       };
+      conversation.messages = applySystemPromptText(
+        conversation.messages,
+        localState?.messages?.[0]?.content?.[0]?.text,
+      );
 
       try {
-        await createAttachedChat(workspaceId, conversation);
+        await createAttachedChat(workspaceId, conversation, {
+          inheritSettings: false,
+        });
         navigate(`/chat/${conversation.id}`, {
           state: {
             pendingPrompt: text,

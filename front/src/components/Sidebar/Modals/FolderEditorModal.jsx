@@ -1,12 +1,20 @@
 import { useEffect, useRef, useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
+import { useSelector } from "react-redux";
 import BaseModal from "../../../modals/BaseModal";
 import {
   createFolder,
   renameFolder,
   setFolderColor,
   setFolderIcon,
+  setFolderMemoryGroup,
 } from "../../../db";
+import { isFeatureEnabled } from "../../../config/deployment";
+import {
+  selectAllMemories,
+  selectDefaultMemoryGroup,
+  selectMemoryGroups,
+} from "../../../Redux/reducers/userSettingsReducer";
 import { TOPIC_COLORS } from "../topicColors";
 import { DEFAULT_TOPIC_ICON, TOPIC_ICONS } from "../topicIcons";
 
@@ -18,20 +26,46 @@ export default function FolderEditorModal({
   initialName = "",
   initialColor = null,
   initialIcon = null,
+  initialMemoryGroupId = null,
 }) {
   const isRename = mode === "rename";
   const { t } = useTranslation();
+  const memoriesEnabled = isFeatureEnabled("memories");
+  const memoryGroups = useSelector(selectMemoryGroups);
+  const defaultMemoryGroup = useSelector(selectDefaultMemoryGroup);
+  const memories = useSelector(selectAllMemories);
   const [name, setName] = useState(initialName || "");
   const [colorId, setColorId] = useState(initialColor || TOPIC_COLORS[0].id);
   const [iconId, setIconId] = useState(initialIcon || DEFAULT_TOPIC_ICON.id);
+  const [memoryGroupId, setMemoryGroupId] = useState(
+    initialMemoryGroupId || "default",
+  );
   const [error, setError] = useState("");
   const inputRef = useRef(null);
+
+  const groupOptions = [
+    { id: "default", name: t("settings.memory_mode.default_group_name") },
+    ...memoryGroups,
+  ];
+  const defaultGroupName =
+    groupOptions.find((group) => group.id === defaultMemoryGroup)?.name ||
+    t("settings.memory_mode.default_group_name");
+  const countForGroup = (groupId) =>
+    memories.filter((memory) => (memory.groupId ?? "default") === groupId)
+      .length;
+  const selectedMemoryGroup =
+    memoryGroupId &&
+    (memoryGroupId === "default" ||
+      memoryGroups.some((group) => group.id === memoryGroupId))
+      ? memoryGroupId
+      : "default";
 
   useEffect(() => {
     if (isOpen) {
       setName(initialName || "");
       setColorId(initialColor || TOPIC_COLORS[0].id);
       setIconId(initialIcon || DEFAULT_TOPIC_ICON.id);
+      setMemoryGroupId(initialMemoryGroupId || "default");
       setError("");
       requestAnimationFrame(() => {
         if (inputRef.current) {
@@ -40,7 +74,7 @@ export default function FolderEditorModal({
         }
       });
     }
-  }, [initialName, initialColor, initialIcon, isOpen]);
+  }, [initialName, initialColor, initialIcon, initialMemoryGroupId, isOpen]);
 
   const handleSubmit = async () => {
     const trimmed = name.trim();
@@ -53,8 +87,17 @@ export default function FolderEditorModal({
         await renameFolder(folderId, trimmed);
         await setFolderColor(folderId, colorId);
         await setFolderIcon(folderId, iconId);
+        if (memoriesEnabled) {
+          await setFolderMemoryGroup(folderId, selectedMemoryGroup);
+        }
       } else {
-        await createFolder(trimmed, { color: colorId, icon: iconId });
+        await createFolder(trimmed, {
+          color: colorId,
+          icon: iconId,
+          ...(memoriesEnabled && selectedMemoryGroup !== "default"
+            ? { memoryGroupId: selectedMemoryGroup }
+            : {}),
+        });
       }
       onClose();
     } catch (err) {
@@ -145,6 +188,38 @@ export default function FolderEditorModal({
             ))}
           </div>
         </div>
+
+        {memoriesEnabled && (
+          <div className="flex flex-col gap-1">
+            <label className="text-xs text-base-content/70">
+              <Trans i18nKey="folders.memory_group_label" />
+            </label>
+            <select
+              data-guide="folder-memory-group"
+              aria-label={t("folders.memory_group_label")}
+              value={selectedMemoryGroup}
+              onChange={(event) => setMemoryGroupId(event.target.value)}
+              className="select select-bordered select-sm w-full"
+            >
+              <option value="default">
+                {defaultMemoryGroup === "default"
+                  ? t("settings.memory_mode.default_group_name")
+                  : t("settings.memory_mode.group_default", {
+                      group: defaultGroupName,
+                    })}{" "}
+                ({countForGroup(defaultMemoryGroup)})
+              </option>
+              {memoryGroups.map((group) => (
+                <option key={group.id} value={group.id}>
+                  {group.name} ({countForGroup(group.id)})
+                </option>
+              ))}
+            </select>
+            <p className="text-[11px] text-base-content/60">
+              <Trans i18nKey="folders.memory_group_hint" />
+            </p>
+          </div>
+        )}
 
         {error && (
           <p className="text-xs text-error" role="alert">

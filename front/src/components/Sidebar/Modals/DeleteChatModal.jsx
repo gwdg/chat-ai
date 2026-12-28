@@ -2,8 +2,12 @@ import { Trans } from "react-i18next";
 import BaseModal from "../../../modals/BaseModal";
 import { useDispatch, useSelector } from "react-redux";
 import { useNavigate } from "react-router-dom";
-import { createConversation, deleteConversation } from "../../../db";
+import { createConversation, deleteConversation, getFolder } from "../../../db";
 import { getDefaultConversation } from "../../../utils/conversationUtils";
+import {
+  applyContainerSettings,
+  applyContainerSystemPrompt,
+} from "../../../utils/containerSettings";
 import { selectUserSettings } from "../../../Redux/reducers/userSettingsReducer";
 
 export default function DeleteChatModal({
@@ -27,7 +31,18 @@ export default function DeleteChatModal({
       console.log("Only one conversation, creating a new one.");
       
       const folderId = conversations[currentIndex]?.folderId || null;
-      const newConversationId = await createConversation(getDefaultConversation(userSettings, folderId));
+      const conversation = getDefaultConversation(userSettings, folderId);
+      const folder = folderId ? await getFolder(folderId) : null;
+      const containers = { folder: folder ?? null };
+      conversation.settings = applyContainerSettings(
+        conversation.settings,
+        containers,
+      );
+      conversation.messages = applyContainerSystemPrompt(
+        conversation.messages,
+        containers,
+      );
+      const newConversationId = await createConversation(conversation);
       console.log("Created new conversation with id:", newConversationId);
       navigate(`/chat/${newConversationId}`);
     }

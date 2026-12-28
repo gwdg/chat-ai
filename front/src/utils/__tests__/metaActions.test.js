@@ -57,6 +57,44 @@ describe("Meta chat action markers", () => {
     expect(proposals[8]).toMatchObject({ type: "delete_memory", index: 1 });
   });
 
+  it("parses and strips workspace memory group proposals", () => {
+    const text =
+      'Here is the change.\n[[SET_WORKSPACE_SETTING:{"workspaceId":"ws-1","key":"memory_group","value":"Work"}]]';
+    expect(getMetaActionProposals(text)).toEqual([
+      {
+        type: "workspace_setting",
+        workspaceId: "ws-1",
+        key: "memory_group",
+        value: "Work",
+      },
+    ]);
+    expect(stripMetaActionMarkers(text)).toBe("Here is the change.");
+    expect(
+      getMetaActionProposals(
+        '[[SET_WORKSPACE_SETTING:{"workspaceId":"ws-1","key":"memory_group","value":null}]]',
+      ),
+    ).toEqual([
+      {
+        type: "workspace_setting",
+        workspaceId: "ws-1",
+        key: "memory_group",
+        value: "default",
+      },
+    ]);
+    expect(
+      getMetaActionProposals(
+        '[[SET_TOPIC_SETTING:{"topicId":"topic-1","key":"memory_group","value":"Work"}]]',
+      ),
+    ).toEqual([
+      {
+        type: "topic_setting",
+        topicId: "topic-1",
+        key: "memory_group",
+        value: "Work",
+      },
+    ]);
+  });
+
   it("parses global MCP server proposals", () => {
     const proposals = getMetaActionProposals(
       '[[MCP_SERVER:{"op":"add","server":"local","target":"global","name":"Files","url":"localhost:9000"}]]',

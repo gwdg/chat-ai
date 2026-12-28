@@ -7,6 +7,7 @@ import { Chat, ChevronLeft, ChevronRight, Folder, Time } from "@carbon/icons-rea
 import {
   setFolderColor,
   setFolderIcon,
+  setFolderSettings,
   useConversationList,
   useFolderList,
 } from "../db";
@@ -14,6 +15,7 @@ import type { ConversationRow, FolderRow } from "../db/dbTypes";
 import { useUpdateModelsData } from "../hooks/useUpdateModelsData";
 import { useUpdateUserData } from "../hooks/useUpdateUserData";
 import { getDefaultConversation } from "../utils/conversationUtils";
+import { hydrateDraft } from "../utils/containerSettings";
 import { formatRelativeTime } from "../utils/conversationDates";
 import {
   selectConversationSummaries,
@@ -139,17 +141,52 @@ export default function TopicMasterPage() {
   }, [conversations, folders, isUnsorted, topicId]);
 
   const folderId = isUnsorted ? null : topicId;
+  const draftKey = folderId || "__unsorted__";
   const [draftState, setDraftState] = useState(() =>
     getDefaultConversation(userSettings, folderId),
   );
+  const hydratedTopicRef = useRef<string | null>(null);
+  const lastSavedSettingsRef = useRef<string | null>(null);
+  const skipSaveRef = useRef(false);
+  const draftSystemPrompt =
+    draftState?.messages?.[0]?.content?.[0]?.text ?? "";
 
   useEffect(() => {
-    // Switching topics starts with a fresh composer instead of carrying the
-    // previous topic's draft text and settings over.
-    setDraftState(getDefaultConversation(userSettings, folderId));
+    if (hydratedTopicRef.current === draftKey) return;
+    if (folderId && !topic) {
+      setDraftState(getDefaultConversation(userSettings, folderId));
+      return;
+    }
+    hydratedTopicRef.current = draftKey;
+    const draft = hydrateDraft(
+      getDefaultConversation(userSettings, folderId),
+      { folder: isUnsorted ? null : topic },
+    );
+    lastSavedSettingsRef.current = JSON.stringify({
+      settings: draft.settings,
+      systemPrompt: draft.messages?.[0]?.content?.[0]?.text ?? "",
+    });
+    skipSaveRef.current = true;
+    setDraftState(draft);
     // Only react to topic changes; composer edits must not reset themselves.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [folderId]);
+  }, [draftKey, folderId, topic, isUnsorted]);
+
+  useEffect(() => {
+    if (!folderId || hydratedTopicRef.current !== draftKey) return;
+    if (skipSaveRef.current) {
+      skipSaveRef.current = false;
+      return;
+    }
+    const settings = draftState?.settings ?? {};
+    const snapshot = JSON.stringify({
+      settings,
+      systemPrompt: draftSystemPrompt,
+    });
+    if (lastSavedSettingsRef.current === snapshot) return;
+    lastSavedSettingsRef.current = snapshot;
+    void setFolderSettings(folderId, settings, draftSystemPrompt);
+  }, [draftKey, folderId, draftState?.settings, draftSystemPrompt]);
 
   const topicName = isUnsorted
     ? t("folders.uncategorized")
