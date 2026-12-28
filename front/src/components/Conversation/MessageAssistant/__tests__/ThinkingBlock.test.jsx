@@ -28,6 +28,17 @@ describe("ThinkingBlock streaming status", () => {
     );
   });
 
+  it("renders LaTeX math inside the reasoning content", async () => {
+    const { container } = render(
+      <ThinkingBlock>{"$$g_1=\\rho_1\\{0\\}$$"}</ThinkingBlock>,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: /^Reasoning Process/ }));
+    await waitFor(() => {
+      expect(container.querySelector(".katex")).not.toBeNull();
+    });
+  });
+
   it("updates the received word count while streaming", async () => {
     const { rerender } = render(
       <ThinkingBlock autoExpand isStreaming>
