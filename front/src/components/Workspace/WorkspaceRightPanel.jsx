@@ -12,6 +12,7 @@ import { useLocation, useNavigate } from "react-router";
 import { loadFile } from "../../db";
 import { useFilePreview } from "../../context/FilePreviewContext";
 import { useConversationFilePreview } from "../../hooks/useConversationFilePreview";
+import { useLiveFilePreview } from "../../hooks/useLiveFilePreview";
 import { useToast } from "../../hooks/useToast";
 import { downloadBlob } from "../../utils/download";
 import MetaChangesPanel from "../Meta/MetaChangesPanel";
@@ -84,6 +85,7 @@ export function WorkspacePreviewPane({ request, onClose, onBack }) {
   const { t } = useTranslation();
   const { notifyError } = useToast();
   const isChatFile = Boolean(request?.fileId);
+  const livePreview = useLiveFilePreview(request);
   const chatPreview = useConversationFilePreview(
     request?.fileId,
     request?.name,
@@ -95,7 +97,7 @@ export function WorkspacePreviewPane({ request, onClose, onBack }) {
 
   const preview = isChatFile
     ? { ...chatPreview, loading: !chatPreview.loaded }
-    : request;
+    : livePreview;
 
   const download = async (entry) => {
     if (!isChatFile) {

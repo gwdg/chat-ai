@@ -367,6 +367,41 @@ describe("WorkspacePreviewTab preview and edit", () => {
     expect(screen.getByLabelText("Unsaved changes")).toBeInTheDocument();
   });
 
+  it("follows a live refresh in preview and keeps unsaved edits", async () => {
+    const first = codePreview();
+    const view = renderTab({ preview: first, resetKey: "file-1" });
+    expect(await screen.findByTestId("code-editor")).toHaveValue(
+      "print('hi')\n",
+    );
+
+    view.rerender(
+      <WorkspacePreviewTab
+        preview={codePreview({ text: "print('new')\n" })}
+        onClose={vi.fn()}
+        resetKey="file-1"
+      />,
+    );
+    await waitFor(() =>
+      expect(screen.getByTestId("code-editor")).toHaveValue(
+        "print('new')\n",
+      ),
+    );
+
+    openEditor();
+    fireEvent.change(screen.getByTestId("code-editor"), {
+      target: { value: "draft\n" },
+    });
+    view.rerender(
+      <WorkspacePreviewTab
+        preview={codePreview({ text: "print('external')\n" })}
+        onClose={vi.fn()}
+        resetKey="file-1"
+      />,
+    );
+    // A model write does not overwrite the user's unsaved draft.
+    expect(screen.getByTestId("code-editor")).toHaveValue("draft\n");
+  });
+
   it("reports a failed save and keeps the unsaved text", async () => {
     const preview = codePreview();
     preview.editor.save = vi.fn(async () => {

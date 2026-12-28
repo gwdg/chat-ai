@@ -4,7 +4,11 @@ import { MemoryRouter, useLocation } from "react-router";
 
 import { FilePreviewProvider, useFilePreview } from "../../../context/FilePreviewContext";
 import { RIGHT_PANEL_TOGGLE_EVENT } from "../../../utils/rightSidePanel";
-import WorkspaceRightPanel from "../WorkspaceRightPanel";
+import {
+  notifyWorkspaceFilesChanged,
+  workspaceFileChangeVersion,
+} from "../../../workspace/filesChanged";
+import WorkspaceRightPanel, { WorkspacePreviewPane } from "../WorkspaceRightPanel";
 
 vi.mock("react-redux", () => ({
   useSelector: (selector) =>
@@ -237,6 +241,74 @@ describe("WorkspaceRightPanel preview tab", () => {
     await waitFor(() => {
       expect(screen.getByText("from the chat")).toBeInTheDocument();
     });
+  });
+
+  it("re-reads an open workspace file when a change event arrives", async () => {
+    const workspaceId = "ws-live-refresh";
+    const refresh = vi.fn(async () => ({
+      entry: { name: "notes.txt", mime: "text/plain", size: 12 },
+      text: "updated text",
+    }));
+    const request = {
+      entry: { name: "notes.txt", mime: "text/plain", size: 8 },
+      text: "old text",
+      key: "ws-live-refresh|root|/notes.txt#1",
+      live: {
+        storageId: workspaceId,
+        path: "/notes.txt",
+        refresh,
+        version: workspaceFileChangeVersion(workspaceId, "/notes.txt"),
+      },
+    };
+
+    render(<WorkspacePreviewPane request={request} onClose={vi.fn()} />);
+    expect(screen.getByText("old text")).toBeInTheDocument();
+    expect(refresh).not.toHaveBeenCalled();
+
+    act(() => {
+      notifyWorkspaceFilesChanged(workspaceId, {
+        path: "/notes.txt",
+        kind: "modify",
+      });
+    });
+
+    await waitFor(() => expect(refresh).toHaveBeenCalledTimes(1));
+    await waitFor(() =>
+      expect(screen.getByText("updated text")).toBeInTheDocument(),
+    );
+    expect(screen.queryByText("old text")).not.toBeInTheDocument();
+  });
+
+  it("catches up an open preview that mounts after its file changed", async () => {
+    const workspaceId = "ws-live-remount";
+    const version = workspaceFileChangeVersion(workspaceId, "/late.md");
+    notifyWorkspaceFilesChanged(workspaceId, {
+      path: "/late.md",
+      kind: "modify",
+    });
+    const refresh = vi.fn(async () => ({
+      entry: { name: "late.md", mime: "text/markdown", size: 5 },
+      text: "late!",
+    }));
+    const request = {
+      entry: { name: "late.md", mime: "text/markdown", size: 8 },
+      text: "initial",
+      key: "ws-live-remount|root|/late.md#1",
+      live: {
+        storageId: workspaceId,
+        path: "/late.md",
+        refresh,
+        version,
+      },
+    };
+
+    render(<WorkspacePreviewPane request={request} onClose={vi.fn()} />);
+    expect(screen.getByText("initial")).toBeInTheDocument();
+
+    await waitFor(() => expect(refresh).toHaveBeenCalledTimes(1));
+    await waitFor(() =>
+      expect(screen.getByText("late!")).toBeInTheDocument(),
+    );
   });
 });
 

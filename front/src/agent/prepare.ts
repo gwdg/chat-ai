@@ -13,6 +13,7 @@ import { workspaceBrowserStorageId } from "../workspace/browserStorage";
 import { getSourceBlob, getSourceNode, writeSourceFile } from "../db/workspaceVfs";
 import { ARTEFACTS, uploadPath } from "./artefacts";
 import { isFeatureEnabled } from "../config/deployment";
+import { notifyWorkspaceFilesChanged } from "../workspace/filesChanged";
 
 export { ARTEFACTS, uploadPath };
 
@@ -79,8 +80,15 @@ async function prepare(
   const exists = async (path: string) =>
     rootId ? !!(await getSourceNode(rootId, path)) : !!(await fs!.stat(path));
   const write = async (path: string, data: Uint8Array) => {
-    if (rootId) await writeSourceFile(rootId, path, data);
-    else await fs!.writeFile(path, data);
+    if (rootId) {
+      await writeSourceFile(rootId, path, data);
+      if (workspaceId) {
+        notifyWorkspaceFilesChanged(workspaceId, { path, kind: "create" });
+      }
+    } else {
+      await fs!.writeFile(path, data);
+      notifyWorkspaceFilesChanged(conversationId, { path, kind: "create" });
+    }
   };
   const read = async (path: string): Promise<Uint8Array | null> => {
     if (!rootId) return fs!.readFile(path);

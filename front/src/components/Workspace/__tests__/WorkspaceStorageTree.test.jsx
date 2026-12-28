@@ -536,6 +536,32 @@ describe("WorkspaceStorageTree", () => {
     expect(files).toEqual([file]);
   });
 
+  it("announces uploaded files to the workspace change feed", async () => {
+    h.listWorkspaceRoot.mockResolvedValue([]);
+    render(<WorkspaceStorageTree workspaceId="ws-1" />);
+    await waitFor(() => expect(h.listWorkspaceRoot).toHaveBeenCalled());
+
+    const seen = [];
+    const listen = (event) => seen.push(event.detail);
+    window.addEventListener("chatai:workspace-files-changed", listen);
+    try {
+      const file = new File(["hello"], "notes.txt", { type: "text/plain" });
+      fireEvent.drop(
+        document.querySelector('[data-guide="workspace-files"]'),
+        { dataTransfer: { types: ["Files"], files: [file] } },
+      );
+      await waitFor(() =>
+        expect(seen).toContainEqual({
+          workspaceId: "ws-1",
+          path: "/notes.txt",
+          kind: "create",
+        }),
+      );
+    } finally {
+      window.removeEventListener("chatai:workspace-files-changed", listen);
+    }
+  });
+
   it("uploads files dropped on a folder row into that folder", async () => {
     h.listWorkspaceRoot.mockImplementation(async ({ path }) => {
       if (path === "/") return [entry("/Docs", "dir")];
@@ -644,8 +670,8 @@ describe("WorkspaceStorageTree", () => {
 
     await screen.findByText("readme.md");
     expect(
-      document.querySelector('[data-guide="workspace-delete"]'),
-    ).toBeNull();
+      document.querySelector('[data-guide="workspace-trash"]'),
+    ).toHaveClass("opacity-50");
 
     const pill = within(rowFor("Phone")).getByText("device");
     expect(pill).toHaveClass("w-14");
@@ -1231,7 +1257,7 @@ describe("WorkspaceStorageTree", () => {
 
     render(<WorkspaceStorageTree workspaceId="ws-1" />);
     fireEvent.click(await screen.findByText("notes.txt"));
-    fireEvent.click(document.querySelector('[data-guide="workspace-delete"]'));
+    fireEvent.click(document.querySelector('[data-guide="workspace-trash"]'));
 
     const request = h.confirmAction.mock.calls.at(-1);
     expect(request[0]).toEqual(
@@ -1282,7 +1308,7 @@ describe("WorkspaceStorageTree", () => {
 
     render(<WorkspaceStorageTree workspaceId="ws-1" />);
     fireEvent.click(await screen.findByText("Docs"));
-    fireEvent.click(document.querySelector('[data-guide="workspace-delete"]'));
+    fireEvent.click(document.querySelector('[data-guide="workspace-trash"]'));
 
     const request = h.confirmAction.mock.calls.at(-1);
     expect(request[0]).toEqual(
@@ -1657,7 +1683,7 @@ describe("WorkspaceStorageTree", () => {
 
       fireEvent.click(screen.getByText("a.txt"));
       fireEvent.click(screen.getByText("b.txt"), { shiftKey: true });
-      fireEvent.click(document.querySelector('[data-guide="workspace-delete"]'));
+      fireEvent.click(document.querySelector('[data-guide="workspace-trash"]'));
 
       const request = h.confirmAction.mock.calls.at(-1);
       expect(request[0]).toEqual(
