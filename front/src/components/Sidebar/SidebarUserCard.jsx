@@ -1,6 +1,6 @@
 import { useTranslation } from "react-i18next";
 import { useModal } from "../../modals/ModalContext";
-import UserContainer from "../Header/UserContainer";
+import UserContainer, { getUserInitials } from "../Header/UserContainer";
 import SyncStatusButton from "./SyncStatusButton";
 import { useExperience } from "../../hooks/useExperience";
 import { experienceLevelIcon } from "./experienceLevelIcon";
@@ -19,34 +19,52 @@ export default function SidebarUserCard({ localState, userData, modelsData }) {
   const openUserSettings = () =>
     openModal("userSettings", { localState, userData, modelsData });
 
+  const initials = getUserInitials(userData?.username);
+  const profileLabel = [
+    t("user_settings.title"),
+    [initials, name, org].filter(Boolean).join(" "),
+  ]
+    .filter(Boolean)
+    .join(": ");
+
   return (
     <div
-      className="flex items-center gap-2 rounded-2xl px-3 py-3 transition-colors hover:bg-base-200"
+      className="user-profile-block flex items-center gap-2 rounded-2xl px-3 py-3 transition-colors hover:bg-base-200"
       style={{ WebkitTapHighlightColor: "transparent" }}
     >
       <button
         type="button"
         onClick={openUserSettings}
-        aria-label={t("user_settings.title")}
+        aria-label={profileLabel}
         data-guide="user-settings"
-        className="user-profile-block flex min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-lg text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
+        className="flex min-w-0 flex-1 items-center gap-2 rounded-lg text-left cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
+        style={{ WebkitTapHighlightColor: "transparent" }}
       >
+        {/* Presentation only — the button is the click target. */}
         <UserContainer
           localState={localState}
           userData={userData}
           modelsData={modelsData}
           interactive={false}
         />
-        <div className="min-w-0 flex-1">
-          {name && (
-            <p className="truncate text-sm font-medium text-base-content">
-              {name}
-            </p>
-          )}
-          {org && (
-            <p className="truncate text-xs text-base-content/70">{org}</p>
-          )}
-        </div>
+        {(name || org) && (
+          <>
+            {" "}
+            <span className="min-w-0 flex-1">
+              {name && (
+                <span className="block truncate text-sm font-medium text-base-content">
+                  {name}
+                  {org ? " " : ""}
+                </span>
+              )}
+              {org && (
+                <span className="block truncate text-xs text-base-content/70">
+                  {org}
+                </span>
+              )}
+            </span>
+          </>
+        )}
       </button>
       <button
         type="button"

@@ -38,7 +38,7 @@ describe("ModelSelectorExtended header trigger", () => {
   it("fits inside the 56 px mobile header", () => {
     renderSelector(true);
 
-    const trigger = screen.getByRole("button", { name: /Alpha Mock Model/ });
+    const trigger = screen.getAllByRole("button", { name: /Alpha Mock Model/ })[0];
     expect(trigger.className).toContain("h-11");
     expect(trigger.className).not.toContain("min-h-[4rem]");
   });
@@ -46,7 +46,7 @@ describe("ModelSelectorExtended header trigger", () => {
   it("keeps the taller trigger in the prompt box", () => {
     renderSelector(false);
 
-    const trigger = screen.getByRole("button", { name: /Alpha Mock Model/ });
+    const trigger = screen.getAllByRole("button", { name: /Alpha Mock Model/ })[0];
     expect(trigger.className).toContain("min-h-[4rem]");
   });
 });

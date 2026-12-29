@@ -947,7 +947,7 @@ export default function ArcanaManager({
       className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition ${
         tab === id
           ? "bg-base-200 text-base-content"
-          : "text-base-content/55 hover:bg-base-200/60 hover:text-base-content"
+          : "text-base-content/70 hover:bg-base-200/60 hover:text-base-content"
       }`}
     >
       {icon}
@@ -1050,7 +1050,7 @@ export default function ArcanaManager({
                 className={`min-w-0 flex-1 whitespace-pre-wrap leading-relaxed ${
                   description
                     ? "text-base-content/70"
-                    : "italic text-base-content/45"
+                    : "italic text-base-content/70"
                 }`}
               >
                 {description || t("arcanas.description_empty")}
@@ -1192,7 +1192,7 @@ export default function ArcanaManager({
             )}
             {tags.length > 0 && (
               <div className="flex flex-wrap items-center gap-1">
-                <Tag size={13} className="mr-0.5 text-base-content/45" />
+                <Tag size={13} className="mr-0.5 text-base-content/70" />
                 {tags.map((tag) => (
                   <button
                     key={tag.name}
@@ -1223,7 +1223,7 @@ export default function ArcanaManager({
               </div>
             )}
             {tagFilter.length > 0 && (
-              <p className="text-[11px] text-base-content/55">
+              <p className="text-[11px] text-base-content/70">
                 {t("arcanas.filter_active", {
                   shown: visibleFiles.length,
                   total: files.length,
@@ -1255,13 +1255,10 @@ export default function ArcanaManager({
                           onClick={() => void openPreview(file)}
                           disabled={Boolean(busy)}
                           title={t("arcanas.preview_file", { name: file.name })}
-                          aria-label={t("arcanas.preview_file", {
-                            name: file.name,
-                          })}
                         >
                           <span
                             data-file-type={fileTypeIcon(file.name).type}
-                            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-base-200 text-base-content/55"
+                            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-base-200 text-base-content/70"
                           >
                             {busy === `preview:${file.name}` ? (
                               <Loader2 size={14} className="animate-spin" />
@@ -1276,7 +1273,7 @@ export default function ArcanaManager({
                             >
                               {file.name}
                             </span>
-                            <span className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[10px] text-base-content/50">
+                            <span className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[10px] text-base-content/70">
                               {typeof file.size === "number" && (
                                 <span>{formatBytes(file.size)}</span>
                               )}
@@ -1721,7 +1718,7 @@ export default function ArcanaManager({
                     data-guide="arcana-member"
                   >
                     <div className="flex items-center gap-2">
-                      <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-base-200 text-base-content/55">
+                      <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-base-200 text-base-content/70">
                         <Share size={14} />
                       </span>
                       <div className="min-w-0 flex-1">
@@ -1732,7 +1729,7 @@ export default function ArcanaManager({
                           {member.user}
                         </p>
                         {member.kind === "group" && (
-                          <p className="text-[10px] text-base-content/50">
+                          <p className="text-[10px] text-base-content/70">
                             {t("arcanas.share_group")}
                           </p>
                         )}

@@ -1729,7 +1729,7 @@ export default function AgentConversation({
             {agent.serverUrl}
           </p>
           {agent.createdAt ? (
-            <p className="truncate text-[10px] tabular-nums text-base-content/50">
+            <p className="truncate text-[10px] tabular-nums text-base-content/70">
               {[
                 t("common.created", {
                   date: formatModifiedTime(agent.createdAt, i18n.language),
@@ -1836,7 +1836,7 @@ export default function AgentConversation({
           </div>
         )}
         {timeline.length === 0 && !sending && !packageMessage ? (
-          <p className="text-sm text-base-content/50">
+          <p className="text-sm text-base-content/70">
             {t("agents.chat_empty")}
           </p>
         ) : (
@@ -1881,7 +1881,7 @@ export default function AgentConversation({
                       type="button"
                       onClick={() => void stop()}
                       disabled={stopping}
-                      className="flex h-4 w-4 items-center justify-center rounded text-base-content/50 hover:text-error"
+                      className="flex h-4 w-4 items-center justify-center rounded text-base-content/70 hover:text-error"
                       title={t("common.abort")}
                       aria-label={t("common.abort")}
                     >
@@ -1897,7 +1897,7 @@ export default function AgentConversation({
                           .then(() => notifySuccess(t("agents.shell_copied")))
                           .catch(() => {})
                       }
-                      className="flex h-4 w-4 items-center justify-center rounded text-base-content/50 hover:text-base-content"
+                      className="flex h-4 w-4 items-center justify-center rounded text-base-content/70 hover:text-base-content"
                       title={t("agents.shell_copy")}
                       aria-label={t("agents.shell_copy")}
                     >
@@ -1910,13 +1910,13 @@ export default function AgentConversation({
                     {item.message.output.output}
                   </pre>
                 ) : item.message.status === "running" ? (
-                  <p className="mt-1 flex items-center gap-1 text-base-content/50">
+                  <p className="mt-1 flex items-center gap-1 text-base-content/70">
                     <span className="loading loading-spinner loading-xs" />
                     {t("agents.shell_running")}
                   </p>
                 ) : null}
                 {item.message.exit !== undefined && (
-                  <p className="mt-1 text-base-content/50">
+                  <p className="mt-1 text-base-content/70">
                     {t("agents.shell_exit", { code: item.message.exit })}
                   </p>
                 )}
@@ -1966,7 +1966,7 @@ export default function AgentConversation({
                 {t("agents.shell")}
               </span>
             </div>
-            <p className="mt-1 flex items-center gap-1 text-base-content/50">
+            <p className="mt-1 flex items-center gap-1 text-base-content/70">
               <span className="loading loading-spinner loading-xs" />
               {t("agents.shell_running")}
             </p>
@@ -2098,7 +2098,7 @@ export default function AgentConversation({
                 <span className="max-w-[12rem] truncate">{attachment.name}</span>
                 <button
                   type="button"
-                  className="text-base-content/50 hover:text-error"
+                  className="text-base-content/70 hover:text-error"
                   onClick={() =>
                     setAttachments((current) =>
                       current.filter((_, itemIndex) => itemIndex !== index),
@@ -2202,7 +2202,7 @@ export default function AgentConversation({
             {expiresAt ? (
               <span
                 className={`shrink-0 text-[10px] tabular-nums ${
-                  expiresAt <= clock ? "text-error" : "text-base-content/55"
+                  expiresAt <= clock ? "text-error" : "text-base-content/70"
                 }`}
                 title={new Date(expiresAt).toLocaleString()}
               >

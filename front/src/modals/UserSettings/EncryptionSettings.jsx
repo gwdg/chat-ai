@@ -731,7 +731,7 @@ export default function EncryptionSettings({ modelsData }) {
                 setMode(value);
                 setError("");
               }}
-              className={`tab min-w-0 text-xs font-medium ${mode === value ? "tab-active text-accent!" : ""}`}
+              className={`tab min-w-0 text-xs font-medium ${mode === value ? "tab-active text-accent!" : "text-base-content/70!"}`}
             >
               <span className="block truncate">
                 {t(`e2ee.modes.${value}`)}
@@ -1016,7 +1016,7 @@ export default function EncryptionSettings({ modelsData }) {
                         {model.name || model.id}
                       </span>
                       <span className="flex flex-wrap items-center gap-1">
-                        <span className="text-[0.7rem] text-base-content/50">
+                        <span className="text-[0.7rem] text-base-content/70">
                           {t("e2ee.used_for")}
                         </span>
                         {features.map((feature) => (

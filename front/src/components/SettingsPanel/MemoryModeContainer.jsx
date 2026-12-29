@@ -124,12 +124,12 @@ export default function MemoryModeContainer({ localState, setLocalState }) {
             className="h-4 w-4 shrink-0 text-accent"
             aria-hidden="true"
           />
-          <h3
+          <h2
             id="conversation-memory-mode-label"
             className="text-sm font-medium text-accent"
           >
             {t("settings.memory_mode.label")}
-          </h3>
+          </h2>
           <button
             type="button"
             onClick={() => openModal("helpMemory")}
@@ -163,7 +163,7 @@ export default function MemoryModeContainer({ localState, setLocalState }) {
                   },
                 }))
               }
-              className={`tab min-w-0 text-xs font-medium ${selected ? "tab-active text-accent!" : ""}`}
+              className={`tab min-w-0 text-xs font-medium ${selected ? "tab-active text-accent!" : "text-base-content/70!"}`}
             >
               <span className="block truncate">
                 {t(`settings.memory_mode.options.${option.key}.label`)}

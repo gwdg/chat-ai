@@ -17,11 +17,11 @@ const NotFoundPage = () => {
   };
 
   return (
-    <div className="flex flex-col items-center justify-center h-full overflow-hidden bg-base-100 text-base-content">
+    <main className="flex flex-col items-center justify-center h-full overflow-hidden bg-base-100 text-base-content">
       <div className="text-center max-w-2xl px-4">
-        <p className="text-5xl font-bold mb-6">
+        <h1 className="text-5xl font-bold mb-6">
           <Trans i18nKey="not_found.title" />
-        </p>
+        </h1>
 
         <div className="space-y-4 text-lg mb-6">
           <p className="text-base-content/70">
@@ -33,18 +33,18 @@ const NotFoundPage = () => {
               <Trans i18nKey="not_found.reasonsTitle" />
             </p>
             <ul className="text-left text-base-content/70 space-y-2">
-              <p>
+              <li>
                 <Trans i18nKey="not_found.reasons.deleted" />
-              </p>
-              <p>
+              </li>
+              <li>
                 <Trans i18nKey="not_found.reasons.outdatedLink" />
-              </p>
-              <p>
+              </li>
+              <li>
                 <Trans i18nKey="not_found.reasons.incorrectId" />
-              </p>
-              <p>
+              </li>
+              <li>
                 <Trans i18nKey="not_found.reasons.historyCleared" />
-              </p>
+              </li>
             </ul>
           </div>
 
@@ -54,13 +54,14 @@ const NotFoundPage = () => {
         </div>
 
         <button
+          type="button"
           onClick={handleGoToChat}
           className="btn btn-info btn-lg shadow-lg"
         >
           <Trans i18nKey="not_found.buttonText" />
         </button>
       </div>
-    </div>
+    </main>
   );
 };
 

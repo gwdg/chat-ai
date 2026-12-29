@@ -12,7 +12,7 @@ export function GitFolderLine({ path }) {
       <span className="truncate font-mono" title={path}>
         {path || "/"}
       </span>
-      <span className="ml-auto shrink-0 text-[10px] uppercase tracking-wide text-base-content/40">
+      <span className="ml-auto shrink-0 text-[10px] uppercase tracking-wide text-base-content/70">
         {t("workspace.git.folder_label")}
       </span>
     </div>

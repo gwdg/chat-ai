@@ -1,7 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
 
 import {
+  activeBrandTheme,
   brandCss,
+  brandThemes,
   currentBrand,
   defaultBrandId,
   getBrandProfile,
@@ -318,6 +320,37 @@ describe("pinned brand rules", () => {
 });
 
 describe("brand theme", () => {
+  it("offers the Chat AI high contrast dark and bright themes", () => {
+    const brand = getBrandProfile("chat-ai");
+    expect(brandThemes(brand).map((theme) => theme.id)).toEqual([
+      "high-contrast-dark",
+      "high-contrast-bright",
+    ]);
+    expect(brandThemes(brand).map((theme) => theme.colorScheme)).toEqual([
+      "dark",
+      "light",
+    ]);
+    expect(activeBrandTheme(brand, "high-contrast-dark")?.colors?.baseContent).toBe(
+      "#ffffff",
+    );
+    expect(activeBrandTheme(brand, "high-contrast-bright")?.colors?.baseContent).toBe(
+      "#000000",
+    );
+
+    const darkCss = brandCss(brand, "high-contrast-dark");
+    expect(darkCss).toContain(
+      ':root[data-brand-theme="high-contrast-dark"], body[data-brand-theme="high-contrast-dark"] {',
+    );
+    expect(darkCss).toContain("--color-base-100: #000000;");
+    expect(darkCss).toContain("--border: 2px;");
+    const brightCss = brandCss(brand, "high-contrast-bright");
+    expect(brightCss).toContain(
+      ':root[data-brand-theme="high-contrast-bright"], body[data-brand-theme="high-contrast-bright"] {',
+    );
+    expect(brightCss).toContain("--color-base-100: #ffffff;");
+    expect(brightCss).toContain("--color-chat: #fff3a3;");
+  });
+
   it("emits light and dark blocks for the whole palette", () => {
     const css = brandCss(getBrandProfile("ugoe"));
     // `<html>` carries `.dark` in dark mode too, so the light palette may only

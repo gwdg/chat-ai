@@ -122,7 +122,7 @@ function WorkspaceMenu({
                 <Workspace size={16} className="shrink-0 text-accent" />
               )}
               <span className="min-w-0 flex-1 truncate">{workspace.name}</span>
-              <ChevronRight size={12} className="shrink-0 text-base-content/40" />
+              <ChevronRight size={12} className="shrink-0 text-base-content/70" />
             </button>
           ))}
         </div>
@@ -201,7 +201,7 @@ function WorkspaceMenu({
             {t("workspace.manage_workspace")}
           </span>
           {attachedWorkspaces.length > 1 && (
-            <ChevronRight size={12} className="shrink-0 text-base-content/40" />
+            <ChevronRight size={12} className="shrink-0 text-base-content/70" />
           )}
         </button>
         {/* The files as a page of their own: no storage rail, no settings, only the tree. */}
@@ -219,7 +219,7 @@ function WorkspaceMenu({
             {t("workspace.file_manager")}
           </span>
           {attachedWorkspaces.length > 1 && (
-            <ChevronRight size={12} className="shrink-0 text-base-content/40" />
+            <ChevronRight size={12} className="shrink-0 text-base-content/70" />
           )}
         </button>
       </div>

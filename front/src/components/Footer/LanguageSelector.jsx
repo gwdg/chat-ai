@@ -28,29 +28,29 @@ export default function LanguageSelector() {
   const choice = readLanguageChoice();
 
   const choose = (value) => applyLanguageChoice(i18n, value);
+  const shortLabel =
+    choice === LANGUAGE_AUTO ? t("language.auto_short") : choice.toUpperCase();
 
   // The footer sits in the last grid row, flush with the bottom of the viewport.
   // A downward menu (daisyUI's default) would open entirely below the screen, so
   // the picker would look dead. Open upward instead.
   return (
     <div className="dropdown dropdown-top dropdown-end" data-guide="language-picker">
-      <div
-        tabIndex={0}
-        role="button"
+      <button
+        type="button"
         className={`btn btn-ghost touch-manipulation gap-1 ${isCompact ? "btn-xs px-1.5" : "btn-sm px-2"}`}
-        aria-label={t("language.label")}
+        aria-label={`${t("language.label")}: ${shortLabel}`}
         title={t("language.label")}
         style={{ WebkitTapHighlightColor: "transparent" }}
       >
         <Globe
+          aria-hidden="true"
           className={`flex-shrink-0 text-accent ${isCompact ? "h-4 w-4" : "h-5 w-5"}`}
         />
         <span className="hidden sm:inline text-xs uppercase">
-          {choice === LANGUAGE_AUTO
-            ? t("language.auto_short")
-            : choice.toUpperCase()}
+          {shortLabel}
         </span>
-      </div>
+      </button>
       <ul
         tabIndex={0}
         className="dropdown-content menu z-50 mb-2 w-48 rounded-box border border-base-300 bg-base-100 p-1 text-sm shadow-lg"

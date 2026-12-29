@@ -157,7 +157,7 @@ export default function UserMemoryContainer({ localState, reveal = false }) {
                     {countForGroup(group.id)}
                   </span>
                   <ChevronRight
-                    className="h-4 w-4 shrink-0 text-base-content/50"
+                    className="h-4 w-4 shrink-0 text-base-content/70"
                     aria-hidden="true"
                   />
                 </button>
@@ -232,7 +232,7 @@ export default function UserMemoryContainer({ localState, reveal = false }) {
             }}
             autoFocus
             placeholder={t("user_settings.memory.groups.name_placeholder")}
-            className="min-w-0 flex-1 rounded-md border border-base-300 bg-base-100 px-2 py-1.5 text-xs text-base-content placeholder:text-base-content/50 focus:border-accent focus:outline-none"
+            className="min-w-0 flex-1 rounded-md border border-base-300 bg-base-100 px-2 py-1.5 text-xs text-base-content placeholder:text-base-content/70 focus:border-accent focus:outline-none"
           />
           <button
             type="button"

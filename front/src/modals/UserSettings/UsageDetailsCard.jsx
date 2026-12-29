@@ -70,7 +70,7 @@ function UsageMetricRow({
       )}
       {showDetail && detail && (
         <p
-          className="mt-1 truncate text-[10px] text-base-content/50"
+          className="mt-1 truncate text-[10px] text-base-content/70"
           title={detail}
         >
           {detail}
@@ -228,7 +228,7 @@ export default function UsageDetailsCard({
               className="shrink-0 rounded p-0.5 hover:bg-base-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
             >
               <ChevronDown
-                className={`h-3.5 w-3.5 text-base-content/50 transition-transform ${isOpen ? "" : "rotate-180"}`}
+                className={`h-3.5 w-3.5 text-base-content/70 transition-transform ${isOpen ? "" : "rotate-180"}`}
                 aria-hidden="true"
               />
             </button>
@@ -246,7 +246,7 @@ export default function UsageDetailsCard({
           </span>
           {canExpand && (
             <ChevronDown
-              className={`h-3.5 w-3.5 shrink-0 text-base-content/50 transition-transform ${isOpen ? "" : "rotate-180"}`}
+              className={`h-3.5 w-3.5 shrink-0 text-base-content/70 transition-transform ${isOpen ? "" : "rotate-180"}`}
               aria-hidden="true"
             />
           )}
@@ -274,7 +274,7 @@ export default function UsageDetailsCard({
             {tableSections.map((section) => (
               <div key={section.key} className="mt-2">
                 <p
-                  className="truncate text-[10px] font-semibold uppercase tracking-wide text-base-content/50"
+                  className="truncate text-[10px] font-semibold uppercase tracking-wide text-base-content/70"
                   title={section.title}
                 >
                   {section.title}
@@ -322,7 +322,7 @@ export default function UsageDetailsCard({
                   {group.sections.map((section) => (
                     <div key={section.key} className="min-w-0">
                       <p
-                        className="mb-1 truncate text-[10px] font-semibold uppercase tracking-wide text-base-content/50"
+                        className="mb-1 truncate text-[10px] font-semibold uppercase tracking-wide text-base-content/70"
                         title={section.title}
                       >
                         {section.title}

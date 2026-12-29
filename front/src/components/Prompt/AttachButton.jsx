@@ -110,6 +110,7 @@ export default function AttachButton({
             ref={hiddenFileInput}
             multiple
             onChange={handleFilesChange}
+            hidden
             className="hidden"
         />
     );
@@ -119,12 +120,15 @@ export default function AttachButton({
             <>
                 {fileInput}
                 <Tooltip text={t("conversation.prompt.attach")}>
-                    <Attachment
-                        size={24}
-                        className="cursor-pointer flex text-accent"
+                    <button
+                        type="button"
                         onClick={openFilePicker}
+                        aria-label={t("conversation.prompt.attach")}
                         data-guide="attach-file"
-                    />
+                        className="flex cursor-pointer items-center justify-center rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                    >
+                        <Attachment size={24} className="text-accent" aria-hidden="true" />
+                    </button>
                 </Tooltip>
             </>
         );
@@ -134,7 +138,7 @@ export default function AttachButton({
         <Popover className="relative flex">
             {fileInput}
             <PopoverButton
-                className="h-[30px] w-[30px] flex items-center justify-center cursor-pointer focus:outline-none"
+                className="h-[30px] w-[30px] flex items-center justify-center cursor-pointer rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
                 aria-label={t("conversation.prompt.attach")}
                 data-guide="attach-file"
             >

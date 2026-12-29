@@ -10,7 +10,7 @@ import { useWindowSize } from "../../hooks/useWindowSize";
 import ImportConversationButton from "./Buttons/ImportChatButton";
 import { useModal } from "../../modals/ModalContext";
 import ShortcutTooltip from "./ShortcutTooltip";
-import UserContainer from "../Header/UserContainer";
+import UserContainer, { getUserInitials } from "../Header/UserContainer";
 import ImportPersonaButton from "./Buttons/ImportPersonaButton";
 import NewChatButton from "./Buttons/NewChatButton";
 import SummarizeChatButton from "./Buttons/SummarizeChatButton";
@@ -50,8 +50,13 @@ export default function SidebarRail({
 
 
   const { isTouch } = useWindowSize();
+  const userName = [userData?.firstname, userData?.lastname]
+    .filter(Boolean)
+    .join(" ");
   return (
-    <div className="brand-sidebar bg-base-100 rounded-xl shadow-md
+    <nav
+      aria-label={t("sidebar.navigation_label")}
+      className="brand-sidebar bg-base-100 rounded-xl shadow-md
           overflow-hidden h-full flex flex-col items-center justify-between gap-2"
     >
         {/* Top - Logo and new chat */}
@@ -139,32 +144,32 @@ export default function SidebarRail({
             setLocalState={setLocalState}
             variant={"rail"}
           />
-          <HorizontalLineSolid size={30} className="text-base-content/30" />
+          <HorizontalLineSolid size={30} className="text-base-content/70" />
           {/* User card */}
-          <div
-              role="button"
-              tabIndex={0}
-              onClick={() => {openModal("userSettings", { localState, userData, modelsData })}}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" || e.key === " ") {
-                  e.preventDefault();
-                  openModal("userSettings", { localState, userData, modelsData });
-                }
-              }}
-              aria-label={t("user_settings.title")}
-              data-guide="user-settings"
-              className="flex items-center px-1 pt-1 pb-4 rounded-2xl cursor-pointer hover:bg-base-200 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
-              style={{ WebkitTapHighlightColor: "transparent" }}
-            >
+          <button
+            type="button"
+            onClick={() => {openModal("userSettings", { localState, userData, modelsData })}}
+            aria-label={[
+              t("user_settings.title"),
+              [getUserInitials(userData?.username), userName]
+                .filter(Boolean)
+                .join(" "),
+            ]
+              .filter(Boolean)
+              .join(": ")}
+            data-guide="user-settings"
+            className="flex items-center px-1 pt-1 pb-4 rounded-2xl cursor-pointer hover:bg-base-200 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
+            style={{ WebkitTapHighlightColor: "transparent" }}
+          >
             <UserContainer
               localState={localState}
               userData={userData}
               modelsData={modelsData}
               interactive={false}
             />
-          </div>
+          </button>
         </div>
 
-    </div>
+    </nav>
   );
 }

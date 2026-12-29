@@ -1,8 +1,10 @@
 import { useState, useEffect } from "react";
+import { useTranslation } from "react-i18next";
 import { useModal } from "../../modals/ModalContext";
 import { CircleHelp, Gauge } from "lucide-react";
 
 export default function TopPSlider({ localState, setLocalState }) {
+  const { t } = useTranslation();
   const [isDragging, setIsDragging] = useState(false);
   const [isHovering, setIsHovering] = useState(false);
   const [isClicked, setIsClicked] = useState(false);
@@ -82,6 +84,7 @@ export default function TopPSlider({ localState, setLocalState }) {
 
           <input
             type="range"
+            aria-label={t("settings.top_p_label")}
             min="0.05"
             max="1"
             step="0.05"

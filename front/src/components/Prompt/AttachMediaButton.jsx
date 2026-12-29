@@ -71,16 +71,19 @@ export default function AttachMediaButton({
                 isAudioSupported
             )}
             onChange={handleFilesChangeMedia}
+            hidden
             className="hidden"
             />
             <Tooltip text={t("conversation.prompt.attach_media")}>
             <button
-                className="h-6 w-6 cursor-pointer"
+                type="button"
+                className="h-6 w-6 cursor-pointer rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
                 data-guide="attach-media"
+                aria-label={t("conversation.prompt.attach_media")}
                 onClick={() => hiddenFileInputImage.current?.click()}
                 disabled={loading}
             >
-                <Image size={24} className="cursor-pointer text-accent" />
+                <Image size={24} className="cursor-pointer text-accent" aria-hidden="true" />
             </button>
             </Tooltip>
         </>

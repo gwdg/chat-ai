@@ -256,7 +256,7 @@ describe("ToolsContainer detail pages", () => {
       />,
     );
 
-    fireEvent.click(screen.getByRole("button", { name: "Arcana settings" }));
+    fireEvent.click(screen.getByRole("button", { name: "Arcana Legacy settings" }));
 
     expect(screen.getByPlaceholderText("Arcana id")).toBeInTheDocument();
     expect(
@@ -307,7 +307,7 @@ describe("ToolsContainer detail pages", () => {
   it("asks to enable Arcana before showing its settings", () => {
     render(<ToolsContainer localState={stateWith({})} setLocalState={vi.fn()} />);
 
-    fireEvent.click(screen.getByRole("button", { name: "Arcana settings" }));
+    fireEvent.click(screen.getByRole("button", { name: "Arcana Legacy settings" }));
 
     expect(
       screen.getByText("Turn this tool on to configure it."),
@@ -376,7 +376,7 @@ describe("ToolsContainer detail pages", () => {
       />,
     );
 
-    const row = screen.getByRole("button", { name: "Arcana settings" });
+    const row = screen.getByRole("button", { name: "Arcana Legacy settings" });
     expect(row.textContent).toContain("Legacy");
     fireEvent.click(row);
 
@@ -396,7 +396,7 @@ describe("ToolsContainer detail pages", () => {
     };
     render(<ToolsContainer localState={localState} setLocalState={vi.fn()} />);
 
-    fireEvent.click(screen.getByRole("button", { name: "Arcana settings" }));
+    fireEvent.click(screen.getByRole("button", { name: "Arcana Legacy settings" }));
 
     expect(
       screen.getByText("Turn this tool on to configure it."),
@@ -621,7 +621,7 @@ describe("ToolsContainer list layout", () => {
     );
 
     const row = screen
-      .getByRole("button", { name: "Arcana settings" })
+      .getByRole("button", { name: "Arcana Legacy settings" })
       .closest("li");
     const arrow = row.querySelector("svg.lucide-chevron-right").closest("button");
     fireEvent.click(arrow);
@@ -646,17 +646,19 @@ describe("ToolsContainer list layout", () => {
     );
     expect(rows).toHaveLength(toolButtons.length);
     for (const row of rows) {
-      expect(row.querySelector('input[type="checkbox"]')).toBeTruthy();
+      expect(
+        row.querySelector('[role="switch"], button[aria-pressed]'),
+      ).toBeTruthy();
     }
 
     const on = screen.getByRole("button", { name: /image generation/i });
     expect(on).toHaveAttribute("aria-pressed", "true");
-    expect(on.querySelector('input[type="checkbox"]')).toBeChecked();
+    expect(on.querySelector('[role="switch"]')).toBeNull();
     expect(on.parentElement?.tagName).toBe("LI");
 
     const off = screen.getByRole("button", { name: /image modification/i });
     expect(off).toHaveAttribute("aria-pressed", "false");
-    expect(off.querySelector('input[type="checkbox"]')).not.toBeChecked();
+    expect(off.querySelector('[role="switch"]')).toBeNull();
   });
 
   it("disables every row while each switch keeps its own tools state", () => {
@@ -679,19 +681,16 @@ describe("ToolsContainer list layout", () => {
     expect(rows.length).toBeGreaterThan(0);
     for (const row of rows) {
       const control =
-        row.querySelector('button[role="switch"]') ?? row.querySelector("button");
+        row.querySelector('[role="switch"]') ?? row.querySelector("button");
       expect(control).toBeDisabled();
-      expect(control?.querySelector('input[type="checkbox"]')).toBeDisabled();
     }
 
     const on = screen.getByRole("button", { name: /image generation/i });
     expect(on).toBeDisabled();
     expect(on).toHaveAttribute("aria-pressed", "true");
-    expect(on.querySelector('input[type="checkbox"]')).toBeChecked();
 
     const off = screen.getByRole("button", { name: /image modification/i });
     expect(off).toBeDisabled();
     expect(off).toHaveAttribute("aria-pressed", "false");
-    expect(off.querySelector('input[type="checkbox"]')).not.toBeChecked();
   });
 });
