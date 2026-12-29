@@ -79,6 +79,7 @@ function baseInitialState() {
     // settings panel; named presets use the same shape.
     default_chat_settings: null,
     chat_settings_presets: [],
+    skill_invocation_mode: "auto",
   };
 }
 
@@ -321,6 +322,9 @@ function importUserSettingsState(state, incoming) {
   }
   if (MCP_TOOL_POLICIES.includes(incoming.mcp_tool_policy)) {
     state.mcp_tool_policy = incoming.mcp_tool_policy;
+  }
+  if (["auto", "ask"].includes(incoming.skill_invocation_mode)) {
+    state.skill_invocation_mode = incoming.skill_invocation_mode;
   }
   if (incoming.model !== undefined) state.model = incoming.model;
   if (
@@ -729,6 +733,12 @@ const userSettingsSlice = createSlice({
       state.feedback_send_transcripts = Boolean(action.payload);
     },
 
+    setSkillInvocationMode: (state, action) => {
+      if (["auto", "ask"].includes(action.payload)) {
+        state.skill_invocation_mode = action.payload;
+      }
+    },
+
     setMcpToolPolicy: (state, action) => {
       const policy = action.payload;
       if (MCP_TOOL_POLICIES.includes(policy)) state.mcp_tool_policy = policy;
@@ -881,7 +891,7 @@ export const {
   setCollapseReasoningWhileStreaming, setDocumentConversionMode,
   setConversationSummaries, setShowTimestamps, setShowDataClassification,
   setExperienceLevel, setExperienceManage, setExperienceUi, resetExperienceUi,
-  setSendWithEnter, setMcpToolPolicy, importUserSettings,
+  setSendWithEnter, setMcpToolPolicy, setSkillInvocationMode, importUserSettings,
   setFeedbackEnabled,
   setFeedbackSendTranscripts,
   setSyncEnabled, setSyncAuto
@@ -909,6 +919,8 @@ export const selectDefaultMemoryGroup = (state) =>
   state.user_settings.default_memory_group ?? "default";
 export const selectTimeout = (state) => state.user_settings.timeout;
 export const selectDefaultModel = (state) => state.user_settings.model;
+export const selectSkillInvocationMode = (state) =>
+  state.user_settings.skill_invocation_mode === "ask" ? "ask" : "auto";
 export const selectMemoryMode = (state) => {
   const memoryMode = state.user_settings.memory_mode;
   return [0, 1, 2].includes(memoryMode) ? memoryMode : 0;

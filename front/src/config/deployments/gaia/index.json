@@ -11,6 +11,7 @@
     "sync": true
   },
   "features": {
+    "skills": true,
     "meta_chat": true,
     "workspaces": true,
     "mcp_servers": true,

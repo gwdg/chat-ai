@@ -38,6 +38,7 @@ import McpServerNameModal from "./Alert/McpServerNameModal";
 import ConversationConflict from "./Chat/ConversationConflict";
 import SummarizeChatModal from "./Chat/SummarizeChatModal";
 import WorkspaceInstructionsModal from "./Chat/WorkspaceInstructionsModal";
+import ImportSkillsModal from "./Chat/ImportSkillsModal";
 
 import { useDispatch, useStore } from "react-redux";
 import { selectWarning } from "../Redux/reducers/interfaceSettingsSlice";
@@ -353,6 +354,9 @@ export function ModalProvider({ children }) {
       )}
       {modalType === "workspaceInstructions" && (
         <WorkspaceInstructionsModal isOpen onClose={closeModal} {...modalProps} />
+      )}
+      {modalType === "importSkills" && (
+        <ImportSkillsModal isOpen onClose={closeModal} {...modalProps} />
       )}
       {modalType === "summarizeChat" && (
         <SummarizeChatModal isOpen onClose={closeModal} {...modalProps} />
