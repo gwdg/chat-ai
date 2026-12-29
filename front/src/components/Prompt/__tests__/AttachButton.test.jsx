@@ -11,6 +11,9 @@ vi.mock("../../../db/workspaceDb", () => ({
 vi.mock("../../../hooks/useAttachments", () => ({
   useAttachments: () => ({ addAttachments: attachmentMocks.addAttachments }),
 }));
+vi.mock("../../../hooks/useExperience", () => ({
+  useExperience: () => ({ level: "advanced", seesWorkspaces: true, ui: { workspaces: true } }),
+}));
 vi.mock("../../Workspace/AttachFromWorkspacePanel", () => ({
   default: ({ workspaceIds }) => (
     <div data-testid="workspace-panel">{workspaceIds.join(",")}</div>

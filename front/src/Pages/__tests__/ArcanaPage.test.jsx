@@ -23,6 +23,12 @@ const mocks = vi.hoisted(() => ({
   navigate: vi.fn(),
   reload: vi.fn(),
   arcanasEnabled: [],
+  userSettings: {
+    experience: {
+      level: "advanced",
+      manage: { arcanas: true, mcp_servers: true, agents: true },
+    },
+  },
 }));
 
 vi.mock("react-router", () => ({
@@ -36,7 +42,10 @@ vi.mock("react-router", () => ({
 }));
 vi.mock("react-redux", () => ({
   useSelector: (selector) =>
-    selector({ user_settings: {}, interface_settings: {} }),
+    selector({
+      user_settings: mocks.userSettings,
+      interface_settings: {},
+    }),
 }));
 vi.mock("../../hooks/useUpdateModelsData", () => ({
   useUpdateModelsData: () => ({}),
@@ -93,18 +102,24 @@ vi.mock("../../components/Footer/CollapsibleFooter", () => ({
 }));
 vi.mock("../../components/Arcana/ArcanaChatPanel", () => ({
   default: ({ collection, actions, fileCount }) => (
-    <div data-testid="arcana-chat" data-file-count={fileCount ?? ""}>
+    <div
+      data-testid="arcana-chat"
+      data-file-count={fileCount ?? ""}
+      data-can-write={String(collection.can_write)}
+    >
       {collection.name}
       {actions}
     </div>
   ),
 }));
 vi.mock("../../components/Arcana/ArcanaEditorPanel", () => ({
-  default: ({ collection, initialTab, focus, onClose }) => (
+  default: ({ collection, initialTab, focus, onClose, readOnly }) => (
     <div
       data-testid="arcana-editor"
       data-tab={initialTab}
       data-focus={focus ?? ""}
+      data-can-write={String(collection.can_write)}
+      data-read-only={String(readOnly)}
     >
       {collection.name}
       <button type="button" onClick={onClose}>
@@ -146,6 +161,12 @@ beforeEach(() => {
   mocks.loaded = true;
   mocks.error = null;
   mocks.access = "available";
+  mocks.userSettings = {
+    experience: {
+      level: "advanced",
+      manage: { arcanas: true, mcp_servers: true, agents: true },
+    },
+  };
   mocks.navigate.mockReset();
   mocks.reload.mockReset();
   mocks.arcanasEnabled = [];
@@ -195,6 +216,30 @@ describe("ArcanaPage", () => {
     expect(screen.getByTestId("arcana-chat")).toBeInTheDocument();
     expect(screen.getByTestId("arcana-editor")).toBeInTheDocument();
     expect(toggle()).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("makes the collection read-only when the experience level cannot edit it", () => {
+    window.localStorage.setItem("chatai.arcana.editor-open", "true");
+    mocks.userSettings = {
+      experience: {
+        level: "intermediate",
+        manage: { arcanas: false, mcp_servers: false, agents: false },
+      },
+    };
+    render(<ArcanaPage />);
+
+    expect(screen.getByTestId("arcana-chat")).toHaveAttribute(
+      "data-can-write",
+      "false",
+    );
+    expect(screen.getByTestId("arcana-editor")).toHaveAttribute(
+      "data-read-only",
+      "true",
+    );
+    expect(screen.getByTestId("arcana-editor")).toHaveAttribute(
+      "data-can-write",
+      "false",
+    );
   });
 
   it("wears one head panel, not a page bar above the chat", () => {

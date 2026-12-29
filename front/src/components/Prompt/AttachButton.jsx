@@ -14,6 +14,7 @@ import Tooltip from "../Others/Tooltip";
 import AttachFromWorkspacePanel from "../Workspace/AttachFromWorkspacePanel";
 import { useAttachments } from "../../hooks/useAttachments";
 import { useChatWorkspaces } from "../../db/workspaceDb";
+import { useExperience } from "../../hooks/useExperience";
 import { isFeatureEnabled } from "../../config/deployment";
 
 // The two choices live inside the panel, so their state resets when it unmounts.
@@ -77,11 +78,15 @@ export default function AttachButton({
     const hiddenFileInput = useRef(null);
     const { addAttachments } = useAttachments();
 
+    const experience = useExperience();
     const links = useChatWorkspaces(localState?.id);
     const workspaceIds = [...new Set(links.map((link) => link.workspaceId))];
     // A deployment without the workspaces feature never offers a workspace pick.
     const hasWorkspace =
-        isFeatureEnabled("workspaces") && workspaceIds.length > 0;
+        isFeatureEnabled("workspaces") &&
+        workspaceIds.length > 0 &&
+        experience.seesWorkspaces &&
+        experience.ui.workspaces;
 
     // Trigger file input click
     const openFilePicker = () => {

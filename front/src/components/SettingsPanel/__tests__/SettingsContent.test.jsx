@@ -7,7 +7,7 @@ import ToolsContainer from "../ToolsContainer";
 // so the prompt panel must not render a second switch for it either way.
 const state = vi.hoisted(() => ({
   user_settings: {
-    advanced_mode: true,
+    experience: { level: "advanced", manage: {}, ui: {} },
     memories: [],
     memory_groups: [],
     default_memory_group: "default",

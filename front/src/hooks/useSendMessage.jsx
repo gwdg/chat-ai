@@ -23,6 +23,8 @@ import {
   listWorkspacesByIds,
 } from "../db/workspaceDb";
 import { getFolder } from "../db";
+import { useExperience } from "./useExperience";
+import { experienceDefaults } from "../config/experience";
 
 export function useSendMessage() {
   const dispatch = useDispatch();
@@ -37,6 +39,7 @@ export function useSendMessage() {
   const suggestUserPrompts = useSelector(selectSuggestUserPrompts);
   const setTitleOnce = useSelector(selectSetTitleOnce);
   const mcpToolPolicy = useSelector(selectMcpToolPolicy);
+  const experience = useExperience();
   const metaSendMessage = useContext(MetaChatSendContext);
   const arcanaSendMessage = useContext(ArcanaChatSendContext);
 
@@ -70,13 +73,18 @@ export function useSendMessage() {
       attachedWorkspaces = [];
       folder = null;
     }
-    const effectiveMemoryGroup = resolveMemoryGroup({
-      settings: localState?.settings,
-      memoryGroups,
-      defaultMemoryGroup,
-      workspaces: attachedWorkspaces,
-      folder,
-    }).groupId;
+    // Beginner always uses the standard memory group: the group chooser is
+    // hidden in the profile and the chat settings.
+    const effectiveMemoryGroup =
+      experienceDefaults(experience.level).memoryGroup === "default"
+        ? "default"
+        : resolveMemoryGroup({
+            settings: localState?.settings,
+            memoryGroups,
+            defaultMemoryGroup,
+            workspaces: attachedWorkspaces,
+            folder,
+          }).groupId;
     const groupMemories = memories.filter(
       (memory) => (memory.groupId ?? "default") === effectiveMemoryGroup,
     );
@@ -99,6 +107,7 @@ export function useSendMessage() {
         formSubmission,
         setTitleOnce,
         speechMode,
+        experienceLevel: experience.level,
       });
     } finally {
       window.dispatchEvent(new Event("chatai:message-complete"));

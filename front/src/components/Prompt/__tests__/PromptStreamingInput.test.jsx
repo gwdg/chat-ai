@@ -35,6 +35,14 @@ vi.mock("../../../hooks/usePanelLayout", () => ({
     sheetFullWidth: false,
   }),
 }));
+vi.mock("../../../hooks/useExperience", () => ({
+  useExperience: () => ({
+    level: "advanced",
+    canManage: () => true,
+    ui: { model_selector: true, workspaces: true, tools: true },
+    seesWorkspaces: true,
+  }),
+}));
 
 vi.mock("../PromptTextArea", () => ({
   default: ({ prompt, handleChange }) => (

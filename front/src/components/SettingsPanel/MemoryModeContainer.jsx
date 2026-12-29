@@ -14,6 +14,7 @@ import { isFeatureEnabled } from "../../config/deployment";
 import { resolveMemoryGroup } from "../../utils/memoryGroups";
 import { useFolderList } from "../../db";
 import { useChatWorkspaces, useWorkspaceList } from "../../db/workspaceDb";
+import { useExperience } from "../../hooks/useExperience";
 
 const MEMORY_MODE_OPTIONS = [
   { value: "default", key: "default" },
@@ -28,9 +29,9 @@ export default function MemoryModeContainer({ localState, setLocalState }) {
   const { t } = useTranslation();
   const { openModal } = useModal();
   const globalMemoryMode = useSelector(selectMemoryMode);
-  const memoryGroups = useSelector(selectMemoryGroups);
+  const memoryGroups = useSelector(selectMemoryGroups) ?? [];
   const defaultMemoryGroup = useSelector(selectDefaultMemoryGroup);
-  const memories = useSelector(selectAllMemories);
+  const memories = useSelector(selectAllMemories) ?? [];
   const conversationId = localState?.id;
   const workspaceLinks = useChatWorkspaces(conversationId);
   const allWorkspaces = useWorkspaceList();
@@ -46,6 +47,8 @@ export default function MemoryModeContainer({ localState, setLocalState }) {
         : null,
     [allFolders, localState?.folderId],
   );
+  const experience = useExperience();
+  const beginner = experience.level === "beginner";
   // The conversation override only matters while the deployment offers memories.
   if (!isFeatureEnabled("memories")) return null;
   const globalKey = GLOBAL_MEMORY_KEYS[globalMemoryMode] ?? "none";
@@ -177,66 +180,70 @@ export default function MemoryModeContainer({ localState, setLocalState }) {
         {description}
       </p>
 
-      <label className="flex items-center gap-2">
-        <span className="shrink-0 text-xs font-medium text-accent">
-          {t("settings.memory_mode.group_label")}
-        </span>
-        <select
-          value={selectedGroup}
-          onChange={(event) => {
-            const value = event.target.value;
-            const shouldEnableRecall =
-              value !== "default" && effectiveMemoryMode === 0;
-            setLocalState((prev) => ({
-              ...prev,
-              settings: {
-                ...prev.settings,
-                memory_group_override: value,
-                ...(shouldEnableRecall
-                  ? { memory_mode_override: 1 }
-                  : {}),
-              },
-            }));
-          }}
-          className="select select-bordered select-xs min-w-0 flex-1"
-        >
-          <option value="default">
-            {containerGroup
-              ? containerGroup.source === "workspace"
-                ? t("settings.memory_mode.group_workspace_default", {
+      {!beginner && (
+        <>
+          <label className="flex items-center gap-2">
+            <span className="shrink-0 text-xs font-medium text-accent">
+              {t("settings.memory_mode.group_label")}
+            </span>
+            <select
+              value={selectedGroup}
+              onChange={(event) => {
+                const value = event.target.value;
+                const shouldEnableRecall =
+                  value !== "default" && effectiveMemoryMode === 0;
+                setLocalState((prev) => ({
+                  ...prev,
+                  settings: {
+                    ...prev.settings,
+                    memory_group_override: value,
+                    ...(shouldEnableRecall
+                      ? { memory_mode_override: 1 }
+                      : {}),
+                  },
+                }));
+              }}
+              className="select select-bordered select-xs min-w-0 flex-1"
+            >
+              <option value="default">
+                {containerGroup
+                  ? containerGroup.source === "workspace"
+                    ? t("settings.memory_mode.group_workspace_default", {
+                        workspace: containerGroup.workspaceName,
+                        group: containerGroup.groupName,
+                      })
+                    : t("settings.memory_mode.group_topic_default", {
+                        topic: containerGroup.folderName,
+                        group: containerGroup.groupName,
+                      })
+                  : defaultMemoryGroup === "default"
+                    ? t("settings.memory_mode.default_group_name")
+                    : t("settings.memory_mode.group_default", {
+                        group: defaultGroupName,
+                      })}{" "}
+                ({countForGroup(defaultOptionGroupId)})
+              </option>
+              {memoryGroups.map((group) => (
+                <option key={group.id} value={group.id}>
+                  {group.name} ({countForGroup(group.id)})
+                </option>
+              ))}
+            </select>
+          </label>
+          {containerGroup && selectedGroup === "default" && (
+            <p className="text-[11px] text-base-content/60">
+              {containerGroup.source === "workspace"
+                ? t("settings.memory_mode.group_workspace_hint", {
                     workspace: containerGroup.workspaceName,
                     group: containerGroup.groupName,
                   })
-                : t("settings.memory_mode.group_topic_default", {
+                : t("settings.memory_mode.group_topic_hint", {
                     topic: containerGroup.folderName,
                     group: containerGroup.groupName,
-                  })
-              : defaultMemoryGroup === "default"
-                ? t("settings.memory_mode.default_group_name")
-                : t("settings.memory_mode.group_default", {
-                    group: defaultGroupName,
-                  })}{" "}
-            ({countForGroup(defaultOptionGroupId)})
-          </option>
-          {memoryGroups.map((group) => (
-            <option key={group.id} value={group.id}>
-              {group.name} ({countForGroup(group.id)})
-            </option>
-          ))}
-        </select>
-      </label>
-      {containerGroup && selectedGroup === "default" && (
-        <p className="text-[11px] text-base-content/60">
-          {containerGroup.source === "workspace"
-            ? t("settings.memory_mode.group_workspace_hint", {
-                workspace: containerGroup.workspaceName,
-                group: containerGroup.groupName,
-              })
-            : t("settings.memory_mode.group_topic_hint", {
-                topic: containerGroup.folderName,
-                group: containerGroup.groupName,
-              })}
-        </p>
+                  })}
+            </p>
+          )}
+        </>
       )}
     </section>
   );

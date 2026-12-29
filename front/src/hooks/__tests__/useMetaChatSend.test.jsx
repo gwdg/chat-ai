@@ -110,7 +110,7 @@ describe("useMetaChatSend", () => {
     expect(payload.messages[0].content).toContain("list_workspaces");
     expect(payload.messages[0].content).toContain("/workspace/<workspace id>/files");
     expect(payload.messages[0].content).toContain("/settings/data/sync");
-    expect(payload.messages[0].content).toContain("advanced_mode");
+    expect(payload.messages[0].content).toContain("experience_level");
     expect(setter.getState().messages.at(-2).content[0].text).toBe("Hello from meta");
   });
 

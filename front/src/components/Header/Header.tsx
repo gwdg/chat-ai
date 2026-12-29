@@ -8,6 +8,9 @@ import ModelSelectorWrapper from "./ModelSelectorWrapper";
 import WarningExternalModel from "./WarningExternalModel";
 import { isFeatureEnabled } from "../../config/deployment";
 import { usePanelLayout } from "../../hooks/usePanelLayout";
+import { useExperience } from "../../hooks/useExperience";
+import { useModal } from "../../modals/ModalContext";
+import { experienceLevelIcon } from "../Sidebar/experienceLevelIcon";
 import {
   RIGHT_PANEL_STATE_EVENT,
   toggleRightSidePanel,
@@ -24,6 +27,12 @@ function Header({
 }) {
   const { t } = useTranslation();
   const { isCompact } = usePanelLayout();
+  const { openModal } = useModal();
+  const experience = useExperience(userData);
+  const LevelIcon = experienceLevelIcon(experience.level);
+  const canChooseModel = experience.ui.model_selector;
+  const modelName =
+    localState?.settings?.model?.name || localState?.settings?.model?.id || "";
   const [rightPanelOpen, setRightPanelOpen] = useState(false);
 
   useEffect(() => {
@@ -51,16 +60,42 @@ function Header({
             style={{ maxWidth: "calc(100vw - 50px)" }}
             tabIndex={0}
           >
-            <ModelSelectorWrapper
-              localState={localState}
-              setLocalState={setLocalState}
-              modelsData={modelsData}
-              inHeader={true}
-            />
+            {canChooseModel ? (
+              <ModelSelectorWrapper
+                localState={localState}
+                setLocalState={setLocalState}
+                modelsData={modelsData}
+                inHeader={true}
+              />
+            ) : (
+              <span
+                className="block truncate text-xs font-medium text-base-content/70"
+                title={t("user_settings.experience.model_locked")}
+              >
+                {modelName}
+              </span>
+            )}
           </div>
 
           {/* Right Section */}
           <div className="flex items-center gap-3">
+            <button
+              type="button"
+              data-guide="experience-level-button"
+              onClick={() =>
+                openModal("userSettings", {
+                  localState,
+                  userData,
+                  modelsData,
+                  initialTab: "advanced",
+                })
+              }
+              aria-label={t("user_settings.experience.open_settings")}
+              title={t("user_settings.experience.open_settings")}
+              className="flex h-8 w-8 items-center justify-center rounded-lg text-base-content/60 transition-colors hover:bg-base-200 hover:text-accent"
+            >
+              <LevelIcon size={16} aria-hidden="true" />
+            </button>
             {/* External Model Warning */}
             <WarningExternalModel localState={localState} userData={userData} />
             {showRightPanelToggle && isFeatureEnabled("workspaces") && (
