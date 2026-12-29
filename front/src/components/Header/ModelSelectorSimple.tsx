@@ -19,6 +19,7 @@ import { memo, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { BaseModelInfo } from "../../types/models";
 import { modelSupportsReasoning } from "../../utils/modelCapabilities";
+import ModelOutputBadges from "./ModelOutputBadges";
 import { useBrand } from "../../config/BrandProvider";
 import { localizeBrandValue } from "../../config/brands";
 import Tooltip from "../Others/Tooltip";
@@ -150,6 +151,7 @@ export default function ModelSelectorSimple({ selectedModel, modelsData, onChang
             {model.input?.includes("audio") && <Tooltip text={"Audio Input"}><FontAwesomeIcon icon={faMicrophone} /></Tooltip>}
             {model.input?.includes("arcana") && <Tooltip text={"Arcana Input"}><FontAwesomeIcon icon={faBookOpen} /></Tooltip>}
             {modelSupportsReasoning(model) && <Tooltip text={"Thinking"}><FontAwesomeIcon icon={faBrain} /></Tooltip>}
+            <ModelOutputBadges model={model} />
           </div>
         </div>
       </div>
@@ -187,6 +189,7 @@ export default function ModelSelectorSimple({ selectedModel, modelsData, onChang
               {selectedModel?.input?.includes("audio") && <Tooltip text={"Audio Input"} placement="bottom"><FontAwesomeIcon icon={faMicrophone} /></Tooltip>}
               {selectedModel?.input?.includes("arcana") && <Tooltip text={"Arcana Input"} placement="bottom"><FontAwesomeIcon icon={faBookOpen} /></Tooltip>}
               {modelSupportsReasoning(selectedModel) && <Tooltip text={"Thinking"} placement="bottom"><FontAwesomeIcon icon={faBrain} /></Tooltip>}
+              <ModelOutputBadges model={selectedModel} placement="bottom" />
 
             </div>
             <FontAwesomeIcon icon={faChevronDown} />

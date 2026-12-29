@@ -20,6 +20,7 @@ import DemandIndicator from "./DemandIndicator";
 import E2eeLock from "../Others/E2eeLock";
 import { isExternalModel } from "../../utils/modelExternality";
 import { modelSupportsReasoning } from "../../utils/modelCapabilities";
+import ModelOutputBadges from "./ModelOutputBadges";
 
 import type { ExtendedModelInfo } from "../../types/models";
 
@@ -225,7 +226,7 @@ export default function ModelSelectorSimple({ selectedModel, modelsData, onChang
               {model.input.includes("video") && <Tooltip text={"Video Input"}><FontAwesomeIcon icon={faVideo} /></Tooltip>}
               {model.input.includes("audio") && <Tooltip text={"Audio Input"}><FontAwesomeIcon icon={faMicrophone} /></Tooltip>}
               {modelSupportsReasoning(model) && <Tooltip text={"Thinking"}><FontAwesomeIcon icon={faBrain} /></Tooltip>}
-              
+              <ModelOutputBadges model={model} />
             </div>
           </div>
         </div>
@@ -265,6 +266,7 @@ export default function ModelSelectorSimple({ selectedModel, modelsData, onChang
             {model.input.includes("video") && <Tooltip text={"Video Input"}><FontAwesomeIcon icon={faVideo} /></Tooltip>}
             {model.input.includes("audio") && <Tooltip text={"Audio Input"}><FontAwesomeIcon icon={faMicrophone} /></Tooltip>}
             {modelSupportsReasoning(model) && <Tooltip text={"Thinking"}><FontAwesomeIcon icon={faBrain} /></Tooltip>}
+            <ModelOutputBadges model={model} />
           </div>
           {/*
             <span className="text-xs text-base-content/70">
@@ -342,6 +344,7 @@ export default function ModelSelectorSimple({ selectedModel, modelsData, onChang
                 </div>
               </Tooltip>
             )}
+            <ModelOutputBadges model={model} />
           </div>
         </div>
 
@@ -393,6 +396,7 @@ export default function ModelSelectorSimple({ selectedModel, modelsData, onChang
               {selectedModel?.input.includes("image") && <Tooltip text={"Image Input"}><FontAwesomeIcon icon={faImage} /></Tooltip>}
               {selectedModel?.input.includes("video") && <Tooltip text={"Video Input"}><FontAwesomeIcon icon={faVideo} /></Tooltip>}
               {modelSupportsReasoning(selectedModel) && <Tooltip text={"Thinking"}><FontAwesomeIcon icon={faBrain} /></Tooltip>}
+              <ModelOutputBadges model={selectedModel} placement="bottom" />
 
             </div>
             <FontAwesomeIcon icon={faChevronDown} />
