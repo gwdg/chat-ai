@@ -10,6 +10,7 @@ import {
   effectiveBrowserExtensionUrl,
   isBrowserExtensionMcpUrl,
   isFirefoxExtensionMcpUrl,
+  notifyBrowserExtensionRunEnd,
   parseChromeExtensionMcpUrl,
   probeChromeExtension,
   sendChromeExtensionMessage,
@@ -92,6 +93,28 @@ describe("Chrome extension MCP URLs", () => {
     expect(configuredChromeExtensionId()).toBe("");
     vi.stubEnv("VITE_CHROMIUM_MCP_EXTENSION_ID", "");
     expect(configuredChromeExtensionId()).toBe("");
+  });
+
+  it("notifies the browser extension when a run ends", async () => {
+    vi.stubEnv("VITE_CHROMIUM_MCP_EXTENSION_ID", EXT_ID);
+    const sent = [];
+    const originalChrome = globalThis.chrome;
+    globalThis.chrome = {
+      runtime: {
+        sendMessage(extensionId, message, callback) {
+          sent.push({ extensionId, message });
+          callback({ ok: true });
+        },
+      },
+    };
+    try {
+      expect(await notifyBrowserExtensionRunEnd()).toBe(true);
+    } finally {
+      globalThis.chrome = originalChrome;
+    }
+    expect(sent).toEqual([
+      { extensionId: EXT_ID, message: { type: "run-end" } },
+    ]);
   });
 });
 

@@ -480,3 +480,33 @@ export class ChromeExtensionMcpTransport {
 export function createChromeExtensionMcpTransport(url, options) {
   return new ChromeExtensionMcpTransport(url, options);
 }
+
+/**
+ * Tells the installed browser extension that the current Chat AI run finished,
+ * so it can auto-close managed tabs when that option is enabled.
+ */
+export async function notifyBrowserExtensionRunEnd() {
+  const message = { type: "run-end" };
+  const chromeId = configuredChromeExtensionId();
+  if (chromeId) {
+    try {
+      await withTimeout(
+        sendChromeExtensionMessage(chromeId, message),
+        1_500,
+        "The browser extension did not answer in time.",
+      );
+      return true;
+    } catch {
+      // Fall through to the Firefox bridge when applicable.
+    }
+  }
+  if (isFirefoxBrowser()) {
+    try {
+      await sendFirefoxBridgeMessage(message, { timeoutMs: 1_500 });
+      return true;
+    } catch {
+      return false;
+    }
+  }
+  return false;
+}

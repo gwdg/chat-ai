@@ -168,6 +168,28 @@ describe("BrowserExtensionPreference", () => {
     expect(link).toHaveAttribute("target", "_blank");
   });
 
+  it("reports when browser control is paused in the extension", async () => {
+    mocks.probe.mockResolvedValue({
+      ok: true,
+      direct: true,
+      url: EXT_URL,
+      status: { paused: true },
+    });
+    render(
+      <Provider store={makeStore()}>
+        <BrowserExtensionPreference />
+      </Provider>,
+    );
+    await waitFor(() =>
+      expect(
+        screen.getByText(/paused in the extension/i),
+      ).toBeInTheDocument(),
+    );
+    expect(
+      screen.queryByRole("link", { name: /install browser extension/i }),
+    ).not.toBeInTheDocument();
+  });
+
   it("hides the install link once the extension is detected", async () => {
     render(
       <Provider store={makeStore()}>

@@ -1,6 +1,10 @@
 import { useContext } from "react";
 import { useSelector, useDispatch } from "react-redux";  
 import sendMessage from "../utils/sendMessage";
+import {
+  isBrowserExtensionMcpUrl,
+  notifyBrowserExtensionRunEnd,
+} from "../agent/chromeExtensionMcp";
 import { useModal } from "../modals/ModalContext";
 import { useToast } from "./useToast";
 import { MetaChatSendContext } from "../context/MetaChatContext";
@@ -89,6 +93,13 @@ export function useSendMessage() {
       (memory) => (memory.groupId ?? "default") === effectiveMemoryGroup,
     );
 
+    const hasEnabledBrowserExtension = (globalMcpServers ?? []).some(
+      (server) =>
+        server &&
+        server.disabled !== true &&
+        server.url &&
+        isBrowserExtensionMcpUrl(server.url),
+    );
     try {
       await sendMessage({
         localState,
@@ -110,6 +121,9 @@ export function useSendMessage() {
         experienceLevel: experience.level,
       });
     } finally {
+      if (hasEnabledBrowserExtension) {
+        void notifyBrowserExtensionRunEnd();
+      }
       window.dispatchEvent(new Event("chatai:message-complete"));
     }
   };

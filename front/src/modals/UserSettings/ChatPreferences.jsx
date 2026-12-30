@@ -675,10 +675,13 @@ export function BrowserExtensionPreference() {
   if (!serverUrl) return null;
   const enabled = Boolean(existing && existing.disabled !== true);
   const detected = Boolean(probeResult);
+  const paused = Boolean(probeResult?.status?.paused);
   const statusKey = probeResult === null
     ? "checking"
     : detected
-      ? "ready"
+      ? paused
+        ? "paused"
+        : "ready"
       : shouldProbe
         ? "not_detected"
         : "not_configured";
@@ -738,7 +741,7 @@ export function BrowserExtensionPreference() {
           {t("user_settings.chat_preferences.browser_extension.install")}
         </a>
       )}
-      {enabled && statusKey !== "ready" && (
+      {enabled && statusKey !== "ready" && statusKey !== "paused" && (
         <p className="px-2 text-xs text-base-content/70">
           {t("user_settings.chat_preferences.browser_extension.inactive_hint")}
         </p>
