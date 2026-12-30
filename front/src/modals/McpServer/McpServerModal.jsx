@@ -49,6 +49,7 @@ import {
   runMcpOAuth,
 } from "../../agent/mcpOAuth";
 import { usePanelLayout } from "../../hooks/usePanelLayout";
+import { isChromeExtensionMcpUrl } from "../../agent/chromeExtensionMcp";
 
 export default function McpServerModal({ isOpen, onClose, server }) {
   const { t, i18n } = useTranslation();
@@ -108,7 +109,11 @@ export default function McpServerModal({ isOpen, onClose, server }) {
 
   const transportSecurity = getMcpTransportSecurity(url);
   const trustAllowed =
-    transportSecurity === "https" || transportSecurity === "http-local";
+    transportSecurity === "https" ||
+    transportSecurity === "http-local" ||
+    transportSecurity === "extension";
+  const extensionTransport =
+    transportSecurity === "extension" || isChromeExtensionMcpUrl(url);
   const normalizedAuthorization = normalizeMcpAuthorization(authorization);
   const extraHeaders = Object.fromEntries(
     customHeaders
@@ -229,8 +234,8 @@ export default function McpServerModal({ isOpen, onClose, server }) {
     const patch = {
       name: name.trim() || undefined,
       url: url.trim(),
-      authMode: oauthMode ? "oauth" : undefined,
-      ...(oauthMode
+      authMode: !extensionTransport && oauthMode ? "oauth" : undefined,
+      ...(!extensionTransport && oauthMode
         ? { headers: undefined }
         : Object.keys(headers).length
           ? { headers }
@@ -245,7 +250,7 @@ export default function McpServerModal({ isOpen, onClose, server }) {
     try {
       // An OAuth server is only added after the sign-in succeeded. A cancelled
       // or failed flow leaves the dialog and the global list untouched.
-      if (oauthMode && !oauthConnected) {
+      if (!extensionTransport && oauthMode && !oauthConnected) {
         await runMcpOAuth(
           { name: name.trim() || undefined, url: url.trim(), authMode: "oauth" },
           { notifySuccess, notifyError },
@@ -368,7 +373,7 @@ export default function McpServerModal({ isOpen, onClose, server }) {
 
   const test = async () => {
     if (testing) return;
-    if (oauthMode && !isMcpOAuthConnected(url)) {
+    if (!extensionTransport && oauthMode && !isMcpOAuthConnected(url)) {
       try {
         await runMcpOAuth(
           { name: name.trim() || undefined, url, authMode: "oauth" },
@@ -384,7 +389,7 @@ export default function McpServerModal({ isOpen, onClose, server }) {
       const result = await testMcpServer({
         url: url.trim(),
         headers,
-        authMode: oauthMode ? "oauth" : undefined,
+        authMode: !extensionTransport && oauthMode ? "oauth" : undefined,
       });
       if (result.name) setName(result.name);
       notifySuccess(
@@ -518,21 +523,25 @@ export default function McpServerModal({ isOpen, onClose, server }) {
           className={`-mt-1 flex items-start gap-1.5 rounded-lg border px-2.5 py-1.5 text-[11px] leading-snug ${
             transportSecurity === "http-insecure"
               ? "border-warning/40 bg-warning/10 text-warning"
-              : transportSecurity === "https"
+              : transportSecurity === "https" ||
+                  transportSecurity === "extension"
                 ? "border-success/30 bg-success/10 text-success"
                 : "border-base-300 bg-base-200/40 text-base-content/60"
           }`}
         >
           <McpTransportIndicator url={url} size={13} className="mt-0.5" />
           <span>
-            {transportSecurity === "https"
-              ? t("mcp.transport_https_hint")
-              : transportSecurity === "http-insecure"
-                ? t("mcp.transport_http_insecure_hint")
-                : t("mcp.transport_http_local")}
+            {transportSecurity === "extension"
+              ? t("mcp.transport_extension_hint")
+              : transportSecurity === "https"
+                ? t("mcp.transport_https_hint")
+                : transportSecurity === "http-insecure"
+                  ? t("mcp.transport_http_insecure_hint")
+                  : t("mcp.transport_http_local")}
           </span>
         </div>
       )}
+      {!extensionTransport && (
       <label className="flex items-center justify-between gap-3 rounded-xl border border-base-300 px-3 py-2">
         <span className="min-w-0">
           <span className="block text-xs font-medium">
@@ -557,7 +566,8 @@ export default function McpServerModal({ isOpen, onClose, server }) {
           data-guide="mcp-oauth-toggle"
         />
       </label>
-      {oauthMode ? (
+      )}
+      {extensionTransport ? null : oauthMode ? (
         <div className="rounded-xl border border-base-300 bg-base-100 p-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="min-w-0">
