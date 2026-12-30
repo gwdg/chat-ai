@@ -7,13 +7,18 @@ import ToolsContainer from "../SettingsPanel/ToolsContainer";
 import { isAgentEnabled } from "../../apis/agentEndpoints";
 import { isToolsEnabled } from "../../utils/modules";
 import { isBrandLocked } from "../../config/brandPolicy";
+import { useExperience } from "../../hooks/useExperience";
 
 export default function ToolsButton({ localState, setLocalState }) {
     const { t } = useTranslation();
+    const { level, ui } = useExperience();
     const toolsModule = isToolsEnabled();
     // A brand may fix the tools: the panel would only show switches that do
     // nothing, so the institution decides and the entry point is not rendered.
     if (isBrandLocked("tools")) return null;
+    // A Beginner has no tool configuration in the center; the model still
+    // answers with the deployment's defaults.
+    if (level === "beginner" || !ui.tools) return null;
     // The agent always has tools to choose from
     if (!toolsModule && !isAgentEnabled()) return null;
 
@@ -35,7 +40,9 @@ export default function ToolsButton({ localState, setLocalState }) {
                 leaveTo="opacity-0 translate-y-1"
             >
                 <PopoverPanel
-                    anchor="top"
+                    role="region"
+                    aria-label={t("settings.tools_title")}
+                    anchor={{ to: "top", gap: 4, padding: 8 }}
                     className="z-50 mb-2 w-[26rem] max-w-[90vw] max-h-[70vh] overflow-y-auto rounded-2xl border border-base-300 bg-base-100 shadow-xl dark:shadow-dark p-4"
                 >
                     <ToolsContainer localState={localState} setLocalState={setLocalState} />

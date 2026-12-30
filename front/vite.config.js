@@ -94,12 +94,16 @@ const COURSE_URL_PREFIX = "/course-source/";
 const COURSE_ASSET_DIR = "course-source";
 const PERSONA_IGNORED_DIRS = new Set([".git", ".github", "node_modules"]);
 const COURSE_ASSET_PATTERN = /^courses\/[^/]+\/.+\.json$/i;
+// Keep in step with personaCatalog.js: root project metadata is not a persona.
+const PERSONA_METADATA_PATTERN =
+  /^(?:package(?:-lock)?\.json|npm-shrinkwrap\.json|tsconfig(?:\.[^.]+)*\.json|jsconfig\.json)$/i;
 
 const walkPersonaFiles = (directory, base = directory) =>
   fs.readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
     if (
       PERSONA_IGNORED_DIRS.has(entry.name) ||
-      entry.name.startsWith("_")
+      (entry.name.startsWith("_") &&
+        !(directory === base && entry.name === "_skills"))
     ) {
       return [];
     }
@@ -112,7 +116,13 @@ const walkPersonaFiles = (directory, base = directory) =>
 /** Persona JSON files, using the same rules as the catalog's web branch. */
 const personaJsonPaths = (directory) =>
   walkPersonaFiles(directory)
-    .filter((rel) => /\.json$/i.test(rel) && !COURSE_ASSET_PATTERN.test(rel))
+    .filter(
+      (rel) =>
+        /\.json$/i.test(rel) &&
+        !rel.startsWith("_skills/") &&
+        !COURSE_ASSET_PATTERN.test(rel) &&
+        !PERSONA_METADATA_PATTERN.test(rel),
+    )
     .sort((a, b) => a.localeCompare(b));
 
 /**
@@ -342,6 +352,11 @@ try {
           const paths = personaJsonPaths(personaDirectory);
           process.env["VITE_PERSONA_BASE_PATH"] = PERSONA_URL_PREFIX;
           process.env["VITE_PERSONA_PATHS"] = JSON.stringify(paths);
+          process.env["VITE_PERSONA_SKILL_PATHS"] = JSON.stringify(
+            walkPersonaFiles(personaDirectory).filter((rel) =>
+              rel.startsWith("_skills/"),
+            ),
+          );
           console.log(
             `Personas: ${configured} (${paths.length} from ${personaDirectory})`
           );
@@ -425,6 +440,15 @@ try {
       // talk to the remote directly; absent uses isomorphic-git's public one.
       process.env["VITE_GIT_CORS_PROXY"] = String(value ?? "");
       console.log("Git CORS proxy:", value ? value : "none");
+    } else if (key == "chromiumMcpExtensionId") {
+      // Chrome Web Store id of the Chat AI Browser Control extension. The page
+      // calls it directly through externally_connectable; empty hides the
+      // one-click "add browser extension" entry.
+      process.env["VITE_CHROMIUM_MCP_EXTENSION_ID"] = String(value ?? "").trim();
+      console.log(
+        "Chromium MCP extension:",
+        value ? String(value).trim() : "none"
+      );
     } else if (key == "announcement") {
       process.env["VITE_ANNOUNCEMENT"] = value;
       console.log("Announcement:", value);

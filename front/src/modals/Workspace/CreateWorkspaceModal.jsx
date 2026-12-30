@@ -302,7 +302,7 @@ export default function CreateWorkspaceModal({
             aria-label={t("workspace.name_label")}
             aria-invalid={nameBlurred && !name.trim()}
             aria-describedby="create-workspace-name-hint"
-            className={`w-full max-w-[32rem] border-b border-transparent bg-transparent px-0 font-semibold text-base-content outline-none placeholder:text-base-content/40 focus:border-accent ${
+            className={`w-full max-w-[32rem] border-b border-transparent bg-transparent px-0 font-semibold text-base-content outline-none placeholder:text-base-content/70 focus:border-accent ${
               isCompact ? "text-base" : "text-lg"
             }`}
             autoFocus

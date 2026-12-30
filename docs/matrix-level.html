@@ -1,0 +1,531 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Experience levels — full option matrix</title>
+<style>
+  :root {
+    --bg: #f5f6fa;
+    --card: #ffffff;
+    --ink: #1f2430;
+    --muted: #667085;
+    --line: #e4e7ec;
+    --accent: #b4388d;
+    --accent-soft: #fbeaf4;
+    --beginner: #0f8a63;
+    --beginner-soft: #e7f6f0;
+    --intermediate: #1d6fd1;
+    --intermediate-soft: #e8f1fd;
+    --advanced: #7a3ad1;
+    --advanced-soft: #f1eafd;
+    --warn: #9a5b04;
+    --warn-soft: #fff5e2;
+    --off: #98a2b3;
+    --off-soft: #f2f4f7;
+    --shadow: 0 1px 2px rgba(16, 24, 40, .06), 0 1px 3px rgba(16, 24, 40, .1);
+    --radius: 14px;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    background:
+      radial-gradient(1100px 420px at 12% -8%, #fbeaf4 0%, transparent 62%),
+      radial-gradient(900px 380px at 96% 2%, #e8f1fd 0%, transparent 55%),
+      var(--bg);
+    color: var(--ink);
+    font: 15px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  .wrap { max-width: 1220px; margin: 0 auto; padding: 34px 22px 70px; }
+  header.hero {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 22px;
+    box-shadow: var(--shadow);
+    padding: 28px 30px;
+    display: grid;
+    gap: 18px;
+  }
+  .kicker {
+    display: inline-flex; align-items: center; gap: 8px;
+    font-size: 11px; font-weight: 700; letter-spacing: .09em; text-transform: uppercase;
+    color: var(--accent); background: var(--accent-soft);
+    border-radius: 999px; padding: 5px 11px; width: fit-content;
+  }
+  h1 { margin: 0; font-size: clamp(26px, 3.4vw, 38px); line-height: 1.12; letter-spacing: -.02em; }
+  .lead { margin: 0; max-width: 82ch; color: var(--muted); font-size: 15px; }
+  .lead strong { color: var(--ink); }
+
+  .level-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px; }
+  .level-card {
+    border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 14px;
+    background: #fff;
+  }
+  .level-card h3 { margin: 0 0 4px; font-size: 13px; display: flex; align-items: center; gap: 7px; }
+  .level-card p { margin: 0; font-size: 12px; color: var(--muted); }
+  .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+  .dot.b { background: var(--beginner); }
+  .dot.i { background: var(--intermediate); }
+  .dot.a { background: var(--advanced); }
+
+  .toolbar {
+    display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
+    margin: 22px 0 14px;
+  }
+  .toolbar .label { font-size: 12px; font-weight: 700; color: var(--muted); margin-right: 2px; }
+  .tool {
+    border: 1px solid var(--line); background: #fff; color: var(--ink);
+    border-radius: 999px; padding: 7px 12px; font: inherit; font-size: 12.5px; font-weight: 600;
+    cursor: pointer; transition: .15s ease;
+  }
+  .tool:hover { border-color: #c6cbd4; background: #fafbfc; }
+  .tool[aria-pressed="true"] { background: var(--ink); color: #fff; border-color: var(--ink); }
+  .tool[data-level="beginner"][aria-pressed="true"] { background: var(--beginner); border-color: var(--beginner); }
+  .tool[data-level="intermediate"][aria-pressed="true"] { background: var(--intermediate); border-color: var(--intermediate); }
+  .tool[data-level="advanced"][aria-pressed="true"] { background: var(--advanced); border-color: var(--advanced); }
+  .hint { margin-left: auto; font-size: 12px; color: var(--muted); }
+
+  .panel {
+    background: var(--card); border: 1px solid var(--line); border-radius: 20px;
+    box-shadow: var(--shadow); padding: 22px; margin-top: 16px;
+  }
+  .panel h2 { margin: 0 0 4px; font-size: 19px; letter-spacing: -.01em; }
+  .panel .sub { margin: 0 0 14px; color: var(--muted); font-size: 13px; }
+  .scroll { overflow-x: auto; border-radius: 12px; }
+  table { border-collapse: separate; border-spacing: 0; width: 100%; min-width: 850px; }
+  caption { text-align: left; font-size: 12px; color: var(--muted); padding: 0 0 8px; }
+  th, td { padding: 10px 12px; text-align: left; vertical-align: top; border-bottom: 1px solid var(--line); }
+  thead th {
+    position: sticky; top: 0; z-index: 2;
+    background: #fbfbfd; color: #344054; font-size: 11px; letter-spacing: .07em; text-transform: uppercase;
+    border-bottom: 1px solid #d7dbe2;
+  }
+  tbody tr:last-child td { border-bottom: none; }
+  tbody tr:hover td { background: #fbfbfd; }
+  td:first-child, th:first-child { width: 30%; }
+  td:nth-child(5), th:nth-child(5) { width: 34%; color: var(--muted); font-size: 12.5px; }
+  .opt { font-weight: 650; font-size: 13.5px; }
+  .opt .path { display: block; margin-top: 2px; font: 11.5px/1.4 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; color: #98a2b3; font-weight: 400; }
+  .badge {
+    display: inline-flex; align-items: center; gap: 5px;
+    border-radius: 999px; padding: 2px 8px; font-size: 11.5px; font-weight: 700;
+    border: 1px solid transparent; white-space: nowrap;
+  }
+  .on { color: var(--beginner); background: var(--beginner-soft); border-color: #c9ecdf; }
+  .read { color: var(--warn); background: var(--warn-soft); border-color: #f3ddb3; }
+  .off { color: var(--off); background: var(--off-soft); border-color: #e4e7ec; }
+  .adv { color: var(--advanced); background: var(--advanced-soft); border-color: #dfcdf8; }
+  .fixed { color: var(--intermediate); background: var(--intermediate-soft); border-color: #cfe2fa; }
+  .hide { color: #475467; background: #fff; border-color: #cfd4dc; }
+  .stack { display: flex; flex-direction: column; gap: 4px; align-items: flex-start; }
+  .muted { color: var(--muted); }
+  .small { font-size: 12px; }
+  code { font: 12px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; background: #f4f5f7; border: 1px solid #e4e7ec; border-radius: 6px; padding: 1px 5px; }
+
+  .note-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
+  .note {
+    border: 1px solid var(--line); border-radius: var(--radius); padding: 13px 14px; background: #fff;
+  }
+  .note h3 { margin: 0 0 5px; font-size: 13px; }
+  .note p { margin: 0; font-size: 12.5px; color: var(--muted); }
+  .note.warn { background: var(--warn-soft); border-color: #f3ddb3; }
+
+  .footer { margin-top: 22px; color: var(--muted); font-size: 12px; }
+  .footer a { color: var(--accent); }
+  .footer code { font-size: 11px; }
+
+  /* Level focus: all rows stay visible; the selected column is highlighted and the others dimmed. */
+  body[data-focus="beginner"] .matrix td:nth-child(3), body[data-focus="beginner"] .matrix th:nth-child(3),
+  body[data-focus="beginner"] .matrix td:nth-child(4), body[data-focus="beginner"] .matrix th:nth-child(4),
+  body[data-focus="intermediate"] .matrix td:nth-child(2), body[data-focus="intermediate"] .matrix th:nth-child(2),
+  body[data-focus="intermediate"] .matrix td:nth-child(4), body[data-focus="intermediate"] .matrix th:nth-child(4),
+  body[data-focus="advanced"] .matrix td:nth-child(2), body[data-focus="advanced"] .matrix th:nth-child(2),
+  body[data-focus="advanced"] .matrix td:nth-child(3), body[data-focus="advanced"] .matrix th:nth-child(3) {
+    opacity: .3;
+  }
+  body[data-focus="beginner"] .matrix td:nth-child(2), body[data-focus="beginner"] .matrix th:nth-child(2) { background: var(--beginner-soft); }
+  body[data-focus="intermediate"] .matrix td:nth-child(3), body[data-focus="intermediate"] .matrix th:nth-child(3) { background: var(--intermediate-soft); }
+  body[data-focus="advanced"] .matrix td:nth-child(4), body[data-focus="advanced"] .matrix th:nth-child(4) { background: var(--advanced-soft); }
+
+  @media (max-width: 720px) {
+    .wrap { padding: 18px 12px 50px; }
+    header.hero, .panel { padding: 18px; border-radius: 16px; }
+    .hint { margin-left: 0; width: 100%; }
+    table { min-width: 760px; }
+  }
+  @media print {
+    body { background: #fff; }
+    .toolbar, .hint { display: none; }
+    header.hero, .panel { box-shadow: none; border-color: #ccc; break-inside: avoid; }
+    body[data-focus] .matrix td, body[data-focus] .matrix th { opacity: 1 !important; background: transparent !important; }
+  }
+</style>
+</head>
+<body data-focus="all">
+<div class="wrap">
+
+  <header class="hero">
+    <span class="kicker">Chat AI · experience matrix</span>
+    <h1>Experience levels — every option, at a glance</h1>
+    <p class="lead">
+      The three presets decide how much of the product is <strong>visible</strong>; the per-area edit
+      switches decide how much of the visible integration surface may be <strong>edited</strong>. The
+      level is a view preference, never an authorization check: a deployment module, a brand
+      restriction, a course-role cap or a service health probe can still remove a row, and the service
+      ACLs stay authoritative. Beginner is the default for a new account.
+    </p>
+    <div class="level-grid">
+      <div class="level-card">
+        <h3><span class="dot b"></span>Beginner · Einfach</h3>
+        <p>Chats and topics, with the simple defaults: suggestions and timestamps on, standard memory group, no integrations or configuration surfaces.</p>
+      </div>
+      <div class="level-card">
+        <h3><span class="dot i"></span>Intermediate · Fortgeschritten</h3>
+        <p>Adds workspaces, rendering, encryption, the Data tab, tools and files. Arcanas and MCP are visible but read-only; Agents stay hidden; Agentic mode is fixed on.</p>
+      </div>
+      <div class="level-card">
+        <h3><span class="dot a"></span>Advanced · Profi</h3>
+        <p>Adds Agents, the edit switches, the interface visibility list, the Agentic toggle, sampling controls and the title-once switch.</p>
+      </div>
+    </div>
+  </header>
+
+  <div class="toolbar" role="group" aria-label="Highlight an experience level">
+    <span class="label">Highlight</span>
+    <button class="tool" type="button" data-level="all" aria-pressed="true">All levels</button>
+    <button class="tool" type="button" data-level="beginner" aria-pressed="false">Beginner</button>
+    <button class="tool" type="button" data-level="intermediate" aria-pressed="false">Intermediate</button>
+    <button class="tool" type="button" data-level="advanced" aria-pressed="false">Advanced</button>
+    <span class="hint">All rows stay visible; the chosen level is highlighted.</span>
+  </div>
+
+  <section class="panel">
+    <h2>Modules</h2>
+    <p class="sub">The full deployment module matrix. “Read” means visible and usable but not configurable.</p>
+    <div class="scroll">
+      <table class="matrix">
+        <thead>
+          <tr><th scope="col">Module / surface</th><th scope="col">Beginner</th><th scope="col">Intermediate</th><th scope="col">Advanced</th><th scope="col">Own gate</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><span class="opt">Tools<span class="path">tools</span></span></td>
+            <td><span class="badge off">Hidden</span></td>
+            <td><span class="badge on">On</span> <span class="badge fixed">no Agentic toggle</span></td>
+            <td><span class="badge on">On</span> <span class="badge hide">can be hidden</span></td>
+            <td><code>tools</code> or <code>agent</code>; brand <code>locks.tools</code> removes the panel</td>
+          </tr>
+          <tr>
+            <td><span class="opt">Browser agent / Agentic mode<span class="path">agent</span></span></td>
+            <td><span class="badge off">Off</span></td>
+            <td><span class="badge fixed">On, fixed</span></td>
+            <td><span class="badge on">On by default</span> <span class="badge adv">switchable</span></td>
+            <td><code>agent</code> plus a model that supports tools; only the switch is Advanced, the mode is level-driven</td>
+          </tr>
+          <tr>
+            <td><span class="opt">Agents<span class="path">agents</span></span></td>
+            <td><span class="badge off">Hidden</span></td>
+            <td><span class="badge off">Hidden</span></td>
+            <td><span class="badge on">On</span> <span class="badge hide">edit + hide</span></td>
+            <td><code>agents</code>; a reachable direct OpenCode server or the SAIA agent service</td>
+          </tr>
+          <tr>
+            <td><span class="opt">Arcanas<span class="path">arcanas</span></span></td>
+            <td><span class="badge off">Hidden</span></td>
+            <td><span class="badge read">Read-only</span></td>
+            <td><span class="badge on">On</span> <span class="badge hide">edit + hide</span></td>
+            <td><code>arcanas</code> plus the <code>saia-rag</code> health probe; the workspace drive follows <code>workspaces</code></td>
+          </tr>
+          <tr>
+            <td><span class="opt">MCP servers<span class="path">mcp_servers</span></span></td>
+            <td><span class="badge off">Hidden</span></td>
+            <td><span class="badge read">Read-only</span></td>
+            <td><span class="badge on">On</span> <span class="badge hide">edit + hide</span></td>
+            <td><code>mcp_servers</code> plus brand <code>external.mcp</code></td>
+          </tr>
+          <tr>
+            <td><span class="opt">Feedback<span class="path">feedback</span></span></td>
+            <td><span class="badge on">On</span></td>
+            <td><span class="badge on">On</span></td>
+            <td><span class="badge on">On</span></td>
+            <td><code>feedback</code> plus a configured receiver; transcripts additionally need brand consent</td>
+          </tr>
+          <tr>
+            <td><span class="opt">Choices / suggestions<span class="path">choices</span></span></td>
+            <td><span class="badge on">On</span></td>
+            <td><span class="badge on">On</span></td>
+            <td><span class="badge on">On</span></td>
+            <td><code>choices</code> plus the title/proposal model; the default switch is level-dependent (see Chat)</td>
+          </tr>
+          <tr>
+            <td><span class="opt">Speech<span class="path">speech</span></span></td>
+            <td><span class="badge on">On</span></td>
+            <td><span class="badge on">On</span></td>
+            <td><span class="badge on">On</span></td>
+            <td><code>speech</code>; browser voices need no service</td>
+          </tr>
+          <tr>
+            <td><span class="opt">Server synchronization<span class="path">sync</span></span></td>
+            <td><span class="badge off">Hidden (Data hidden)</span></td>
+            <td><span class="badge on">On</span></td>
+            <td><span class="badge on">On</span></td>
+            <td><code>sync</code>, <code>saia-fs</code> and a passphrase or passkey; automatic passes are off at Beginner</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="panel">
+    <h2>Features</h2>
+    <p class="sub">Each feature keeps its own module and brand gate. The level only narrows the surface.</p>
+    <div class="scroll">
+      <table class="matrix">
+        <thead>
+          <tr><th scope="col">Feature</th><th scope="col">Beginner</th><th scope="col">Intermediate</th><th scope="col">Advanced</th><th scope="col">Own gate</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><span class="opt">Meta chat<span class="path">meta_chat</span></span></td>
+            <td><span class="badge on">On</span></td>
+            <td><span class="badge on">On</span></td>
+            <td><span class="badge on">On</span></td>
+            <td>No module dependency; needs a model that follows function tools</td>
+          </tr>
+          <tr>
+            <td><span class="opt">Workspaces<span class="path">workspaces</span></span></td>
+            <td><span class="badge off">Hidden</span></td>
+            <td><span class="badge on">On</span> <span class="badge fixed">create + browse</span></td>
+            <td><span class="badge on">On</span> <span class="badge hide">can hide</span></td>
+            <td><code>workspaces</code>; local folders need <code>showDirectoryPicker</code></td>
+          </tr>
+          <tr>
+            <td><span class="opt">End-to-end encryption<span class="path">e2ee</span></span></td>
+            <td><span class="badge off">Hidden</span></td>
+            <td><span class="badge on">On</span></td>
+            <td><span class="badge on">On</span></td>
+            <td><code>e2ee</code> plus a published X25519 key per model. Not part of the interface-hiding list</td>
+          </tr>
+          <tr>
+            <td><span class="opt">Tutorials<span class="path">tutorials</span></span></td>
+            <td><span class="badge on">On</span></td>
+            <td><span class="badge on">On</span></td>
+            <td><span class="badge on">On</span></td>
+            <td><code>tutorials</code>; guides respect module/brand availability, not the level (a guide can still point at a hidden surface)</td>
+          </tr>
+          <tr>
+            <td><span class="opt">Git import<span class="path">import_git</span></span></td>
+            <td><span class="badge off">Hidden</span></td>
+            <td><span class="badge on">On</span></td>
+            <td><span class="badge on">On</span></td>
+            <td><code>import_git</code>, <code>workspaces</code> and a local agent with a session</td>
+          </tr>
+          <tr>
+            <td><span class="opt">Memories<span class="path">memories</span></span></td>
+            <td><span class="badge on">On</span> <span class="badge fixed">standard group</span></td>
+            <td><span class="badge on">On</span></td>
+            <td><span class="badge on">On</span></td>
+            <td><code>memories</code>; learn mode needs the memory-generation model</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="panel">
+    <h2>Settings tabs</h2>
+    <p class="sub">The Erfahrungsstufe tab is the last one in the list. Encryption and Data appear from Intermediate.</p>
+    <div class="scroll">
+      <table class="matrix">
+        <thead>
+          <tr><th scope="col">Tab</th><th scope="col">Beginner</th><th scope="col">Intermediate</th><th scope="col">Advanced</th><th scope="col">Notes</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><span class="opt">Profile</span></td><td><span class="badge on">On</span></td><td><span class="badge on">On</span></td><td><span class="badge on">On</span></td><td>Institution section when the brand describes one; Feedback when a receiver is configured</td></tr>
+          <tr><td><span class="opt">Usage</span></td><td><span class="badge on">On</span></td><td><span class="badge on">On</span></td><td><span class="badge on">On</span></td><td>Read-only account information</td></tr>
+          <tr><td><span class="opt">Chat</span></td><td><span class="badge on">On</span> <span class="badge fixed">simple</span></td><td><span class="badge on">On</span></td><td><span class="badge on">On</span></td><td>Contents differ by level; see the Chat tab table below</td></tr>
+          <tr><td><span class="opt">Privacy</span></td><td><span class="badge on">On*</span></td><td><span class="badge on">On*</span></td><td><span class="badge on">On*</span></td><td>*Only while data classification or a brand consent gate exists</td></tr>
+          <tr><td><span class="opt">Experience</span> <span class="muted small">(Erfahrungsstufe)</span></td><td><span class="badge on">On</span> <span class="badge fixed">cards only</span></td><td><span class="badge on">On</span> <span class="badge fixed">read-only note</span></td><td><span class="badge on">On</span> <span class="badge adv">edit + interface list</span></td><td>Last tab. Deep-link id stays <code>advanced</code>. Offered while any level-gated area exists</td></tr>
+          <tr><td><span class="opt">Memories</span></td><td><span class="badge on">On</span> <span class="badge fixed">standard group</span></td><td><span class="badge on">On</span></td><td><span class="badge on">On</span></td><td>Only with <code>memories</code>; Beginner hides the group chooser and group management</td></tr>
+          <tr><td><span class="opt">Encryption</span></td><td><span class="badge off">Hidden</span></td><td><span class="badge on">On</span></td><td><span class="badge on">On</span></td><td><code>e2ee</code>; not hideable through the interface list</td></tr>
+          <tr><td><span class="opt">Data</span></td><td><span class="badge off">Hidden</span></td><td><span class="badge on">On</span></td><td><span class="badge on">On</span></td><td>Manage data, encrypted backup and server sync sections</td></tr>
+          <tr><td><span class="opt">Data → automatic server synchronization</span></td><td><span class="badge off">Off</span></td><td><span class="badge on">On</span></td><td><span class="badge on">On</span></td><td>Needs <code>sync</code> and a configured vault; Beginner also hides the sidebar sync shortcut</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="panel">
+    <h2>Chat tab options</h2>
+    <p class="sub">Rendering moved back to Chat. The two defaults only change the starting value; an explicit switch always wins.</p>
+    <div class="scroll">
+      <table class="matrix">
+        <thead>
+          <tr><th scope="col">Option</th><th scope="col">Beginner</th><th scope="col">Intermediate</th><th scope="col">Advanced</th><th scope="col">Notes</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><span class="opt">Default model</span></td><td><span class="badge on">On</span></td><td><span class="badge on">On</span></td><td><span class="badge on">On</span></td><td>Always available; not part of the interface-hiding list</td></tr>
+          <tr><td><span class="opt">Send message with Enter / Shift+Enter</span></td><td><span class="badge on">On</span></td><td><span class="badge on">On</span></td><td><span class="badge on">On</span></td><td>Device default until the user chooses</td></tr>
+          <tr><td><span class="opt">Conversation summaries</span></td><td><span class="badge on">On</span></td><td><span class="badge on">On</span></td><td><span class="badge on">On</span></td><td>Shown on hover in the sidebar</td></tr>
+          <tr><td><span class="opt">Message timestamps</span></td><td><span class="badge on">On by default</span></td><td><span class="badge off">Off by default</span></td><td><span class="badge off">Off by default</span></td><td>Stored as <code>null</code> until touched; an explicit switch wins at any level</td></tr>
+          <tr><td><span class="opt">Follow-up suggestions</span></td><td><span class="badge on">On by default</span></td><td><span class="badge off">Off by default</span></td><td><span class="badge off">Off by default</span></td><td>Needs <code>choices</code>; stored as <code>null</code> until touched</td></tr>
+          <tr><td><span class="opt">Title only on first prompt</span></td><td><span class="badge off">Hidden</span></td><td><span class="badge off">Hidden</span></td><td><span class="badge on">On</span></td><td>Advanced only; defaults on</td></tr>
+          <tr><td><span class="opt">Document conversion</span></td><td><span class="badge off">Hidden</span></td><td><span class="badge on">On</span></td><td><span class="badge on">On</span></td><td>Server, browser or per-document choice</td></tr>
+          <tr><td><span class="opt">Request timeout</span></td><td><span class="badge off">Hidden</span></td><td><span class="badge on">On</span></td><td><span class="badge on">On</span></td><td>Seconds before an answer is abandoned</td></tr>
+          <tr><td><span class="opt">Rendering preferences</span></td><td><span class="badge off">Hidden</span></td><td><span class="badge on">On</span></td><td><span class="badge on">On</span></td><td>Typst, LaTeX, Graphviz, Vega, Chart.js, HTML rendering and reasoning streaming; not part of the interface-hiding list</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="panel">
+    <h2>Sidebar and centre</h2>
+    <p class="sub">The level decides the preset; Advanced can remove an allowed interface piece again.</p>
+    <div class="scroll">
+      <table class="matrix">
+        <thead>
+          <tr><th scope="col">Surface</th><th scope="col">Beginner</th><th scope="col">Intermediate</th><th scope="col">Advanced</th><th scope="col">Notes</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><span class="opt">Chats and topics</span></td><td><span class="badge on">On</span></td><td><span class="badge on">On</span></td><td><span class="badge on">On</span></td><td>The base list; always available</td></tr>
+          <tr><td><span class="opt">Pinned section</span></td><td><span class="badge on">On</span></td><td><span class="badge on">On</span></td><td><span class="badge on">On</span> <span class="badge hide">can hide</span></td><td>Advanced interface list; pinned items stay in their normal lists</td></tr>
+          <tr><td><span class="opt">Workspaces section</span></td><td><span class="badge off">Hidden</span></td><td><span class="badge on">On</span></td><td><span class="badge on">On</span> <span class="badge hide">can hide</span></td><td>Section, prompt attach button and pinned workspaces follow the same switch</td></tr>
+          <tr><td><span class="opt">Arcanas section</span></td><td><span class="badge off">Hidden</span></td><td><span class="badge read">Read-only</span></td><td><span class="badge on">On</span> <span class="badge hide">edit + hide</span></td><td>Read-only means no add/edit/remove, upload or share</td></tr>
+          <tr><td><span class="opt">MCP Servers section</span></td><td><span class="badge off">Hidden</span></td><td><span class="badge read">Read-only</span></td><td><span class="badge on">On</span> <span class="badge hide">edit + hide</span></td><td>Read-only keeps the connection test; add, edit, OAuth and remove need Advanced</td></tr>
+          <tr><td><span class="opt">Agents section</span></td><td><span class="badge off">Hidden</span></td><td><span class="badge off">Hidden</span></td><td><span class="badge on">On</span> <span class="badge hide">edit + hide</span></td><td>Pinned agents follow the same visibility</td></tr>
+          <tr><td><span class="opt">Model selector</span></td><td><span class="badge on">On</span></td><td><span class="badge on">On</span></td><td><span class="badge on">On</span> <span class="badge hide">can hide</span></td><td>Hiding the centre selector leaves the default-model setting in Chat intact</td></tr>
+          <tr><td><span class="opt">Tools button</span></td><td><span class="badge off">Hidden</span></td><td><span class="badge on">On</span></td><td><span class="badge on">On</span> <span class="badge hide">can hide</span></td><td>Agentic mode is inside the tools panel</td></tr>
+          <tr><td><span class="opt">Agentic mode</span></td><td><span class="badge off">Off</span></td><td><span class="badge fixed">On, fixed</span></td><td><span class="badge on">On by default</span> <span class="badge adv">switch</span></td><td>Only Advanced draws the switch; the send path resolves the effective mode</td></tr>
+          <tr><td><span class="opt">Chat files panel</span></td><td><span class="badge off">Hidden</span></td><td><span class="badge on">On</span></td><td><span class="badge on">On</span> <span class="badge hide">can hide</span></td><td>The docked rail, its Files tree and its compact-header toggle</td></tr>
+          <tr><td><span class="opt">Workspace attach button</span></td><td><span class="badge off">Hidden</span></td><td><span class="badge on">On</span></td><td><span class="badge on">On</span> <span class="badge hide">can hide</span></td><td>Follows the Workspaces interface piece</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="panel">
+    <h2>Conversation and sampling options</h2>
+    <p class="sub">The per-chat settings panel. Temperature and top-p are the one sampling pair reserved for Advanced.</p>
+    <div class="scroll">
+      <table class="matrix">
+        <thead>
+          <tr><th scope="col">Option</th><th scope="col">Beginner</th><th scope="col">Intermediate</th><th scope="col">Advanced</th><th scope="col">Notes</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><span class="opt">Temperature</span></td><td><span class="badge off">Hidden</span></td><td><span class="badge off">Hidden</span></td><td><span class="badge on">On</span></td><td>Advanced only; a brand may lock chat settings entirely</td></tr>
+          <tr><td><span class="opt">Top-p</span></td><td><span class="badge off">Hidden</span></td><td><span class="badge off">Hidden</span></td><td><span class="badge on">On</span></td><td>Advanced only</td></tr>
+          <tr><td><span class="opt">Reasoning effort</span></td><td><span class="badge on">On</span></td><td><span class="badge on">On</span></td><td><span class="badge on">On</span></td><td>Model-dependent; not level-gated</td></tr>
+          <tr><td><span class="opt">Memory mode override</span></td><td><span class="badge on">On</span></td><td><span class="badge on">On</span></td><td><span class="badge on">On</span></td><td>Only while <code>memories</code> is on</td></tr>
+          <tr><td><span class="opt">Memory group</span></td><td><span class="badge fixed">Standard only</span></td><td><span class="badge on">Choose</span></td><td><span class="badge on">Choose</span></td><td>Beginner forces <code>"default"</code> and hides the chooser in chat and profile</td></tr>
+          <tr><td><span class="opt">System prompt</span></td><td><span class="badge on">On</span></td><td><span class="badge on">On</span></td><td><span class="badge on">On</span></td><td>Per conversation; a brand may lock the chat settings</td></tr>
+          <tr><td><span class="opt">Speech / audio</span></td><td><span class="badge on">On</span></td><td><span class="badge on">On</span></td><td><span class="badge on">On</span></td><td>Only while <code>speech</code> is enabled</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="panel">
+    <h2>Experience tab and Advanced controls</h2>
+    <p class="sub">The edit switches and the interface list exist only at Advanced. They can only remove, never grant.</p>
+    <div class="scroll">
+      <table class="matrix">
+        <thead>
+          <tr><th scope="col">Control</th><th scope="col">Beginner</th><th scope="col">Intermediate</th><th scope="col">Advanced</th><th scope="col">Notes</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><span class="opt">Level cards</span></td><td><span class="badge on">On</span></td><td><span class="badge on">On</span></td><td><span class="badge on">On</span></td><td>Beginner, Intermediate, Advanced; capped cards are disabled</td></tr>
+          <tr><td><span class="opt">Read-only note</span></td><td><span class="badge off">—</span></td><td><span class="badge fixed">On</span></td><td><span class="badge off">—</span></td><td>“Editing starts at Advanced” in place of the switches</td></tr>
+          <tr><td><span class="opt">Edit switches<span class="path">experience.manage</span></span></td><td><span class="badge off">Hidden</span></td><td><span class="badge off">Hidden</span></td><td><span class="badge on">On</span></td><td>Arcanas, MCP servers and Agents; seeded on at Advanced; a brand may disable one</td></tr>
+          <tr><td><span class="opt">Interface visibility list<span class="path">experience.ui</span></span></td><td><span class="badge off">Hidden</span></td><td><span class="badge off">Hidden</span></td><td><span class="badge on">On</span></td><td>Workspaces, Arcanas, MCP servers, Agents, tools, model selector, chat files, Pinned. Only pieces the deployment/brand offer</td></tr>
+          <tr><td><span class="opt">First-run chooser</span></td><td><span class="badge on">Once</span></td><td><span class="badge on">Once</span></td><td><span class="badge on">Once</span></td><td>Device-local dismissal; only for a profile still on Beginner</td></tr>
+          <tr><td><span class="opt">Compare levels help</span></td><td><span class="badge on">On</span></td><td><span class="badge on">On</span></td><td><span class="badge on">On</span></td><td>Opens the side-by-side level cards</td></tr>
+          <tr><td><span class="opt">Show all interface pieces again</span></td><td><span class="badge off">—</span></td><td><span class="badge off">—</span></td><td><span class="badge on">On</span></td><td>Resets only <code>experience.ui</code>; data and permissions are untouched</td></tr>
+          <tr><td><span class="opt">MCP tool policy</span></td><td><span class="badge off">Hidden</span></td><td><span class="badge on">On*</span></td><td><span class="badge on">On*</span></td><td>*While MCP is available; ask, always or never for the user's servers</td></tr>
+          <tr><td><span class="opt">Agentic toggle (tools panel)</span></td><td><span class="badge off">Hidden</span></td><td><span class="badge fixed">Fixed on label</span></td><td><span class="badge on">Switch</span></td><td>Turning it off routes the same tool switches through the plain chat path</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="panel">
+    <h2>Meta chat and proposals</h2>
+    <p class="sub">The Meta chat can read every axis; it can only propose the ones the level allows.</p>
+    <div class="scroll">
+      <table class="matrix">
+        <thead>
+          <tr><th scope="col">Capability</th><th scope="col">Beginner</th><th scope="col">Intermediate</th><th scope="col">Advanced</th><th scope="col">Notes</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><span class="opt">Report effective level, switches and hidden pieces</span></td><td><span class="badge on">On</span></td><td><span class="badge on">On</span></td><td><span class="badge on">On</span></td><td><code>get_user_settings</code> output</td></tr>
+          <tr><td><span class="opt">Propose the level</span></td><td><span class="badge on">On</span></td><td><span class="badge on">On</span></td><td><span class="badge on">On</span></td><td><code>experience_level</code>; a GAIA student cannot propose Advanced</td></tr>
+          <tr><td><span class="opt">Propose an edit switch</span></td><td><span class="badge off">Dropped</span></td><td><span class="badge off">Dropped</span></td><td><span class="badge on">On</span></td><td><code>experience_manage</code> for Arcanas and Agents; refused below Advanced. MCP server management has no switch</td></tr>
+          <tr><td><span class="opt">Propose an interface choice</span></td><td><span class="badge off">Dropped</span></td><td><span class="badge off">Dropped</span></td><td><span class="badge on">On</span></td><td><code>experience_ui</code>; refused below Advanced</td></tr>
+          <tr><td><span class="opt">Propose Agentic mode for a chat</span></td><td><span class="badge off">Dropped</span></td><td><span class="badge off">Dropped</span></td><td><span class="badge on">On</span></td><td><code>SET_CONVERSATION_SETTING agentic_mode</code>; refused below Advanced</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="panel">
+    <h2>How the level is resolved</h2>
+    <div class="note-grid">
+      <div class="note">
+        <h3>User choice</h3>
+        <p>Stored in <code>user_settings.experience.level</code>. The user can always choose lower than the ceiling.</p>
+      </div>
+      <div class="note">
+        <h3>Brand ceiling</h3>
+        <p><code>restrictions.experience.maxLevel</code> lowers the ceiling; <code>manage.&lt;area&gt;: false</code> disables an edit switch; <code>lock: true</code> pins the level to the ceiling.</p>
+      </div>
+      <div class="note">
+        <h3>Course role</h3>
+        <p>A GAIA student is capped at Intermediate; a trainer at Advanced. A gateway <code>course_role</code> outranks the brand mapping.</p>
+      </div>
+      <div class="note">
+        <h3>Reducer defaults</h3>
+        <p>Advanced seeds the edit switches on. Lower levels seed them off, and the resolver forces them off below Advanced anyway. MCP servers have no read-only switch, because adding a server is how the user connects one: <code>manage.mcp_servers</code> follows the level, and a brand can still forbid it.</p>
+      </div>
+      <div class="note">
+        <h3>Agentic mode</h3>
+        <p><code>resolveAgenticMode(level, stored)</code>: Beginner off, Intermediate always on, Advanced <code>stored !== false</code> (on by default).</p>
+      </div>
+      <div class="note">
+        <h3>Interface list</h3>
+        <p>Stored values apply only at Advanced. A lower level ignores them and uses its own preset; returning to Advanced restores the stored choices.</p>
+      </div>
+      <div class="note warn">
+        <h3>Not a permission</h3>
+        <p>The level only hides and presets. A crafted request, an imported conversation or a direct API call can still carry settings the level would not show; only the backend can refuse those.</p>
+      </div>
+      <div class="note warn">
+        <h3>Not the only gate</h3>
+        <p>Every row still checks its deployment module, brand restriction and runtime service. The level can remove an allowed surface; it cannot add one.</p>
+      </div>
+    </div>
+  </section>
+
+  <p class="footer">
+    Sources: <code>front/src/config/experience.js</code>, <code>front/src/hooks/useExperience.ts</code>,
+    <code>front/src/Redux/reducers/userSettingsReducer.jsx</code>, <code>front/src/modals/UserSettings/</code>,
+    <code>front/src/components/Sidebar/</code>, <code>front/src/utils/sendMessage.jsx</code>,
+    <code>front/src/utils/metaActions.js</code>. Checked against the code on 14 December 2026.
+    This page is a reading aid, not a specification; the deployment profile remains the source of truth.
+  </p>
+</div>
+
+<script>
+  const buttons = [...document.querySelectorAll('[data-level]')];
+  const apply = (level) => {
+    document.body.dataset.focus = level;
+    for (const button of buttons) {
+      button.setAttribute('aria-pressed', String(button.dataset.level === level));
+    }
+  };
+  for (const button of buttons) {
+    button.addEventListener('click', () => apply(button.dataset.level));
+  }
+</script>
+</body>
+</html>

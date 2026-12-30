@@ -10,9 +10,10 @@ const conversation = {
   pinned: false,
 };
 
-const { dispatch, mockState, workspaceState, agentState } = vi.hoisted(() => ({
+const { dispatch, mockState, workspaceState, folderState, agentState } = vi.hoisted(() => ({
   dispatch: vi.fn(),
   workspaceState: { rows: [] },
+  folderState: { rows: [] },
   agentState: { rows: [], pinnedCalls: [] },
   mockState: {
     user_settings: {
@@ -39,6 +40,7 @@ vi.mock("../../../../db/workspaceDb", () => ({
   hasWorkspaceAgentLink: vi.fn(async () => false),
   hasWorkspaceChatLink: vi.fn(async () => false),
   setWorkspacePinned: vi.fn(async () => {}),
+  updateWorkspace: vi.fn(async () => {}),
   useWorkspaceList: () => workspaceState.rows,
 }));
 
@@ -60,20 +62,24 @@ vi.mock("../../../../db", () => ({
   getFolder: vi.fn(async () => null),
   newId: vi.fn(() => "new-mcp-id"),
   setConversationPinned: vi.fn(async () => {}),
+  setFolderMemoryGroup: vi.fn(async () => {}),
   setFolderPinned: vi.fn(async () => {}),
   updateConversationMeta: vi.fn(async () => {}),
   useConversationList: () => [conversation],
-  useFolderList: () => [],
+  useFolderList: () => folderState.rows,
 }));
 
 import {
   assignConversationToFolder,
   getConversationMeta,
+  getFolder,
+  setFolderMemoryGroup,
   updateConversationMeta,
 } from "../../../../db";
 import {
   getWorkspace,
   setWorkspacePinned,
+  updateWorkspace,
 } from "../../../../db/workspaceDb";
 
 const localState = {
@@ -86,10 +92,13 @@ describe("MetaActionCard", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mockState.user_settings.memories = [];
+    mockState.interface_settings = {};
     workspaceState.rows = [];
+    folderState.rows = [];
     agentState.rows = [];
     agentState.pinnedCalls = [];
     vi.mocked(getConversationMeta).mockResolvedValue(conversation);
+    vi.mocked(getFolder).mockResolvedValue(null);
     vi.mocked(getWorkspace).mockResolvedValue(null);
   });
 
@@ -119,6 +128,36 @@ describe("MetaActionCard", () => {
     await waitFor(() =>
       expect(updateConversationMeta).toHaveBeenCalledWith("chat-1", {
         title: "Old title",
+      }),
+    );
+  });
+
+  it("applies an experience level as one settings import", async () => {
+    render(
+      <MetaActionCard
+        actions={[
+          {
+            type: "setting",
+            key: "experience_level",
+            value: "advanced",
+          },
+        ]}
+        localState={localState}
+        setLocalState={vi.fn()}
+        message_index={0}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: /accept changes/i }));
+    await waitFor(() =>
+      expect(dispatch).toHaveBeenCalledWith({
+        type: "user_settings/importUserSettings",
+        payload: {
+          experience: {
+            level: "advanced",
+            manage: { arcanas: true, mcp_servers: true, agents: true },
+          },
+        },
       }),
     );
   });
@@ -342,6 +381,149 @@ describe("MetaActionCard", () => {
     );
   });
 
+  it("stores the default model as the offered model row", async () => {
+    render(
+      <MetaActionCard
+        actions={[
+          { type: "setting", key: "model", value: "other-model" },
+        ]}
+        localState={localState}
+        setLocalState={vi.fn()}
+        modelsData={[
+          { id: "test-model", name: "Test Model" },
+          { id: "other-model", name: "Other Model" },
+        ]}
+        message_index={0}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: /accept changes/i }));
+    await waitFor(() =>
+      expect(dispatch).toHaveBeenCalledWith({
+        type: "user_settings/importUserSettings",
+        payload: { model: { id: "other-model", name: "Other Model" } },
+      }),
+    );
+  });
+
+  it("refuses a model the deployment does not offer", async () => {
+    render(
+      <MetaActionCard
+        actions={[
+          { type: "setting", key: "model", value: "ghost-model" },
+        ]}
+        localState={localState}
+        setLocalState={vi.fn()}
+        modelsData={[{ id: "test-model", name: "Test Model" }]}
+        message_index={0}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: /accept changes/i }));
+    await waitFor(() =>
+      expect(screen.getByText(/could not apply/i)).toBeTruthy(),
+    );
+    expect(dispatch).not.toHaveBeenCalled();
+  });
+
+  it("writes interface preferences to their own slice and reverts them", async () => {
+    mockState.interface_settings = {
+      dark_mode: false,
+      theme: "default",
+      warn_close_chat: true,
+    };
+
+    const card = (
+      <MetaActionCard
+        actions={[
+          { type: "setting", key: "dark_mode", value: true },
+          { type: "setting", key: "theme", value: "default" },
+          { type: "setting", key: "warn_close_chat", value: false },
+        ]}
+        localState={localState}
+        setLocalState={vi.fn()}
+        message_index={0}
+      />
+    );
+    const view = render(card);
+    const renderCard = () =>
+      view.rerender(
+        <MetaActionCard
+          actions={[
+            { type: "setting", key: "dark_mode", value: true },
+            { type: "setting", key: "theme", value: "default" },
+            { type: "setting", key: "warn_close_chat", value: false },
+          ]}
+          localState={localState}
+          setLocalState={vi.fn()}
+          message_index={0}
+        />,
+      );
+
+    fireEvent.click(screen.getByRole("button", { name: /accept changes/i }));
+    await waitFor(() =>
+      expect(dispatch).toHaveBeenCalledWith({
+        type: "interface_settings/importInterfaceSettings",
+        payload: { dark_mode: true, warn_close_chat: false },
+      }),
+    );
+    expect(dispatch).toHaveBeenCalledWith({
+      type: "interface_settings/setBrandTheme",
+      payload: "default",
+    });
+
+    dispatch.mockClear();
+    // `dispatch` is mocked, so the store has to be moved by hand before the
+    // revert check reads it.
+    mockState.interface_settings = {
+      dark_mode: true,
+      theme: "default",
+      warn_close_chat: false,
+    };
+    renderCard();
+    fireEvent.click(await screen.findByRole("button", { name: /revert changes/i }));
+    await waitFor(() =>
+      expect(dispatch).toHaveBeenCalledWith({
+        type: "interface_settings/importInterfaceSettings",
+        payload: { dark_mode: false, warn_close_chat: true },
+      }),
+    );
+  });
+
+  it("creates a memory group and moves deleted groups' memories to the standard one", async () => {
+    mockState.user_settings.memories = [
+      { id: "m1", text: "Keep me", groupId: "private" },
+    ];
+
+    render(
+      <MetaActionCard
+        actions={[
+          { type: "memory_group", op: "add", name: "Trips" },
+          { type: "memory_group", op: "delete", id: "private", name: "Private" },
+        ]}
+        localState={localState}
+        setLocalState={vi.fn()}
+        message_index={0}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: /accept changes/i }));
+    await waitFor(() => {
+      const groupUpdate = dispatch.mock.calls
+        .map(([action]) => action)
+        .find((action) => Array.isArray(action?.payload?.memory_groups));
+      expect(groupUpdate?.payload.memory_groups).toEqual([
+        expect.objectContaining({ name: "Trips" }),
+      ]);
+      const memoryUpdate = dispatch.mock.calls
+        .map(([action]) => action)
+        .find((action) => Array.isArray(action?.payload?.memories));
+      expect(memoryUpdate?.payload.memories).toEqual([
+        expect.objectContaining({ id: "m1", groupId: "default" }),
+      ]);
+    });
+  });
+
   it("adds a proposed memory to the named group", async () => {
     render(
       <MetaActionCard
@@ -397,6 +579,116 @@ describe("MetaActionCard", () => {
     );
     await waitFor(() =>
       expect(setWorkspacePinned).toHaveBeenCalledWith("ws-1", false),
+    );
+  });
+
+  it("applies and reverts a workspace memory group setting", async () => {
+    const workspace = {
+      id: "ws-1",
+      name: "Research",
+      memoryGroupId: "default",
+    };
+    workspaceState.rows = [workspace];
+    vi.mocked(getWorkspace).mockResolvedValue(workspace);
+
+    render(
+      <MetaActionCard
+        actions={[
+          {
+            type: "workspace_setting",
+            workspaceId: "ws-1",
+            key: "memory_group",
+            value: "private",
+          },
+        ]}
+        localState={localState}
+        setLocalState={vi.fn()}
+        message_index={0}
+      />,
+    );
+
+    expect(
+      screen.getByText(
+        /Set the memory group for workspace “Research” to “Private”/,
+      ),
+    ).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: /accept changes/i }));
+    await waitFor(() =>
+      expect(updateWorkspace).toHaveBeenCalledWith("ws-1", {
+        memoryGroupId: "private",
+      }),
+    );
+
+    vi.mocked(getWorkspace).mockResolvedValue({
+      ...workspace,
+      memoryGroupId: "private",
+    });
+    fireEvent.click(
+      await screen.findByRole("button", { name: /revert changes/i }),
+    );
+    await waitFor(() =>
+      expect(updateWorkspace).toHaveBeenLastCalledWith("ws-1", {
+        memoryGroupId: "default",
+      }),
+    );
+  });
+
+  it("applies and reverts a topic memory group setting", async () => {
+    const topic = {
+      id: "topic-1",
+      name: "Work",
+      memoryGroupId: "default",
+    };
+    folderState.rows = [topic];
+    vi.mocked(getConversationMeta).mockResolvedValue({
+      ...conversation,
+      folderId: "topic-1",
+    });
+    vi.mocked(getFolder).mockResolvedValue(topic);
+
+    render(
+      <MetaActionCard
+        actions={[
+          {
+            type: "topic_setting",
+            topicId: "topic-1",
+            key: "memory_group",
+            value: "private",
+          },
+        ]}
+        localState={localState}
+        setLocalState={vi.fn()}
+        message_index={0}
+      />,
+    );
+
+    expect(
+      screen.getByText(
+        /Set the memory group for topic “Work” to “Private”/,
+      ),
+    ).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: /accept changes/i }));
+    await waitFor(() =>
+      expect(setFolderMemoryGroup).toHaveBeenCalledWith(
+        "topic-1",
+        "private",
+      ),
+    );
+
+    vi.mocked(getFolder).mockResolvedValue({
+      ...topic,
+      memoryGroupId: "private",
+    });
+    fireEvent.click(
+      await screen.findByRole("button", { name: /revert changes/i }),
+    );
+    await waitFor(() =>
+      expect(setFolderMemoryGroup).toHaveBeenLastCalledWith(
+        "topic-1",
+        "default",
+      ),
     );
   });
 

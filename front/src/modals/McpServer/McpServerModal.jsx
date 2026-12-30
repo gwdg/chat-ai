@@ -49,6 +49,7 @@ import {
   runMcpOAuth,
 } from "../../agent/mcpOAuth";
 import { usePanelLayout } from "../../hooks/usePanelLayout";
+import { isChromeExtensionMcpUrl } from "../../agent/chromeExtensionMcp";
 
 export default function McpServerModal({ isOpen, onClose, server }) {
   const { t, i18n } = useTranslation();
@@ -108,7 +109,11 @@ export default function McpServerModal({ isOpen, onClose, server }) {
 
   const transportSecurity = getMcpTransportSecurity(url);
   const trustAllowed =
-    transportSecurity === "https" || transportSecurity === "http-local";
+    transportSecurity === "https" ||
+    transportSecurity === "http-local" ||
+    transportSecurity === "extension";
+  const extensionTransport =
+    transportSecurity === "extension" || isChromeExtensionMcpUrl(url);
   const normalizedAuthorization = normalizeMcpAuthorization(authorization);
   const extraHeaders = Object.fromEntries(
     customHeaders
@@ -229,8 +234,8 @@ export default function McpServerModal({ isOpen, onClose, server }) {
     const patch = {
       name: name.trim() || undefined,
       url: url.trim(),
-      authMode: oauthMode ? "oauth" : undefined,
-      ...(oauthMode
+      authMode: !extensionTransport && oauthMode ? "oauth" : undefined,
+      ...(!extensionTransport && oauthMode
         ? { headers: undefined }
         : Object.keys(headers).length
           ? { headers }
@@ -245,7 +250,7 @@ export default function McpServerModal({ isOpen, onClose, server }) {
     try {
       // An OAuth server is only added after the sign-in succeeded. A cancelled
       // or failed flow leaves the dialog and the global list untouched.
-      if (oauthMode && !oauthConnected) {
+      if (!extensionTransport && oauthMode && !oauthConnected) {
         await runMcpOAuth(
           { name: name.trim() || undefined, url: url.trim(), authMode: "oauth" },
           { notifySuccess, notifyError },
@@ -368,7 +373,7 @@ export default function McpServerModal({ isOpen, onClose, server }) {
 
   const test = async () => {
     if (testing) return;
-    if (oauthMode && !isMcpOAuthConnected(url)) {
+    if (!extensionTransport && oauthMode && !isMcpOAuthConnected(url)) {
       try {
         await runMcpOAuth(
           { name: name.trim() || undefined, url, authMode: "oauth" },
@@ -384,7 +389,7 @@ export default function McpServerModal({ isOpen, onClose, server }) {
       const result = await testMcpServer({
         url: url.trim(),
         headers,
-        authMode: oauthMode ? "oauth" : undefined,
+        authMode: !extensionTransport && oauthMode ? "oauth" : undefined,
       });
       if (result.name) setName(result.name);
       notifySuccess(
@@ -518,27 +523,31 @@ export default function McpServerModal({ isOpen, onClose, server }) {
           className={`-mt-1 flex items-start gap-1.5 rounded-lg border px-2.5 py-1.5 text-[11px] leading-snug ${
             transportSecurity === "http-insecure"
               ? "border-warning/40 bg-warning/10 text-warning"
-              : transportSecurity === "https"
+              : transportSecurity === "https" ||
+                  transportSecurity === "extension"
                 ? "border-success/30 bg-success/10 text-success"
                 : "border-base-300 bg-base-200/40 text-base-content/60"
           }`}
         >
           <McpTransportIndicator url={url} size={13} className="mt-0.5" />
           <span>
-            {transportSecurity === "https"
-              ? t("mcp.transport_https_hint")
-              : transportSecurity === "http-insecure"
-                ? t("mcp.transport_http_insecure_hint")
-                : t("mcp.transport_http_local")}
+            {transportSecurity === "extension"
+              ? t("mcp.transport_extension_hint")
+              : transportSecurity === "https"
+                ? t("mcp.transport_https_hint")
+                : transportSecurity === "http-insecure"
+                  ? t("mcp.transport_http_insecure_hint")
+                  : t("mcp.transport_http_local")}
           </span>
         </div>
       )}
+      {!extensionTransport && (
       <label className="flex items-center justify-between gap-3 rounded-xl border border-base-300 px-3 py-2">
         <span className="min-w-0">
           <span className="block text-xs font-medium">
             {t("mcp.oauth_toggle")}
           </span>
-          <span className="block text-[11px] leading-snug text-base-content/55">
+          <span className="block text-[11px] leading-snug text-base-content/70">
             {t("mcp.oauth_toggle_hint")}
           </span>
         </span>
@@ -557,7 +566,8 @@ export default function McpServerModal({ isOpen, onClose, server }) {
           data-guide="mcp-oauth-toggle"
         />
       </label>
-      {oauthMode ? (
+      )}
+      {extensionTransport ? null : oauthMode ? (
         <div className="rounded-xl border border-base-300 bg-base-100 p-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="min-w-0">
@@ -568,7 +578,7 @@ export default function McpServerModal({ isOpen, onClose, server }) {
                     : t("mcp.oauth_state_connected")
                   : t("mcp.oauth_state_signed_out")}
               </p>
-              <p className="mt-0.5 text-[11px] leading-snug text-base-content/55">
+              <p className="mt-0.5 text-[11px] leading-snug text-base-content/70">
                 {oauthStatus.expiresAt
                   ? t("mcp.oauth_expires_at", {
                       date: new Date(oauthStatus.expiresAt).toLocaleString(
@@ -578,7 +588,7 @@ export default function McpServerModal({ isOpen, onClose, server }) {
                   : t("mcp.oauth_state_hint")}
               </p>
               {saving && (
-                <p className="mt-0.5 text-[11px] text-base-content/55">
+                <p className="mt-0.5 text-[11px] text-base-content/70">
                   {t("mcp.oauth_pending")}
                 </p>
               )}
@@ -633,7 +643,7 @@ export default function McpServerModal({ isOpen, onClose, server }) {
               {t("mcp.oauth_check_provider")}
             </button>
             {oauthProvider && (
-              <span className="text-[10px] text-base-content/50">
+              <span className="text-[10px] text-base-content/70">
                 {t("mcp.oauth_provider_label", {
                   provider: (() => {
                     try {
@@ -685,7 +695,7 @@ export default function McpServerModal({ isOpen, onClose, server }) {
               placeholder={t("settings.placeholder_mcp_auth")}
               className="input input-bordered w-full"
             />
-            <span className="text-[11px] leading-snug text-base-content/55">
+            <span className="text-[11px] leading-snug text-base-content/70">
               {t("mcp.auth_bearer_hint")}
             </span>
           </label>
@@ -695,7 +705,7 @@ export default function McpServerModal({ isOpen, onClose, server }) {
                 <p className="text-xs font-medium">
                   {t("mcp.custom_headers_title")}
                 </p>
-                <p className="mt-0.5 text-[11px] leading-snug text-base-content/55">
+                <p className="mt-0.5 text-[11px] leading-snug text-base-content/70">
                   {t("mcp.custom_headers_hint")}
                 </p>
               </div>
@@ -774,13 +784,13 @@ export default function McpServerModal({ isOpen, onClose, server }) {
           <span className="flex items-center gap-1.5 text-xs font-medium">
             <ShieldCheck
               className={`h-3.5 w-3.5 ${
-                trustAllowed ? "text-success" : "text-base-content/40"
+                trustAllowed ? "text-success" : "text-base-content/70"
               }`}
               aria-hidden="true"
             />
             {t("mcp.trusted_label")}
           </span>
-          <span className="block text-[11px] leading-snug text-base-content/55">
+          <span className="block text-[11px] leading-snug text-base-content/70">
             {trustAllowed
               ? t("mcp.trusted_hint")
               : t("mcp.trusted_requires_secure")}
@@ -808,7 +818,7 @@ export default function McpServerModal({ isOpen, onClose, server }) {
             <p className="text-xs font-medium">
               {t("mcp.tool_permissions_title")}
             </p>
-            <p className="mt-0.5 text-[11px] leading-snug text-base-content/55">
+            <p className="mt-0.5 text-[11px] leading-snug text-base-content/70">
               {t("mcp.tool_permissions_hint")}
             </p>
           </div>
@@ -841,7 +851,7 @@ export default function McpServerModal({ isOpen, onClose, server }) {
               data-guide="mcp-tool-filter"
             />
             {toolNames.length === 0 ? (
-              <p className="mt-2 text-[11px] text-base-content/55">
+              <p className="mt-2 text-[11px] text-base-content/70">
                 {t("mcp.tool_filter_empty")}
               </p>
             ) : (
@@ -861,13 +871,13 @@ export default function McpServerModal({ isOpen, onClose, server }) {
                               {toolName}
                             </span>
                             {details?.title && details.title !== toolName && (
-                              <span className="truncate text-[11px] text-base-content/55">
+                              <span className="truncate text-[11px] text-base-content/70">
                                 {details.title}
                               </span>
                             )}
                           </div>
                           {details?.description && (
-                            <p className="mt-0.5 line-clamp-2 text-[11px] leading-snug text-base-content/55">
+                            <p className="mt-0.5 line-clamp-2 text-[11px] leading-snug text-base-content/70">
                               {details.description}
                             </p>
                           )}
@@ -895,7 +905,7 @@ export default function McpServerModal({ isOpen, onClose, server }) {
             )}
           </>
         ) : (
-          <p className="mt-2 text-[11px] text-base-content/55">
+          <p className="mt-2 text-[11px] text-base-content/70">
             {t("mcp.tool_permissions_empty")}
           </p>
         )}
@@ -1024,7 +1034,7 @@ export default function McpServerModal({ isOpen, onClose, server }) {
                   data-guide="mcp-tab-public"
                   onClick={() => setView("catalog")}
                   className={`tab h-auto min-w-0 whitespace-normal px-2 py-2 text-center text-xs font-medium leading-tight ${
-                    view === "catalog" ? "tab-active text-accent!" : ""
+                    view === "catalog" ? "tab-active text-accent!" : "text-base-content/70!"
                   }`}
                 >
                   {t("mcp.tab_public")}
@@ -1036,7 +1046,7 @@ export default function McpServerModal({ isOpen, onClose, server }) {
                   data-guide="mcp-tab-manual"
                   onClick={() => setView("manual")}
                   className={`tab h-auto min-w-0 whitespace-normal px-2 py-2 text-center text-xs font-medium leading-tight ${
-                    view === "manual" ? "tab-active text-accent!" : ""
+                    view === "manual" ? "tab-active text-accent!" : "text-base-content/70!"
                   }`}
                 >
                   {t("mcp.tab_manual")}

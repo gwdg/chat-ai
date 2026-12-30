@@ -39,7 +39,8 @@ import type {
   WorkspaceBlobRow,
   WorkspaceFileReferenceRow,
   SyncMetaRow,
-  SyncRecordRow
+  SyncRecordRow,
+  ConversationInstructionsRow
 } from "./dbTypes"
 
 // ---------- Dexie DB ----------
@@ -66,6 +67,7 @@ export class AppDB extends Dexie {
   workspace_file_references!: Table<WorkspaceFileReferenceRow, string>
   sync_meta!: Table<SyncMetaRow, string>
   sync_records!: Table<SyncRecordRow, [string, string]>
+  conversation_instructions!: Table<ConversationInstructionsRow, string>
 
   constructor() {
     super('app-conversations-db')
@@ -390,6 +392,13 @@ export class AppDB extends Dexie {
     // service, never in this database; only the source rows and their mounts are
     // left over, and a source without a provider would break the workspace page.
     this.version(20).stores({}).upgrade(removeLegacyArcanaSourcesUpgrade);
+
+    // The /AGENTS.md snapshot a chat captured when it started. It is separate
+    // from the conversation row so capturing it never competes with autosave or
+    // bumps lastModified.
+    this.version(21).stores({
+      conversation_instructions: 'conversationId',
+    });
   }
 }
 
@@ -1163,8 +1172,11 @@ export async function deleteConversation(conversationId: string) {
     db.workspace_chats,
     db.workspace_sources,
     db.workspace_mounts,
-    db.workspace_file_references],
+    db.workspace_file_references,
+    db.conversation_instructions],
     async () => {
+      await db.conversation_instructions.delete(conversationId);
+
       // Delete all files for this conversation (meta + data)
       const fileIds = await db.files_meta
         .where('conversationId')
@@ -1241,24 +1253,33 @@ function debounce<T extends (...args: any[]) => any>(fn: T, wait = 1000) {
 // as soon as it answers.
 let conversationListSnapshot: ConversationRow[] = []
 
+async function queryConversationList(): Promise<ConversationRow[]> {
+  const rows = await db.conversations.toArray()
+  return rows
+    .filter(
+      (conversation) =>
+        !conversation.isMetaChat && conversation.id !== 'meta-chat',
+    )
+    .sort(
+      (first, second) =>
+        (second.createdAt ?? second.lastModified ?? second.lastOpenedAt ?? 0) -
+        (first.createdAt ?? first.lastModified ?? first.lastOpenedAt ?? 0),
+    )
+}
+
+// DatabaseGate calls this after opening the database and before mounting the
+// app, so the first real render already has the rows. On a cold start the
+// snapshot is empty and Dexie's liveQuery only runs its first query on a
+// timer after mount; on a slow phone that left the sidebar showing no chats
+// and no topics for seconds.
+export async function loadConversationListSnapshot(): Promise<ConversationRow[]> {
+  const rows = await queryConversationList()
+  conversationListSnapshot = rows
+  return rows
+}
+
 export function useConversationList() {
-  const list = useLiveQuery(
-    async () => {
-      const rows = await db.conversations.toArray()
-      return rows
-        .filter(
-          (conversation) =>
-            !conversation.isMetaChat && conversation.id !== 'meta-chat',
-        )
-        .sort(
-          (first, second) =>
-            (second.createdAt ?? second.lastModified ?? second.lastOpenedAt ?? 0) -
-            (first.createdAt ?? first.lastModified ?? first.lastOpenedAt ?? 0),
-        )
-    },
-  [],
-  conversationListSnapshot
-  )
+  const list = useLiveQuery(queryConversationList, [], conversationListSnapshot)
   conversationListSnapshot = list
   return list
 }
@@ -1281,7 +1302,11 @@ async function getFolderByName(name: string): Promise<FolderRow | undefined> {
 
 export async function createFolder(
   name: string,
-  options: { icon?: string; color?: string } = {},
+  options: {
+    icon?: string;
+    color?: string;
+    memoryGroupId?: string;
+  } = {},
   id?: string | null,
 ): Promise<string> {
   const trimmed = name?.trim();
@@ -1290,6 +1315,10 @@ export async function createFolder(
   }
   const resId = id || newId();
   const now = Date.now();
+  const memoryGroupId =
+    typeof options.memoryGroupId === "string" && options.memoryGroupId.trim()
+      ? options.memoryGroupId.trim().slice(0, 120)
+      : undefined;
   await db.folders.add({
     id: resId,
     name: trimmed,
@@ -1297,6 +1326,12 @@ export async function createFolder(
     updatedAt: now,
     ...(options.icon ? { icon: options.icon } : {}),
     ...(options.color ? { color: options.color } : {}),
+    ...(memoryGroupId
+      ? {
+          memoryGroupId,
+          settings: { memory_group_override: memoryGroupId },
+        }
+      : {}),
   });
   return resId;
 }
@@ -1345,6 +1380,43 @@ export async function setFolderPinned(folderId: string, pinned: boolean) {
   });
 }
 
+/** Set the memory group that new chats in this topic inherit. Unindexed, no migration. */
+export async function setFolderMemoryGroup(folderId: string, memoryGroupId: string) {
+  const value =
+    typeof memoryGroupId === "string" && memoryGroupId.trim()
+      ? memoryGroupId.trim().slice(0, 120)
+      : "default";
+  const existing = await db.folders.get(folderId);
+  await db.folders.update(folderId, {
+    memoryGroupId: value,
+    settings: {
+      ...(existing?.settings ?? {}),
+      memory_group_override: value,
+    },
+    updatedAt: Date.now(),
+  });
+}
+
+/** Persist the topic page's chat settings and system prompt for new chats. */
+export async function setFolderSettings(
+  folderId: string,
+  settings: Record<string, any>,
+  systemPrompt?: string,
+) {
+  if (!folderId) return;
+  const memoryGroupId =
+    typeof settings?.memory_group_override === "string" &&
+    settings.memory_group_override.trim()
+      ? settings.memory_group_override.trim().slice(0, 120)
+      : "default";
+  await db.folders.update(folderId, {
+    settings: { ...(settings ?? {}) },
+    ...(systemPrompt !== undefined ? { systemPrompt } : {}),
+    memoryGroupId,
+    updatedAt: Date.now(),
+  });
+}
+
 export async function deleteFolder(folderId: string) {
   await db.transaction('rw', [db.conversations, db.folders], async () => {
     await db.conversations
@@ -1381,22 +1453,27 @@ export async function ensureFolder(name: string, id?: string | null): Promise<st
 // for the first frames of every page that mounts its own sidebar.
 let folderListSnapshot: FolderRow[] = []
 
+async function queryFolderList(): Promise<FolderRow[]> {
+  const rows = await db.folders.toArray();
+  return rows.sort((a, b) => {
+    const aOrder = typeof a.sortOrder === 'number' ? a.sortOrder : null;
+    const bOrder = typeof b.sortOrder === 'number' ? b.sortOrder : null;
+    if (aOrder !== null && bOrder !== null) return aOrder - bOrder;
+    if (aOrder !== null) return -1;
+    if (bOrder !== null) return 1;
+    return b.createdAt - a.createdAt;
+  });
+}
+
+// Same cold-start preload as `loadConversationListSnapshot`.
+export async function loadFolderListSnapshot(): Promise<FolderRow[]> {
+  const rows = await queryFolderList();
+  folderListSnapshot = rows;
+  return rows;
+}
+
 export function useFolderList() {
-  const folders = useLiveQuery(
-    async () => {
-      const rows = await db.folders.toArray();
-      return rows.sort((a, b) => {
-        const aOrder = typeof a.sortOrder === 'number' ? a.sortOrder : null;
-        const bOrder = typeof b.sortOrder === 'number' ? b.sortOrder : null;
-        if (aOrder !== null && bOrder !== null) return aOrder - bOrder;
-        if (aOrder !== null) return -1;
-        if (bOrder !== null) return 1;
-        return b.createdAt - a.createdAt;
-      });
-    },
-    [],
-    folderListSnapshot,
-  );
+  const folders = useLiveQuery(queryFolderList, [], folderListSnapshot);
   folderListSnapshot = folders;
   return folders;
 }

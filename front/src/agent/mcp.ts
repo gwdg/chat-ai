@@ -8,6 +8,10 @@ import { isFeatureEnabled } from "../config/deployment";
 import { requestMcpConfirmation } from "./mcpConfirmation";
 import { getMcpTransportSecurity, normalizeMcpUrl } from "./mcpUrl";
 import {
+  effectiveBrowserExtensionUrl,
+  isBrowserExtensionMcpUrl,
+} from "./chromeExtensionMcp";
+import {
   McpOAuthLoginRequired,
   createMcpOAuthProvider,
   hasMcpOAuth,
@@ -32,6 +36,11 @@ export interface McpServer {
   trusted?: boolean;
   /** Per-tool overrides keyed by the server's own tool name. */
   toolPolicies?: Record<string, McpToolPermission>;
+  /** Browser extension: per-action permissions for existing / self-created pages. */
+  existingToolPolicies?: Record<string, McpToolPermission>;
+  selfCreatedToolPolicies?: Record<string, McpToolPermission>;
+  blockedSites?: string[];
+  alwaysAskSites?: string[];
 }
 
 export interface GlobalMcpServer {
@@ -42,6 +51,11 @@ export interface GlobalMcpServer {
   authMode?: "oauth";
   trusted?: boolean;
   toolPolicies?: Record<string, McpToolPermission>;
+  /** Browser extension: per-action permissions for existing / self-created pages. */
+  existingToolPolicies?: Record<string, McpToolPermission>;
+  selfCreatedToolPolicies?: Record<string, McpToolPermission>;
+  blockedSites?: string[];
+  alwaysAskSites?: string[];
   /** Disabled servers stay configured but are hidden from chat turns. */
   disabled?: boolean;
 }
@@ -98,6 +112,24 @@ export function normalizeMcpToolPolicies(
   return entries.length ? Object.fromEntries(entries) : undefined;
 }
 
+export function normalizeSiteRules(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const item of value) {
+    const host = String(item ?? "")
+      .trim()
+      .toLowerCase()
+      .replace(/^[a-z]+:\/\//, "")
+      .split(/[/?#]/)[0]
+      .replace(/^\*\./, "");
+    if (!host || !/^[a-z0-9.-]+$/.test(host) || seen.has(host)) continue;
+    seen.add(host);
+    out.push(host);
+  }
+  return out;
+}
+
 /** Trust and auto-allow are only available over HTTPS or on localhost. */
 export function canTrustMcpServer(
   serverOrUrl: Pick<McpServer, "url"> | string | undefined,
@@ -105,7 +137,11 @@ export function canTrustMcpServer(
   const url =
     typeof serverOrUrl === "string" ? serverOrUrl : serverOrUrl?.url;
   const security = getMcpTransportSecurity(url);
-  return security === "https" || security === "http-local";
+  return (
+    security === "https" ||
+    security === "http-local" ||
+    security === "extension"
+  );
 }
 
 /**
@@ -157,6 +193,65 @@ const selectedIds = (value: unknown): string[] =>
         .filter(Boolean)
     : [];
 
+/**
+ * The browser-extension server(s) enabled in the global settings. This is a
+ * built-in integration: it is stored in `mcp_servers` internally, but works
+ * regardless of the MCP feature flag, the brand's `external.mcp` restriction,
+ * the per-chat MCP switch or the MCP tool policy. The extension still asks for
+ * every tab access itself.
+ */
+export function enabledBrowserExtensionServers(
+  globals: GlobalMcpServer[] = [],
+): McpServer[] {
+  const seen = new Set<string>();
+  const servers: McpServer[] = [];
+  for (const server of globals ?? []) {
+    if (!server || server.disabled === true) continue;
+    const rawUrl = normalizeMcpUrl(server.url);
+    if (!rawUrl || !isBrowserExtensionMcpUrl(rawUrl)) continue;
+    const url = effectiveBrowserExtensionUrl(rawUrl);
+    if (!url || seen.has(url)) continue;
+    seen.add(url);
+    const existingToolPolicies = normalizeMcpToolPolicies(
+      server.existingToolPolicies,
+    );
+    const selfCreatedToolPolicies = normalizeMcpToolPolicies(
+      server.selfCreatedToolPolicies,
+    );
+    // The extension enforces its own per-category Ask/Allow/Never. Chat AI
+    // only hides an action when both page categories are "never"; everything
+    // else passes through with policy "always".
+    const hidden: Record<string, McpToolPermission> = {};
+    const toolNames = new Set([
+      ...Object.keys(existingToolPolicies ?? {}),
+      ...Object.keys(selfCreatedToolPolicies ?? {}),
+    ]);
+    for (const tool of toolNames) {
+      // browser_status only reports extension status and is always allowed.
+      if (tool === "browser_status") continue;
+      const existing = existingToolPolicies?.[tool] ?? "ask";
+      const selfCreated = selfCreatedToolPolicies?.[tool] ?? "allow";
+      if (existing === "never" && selfCreated === "never") hidden[tool] = "never";
+    }
+    servers.push({
+      url,
+      name: server.name,
+      enabled: true,
+      globalId: server.id,
+      ...(Object.keys(hidden).length ? { toolPolicies: hidden } : {}),
+      ...(existingToolPolicies ? { existingToolPolicies } : {}),
+      ...(selfCreatedToolPolicies ? { selfCreatedToolPolicies } : {}),
+      ...(normalizeSiteRules(server.blockedSites).length
+        ? { blockedSites: normalizeSiteRules(server.blockedSites) }
+        : {}),
+      ...(normalizeSiteRules(server.alwaysAskSites).length
+        ? { alwaysAskSites: normalizeSiteRules(server.alwaysAskSites) }
+        : {}),
+    });
+  }
+  return servers;
+}
+
 /** Per-chat settings with legacy server entries plus the globally configured selections. */
 export function resolveMcpServers(settings: any, globals: GlobalMcpServer[] = []) {
   // A deployment that switched the MCP feature off, or a brand that forbids
@@ -203,7 +298,9 @@ export function resolveMcpServers(settings: any, globals: GlobalMcpServer[] = []
   const seen = new Set<string>();
   return merged.filter((server) => {
     const key = normalizeMcpUrl(server?.url ?? "");
-    if (!key || seen.has(key)) return false;
+    // The browser extension is handled as its own built-in integration
+    // (enabledBrowserExtensionServers) so it does not depend on MCP settings.
+    if (!key || seen.has(key) || isBrowserExtensionMcpUrl(key)) return false;
     seen.add(key);
     return true;
   });
@@ -228,7 +325,9 @@ export const activeMcpServers = (settings: any) =>
     ? mcpServers(settings)
         .filter((server) => server.enabled)
         .map((server) => ({ ...server, url: normalizeMcpUrl(server.url) }))
-        .filter((server) => server.url)
+        .filter(
+          (server) => server.url && !isBrowserExtensionMcpUrl(server.url),
+        )
     : [];
 
 /** Whether `settings.mcp_servers` holds a server with a URL. */
@@ -500,11 +599,28 @@ async function listPaged(client: any, method: string, key: string) {
 const connections = new Map<string, Promise<Connection>>();
 // The normalized URL is the identity: the settings keep what the user typed, so the same
 // server could otherwise be opened twice and one entry would never be dropped.
-const keyOf = (server: McpServer) =>
-  JSON.stringify([
-    normalizeMcpUrl(server.url),
+const sortedPolicies = (value?: Record<string, McpToolPermission>) =>
+  Object.fromEntries(
+    Object.entries(normalizeMcpToolPolicies(value) ?? {}).sort(([a], [b]) =>
+      a.localeCompare(b),
+    ),
+  );
+const keyOf = (server: McpServer) => {
+  const rawUrl = normalizeMcpUrl(server.url);
+  const url = isBrowserExtensionMcpUrl(rawUrl)
+    ? effectiveBrowserExtensionUrl(rawUrl) || rawUrl
+    : rawUrl;
+  return JSON.stringify([
+    url,
     normalizeMcpHeaders(server.headers) ?? {},
+    // Browser extension only: the per-category policies travel with the
+    // transport, so changing them must not reuse an old connection.
+    sortedPolicies(server.existingToolPolicies),
+    sortedPolicies(server.selfCreatedToolPolicies),
+    normalizeSiteRules(server.blockedSites),
+    normalizeSiteRules(server.alwaysAskSites),
   ]);
+};
 
 function drop(key: string, connection?: Promise<Connection>) {
   const current = connections.get(key);
@@ -552,8 +668,12 @@ async function open(server: McpServer): Promise<Connection> {
   // Normalize before parsing: `new URL("localhost:9000/mcp")` reads `localhost:` as the
   // scheme and every request then fails with `Failed to fetch`, while the settings test —
   // which does normalize — reports the same server as working.
-  const url = normalizeMcpUrl(server.url);
-  if (!url) throw new Error(i18n.t("settings.mcp_test_invalid_url"));
+  const rawUrl = normalizeMcpUrl(server.url);
+  if (!rawUrl) throw new Error(i18n.t("settings.mcp_test_invalid_url"));
+  const url = isBrowserExtensionMcpUrl(rawUrl)
+    ? effectiveBrowserExtensionUrl(rawUrl)
+    : rawUrl;
+  if (!url) throw new Error(i18n.t("settings.mcp_extension_unreachable"));
   // A server marked as OAuth needs an explicit sign-in before it can be used. Checking
   // here avoids discovery and dynamic registration on every background prefetch.
   if (server.authMode === "oauth" && !hasMcpOAuth(url)) {
@@ -561,17 +681,41 @@ async function open(server: McpServer): Promise<Connection> {
   }
   const useOAuth =
     server.authMode === "oauth" || (!server.headers && hasMcpOAuth(url));
-  const [{ Client }, { StreamableHTTPClientTransport }] = await Promise.all([
+  const [{ Client }, extensionTransport] = await Promise.all([
     import("@modelcontextprotocol/sdk/client/index.js"),
-    import("@modelcontextprotocol/sdk/client/streamableHttp.js"),
+    url.startsWith("chrome-extension://") ||
+    url.startsWith("firefox-extension://")
+      ? import("./chromeExtensionMcp.js").then((module) => ({
+          StreamableHTTPClientTransport: null,
+          createChromeExtensionMcpTransport:
+            module.createChromeExtensionMcpTransport,
+        }))
+      : import("@modelcontextprotocol/sdk/client/streamableHttp.js").then(
+          (module) => ({
+            StreamableHTTPClientTransport:
+              module.StreamableHTTPClientTransport,
+            createChromeExtensionMcpTransport: null,
+          }),
+        ),
   ]);
   const client = new Client({ name: "chat-ai", version: "1.0.0" });
   const requestHeaders = normalizeMcpHeaders(server.headers);
-  const transport = new StreamableHTTPClientTransport(new URL(url), {
-    requestInit:
-      !useOAuth && requestHeaders ? { headers: requestHeaders } : undefined,
-    authProvider: useOAuth ? createMcpOAuthProvider(url) : undefined,
-  });
+  const transport = extensionTransport.createChromeExtensionMcpTransport
+    ? extensionTransport.createChromeExtensionMcpTransport(url, {
+        toolPolicies: {
+          existing: server.existingToolPolicies ?? {},
+          selfCreated: server.selfCreatedToolPolicies ?? {},
+        },
+        siteRules: {
+          blocked: normalizeSiteRules(server.blockedSites),
+          alwaysAsk: normalizeSiteRules(server.alwaysAskSites),
+        },
+      })
+    : new extensionTransport.StreamableHTTPClientTransport(new URL(url), {
+        requestInit:
+          !useOAuth && requestHeaders ? { headers: requestHeaders } : undefined,
+        authProvider: useOAuth ? createMcpOAuthProvider(url) : undefined,
+      });
   try {
     await client.connect(transport);
     const tools = [];
@@ -602,6 +746,9 @@ async function open(server: McpServer): Promise<Connection> {
   } catch (error) {
     reportMcpServerStatus(url, "error");
     client.close().catch(() => {});
+    if ((error as { code?: string })?.code === "CHROME_EXTENSION_UNAVAILABLE") {
+      throw new Error(i18n.t("settings.mcp_extension_unreachable"));
+    }
     throw asReachableError(url, error);
   }
 }

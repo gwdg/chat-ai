@@ -161,14 +161,14 @@ export default function CourseList({
             <span className="block truncate">{t("courses.section_title")}</span>
           </Tooltip>
         </button>
-        <span className="text-[11px] font-normal tabular-nums text-base-content/35">
+        <span className="text-[11px] font-normal tabular-nums text-base-content/70">
           {courses.length}
         </span>
         <button
           type="button"
           onClick={() => openModal("courseSubscribe")}
           data-guide="courses-add"
-          className="flex h-6 w-6 items-center justify-center rounded-md text-base-content/50 transition hover:bg-base-200 hover:text-accent"
+          className="flex h-6 w-6 items-center justify-center rounded-md text-base-content/70 transition hover:bg-base-200 hover:text-accent"
           title={t("courses.add")}
           aria-label={t("courses.add")}
         >
@@ -194,7 +194,7 @@ export default function CourseList({
             <span className="block truncate text-xs font-medium">
               {t("courses.meta")}
             </span>
-            <span className="block truncate text-[10px] text-base-content/45">
+            <span className="block truncate text-[10px] text-base-content/70">
               {t("courses.meta_hint")}
             </span>
           </span>
@@ -236,7 +236,7 @@ export default function CourseList({
                         ? t("courses.expand")
                         : t("courses.collapse")
                     }
-                    className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-base-content/50 transition hover:bg-base-300"
+                    className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-base-content/70 transition hover:bg-base-300"
                   >
                     <ChevronDown
                       size={12}
@@ -259,19 +259,19 @@ export default function CourseList({
                       <span className="block truncate text-xs font-medium">
                         {course.title}
                       </span>
-                      <span className="block truncate text-[10px] text-base-content/45">
+                      <span className="block truncate text-[10px] text-base-content/70">
                         {course.description || t("course.badge")}
                       </span>
                     </span>
                   </button>
                   {courseChats.length > 0 && (
-                    <span className="shrink-0 text-[11px] font-normal tabular-nums text-base-content/35">
+                    <span className="shrink-0 text-[11px] font-normal tabular-nums text-base-content/70">
                       {courseChats.length}
                     </span>
                   )}
                   <Popover className="relative shrink-0">
                     <PopoverButton
-                      className={`flex h-6 w-6 items-center justify-center rounded-md text-base-content/40 transition hover:bg-base-300 hover:text-base-content focus:opacity-100 group-hover:opacity-100 ${
+                      className={`flex h-6 w-6 items-center justify-center rounded-md text-base-content/70 transition hover:bg-base-300 hover:text-base-content focus-visible:opacity-100 group-hover:opacity-100 touch:opacity-100 ${
                         window.innerWidth < 1024 ? "opacity-100" : "opacity-0"
                       }`}
                       title={t("courses.options")}
@@ -280,7 +280,7 @@ export default function CourseList({
                       <OverflowMenuVertical size={16} />
                     </PopoverButton>
                     <PopoverPanel
-                      anchor="bottom end"
+                      anchor={{ to: "bottom end", gap: 4, padding: 8 }}
                       className="z-50 w-48 rounded-xl border border-base-300 bg-base-100 p-1 shadow-lg"
                     >
                       {({ close }) => (

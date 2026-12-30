@@ -11,6 +11,7 @@ import {
 } from "../../db/workspaceDb";
 import { useModal } from "../../modals/ModalContext";
 import { useToast } from "../../hooks/useToast";
+import { useExperience } from "../../hooks/useExperience";
 
 type AgentKind = "browser" | "opencode" | "remote";
 type ConnectionKind = Exclude<AgentKind, "browser">;
@@ -48,14 +49,14 @@ function AgentOption({
       <Icon
         size={17}
         className={`mt-0.5 shrink-0 ${
-          selected ? "text-accent" : "text-base-content/55"
+          selected ? "text-accent" : "text-base-content/70"
         }`}
       />
       <span className="min-w-0 flex-1">
         <span className="block text-xs font-semibold leading-tight text-base-content">
           {title}
         </span>
-        <span className="mt-0.5 line-clamp-2 block text-[11px] leading-snug text-base-content/55">
+        <span className="mt-0.5 line-clamp-2 block text-[11px] leading-snug text-base-content/70">
           {description}
         </span>
       </span>
@@ -79,6 +80,9 @@ export default function WorkspaceAgentPanel({
   const { t } = useTranslation();
   const { openModal } = useModal();
   const { notifyError } = useToast();
+  const { canManage } = useExperience();
+  const canEditAgents = canManage("agents");
+  const canAddAgents = canEditAgents;
   const agents = useAgents();
   const links = useWorkspaceAgents(workspaceId);
   const [pickerKind, setPickerKind] = useState<ConnectionKind | null>(null);
@@ -156,7 +160,7 @@ export default function WorkspaceAgentPanel({
   };
 
   const addNewAgent = () => {
-    if (!pickerKind) return;
+    if (!pickerKind || !canAddAgents) return;
     openModal("agentAdd", {
       initialMode: pickerKind === "remote" ? "service" : "external",
       onCreate: (agent) => {
@@ -165,6 +169,39 @@ export default function WorkspaceAgentPanel({
       },
     });
   };
+
+  if (!canEditAgents) {
+    const currentTitle =
+      attachedKind === "remote"
+        ? t("workspace.agent.remote_title")
+        : attachedKind === "opencode"
+          ? t("workspace.agent.opencode_title")
+          : t("workspace.agent.browser_title");
+    return (
+      <section
+        className={
+          framed
+            ? "rounded-xl border border-base-300 bg-base-100 p-1.5"
+            : undefined
+        }
+        data-guide="workspace-agent"
+      >
+        {framed && (
+          <div className="flex items-center justify-between px-1 py-0.5">
+            <span className="text-[10px] font-semibold uppercase tracking-wider text-base-content/45">
+              {t("workspace.agent.title")}
+            </span>
+          </div>
+        )}
+        <p className="px-1 py-1 text-xs text-base-content/75">
+          {t("workspace.agent.current", { agent: currentTitle })}
+        </p>
+        <p className="px-1 pb-1 text-[10px] leading-relaxed text-base-content/50">
+          {t("workspace.agent.read_only")}
+        </p>
+      </section>
+    );
+  }
 
   return (
     <section
@@ -177,7 +214,7 @@ export default function WorkspaceAgentPanel({
     >
       {framed && (
         <div className="flex items-center justify-between px-1 py-0.5">
-          <span className="text-[10px] font-semibold uppercase tracking-wider text-base-content/45">
+          <span className="text-[10px] font-semibold uppercase tracking-wider text-base-content/70">
             {t("workspace.agent.title")}
           </span>
         </div>
@@ -213,20 +250,20 @@ export default function WorkspaceAgentPanel({
       {pickerKind && (
         <div className="mt-1.5 border-t border-base-300 pt-1.5">
           <div className="flex items-center justify-between px-1 pb-1">
-            <span className="text-[10px] font-semibold uppercase tracking-wider text-base-content/45">
+            <span className="text-[10px] font-semibold uppercase tracking-wider text-base-content/70">
               {t("workspace.agent.choose_existing")}
             </span>
             <button
               type="button"
               onClick={() => setPickerKind(null)}
-              className="rounded px-1 text-[10px] font-semibold text-base-content/50 transition hover:text-base-content"
+              className="rounded px-1 text-[10px] font-semibold text-base-content/70 transition hover:text-base-content"
             >
               {t("workspace.agent.back")}
             </button>
           </div>
           <div className="flex flex-col gap-1">
             {agentsOfKind.length === 0 ? (
-              <p className="px-1 py-1 text-[10px] text-base-content/50">
+              <p className="px-1 py-1 text-[10px] text-base-content/70">
                 {t("workspace.agent.no_agents")}
               </p>
             ) : (
@@ -247,7 +284,7 @@ export default function WorkspaceAgentPanel({
                       <span className="block truncate text-xs font-medium text-base-content">
                         {agent.name}
                       </span>
-                      <span className="block truncate text-[10px] text-base-content/50">
+                      <span className="block truncate text-[10px] text-base-content/70">
                         {attached
                           ? t("workspace.agent.in_use")
                           : t("workspace.agent.available")}
@@ -260,15 +297,17 @@ export default function WorkspaceAgentPanel({
                 );
               })
             )}
-            <button
-              type="button"
-              data-guide="workspace-agent-add"
-              onClick={addNewAgent}
-              className="flex w-full items-center gap-2 rounded-lg border border-dashed border-base-300 px-2 py-1.5 text-left text-xs font-medium text-base-content/70 transition hover:border-accent/40 hover:bg-base-200/60"
-            >
-              <Plus size={15} className="shrink-0" />
-              <span className="truncate">{t("workspace.agent.add_new")}</span>
-            </button>
+            {canAddAgents && (
+              <button
+                type="button"
+                data-guide="workspace-agent-add"
+                onClick={addNewAgent}
+                className="flex w-full items-center gap-2 rounded-lg border border-dashed border-base-300 px-2 py-1.5 text-left text-xs font-medium text-base-content/70 transition hover:border-accent/40 hover:bg-base-200/60"
+              >
+                <Plus size={15} className="shrink-0" />
+                <span className="truncate">{t("workspace.agent.add_new")}</span>
+              </button>
+            )}
           </div>
         </div>
       )}

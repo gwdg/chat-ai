@@ -27,12 +27,19 @@ import type { ArcanaDocument } from "../utils/arcanaDocuments";
 import { stripArcanaDocumentMarkers } from "../utils/arcanaDocuments";
 import { isArcanasEnabled } from "../utils/modules";
 import { createConnectedAgentTools, type ConnectedAgentContext } from "./connectedAgentTools";
+import {
+  listAvailableSkills,
+  notifySkillLoaded,
+  skillInvocationMode,
+  useSkillById,
+} from "../utils/skills";
 import { createWorkspaceTools, type WorkspaceFileAccess, type WorkspaceToolContext } from "./workspaceTools";
 import { storageAccessEnabled, storageToolSettings, writeAccessEnabled } from "./storageAccess";
 import { type Change, observe } from "./vfs";
 import { getWorkspace, listMounts } from "./workspace";
 import { WorkspaceAgentVfs } from "../workspace/agentVfs";
 import { getChatWorkspaceBundle } from "../workspace/agentBridge";
+import { notifyWorkspaceFilesChanged } from "../workspace/filesChanged";
 import { isFeatureEnabled } from "../config/deployment";
 import { brandChatTool } from "../config/brandFeatures";
 
@@ -274,6 +281,7 @@ export async function runAgentTurn({
   settings,
   persona,
   mcpToolPolicy = "ask",
+  browserExtensionServers = [],
   onUpdate,
   onMcpNameMismatch,
 }: {
@@ -285,6 +293,8 @@ export async function runAgentTurn({
   persona?: any;
   /** Advanced setting: "ask" (default), "always", or "never" for user MCP servers. */
   mcpToolPolicy?: McpToolPolicy;
+  /** Built-in browser extension servers, independent of MCP settings. */
+  browserExtensionServers?: McpServer[];
   onUpdate: (update: TurnUpdate) => void;
   onMcpNameMismatch?: (server: McpServer, actualName: string) => Promise<boolean>;
 }): Promise<TurnResult> {
@@ -297,6 +307,10 @@ export async function runAgentTurn({
   // Access storage is the master switch: with it off the model gets no data-access tools at all,
   // even when a local folder is mounted or the chat is attached to a workspace.
   const browserStorage = storageAccessEnabled(settings);
+  // A confidential chat carries no option that sends data outside the
+  // boundary; never offer web search or MCP there, whatever the stored
+  // switches say.
+  const confidential = settings?.data_classification === "confidential";
   // The chat's Arcana collections; the tools are read-only and each call is
   // limited to this list, so a prompt cannot point them at another collection.
   // They are data access, so "Access storage" off means they are not offered.
@@ -330,7 +344,17 @@ export async function runAgentTurn({
       : storage;
     // Files the agent writes outside /artefacts become attachments of its reply.
     const written = createWrittenFiles(conversationId, agentStorage);
-    const workspace = observe(agentStorage, (change: Change) => written.observe(change));
+    const workspace = observe(agentStorage, (change: Change) => {
+      written.observe(change);
+      // A chat without a workspace edits its own OPFS tree directly, so the
+      // file browser (and an open preview) must hear about those writes too.
+      if (!attachedWorkspace) {
+        notifyWorkspaceFilesChanged(conversationId, {
+          path: change.path,
+          kind: change.kind === "remove" ? "remove" : "modify",
+        });
+      }
+    });
     // Mounted folders show up in the prompt and count as local storage while access storage is on.
     const mounts = [
       ...listMounts(conversationId),
@@ -439,15 +463,14 @@ export async function runAgentTurn({
         console.warn("Could not load workspace tools", error);
       }
     }
+    const toolOptions = storageToolSettings(settings, {
+      vision,
+      attachedWorkspace: !!attachedWorkspace,
+      hasMounts: mounts.length > 0,
+    });
+    if (confidential) toolOptions.enabled.web_search = false;
     const tools = useTools
-      ? createTools(workspace, {
-          ...storageToolSettings(settings, {
-            vision,
-            attachedWorkspace: !!attachedWorkspace,
-            hasMounts: mounts.length > 0,
-          }),
-          files: workspaceFiles,
-        })
+      ? createTools(workspace, { ...toolOptions, files: workspaceFiles })
       : [];
     tools.push(...workspaceToolList);
     if (useTools && arcanaShares.length) {
@@ -479,7 +502,9 @@ export async function runAgentTurn({
     // With the advanced policy set to "never", the user's MCP servers are not contacted at all;
     // the agent's own file and workspace tools are unaffected.
     const servers =
-      useTools && mcpToolPolicy !== "never" ? activeMcpServers(settings) : [];
+      useTools && mcpToolPolicy !== "never" && !confidential
+        ? activeMcpServers(settings)
+        : [];
     let mcp: McpTools | undefined;
     if (servers.length) {
       try {
@@ -495,6 +520,35 @@ export async function runAgentTurn({
         throw new Error(i18n.t("alert.mcp_unreachable", { url: error.url }));
       }
       tools.push(...mcp.tools);
+    }
+    // The browser extension is built in: it runs in every chat once the global
+    // switch is on, without the MCP feature flag, MCP tool switch or tool
+    // policy. The extension still asks for every tab access itself.
+    let extensionTools: McpTools | undefined;
+    if (
+      useTools &&
+      !confidential &&
+      browserExtensionServers.length &&
+      settings?.tools?.browser_extension !== false
+    ) {
+      try {
+        extensionTools = await connectMcpServers(
+          browserExtensionServers,
+          new Set(tools.map((tool) => tool.name)),
+          // The extension enforces its own per-category Ask/Allow/Never.
+          { policy: "always" },
+        );
+      } catch (error) {
+        // The extension is built in and on by default; an unavailable
+        // extension must not abort the turn. The sidebar status shows the error.
+        if (error instanceof McpUnavailableError) {
+          console.warn("Browser extension is not reachable:", error.message);
+          extensionTools = undefined;
+        } else {
+          throw error;
+        }
+      }
+      if (extensionTools) tools.push(...extensionTools.tools);
     }
 
     // A brand feature may contribute its own app-side tools (the GAIA course quiz).
@@ -534,6 +588,46 @@ export async function runAgentTurn({
       }
     }
 
+    if (useTools && isFeatureEnabled("skills")) {
+      try {
+        const mode = skillInvocationMode(settings);
+        const catalog = await listAvailableSkills(conversationId);
+        if (catalog.length) {
+          tools.push({
+            name: "use_skill",
+            label: "Use skill",
+            description:
+              "Load a task skill by id when its description matches the user's request. Returns the skill instructions and resources for this response.",
+            parameters: {
+              type: "object",
+              properties: {
+                skill: { type: "string", description: "Skill id from the available skills list" },
+              },
+              required: ["skill"],
+            },
+            execute: async (_id: string, args: any) => {
+              const entry = catalog.find(
+                (skill) =>
+                  skill.id === args?.skill ||
+                  skill.name.toLowerCase() === String(args?.skill || "").toLowerCase(),
+              );
+              if (!entry) {
+                return { content: [{ type: "text", text: `Unknown skill: ${args?.skill || ""}` }], details: undefined };
+              }
+              const loaded = await useSkillById(entry, mode);
+              if (loaded?.snapshot) notifySkillLoaded(conversationId, loaded.snapshot);
+              return {
+                content: [{ type: "text", text: loaded?.text || "The skill could not be loaded." }],
+                details: undefined,
+              };
+            },
+          } as AgentTool<any>);
+        }
+      } catch (error) {
+        console.warn("Could not list skills for agent", error);
+      }
+    }
+
     const agent = new Agent({
       initialState: {
         systemPrompt: [
@@ -565,6 +659,11 @@ export async function runAgentTurn({
           browserStorage &&
           !writeAccess
             ? "The user has turned off writing and editing files: you can read files but not change them."
+            : "",
+          extensionTools?.tools?.length
+            ? `Browser extension tools (${extensionTools.tools
+                .map((tool) => tool.name)
+                .join(", ")}) use the user's browser. Every tab access needs the user's approval in the extension window.`
             : "",
           `Current date: ${new Date().toLocaleString()}`,
         ]

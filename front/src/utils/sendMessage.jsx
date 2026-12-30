@@ -26,31 +26,43 @@ import {
 } from "../apis/agentEndpoints";
 import {
   connectMcpServers,
+  enabledBrowserExtensionServers,
   McpUnavailableError,
   resolveMcpServers,
 } from "../agent/mcp";
 import { beginMcpConfirmationSession } from "../agent/mcpConfirmation";
 import i18n from "../i18n";
 import { isArcanasEnabled, isChoicesEnabled, isToolsEnabled } from "./modules";
+import { isFeatureEnabled } from "../config/deployment";
 import { appendArcanaDocumentMarkers } from "./arcanaDocuments";
+import { getWorkspaceInstructionsPrompt } from "../workspace/instructions";
+import {
+  buildSkillsCatalogPrompt,
+  listAvailableSkills,
+  notifySkillLoaded,
+  skillInvocationMode,
+  useSkillById,
+} from "./skills";
 import {
   arcanaSharesFromSettings,
   parseArcanaShareRef,
 } from "./arcanaShareLink";
 import { isBrandExternalAllowed } from "../config/brandPolicy";
+import { isDataClassificationConfidential } from "../config/dataClassification";
 import { brandChatToolsFor } from "./brandChatTools";
 import { confirmMcpNameChange } from "./mcpNameChange";
 import { BINARY_DOCUMENT_TYPES, modelSupportsFileType } from "./modelCapabilities";
 import { isExternalModel } from "./modelExternality";
+import { resolveAgenticMode } from "../config/experience";
 
 /**
  * The plain chat path is the default workflow. A chat can turn the Browser agent on per
  * conversation (`settings.agentic_mode === true`), and a model without tool support cannot run
  * it, so both fall back to the plain chat path. The same `settings.tools` switches drive either.
  */
-export const shouldUseBrowserAgent = (model, settings) =>
+export const shouldUseBrowserAgent = (model, settings, agenticMode) =>
   isAgentEnabled() &&
-  settings?.agentic_mode === true &&
+  (agenticMode ?? settings?.agentic_mode) === true &&
   modelSupportsTools(model);
 
 // Text to be appended to system prompt for memories
@@ -395,6 +407,9 @@ const sendMessage = async ({
   formSubmission = null,
   setTitleOnce = true,
   speechMode = false,
+  // The experience level decides the effective Agentic mode. The chat's own
+  // switch can only change it at Advanced.
+  experienceLevel = null,
 }) => {
   const conversationId = localState.id
   beginMcpConfirmationSession(conversationId);
@@ -402,6 +417,9 @@ const sendMessage = async ({
     localState.settings,
     globalMcpServers,
   )
+  // The browser extension is built in: it runs in every chat once the global
+  // switch is on, without the MCP feature flag, MCP tool switch or tool policy.
+  const extensionServers = enabledBrowserExtensionServers(globalMcpServers)
   // Index of the assistant placeholder this turn will stream into. Using a
   // fixed index keeps updates correct when a barge-in starts another turn
   // before this one has fully unwound.
@@ -413,13 +431,23 @@ const sendMessage = async ({
 
     const arcanasModule = isArcanasEnabled();
     const externalModel = isExternalModel(localState.settings.model);
-    const agenticModeOff =
-      isAgentEnabled() && localState.settings?.agentic_mode !== true;
+    // Confidential chats never offer a tool that leaves the boundary, even if a
+    // stored settings object still has the switch on.
+    const confidential = isDataClassificationConfidential(localState);
+    const effectiveAgenticMode =
+      experienceLevel === null
+        ? localState.settings?.agentic_mode === true
+        : resolveAgenticMode(
+            experienceLevel,
+            localState.settings?.agentic_mode,
+          );
+    const agenticModeOff = isAgentEnabled() && !effectiveAgenticMode;
     // A model without tool support never gets a tool. It uses the plain chat workflow instead of
     // the Browser agent, which needs tools to act on files.
     const useBrowserAgent = shouldUseBrowserAgent(
       localState.settings.model,
       localState.settings,
+      effectiveAgenticMode,
     );
     const modelSupports = modelSupportsTools(localState.settings.model);
     const plainPath = !useBrowserAgent && !speechMode;
@@ -610,6 +638,7 @@ const sendMessage = async ({
     if (
       plainPath &&
       toolsActive &&
+      !confidential &&
       isBrandExternalAllowed("web_search") &&
       toolSettings.web_search === true
     ) {
@@ -998,6 +1027,7 @@ const sendMessage = async ({
     const plainMcpServers =
       plainPath &&
       toolsActive &&
+      !confidential &&
       toolSettings.mcp === true &&
       mcpToolPolicy !== "never"
         ? effectiveMcpServers.filter(
@@ -1049,9 +1079,93 @@ const sendMessage = async ({
         throw error;
       }
     }
+    const skillsEnabled = isFeatureEnabled("skills");
+    const skillMode = skillInvocationMode(localState.settings);
+    let availableSkills = [];
+    if (skillsEnabled) {
+      try {
+        availableSkills = await listAvailableSkills(conversationId);
+      } catch (error) {
+        console.warn("Could not list skills", error);
+      }
+    }
+    if (skillsEnabled && plainPath && toolsActive && availableSkills.length) {
+      customTools.push({
+        name: "use_skill",
+        description:
+          "Load a task skill by id when its description matches the user's request. Returns the skill instructions and resources for this response.",
+        parameters: {
+          type: "object",
+          properties: {
+            skill: { type: "string", description: "Skill id from the available skills list" },
+          },
+          required: ["skill"],
+        },
+        execute: async (_id, args) => {
+          const entry = availableSkills.find(
+            (skill) =>
+              skill.id === args?.skill || skill.name.toLowerCase() === String(args?.skill || "").toLowerCase(),
+          );
+          if (!entry) return `Unknown skill: ${args?.skill || ""}`;
+          const loaded = await useSkillById(entry, skillMode);
+          if (!loaded) return "The skill could not be loaded.";
+          if (loaded.snapshot) notifySkillLoaded(conversationId, loaded.snapshot);
+          return loaded.text;
+        },
+      });
+    }
+
+    // The browser extension is a direct integration: independent of the MCP
+    // feature flag, the GWDG Tools MCP switch and the MCP tool policy. The
+    // extension itself confirms every tab access.
+    const plainExtensionServers =
+      plainPath &&
+      modelSupports &&
+      !confidential &&
+      !speechMode &&
+      localState.settings?.tools?.browser_extension !== false
+        ? extensionServers
+        : [];
+    let extensionMcpTools = null;
+    if (plainExtensionServers.length > 0) {
+      const takenNames = new Set([
+        ...(brandTools?.definitions ?? [])
+          .map((definition) => definition?.function?.name)
+          .filter(Boolean),
+        ...customTools.map((tool) => tool.name),
+        ...(mcpTools?.tools ?? []).map((tool) => tool.name),
+      ]);
+      try {
+        extensionMcpTools = await connectMcpServers(
+          plainExtensionServers,
+          takenNames,
+          // The extension enforces its own per-category Ask/Allow/Never.
+          { policy: "always" },
+        );
+      } catch (error) {
+        // The browser extension is built in and on by default. An unavailable
+        // extension must not stop the whole chat; the sidebar status turns red
+        // and the turn continues without browser tools.
+        if (error instanceof McpUnavailableError) {
+          console.warn("Browser extension is not reachable:", error.message);
+          extensionMcpTools = null;
+        } else {
+          throw error;
+        }
+      }
+    }
+    if (extensionMcpTools?.tools?.length) {
+      systemPromptAPI += `\n\n--- Browser extension tools ---\nYou can use the installed browser extension tools (${extensionMcpTools.tools
+        .map((tool) => tool.name)
+        .join(", ")}) to inspect the user's browser. Every tab access needs the user's approval in the extension window.`;
+    }
     const appToolDefinitions = [
       ...(brandTools?.definitions ?? []),
-      ...[...customTools, ...(mcpTools?.tools ?? [])].map((tool) => ({
+      ...[
+        ...customTools,
+        ...(mcpTools?.tools ?? []),
+        ...(extensionMcpTools?.tools ?? []),
+      ].map((tool) => ({
         type: "function",
         function: {
           name: tool.name,
@@ -1069,7 +1183,7 @@ const sendMessage = async ({
     // Legacy switch some gateways still read; never send it against a brand's policy.
     if (
       conversationForAPI.settings &&
-      !isBrandExternalAllowed("web_search")
+      (!isBrandExternalAllowed("web_search") || confidential)
     ) {
       conversationForAPI.settings.enable_web_search = false;
     }
@@ -1105,6 +1219,26 @@ const sendMessage = async ({
         },
         { role: "assistant", content: null }
       );
+    }
+
+    // Workspace and chat-folder instructions are captured once, on the first
+    // request. Later edits stay out of this chat; the snapshot is reused.
+    const workspaceInstructions = await getWorkspaceInstructionsPrompt(conversationId);
+    if (workspaceInstructions) {
+      systemPromptAPI = systemPromptAPI
+        ? `${systemPromptAPI}\n\n${workspaceInstructions}`
+        : workspaceInstructions;
+    }
+
+    const skillToolAvailable =
+      skillsEnabled && modelSupports && (useBrowserAgent || toolsActive);
+    const skillCatalogPrompt = skillToolAvailable
+      ? buildSkillsCatalogPrompt(availableSkills, skillMode)
+      : "";
+    if (skillCatalogPrompt) {
+      systemPromptAPI = systemPromptAPI
+        ? `${systemPromptAPI}\n\n${skillCatalogPrompt}`
+        : skillCatalogPrompt;
     }
 
     // Set system prompt in conversationForAPI
@@ -1164,9 +1298,22 @@ const sendMessage = async ({
       };
     });
 
+    // What has arrived so far, kept outside the stream readers so a mid-stream
+    // error can still persist the partial message the user already saw instead
+    // of replacing it with an empty error bubble.
+    let streamedContent = null;
+    let streamedThinking = false;
+    let streamedUsage = null;
+    let streamedSpeechTranscript = speechTranscriptBefore;
+    let streamedAgent = null;
+
     // Stream assistant response into localState
     async function getChatChunk(conversationId, messageId = null) {
       let currentContent = [{"type": "text", "text": ""}];
+      streamedContent = currentContent;
+      streamedThinking = false;
+      streamedUsage = null;
+      streamedSpeechTranscript = speechTranscriptBefore;
       plainToolContext.attachFile = (fileId) => {
         currentContent.push({ type: "file", fileId });
         setLocalState((prev) => {
@@ -1222,7 +1369,10 @@ const sendMessage = async ({
           // A usage-only chunk (common with `stream_options.include_usage`) has
           // no choices, so index it defensively instead of failing the chunk.
           const delta = chunk?.choices?.[0]?.delta;
-          if (chunk?.usage) usage = chunk.usage;
+          if (chunk?.usage) {
+            usage = chunk.usage;
+            streamedUsage = chunk.usage;
+          }
           // Check if reasoning exists
           if (delta?.reasoning) {
             process_block += delta.reasoning;
@@ -1264,6 +1414,7 @@ const sendMessage = async ({
                 ) {
                   const transcript = arg.transcription.trim();
                   capturedSpeechTranscript = transcript;
+                  streamedSpeechTranscript = transcript;
                   setLocalState((prev) => {
                     if (prev.id !== conversationId) return prev;
                     const userIndex = assistantIndex - 1;
@@ -1369,6 +1520,7 @@ const sendMessage = async ({
           }
           // UI update
           currentContent[0].text = message_text;
+          streamedThinking = inThinking;
           setLocalState(prev => {
             if (prev.id !== conversationId) {
               return prev;
@@ -1433,6 +1585,9 @@ const sendMessage = async ({
                 const mcpTool = (mcpTools?.tools ?? []).find(
                   (tool) => tool.name === call.name,
                 );
+                const extensionTool = (extensionMcpTools?.tools ?? []).find(
+                  (tool) => tool.name === call.name,
+                );
                 if (customTool) {
                   result = appToolResultText(
                     await customTool.execute(call.id, call.args),
@@ -1440,6 +1595,10 @@ const sendMessage = async ({
                 } else if (mcpTool) {
                   result = appToolResultText(
                     await mcpTool.execute(call.id, call.args),
+                  );
+                } else if (extensionTool) {
+                  result = appToolResultText(
+                    await extensionTool.execute(call.id, call.args),
                   );
                 } else if (
                   (brandTools?.definitions ?? []).some(
@@ -1507,8 +1666,9 @@ const sendMessage = async ({
     // Run the turn through the agent loop, which calls tools in the browser
     async function getAgentChunk(conversationId) {
       const { runAgentTurn } = await import("../agent/runAgent");
-      const showTurn = ({ text, files, agentMessages }) =>
-        setLocalState(prev => {
+      const showTurn = ({ text, files, agentMessages, documents }) => {
+        streamedAgent = { text, files, agentMessages, documents };
+        return setLocalState(prev => {
           if (prev.id !== conversationId) {
             return prev;
           }
@@ -1522,6 +1682,7 @@ const sendMessage = async ({
           };
           return { ...prev, messages, ignoreConflict: true };
         });
+      };
       const handleMcpNameMismatch = (server, actualName) =>
         confirmMcpNameChange({
           openModal,
@@ -1539,6 +1700,7 @@ const sendMessage = async ({
         settings: { ...localState.settings, mcp_servers: effectiveMcpServers },
         persona: localState.persona,
         mcpToolPolicy,
+        browserExtensionServers: extensionServers,
         onUpdate: showTurn,
         onMcpNameMismatch: handleMcpNameMismatch,
       });
@@ -1565,6 +1727,7 @@ const sendMessage = async ({
     let speechTranscriptForTurn = "";
     let meta = undefined;
     let choicesProposed = [];
+    let streamFailed = false;
     try {
       // Get chat completion response
       chatChunk = useBrowserAgent
@@ -1588,12 +1751,45 @@ const sendMessage = async ({
         model: localState.settings.model?.name || localState.settings.model?.id || "",
         error: `${errorType} ${errorStatus}: ${errorMsg.toString()}`
       };
+      streamFailed = true;
+      // Keep whatever arrived before the error. A plain stream exposes the live
+      // content array; an agent turn records its last update as it streams.
+      if (streamedAgent && (streamedAgent.text || streamedAgent.files?.length)) {
+        responseContent = [
+          {
+            type: "text",
+            text: appendArcanaDocumentMarkers(
+              streamedAgent.text ?? "",
+              streamedAgent.documents ?? [],
+            ),
+          },
+          ...(streamedAgent.files ?? []),
+        ];
+        if (streamedAgent.agentMessages?.length) {
+          meta.agent = streamedAgent.agentMessages;
+        }
+      } else if (
+        Array.isArray(streamedContent) &&
+        streamedContent.some((item) =>
+          item?.type === "text" ? Boolean(item.text) : item?.type !== "text",
+        )
+      ) {
+        responseContent = streamedContent.map((item, index) =>
+          index === 0 && item?.type === "text" && streamedThinking
+            ? { ...item, text: `${item.text || ""}</think>` }
+            : item,
+        );
+        if (streamedUsage) meta.usage = streamedUsage;
+        if (streamedSpeechTranscript) {
+          speechTranscriptForTurn = streamedSpeechTranscript;
+        }
+      }
     } finally {
       try {
         arcanaTools?.close?.();
       } catch {}
       // Update choices
-      if (choicesModule && suggestUserPrompts) {
+      if (!streamFailed && choicesModule && suggestUserPrompts) {
         try {
           const content = localState.messages.map((message) => {
           if (Array.isArray(message.content)){
@@ -1648,7 +1844,7 @@ const sendMessage = async ({
     }
 
     // If not successful don't continue
-    if (!responseContent) {
+    if (streamFailed || !responseContent) {
       // TODO clean up localState
       return;
     }

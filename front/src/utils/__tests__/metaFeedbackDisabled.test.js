@@ -20,6 +20,7 @@ describe("Meta chat without the feedback module", () => {
         '[[SET_SETTING:{"key":"feedback_send_transcripts","value":false}]]',
         '[[SET_SETTING:{"key":"render_typst","value":true}]]',
       ].join("\n"),
+      { experience: { level: "advanced" } },
     );
 
     expect(proposals).toEqual([

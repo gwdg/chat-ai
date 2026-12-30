@@ -252,6 +252,40 @@ describe("plain chat MCP tools", () => {
     expect(request.settings.function_tools).toBeUndefined();
   });
 
+  it("leaves web search and MCP out of a confidential chat", async () => {
+    chatCompletions.mockImplementation(async function* () {
+      yield { choices: [{ delta: { content: "Confidential" } }] };
+    });
+    let current = {
+      ...state(),
+      settings: {
+        ...state().settings,
+        data_classification: "confidential",
+        tools: { web_search: true, arcana: false, mcp: true },
+      },
+    };
+    await sendMessage({
+      localState: current,
+      setLocalState: (updater) => {
+        current = typeof updater === "function" ? updater(current) : updater;
+      },
+      memories: [],
+      openModal: vi.fn(),
+      notifyError: vi.fn(),
+      notifySuccess: vi.fn(),
+      dispatch: vi.fn(),
+      timeout: 30000,
+    });
+
+    expect(connectMcpServers).not.toHaveBeenCalled();
+    const request = chatCompletions.mock.calls[0][0];
+    expect(
+      (request.settings.function_tools || []).map(
+        (definition) => definition.function.name,
+      ),
+    ).not.toEqual(expect.arrayContaining(["web_search", "demo__ping"]));
+  });
+
   it("persists a confirmed server rename to the global MCP definition", async () => {
     chatCompletions.mockImplementation(async function* () {
       yield { choices: [{ delta: { content: "ok" } }] };

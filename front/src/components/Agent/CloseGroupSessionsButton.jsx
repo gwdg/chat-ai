@@ -72,7 +72,7 @@ export default function CloseGroupSessionsButton({
       type="button"
       onClick={confirmCloseAll}
       disabled={closing}
-      className={`flex h-4 w-4 shrink-0 items-center justify-center rounded text-base-content/40 transition hover:bg-base-300 hover:text-error disabled:opacity-50 ${className}`}
+      className={`flex h-4 w-4 shrink-0 items-center justify-center rounded text-base-content/70 transition hover:bg-base-300 hover:text-error disabled:opacity-50 ${className}`}
       title={label}
       aria-label={label}
       data-guide="close-group-sessions"

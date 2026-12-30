@@ -6,7 +6,7 @@ import Tooltip from "../Others/Tooltip";
 import SettingsContent from "../SettingsPanel/SettingsContent";
 import { isBrandLocked } from "../../config/brandPolicy";
 
-export default function SettingsButton({ localState, setLocalState, userData, modelsData }) {
+export default function SettingsButton({ localState, setLocalState, userData, modelsData, workspaceId = null }) {
     const { t } = useTranslation();
     // A brand may fix the chat settings (temperature, top_p, reasoning effort,
     // memory mode, the system prompt). The panel would only show controls that
@@ -30,7 +30,9 @@ export default function SettingsButton({ localState, setLocalState, userData, mo
                 leaveTo="opacity-0 translate-y-1"
             >
                 <PopoverPanel
-                    anchor="top"
+                    role="region"
+                    aria-label={t("settings.chat_settings")}
+                    anchor={{ to: "top", gap: 4, padding: 8 }}
                     className="z-50 mb-2 w-[26rem] max-w-[90vw] max-h-[70vh] overflow-y-auto rounded-2xl border border-base-300 bg-base-100 shadow-xl dark:shadow-dark"
                 >
                     <SettingsContent
@@ -38,6 +40,7 @@ export default function SettingsButton({ localState, setLocalState, userData, mo
                         setLocalState={setLocalState}
                         userData={userData}
                         modelsData={modelsData}
+                        workspaceId={workspaceId}
                     />
                 </PopoverPanel>
             </Transition>

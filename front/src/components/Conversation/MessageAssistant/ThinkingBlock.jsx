@@ -1,10 +1,12 @@
 import { useState, useEffect, useRef, useMemo, memo } from "react";
 import { Trans, useTranslation } from "react-i18next";
 import { useSelector } from "react-redux";
-import ReactMarkdown from "react-markdown";
-import remarkGfm from "remark-gfm";
 import { ChevronDown, ChevronRight, Brain } from "lucide-react";
-import { thinkingRendererComponents } from "./MarkdownRenderer";
+import {
+  preprocessLaTeX,
+  SafeMarkdown,
+  thinkingRendererComponents,
+} from "./MarkdownRenderer";
 import CopyButton from "./CopyButton";
 import { selectCollapseReasoningWhileStreaming } from "../../../Redux/reducers/userSettingsReducer";
 
@@ -25,6 +27,8 @@ const remarkHtmlAsText = () => (tree) => {
   };
   visit(tree);
 };
+
+const THINKING_REMARK_PLUGINS = [remarkHtmlAsText];
 
 const WORD_SEGMENTER =
   typeof Intl !== "undefined" && typeof Intl.Segmenter === "function"
@@ -143,12 +147,12 @@ const ThinkingBlock = memo(
             {renderContent ? (
               renderContent(children || "")
             ) : (
-              <ReactMarkdown
-                remarkPlugins={[remarkGfm, remarkHtmlAsText]}
+              <SafeMarkdown
                 components={thinkingRendererComponents}
+                extraRemarkPlugins={THINKING_REMARK_PLUGINS}
               >
-                {children || ""}
-              </ReactMarkdown>
+                {preprocessLaTeX(children || "")}
+              </SafeMarkdown>
             )}
           </div>
         )}

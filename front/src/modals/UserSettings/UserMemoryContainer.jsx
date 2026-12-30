@@ -22,14 +22,17 @@ import {
   setDefaultMemoryGroup,
 } from "../../Redux/reducers/userSettingsReducer";
 import { useModal } from "../ModalContext";
+import { useExperience } from "../../hooks/useExperience";
 
-export default function UserMemoryContainer({ localState }) {
+export default function UserMemoryContainer({ localState, reveal = false }) {
   const { t } = useTranslation();
   const dispatch = useDispatch();
   const memories = useSelector(selectAllMemories);
   const groups = useSelector(selectMemoryGroups);
   const defaultGroup = useSelector(selectDefaultMemoryGroup);
   const { openModal } = useModal();
+  const experience = useExperience();
+  const beginner = experience.level === "beginner";
 
   const [showAdd, setShowAdd] = useState(false);
   const [newGroupName, setNewGroupName] = useState("");
@@ -40,6 +43,13 @@ export default function UserMemoryContainer({ localState }) {
     { id: "default", name: t("user_settings.memory.groups.default_name") },
     ...groups,
   ];
+  // Beginner always uses the standard group; the chooser and the custom groups
+  // stay out of the profile. The standard row still opens its memories. The
+  // settings search can reveal them for one visit.
+  const showGroupControls = !beginner || reveal;
+  const visibleGroups = showGroupControls
+    ? allGroups.filter((group) => group.id === "default")
+    : allGroups;
 
   const countForGroup = (groupId) =>
     memories.filter((memory) => (memory.groupId ?? "default") === groupId)
@@ -81,7 +91,7 @@ export default function UserMemoryContainer({ localState }) {
       </div>
 
       <div className="flex flex-col gap-1">
-        {allGroups.map((group) => (
+        {visibleGroups.map((group) => (
           <div
             key={group.id}
             className="flex min-h-11 items-center gap-2 rounded-lg border border-base-300 px-2.5 py-1.5"
@@ -147,7 +157,7 @@ export default function UserMemoryContainer({ localState }) {
                     {countForGroup(group.id)}
                   </span>
                   <ChevronRight
-                    className="h-4 w-4 shrink-0 text-base-content/50"
+                    className="h-4 w-4 shrink-0 text-base-content/70"
                     aria-hidden="true"
                   />
                 </button>
@@ -181,6 +191,11 @@ export default function UserMemoryContainer({ localState }) {
         ))}
       </div>
 
+      <div
+        className="flex flex-col gap-3"
+        data-settings-anchor="memory-groups"
+        hidden={!showGroupControls}
+      >
       <label className="flex items-center gap-2">
         <span className="shrink-0 text-xs font-medium text-base-content">
           {t("user_settings.memory.groups.default_label")}
@@ -192,7 +207,7 @@ export default function UserMemoryContainer({ localState }) {
           }
           className="min-w-0 flex-1 rounded-md border border-base-300 bg-base-100 px-2 py-1.5 text-xs text-base-content focus:border-accent focus:outline-none"
         >
-          {allGroups.map((group) => (
+          {visibleGroups.map((group) => (
             <option key={group.id} value={group.id}>
               {group.name}
             </option>
@@ -217,7 +232,7 @@ export default function UserMemoryContainer({ localState }) {
             }}
             autoFocus
             placeholder={t("user_settings.memory.groups.name_placeholder")}
-            className="min-w-0 flex-1 rounded-md border border-base-300 bg-base-100 px-2 py-1.5 text-xs text-base-content placeholder:text-base-content/50 focus:border-accent focus:outline-none"
+            className="min-w-0 flex-1 rounded-md border border-base-300 bg-base-100 px-2 py-1.5 text-xs text-base-content placeholder:text-base-content/70 focus:border-accent focus:outline-none"
           />
           <button
             type="button"
@@ -251,6 +266,7 @@ export default function UserMemoryContainer({ localState }) {
           {t("user_settings.memory.groups.add")}
         </button>
       )}
+      </div>
     </section>
   );
 }

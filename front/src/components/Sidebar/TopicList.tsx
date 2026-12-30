@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { CSSProperties, DragEvent, ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import { useDispatch, useSelector } from "react-redux";
 import { useLocation } from "react-router";
 import {
+  Add,
   BookmarkAdd,
   Calendar,
   ChevronDown,
@@ -31,6 +33,9 @@ import {
 } from "./topicColors";
 import { isTopicIconId, topicIcon } from "./topicIcons";
 import Tooltip from "../Others/Tooltip";
+import { useAnchoredMenuPosition } from "./useAnchoredMenuPosition";
+import type { MenuAnchor } from "../../utils/menuPosition";
+import { focusFirstMenuItem, handleMenuKeyDown } from "../../utils/menuKeyboard";
 
 import { useModal } from "../../modals/ModalContext";
 import { useDelayedSingleClick } from "../../hooks/useDelayedSingleClick";
@@ -62,6 +67,7 @@ type TopicRef = {
   color?: string;
   icon?: string;
   pinned?: boolean;
+  memoryGroupId?: string | null;
 };
 type DateGroup = { key: string; conversations: any[] };
 
@@ -171,7 +177,7 @@ function GroupHeading({
     collapseIds.every((id) => collapsedIds.includes(id));
   return (
     <div className="flex items-center justify-between gap-2 px-2 pt-0 pb-1">
-      <span className="min-w-0 truncate text-[10px] font-semibold uppercase tracking-wider text-base-content/45">
+      <span className="min-w-0 truncate text-[10px] font-semibold uppercase tracking-wider text-base-content/70">
         {label}
       </span>
       <div className="flex items-center gap-0.5">
@@ -206,6 +212,7 @@ export default function TopicList({
   onToggleTopicPinned,
   onDeleteUnsortedChats,
   onOpenTopic,
+  onNewConversation,
   draggingConversationId,
   dragOverTopicId,
   onDragEnterTopic,
@@ -231,6 +238,7 @@ export default function TopicList({
   /** Remove every chat in the Unsorted Chats bucket, after confirmation. */
   onDeleteUnsortedChats?: (conversations: any[]) => void;
   onOpenTopic: (topicId: string) => void;
+  onNewConversation?: (topicId: string | null) => void | Promise<void>;
   draggingConversationId: string | null;
   dragOverTopicId: string | null;
   onDragEnterTopic: (topicId: string) => void;
@@ -291,9 +299,14 @@ export default function TopicList({
   );
 
   const [menuTopicId, setMenuTopicId] = useState<string | null>(null);
-  const [menuPosition, setMenuPosition] = useState({ x: 0, y: 0 });
+  const [menuAnchor, setMenuAnchor] = useState<MenuAnchor | null>(null);
   const menuRef = useRef<HTMLDivElement | null>(null);
   const menuButtonRefs = useRef<Record<string, HTMLButtonElement | null>>({});
+  const menuPosition = useAnchoredMenuPosition(
+    menuRef,
+    menuAnchor,
+    Boolean(menuTopicId),
+  );
 
   const toggleTopicCollapse = useCallback((topicId: string) => {
     dispatch(toggleTopic(topicId));
@@ -341,9 +354,15 @@ export default function TopicList({
       event.stopPropagation();
       event.preventDefault();
       const rect = event.currentTarget.getBoundingClientRect();
+      const anchor: MenuAnchor = {
+        top: rect.top,
+        right: rect.right,
+        bottom: rect.bottom,
+        left: rect.left,
+      };
       setMenuTopicId((previous) => {
         if (previous === topicId) return null;
-        setMenuPosition({ x: rect.right + 5, y: rect.top - 5 });
+        setMenuAnchor(anchor);
         return topicId;
       });
     },
@@ -352,6 +371,7 @@ export default function TopicList({
 
   useEffect(() => {
     if (!menuTopicId) return;
+    focusFirstMenuItem(menuRef.current);
 
     const handleClickOutside = (event: MouseEvent) => {
       const clickedOnButton = Object.values(menuButtonRefs.current).some(
@@ -365,19 +385,14 @@ export default function TopicList({
         closeTopicMenu();
       }
     };
-    const handleEscape = (event: KeyboardEvent) => {
-      if (event.key === "Escape") closeTopicMenu();
-    };
 
     const timer = setTimeout(() => {
       document.addEventListener("mousedown", handleClickOutside);
     }, 0);
-    document.addEventListener("keydown", handleEscape);
 
     return () => {
       clearTimeout(timer);
       document.removeEventListener("mousedown", handleClickOutside);
-      document.removeEventListener("keydown", handleEscape);
     };
   }, [menuTopicId, closeTopicMenu]);
 
@@ -424,35 +439,9 @@ export default function TopicList({
         }} 
       >
         <div
-          role="button"
-          tabIndex={0}
-          aria-current={isActiveTopic ? "page" : undefined}
-          onClick={(e) => {
-            // The second click of a double click folds the topic instead of
-            // opening it.
-            if (e.detail > 1) {
-              cancelOpenTopic();
-              return;
-            }
-            scheduleOpenTopic(() => onOpenTopic(id));
-          }}
-          onDoubleClick={(e) => {
-            // The label and the row react; the arrow, pin and options buttons
-            // own their own clicks.
-            if ((e.target as HTMLElement).closest("button")) return;
-            cancelOpenTopic();
-            toggleTopicCollapse(id);
-          }}
-          onKeyDown={(e) => {
-            // Let the collapse/options buttons handle their own keys.
-            if (e.target !== e.currentTarget) return;
-            if (e.key === "Enter" || e.key === " ") {
-              e.preventDefault();
-              onOpenTopic(id);
-            }
-          }}
-          className={`group flex min-h-9 items-center gap-2 rounded-lg px-1 text-xs transition cursor-pointer bg-[var(--group-tint)] hover:bg-[var(--group-tint-hover)] ${
-            isActiveTopic ? "text-accent" : "text-base-content"
+          data-guide="topic-row"
+          className={`group flex min-h-9 items-center gap-2 rounded-lg px-1 text-xs transition bg-[var(--group-tint)] hover:bg-[var(--group-tint-hover)] ${
+            isActiveTopic ? "text-accent topic-row-open" : "text-base-content"
           } ${isDropTarget ? "ring-2 ring-accent/60" : ""}`}
           style={
             {
@@ -473,34 +462,53 @@ export default function TopicList({
             } as CSSProperties
           }
         >
-          <span className="flex flex-shrink-0 items-center gap-1">
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                toggleTopicCollapse(id);
-              }}
-              aria-expanded={!isCollapsed}
-              aria-label={
-                isCollapsed
-                  ? t("folders.expand_topic")
-                  : t("folders.collapse_topic")
-              }
-              className="flex h-5 w-5 flex-shrink-0 items-center justify-center rounded-md text-base-content/50 transition-colors hover:bg-base-300"
-            >
-              <ChevronDown
-                size={12}
-                className={`pointer-events-none transition-transform duration-200 ${
-                  isCollapsed ? "-rotate-90" : "rotate-0"
-                }`}
-              />
-            </button>
+          <button
+            type="button"
+            onClick={() => toggleTopicCollapse(id)}
+            aria-expanded={!isCollapsed}
+            aria-label={
+              isCollapsed
+                ? t("folders.expand_topic")
+                : t("folders.collapse_topic")
+            }
+            className="flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-md text-base-content/70 transition-colors hover:bg-base-300"
+          >
+            <ChevronDown
+              size={12}
+              aria-hidden="true"
+              className={`pointer-events-none transition-transform duration-200 ${
+                isCollapsed ? "-rotate-90" : "rotate-0"
+              }`}
+            />
+          </button>
 
+          <button
+            type="button"
+            role="button"
+            aria-current={isActiveTopic ? "page" : undefined}
+            onClick={(e) => {
+              // The second click of a double click folds the topic instead of
+              // opening it.
+              if (e.detail > 1) {
+                cancelOpenTopic();
+                return;
+              }
+              scheduleOpenTopic(() => onOpenTopic(id));
+            }}
+            onDoubleClick={(e) => {
+              e.preventDefault();
+              cancelOpenTopic();
+              toggleTopicCollapse(id);
+            }}
+            className="flex min-w-0 flex-1 items-center gap-2 rounded-md text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
+          >
             {neutral ? null : (
-              <span className="flex h-6 w-6 flex-shrink-0 items-center justify-center pointer-events-none">
+              <span
+                aria-hidden="true"
+                className="flex h-6 w-6 flex-shrink-0 items-center justify-center pointer-events-none"
+              >
                 {emoji ? (
                   <span
-                    aria-hidden="true"
                     className="text-sm leading-none"
                     style={{ color: hex }}
                   >
@@ -510,78 +518,97 @@ export default function TopicList({
                   <Icon size={16} style={{ color: hex }} />
                 ) : (
                   <span
-                    aria-hidden="true"
                     className="h-2 w-2 rounded-full"
                     style={{ backgroundColor: withAlpha(hex, isDark ? 0.7 : 0.5) }}
                   />
                 )}
               </span>
             )}
-          </span>
 
-          <span
-            className="flex-1 truncate select-none pointer-events-none font-medium"
-            title={label}
-          >
-            {label}
-          </span>
-
-          <span className="flex flex-shrink-0 items-center">
-            <span className="mr-1 text-[11px] tabular-nums select-none pointer-events-none font-semibold text-base-content/70">
-              {count > 999 ? "999+" : count}
+            <span
+              className="min-w-0 flex-1 truncate select-none pointer-events-none font-medium"
+              title={label}
+            >
+              {label}
             </span>
 
-            {topic ? (
-              <button
-                type="button"
-                ref={(el) => {
-                  menuButtonRefs.current[id] = el;
-                }}
-                onClick={(e) => toggleTopicMenu(e, id)}
-                data-guide="topic-menu"
-                aria-label={t("folders.topic_options")}
-                aria-haspopup="menu"
-                aria-expanded={menuTopicId === id}
-                className={`flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-md hover:bg-base-300 transition ${
-                  menuTopicId === id || window.innerWidth < 1024
-                    ? "opacity-100"
-                    : "opacity-0 group-hover:opacity-100"
-                }`}
-              >
-                <OverflowMenuVertical
-                  size={16}
-                  className="text-base-content/70"
-                />
-              </button>
-            ) : neutral && count > 0 ? (
-              <button
-                type="button"
-                ref={(el) => {
-                  menuButtonRefs.current[id] = el;
-                }}
-                onClick={(e) => toggleTopicMenu(e, id)}
-                data-guide="unsorted-menu"
-                aria-label={t("folders.unsorted_options")}
-                aria-haspopup="menu"
-                aria-expanded={menuTopicId === id}
-                className={`flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-md hover:bg-base-300 transition ${
-                  menuTopicId === id || window.innerWidth < 1024
-                    ? "opacity-100"
-                    : "opacity-0 group-hover:opacity-100"
-                }`}
-              >
-                <OverflowMenuVertical
-                  size={16}
-                  className="text-base-content/70"
-                />
-              </button>
-            ) : (
-              <span
+            <span className="mr-1 flex-shrink-0 select-none pointer-events-none text-[11px] tabular-nums font-semibold text-base-content/70">
+              {count > 999 ? "999+" : count}
+            </span>
+          </button>
+
+          {topic && onNewConversation ? (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                void onNewConversation(topic.id);
+              }}
+              data-guide="topic-new-chat"
+              aria-label={t("folders.new_chat")}
+              title={t("folders.new_chat")}
+              className={`flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-md transition hover:bg-base-300 focus-visible:opacity-100 touch:opacity-100 ${
+                menuTopicId === id || window.innerWidth < 1024
+                  ? "opacity-100"
+                  : "opacity-0 group-hover:opacity-100"
+              }`}
+            >
+              <Add size={14} aria-hidden="true" className="text-base-content/70" />
+            </button>
+          ) : null}
+
+          {topic ? (
+            <button
+              type="button"
+              ref={(el) => {
+                menuButtonRefs.current[id] = el;
+              }}
+              onClick={(e) => toggleTopicMenu(e, id)}
+              data-guide="topic-menu"
+              aria-label={t("folders.topic_options")}
+              aria-haspopup="menu"
+              aria-expanded={menuTopicId === id}
+              className={`flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-md transition hover:bg-base-300 focus-visible:opacity-100 touch:opacity-100 ${
+                menuTopicId === id || window.innerWidth < 1024
+                  ? "opacity-100"
+                  : "opacity-0 group-hover:opacity-100"
+              }`}
+            >
+              <OverflowMenuVertical
+                size={16}
                 aria-hidden="true"
-                className="h-6 w-6 flex-shrink-0"
+                className="text-base-content/70"
               />
-            )}
-          </span>
+            </button>
+          ) : neutral && count > 0 ? (
+            <button
+              type="button"
+              ref={(el) => {
+                menuButtonRefs.current[id] = el;
+              }}
+              onClick={(e) => toggleTopicMenu(e, id)}
+              data-guide="unsorted-menu"
+              aria-label={t("folders.unsorted_options")}
+              aria-haspopup="menu"
+              aria-expanded={menuTopicId === id}
+              className={`flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-md transition hover:bg-base-300 focus-visible:opacity-100 touch:opacity-100 ${
+                menuTopicId === id || window.innerWidth < 1024
+                  ? "opacity-100"
+                  : "opacity-0 group-hover:opacity-100"
+              }`}
+            >
+              <OverflowMenuVertical
+                size={16}
+                aria-hidden="true"
+                className="text-base-content/70"
+              />
+            </button>
+          ) : (
+            <span
+              aria-hidden="true"
+              className="h-6 w-6 flex-shrink-0"
+            />
+          )}
         </div>
 
         {!isCollapsed && (
@@ -633,16 +660,25 @@ export default function TopicList({
     // The Unsorted Chats bucket is virtual, so it has no topic row to act on.
     // Its menu only offers the destructive bulk action.
     if (menuTopicId === UNSORTED_TOPIC_ID) {
-      return (
+      return createPortal(
         <div
           ref={menuRef}
           role="menu"
-          className="fixed w-44 rounded-lg shadow-2xl ring-1 ring-black/10 dark:ring-white/10 border border-base-300"
+          aria-label={t("folders.unsorted_options")}
+          onKeyDown={(event) =>
+            handleMenuKeyDown(event, {
+              onClose: closeTopicMenu,
+              trigger: menuButtonRefs.current[UNSORTED_TOPIC_ID],
+            })
+          }
+          className="fixed w-44 overflow-y-auto rounded-lg border border-base-300 bg-base-100 shadow-2xl ring-1 ring-black/10 dark:ring-white/10"
           style={{
-            left: `${menuPosition.x}px`,
-            top: `${menuPosition.y}px`,
+            left: `${menuPosition.left}px`,
+            top: `${menuPosition.top}px`,
+            ...(menuPosition.maxHeight > 0
+              ? { maxHeight: `${menuPosition.maxHeight}px` }
+              : {}),
             zIndex: 999999,
-            backgroundColor: "rgb(255, 255, 255)",
           }}
         >
           <div
@@ -665,23 +701,33 @@ export default function TopicList({
               {t("folders.remove_all_unsorted")}
             </button>
           </div>
-        </div>
+        </div>,
+        document.body,
       );
     }
     const topic =
       pinnedTopics.find((item) => item.id === menuTopicId) ||
       topics.find((item) => item.id === menuTopicId);
     if (!topic) return null;
-    return (
+    return createPortal(
       <div
         ref={menuRef}
         role="menu"
-        className="fixed w-40 rounded-lg shadow-2xl ring-1 ring-black/10 dark:ring-white/10 border border-base-300"
+        aria-label={t("folders.topic_options")}
+        onKeyDown={(event) =>
+          handleMenuKeyDown(event, {
+            onClose: closeTopicMenu,
+            trigger: menuButtonRefs.current[menuTopicId],
+          })
+        }
+        className="fixed w-40 overflow-y-auto rounded-lg border border-base-300 bg-base-100 shadow-2xl ring-1 ring-black/10 dark:ring-white/10"
         style={{
-          left: `${menuPosition.x}px`,
-          top: `${menuPosition.y}px`,
+          left: `${menuPosition.left}px`,
+          top: `${menuPosition.top}px`,
+          ...(menuPosition.maxHeight > 0
+            ? { maxHeight: `${menuPosition.maxHeight}px` }
+            : {}),
           zIndex: 999999,
-          backgroundColor: "rgb(255, 255, 255)",
         }}
       >
         <div
@@ -721,6 +767,7 @@ export default function TopicList({
                 name: topic.name,
                 color: topic.color,
                 icon: topic.icon,
+                memoryGroupId: topic.memoryGroupId ?? null,
               });
               closeTopicMenu();
             }}
@@ -743,7 +790,8 @@ export default function TopicList({
             {t("common.delete")}
           </button>
         </div>
-      </div>
+      </div>,
+      document.body,
     );
   };
 
@@ -883,7 +931,7 @@ export default function TopicList({
                   >
                     <ParentIcon
                       size={14}
-                      className="flex-shrink-0 pointer-events-none text-base-content/50"
+                      className="flex-shrink-0 pointer-events-none text-base-content/70"
                     />
                     <span className="flex-1 truncate select-none pointer-events-none font-semibold uppercase tracking-wide text-[10px] text-base-content/70">
                       {t(`folders.dateBuckets.${group.key}`)}
@@ -893,7 +941,7 @@ export default function TopicList({
                     </span>
                     <ChevronDown
                       size={12}
-                      className={`flex-shrink-0 pointer-events-none text-base-content/50 transition-transform duration-200 ${
+                      className={`flex-shrink-0 pointer-events-none text-base-content/70 transition-transform duration-200 ${
                         bucketCollapsed ? "-rotate-90" : "rotate-0"
                       }`}
                     />

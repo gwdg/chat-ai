@@ -29,8 +29,8 @@ describe("conversation defaults", () => {
     expect(getDefaultSettings().tools.browser_storage).toBe(true);
   });
 
-  it("turns Agentic mode off by default", () => {
-    expect(getDefaultSettings().agentic_mode).toBe(false);
+  it("turns Agentic mode on by default", () => {
+    expect(getDefaultSettings().agentic_mode).toBe(true);
   });
 
   it("takes Agentic mode and data classification from the deployment", () => {
@@ -184,5 +184,32 @@ describe("storedModelNeedsRefresh", () => {
 
   it("treats a missing stored object as needing a refresh", () => {
     expect(storedModelNeedsRefresh(stored, undefined)).toBe(true);
+  });
+});
+
+describe("saved standard chat settings", () => {
+  it("uses the saved settings and system prompt for new chats", () => {
+    const userSettings = {
+      default_chat_settings: {
+        systemPrompt: "Saved project prompt",
+        settings: {
+          model: { id: "saved-model", name: "Saved model" },
+          temperature: 0.9,
+          tools: { web_search: true, mcp: true },
+          mcp_local_server_ids: ["server-1"],
+          max_tool_calls: 12,
+        },
+      },
+    };
+    const settings = getDefaultSettings(userSettings);
+    expect(settings.temperature).toBe(0.9);
+    expect(settings.model.id).toBe("saved-model");
+    expect(settings.tools.web_search).toBe(true);
+    expect(settings.tools.mcp).toBe(true);
+    expect(settings.mcp_local_server_ids).toEqual(["server-1"]);
+    expect(settings.max_tool_calls).toBe(12);
+
+    const conversation = getDefaultConversation(userSettings);
+    expect(conversation.messages[0].content[0].text).toBe("Saved project prompt");
   });
 });

@@ -39,6 +39,7 @@ import {
   isToolPanelAvailable,
 } from "../utils/modules.js";
 import { isFeatureEnabled } from "./deployment.js";
+import { experienceRank } from "./experience.js";
 import { isDataClassificationEnabled } from "./dataClassification.js";
 import { hasBrandInstitute, isBrandLocked, isBrandUiVisible } from "./brandPolicy.js";
 import { canInstallApp } from "../utils/installPrompt.js";
@@ -46,8 +47,46 @@ import { isFeedbackReportEnabled, isChatFeedbackEnabled } from "../apis/feedback
 import { currentBrand } from "./brands.js";
 import { brandConsentGate } from "./consent.js";
 import { brandFeatureFlag } from "./brandFeatures.js";
+import { configuredChromeExtensionId, isFirefoxBrowser } from "../agent/chromeExtensionMcp.js";
 
 export const featureGuides = {
+  workspace_instructions: {
+    titleKey: "feature_guide.workspace_instructions.title",
+    prompt:
+      "Save instructions for a chat in an AGENTS.md file. Open the Workspace menu in the prompt box. A chat has its own folder; a workspace also has a root file. Put AGENTS.md in the chat folder to make it apply to that chat alone and take precedence over every workspace file. Otherwise, an AGENTS.md at the root of each attached workspace and at the root of each linked workspace source (such as a SAIA-FS folder) is used. Create or edit the file through the file manager. A chat reads the file once when its first message is sent, adds it to the assistant's context, and does not read later edits again in that chat.",
+    keywords: ["agents.md", "instructions", "workspace rules", "project conventions", "chat folder"],
+    steps: [
+      {
+        target: '[data-guide="chat-workspaces"]',
+        textKey: "feature_guide.workspace_instructions.step1",
+        prepare: openChatWorkspaces,
+        completeOnTargetClick: true,
+      },
+      {
+        target: '[data-guide="file-manager"]',
+        textKey: "feature_guide.workspace_instructions.step2",
+        prepare: openChatWorkspaces,
+      },
+    ],
+  },
+  chat_settings_presets: {
+    titleKey: "feature_guide.chat_settings_presets.title",
+    prompt:
+      "Save all settings of a chat as the standard for new chats or under a name. Open the chat settings panel and use Standard Chat Settings: load a saved set into the current chat, or save the current system prompt, model, parameters, tools and per-chat overrides as the standard or as a named preset. Saving over an existing standard or preset asks before overwriting. The same standard and named presets are listed in User Settings → Chat.",
+    keywords: ["default settings", "chat preset", "standard chat settings", "save settings", "load settings"],
+    steps: [
+      {
+        target: '[data-guide="chat-settings-presets"]',
+        textKey: "feature_guide.chat_settings_presets.step1",
+        prepare: openConversationSettings,
+      },
+      {
+        target: '[data-guide="default-chat-settings"]',
+        textKey: "feature_guide.chat_settings_presets.step2",
+        prepare: () => selectSettingsTab("chat"),
+      },
+    ],
+  },
   workspace_overview: {
     titleKey: "feature_guide.workspace_overview.title",
     prompt:
@@ -95,6 +134,27 @@ export const featureGuides = {
         target: '[data-guide="manage-workspace"]',
         textKey: "feature_guide.manage_chat_data.step2",
         completeOnTargetClick: true,
+      },
+    ],
+  },
+  workspace_memory_group: {
+    titleKey: "feature_guide.workspace_memory_group.title",
+    prompt:
+      "The workspace or topic page keeps its chat settings and system prompt, and new chats created there inherit all of them. Open the Workspace menu in the prompt box of a chat attached to a workspace and pick the memory group under Memory; for a topic, open its options menu and choose Edit to select its group. The new-chat '+' next to a group mentions that new chats inherit the group's settings. Each chat can still override the group in its Memory settings; Default on the group follows the global default.",
+    keywords: [
+      "workspace memory group",
+      "topic memory group",
+      "memory group workspace",
+      "memory group topic",
+      "assign memory group",
+      "project memory",
+      "workspace memories",
+    ],
+    steps: [
+      {
+        target: '[data-guide="workspace-memory-group"]',
+        textKey: "feature_guide.workspace_memory_group.step1",
+        prepare: openChatWorkspaces,
       },
     ],
   },
@@ -233,7 +293,7 @@ export const featureGuides = {
         prepare: openWorkspaceFiles,
       },
       {
-        target: '[data-guide="workspace-delete"]',
+        target: '[data-guide="workspace-trash"]',
         textKey: "feature_guide.workspace_multiselect.step3",
       },
     ],
@@ -1081,6 +1141,28 @@ export const featureGuides = {
       },
     ],
   },
+  browser_extension: {
+    titleKey: "feature_guide.browser_extension.title",
+    prompt:
+      "Use the Chat AI Browser Control Chrome extension so Chat AI can open, read and interact with tabs in your own browser without installing a local relay. Install the extension from the Chrome Web Store (or your organisation's force-install policy), then switch on Use browser extension in Settings → Chat preferences. It works in every chat without any MCP setup; the extension asks for your approval on each tab before it reads or controls it.",
+    keywords: [
+      "browser extension",
+      "chrome extension",
+      "browser control",
+      "browser agent",
+      "web page",
+      "tab",
+      "chromium",
+    ],
+    steps: [
+      {
+        target: '[data-guide="browser-extension-preference"]',
+        prepare: () => selectSettingsTab("chat"),
+        textKey: "feature_guide.browser_extension.step1",
+        completeOnTargetClick: true,
+      },
+    ],
+  },
   tools_overview: {
     titleKey: "feature_guide.tools_overview.title",
     prompt:
@@ -1365,7 +1447,7 @@ export const featureGuides = {
   chat_with_persona: {
     titleKey: "feature_guide.chat_with_persona.title",
     prompt:
-      "Open the persona library with the Chat with Persona button in the sidebar. Choose a category, then select a persona to start a new chat with its title, model, and system prompt.",
+      "Open the persona library with the Chat with Persona button in the sidebar. Choose a category, then select a persona to start a new chat with its title, model, and system prompt. Personas stored as JSON files under personas/ in a workspace appear under From workspaces with the workspace name; selecting one starts the chat with that workspace attached. A workspace's AGENTS.md appears there too and starts a chat that copies it into the chat root as its own AGENTS.md and attaches the workspace.",
     keywords: [
       "persona",
       "personas",
@@ -1664,6 +1746,35 @@ export const featureGuides = {
       },
     ],
   },
+  settings_search: {
+    titleKey: "feature_guide.settings_search.title",
+    prompt:
+      "Find a setting by its name or description with the search field in the settings navigation. The search covers every option the deployment offers, including ones the current experience level hides, and opens the area that holds the match.",
+    keywords: [
+      "search settings",
+      "find a setting",
+      "settings search",
+      "einstellungen suchen",
+      "einstellung finden",
+    ],
+    steps: [
+      {
+        target: [
+          '[data-guide="user-settings"]',
+          ".user-profile-button",
+          ".user-profile-block",
+        ],
+        textKey: "feature_guide.settings_search.step1",
+        completeOnTargetClick: true,
+      },
+      {
+        target: '[data-guide="settings-search"] input',
+        textKey: "feature_guide.settings_search.step2",
+        completeOnTargetClick: true,
+        prepare: () => selectSettingsTab("chat"),
+      },
+    ],
+  },
   institution: {
     titleKey: "feature_guide.institution.title",
     prompt:
@@ -1795,8 +1906,15 @@ export const featureGuides = {
   advanced_mode: {
     titleKey: "feature_guide.advanced_mode.title",
     prompt:
-      "Show the Agents, MCP Servers and Arcanas sections in the sidebar. Open user settings, choose the Advanced tab, and switch Advanced mode on; with it off the sidebar keeps chats and topics only.",
-    keywords: ["advanced mode", "sidebar sections", "show agents", "show mcp", "show arcanas"],
+      "Choose how much of the product is visible and which areas may be edited. Open user settings, choose the Experience tab, and pick Beginner, Intermediate or Advanced; Intermediate adds workspaces, rendering, encryption and read-only Arcanas and MCP servers; Advanced adds Agents, the edit switches, Agentic mode and temperature.",
+    keywords: [
+      "experience level",
+      "advanced mode",
+      "sidebar sections",
+      "show agents",
+      "show mcp",
+      "show arcanas",
+    ],
     steps: [
       {
         target: ['[data-guide="user-settings"]', ".user-profile-button", ".user-profile-block"],
@@ -1810,7 +1928,7 @@ export const featureGuides = {
         completeOnTargetClick: true,
       },
       {
-        target: '[data-guide="profile-advanced-mode-preference"]',
+        target: '[data-guide="profile-experience-preference"]',
         textKey: "feature_guide.advanced_mode.step3",
         completeOnTargetClick: true,
       },
@@ -2112,7 +2230,7 @@ export const featureGuides = {
   dark_mode: {
     titleKey: "feature_guide.dark_mode.title",
     prompt:
-      "Switch between light and dark mode with the theme toggle in the footer.",
+      "Switch between light, dark and high contrast themes with the theme chooser in the footer.",
     keywords: ["dark mode", "light mode", "theme"],
     steps: [
       {
@@ -2551,7 +2669,10 @@ const metaChatAvailable = () => isFeatureEnabled("meta_chat");
 // guide's first target lives behind a module or feature switch.
 export const FEATURE_GUIDE_AVAILABILITY = {
   workspace_overview: () => isFeatureEnabled("workspaces"),
+  workspace_instructions: () => isFeatureEnabled("workspaces"),
   manage_chat_data: () => isFeatureEnabled("workspaces"),
+  workspace_memory_group: () =>
+    isFeatureEnabled("workspaces") && isFeatureEnabled("memories"),
   workspace_edit_storage: () => isFeatureEnabled("workspaces"),
   workspace_clone: () => isFeatureEnabled("workspaces"),
   workspace_git: () => isFeatureEnabled("workspaces"),
@@ -2589,6 +2710,8 @@ export const FEATURE_GUIDE_AVAILABILITY = {
   arcana_manager: () => isArcanasEnabled(),
   arcana_share: () => isArcanasEnabled(),
   mcp_server: () => isFeatureEnabled("mcp_servers") && isToolPanelAvailable(),
+  browser_extension: () =>
+    Boolean(configuredChromeExtensionId()) || isFirefoxBrowser(),
   feedback: () => isChatFeedbackEnabled(),
   // The install button renders only while the browser offers an install prompt;
   // a tour whose target is missing would never start, so the guide follows it.
@@ -2633,9 +2756,69 @@ export const FEATURE_GUIDE_AVAILABILITY = {
 };
 
 /** Whether this deployment renders everything a guide highlights. */
+const INTERMEDIATE_GUIDE_IDS = [
+  "tools_overview",
+  "arcana",
+  "web_search",
+  "image_generation",
+  "image_modification",
+  "image_analysis",
+  "audio_generation",
+  "arcana_tools",
+  "workspace_overview",
+  "manage_chat_data",
+  "workspace_edit_storage",
+  "workspace_clone",
+  "workspace_git",
+  "workspace_upload",
+  "workspace_multiselect",
+  "workspace_edit_file",
+  "workspace_typst_preview",
+  "arcana_filesystem",
+  "workspace_saia_fs",
+  "attach_from_workspace",
+  "workspace_saia_rag",
+  "attach_chat_to_workspace",
+  "e2ee",
+  "rendering",
+  "reasoning_streaming",
+  "document_conversion",
+  "data_management",
+  "sync_setup",
+  "backup_create",
+  "backup_restore",
+];
+const ADVANCED_GUIDE_IDS = [
+  "arcana_manager",
+  "arcana_share",
+  "mcp_server",
+  "pin_agent",
+  "remote_agents",
+  "agent_recovery",
+  "close_group_sessions",
+  "session_workspaces",
+  "agent_workspace_access",
+];
+
+/**
+ * Guides whose first useful target is gated by the experience level. An id not
+ * listed here is available at every level (subject to its module/brand gate).
+ */
+export const FEATURE_GUIDE_MIN_LEVEL = Object.fromEntries([
+  ...INTERMEDIATE_GUIDE_IDS.map((id) => [id, "intermediate"]),
+  ...ADVANCED_GUIDE_IDS.map((id) => [id, "advanced"]),
+]);
+
 export function isFeatureGuideAvailable(featureId) {
   if (!featureId || !featureGuides[featureId]) return false;
   return FEATURE_GUIDE_AVAILABILITY[featureId]?.() ?? true;
+}
+
+/** Module/brand availability plus the guide's minimum experience level. */
+export function isFeatureGuideVisible(featureId, level = "advanced") {
+  if (!isFeatureGuideAvailable(featureId)) return false;
+  const minimum = FEATURE_GUIDE_MIN_LEVEL[featureId];
+  return !minimum || experienceRank(level) >= experienceRank(minimum);
 }
 
 export const FEATURE_CATEGORIES = {
@@ -2673,6 +2856,7 @@ export const FEATURE_CATEGORIES = {
     "arcana_manager",
     "arcana_share",
     "mcp_server",
+    "browser_extension",
   ],
   chats: [
     "search_chats",
@@ -2690,7 +2874,7 @@ export const FEATURE_CATEGORIES = {
     "summarize_conversation",
     "close_chat",
   ],
-  workspace: ["workspace_overview", "manage_chat_data", "pin_workspace", "pin_agent", "workspace_edit_storage", "workspace_clone", "workspace_git", "workspace_upload", "workspace_edit_file", "workspace_typst_preview", "workspace_multiselect", "arcana_filesystem", "workspace_saia_fs", "attach_from_workspace", "remote_agents", "agent_recovery", "close_group_sessions", "session_workspaces", "agent_workspace_access", "workspace_saia_rag"],
+  workspace: ["workspace_overview", "workspace_instructions", "manage_chat_data", "workspace_memory_group", "pin_workspace", "pin_agent", "workspace_edit_storage", "workspace_clone", "workspace_git", "workspace_upload", "workspace_edit_file", "workspace_typst_preview", "workspace_multiselect", "arcana_filesystem", "workspace_saia_fs", "attach_from_workspace", "remote_agents", "agent_recovery", "close_group_sessions", "session_workspaces", "agent_workspace_access", "workspace_saia_rag"],
   personas: [
     "chat_with_persona",
     "courses_sidebar",
@@ -2702,6 +2886,8 @@ export const FEATURE_CATEGORIES = {
   ],
   settings: [
     "settings_overview",
+    "chat_settings_presets",
+    "settings_search",
     "institution",
     "e2ee",
     "sync_setup",
@@ -2773,9 +2959,11 @@ const germanGuideKeywords = {
   audio_generation: ["audio erzeug", "audio generier", "audio", "sprache erzeug", "sprache generier", "ton erzeug"],
   arcana_tools: ["arcana tools", "arcane tools", "arcana v2", "arcanav2", "arcana", "rag index", "freigabe", "teilen"],
   mcp_server: ["mcp", "mcp server", "mcp-server", "model context protocol"],
+  browser_extension: ["browser extension", "chrome extension", "browser control", "tab"],
   diagram_renderers: ["graphviz", "dot", "vega", "vega-lite", "chart.js", "chartjs", "diagramm", "diagramme", "diagramm zeichnen", "chart"],
   browser_storage: ["browserspeicher", "browser speicher", "arbeitsbereich", "arbeitsfläche", "opfs", "lokale dateien"],
   workspace_edit_storage: ["speicher bearbeit", "speicherort", "quelle hinzufüg", "quelle einhäng", "ordner hinzufüg", "speicher hinzufüg"],
+  workspace_memory_group: ["erinnerungsgruppe", "erinnerungen", "arbeitsbereich erinnerung", "thema erinnerung", "gedächtnisgruppe", "gruppe zuweisen"],
   workspace_saia_fs: ["saia dateien", "saia-dateien", "saia dateisystem", "kontoordner", "saia-fs"],
   workspace_saia_rag: ["saia rag", "rag", "dokumentensammlung", "dokumentensammlungen", "sammlung", "sammlungen", "wissensdatenbank", "freigabe", "teilen"],
   tools_overview: ["werkzeuge", "tools", "gwdg tools", "tool nutzung", "werkzeug verwend"],
@@ -2888,9 +3076,9 @@ export function findFeatureGuideForText(text) {
   return bestMatch;
 }
 
-export function buildFeatureGuidePrompt() {
+export function buildFeatureGuidePrompt(level = "advanced") {
   return Object.entries(featureGuides)
-    .filter(([featureId]) => isFeatureGuideAvailable(featureId))
+    .filter(([featureId]) => isFeatureGuideVisible(featureId, level))
     .map(([featureId, guide]) => `- ${featureId}: ${guide.prompt}`)
     .join("\n");
 }

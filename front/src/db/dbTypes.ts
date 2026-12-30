@@ -175,6 +175,13 @@ export type FolderRow = {
   // Pinned topics appear in the sidebar's pinned area, independent of grouping.
   pinned?: boolean
   sortOrder?: number
+  // Memory group new chats in this topic inherit unless the chat chooses its
+  // own group. Unindexed, so no Dexie version bump is needed.
+  memoryGroupId?: string | null
+  // Default chat settings (and system prompt) made on the topic page; new
+  // chats created in this topic inherit them. Unindexed, no Dexie bump.
+  settings?: Partial<ConversationSettings> | null
+  systemPrompt?: string | null
 }
 
 // ---------- Workspaces ----------
@@ -265,6 +272,14 @@ export type WorkspaceRow = {
   // pinned chats, topics and agents. Unset means "not pinned"; no backfill or
   // schema bump is needed because the field is never indexed.
   pinned?: boolean
+  // The memory group chats attached to this workspace use unless the chat picks
+  // its own group. "default" follows the user's global default group; unset is
+  // treated the same as "default". Unindexed, so no Dexie version bump.
+  memoryGroupId?: string | null
+  // Default chat settings (and system prompt) made on the workspace page; new
+  // chats created in this workspace inherit them. Unindexed, no Dexie bump.
+  settings?: Partial<ConversationSettings> | null
+  systemPrompt?: string | null
   createdAt: number
   lastModified: number
 }
@@ -429,4 +444,39 @@ export type SyncRecordRow = {
 export type SyncMetaRow = {
   key: string
   value: any
+}
+
+export type ConversationInstructionStatus =
+  | "loaded"
+  | "missing"
+  | "too_large"
+  | "over_total_limit"
+  | "unsupported"
+  | "error"
+
+export type ConversationInstructionEntry = {
+  kind: "chat" | "workspace"
+  /** The conversation id for the chat folder, otherwise the workspace id. */
+  id: string
+  label: string
+  status: ConversationInstructionStatus
+  /** UTF-8 size of the file, when it could be read. */
+  bytes?: number
+  /** True above the soft limit; the content is still loaded. */
+  warn?: boolean
+  content?: string
+  error?: string
+}
+
+/**
+ * The `/AGENTS.md` snapshot captured when a chat starts. It is frozen for the
+ * conversation, so later file edits do not change what the model was given.
+ */
+export type ConversationInstructionsRow = {
+  conversationId: string
+  capturedAt: number
+  entries: ConversationInstructionEntry[]
+  totalBytes: number
+  /** Explicitly unloaded by the user; the snapshot is kept for later reload. */
+  disabled?: boolean
 }

@@ -252,7 +252,7 @@ export default function WorkspaceFilesPage() {
       userData={userData}
       modelsData={modelsData}
     >
-        <main className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+        <div className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
           {workspaceMissing ? (
             <div className="flex flex-1 items-center justify-center p-6">
               <div className="w-full max-w-md rounded-2xl border border-base-300 bg-base-100 p-6 text-center shadow-sm">
@@ -350,7 +350,7 @@ export default function WorkspaceFilesPage() {
               </div>
             </>
           ) : null}
-        </main>
+        </div>
     </AppFrame>
   );
 }

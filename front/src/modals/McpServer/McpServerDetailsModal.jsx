@@ -16,7 +16,7 @@ import { useToast } from "../../hooks/useToast";
 function Row({ label, children }) {
   return (
     <div className="flex gap-2 text-xs">
-      <span className="w-32 shrink-0 text-base-content/55">{label}</span>
+      <span className="w-32 shrink-0 text-base-content/70">{label}</span>
       <span className="min-w-0 flex-1 break-words">{children}</span>
     </div>
   );
@@ -141,7 +141,7 @@ export default function McpServerDetailsModal({ isOpen, onClose, server }) {
               <Row label={t("mcp.details_server_name")}>
                 {details.name}
                 {details.title && details.title !== details.name && (
-                  <span className="text-base-content/55">
+                  <span className="text-base-content/70">
                     {" "}
                     ({details.title})
                   </span>
@@ -193,7 +193,7 @@ export default function McpServerDetailsModal({ isOpen, onClose, server }) {
                   ))}
                 </div>
               ) : (
-                <p className="mt-1 text-xs text-base-content/55">
+                <p className="mt-1 text-xs text-base-content/70">
                   {t("mcp.details_none")}
                 </p>
               )}
@@ -223,7 +223,7 @@ export default function McpServerDetailsModal({ isOpen, onClose, server }) {
                   ))}
                 </ul>
               ) : (
-                <p className="mt-1 text-xs text-base-content/55">
+                <p className="mt-1 text-xs text-base-content/70">
                   {t("mcp.details_no_tools")}
                 </p>
               )}
@@ -258,7 +258,7 @@ export default function McpServerDetailsModal({ isOpen, onClose, server }) {
                   ))}
                 </ul>
               ) : (
-                <p className="mt-1 text-xs text-base-content/55">
+                <p className="mt-1 text-xs text-base-content/70">
                   {t("mcp.details_no_resources")}
                 </p>
               )}
@@ -290,7 +290,7 @@ export default function McpServerDetailsModal({ isOpen, onClose, server }) {
                   ))}
                 </ul>
               ) : (
-                <p className="mt-1 text-xs text-base-content/55">
+                <p className="mt-1 text-xs text-base-content/70">
                   {t("mcp.details_no_prompts")}
                 </p>
               )}

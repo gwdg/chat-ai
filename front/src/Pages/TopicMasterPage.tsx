@@ -7,6 +7,7 @@ import { Chat, ChevronLeft, ChevronRight, Folder, Time } from "@carbon/icons-rea
 import {
   setFolderColor,
   setFolderIcon,
+  setFolderSettings,
   useConversationList,
   useFolderList,
 } from "../db";
@@ -14,6 +15,7 @@ import type { ConversationRow, FolderRow } from "../db/dbTypes";
 import { useUpdateModelsData } from "../hooks/useUpdateModelsData";
 import { useUpdateUserData } from "../hooks/useUpdateUserData";
 import { getDefaultConversation } from "../utils/conversationUtils";
+import { hydrateDraft } from "../utils/containerSettings";
 import { formatRelativeTime } from "../utils/conversationDates";
 import {
   selectConversationSummaries,
@@ -139,17 +141,52 @@ export default function TopicMasterPage() {
   }, [conversations, folders, isUnsorted, topicId]);
 
   const folderId = isUnsorted ? null : topicId;
+  const draftKey = folderId || "__unsorted__";
   const [draftState, setDraftState] = useState(() =>
     getDefaultConversation(userSettings, folderId),
   );
+  const hydratedTopicRef = useRef<string | null>(null);
+  const lastSavedSettingsRef = useRef<string | null>(null);
+  const skipSaveRef = useRef(false);
+  const draftSystemPrompt =
+    draftState?.messages?.[0]?.content?.[0]?.text ?? "";
 
   useEffect(() => {
-    // Switching topics starts with a fresh composer instead of carrying the
-    // previous topic's draft text and settings over.
-    setDraftState(getDefaultConversation(userSettings, folderId));
+    if (hydratedTopicRef.current === draftKey) return;
+    if (folderId && !topic) {
+      setDraftState(getDefaultConversation(userSettings, folderId));
+      return;
+    }
+    hydratedTopicRef.current = draftKey;
+    const draft = hydrateDraft(
+      getDefaultConversation(userSettings, folderId),
+      { folder: isUnsorted ? null : topic },
+    );
+    lastSavedSettingsRef.current = JSON.stringify({
+      settings: draft.settings,
+      systemPrompt: draft.messages?.[0]?.content?.[0]?.text ?? "",
+    });
+    skipSaveRef.current = true;
+    setDraftState(draft);
     // Only react to topic changes; composer edits must not reset themselves.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [folderId]);
+  }, [draftKey, folderId, topic, isUnsorted]);
+
+  useEffect(() => {
+    if (!folderId || hydratedTopicRef.current !== draftKey) return;
+    if (skipSaveRef.current) {
+      skipSaveRef.current = false;
+      return;
+    }
+    const settings = draftState?.settings ?? {};
+    const snapshot = JSON.stringify({
+      settings,
+      systemPrompt: draftSystemPrompt,
+    });
+    if (lastSavedSettingsRef.current === snapshot) return;
+    lastSavedSettingsRef.current = snapshot;
+    void setFolderSettings(folderId, settings, draftSystemPrompt);
+  }, [draftKey, folderId, draftState?.settings, draftSystemPrompt]);
 
   const topicName = isUnsorted
     ? t("folders.uncategorized")
@@ -206,7 +243,7 @@ export default function TopicMasterPage() {
       userData={userData}
       modelsData={modelsData}
     >
-        <main className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+        <div className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
           {topicMissing ? (
             <div className="flex flex-1 items-center justify-center p-6">
               <div className="w-full max-w-md rounded-2xl border border-base-300 bg-base-100 p-6 text-center shadow-sm">
@@ -278,7 +315,7 @@ export default function TopicMasterPage() {
                   iconPickerOpen && topic ? (
                     <div
                       ref={iconPickerRef}
-                      className="absolute left-0 top-full z-30 mt-2 w-80 rounded-xl border border-base-300 bg-base-100 p-2 shadow-lg"
+                      className="absolute left-0 top-full z-30 mt-2 w-80 max-w-[calc(100vw-2rem)] rounded-xl border border-base-300 bg-base-100 p-2 shadow-lg"
                     >
                       <IconColorPicker
                         icon={selectedIconId}
@@ -308,7 +345,7 @@ export default function TopicMasterPage() {
                 <div className="mx-auto flex w-full max-w-3xl flex-col gap-2">
                   {topicConversations.length === 0 ? (
                     <div className="flex flex-col items-center justify-center gap-2 py-16 text-center">
-                      <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-base-100 text-base-content/40 shadow-sm">
+                      <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-base-100 text-base-content/70 shadow-sm">
                         <Chat size={22} />
                       </div>
                       <h2 className="text-base font-semibold text-base-content">
@@ -353,7 +390,7 @@ export default function TopicMasterPage() {
                           </span>
                           <ChevronRight
                             size={16}
-                            className="shrink-0 text-base-content/40 transition-transform group-hover:translate-x-0.5"
+                            className="shrink-0 text-base-content/70 transition-transform group-hover:translate-x-0.5"
                           />
                         </button>
                       );
@@ -376,7 +413,7 @@ export default function TopicMasterPage() {
               </div>
             </>
           )}
-        </main>
+        </div>
     </AppFrame>
   );
 }

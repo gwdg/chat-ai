@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import WorkspaceSourceBrowser from "./WorkspaceSourceBrowser";
@@ -21,11 +21,17 @@ import { useModal } from "../../modals/ModalContext";
 import { useSaiaFsAccess, SAIA_FS_AVAILABLE } from "../../hooks/useSaiaFsAccess";
 import { useSaiaRagAccess, SAIA_RAG_AVAILABLE } from "../../hooks/useSaiaRagAccess";
 import { usePanelLayout } from "../../hooks/usePanelLayout";
+import { useToast } from "../../hooks/useToast";
 import { addSelectionToWorkspace } from "../../workspace/addSelectionToWorkspace";
 import {
   addLocalSourceToWorkspace,
   pickDirectory,
 } from "../../workspace/localWorkspace";
+import {
+  importLocalFolderFiles,
+  supportsDirectoryImport,
+} from "../../workspace/importLocalFolder";
+import { notifyWorkspaceFilesChanged } from "../../workspace/filesChanged";
 
 export default function WorkspaceStorageManager({
   workspaceId,
@@ -36,6 +42,8 @@ export default function WorkspaceStorageManager({
   const { t } = useTranslation();
   const { isCompact } = usePanelLayout();
   const { openModal } = useModal();
+  const { notifyError } = useToast();
+  const folderImportInputRef = useRef(null);
   // Both dialogs open on Your Device: it is where a folder is picked from, so the
   // browser pane starts on the device drive instead of an empty prompt.
   const [target, setTarget] = useState({ drive: "device" });
@@ -186,9 +194,17 @@ export default function WorkspaceStorageManager({
   };
 
   // Clicking the device pane's empty state goes straight to the folder picker: no second dialog,
-  // which would replace the create-workspace dialog it was opened from.
+  // which would replace the create-workspace dialog it was opened from. Firefox has no directory
+  // picker, so its fallback opens a directory input and copies the folder into browser storage.
   const pickDeviceFolder = async () => {
     if (!workspaceId) return "";
+    if (
+      !("showDirectoryPicker" in window) &&
+      supportsDirectoryImport()
+    ) {
+      folderImportInputRef.current?.click();
+      return "";
+    }
     try {
       const handle = await pickDirectory({
         mode: "readwrite",
@@ -200,6 +216,27 @@ export default function WorkspaceStorageManager({
     } catch (error) {
       if (error && error.name === "AbortError") return "";
       return error instanceof Error ? error.message : String(error);
+    }
+  };
+
+  const importDeviceFolder = async (event) => {
+    const files = Array.from(event.target.files ?? []);
+    event.target.value = "";
+    if (!workspaceId || files.length === 0) return;
+    setAdding(true);
+    try {
+      const imported = await importLocalFolderFiles(workspaceId, files);
+      notifyWorkspaceFilesChanged(workspaceId, {
+        path: imported.path,
+        kind: "create",
+      });
+      if (imported.failed > 0) {
+        notifyError(imported.errors[0] ?? t("workspace.local_unsupported"));
+      }
+    } catch (error) {
+      notifyError(error instanceof Error ? error.message : String(error));
+    } finally {
+      setAdding(false);
     }
   };
 
@@ -219,6 +256,16 @@ export default function WorkspaceStorageManager({
         isCompact ? "" : "md:flex-row"
       }`}
     >
+      <input
+        ref={folderImportInputRef}
+        type="file"
+        multiple
+        className="hidden"
+        data-testid="device-folder-import-input"
+        aria-label={t("workspace.choose_folder_import")}
+        onChange={importDeviceFolder}
+        webkitdirectory=""
+      />
       <section
         data-testid="create-workspace-sources"
         className={`flex min-w-0 flex-[3] flex-col overflow-hidden rounded-xl border border-base-300 bg-base-100 ${

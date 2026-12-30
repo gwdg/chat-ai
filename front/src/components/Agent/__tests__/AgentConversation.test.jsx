@@ -771,8 +771,30 @@ describe("AgentConversation model selector", () => {
     );
 
     expect(await screen.findByText("Model A")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Change model" }));
+    fireEvent.click(screen.getByRole("button", { name: /Change model/ }));
     expect(screen.queryByText("Model B")).not.toBeInTheDocument();
+  });
+});
+
+describe("AgentConversation mobile composer", () => {
+  it("lets the composer controls wrap on narrow screens", async () => {
+    apiMocks.sessionInfo.mockResolvedValue({
+      model: { id: "model-a", providerID: "gwdg" },
+    });
+    render(
+      <AgentConversation
+        agent={agent}
+        modelsData={[{ id: "model-a", name: "Model A" }]}
+      />,
+    );
+
+    const modelButton = await screen.findByRole("button", {
+      name: /Change model/,
+    });
+    const centerRow = modelButton.closest("div.flex-wrap");
+    expect(centerRow).not.toBeNull();
+    expect(centerRow.parentElement).toHaveClass("flex-wrap");
+    expect(centerRow.parentElement).toHaveClass("md:grid");
   });
 });
 

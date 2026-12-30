@@ -22,6 +22,7 @@ import {
   FileText,
   ScanEye,
   Server,
+  Puzzle,
   TriangleAlert,
   ChevronLeft,
   ChevronRight,
@@ -35,6 +36,9 @@ import { isArcanasEnabled } from "../../utils/modules";
 import { isBrandExternalAllowed } from "../../config/brandPolicy";
 import { isDataClassificationConfidential } from "../../config/dataClassification";
 import { isFeatureEnabled } from "../../config/deployment";
+import { useExperience } from "../../hooks/useExperience";
+import { resolveAgenticMode } from "../../config/experience";
+import { isBrowserExtensionMcpUrl } from "../../agent/chromeExtensionMcp";
 
 // Tools the agent has no counterpart for
 const AGENT_UNAVAILABLE = new Set(
@@ -67,6 +71,13 @@ export default function ToolsContainer({ localState, setLocalState }) {
   const agreedWebSearch = useSelector(selectAgreeWebSearch);
   const globalMcpServers = useSelector(selectGlobalMcpServers);
   const mcpToolPolicy = useSelector(selectMcpToolPolicy);
+  const browserExtensionServer = (globalMcpServers ?? []).find(
+    (server) => server?.url && isBrowserExtensionMcpUrl(server.url),
+  );
+  const showBrowserExtension = Boolean(browserExtensionServer);
+  const browserExtensionGloballyEnabled =
+    Boolean(browserExtensionServer) &&
+    browserExtensionServer.disabled !== true;
   
   const settings = localState?.settings || {};
 
@@ -77,9 +88,14 @@ export default function ToolsContainer({ localState, setLocalState }) {
   // In agent mode every tool is switched on its own and a missing key counts as on
   // (as in agent/tools.ts); the master switch and the server-side tools do not apply.
   const agentMode = isAgentEnabled();
+  const experience = useExperience();
+  const agenticEditable = experience.level === "advanced";
   // Agentic mode picks the pi agent (on) or the plain chat path (off, the default). Both use
   // the same `tools` switches below, so the list does not change with the mode.
-  const agenticMode = settings.agentic_mode === true;
+  const agenticMode = resolveAgenticMode(
+    experience.level,
+    settings.agentic_mode,
+  );
   const agentWithoutTools = agentMode && !modelSupportsTools(settings?.model);
   const confidential = isDataClassificationConfidential(localState);
   const bulkActionsDisabled =
@@ -147,6 +163,12 @@ export default function ToolsContainer({ localState, setLocalState }) {
         label: t("mcp.section_title"),
         detail: true,
       },
+      {
+        key: "browser_extension",
+        Icon: Puzzle,
+        label: t("settings.label_browser_extension"),
+        detail: true,
+      },
     ],
     [t, arcanasEnabled]
   )
@@ -157,6 +179,8 @@ export default function ToolsContainer({ localState, setLocalState }) {
     )
     // A deployment (or brand) without the MCP feature gets no MCP row at all.
     .filter(({ key }) => key !== "mcp" || isFeatureEnabled("mcp_servers"))
+    // The browser extension is built in and independent of MCP.
+    .filter(({ key }) => key !== "browser_extension" || showBrowserExtension)
     // A brand may forbid the options that leave the institution. Hiding the row
     // is the "removed option"; the request builders drop it as well.
     .filter(
@@ -298,22 +322,30 @@ export default function ToolsContainer({ localState, setLocalState }) {
     const active =
       key === "mcp"
         ? mcpEnabled
-        : !agentMode
-          ? !!toolsState[key]
-          : unavailable
-            ? false
-            : AGENT_OPT_IN.has(key)
-              ? toolsState[key] === true
-              : toolsState[key] !== false;
+        : key === "browser_extension"
+          ? browserExtensionGloballyEnabled && toolsState[key] !== false
+          : !agentMode
+            ? !!toolsState[key]
+            : unavailable
+              ? false
+              : AGENT_OPT_IN.has(key)
+                ? toolsState[key] === true
+                : toolsState[key] !== false;
     const onToggle =
       key === "web_search"
         ? () => handleToggleWebSearch(!active)
         : key === "mcp"
           ? () => handleToggleMcp(!active)
           : () => toggleTool(key, !active);
-    const leavesBoundary = key === "web_search" || key === "mcp";
+    const leavesBoundary =
+      key === "web_search" || key === "mcp" || key === "browser_extension";
     const disabled =
-      (agentMode ? unavailable || agentWithoutTools : !toolsEnabled) ||
+      (agentMode
+        ? unavailable || agentWithoutTools
+        : key === "browser_extension"
+          ? false
+          : !toolsEnabled) ||
+      (key === "browser_extension" && !browserExtensionGloballyEnabled) ||
       (confidential && leavesBoundary);
     return { active, onToggle, disabled, unavailable };
   };
@@ -323,6 +355,18 @@ export default function ToolsContainer({ localState, setLocalState }) {
     : null;
   const detailState = detailTool ? getToolState(detailTool.key) : null;
 
+  const decorativeToggle = (checked, className = "") => (
+    <span
+      aria-hidden="true"
+      aria-checked={checked ? "true" : "false"}
+      style={{ "--size": "1.25rem" }}
+      className={[
+        "toggle toggle-sm toggle-success pointer-events-none shrink-0",
+        className,
+      ].join(" ")}
+    />
+  );
+
   const toolSwitch = ({
     active,
     onToggle,
@@ -331,33 +375,28 @@ export default function ToolsContainer({ localState, setLocalState }) {
     className = "",
     dataGuide,
   }) => (
-    <button
-      type="button"
+    <input
+      type="checkbox"
       role="switch"
+      checked={active}
       aria-checked={active}
       aria-label={label}
       data-guide={dataGuide}
       disabled={disabled}
-      onClick={onToggle}
+      onChange={onToggle}
       className={[
-        "inline-flex shrink-0 cursor-pointer disabled:cursor-not-allowed disabled:opacity-50",
+        "toggle toggle-sm toggle-success shrink-0 cursor-pointer disabled:cursor-not-allowed disabled:opacity-50",
         className,
       ].join(" ")}
-    >
-      <input
-        type="checkbox"
-        readOnly
-        checked={active}
-        disabled={disabled}
-        className="toggle toggle-sm toggle-success pointer-events-none"
-        tabIndex={-1}
-        aria-hidden="true"
-      />
-    </button>
+    />
   );
 
   const warningTooltip = (key) =>
-    key === "web_search" ? t("alert.web_search_usage") : t("alert.mcp_usage");
+    key === "web_search"
+      ? t("alert.web_search_usage")
+      : key === "browser_extension"
+        ? t("alert.browser_extension_usage")
+        : t("alert.mcp_usage");
 
   return (
     <div className="w-full space-y-3" data-guide="tools-panel">
@@ -372,7 +411,7 @@ export default function ToolsContainer({ localState, setLocalState }) {
           />
         </div>
 
-        {agentMode ? (
+        {agentMode && agenticEditable ? (
           <div className="flex items-center gap-3 select-none">
             <button
               type="button"
@@ -384,14 +423,7 @@ export default function ToolsContainer({ localState, setLocalState }) {
               onClick={() => toggleAgenticMode(!agenticMode)}
               className="inline-flex shrink-0 cursor-pointer"
             >
-              <input
-                type="checkbox"
-                readOnly
-                checked={agenticMode}
-                className="toggle toggle-sm toggle-success pointer-events-none"
-                tabIndex={-1}
-                aria-hidden="true"
-              />
+              {decorativeToggle(agenticMode)}
             </button>
             {agenticMode ? (
               <span className="text-sm font-medium text-success">
@@ -403,10 +435,19 @@ export default function ToolsContainer({ localState, setLocalState }) {
               </span>
             )}
           </div>
-        ) : (
+        ) : agentMode && experience.level === "intermediate" ? (
+          <span
+            className="text-sm font-medium text-success"
+            title={t("settings.agentic_mode_fixed_at")}
+            data-guide="agentic-mode-fixed"
+          >
+            {t("settings.agentic_mode_on")}
+          </span>
+        ) : !agentMode ? (
         <div className="flex items-center gap-3 select-none">
           <button
             type="button"
+            aria-pressed={toolsEnabled}
             onClick={() =>
               setLocalState((prev) => ({
                 ...prev,
@@ -422,12 +463,9 @@ export default function ToolsContainer({ localState, setLocalState }) {
                 : t("settings.tools_disabled")
             }
           >
-            <input
-              type="checkbox"
+            <span
               aria-hidden="true"
-              tabIndex={-1}
-              readOnly
-              checked={toolsEnabled}
+              aria-checked={toolsEnabled ? "true" : "false"}
               className="toggle toggle-success pointer-events-none"
             />
           </button>
@@ -442,7 +480,7 @@ export default function ToolsContainer({ localState, setLocalState }) {
             </span>
           )}
         </div>
-        )}
+        ) : null}
         {agentMode && agentWithoutTools && (
           <span className="text-sm font-medium text-gray-600 dark:text-gray-300 select-none">
             {t("settings.tools_agent_external")}
@@ -517,6 +555,20 @@ export default function ToolsContainer({ localState, setLocalState }) {
                 </p>
               )}
             </div>
+          ) : detailTool.key === "browser_extension" ? (
+            <div className="space-y-3">
+              <p className="text-xs leading-relaxed text-base-content/70">
+                {t("browser_extension.tool_hint")}
+              </p>
+              <button
+                type="button"
+                className="btn btn-sm"
+                onClick={() => openModal("browserExtensionDetails")}
+                data-guide="browser-extension-details"
+              >
+                {t("browser_extension.open_details")}
+              </button>
+            </div>
           ) : detailState.active && !detailState.disabled ? (
             <div className="space-y-3">
               {mcpToolPolicy === "never" && (
@@ -561,7 +613,11 @@ export default function ToolsContainer({ localState, setLocalState }) {
                     <button
                       type="button"
                       onClick={() => setDetailKey(key)}
-                      aria-label={t("settings.tool_details", { name: label })}
+                      aria-label={t("settings.tool_details", {
+                        name: legacy
+                          ? `${label} ${t("settings.arcana_legacy_badge")}`
+                          : label,
+                      })}
                       data-guide={`tool-${key}`}
                       title={title}
                       className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 text-left"
@@ -574,11 +630,16 @@ export default function ToolsContainer({ localState, setLocalState }) {
                         {label}
                       </span>
                       {legacy && (
-                        <span className="badge badge-ghost badge-xs shrink-0">
-                          {t("settings.arcana_legacy_badge")}
-                        </span>
+                        <>
+                          {" "}
+                          <span className="badge badge-ghost badge-xs shrink-0">
+                            {t("settings.arcana_legacy_badge")}
+                          </span>
+                        </>
                       )}
-                      {(key === "web_search" || key === "mcp") && (
+                      {(key === "web_search" ||
+                        key === "mcp" ||
+                        key === "browser_extension") && (
                         <Tooltip text={warningTooltip(key)}>
                           <TriangleAlert
                             className="h-3.5 w-3.5 shrink-0 text-warning"
@@ -600,7 +661,7 @@ export default function ToolsContainer({ localState, setLocalState }) {
                         onClick={() => setDetailKey(key)}
                         tabIndex={-1}
                         aria-hidden="true"
-                        className="flex h-3.5 w-3.5 shrink-0 cursor-pointer items-center justify-center rounded text-base-content/50 hover:text-base-content"
+                        className="flex h-3.5 w-3.5 shrink-0 cursor-pointer items-center justify-center rounded text-base-content/70 hover:text-base-content"
                       >
                         <ChevronRight className="h-3.5 w-3.5" />
                       </button>
@@ -646,15 +707,7 @@ export default function ToolsContainer({ localState, setLocalState }) {
                       data-testid="tool-row-trail"
                       className="flex shrink-0 items-center gap-0.5"
                     >
-                      <input
-                        type="checkbox"
-                        aria-hidden="true"
-                        tabIndex={-1}
-                        readOnly
-                        checked={active}
-                        disabled={disabled}
-                        className="toggle toggle-sm toggle-success pointer-events-none shrink-0"
-                      />
+                      {decorativeToggle(active)}
                       <span aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />
                     </span>
                   </button>

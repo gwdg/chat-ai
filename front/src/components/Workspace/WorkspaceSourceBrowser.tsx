@@ -163,7 +163,7 @@ export function QuotaMeter({
           }}
         />
       </div>
-      <div className="mt-0.5 truncate text-[10px] text-base-content/50">
+      <div className="mt-0.5 truncate text-[10px] text-base-content/70">
         {label}
       </div>
     </div>
@@ -175,7 +175,7 @@ export function QuotaMeter({
  * source, plus the aggregated numbers each drive card shows.
  */
 export function useSourceQuotas(sources: WorkspaceSourceRow[]) {
-  const { providers } = useWorkspaceProviders(sources);
+  const { providers, reconnect } = useWorkspaceProviders(sources);
   const [quotas, setQuotas] = useState<Record<string, QuotaInfo | null>>({});
 
   const localSources = useMemo(
@@ -254,6 +254,7 @@ export function useSourceQuotas(sources: WorkspaceSourceRow[]) {
 
   return {
     providers,
+    reconnect,
     quotas,
     localSources,
     mcpSources,
@@ -308,13 +309,22 @@ export default function WorkspaceSourceBrowser({
     () => (conversationRows ?? []) as Conversation[],
     [conversationRows],
   );
-  const { providers, quotas, localSources, mcpSources, ragSource, saiaSource } =
-    useSourceQuotas(sources);
+  const {
+    providers,
+    reconnect,
+    quotas,
+    localSources,
+    mcpSources,
+    ragSource,
+    saiaSource,
+  } = useSourceQuotas(sources);
   const [view, setView] = useState<View | null>(null);
   const [path, setPath] = useState("/");
   const [rows, setRows] = useState<Row[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [connectionRevision, setConnectionRevision] = useState(0);
+  const [reconnectingId, setReconnectingId] = useState<string | null>(null);
   const [selected, setSelected] = useState<Map<string, SourcesSelection>>(
     new Map(),
   );
@@ -601,6 +611,7 @@ export default function WorkspaceSourceBrowser({
     conversations,
     conversationTitle,
     ragRevision,
+    connectionRevision,
     t,
   ]);
 
@@ -797,6 +808,22 @@ export default function WorkspaceSourceBrowser({
     });
   };
 
+  const reconnectSource = useCallback(
+    async (sourceId: string) => {
+      setReconnectingId(sourceId);
+      try {
+        await reconnect(sourceId);
+      } catch {
+        // The source row still carries the failure; relist below.
+      } finally {
+        // Relist even when the request was refused so the error stays visible.
+        setConnectionRevision((value) => value + 1);
+        setReconnectingId(null);
+      }
+    },
+    [reconnect],
+  );
+
   const openRow = (row: Row) => {
     if (!view) return;
     if (view.drive === "device" && view.level === "drives") {
@@ -804,13 +831,27 @@ export default function WorkspaceSourceBrowser({
         ? localById.get(row.referenceId)
         : undefined;
       if (source) {
-        setPath("/");
-        setView({
-          drive: "device",
-          level: "source",
-          sourceId: source.id,
-          label: source.label?.trim() || source.id,
-        });
+        const provider = providers.get(source.id);
+        const needsAccess =
+          source.kind === "local" &&
+          (source.status === "needs-permission" ||
+            provider?.status === "needs-permission");
+        const open = () => {
+          setPath("/");
+          setView({
+            drive: "device",
+            level: "source",
+            sourceId: source.id,
+            label: source.label?.trim() || source.id,
+          });
+        };
+        if (needsAccess) {
+          // Opening the source is a user gesture, so this is where the browser
+          // can show its permission dialog again after a restart.
+          void reconnectSource(source.id).then(open);
+        } else {
+          open();
+        }
       }
       return;
     }
@@ -1099,6 +1140,14 @@ export default function WorkspaceSourceBrowser({
   const deviceRoot = view?.drive === "device" && view.level === "drives";
   const deviceEmpty =
     deviceRoot && !loading && !error && rows.length === 0;
+  const openDeviceSource =
+    view?.drive === "device" && view.level === "source"
+      ? localById.get(view.sourceId)
+      : undefined;
+  const openDeviceNeedsPermission =
+    openDeviceSource?.kind === "local" &&
+    (openDeviceSource.status === "needs-permission" ||
+      viewProvider?.status === "needs-permission");
 
   // The same pills the workspace tree shows, so a folder reads "device" here and in the tree.
   const badgeForSource = useCallback(
@@ -1189,7 +1238,7 @@ export default function WorkspaceSourceBrowser({
             onClick={goBack}
             aria-label={t("workspace.source_browser.back")}
             title={t("workspace.source_browser.back")}
-            className="flex h-5 w-5 shrink-0 items-center justify-center rounded text-base-content/55 transition hover:bg-base-200 hover:text-base-content"
+            className="flex h-5 w-5 shrink-0 items-center justify-center rounded text-base-content/70 transition hover:bg-base-200 hover:text-base-content"
           >
             <ArrowLeft size={14} />
           </button>
@@ -1249,7 +1298,7 @@ export default function WorkspaceSourceBrowser({
       {!view ? (
         <div
           data-guide="workspace-source-browser-hint"
-          className="flex flex-1 items-center justify-center p-6 text-center text-[11px] text-base-content/50"
+          className="flex flex-1 items-center justify-center p-6 text-center text-[11px] text-base-content/70"
         >
           <span className="max-w-[24rem]">
             {t("workspace.source_browser.pick_source")}
@@ -1273,7 +1322,7 @@ export default function WorkspaceSourceBrowser({
                         name: membersFor.collection.name,
                       })}
                     </div>
-                    <div className="text-[10px] leading-snug text-base-content/50">
+                    <div className="text-[10px] leading-snug text-base-content/70">
                       {t("workspace.source_browser.rag_members_hint")}
                     </div>
                   </div>
@@ -1282,14 +1331,14 @@ export default function WorkspaceSourceBrowser({
                     onClick={closeMembers}
                     title={t("workspace.source_browser.rag_members_close")}
                     aria-label={t("workspace.source_browser.rag_members_close")}
-                    className="flex h-5 w-5 shrink-0 items-center justify-center rounded text-base-content/40 transition hover:bg-base-200 hover:text-base-content"
+                    className="flex h-5 w-5 shrink-0 items-center justify-center rounded text-base-content/70 transition hover:bg-base-200 hover:text-base-content"
                   >
                     <X size={13} />
                   </button>
                 </div>
 
                 {members === null && !membersError ? (
-                  <div className="flex items-center gap-2 p-2 text-[11px] text-base-content/50">
+                  <div className="flex items-center gap-2 p-2 text-[11px] text-base-content/70">
                     <span className="loading loading-spinner loading-xs" />
                     <span>{t("workspace.source_browser.loading")}</span>
                   </div>
@@ -1303,12 +1352,12 @@ export default function WorkspaceSourceBrowser({
                         <span className="min-w-0 flex-1 truncate text-[11px] text-base-content">
                           {member.user}
                         </span>
-                        <span className="shrink-0 rounded-full border border-base-300 px-1.5 py-px text-[9px] font-medium tracking-wide text-base-content/55">
+                        <span className="shrink-0 rounded-full border border-base-300 px-1.5 py-px text-[9px] font-medium tracking-wide text-base-content/70">
                           {t(
                             `workspace.source_browser.rag_role_${member.role}`,
                           )}
                         </span>
-                        <span className="shrink-0 rounded-full border border-base-300 px-1.5 py-px text-[9px] font-medium tracking-wide text-base-content/55">
+                        <span className="shrink-0 rounded-full border border-base-300 px-1.5 py-px text-[9px] font-medium tracking-wide text-base-content/70">
                           {member.kind === "group"
                             ? t("workspace.source_browser.rag_kind_group")
                             : t("workspace.source_browser.rag_kind_user")}
@@ -1324,7 +1373,7 @@ export default function WorkspaceSourceBrowser({
                             aria-label={t(
                               "workspace.source_browser.rag_remove_member",
                             )}
-                            className="flex h-5 w-5 shrink-0 items-center justify-center rounded text-base-content/40 transition hover:bg-error/10 hover:text-error"
+                            className="flex h-5 w-5 shrink-0 items-center justify-center rounded text-base-content/70 transition hover:bg-error/10 hover:text-error"
                           >
                             <TrashCan size={12} />
                           </button>
@@ -1332,7 +1381,7 @@ export default function WorkspaceSourceBrowser({
                       </div>
                     ))}
                     {(members ?? []).length === 0 && (
-                      <p className="px-1 py-1 text-[10px] text-base-content/45">
+                      <p className="px-1 py-1 text-[10px] text-base-content/70">
                         {t("workspace.source_browser.rag_members_empty")}
                       </p>
                     )}
@@ -1347,7 +1396,7 @@ export default function WorkspaceSourceBrowser({
                 )}
 
                 <div className="mt-1 flex flex-col gap-1 border-t border-base-300 pt-1.5">
-                  <div className="text-[10px] font-semibold uppercase tracking-wide text-base-content/50">
+                  <div className="text-[10px] font-semibold uppercase tracking-wide text-base-content/70">
                     {t("workspace.source_browser.rag_add_member")}
                   </div>
                   <input
@@ -1414,16 +1463,46 @@ export default function WorkspaceSourceBrowser({
                 </div>
               </div>
             ) : loading ? (
-              <div className="flex items-center justify-center gap-2 p-4 text-[11px] text-base-content/50">
+              <div className="flex items-center justify-center gap-2 p-4 text-[11px] text-base-content/70">
                 <span className="loading loading-spinner loading-xs" />
                 <span className="truncate">
                   {t("workspace.source_browser.loading")}
                 </span>
               </div>
             ) : error ? (
-              <div className="flex items-start gap-1.5 p-2 text-[11px] text-error">
-                <AlertCircle size={14} className="mt-0.5 shrink-0" />
-                <span className="min-w-0 break-words">{error}</span>
+              <div
+                data-guide="workspace-source-error"
+                className="flex flex-col gap-1.5 p-2 text-[11px]"
+              >
+                <div className="flex items-start gap-1.5 text-error">
+                  <AlertCircle size={14} className="mt-0.5 shrink-0" />
+                  <span className="min-w-0 break-words">{error}</span>
+                </div>
+                {openDeviceNeedsPermission && openDeviceSource && (
+                  <div
+                    data-guide="workspace-source-permission"
+                    className="flex flex-col gap-1.5 rounded-lg border border-warning/40 bg-warning/10 p-2 text-warning"
+                  >
+                    <span className="text-[10px] leading-snug">
+                      {t("workspace.source_browser.permission_expired_hint")}
+                    </span>
+                    <button
+                      type="button"
+                      data-guide="workspace-source-reconnect"
+                      onClick={() =>
+                        void reconnectSource(openDeviceSource.id)
+                      }
+                      disabled={reconnectingId === openDeviceSource.id}
+                      title={t("workspace.reconnect")}
+                      className="btn btn-warning btn-xs w-fit gap-1"
+                    >
+                      {reconnectingId === openDeviceSource.id && (
+                        <span className="loading loading-spinner loading-xs" />
+                      )}
+                      {t("workspace.source_browser.reconnect")}
+                    </button>
+                  </div>
+                )}
               </div>
             ) : deviceEmpty ? (
               <div className="flex h-full min-h-[10rem] items-stretch p-1">
@@ -1431,7 +1510,6 @@ export default function WorkspaceSourceBrowser({
                   data-guide="workspace-device-empty"
                   role="button"
                   tabIndex={0}
-                  aria-label={t("workspace.source_browser.device_empty_body")}
                   onClick={openFolderPicker}
                   onKeyDown={(event: KeyboardEvent<HTMLDivElement>) => {
                     if (event.key === "Enter" || event.key === " ") {
@@ -1463,7 +1541,7 @@ export default function WorkspaceSourceBrowser({
                   <p className="max-w-[22rem] text-sm font-semibold text-base-content/70">
                     {t("workspace.source_browser.device_empty_title")}
                   </p>
-                  <p className="max-w-[24rem] text-[11px] leading-relaxed text-base-content/45">
+                  <p className="max-w-[24rem] text-[11px] leading-relaxed text-base-content/70">
                     {t("workspace.source_browser.device_empty_body")}
                   </p>
                   {dropError && (
@@ -1474,8 +1552,8 @@ export default function WorkspaceSourceBrowser({
                 </div>
               </div>
             ) : rows.length === 0 ? (
-              <div className="flex flex-col items-center gap-1.5 p-4 text-center text-[11px] text-base-content/50">
-                <Folder size={18} className="text-base-content/30" />
+              <div className="flex flex-col items-center gap-1.5 p-4 text-center text-[11px] text-base-content/70">
+                <Folder size={18} className="text-base-content/70" />
                 <span className="truncate">
                   {ragAtRoot
                     ? t("workspace.source_browser.rag_empty")
@@ -1504,7 +1582,7 @@ export default function WorkspaceSourceBrowser({
                           {t("workspace.source_browser.add_current_folder")}
                         </span>
                       </button>
-                      <span className="max-w-[22rem] text-[10px] leading-relaxed text-base-content/40">
+                      <span className="max-w-[22rem] text-[10px] leading-relaxed text-base-content/70">
                         {t("workspace.source_browser.empty_folder_hint")}
                       </span>
                     </>
@@ -1529,6 +1607,9 @@ export default function WorkspaceSourceBrowser({
                     const quota = quotas[source.id] ?? null;
                     const problem = sourceProblem(source, t);
                     const readOnlyLabel = t("workspace.mount_read_only");
+                    const needsPermission =
+                      source.kind === "local" &&
+                      source.status === "needs-permission";
                     return (
                       <div
                         key={row.id}
@@ -1597,10 +1678,20 @@ export default function WorkspaceSourceBrowser({
                                 <Locked size={11} />
                               </span>
                             )}
-                            <span className="shrink-0 rounded-full border border-base-300 px-1.5 py-px text-[9px] font-medium tracking-wide text-base-content/55">
+                            <span className="shrink-0 rounded-full border border-base-300 px-1.5 py-px text-[9px] font-medium tracking-wide text-base-content/70">
                               {badgeForSource(source)}
                             </span>
                           </span>
+                          {needsPermission && (
+                            <span
+                              data-guide="workspace-source-permission-hint"
+                              className="mt-0.5 block text-[10px] leading-snug text-warning"
+                            >
+                              {t(
+                                "workspace.source_browser.permission_expired_hint",
+                              )}
+                            </span>
+                          )}
                           <QuotaMeter quota={quota} label={usageLabel(quota)} />
                         </button>
                         {inWorkspace && (
@@ -1609,8 +1700,31 @@ export default function WorkspaceSourceBrowser({
                             {inWorkspaceLabel}
                           </span>
                         )}
-                        {(onToggleSourceReadOnly || onRemoveSource) && (
+                        {(needsPermission ||
+                          onToggleSourceReadOnly ||
+                          onRemoveSource) && (
                           <span className="flex shrink-0 items-center gap-0.5">
+                            {needsPermission && (
+                              <button
+                                type="button"
+                                data-guide="workspace-source-reconnect"
+                                onClick={(event) => {
+                                  event.stopPropagation();
+                                  void reconnectSource(source.id);
+                                }}
+                                disabled={reconnectingId === source.id}
+                                title={t("workspace.reconnect")}
+                                aria-label={t("workspace.reconnect")}
+                                className="btn btn-warning btn-xs shrink-0 gap-1"
+                              >
+                                {reconnectingId === source.id && (
+                                  <span className="loading loading-spinner loading-xs" />
+                                )}
+                                <span>
+                                  {t("workspace.source_browser.reconnect")}
+                                </span>
+                              </button>
+                            )}
                             {source.kind === "local" &&
                               onToggleSourceReadOnly && (
                                 <button
@@ -1619,10 +1733,10 @@ export default function WorkspaceSourceBrowser({
                                     event.stopPropagation();
                                     onToggleSourceReadOnly(source);
                                   }}
-                                  className={`flex h-5 w-5 items-center justify-center rounded text-base-content/40 transition ${
+                                  className={`flex h-5 w-5 items-center justify-center rounded text-base-content/70 transition ${
                                     source.readOnly
                                       ? "text-warning"
-                                      : "opacity-0 hover:bg-base-200 hover:text-base-content focus-visible:opacity-100 group-hover:opacity-100"
+                                      : "opacity-0 hover:bg-base-200 hover:text-base-content focus-visible:opacity-100 group-hover:opacity-100 touch:opacity-100"
                                   }`}
                                   title={
                                     source.readOnly
@@ -1649,7 +1763,7 @@ export default function WorkspaceSourceBrowser({
                                   event.stopPropagation();
                                   onRemoveSource(source);
                                 }}
-                                className="flex h-5 w-5 items-center justify-center rounded text-base-content/40 opacity-0 transition hover:bg-error/10 hover:text-error focus-visible:opacity-100 group-hover:opacity-100"
+                                className="flex h-5 w-5 items-center justify-center rounded text-base-content/70 opacity-0 transition hover:bg-error/10 hover:text-error focus-visible:opacity-100 group-hover:opacity-100 touch:opacity-100"
                                 title={t("workspace.remove_source")}
                                 aria-label={t("workspace.remove_source")}
                               >
@@ -1692,14 +1806,14 @@ export default function WorkspaceSourceBrowser({
                         {view.drive === "chats" ? (
                           <MessageSquare
                             size={14}
-                            className="shrink-0 text-base-content/45"
+                            className="shrink-0 text-base-content/70"
                           />
                         ) : row.kind === "dir" ? (
                           <Folder size={14} className="shrink-0 text-accent" />
                         ) : (
                           <FileText
                             size={14}
-                            className="shrink-0 text-base-content/45"
+                            className="shrink-0 text-base-content/70"
                           />
                         )}
                         <span className="min-w-0 flex-1 truncate text-[11px] text-base-content">
@@ -1710,7 +1824,7 @@ export default function WorkspaceSourceBrowser({
                             ragCollection.role,
                           ) && (
                             <span
-                              className="shrink-0 rounded-full border border-base-300 px-1.5 py-px text-[9px] font-medium tracking-wide text-base-content/55"
+                              className="shrink-0 rounded-full border border-base-300 px-1.5 py-px text-[9px] font-medium tracking-wide text-base-content/70"
                               title={t(
                                 `workspace.source_browser.rag_role_${ragCollection.role}`,
                               )}
@@ -1729,18 +1843,18 @@ export default function WorkspaceSourceBrowser({
                             <Locked size={11} />
                           </span>
                         )}
-                        <span className="shrink-0 rounded-full border border-base-300 px-1.5 py-px text-[9px] font-medium tracking-wide text-base-content/55">
+                        <span className="shrink-0 rounded-full border border-base-300 px-1.5 py-px text-[9px] font-medium tracking-wide text-base-content/70">
                           {badgeForEntry()}
                         </span>
                         {row.kind === "file" && typeof row.size === "number" && (
-                          <span className="shrink-0 text-[10px] text-base-content/40">
+                          <span className="shrink-0 text-[10px] text-base-content/70">
                             {formatBytes(row.size)}
                           </span>
                         )}
                         {row.kind === "dir" && view.drive !== "chats" && (
                           <ChevronRight
                             size={12}
-                            className="shrink-0 text-base-content/30"
+                            className="shrink-0 text-base-content/70"
                           />
                         )}
                       </button>
@@ -1776,7 +1890,7 @@ export default function WorkspaceSourceBrowser({
                                 onClick={() => setRagConfirmDelete(null)}
                                 title={t("common.cancel")}
                                 aria-label={t("common.cancel")}
-                                className="flex h-5 w-5 items-center justify-center rounded text-base-content/40 transition hover:bg-base-200 hover:text-base-content"
+                                className="flex h-5 w-5 items-center justify-center rounded text-base-content/70 transition hover:bg-base-200 hover:text-base-content"
                               >
                                 <X size={12} />
                               </button>
@@ -1795,7 +1909,7 @@ export default function WorkspaceSourceBrowser({
                                 aria-label={t(
                                   "workspace.source_browser.rag_manage_members",
                                 )}
-                                className="flex h-5 w-5 items-center justify-center rounded text-base-content/40 opacity-0 transition hover:bg-base-200 hover:text-base-content focus-visible:opacity-100 group-hover:opacity-100"
+                                className="flex h-5 w-5 items-center justify-center rounded text-base-content/70 opacity-0 transition hover:bg-base-200 hover:text-base-content focus-visible:opacity-100 group-hover:opacity-100 touch:opacity-100"
                               >
                                 <Users size={12} />
                               </button>
@@ -1810,7 +1924,7 @@ export default function WorkspaceSourceBrowser({
                                 }}
                                 title={t("common.delete")}
                                 aria-label={t("common.delete")}
-                                className="flex h-5 w-5 items-center justify-center rounded text-base-content/40 opacity-0 transition hover:bg-error/10 hover:text-error focus-visible:opacity-100 group-hover:opacity-100"
+                                className="flex h-5 w-5 items-center justify-center rounded text-base-content/70 opacity-0 transition hover:bg-error/10 hover:text-error focus-visible:opacity-100 group-hover:opacity-100 touch:opacity-100"
                               >
                                 <TrashCan size={12} />
                               </button>

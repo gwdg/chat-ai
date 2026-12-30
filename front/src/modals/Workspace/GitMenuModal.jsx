@@ -51,7 +51,7 @@ function MenuRow({
           {label}
         </span>
         {hint ? (
-          <span className="block truncate text-[10px] text-base-content/50">
+          <span className="block truncate text-[10px] text-base-content/70">
             {hint}
           </span>
         ) : null}
@@ -61,7 +61,7 @@ function MenuRow({
           {badge}
         </span>
       ) : (
-        <ChevronRight size={14} className="shrink-0 text-base-content/40" />
+        <ChevronRight size={14} className="shrink-0 text-base-content/70" />
       )}
     </button>
   );
@@ -175,7 +175,7 @@ export default function GitMenuModal({
               : t("workspace.git.unsupported_source")}
           </p>
         ) : loading ? (
-          <p className="px-1 py-2 text-xs text-base-content/50">
+          <p className="px-1 py-2 text-xs text-base-content/70">
             {t("workspace.git.reading_status")}
           </p>
         ) : (
@@ -282,7 +282,7 @@ export default function GitMenuModal({
               </>
             )}
 
-            <div className="mt-1 flex items-start gap-1.5 px-1 text-[10px] text-base-content/45">
+            <div className="mt-1 flex items-start gap-1.5 px-1 text-[10px] text-base-content/70">
               <Folder size={11} className="mt-px shrink-0" />
               <span>{t("workspace.git.folder_scope")}</span>
             </div>

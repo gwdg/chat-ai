@@ -1,13 +1,12 @@
 import { Trans } from "react-i18next";
 import BaseModal from "../BaseModal";
 
-export default function ErrorSessionExpiredModal({ isOpen }) {
+export default function ErrorSessionExpiredModal({ isOpen, onClose }) {
   return (
     <BaseModal
       isOpen={isOpen}
-      onClose={() => {}} // Disabled because isForceAction=true
+      onClose={onClose}
       titleKey="common.notice"
-      isForceAction={true}
     >
       <div className="flex flex-col gap-2">
         {/* Message */}

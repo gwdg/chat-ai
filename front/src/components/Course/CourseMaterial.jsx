@@ -241,7 +241,7 @@ export default function CourseMaterial({ course, onViewMaterial }) {
                           ))}
                         </span>
                       ) : (
-                        <span className="text-[11px] text-base-content/50">
+                        <span className="text-[11px] text-base-content/70">
                           {t("course.material.no_tags")}
                         </span>
                       )}

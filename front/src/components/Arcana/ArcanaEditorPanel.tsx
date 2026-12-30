@@ -33,6 +33,7 @@ type ArcanaEditorPanelProps = {
   focus?: "upload";
   onFiles?: (files: RagFile[]) => void;
   onClose?: () => void;
+  readOnly?: boolean;
 };
 
 /**
@@ -50,6 +51,7 @@ export default function ArcanaEditorPanel({
   focus,
   onFiles,
   onClose,
+  readOnly = false,
 }: ArcanaEditorPanelProps) {
   const { t } = useTranslation();
   const [width, setWidth] = useState(readWidth);
@@ -111,7 +113,7 @@ export default function ArcanaEditorPanel({
           <button
             type="button"
             onClick={onClose}
-            className="flex h-5 w-5 shrink-0 items-center justify-center rounded text-base-content/45 hover:bg-base-200 hover:text-base-content"
+            className="flex h-5 w-5 shrink-0 items-center justify-center rounded text-base-content/70 hover:bg-base-200 hover:text-base-content"
             title={t("arcanas.page_editor_hide")}
             aria-label={t("arcanas.page_editor_hide")}
           >
@@ -126,6 +128,7 @@ export default function ArcanaEditorPanel({
           focus={focus}
           onFiles={onFiles}
           framed={false}
+          readOnly={readOnly}
         />
       </div>
     </aside>

@@ -25,6 +25,7 @@ export default function ShortcutTooltip({
   disabled = false,
 }: ShortcutTooltipProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
+  const tooltipRef = useRef<HTMLDivElement | null>(null);
   const [visible, setVisible] = useState(false);
   const [coords, setCoords] = useState({ left: 0, top: 0 });
   const [isClient, setIsClient] = useState(false);
@@ -42,12 +43,49 @@ export default function ShortcutTooltip({
     const el = containerRef.current;
     if (!el) return;
     const rect = el.getBoundingClientRect();
+    const tooltip = tooltipRef.current?.getBoundingClientRect();
+    const margin = 8;
+    const viewportWidth = window.innerWidth;
+    const viewportHeight = window.innerHeight;
+    const clamp = (value: number, min: number, max: number) =>
+      Math.min(Math.max(value, min), Math.max(min, max));
+
     if (position === "right") {
-      setCoords({ left: rect.right + 12, top: rect.top + rect.height / 2 });
+      const rawLeft = rect.right + 12;
+      const left = tooltip
+        ? clamp(rawLeft, margin, viewportWidth - tooltip.width - margin)
+        : rawLeft;
+      const top = tooltip
+        ? clamp(
+            rect.top + rect.height / 2,
+            tooltip.height / 2 + margin,
+            viewportHeight - tooltip.height / 2 - margin,
+          )
+        : rect.top + rect.height / 2;
+      setCoords({ left, top });
     } else if (position === "left") {
-      setCoords({ left: rect.left - 12, top: rect.top + rect.height / 2 });
+      const rawLeft = rect.left - 12;
+      const left = tooltip
+        ? clamp(rawLeft, tooltip.width + margin, viewportWidth - margin)
+        : rawLeft;
+      const top = tooltip
+        ? clamp(
+            rect.top + rect.height / 2,
+            tooltip.height / 2 + margin,
+            viewportHeight - tooltip.height / 2 - margin,
+          )
+        : rect.top + rect.height / 2;
+      setCoords({ left, top });
     } else {
-      setCoords({ left: rect.left + rect.width / 2, top: rect.top - 8 });
+      const rawLeft = rect.left + rect.width / 2;
+      const left = tooltip
+        ? clamp(rawLeft, tooltip.width / 2 + margin, viewportWidth - tooltip.width / 2 - margin)
+        : rawLeft;
+      const rawTop = rect.top - 8;
+      const top = tooltip
+        ? clamp(rawTop, tooltip.height + margin, viewportHeight - margin)
+        : rawTop;
+      setCoords({ left, top });
     }
   }, [position]);
 
@@ -67,6 +105,7 @@ export default function ShortcutTooltip({
     isClient && visible && !disabled
       ? createPortal(
           <div
+            ref={tooltipRef}
             className={`pointer-events-none fixed z-50 rounded bg-neutral text-xs text-neutral-content border border-base-300 shadow ${
               multiline
                 ? "max-w-xs whitespace-normal px-2.5 py-2 text-left leading-snug"
@@ -82,7 +121,7 @@ export default function ShortcutTooltip({
           >
             <span>{label}</span>
             {shortcut ? (
-              <span className="ml-2 text-base-content/50">
+              <span className="ml-2 text-base-content/70">
                 {shortcut}
               </span>
             ) : null}

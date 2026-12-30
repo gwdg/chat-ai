@@ -1,4 +1,5 @@
 import { useParams } from "react-router-dom";
+import { useTranslation } from "react-i18next";
 import { useDispatch, useSelector } from "react-redux";
 import { getDefaultConversation } from "../utils/conversationUtils";
 
@@ -10,6 +11,7 @@ import { useFeedbackConversationSync } from "../hooks/useFeedbackConversationSyn
 import { useAgents } from "../agents/agentStore";
 import { useUpdateModelsData } from "../hooks/useUpdateModelsData";
 import { useUpdateUserData } from "../hooks/useUpdateUserData";
+import { useExperience } from "../hooks/useExperience";
 import { useSettingsDeepLink } from "../hooks/useSettingsDeepLink";
 import { useSyncEngine } from "../hooks/useSyncEngine";
 
@@ -19,6 +21,7 @@ import ChatAgentSidebar from "../components/Workspace/ChatAgentSidebar";
 import AgentFilePreviewPanel from "../components/Agent/AgentFilePreviewPanel";
 import ChatFilePreviewPanel from "../components/Conversation/ChatFilePreviewPanel";
 import PersonaChatBanner from "../components/Conversation/PersonaChatBanner";
+import InstructionsIndicator from "../components/Prompt/InstructionsIndicator";
 import { useEffect, useState } from "react";
 import {
   activeMcpServers,
@@ -29,11 +32,13 @@ import { resetMcpConfirmationSession } from "../agent/mcpConfirmation";
 import { isAgentEnabled } from "../apis/agentEndpoints";
 import { setLastConversation } from "../Redux/reducers/lastConversationSlice";
 import { selectGlobalMcpServers, selectMcpToolPolicy } from "../Redux/reducers/userSettingsReducer";
+import { recordLoadedSkill } from "../utils/skills";
 
 import { useNavigate } from "react-router";
 import { isFeatureEnabled } from "../config/deployment";
 
 export default function ChatPage() {
+  const { t } = useTranslation();
   const params = useParams();
  
   const { conversationId } = useParams();
@@ -48,9 +53,29 @@ export default function ChatPage() {
 
   const modelsData = useUpdateModelsData();
   const userData = useUpdateUserData();
+  const experience = useExperience(userData);
   const sendMessage = useSendMessage();
   const globalMcpServers = useSelector(selectGlobalMcpServers);
   const mcpToolPolicy = useSelector(selectMcpToolPolicy);
+
+  useEffect(() => {
+    const onSkillLoaded = (event: Event) => {
+      const detail = (event as CustomEvent).detail;
+      const skill = detail?.skill;
+      if (!skill || detail?.conversationId !== localState?.id) return;
+      setLocalState((previous) =>
+        previous?.id === detail.conversationId
+          ? {
+              ...previous,
+              settings: recordLoadedSkill(previous.settings, skill),
+              flush: true,
+            }
+          : previous,
+      );
+    };
+    window.addEventListener("chatai:skill-loaded", onSkillLoaded);
+    return () => window.removeEventListener("chatai:skill-loaded", onSkillLoaded);
+  }, [localState?.id]);
 
   useSettingsDeepLink({ localState, userData, modelsData });
   // Restores the stored sync status and keeps the five-minute timer alive. The
@@ -134,8 +159,13 @@ export default function ChatPage() {
     resetMcpConfirmationSession();
   }, [conversationId]);
 
+  // The chat file rail is an Intermediate surface: Beginner has no file
+  // editor, and an Advanced user may hide it with the interface switch.
   const rightPanelAvailable =
-    isFeatureEnabled("workspaces") && !filePreview;
+    isFeatureEnabled("workspaces") &&
+    experience.seesFiles &&
+    experience.ui.files &&
+    !filePreview;
 
   return (
     <AppFrame
@@ -161,6 +191,9 @@ export default function ChatPage() {
         </>
       }
     >
+      <h1 className="sr-only">
+        {localState?.title || t("conversation.untitled")}
+      </h1>
       {localState?.persona && (
         <PersonaChatBanner
           persona={localState.persona}
@@ -168,6 +201,11 @@ export default function ChatPage() {
           setLocalState={setLocalState}
           sendMessage={sendMessage}
         />
+      )}
+      {localState?.id && (
+        <div className="mx-auto flex w-full justify-end px-2 md:max-w-[85vw] xl:max-w-[1300px]">
+          <InstructionsIndicator conversationId={localState.id} />
+        </div>
       )}
       <div className="min-h-0 flex-1">
         <Conversation

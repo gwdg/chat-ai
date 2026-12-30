@@ -84,6 +84,10 @@ vi.mock("../personaCatalog", () => ({
 
 const context = {
   userSettings: {
+    experience: {
+      level: "advanced",
+      manage: { arcanas: true, mcp_servers: true, agents: true },
+    },
     model: { id: "test-model", name: "Test Model" },
     memories: [
       { text: "Remember the milk", groupId: "work" },
@@ -148,7 +152,7 @@ describe("Meta chat local tools", () => {
       },
     ]);
     vi.mocked(listFolders).mockResolvedValue([
-      { id: "topic-1", name: "Work", pinned: false },
+      { id: "topic-1", name: "Work", pinned: false, memoryGroupId: "work" },
     ]);
     vi.mocked(searchMessages).mockResolvedValue([
       {
@@ -203,6 +207,7 @@ describe("Meta chat local tools", () => {
         id: "ws-1",
         name: "Research",
         pinned: true,
+        memoryGroupId: "work",
         createdAt: Date.UTC(2025, 0, 2),
         lastModified: Date.UTC(2025, 0, 3),
         agentIds: [],
@@ -237,6 +242,7 @@ describe("Meta chat local tools", () => {
 
     const workspaces = await run("list_workspaces");
     expect(workspaces).toContain("pinned: yes");
+    expect(workspaces).toContain("memory group: Work (work)");
     expect(workspaces).toContain("created: 2025-01-02T00:00:00.000Z");
     expect(workspaces).toContain("modified: 2025-01-03T00:00:00.000Z");
     expect(workspaces).toContain('browser "Browser storage" (ready)');
@@ -355,13 +361,16 @@ describe("Meta chat local tools", () => {
     );
     await expect(run("get_user_settings")).resolves.toContain("Default model: Test Model");
     await expect(run("get_user_settings")).resolves.toContain(
-      "Memory groups: Default (1 memories), Work (1 memories)",
+      "Memory groups: Default (id: default, 1 memories), Work (id: work, 1 memories)",
     );
     await expect(run("get_user_settings")).resolves.toContain(
       "Default memory group: Work",
     );
     await expect(run("get_user_settings")).resolves.toContain(
-      "Advanced mode (Agents and MCP Servers sections in the sidebar): off",
+      "Experience level: advanced",
+    );
+    await expect(run("get_user_settings")).resolves.toContain(
+      "Experience edit switches: Arcanas on, Agents on",
     );
     await expect(run("list_models")).resolves.toContain("Other Model");
     await expect(run("list_models")).resolves.toContain(
@@ -428,6 +437,9 @@ describe("Meta chat local tools", () => {
 
     await expect(run("list_chats")).resolves.toContain("Random PNG");
     await expect(run("list_topics")).resolves.toContain("Work");
+    await expect(run("list_topics")).resolves.toContain(
+      "memory group: Work (work)",
+    );
     await expect(run("search_messages", { query: "png" })).resolves.toContain(
       "create a random png",
     );

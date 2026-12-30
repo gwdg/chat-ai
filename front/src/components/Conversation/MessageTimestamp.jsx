@@ -19,7 +19,7 @@ export default function MessageTimestamp({ message, align = "start", className =
     <time
       dateTime={timestamp.toISOString()}
       title={formatFullTimestamp(message.createdAt, i18n.language)}
-      className={`block text-[11px] leading-none text-base-content/50 ${
+      className={`block text-[11px] leading-none text-base-content/70 ${
         align === "end" ? "self-end pr-1" : ""
       } ${className}`}
     >

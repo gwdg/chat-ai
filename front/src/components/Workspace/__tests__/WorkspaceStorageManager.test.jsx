@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
@@ -6,6 +6,9 @@ const mocks = vi.hoisted(() => ({
   panelTargets: [],
   deviceSources: [],
   openModal: vi.fn(),
+  notifyError: vi.fn(),
+  supportsImport: false,
+  importFolder: vi.fn(),
 }));
 
 vi.mock("../../../db/workspaceDb", () => ({
@@ -45,6 +48,15 @@ vi.mock("../../../workspace/localWorkspace", () => ({
   pickDirectory: vi.fn(),
 }));
 
+vi.mock("../../../workspace/importLocalFolder", () => ({
+  supportsDirectoryImport: () => mocks.supportsImport,
+  importLocalFolderFiles: (...args) => mocks.importFolder(...args),
+}));
+
+vi.mock("../../../hooks/useToast", () => ({
+  useToast: () => ({ notifyError: mocks.notifyError }),
+}));
+
 vi.mock("../WorkspaceSourcesPanel", () => ({
   default: ({ activeTarget, onOpenDevice }) => {
     mocks.panelTargets.push(activeTarget);
@@ -59,9 +71,17 @@ vi.mock("../WorkspaceSourcesPanel", () => ({
 }));
 
 vi.mock("../WorkspaceSourceBrowser", () => ({
-  default: ({ target }) => {
+  default: ({ target, onPickDeviceFolder }) => {
     mocks.browserTargets.push(target);
-    return <div data-testid="source-browser" />;
+    return (
+      <div data-testid="source-browser">
+        <button
+          type="button"
+          data-testid="pick-device-folder"
+          onClick={() => onPickDeviceFolder?.()}
+        />
+      </div>
+    );
   },
 }));
 
@@ -75,6 +95,17 @@ describe("WorkspaceStorageManager", () => {
   beforeEach(() => {
     mocks.deviceSources = [];
     mocks.openModal.mockClear();
+    mocks.notifyError.mockReset();
+    mocks.supportsImport = false;
+    mocks.importFolder.mockReset();
+    mocks.importFolder.mockResolvedValue({
+      name: "Project",
+      path: "/Project",
+      imported: 1,
+      failed: 0,
+      errors: [],
+    });
+    delete window.showDirectoryPicker;
   });
 
   it("opens the browser on Your Device before a folder is picked", () => {
@@ -94,6 +125,24 @@ describe("WorkspaceStorageManager", () => {
       initialKind: "local",
     });
     expect(mocks.browserTargets.at(-1)).toEqual({ drive: "device" });
+  });
+
+  it("imports a copied folder on a browser without a directory picker", async () => {
+    mocks.supportsImport = true;
+    render(<WorkspaceStorageManager workspaceId="ws-1" />);
+    const input = screen.getByTestId("device-folder-import-input");
+    const click = vi.spyOn(input, "click").mockImplementation(() => {});
+
+    fireEvent.click(screen.getByTestId("pick-device-folder"));
+    expect(click).toHaveBeenCalledTimes(1);
+
+    const files = [new File(["hello"], "notes.txt", { type: "text/plain" })];
+    fireEvent.change(input, { target: { files } });
+
+    await waitFor(() =>
+      expect(mocks.importFolder).toHaveBeenCalledWith("ws-1", files),
+    );
+    expect(mocks.notifyError).not.toHaveBeenCalled();
   });
 
   // This dialog is where a workspace's folders are picked, so the card asks for a

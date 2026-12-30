@@ -32,6 +32,8 @@ export default {
   },
   // Common phrases
   common: {
+    skip_to_main: "Skip to main content",
+    edit_message: "Edit message",
     loading: "Loading...",
     back: "Back",
     undo: "Undo",
@@ -90,7 +92,21 @@ export default {
     thumbsup:"The response is good.",
     thumbsdown: "The response is not so good.",
     send: "Send a detailed feedback describing your observation.",
-    data_notice: "Your rating and this conversation are sent to the server for analysis.",
+    data_notice:
+      "Your rating, your comment and the last two turns of this chat are sent to the operator for analysis.",
+    data_notice_rating_only:
+      "Your rating and your comment are sent to the operator for analysis. This chat's text is not.",
+    notice: {
+      title: "Sending feedback",
+      with_transcript:
+        "A thumbs rating sends its value and your comment to the operator's feedback service, together with the last two turns of this chat, which the service attaches to the conversation it stores. Confidential chats never send feedback.",
+      rating_only:
+        "A thumbs rating sends its value and your comment to the operator's feedback service. This chat's text is not sent.",
+      change_hint:
+        "You can switch ratings and chat transcripts off under Profile → Feedback.",
+      confirm_with_transcript: "Send rating and chat text",
+      confirm_rating_only: "Send rating",
+    },
     comment_placeholder: "Describe what was wrong or what helped…",
     save_and_send: "Save and send",
     send_failed: "The feedback could not be sent: {{error}}",
@@ -98,6 +114,7 @@ export default {
   },
   // Sidebar
   sidebar: {
+    navigation_label: "Sidebar",
     new_conversation: "New Chat",
     import_persona: "Chat with Persona",
     expand: "Expand",
@@ -116,6 +133,10 @@ export default {
     sync_auto_off: "Automatic synchronization off — resume it",
   },
   folders: {
+    new_chat: "New chat in this topic (inherits its settings)",
+    memory_group_label: "Memory group for new chats",
+    memory_group_hint:
+      "New chats in this topic inherit this memory group unless they choose their own group.",
     title: "Chats",
     all: "All chats",
     uncategorized: "Unsorted Chats",
@@ -154,6 +175,7 @@ export default {
     edit_title: "Edit topic",
     delete_title: "Delete topic",
     topic_options: "Topic options",
+    conversation_options: "Chat options",
     unsorted_options: "Unsorted chats options",
     remove_all_unsorted: "Remove all chats",
     delete_unsorted_title: "Remove all unsorted chats",
@@ -312,6 +334,10 @@ export default {
     pin_topic_summary: "Pin topic “{{topic}}”",
     unpin_topic_summary: "Unpin topic “{{topic}}”",
     pin_workspace_summary: "Pin workspace “{{workspace}}”",
+    workspace_memory_group_summary:
+      "Set the memory group for workspace “{{workspace}}” to “{{group}}”",
+    topic_memory_group_summary:
+      "Set the memory group for topic “{{topic}}” to “{{group}}”",
     unpin_workspace_summary: "Unpin workspace “{{workspace}}”",
     pin_agent_summary: "Pin agent “{{agent}}”",
     unpin_agent_summary: "Unpin agent “{{agent}}”",
@@ -345,6 +371,10 @@ export default {
     update_memory_group_summary: "Update memory “{{from}}” to “{{to}}” in group “{{group}}”",
     delete_memory_summary: "Delete memory “{{text}}”",
     clear_memories_summary: "Delete all saved memories",
+    memory_group_add_summary: "Create memory group “{{name}}”",
+    memory_group_rename_summary: "Rename memory group “{{from}}” to “{{to}}”",
+    memory_group_delete_summary:
+      "Delete memory group “{{name}}”; its memories move to the standard group",
     e2ee_assign_summary: "Encrypt model {{model}} with key “{{key}}”",
     e2ee_clear_summary: "Stop encrypting model {{model}}",
     memory_item: "Memory {{index}}",
@@ -352,6 +382,27 @@ export default {
     setting_off: "off",
     setting_device_default: "device default",
     setting_deployment_default: "deployment default",
+    setting_dark_mode: "Dark mode",
+    setting_sort: "Chat sorting",
+    setting_welcome_tour: "Welcome tour",
+    warning_clear_history: "Warning before clearing the chat",
+    warning_close_chat: "Warning before closing the chat",
+    warning_share_settings: "Warning before sharing settings",
+    warning_regenerate: "Warning before regenerating",
+    warning_fork: "Warning before forking",
+    warning_workspace_delete: "Warning before deleting a workspace",
+    warning_workspace_file_delete: "Warning before deleting a workspace file",
+    warning_restore_agent_sessions: "Warning before restoring agent sessions",
+    sort_created_desc: "Newest first",
+    sort_created_asc: "Oldest first",
+    sort_updated_desc: "Recently modified",
+    sort_title_asc: "Title A to Z",
+    sort_title_desc: "Title Z to A",
+    sort_size_desc: "Largest first",
+    grouping_topic: "By topic",
+    grouping_date: "By date",
+    grouping_created: "By creation date",
+    grouping_size: "By storage size",
     unsorted_topic: "Unsorted",
     error: "Could not answer. Please try again.",
     no_model: "No default model is configured.",
@@ -483,9 +534,19 @@ export default {
     denied: "The user denied running the MCP tool “{{tool}}” on {{server}}.",
   },
   feature_guide: {
+    chat_settings_presets: {
+      title: "Standard Chat Settings",
+      step1: "In the chat settings panel, choosing Standard or a saved preset applies it to the current chat; the load button re-applies the selected one. The save button asks for a name, starting with the selected one, and stores the current chat settings under it. Overwriting an existing one asks first.",
+      step2: "User Settings → Chat lists the saved standard and named presets. Select one to edit its model, tools and settings, and save it under the same or a new name.",
+    },
     common: {
       start_chat:
         "Start a new chat from the sidebar (or open a chat you already have), and work there.",
+    },
+    workspace_instructions: {
+      title: "Workspace instructions (AGENTS.md)",
+      step1: "Open the Workspace menu in the prompt box. A chat has its own folder; a workspace also has a root file.",
+      step2: "Use the file manager to create or edit AGENTS.md. A file in the chat folder applies to that chat and takes precedence over every attached workspace. Otherwise, the root file of each attached workspace and of each linked workspace source (such as a SAIA-FS folder) is used. The file is captured once, when the chat sends its first message; later edits apply only to new chats, unless the assistant reads the file again itself.",
     },
     workspace_overview: {
       title: "Workspaces",
@@ -505,6 +566,11 @@ export default {
       title: "Your SAIA-FS storage in a workspace",
       step1: "Start a new workspace with Create workspace. Its Sources rail is where a workspace gets its files.",
       step2: "SAIA-FS is your cloud HPC storage. It is listed only while this deployment's saia-fs service answers its health check; open it to pick a folder and add it to the workspace.",
+    },
+    workspace_memory_group: {
+      title: "Memory group for workspaces and topics",
+      step1:
+        "The workspace or topic page keeps its chat settings and system prompt; new chats created there inherit all of them. Pick a workspace's memory group in the Workspace menu of an attached chat, or a topic's group and other defaults in its Edit dialog. The + button next to a workspace or topic also explains this inheritance; a chat can still override any setting.",
     },
     workspace_edit_storage: {
       title: "Manage a workspace",
@@ -599,7 +665,7 @@ export default {
     },
     remote_agents: {
       title: "Spawn a remote agent",
-      step1: "Turn on Advanced mode in Settings → Advanced if you do not see the Agents section. Use the + button there to add an agent: pick the GWDG HPC agentic service and its HPC project, or connect an OpenCode server.",
+      step1: "Choose Intermediate or Advanced under Settings → Experience if you do not see the Agents section. Use the + button there to add an agent: pick the GWDG HPC agentic service and its HPC project, or connect an OpenCode server.",
       step2: "Agents appear in the list; click one to open its chat on the right.",
       step3:
         "Expand an agent with the chevron to see each workspace with the sessions attached there, plus “Unassigned sessions”. Click a session to switch, use + to create one, or open the ... menu to rename it, move it to a workspace, or close it.",
@@ -607,13 +673,13 @@ export default {
     close_group_sessions: {
       title: "Close all sessions of a group",
       step1:
-        "Advanced mode shows the Agents section; expand an agent there to see its sessions grouped by workspace and under “Unassigned sessions”.",
+        "The Intermediate and Advanced levels show the Agents section; expand an agent there to see its sessions grouped by workspace and under “Unassigned sessions”.",
       step2: "The trash icon in the group header closes every session of that group. Running turns are interrupted first, and you must confirm the action in a dialog before any session is removed.",
     },
     session_workspaces: {
       title: "Move a session between workspaces",
       step1:
-        "Advanced mode shows the Agents section; expand an agent there to see its sessions grouped by the workspaces the agent is attached to.",
+        "The Intermediate and Advanced levels show the Agents section; expand an agent there to see its sessions grouped by the workspaces the agent is attached to.",
       step2:
         "Drag a session row onto another workspace group to move it there. The session is detached from its old workspace and attached to the new one, and both groups update right away.",
       step3:
@@ -621,7 +687,7 @@ export default {
     },
     agent_workspace_access: {
       title: "Give an agent access to workspace files",
-      step1: "Open an agent from the sidebar (turn on Advanced mode first if the Agents section is hidden). The left panel is its file browser.",
+      step1: "Open an agent from the sidebar (choose Intermediate or Advanced under Settings → Experience if the Agents section is hidden). The left panel is its file browser.",
       step2: "Open the workspace button next to the prompt box and turn Agent workspace access on to provide the reverse proxy for this agent. Attach a workspace, choose which one the bridge uses, allow writes if the agent may change files, and keep this tab open while the agent works.",
       step3: "The same panel holds the MCP options. MCP tools lets the agent call your configured MCP servers through this tab; Inject external MCP tools also registers the servers OpenCode reaches itself, so those keep working without the tab while the rest stay on the bridge. Both routes belong to the session that is open: another session of the same agent, and every session of another agent, cannot use them.",
     },
@@ -796,7 +862,7 @@ export default {
     },
     mcp_server: {
       title: "Connect an MCP server",
-      step1: "Add an MCP server in the sidebar's MCP Servers section (turn on Advanced mode first if it is hidden).",
+      step1: "Add an MCP server in the sidebar's MCP Servers section (choose Intermediate or Advanced under Settings → Experience if it is hidden).",
       catalog:
         "The public catalog lists external servers for research, teaching and development with a short description and the account or key they need. Servers without an account are added with one click; for servers that need a key, use the entry, paste the key and save. OAuth servers open their sign-in page in a popup. These servers are operated by third parties, so only add ones you trust.",
       oauth:
@@ -809,7 +875,12 @@ export default {
         "Double-click a configured server, or open its options menu and choose Details, to see the name, version, protocol version, capabilities and tools it reports.",
       step3: "Open GWDG Tools in the chat and switch on MCP Servers, then pick the configured server.",
       policy:
-        "In a server's settings, mark it as Trusted to run its tools without confirmation, or use Load tools to require confirmation for individual tools. In Settings → Advanced, choose whether chat turns may call tools of your MCP servers: Ask (the default, confirm each call), Always, or Never. This only affects your MCP servers; Chat AI's own file, workspace and agent tools stay available.",
+        "In a server's settings, mark it as Trusted to run its tools without confirmation, or use Load tools to require confirmation for individual tools. In Settings → Experience, choose whether chat turns may call tools of your MCP servers: Ask (the default, confirm each call), Always, or Never. This only affects your MCP servers; Chat AI's own file, workspace and agent tools stay available.",
+    },
+    browser_extension: {
+      title: "Use the browser extension",
+      step1: "Open Settings → Chat preferences and switch on Use browser extension. The switch shows whether the extension is detected; in chats the assistant can then use the browser tools, and the extension asks for your approval on every tab. No MCP server has to be enabled.",
+      step2: "When the Chat AI Browser Control extension is detected, choose Add browser extension. Then enable MCP Servers in GWDG Tools; Chat AI asks the extension for your approval on each tab before it reads or controls it.",
     },
     tools_overview: {
       title: "Use GWDG Tools",
@@ -876,7 +947,7 @@ export default {
     },
     pin_agent: {
       title: "Pin an agent",
-      step1: "Open the options menu of an agent in the sidebar (turn on Advanced mode first if the Agents section is hidden).",
+      step1: "Open the options menu of an agent in the sidebar (choose Intermediate or Advanced under Settings → Experience if the Agents section is hidden).",
       step2:
         "Choose Pin agent. It is added to the pinned section at the top, above the chats, and stays in the agent list.",
     },
@@ -975,9 +1046,15 @@ export default {
     settings_overview: {
       title: "Change settings",
       step1: "Open your user settings from the profile or the sidebar.",
-      step2: "Choose the Chat tab. Usage, Advanced, Memories and Data hold the other settings.",
+      step2: "Choose the Chat tab. Usage, Experience and Memories hold the other settings; Data and Encryption appear from Intermediate.",
       step3: "Change a preference such as document conversion. Changes are saved automatically.",
-      step4: "Rendering engines and the reasoning indicator sit in the Advanced tab.",
+      step4: "Rendering engines and the reasoning indicator sit in the Chat tab.",
+    },
+    settings_search: {
+      title: "Find a setting",
+      step1: "Open your user settings.",
+      step2:
+        "Type into the search field above the tabs to find an option by name or description, then choose a result to jump to it.",
     },
     institution: {
       title: "See what your institution restricts",
@@ -997,14 +1074,14 @@ export default {
       title: "Open chat preferences",
       step1: "Open your user settings.",
       step2:
-        "Choose the Chat tab to change the default model, send key, summaries, timestamps and document conversion; rendering is in the Advanced tab.",
+        "Choose the Chat tab to change the default model, send key, summaries, timestamps, document conversion and rendering.",
     },
     advanced_mode: {
-      title: "Show agents, MCP servers and Arcanas in the sidebar",
+      title: "Choose your experience level",
       step1: "Open your user settings.",
-      step2: "Choose the Advanced tab.",
+      step2: "Choose the Experience tab.",
       step3:
-        "Turn on Advanced mode to add the Agents, MCP Servers and Arcanas sections to the sidebar. With it off the sidebar shows only chats and topics.",
+        "Pick Beginner, Intermediate or Advanced. Intermediate adds workspaces, rendering, encryption and read-only Arcanas and MCP servers; Advanced adds Agents, the edit switches, Agentic mode and temperature.",
     },
     e2ee: {
       title: "Encrypt a model end to end",
@@ -1029,7 +1106,7 @@ export default {
     rendering: {
       title: "Configure rendering",
       step1: "Open your user settings.",
-      step2: "Choose the Advanced tab.",
+      step2: "Choose the Chat tab.",
       step3:
         "Enable Typst or LaTeX rendering. HTML rendering and external references are configured here too.",
     },
@@ -1098,7 +1175,8 @@ export default {
     },
     dark_mode: {
       title: "Switch theme",
-      step1: "Use the theme toggle in the footer to switch between light and dark mode.",
+      step1:
+        "Use the theme chooser in the footer to switch between light, dark and high contrast themes.",
     },
     brand_consent: {
       title: "Review your consents",
@@ -1189,7 +1267,7 @@ export default {
     },
     meta_chat_mcp: {
       title: "Manage MCP servers from the Meta chat",
-      step1: "Open the MCP Servers section in the sidebar (turn on Advanced mode first if it is hidden) or add a server there.",
+      step1: "Open the MCP Servers section in the sidebar (choose Intermediate or Advanced under Settings → Experience if it is hidden) or add a server there.",
       step2: "Return to the Meta chat from the AI icon.",
       step3: "Ask it to test servers, list their tools, or add/update/remove one. Sidebar changes require Accept.",
     },
@@ -1320,6 +1398,8 @@ export default {
   },
   // Chat settings
   settings: {
+    temperature_label: "Temperature",
+    top_p_label: "Top-p",
     memory_mode: {
       label: "Memories",
       description: "Choose how this conversation uses your saved memories.",
@@ -1327,6 +1407,12 @@ export default {
       default_group_name: "Default",
       group_label: "Memory group",
       group_default: "Default ({{group}})",
+      group_workspace_default: "Workspace {{workspace}} ({{group}})",
+      group_workspace_hint:
+        "This chat follows the memory group of workspace “{{workspace}}” ({{group}}). Pick a group above to override it for this chat.",
+      group_topic_default: "Topic {{topic}} ({{group}})",
+      group_topic_hint:
+        "This chat follows the memory group of topic “{{topic}}” ({{group}}). Pick a group above to override it for this chat.",
       options: {
         default: {
           label: "Default",
@@ -1356,6 +1442,8 @@ export default {
     agentic_mode_off: "Agentic mode is off",
     agentic_mode_hint:
       "Runs the pi agent. When off, the same tools run through the plain chat path.",
+    agentic_mode_fixed_at:
+      "Agentic mode is on from Intermediate. Choose the Advanced level to switch it off.",
     web_search_enabled: "Web search is enabled",
     web_search_disabled: "Web search is disabled",
     close_panel: "Close Settings",
@@ -1445,6 +1533,7 @@ export default {
     arcana_legacy_notice:
       "Legacy: this row sends a single collection id with the request and lets the server run the retrieval. The chat's collections and the tools that read them now live under Arcana Tools.",
     label_mcp_server: "MCP Server",
+    label_browser_extension: "Browser extensions",
     label_write_access: "Allow write",
     label_browser_storage: "Browser storage",
     label_create_docx: "Word document",
@@ -1475,6 +1564,7 @@ export default {
     mcp_test_success: "{{name}} is reachable ({{count}} tools).",
     mcp_test_failed: "MCP test failed: {{error}}",
     mcp_test_invalid_url: "Enter a valid MCP server URL first.",
+    mcp_extension_unreachable: "The Chat AI browser extension is not installed, not enabled for this page, or not connected.",
     mcp_toggle: "Use this server",
   },
 
@@ -1621,6 +1711,16 @@ export default {
   // User Settings Modal
   user_settings: {
     title: "User Profile Settings",
+    search: {
+      label: "Search settings",
+      placeholder: "Search settings",
+      clear: "Clear search",
+      results_label: "Setting results",
+      no_results: "No setting matches “{{query}}”.",
+      hidden_at_level: "From {{level}}",
+      level_hint:
+        "This part of the settings is hidden at your experience level ({{level}}). Change the level in Experience to show it again.",
+    },
     tabs: {
       navigation_label: "Profile settings sections",
       profile: {
@@ -1632,10 +1732,10 @@ export default {
         label: "Usage",
       },
       advanced: {
-        label: "Advanced",
-        title: "Advanced settings",
+        label: "Experience",
+        title: "Experience",
         description:
-          "Rendering engines, the reasoning indicator and the advanced sidebar sections.",
+          "Choose how much of the product is visible and which areas you may edit. Integration areas appear from Intermediate and stay read-only until you allow editing.",
       },
       chat: {
         label: "Chat",
@@ -1798,10 +1898,79 @@ export default {
       label: "Show usage in sidebar",
       description: "Keep your current usage visible while chatting.",
     },
+    experience: {
+      title: "Experience settings",
+      description:
+        "Choose how much of the product is visible. Integration areas appear from Intermediate and stay read-only until you allow editing.",
+      capped: "Your institution caps the experience level at {{level}}.",
+      manage_title: "Advanced features",
+      manage_description:
+        "Edit switches only affect areas that are visible. Turning one off makes that area read-only; it never deletes anything.",
+      manage_role_restricted: "Your course role keeps this area read-only.",
+      manage_brand_restricted: "Your institution does not allow editing this area.",
+      manage_from_advanced:
+        "Editing Arcanas and Agents, and managing MCP servers, starts at Advanced. Intermediate is read-only.",
+      ui_title: "Visible interface",
+      ui_description:
+        "Hide parts of the interface you do not use. This only removes them from your view; it never removes data or changes permissions.",
+      ui_reset: "Show all again",
+      model_locked: "The model selector is hidden in your interface.",
+      compare_levels: "Compare levels",
+      read_only_until_advanced: "Read-only until Advanced",
+      open_settings: "Open experience level",
+      ui: {
+        workspaces: "Workspaces section",
+        arcanas: "Arcanas section",
+        mcp_servers: "MCP servers section",
+        agents: "Agents section",
+        tools: "Tools button",
+        model_selector: "Model selector",
+        files: "Chat files panel",
+        pinned: "Pinned section",
+      },
+      levels: {
+        beginner: {
+          label: "Beginner",
+          description: "Chats and topics only; advanced settings stay hidden.",
+        },
+        intermediate: {
+          label: "Intermediate",
+          description:
+            "Adds workspaces, rendering, encryption and read-only Arcanas and MCP servers.",
+        },
+        advanced: {
+          label: "Advanced",
+          description:
+            "Adds Agents, editing switches, the Agentic toggle, temperature and the interface choices.",
+        },
+      },
+      manage: {
+        arcanas: {
+          label: "Allow editing Arcanas",
+          description: "Upload, delete, share and tag collections.",
+        },
+        mcp_servers: {
+          label: "Allow configuring MCP servers",
+          description: "Add, edit, sign in to or remove servers.",
+        },
+        agents: {
+          label: "Allow adding and editing agents",
+          description: "Add a server, edit its settings or remove it.",
+        },
+      },
+    },
     chat_preferences: {
       title: "Chat preferences",
       description:
         "These preferences apply to every conversation on this device.",
+      skills: {
+        label: "Skills",
+        options: {
+          manual: { label: "Manual", description: "Only use a skill when you select it or type /skill-name." },
+          ask: { label: "Ask first", description: "The assistant may propose a matching skill; you confirm before it is loaded." },
+          auto: { label: "Automatic", description: "The assistant may load a matching skill without asking." },
+        },
+      },
       memory: {
         label: "Memory",
         description: "Choose how Chat AI uses your saved memories.",
@@ -1836,12 +2005,13 @@ export default {
         description:
           "Generate a short summary when you switch away from a chat, then show it when hovering over that chat in the sidebar.",
       },
-      sidebar: {
-        advanced: {
-          label: "Advanced mode",
-          description:
-            "Show Agents, MCP servers and Arcanas in the sidebar. When this is off, the sidebar shows only chats and topics.",
-        },
+      browser_extension: {
+        label: "Use browser extension",
+        ready: "Enables the installed Chat AI Browser Control Chrome extension directly in every chat, without any MCP setup. The assistant can open, read and interact with browser tabs; every tab still needs your approval in the extension window.",
+        checking: "Checking for the browser extension…",
+        not_detected: "The browser extension is not detected in this browser. Install it from the Chrome Web Store (or your organisation's policy), allow this page in the extension, and reload.",
+        not_configured: "The extension is added as an MCP server, but this deployment has no extension ID configured.",
+        inactive_hint: "The switch is on, but the extension is not reachable right now. Tools that need the browser will fail until it is installed and allowed on this page.",
       },
       mcp_tools: {
         label: "MCP tool calls in chats",
@@ -1879,9 +2049,9 @@ export default {
           "Show the confidential/public data switch at the top of every chat. The deployment or brand decides whether the switch exists and whether it can be changed. A chat that is already confidential always keeps its switch visible.",
       },
       feedback: {
-        label: "Send feedback to the operator",
+        label: "Send answer feedback to the operator",
         description:
-          "Show thumbs up/down under each answer. Turning this off removes the rating buttons and stops chat transcripts as well. Confidential chats never send feedback.",
+          "Show thumbs up/down under each answer. The operator's feedback service stores the rating and your comment; while chat transcripts are on below, it also receives the last two turns of the chat. Turning this off removes the buttons and stops transcript sending. Confidential chats never send feedback.",
         transcript: {
           label: "Send chat transcripts",
           description:
@@ -2002,6 +2172,35 @@ export default {
           },
         },
       },
+    },
+    chat_settings_presets: {
+      search_label: "Search saved settings by name",
+      search_placeholder: "Search saved settings",
+      no_matches: "No saved settings match this name",
+      saved_title: "Saved Chat Settings",
+      edit_named: "Edit preset",
+      model_label: "Model",
+      title: "Standard Chat Settings",
+      description: "Select a saved set to edit its model, tools and chat settings.",
+      standard: "Standard",
+      standard_not_set: "No standard saved yet",
+      saved_at: "Saved {{date}}",
+      named: "Named presets",
+      none: "No presets saved yet",
+      remove: "Remove",
+      delete_named: "Delete preset {{name}}",
+      field_label: "Chat settings (load or save)",
+      controls_title: "Standard Chat Settings",
+      controls_description: "Load or save the current chat settings.",
+      load_label: "Chat settings to load",
+      load: "Load into this chat",
+      loaded: "Settings loaded",
+      name_label: "Save chat settings as",
+      name_placeholder: "Name",
+      save: "Save current settings",
+      saved: "Settings saved",
+      overwrite: "Overwrite",
+      overwrite_confirm: "Overwrite the existing setting \"{{name}}\"?",
     },
     default_model: {
       title: "Default Model",
@@ -2218,6 +2417,30 @@ export default {
     logout: "Logout",
   },
   // Import Persona Modal
+  skills: {
+    unload_all: "Unload all",
+    unload_named: "Unload skill {{name}}",
+    enable: "Enable skill",
+    loaded_label: "Loaded skills",
+    import_button: "Import skills",
+    import_title: "Import skills from the persona library",
+    import_hint: "Choose curated skills from the persona library. They are copied into this chat or workspace under .skills and can then be invoked with /skill-name.",
+    import_selected: "Import ({{count}})",
+    importing: "Importing…",
+    imported: "{{count}} skill(s) imported",
+    import_failed: "Could not import skills",
+    button: "Skills",
+    search_placeholder: "Search skills",
+    search_label: "Search skills",
+    loading: "Loading skills…",
+    empty: "No skills found. Add .skills/<name>/SKILL.md in this chat or an attached workspace.",
+    source_chat: "Chat",
+    active_label: "Active skills",
+    remove: "Remove skill {{name}}",
+    resources: "Resources",
+    resource_not_inlined: "not loaded into the prompt",
+    default_prompt: "Apply the {{name}} skill.",
+  },
   persona: {
     selectPersona: "Select Persona",
     browsePersonas: "Browse and import AI personas",
@@ -2241,6 +2464,9 @@ export default {
     selectFolderDescription:
       "Select a category from the sidebar to view personas",
     emptyFolder: "This folder is empty",
+    workspaceSources: "From workspaces",
+    workspace_origin: "From workspace: {{name}}",
+    workspaceSourcesEmpty: "In a workspace, create a folder personas/ and place a JSON persona file there with a messages array and optionally title, model and tool settings. It appears here automatically. A workspace or chat AGENTS.md is offered too.",
     categoryCount: "{{folders}} categories • {{files}} personas",
     chat_label: "Persona chat",
     category_label: "Category",
@@ -2733,7 +2959,41 @@ export default {
       "Warning: Sharing an MCP server may route prompts or data to that server when MCP is used.",
   },
   // Help modals
+  onboarding: {
+    experience: {
+      title: "How much would you like to see?",
+      intro:
+        "Chat AI can stay simple or show workspaces, integrations and editing controls. You can change this at any time from the level icon in the sidebar or Settings → Experience.",
+      stay: "Stay at Beginner",
+      footer:
+        "Your choice only changes what is visible. A deployment or institution can still narrow the options.",
+    },
+  },
   help: {
+    experience: {
+      title: "What each experience level shows",
+      intro:
+        "A level is a view preset. It changes what is visible and which areas may be edited; it never grants access, and a deployment module, brand restriction or course role can still remove an option.",
+      beginner_chat: "Chats and topics, without the integration sections.",
+      beginner_defaults:
+        "Follow-up suggestions and message timestamps start on; the standard memory group is fixed.",
+      beginner_hidden:
+        "No rendering, encryption, Data, tools, chat files or Agentic mode.",
+      intermediate_adds:
+        "Adds workspaces, rendering, encryption, Data, tools and the chat file rail.",
+      intermediate_readonly:
+        "Arcanas and MCP servers are visible but read-only; Agents stay hidden.",
+      intermediate_agentic:
+        "Agentic mode is on and fixed; temperature and top-p remain hidden.",
+      advanced_adds:
+        "Adds Agents, the per-area edit switches and the interface visibility list.",
+      advanced_edits:
+        "Arcanas, MCP servers and Agents become editable again.",
+      advanced_sampling:
+        "Adds the Agentic toggle, temperature/top-p and the title-once switch.",
+      footer:
+        "The level only narrows. Service permissions and the deployment's own gates remain authoritative.",
+    },
     title: "Help",
     choiceproposer:
       "When enabled, Chat AI suggests relevant follow-up prompts after each response. This preference applies to every conversation on this device.",
@@ -2759,6 +3019,15 @@ export default {
       "top_p is a slider from 0 to 1 which adjusts the total population of probabilities considered for the next token. A top_p of 0.1 would mean only the top 10% of cumulative probabilities is considered. Variating top_p has a similar effect on predictability and creativity as temperature.",
   },
   model_selector: {
+    models: "Models",
+    choose_model: "Choose a model",
+    search_models: "Search models",
+    keyboard_hint: "Use the arrow keys to move through models and Enter to select one.",
+    view_mode: "Model view",
+    view_list: "List view",
+    view_extended: "Extended view",
+    view_grid: "Grid view",
+    sort_models: "Sort models",
     change_model: "Change model",
     locked: "The model is set by your institution",
     unavailable:
@@ -2868,6 +3137,7 @@ export default {
     web_search_usage:
       "PRIVACY WARNING: Your chat history may be sent to a search engine (e.g., Google)",
     mcp_usage: "PRIVACY WARNING: Your data may be sent to external servers.",
+    browser_extension_usage: "The assistant can open, read and change tabs in your browser through the installed browser extension. Page content it reads is sent to the model.",
     arcana_export:
       "Warning: Exporting Arcana details to a file may compromise your private data, as it can be accessed by others.",
     mcp_export:
@@ -2909,6 +3179,7 @@ export default {
       "Arcanas are your document collections in SAIA. Open one to upload files, edit per-file tags, start indexing and search its contents. Files are stored and indexed on the server, not in this chat.",
     add: "New Arcana",
     add_empty: "Create your first Arcana",
+    no_collections: "No collections yet.",
     loading: "Loading Arcanas…",
     unavailable: "Not connected to the Arcana service.",
     retry: "Retry",
@@ -3087,6 +3358,31 @@ export default {
     source_markdown_open: "Open the cited pages as Markdown",
     source_failed: "The document could not be opened: {{reason}}",
   },
+  browser_extension: {
+    section_title: "Browser extension",
+    tooltip: "The installed Chat AI Browser Control Chrome extension is a built-in browser integration. It works without MCP servers and applies the per-action permissions for existing and self-created pages; strict mode in the extension asks for every tab.",
+    details_title: "Browser extension",
+    details_hint: "The browser extension is stored internally, but works independently of MCP servers. Configure which actions the assistant may use and how pages it opened itself are handled.",
+    pages_title: "Page permissions",
+    pages_hint: "Existing tabs and pages the assistant opened itself can use different consent. Ask first shows the extension confirmation window; Allow follows Chat AI without the extension window. Strict mode in the extension overrides both.",
+    self_created_label: "Self-created pages",
+    site_rules_title: "Site rules",
+    site_rules_hint: "One hostname per line or comma-separated. Rules match the domain and all subdomains. Blocked sites are always refused; always-ask sites open the extension confirmation window even when the action would otherwise be allowed.",
+    blocked_sites_label: "Blocked sites",
+    always_ask_sites_label: "Always ask",
+    column_action: "Action",
+    permission_ask: "Ask first",
+    permission_allow: "Allow",
+    permission_never: "Never",
+    existing_pages_label: "Existing pages",
+    existing_pages_hint: "Tabs you opened yourself",
+    self_created_hint: "Pages the assistant opened",
+    page_policy_ask: "Ask first",
+    page_policy_relaxed: "Allow without asking",
+    permissions_hint: "Choose per action what happens on existing pages and on self-created pages. Ask first shows the extension confirmation window; Allow runs directly; Never blocks the action for that page category. If both columns are Never the action is hidden from the model. The extension's strict mode still overrides Ask/Allow.",
+    tool_hint: "The browser extension works in this chat when its switch above is on and the extension is enabled in the sidebar. Its permissions and the existing/self-created page categories are configured in the extension dialog.",
+    open_details: "Open details and permissions",
+  },
   mcp: {
     section_title: "MCP Servers",
     tab_public: "Public servers",
@@ -3095,6 +3391,7 @@ export default {
     catalog_removed_toast: "{{name}} removed from the MCP servers.",
     add: "Add MCP server",
     add_empty: "Add an MCP server",
+    no_servers: "No MCP servers configured.",
     edit_title: "Edit MCP server",
     empty: "No MCP servers configured yet.",
     name_label: "Name",
@@ -3126,6 +3423,18 @@ export default {
     tooltip: "MCP servers expose extra tools and files to the assistant through the Model Context Protocol. This app connects to them directly from this device.",
     uses_credentials: "Uses stored credentials",
     transport_https: "Encrypted connection (HTTPS)",
+    transport_extension: "Browser extension connection",
+    transport_extension_hint:
+      "This MCP server runs inside the installed Chat AI browser extension. No local network service is involved.",
+    browser_extension_title: "Chat AI Browser Control extension",
+    browser_extension_name: "Browser control",
+    browser_extension_hint:
+      "The browser extension is installed and allows this page to use its browser tools. No relay service is needed.",
+    browser_extension_not_detected:
+      "The browser extension is not installed or not enabled for this page. Install it in Chrome and reload.",
+    browser_extension_checking: "Looking for the browser extension…",
+    browser_extension_add: "Add browser extension",
+    browser_extension_added: "Added",
     transport_https_hint:
       "Traffic to this MCP server is encrypted with HTTPS.",
     transport_http_local:
@@ -3151,7 +3460,7 @@ export default {
     confirm_auto: "Allow",
     configured: "Configured MCP Servers",
     policy_never_notice:
-      "MCP tool calls in chats are set to Never in Settings → Advanced, so these servers are not used in chats. Your selection is kept and applies again when you switch the setting. Chat AI's own file and workspace tools stay available.",
+      "MCP tool calls in chats are set to Never in Settings → Experience, so these servers are not used in chats. Your selection is kept and applies again when you switch the setting. Chat AI's own file and workspace tools stay available.",
     invalid_url: "Invalid MCP server URL. Edit the server to fix it.",
     status_unchecked: "Not tested — click to test",
     status_checking: "Testing connection",
@@ -3390,6 +3699,7 @@ export default {
     },
     spawn: "Spawn agent",
     add_empty: "Add an agent",
+    no_agents: "No agents added.",
     add_title: "Add agent",
     name_label: "Agent name",
     name_placeholder: "e.g. Research assistant",
@@ -3587,6 +3897,41 @@ export default {
     commands: "Commands",
     compact_command: "Compact the conversation",
   },
+  workspace_instructions: {
+    title: "Workspace instructions",
+    badge: "{{count}} instruction file(s)",
+    badge_attention: "Instructions",
+    badge_title: "View the instructions loaded when this chat started",
+    chat_folder: "Chat folder",
+    chat_source: "chat file",
+    workspace_source: "workspace file",
+    loaded: "Loaded",
+    not_present: "Not present",
+    too_large: "Too large",
+    over_total_limit: "Over total limit",
+    unsupported: "Unsupported",
+    error: "Could not read",
+    large_warning: "Large",
+    empty_file: "The file is empty.",
+    missing_hint: "No AGENTS.md was found when this chat started.",
+    too_large_hint: "The file is larger than 32 KiB and was not loaded.",
+    over_total_limit_hint: "The file did not fit the remaining instruction budget and was not loaded.",
+    unsupported_hint: "Only UTF-8 text files can be loaded.",
+    error_hint: "The file could not be read when this chat started.",
+    frozen_note: "This is the snapshot loaded when the chat started. Later edits apply only to new chats unless you reload them here or the assistant reads the file again itself.",
+    not_loaded: "Not loaded yet",
+    not_loaded_title: "AGENTS.md was found, but it has not been loaded into this chat yet.",
+    not_loaded_hint: "The file is loaded with the first message or through Reload instructions.",
+    unload: "Unload",
+    load_saved: "Load saved instructions",
+    unloaded: "Unloaded",
+    unloaded_note: "The saved instructions are not sent to the model in this chat. Load them again or reload the current files.",
+    unloaded_title: "AGENTS.md is unloaded for this chat",
+    reload: "Reload instructions",
+    reloading: "Reloading…",
+    not_captured: "Instructions are captured when this chat sends its first message.",
+    captured_at: "Captured {{date}}",
+  },
   workspace: {
     new_folder: "New folder",
     new_file: "New file",
@@ -3728,7 +4073,7 @@ export default {
     attach_chat: "Attach chat",
     attach_chat_error: "Could not attach the chat to the workspace",
     attach_session_error: "Could not attach the session to the workspace",
-    new_chat: "New chat in this workspace",
+    new_chat: "New chat in this workspace (inherits its settings)",
     detach_chat: "Detach chat",
     attach_chat_hint: "Attach any chat to this workspace.",
     attach_agent: "Attach agent",
@@ -3745,6 +4090,9 @@ export default {
     agents: "Agents",
     agent: {
       title: "Agent",
+      current: "Current choice: {{agent}}",
+      read_only:
+        "Adding or editing agents needs the Advanced experience level. The current agent stays connected.",
       browser_title: "In-browser Pi agent",
       browser_description:
         "Runs in the browser. No shell, but it can read and write files in the workspace.",
@@ -3773,6 +4121,10 @@ export default {
       "The model gets no file tools. Attachments are still included in the message where their text can be read.",
     workspace_write_access_hint:
       "Let the model change files in the attached workspaces.",
+    memory_group_title: "Memory",
+    memory_group_hint:
+      "New chats in this workspace inherit this memory group unless they choose their own group.",
+    memory_group_label_for: "Memory group for {{workspace}}",
     settings_title: "Local agent",
     attach_from_workspace: "Attach from workspace",
     attach_from_workspace_hint:
@@ -3830,7 +4182,10 @@ export default {
       title: "Storage locations",
       source_broken: "{{name}} is not working right now.",
       source_needs_permission:
-        "{{name}} has lost access permission — open it and allow access again.",
+        "{{name}} has lost access permission — reconnect the folder and allow access. After a browser restart, choose “Allow on every visit” so the permission persists.",
+      permission_expired_hint:
+        "Browser permission for this folder expired. Reconnect and choose “Allow on every visit” in the browser prompt so it stays accessible after a restart.",
+      reconnect: "Reconnect",
       source_unreachable:
         "{{name}} could not be reached — the service is not answering right now.",
       source_error_detail: "{{name}} could not be opened: {{detail}}",
@@ -3917,6 +4272,7 @@ export default {
     add_source: "Add source",
     source_kind: "Source type",
     choose_folder: "Choose folder…",
+    choose_folder_import: "Import folder (copy)…",
     no_sources: "Add a local folder, a Git repository, or an MCP server.",
     select_source: "Select a source to browse its files.",
     source_label: "Label",
@@ -3934,6 +4290,9 @@ export default {
     "kind_saia-rag": "SAIA document collections",
     local_hint:
       "The browser asks for access to the folder. The folder stays on this device and is never uploaded.",
+    local_import_hint:
+      "Firefox does not allow live access to a local folder. The folder will be copied into this workspace's browser storage; later changes in the original folder are not synced back.",
+    import_progress: "Importing files… {{done}} / {{total}}",
     local_unsupported: "This browser cannot open local folders.",
     local_insecure:
       "Opening local folders needs a secure page: use https:// or http://localhost.",

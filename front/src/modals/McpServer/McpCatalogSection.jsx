@@ -133,14 +133,14 @@ function CatalogRow({
 
   return (
     <li className="flex items-start gap-2 rounded-xl border border-base-300/70 bg-base-100 p-2.5">
-      <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-base-200 text-base-content/55">
+      <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-base-200 text-base-content/70">
         <Server className="h-3.5 w-3.5" />
       </span>
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-1.5">
           <span className="truncate text-xs font-semibold">{entry.name}</span>
           {entry.verified && (
-            <span className="text-[10px] text-base-content/30">
+            <span className="text-[10px] text-base-content/70">
               {t("mcp.catalog_verified", { date: entry.verified })}
             </span>
           )}
@@ -156,11 +156,11 @@ function CatalogRow({
           </p>
         )}
         {note && (
-          <p className="mt-1 text-[10px] leading-snug text-base-content/45">
+          <p className="mt-1 text-[10px] leading-snug text-base-content/70">
             {note}
           </p>
         )}
-        <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[10px] text-base-content/45">
+        <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[10px] text-base-content/70">
           <span className="truncate">{host}</span>
           {entry.homepage && (
             <a
@@ -285,7 +285,7 @@ export default function McpCatalogSection({
       </div>
 
       {loading ? (
-        <div className="flex items-center gap-2 text-[11px] text-base-content/55">
+        <div className="flex items-center gap-2 text-[11px] text-base-content/70">
           <Loader2 className="h-3.5 w-3.5 animate-spin" />
           {t("mcp.catalog_loading")}
         </div>
@@ -308,7 +308,7 @@ export default function McpCatalogSection({
       ) : (
         <>
           <div className="flex flex-wrap items-center gap-1">
-            <span className="mr-1 text-[10px] font-semibold uppercase tracking-wide text-base-content/45">
+            <span className="mr-1 text-[10px] font-semibold uppercase tracking-wide text-base-content/70">
               {t("mcp.catalog_show")}
             </span>
             {AUTH_FILTERS.map((filter) => (
@@ -317,13 +317,12 @@ export default function McpCatalogSection({
                 type="button"
                 onClick={() => setAuthFilter(filter.id)}
                 aria-pressed={authFilter === filter.id}
-                aria-label={t(filter.labelKey)}
                 className={`btn btn-xs ${
                   authFilter === filter.id ? "btn-accent" : "btn-ghost"
                 }`}
               >
                 {t(filter.labelKey)}
-                <span className="tabular-nums text-base-content/40">
+                <span className="tabular-nums text-base-content/70">
                   {authCounts[filter.id] ?? 0}
                 </span>
               </button>
@@ -344,7 +343,7 @@ export default function McpCatalogSection({
               </button>
             ))}
             <div className="relative ml-auto min-w-40 flex-1 sm:max-w-56">
-              <Search className="pointer-events-none absolute left-2 top-1/2 h-3 w-3 -translate-y-1/2 text-base-content/40" />
+              <Search className="pointer-events-none absolute left-2 top-1/2 h-3 w-3 -translate-y-1/2 text-base-content/70" />
               <input
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
@@ -368,7 +367,7 @@ export default function McpCatalogSection({
           )}
 
           {groups.length === 0 ? (
-            <p className="text-[11px] text-base-content/55">
+            <p className="text-[11px] text-base-content/70">
               {t("mcp.catalog_empty")}
             </p>
           ) : (
@@ -378,14 +377,14 @@ export default function McpCatalogSection({
                 return (
                   <div key={group.auth}>
                     <div className="flex flex-wrap items-baseline gap-1.5 px-1 py-1">
-                      <span className="text-[10px] font-semibold uppercase tracking-wide text-base-content/55">
+                      <span className="text-[10px] font-semibold uppercase tracking-wide text-base-content/70">
                         {t(meta.labelKey)}
                       </span>
-                      <span className="text-[10px] text-base-content/40">
+                      <span className="text-[10px] text-base-content/70">
                         {t(meta.hintKey)}
                       </span>
                       {group.auth === "oauth" && (
-                        <span className="w-full text-[10px] text-base-content/40">
+                        <span className="w-full text-[10px] text-base-content/70">
                           {t("mcp.catalog_oauth_providers", {
                             providers: group.entries
                               .map((entry) => entry.name)
@@ -414,7 +413,7 @@ export default function McpCatalogSection({
             </div>
           )}
 
-          <div className="flex flex-wrap items-center gap-1 text-[10px] text-base-content/40">
+          <div className="flex flex-wrap items-center gap-1 text-[10px] text-base-content/70">
             <span>{t("mcp.catalog_source_hint")}</span>
             <a
               href={MCP_CATALOG_SOURCE_URL}

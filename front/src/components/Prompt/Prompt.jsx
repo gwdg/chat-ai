@@ -28,10 +28,12 @@ import { useModal } from "../../modals/ModalContext";
 import { useDebounce } from "../../hooks/useDebounce";
 import { useToast } from "../../hooks/useToast";
 import { usePanelLayout } from "../../hooks/usePanelLayout";
+import { useExperience } from "../../hooks/useExperience";
 import { isDataClassificationBlocked } from "../../utils/dataSafety";
 import UndoButton from "../Conversation/UndoButton";
 import { MetaChatSendContext } from "../../context/MetaChatContext";
 import { ArcanaChatSendContext } from "../../context/ArcanaChatContext";
+import { listAvailableSkills } from "../../utils/skills";
 
 export default function Prompt({
   localState,
@@ -40,6 +42,7 @@ export default function Prompt({
   modelsData,
   placeholder,
   sendMessage: sendMessageOverride,
+  workspaceId = null,
 }) {
   const { t } = useTranslation();
   const metaChatSend = useContext(MetaChatSendContext);
@@ -53,6 +56,10 @@ export default function Prompt({
   // indicator, including on a wide landscape phone. Do not render a second
   // pair in the prompt there.
   const { isCompact, isShort } = usePanelLayout();
+  const experience = useExperience(userData);
+  const canChooseModel = experience.ui.model_selector;
+  const modelName =
+    localState?.settings?.model?.name || localState?.settings?.model?.id || "";
   const speechModeAvailable = Boolean(getSpeechModule()) && !sendMessageOverride;
   const speechSession = useSpeechSession({
     localState,
@@ -145,7 +152,7 @@ export default function Prompt({
   // Handle form submission with prompt and files
   const handleSend = async (event, nextPrompt) => {
       event.preventDefault();
-      const promptToSend = typeof nextPrompt === "string" ? nextPrompt : prompt;
+      let promptToSend = typeof nextPrompt === "string" ? nextPrompt : prompt;
       if (promptToSend?.trim() === "" && attachments.length === 0) return;
       if (isDataClassificationBlocked(localState)) {
         notifyError(
@@ -158,6 +165,25 @@ export default function Prompt({
         openModal("unprocessedFiles");
         return;
       }
+      const slash = promptToSend.match(/^\/([A-Za-z0-9_-]+)(?:\s+([\s\S]*))?$/);
+      if (isFeatureEnabled("skills") && slash) {
+        try {
+          const key = slash[1].toLocaleLowerCase();
+          const skills = await listAvailableSkills(localState.id, workspaceId);
+          const matches = skills.filter(
+            (skill) =>
+              skill.id.toLocaleLowerCase() === key ||
+              skill.name.toLocaleLowerCase() === key,
+          );
+          if (matches.length === 1) {
+            const rest = slash[2]?.trim();
+            promptToSend = `Use the skill "${matches[0].id}" for this request.${rest ? ` ${rest}` : ""}`;
+          }
+        } catch (error) {
+          console.warn("Could not invoke skill by slash command", error);
+        }
+      }
+      if (promptToSend?.trim() === "" && attachments.length === 0) return;
       debouncedSave.cancel();
       savePrompt(promptToSend, { clearChoices: true });
       setShouldSend(true);
@@ -236,17 +262,21 @@ export default function Prompt({
           <div className="flex gap-4 items-center justify-center">
             {!ephemeralChat && (
               <>
-                {isFeatureEnabled("workspaces") && (
-                  <WorkspaceAttachButton
+                {isFeatureEnabled("workspaces") &&
+                  experience.seesWorkspaces &&
+                  experience.ui.workspaces && (
+                    <WorkspaceAttachButton
+                      localState={localState}
+                      setLocalState={setLocalState}
+                    />
+                  )}
+                {/* Tools Button */}
+                {experience.level !== "beginner" && experience.ui.tools && (
+                  <ToolsButton
                     localState={localState}
                     setLocalState={setLocalState}
                   />
                 )}
-                {/* Tools Button */}
-                <ToolsButton
-                  localState={localState}
-                  setLocalState={setLocalState}
-                />
               </>
             )}
             {/* Settings Button */}
@@ -255,15 +285,25 @@ export default function Prompt({
               setLocalState={setLocalState}
               userData={userData}
               modelsData={modelsData}
+              workspaceId={workspaceId}
             />
             {/* Model Selector — the compact header keeps its own.
                 It shrinks first, so Abort/Send never lose their place. */}
             <div className={`${isCompact ? "hidden" : "hidden md:flex"} min-w-0`}>
-              <ModelButton
-                localState={localState}
-                setLocalState={setLocalState}
-                modelsData={modelsData}
-              />
+              {canChooseModel ? (
+                <ModelButton
+                  localState={localState}
+                  setLocalState={setLocalState}
+                  modelsData={modelsData}
+                />
+              ) : (
+                <span
+                  className="truncate text-xs font-medium text-base-content/70"
+                  title={t("user_settings.experience.model_locked")}
+                >
+                  {modelName}
+                </span>
+              )}
             </div>
             {/* Data safety indicator */}
             <div className={isCompact ? "hidden" : "hidden md:flex"}>

@@ -82,6 +82,7 @@ export default function ArcanaManager({
   focus,
   onFiles,
   framed = true,
+  readOnly = false,
 }: {
   collection: RagCollection;
   initialTab?: Tab;
@@ -92,6 +93,8 @@ export default function ArcanaManager({
    * that already is the card (the right-hand panel of the collection's page).
    */
   framed?: boolean;
+  /** The user's experience level may be view-only even when the service allows writes. */
+  readOnly?: boolean;
 }) {
   const { t } = useTranslation();
   const { notifySuccess, notifyError } = useToast();
@@ -193,7 +196,8 @@ export default function ArcanaManager({
   const canSetTags = tools.setTags;
   // A description edit needs the service's own tool; an older deployment has
   // only the read side, so the control is not drawn there.
-  const canEditDescription = tools.description && collection.can_write;
+  const canWrite = Boolean(collection.can_write && !readOnly);
+  const canEditDescription = tools.description && canWrite;
 
   const reload = useCallback(async (): Promise<RagFile[] | null> => {
     setLoading(true);
@@ -943,7 +947,7 @@ export default function ArcanaManager({
       className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition ${
         tab === id
           ? "bg-base-200 text-base-content"
-          : "text-base-content/55 hover:bg-base-200/60 hover:text-base-content"
+          : "text-base-content/70 hover:bg-base-200/60 hover:text-base-content"
       }`}
     >
       {icon}
@@ -1046,7 +1050,7 @@ export default function ArcanaManager({
                 className={`min-w-0 flex-1 whitespace-pre-wrap leading-relaxed ${
                   description
                     ? "text-base-content/70"
-                    : "italic text-base-content/45"
+                    : "italic text-base-content/70"
                 }`}
               >
                 {description || t("arcanas.description_empty")}
@@ -1093,7 +1097,7 @@ export default function ArcanaManager({
                   data-guide="arcana-index"
                   className="btn btn-ghost btn-xs gap-1"
                   onClick={() => void index()}
-                  disabled={Boolean(busy) || indexing || !collection.can_write}
+                  disabled={Boolean(busy) || indexing || !canWrite}
                   title={t("arcanas.index")}
                 >
                   {indexing ? (
@@ -1109,7 +1113,7 @@ export default function ArcanaManager({
                 data-guide="arcana-upload"
                 className="btn btn-primary btn-xs gap-1"
                 onClick={() => fileInputRef.current?.click()}
-                disabled={Boolean(busy) || !collection.can_write}
+                disabled={Boolean(busy) || !canWrite}
                 title={
                   busy === "upload" && uploadPart
                     ? t("arcanas.uploading_name", { name: uploadPart.name })
@@ -1176,7 +1180,7 @@ export default function ArcanaManager({
 
         {tab === "files" ? (
           <div className="flex min-h-0 flex-col gap-2">
-            {!collection.can_write && (
+            {!canWrite && (
               <p className="text-xs text-base-content/60">
                 {t("arcanas.read_only_hint")}
               </p>
@@ -1188,7 +1192,7 @@ export default function ArcanaManager({
             )}
             {tags.length > 0 && (
               <div className="flex flex-wrap items-center gap-1">
-                <Tag size={13} className="mr-0.5 text-base-content/45" />
+                <Tag size={13} className="mr-0.5 text-base-content/70" />
                 {tags.map((tag) => (
                   <button
                     key={tag.name}
@@ -1219,7 +1223,7 @@ export default function ArcanaManager({
               </div>
             )}
             {tagFilter.length > 0 && (
-              <p className="text-[11px] text-base-content/55">
+              <p className="text-[11px] text-base-content/70">
                 {t("arcanas.filter_active", {
                   shown: visibleFiles.length,
                   total: files.length,
@@ -1251,13 +1255,10 @@ export default function ArcanaManager({
                           onClick={() => void openPreview(file)}
                           disabled={Boolean(busy)}
                           title={t("arcanas.preview_file", { name: file.name })}
-                          aria-label={t("arcanas.preview_file", {
-                            name: file.name,
-                          })}
                         >
                           <span
                             data-file-type={fileTypeIcon(file.name).type}
-                            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-base-200 text-base-content/55"
+                            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-base-200 text-base-content/70"
                           >
                             {busy === `preview:${file.name}` ? (
                               <Loader2 size={14} className="animate-spin" />
@@ -1272,7 +1273,7 @@ export default function ArcanaManager({
                             >
                               {file.name}
                             </span>
-                            <span className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[10px] text-base-content/50">
+                            <span className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[10px] text-base-content/70">
                               {typeof file.size === "number" && (
                                 <span>{formatBytes(file.size)}</span>
                               )}
@@ -1329,7 +1330,7 @@ export default function ArcanaManager({
                             <Download size={14} />
                           )}
                         </button>
-                        {editableMarkdown(file) && collection.can_write && (
+                        {editableMarkdown(file) && canWrite && (
                           <button
                             type="button"
                             data-guide="arcana-edit-markdown"
@@ -1351,13 +1352,13 @@ export default function ArcanaManager({
                               ? setEditing(null)
                               : startTagEdit(file)
                           }
-                          disabled={!canSetTags || !collection.can_write}
+                          disabled={!canSetTags || !canWrite}
                           title={t("arcanas.edit_tags")}
                           aria-label={t("arcanas.edit_tags")}
                         >
                           <Tag size={14} />
                         </button>
-                        {canRemove && collection.can_write && (
+                        {canRemove && canWrite && (
                           <button
                             type="button"
                             data-guide="arcana-remove"
@@ -1717,7 +1718,7 @@ export default function ArcanaManager({
                     data-guide="arcana-member"
                   >
                     <div className="flex items-center gap-2">
-                      <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-base-200 text-base-content/55">
+                      <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-base-200 text-base-content/70">
                         <Share size={14} />
                       </span>
                       <div className="min-w-0 flex-1">
@@ -1728,7 +1729,7 @@ export default function ArcanaManager({
                           {member.user}
                         </p>
                         {member.kind === "group" && (
-                          <p className="text-[10px] text-base-content/50">
+                          <p className="text-[10px] text-base-content/70">
                             {t("arcanas.share_group")}
                           </p>
                         )}

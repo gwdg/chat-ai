@@ -19,10 +19,14 @@ const mocks = vi.hoisted(() => ({
   onRemoveSource: vi.fn(),
   onToggleSourceReadOnly: vi.fn(),
   onAddDeviceFolder: vi.fn(),
+  reconnect: vi.fn(),
 }));
 
 vi.mock("../../../workspace/useWorkspaceProviders", () => ({
-  useWorkspaceProviders: () => ({ providers: mocks.providers, reconnect: vi.fn() }),
+  useWorkspaceProviders: () => ({
+    providers: mocks.providers,
+    reconnect: mocks.reconnect,
+  }),
 }));
 vi.mock("../../../db", () => ({
   useConversationList: () => mocks.conversations,
@@ -167,6 +171,8 @@ beforeEach(() => {
   mocks.onRemoveSource.mockReset();
   mocks.onToggleSourceReadOnly.mockReset();
   mocks.onAddDeviceFolder.mockReset();
+  mocks.reconnect.mockReset();
+  mocks.reconnect.mockResolvedValue(true);
   localProvider.list.mockReset();
   localProvider.list.mockImplementation(async (path) => ({
     entries:
@@ -306,6 +312,76 @@ describe("WorkspaceSourceBrowser", () => {
       "Project could not be opened: Folder handle is missing",
     );
     expect(localProvider.list).not.toHaveBeenCalled();
+  });
+
+  it("offers a reconnect action and hint on a device source that lost permission", async () => {
+    mocks.sources = [
+      {
+        ...localSource,
+        status: "needs-permission",
+        error: "Permission denied",
+      },
+      ragSource,
+    ];
+    renderBrowser({ target: { drive: "device" } });
+
+    const row = (await screen.findByText("Project")).closest(".group");
+    expect(
+      within(row).getByText(/Browser permission for this folder expired/i),
+    ).toBeInTheDocument();
+    fireEvent.click(
+      within(row).getByRole("button", { name: "Reconnect folder" }),
+    );
+
+    await waitFor(() =>
+      expect(mocks.reconnect).toHaveBeenCalledWith("local-1"),
+    );
+  });
+
+  it("asks for access again when a denied device source is opened", async () => {
+    mocks.sources = [
+      {
+        ...localSource,
+        status: "needs-permission",
+        error: "Permission denied",
+      },
+      ragSource,
+    ];
+    renderBrowser({ target: { drive: "device" } });
+
+    fireEvent.click(await screen.findByText("Project"));
+
+    await waitFor(() =>
+      expect(mocks.reconnect).toHaveBeenCalledWith("local-1"),
+    );
+    expect(await screen.findByText("docs")).toBeInTheDocument();
+    expect(localProvider.list).toHaveBeenCalledWith("/");
+  });
+
+  it("shows the reconnect hint inside a denied source that failed to list", async () => {
+    mocks.sources = [
+      {
+        ...localSource,
+        status: "needs-permission",
+        error: "Permission denied",
+      },
+      ragSource,
+    ];
+    localProvider.list.mockRejectedValueOnce(
+      new Error("Permission denied"),
+    );
+    renderBrowser({ target: { drive: "device", sourceId: "local-1" } });
+
+    expect(
+      await screen.findByText(/Browser permission for this folder expired/i),
+    ).toBeInTheDocument();
+    const button = guide("workspace-source-reconnect");
+    expect(button).toHaveTextContent("Reconnect");
+    fireEvent.click(button);
+
+    await waitFor(() =>
+      expect(mocks.reconnect).toHaveBeenCalledWith("local-1"),
+    );
   });
 
   it("names the lock and the Unmount button in German", async () => {

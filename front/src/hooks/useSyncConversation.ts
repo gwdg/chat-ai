@@ -113,28 +113,28 @@ async function loadConversation(navigate, conversationId, lastConversationId, us
   
   // If no settings are in the URL -> reload earlier conversation
   if (!(sharedSettings || searchParams?.toString())) {
-    // Attempt to reuse earlier conversation
+    // Attempt to reuse earlier conversation. Only its metadata is needed to
+    // decide the target; the full chat is hydrated once the route changes.
+    // Hydrating it here too loaded the whole last conversation twice on `/`.
     if (lastConversationId) {
       // if lastConversationId exists in redux, try to load from dexie
       try {
-        const conversation = await getConversation(lastConversationId);
-        if (!conversation) console.log("Last conversation ", lastConversationId, " not found");
+        const meta = await getConversationMeta(lastConversationId);
+        if (!meta) console.log("Last conversation ", lastConversationId, " not found");
         else targetConversationId = lastConversationId;
       } catch (error) {
         // on error try further
       }
     }
-    // If not working, try using last modified conversation 
+    // If not working, try using last modified conversation
     if (!targetConversationId) {
-      const lastConversationMeta = await getLastModifiedConversationMeta();
-      if (lastConversationMeta !== undefined && lastConversationMeta?.id) {
-        try {
-          const conversation = await getConversation(lastConversationMeta.id);
-          if (!conversation) console.log("Most recent conversation ", lastConversationMeta.id, " not found");
-          else targetConversationId = lastConversationMeta.id;
-        } catch (error) {
-          // on error try further
+      try {
+        const lastConversationMeta = await getLastModifiedConversationMeta();
+        if (lastConversationMeta?.id) {
+          targetConversationId = lastConversationMeta.id;
         }
+      } catch (error) {
+        // on error try further
       }
     }
   } else {

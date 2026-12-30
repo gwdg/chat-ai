@@ -123,6 +123,23 @@ export default function WorkspacePreviewTab({
     setBase(draft ? draft.base : loadedTextRef.current);
   }, [draftKey]);
 
+  // A live preview refresh sends new bytes under the same key. Follow them while
+  // the file has no unsaved edits; a draft stays put until the user saves or
+  // reverts it, and a late refresh after that is adopted on the next render.
+  const incomingText = preview.text ?? "";
+  useEffect(() => {
+    if (!draftKey) return;
+    if (getEditorDraft(draftKey)) return;
+    if (text !== base) return;
+    if (incomingText === text && incomingText === base) return;
+    setText(incomingText);
+    setBase(incomingText);
+  }, [draftKey, incomingText, text, base]);
+
+  useEffect(() => {
+    if (typeof entry.size === "number") setSize(entry.size);
+  }, [entry.size]);
+
   const isImage = fileType === "image";
   // A read-only source (a mount, a chat attachment, a provider without write)
   // has an editor but no way to save, so Edit is not offered at all.
@@ -226,7 +243,7 @@ export default function WorkspacePreviewTab({
   );
 
   const editorFallback = (
-    <div className="flex h-full items-center justify-center text-xs text-base-content/50">
+    <div className="flex h-full items-center justify-center text-xs text-base-content/70">
       {t("common.loading")}
     </div>
   );
@@ -271,7 +288,7 @@ export default function WorkspacePreviewTab({
             )}
           </h2>
           {subtitle && !isCompact && (
-            <p className="truncate text-[11px] text-base-content/50">
+            <p className="truncate text-[11px] text-base-content/70">
               {subtitle}
             </p>
           )}
@@ -371,7 +388,7 @@ export default function WorkspacePreviewTab({
               {t("workspace.unsaved_changes")}
             </span>
           ) : (
-            <span className="text-base-content/40">
+            <span className="text-base-content/70">
               {t("workspace.no_unsaved_changes")}
             </span>
           )}
@@ -452,7 +469,7 @@ export default function WorkspacePreviewTab({
           </>
         ) : showTypst ? (
           typstPane
-        ) : showEditorView ? (
+        ) : showEditorView && !errorText ? (
           // One view per file: undo history, cursor and scroll belong to the file
           // that is open, and the grammar is fetched for it alone. Preview and
           // Edit share that view, so switching modes keeps the position.

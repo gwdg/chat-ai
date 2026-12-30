@@ -38,10 +38,16 @@ export default function RetryButton({
 
   return (
     <Tooltip text={t("common.regenerate")}>
-      <button onClick={handleRetry} className="flex">
+      <button
+        type="button"
+        onClick={handleRetry}
+        aria-label={t("common.regenerate")}
+        title={t("common.regenerate")}
+        className="flex"
+      >
         <RotateCw
+          aria-hidden="true"
           className="h-[20px] w-[20px] cursor-pointer text-accent"
-          alt="icon_retry"
         />
       </button>
     </Tooltip>

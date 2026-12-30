@@ -24,7 +24,7 @@ export default function BrandDisclaimer() {
         [&_h2]:font-semibold [&_h2]:text-base-content [&_h2]:mb-2
         [&_p]:mb-1.5 [&_p:last-child]:mb-0 [&_strong]:font-semibold
         [&_ul]:list-disc [&_ul]:pl-5 [&_ol]:list-decimal [&_ol]:pl-5
-        [&_a]:text-accent [&_a:hover]:underline"
+        [&_a]:text-accent [&_a]:underline"
       dangerouslySetInnerHTML={{ __html: clean }}
     />
   );

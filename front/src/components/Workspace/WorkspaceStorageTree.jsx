@@ -69,6 +69,7 @@ import { useWorkspaceProviders } from "../../workspace/useWorkspaceProviders";
 import {
   WORKSPACE_FILES_CHANGED_EVENT,
   notifyWorkspaceFilesChanged,
+  workspaceFileChangeVersion,
 } from "../../workspace/filesChanged";
 import {
   createWorkspaceRootProvider,
@@ -133,6 +134,7 @@ function StorageRow({ node, depth, api }) {
   const [children, setChildren] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [reconnecting, setReconnecting] = useState(false);
   // A folder a provider cannot list is reported once and then left alone. Without
   // this flag the auto-load effect below retries forever: a failed attempt ends with
   // `children === null` and `loading === false`, which is exactly the state it waits
@@ -176,6 +178,30 @@ function StorageRow({ node, depth, api }) {
     failedRef.current = false;
     await loadChildren();
   }, [loadChildren]);
+
+  const sourceProvider =
+    node.context?.provider ??
+    (node.entry?.mount
+      ? api.providerForSource?.(node.entry.mount.sourceId)
+      : null);
+  const canReconnect =
+    Boolean(error) &&
+    sourceProvider?.kind === "local" &&
+    /permission/i.test(error);
+  const reconnectFolder = async (event) => {
+    event?.stopPropagation?.();
+    if (!sourceProvider || reconnecting) return;
+    setReconnecting(true);
+    try {
+      const connected = await api.reconnectSource?.(sourceProvider.sourceId);
+      if (connected) {
+        failedRef.current = false;
+        await loadChildren();
+      }
+    } finally {
+      setReconnecting(false);
+    }
+  };
 
   // A row that comes back unfolded (after a tab switch) has nothing underneath it yet.
   useEffect(() => {
@@ -279,11 +305,11 @@ function StorageRow({ node, depth, api }) {
         >
           {isDir ? (
             open ? (
-              <ChevronDown size={12} className="shrink-0 text-base-content/50" />
+              <ChevronDown size={12} className="shrink-0 text-base-content/70" />
             ) : (
               <ChevronRight
                 size={12}
-                className="shrink-0 text-base-content/50"
+                className="shrink-0 text-base-content/70"
               />
             )
           ) : draft ? (
@@ -315,7 +341,7 @@ function StorageRow({ node, depth, api }) {
           {isDir ? (
             <Folder size={13} className="shrink-0 text-accent" />
           ) : (
-            <Document size={13} className="shrink-0 text-base-content/50" />
+            <Document size={13} className="shrink-0 text-base-content/70" />
           )}
           <span className="min-w-0 flex-1 truncate text-base-content">
             {label}
@@ -325,7 +351,7 @@ function StorageRow({ node, depth, api }) {
             it), so the column only appears when there is a number to show. */}
         {!isDir && typeof node.entry.size === "number" && (
           <span
-            className="w-14 shrink-0 text-right text-[10px] tabular-nums text-base-content/40"
+            className="w-14 shrink-0 text-right text-[10px] tabular-nums text-base-content/70"
             title={
               node.entry.size > 1024
                 ? `${node.entry.size} B`
@@ -345,7 +371,7 @@ function StorageRow({ node, depth, api }) {
               event.stopPropagation();
               api.deleteRow?.(node);
             }}
-            className="flex h-4 w-4 shrink-0 items-center justify-center rounded text-base-content/35 hover:bg-error/10 hover:text-error"
+            className="flex h-4 w-4 shrink-0 items-center justify-center rounded text-base-content/70 hover:bg-error/10 hover:text-error"
           >
             <TrashCan size={12} />
           </button>
@@ -362,7 +388,7 @@ function StorageRow({ node, depth, api }) {
         {/* The pill always ends the row and keeps one width, so every
             location lines up no matter how long its label is. */}
         {badge && (
-          <span className="inline-flex w-14 shrink-0 items-center justify-center rounded-full border border-base-300 px-1.5 py-px text-[9px] font-medium tracking-wide text-base-content/55">
+          <span className="inline-flex w-14 shrink-0 items-center justify-center rounded-full border border-base-300 px-1.5 py-px text-[9px] font-medium tracking-wide text-base-content/70">
             {badge}
           </span>
         )}
@@ -375,7 +401,7 @@ function StorageRow({ node, depth, api }) {
         >
           {loading && (
             <div
-              className="py-0.5 text-[10px] text-base-content/40"
+              className="py-0.5 text-[10px] text-base-content/70"
               style={{ paddingLeft: 18 + childDepth * 10 }}
             >
               …
@@ -384,20 +410,46 @@ function StorageRow({ node, depth, api }) {
           {!loading && error && (
             <div
               data-guide="workspace-folder-error"
-              className="flex items-start gap-1 py-0.5 text-[10px] text-error"
+              className="flex flex-col gap-1 py-0.5 text-[10px]"
               style={{ paddingLeft: 18 + childDepth * 10 }}
             >
-              <WarningAlt
-                size={12}
-                className="mt-px shrink-0 text-warning"
-                aria-hidden="true"
-              />
-              <span className="break-words">
-                {t("workspace.folder_open_failed", {
-                  name: node.entry.name || node.displayPath,
-                })}
-                {errorDetail ? `: ${errorDetail}` : null}
-              </span>
+              <div className="flex items-start gap-1 text-error">
+                <WarningAlt
+                  size={12}
+                  className="mt-px shrink-0 text-warning"
+                  aria-hidden="true"
+                />
+                <span className="break-words">
+                  {t("workspace.folder_open_failed", {
+                    name: node.entry.name || node.displayPath,
+                  })}
+                  {errorDetail ? `: ${errorDetail}` : null}
+                </span>
+              </div>
+              {canReconnect && (
+                <div
+                  data-guide="workspace-source-permission"
+                  className="ml-4 flex flex-wrap items-center gap-1.5 text-warning"
+                >
+                  <span className="max-w-[26rem] leading-snug">
+                    {t("workspace.source_browser.permission_expired_hint")}
+                  </span>
+                  <button
+                    type="button"
+                    data-guide="workspace-source-reconnect"
+                    onClick={(event) => void reconnectFolder(event)}
+                    disabled={reconnecting}
+                    title={t("workspace.reconnect")}
+                    aria-label={t("workspace.reconnect")}
+                    className="btn btn-warning btn-xs shrink-0 gap-1"
+                  >
+                    {reconnecting && (
+                      <span className="loading loading-spinner loading-xs" />
+                    )}
+                    {t("workspace.source_browser.reconnect")}
+                  </button>
+                </div>
+              )}
             </div>
           )}
           {!loading &&
@@ -432,7 +484,7 @@ export default function WorkspaceStorageTree({
   const mounts = useWorkspaceMounts(workspaceId ?? undefined);
   useWorkspaceChats(workspaceId ?? undefined);
   const conversations = useConversationList() || [];
-  const { providers } = useWorkspaceProviders(sources);
+  const { providers, reconnect } = useWorkspaceProviders(sources);
   // Key session state (open folders, drafts, change events) by the storage this
   // tree shows: a workspace id, or the conversation id for a chat's own tree.
   const storageId = workspaceId ?? conversationId;
@@ -945,6 +997,10 @@ export default function WorkspaceStorageTree({
               // The same change feed the agent's writes use: every open folder
               // re-lists and the moved row is marked as new where it landed.
               notifyWorkspaceFilesChanged(storageId, {
+                path: item.displayPath,
+                kind: "remove",
+              });
+              notifyWorkspaceFilesChanged(storageId, {
                 path: joinPath(target.displayDir, item.entry.name),
                 kind: "create",
               });
@@ -1194,11 +1250,31 @@ export default function WorkspaceStorageTree({
     [conversations],
   );
 
+  const ensureProviderConnected = useCallback(
+    async (provider) => {
+      if (provider.status === "connected") return;
+      if (provider.kind === "local") {
+        const connected = await reconnect(provider.sourceId);
+        if (connected) return;
+        throw new WorkspaceError(
+          provider.status === "needs-permission"
+            ? "PERMISSION_DENIED"
+            : "PROVIDER_ERROR",
+          provider.status === "needs-permission"
+            ? "Permission denied"
+            : "Folder handle is missing",
+        );
+      }
+      await provider.connect();
+    },
+    [reconnect],
+  );
+
   const loadChildren = useCallback(
     async (node) => {
       if (node.context) {
         const { provider, sourcePath, mount } = node.context;
-        if (provider.status !== "connected") await provider.connect();
+        await ensureProviderConnected(provider);
         const page = await provider.list(sourcePath);
         return withProviderChildren(
           { provider, sourcePath, mount },
@@ -1209,7 +1285,7 @@ export default function WorkspaceStorageTree({
         const mount = node.entry.mount;
         const provider = providersRef.current.get(mount.sourceId);
         if (!provider) throw new Error("Source is not available");
-        if (provider.status !== "connected") await provider.connect();
+        await ensureProviderConnected(provider);
         const page = await provider.list(mount.sourcePath);
         return withProviderChildren(
           { provider, sourcePath: mount.sourcePath, mount },
@@ -1228,7 +1304,7 @@ export default function WorkspaceStorageTree({
         displayPath: entry.path,
       }));
     },
-    [rootProvider, workspaceId],
+    [rootProvider, workspaceId, ensureProviderConnected],
   );
 
   const selectTarget = useCallback((node) => {
@@ -1403,6 +1479,10 @@ export default function WorkspaceStorageTree({
         anchorKeyRef.current = null;
         // Re-list through the change feed, which also marks the new row.
         notifyWorkspaceFilesChanged(storageId, {
+          path: current.displayPath,
+          kind: "remove",
+        });
+        notifyWorkspaceFilesChanged(storageId, {
           path: joinPath(folder, name),
           kind: "create",
         });
@@ -1569,6 +1649,10 @@ export default function WorkspaceStorageTree({
     setActionError("");
     try {
       await removeWorkspaceMount(workspaceId, mount.id);
+      notifyWorkspaceFilesChanged(storageId, {
+        path: mount.path,
+        kind: "remove",
+      });
       setSelection([]);
       anchorKeyRef.current = null;
       setTarget(rootTarget());
@@ -1723,7 +1807,7 @@ export default function WorkspaceStorageTree({
                 overwrite: true,
               });
               notifyWorkspaceFilesChanged(storageId, {
-                path: target,
+                path: joinPath(parentPath(node.displayPath), fileName),
                 kind: "create",
               });
               // Leave the image and show its description, selected, so the result
@@ -1731,20 +1815,15 @@ export default function WorkspaceStorageTree({
               return openDescription(fileName, data.byteLength);
             }
           : undefined;
-      try {
-        if (provider.status !== "connected") await provider.connect();
-        const result = await readProviderPreview(provider, {
-          ...node.entry,
-          path: sourcePath,
-          kind: "file",
-        });
-        if (sequence !== previewSeqRef.current) {
-          result.release?.();
-          return;
-        }
-        if ("error" in result) {
-          onPreview({ ...result, key: previewKey });
-        } else {
+      const loadPreview = async () => {
+        try {
+          if (provider.status !== "connected") await provider.connect();
+          const result = await readProviderPreview(provider, {
+            ...node.entry,
+            path: sourcePath,
+            kind: "file",
+          });
+          if ("error" in result) return { ...result };
           const size =
             typeof result.entry.size === "number"
               ? result.entry.size
@@ -1754,9 +1833,8 @@ export default function WorkspaceStorageTree({
           const editable =
             typeof result.text === "string" &&
             (typeof size !== "number" || size <= MAX_EDIT_BYTES);
-          onPreview({
+          return {
             ...result,
-            key: previewKey,
             ...(typst ? { typst } : {}),
             ...(editable
               ? {
@@ -1770,8 +1848,29 @@ export default function WorkspaceStorageTree({
             descriptionExists,
             openDescription,
             ...(saveDescription ? { saveDescription } : {}),
-          });
+          };
+        } catch (reason) {
+          return { entry, error: errorMessage(reason) };
         }
+      };
+      // The pane watches the same change feed as the tree: a write, rename or
+      // delete by the model (or another view) re-reads this file while its
+      // request key stays the same, so the preview follows without a re-click.
+      const live = {
+        storageId,
+        path: node.displayPath,
+        refresh: loadPreview,
+        version: storageId
+          ? workspaceFileChangeVersion(storageId, node.displayPath)
+          : 0,
+      };
+      try {
+        const payload = await loadPreview();
+        if (sequence !== previewSeqRef.current) {
+          payload.release?.();
+          return;
+        }
+        onPreview({ ...payload, key: previewKey, live });
       } catch (reason) {
         if (sequence !== previewSeqRef.current) return;
         onPreview({ entry, error: errorMessage(reason), key: previewKey });
@@ -1814,7 +1913,9 @@ export default function WorkspaceStorageTree({
       );
       for (const file of files) {
         if (failed.has(file.name)) continue;
-        markFile(joinPath(destination.displayDir, file.name), "create");
+        const path = joinPath(destination.displayDir, file.name);
+        markFile(path, "create");
+        notifyWorkspaceFilesChanged(storageId, { path, kind: "create" });
       }
       await destination.reload?.();
     } catch (reason) {
@@ -1854,8 +1955,13 @@ export default function WorkspaceStorageTree({
           await provider.mkdir(path);
         } else {
           await provider.write(path, emptyStream(), { overwrite: false });
-          markFile(joinPath(folder.path, name), "create");
         }
+        const displayPath = joinPath(folder.path, name);
+        markFile(displayPath, "create");
+        notifyWorkspaceFilesChanged(storageId, {
+          path: displayPath,
+          kind: "create",
+        });
         await folder.reload?.();
       },
     };
@@ -1894,6 +2000,9 @@ export default function WorkspaceStorageTree({
     onDropNode: dropOnNode,
     badgeFor,
     labelFor,
+    providerForSource: (sourceId) =>
+      providersRef.current.get(sourceId) ?? null,
+    reconnectSource: reconnect,
     loadChildren,
     registerRow,
     unregisterRow,
@@ -1935,6 +2044,10 @@ export default function WorkspaceStorageTree({
               target.mount ? readOnlyFor({ context: { mount: target.mount } }) : false
             }
             onChanged={() => {
+              notifyWorkspaceFilesChanged(storageId, {
+                path: target.path ?? "/",
+                kind: "modify",
+              });
               bumpRevision();
               target.reload?.();
             }}
@@ -1973,10 +2086,15 @@ export default function WorkspaceStorageTree({
           >
             <DocumentAdd size={14} />
           </button>
-          <div
+          <button
+            type="button"
             data-guide="workspace-trash"
+            role="img"
             title={t("workspace.trash")}
             aria-label={t("workspace.trash")}
+            onClick={() => {
+              if (selection.length) deleteSelection();
+            }}
             onDragOver={dragOverTrash}
             onDragLeave={dragLeaveTrash}
             onDrop={dropOnTrash}
@@ -1984,10 +2102,10 @@ export default function WorkspaceStorageTree({
               dropKey === TRASH_DROP_KEY
                 ? "bg-error/10 text-error ring-1 ring-inset ring-error"
                 : "text-error"
-            }`}
+            } ${selection.length === 0 ? "opacity-50" : ""}`}
           >
             <TrashCan size={14} />
-          </div>
+          </button>
           <div className="ml-auto flex items-center gap-1">
             {selection.length > 1 && (
               <div className="flex shrink-0 items-center gap-0.5">
@@ -2031,19 +2149,6 @@ export default function WorkspaceStorageTree({
                 className="btn btn-ghost btn-xs btn-square shrink-0"
               >
                 <Download size={14} />
-              </button>
-            )}
-            {selection.length > 0 &&
-              selection.every((item) => item.deletable && item.provider) && (
-              <button
-                type="button"
-                data-guide="workspace-delete"
-                onClick={deleteSelection}
-                title={t("common.delete")}
-                aria-label={t("common.delete")}
-                className="btn btn-ghost btn-xs btn-square shrink-0 text-error"
-              >
-                <TrashCan size={14} />
               </button>
             )}
             {allowDetach && selected && (
@@ -2132,7 +2237,7 @@ export default function WorkspaceStorageTree({
           }}
         >
           {showLoading && (
-            <div className="px-2 py-1 text-[10px] text-base-content/40">
+            <div className="px-2 py-1 text-[10px] text-base-content/70">
               {t("common.loading")}
             </div>
           )}
@@ -2183,10 +2288,10 @@ export default function WorkspaceStorageTree({
             })}
           {!showLoading && !rootError && rootEntries?.length === 0 && (
             <div className="flex flex-col items-center gap-2 px-3 py-6 text-center text-[11px] text-base-content/60">
-              <Folder size={20} className="text-base-content/30" />
+              <Folder size={20} className="text-base-content/70" />
               <p>{t("workspace.root_empty_hint")}</p>
               {rootProvider?.capabilities?.write === true && (
-                <p className="text-base-content/45">
+                <p className="text-base-content/70">
                   {t("workspace.drop_files_hint")}
                 </p>
               )}

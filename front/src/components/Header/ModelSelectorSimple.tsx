@@ -15,7 +15,7 @@ import {
 } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { Menu, MenuButton, MenuItem, MenuItems } from "@headlessui/react";
-import { memo, useEffect, useMemo, useRef, useState } from "react";
+import { memo, useEffect, useId, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { BaseModelInfo } from "../../types/models";
 import { modelSupportsReasoning } from "../../utils/modelCapabilities";
@@ -25,6 +25,7 @@ import Tooltip from "../Others/Tooltip";
 import E2eeLock from "../Others/E2eeLock";
 import DemandIndicator from "./DemandIndicator";
 import { isExternalModel } from "../../utils/modelExternality";
+import useRovingFocusNavigation from "../../hooks/useRovingFocusNavigation";
 
 // persist the filter choice for the session. 
 // a page reload starts at "all" again.
@@ -36,15 +37,11 @@ const scopeOptions = [
   { value: "external", labelKey: "model_selector.scope_external" },
 ];
 
-export default function ModelSelectorSimple({ selectedModel, modelsData, onChange, inHeader = false, listOnly = false, onSelected }: { selectedModel: BaseModelInfo | null, modelsData: BaseModelInfo[], inHeader: boolean, onChange: (model: BaseModelInfo) => void, listOnly?: boolean, onSelected?: () => void }) {
+export default function ModelSelectorSimple({ selectedModel, modelsData, onChange, inHeader = false, listOnly = false, autoFocusSearch = false, onSelected }: { selectedModel: BaseModelInfo | null, modelsData: BaseModelInfo[], inHeader: boolean, onChange: (model: BaseModelInfo) => void, listOnly?: boolean, autoFocusSearch?: boolean, onSelected?: () => void }) {
   
   const { t, i18n } = useTranslation();
   const { brand } = useBrand();
   const modelsDocsUrl = localizeBrandValue(brand?.links?.models, i18n.language);
-
-  function setSelectedModel(model: BaseModelInfo | null) {
-    onChange && onChange(model);
-  }
 
   const [searchQuery, setSearchQuery] = useState("");
   const [dropdownOpen, setDropdownOpen] = useState(false);
@@ -54,6 +51,18 @@ export default function ModelSelectorSimple({ selectedModel, modelsData, onChang
 
   // Dropdown close on click outside logic
   const dropdownRef = useRef(null);
+  const triggerRef = useRef(null);
+  const searchRef = useRef(null);
+  const resultsRef = useRef(null);
+  const panelId = useId();
+  const hintId = useId();
+  useEffect(() => {
+    if (listOnly) {
+      if (autoFocusSearch) searchRef.current?.focus();
+      return;
+    }
+    if (dropdownOpen) searchRef.current?.focus();
+  }, [dropdownOpen, listOnly, autoFocusSearch]);
   useEffect(() => {
     function handleClickOutside(event) {
       if (dropdownRef.current && !dropdownRef.current.contains(event.target)) {
@@ -99,6 +108,33 @@ export default function ModelSelectorSimple({ selectedModel, modelsData, onChang
   // While a search query is active the list stays flat so that search
   // still matches against every model name.
   const isSearching = searchQuery.trim() !== "";
+
+  const closePicker = (restoreFocus = false) => {
+    setDropdownOpen(false);
+    if (restoreFocus) {
+      (triggerRef.current || searchRef.current)?.focus();
+    }
+  };
+
+  const chooseModel = (model: BaseModelInfo) => {
+    onChange?.(model);
+    closePicker(!listOnly);
+    onSelected?.();
+  };
+
+  const handleSearchEnter = () => {
+    if (isSearching && filteredModelsList[0]) {
+      chooseModel(filteredModelsList[0]);
+    }
+  };
+
+  const handlePanelKeyDown = useRovingFocusNavigation({
+    containerRef: resultsRef,
+    searchRef,
+    onEscape: () => closePicker(true),
+    onSearchEnter: handleSearchEnter,
+  });
+
   const groupedModels = useMemo(() => {
     if (isSearching) return null;
     const groups = new Map();
@@ -123,10 +159,14 @@ export default function ModelSelectorSimple({ selectedModel, modelsData, onChang
   // use memo to not rerender on search input
   const ListElement = memo(({ idx, model, selected, onClick }: { idx: number, model: BaseModelInfo, selected: boolean, onClick: () => void }) => {
     return (
-      <div
+      <button
+        type="button"
         onClick={onClick}
-        data-index={idx} data-id={model.id} tabIndex={idx}
-        className={`item cursor-pointer my-1 px-2 py-1 hover:bg-base-200 rounded-2xl border bg-base-100 ${selected ? "border-info" : "border-base-300"}`}
+        data-index={idx} data-id={model.id}
+        data-roving-item
+        aria-label={model.company ? `${model.name}, ${model.company}` : model.name}
+        aria-current={selected ? "true" : undefined}
+        className={`item w-full cursor-pointer my-1 px-2 py-1 text-left hover:bg-base-200 rounded-2xl border bg-base-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${selected ? "border-info" : "border-base-300"}`}
       >
         <div className="flex items-center justify-between gap-2 min-w-0">
           <div className="flex items-center gap-2 min-w-0">
@@ -152,7 +192,7 @@ export default function ModelSelectorSimple({ selectedModel, modelsData, onChang
             {modelSupportsReasoning(model) && <Tooltip text={"Thinking"}><FontAwesomeIcon icon={faBrain} /></Tooltip>}
           </div>
         </div>
-      </div>
+      </button>
     );
   });
 
@@ -162,7 +202,17 @@ export default function ModelSelectorSimple({ selectedModel, modelsData, onChang
       {/** Trigger/Input — suppressed when the caller supplies its own **/}
       {!listOnly && (
       <button
+        type="button"
+        ref={triggerRef}
         onClick={() => setDropdownOpen(!dropdownOpen)}
+        aria-expanded={dropdownOpen}
+        aria-controls={panelId}
+        onKeyDown={(event) => {
+          if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+          event.preventDefault();
+          if (dropdownOpen) searchRef.current?.focus();
+          else setDropdownOpen(true);
+        }}
         className={`border border-base-300
                   ${!inHeader && "shadow-md shadow-sm"}  
  w-full text-center desktop:w-full rounded-xl bg-base-100
@@ -198,9 +248,14 @@ export default function ModelSelectorSimple({ selectedModel, modelsData, onChang
 
 
       {/** Dropdown Panel — rendered inline when there is no trigger **/}
-      <div className={listOnly
-        ? "bg-base-100 w-full rounded-2xl pb-2 flex min-h-0 flex-1 flex-col"
-        : `${dropdownOpen ? "" : "hidden"} ${inHeader ? "fixed left-0 top-12 w-screen" : "absolute"} flex flex-col max-h-[80dvh] bg-base-100 z-50 mt-1 w-full rounded-2xl border border-base-300 shadow-2xl dark:shadow-dark pb-4`}>
+      <div
+        id={panelId}
+        role="region"
+        aria-label={t("model_selector.choose_model")}
+        onKeyDown={handlePanelKeyDown}
+        className={listOnly
+          ? "bg-base-100 w-full rounded-2xl pb-2 flex min-h-0 flex-1 flex-col"
+          : `${dropdownOpen ? "" : "hidden"} ${inHeader ? "fixed left-0 top-12 w-screen" : "absolute"} flex flex-col max-h-[80dvh] bg-base-100 z-50 mt-1 w-full rounded-2xl border border-base-300 shadow-2xl dark:shadow-dark pb-4`}>
 
         <div className="px-3 pt-3 pb-2 shrink-0">
           <div className="flex items-center gap-2 rounded-xl border border-base-300 bg-base-200 px-3 py-2 text-xs text-base-content/70">
@@ -221,11 +276,15 @@ export default function ModelSelectorSimple({ selectedModel, modelsData, onChang
         {/** Controls **/}
         <div className={`text-sm flex items-center gap-2 p-2 border-b border-base-300 shrink-0`}>
           <div className="relative flex-1 min-w-0">
-            <FontAwesomeIcon icon={faMagnifyingGlass} className="absolute left-3 top-1/2 -translate-y-1/2 text-base-content/50" />
+            <FontAwesomeIcon icon={faMagnifyingGlass} className="absolute left-3 top-1/2 -translate-y-1/2 text-base-content/70" />
             <input
+              ref={searchRef}
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              type="text" placeholder="Search models…" autoComplete="off" className="input w-full pl-9 text-sm" />
+              type="text" placeholder="Search models…" aria-label={t("model_selector.search_models")}
+              aria-describedby={hintId}
+              autoComplete="off" className="input w-full pl-9 text-sm" />
+            <p id={hintId} className="sr-only">{t("model_selector.keyboard_hint")}</p>
           </div>
 
           {/** Internal / external scope filter **/}
@@ -268,7 +327,8 @@ export default function ModelSelectorSimple({ selectedModel, modelsData, onChang
 
         {/** Results List **/}
         <div
-          id="model-listbox" role="listbox" aria-label="Models" tabIndex={-1}
+          ref={resultsRef}
+          id="model-listbox" role="group" aria-label={t("model_selector.models")}
           className="px-2 flex-1 min-h-0 max-h-96 overflow-auto"
         >
           <div className="rounded-xl overflow-hidden">
@@ -279,7 +339,7 @@ export default function ModelSelectorSimple({ selectedModel, modelsData, onChang
                   return (
                     <ListElement
                       key={group.models[0].id}
-                      onClick={() => { setSelectedModel(group.models[0]); setDropdownOpen(false); onSelected?.(); }}
+                      onClick={() => chooseModel(group.models[0])}
                       idx={0} model={group.models[0]} selected={selectedModel?.id === group.models[0].id} />
                   );
                 }
@@ -289,7 +349,9 @@ export default function ModelSelectorSimple({ selectedModel, modelsData, onChang
                     <button
                       type="button"
                       onClick={() => toggleGroup(group.key)}
-                      className="flex w-full items-center gap-2 my-1 px-2 py-1 text-left cursor-pointer hover:bg-base-200 rounded-2xl border bg-base-100 border-base-300"
+                      data-roving-item
+                      aria-expanded={open}
+                      className="flex w-full items-center gap-2 my-1 px-2 py-1 text-left cursor-pointer hover:bg-base-200 rounded-2xl border bg-base-100 border-base-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
                     >
                       <FontAwesomeIcon
                         icon={open ? faChevronDown : faChevronRight}
@@ -297,7 +359,7 @@ export default function ModelSelectorSimple({ selectedModel, modelsData, onChang
                       />
                       <FontAwesomeIcon icon={faFolder} className="text-accent" />
                       <span className="font-medium truncate">{group.key}</span>
-                      <span className="ml-auto text-[10px] font-normal text-base-content/50">
+                      <span className="ml-auto text-[10px] font-normal text-base-content/70">
                         {group.models.length}
                       </span>
                     </button>
@@ -306,7 +368,7 @@ export default function ModelSelectorSimple({ selectedModel, modelsData, onChang
                         {group.models.map((m, idx) => (
                           <ListElement
                             key={m.id}
-                            onClick={() => { setSelectedModel(m); setDropdownOpen(false); onSelected?.(); }}
+                            onClick={() => chooseModel(m)}
                             idx={idx} model={m} selected={selectedModel?.id === m.id} />
                         ))}
                       </div>
@@ -318,7 +380,7 @@ export default function ModelSelectorSimple({ selectedModel, modelsData, onChang
               filteredModelsList.map((m, idx) => (
                 <ListElement
                   key={m.id}
-                  onClick={() => { setSelectedModel(m); setDropdownOpen(false); onSelected?.(); }}
+                  onClick={() => chooseModel(m)}
                   idx={idx} model={m} selected={selectedModel?.id === m.id} />
               ))
             )}

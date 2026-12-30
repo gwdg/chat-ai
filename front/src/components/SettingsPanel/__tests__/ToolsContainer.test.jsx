@@ -4,6 +4,7 @@ import ToolsContainer from "../ToolsContainer";
 
 const agentMocks = vi.hoisted(() => ({ agent: false, gateway: true }));
 const mcpMocks = vi.hoisted(() => ({ servers: [], policy: "ask" }));
+const experienceMocks = vi.hoisted(() => ({ level: "advanced" }));
 
 vi.mock("react-redux", () => ({
   useDispatch: () => vi.fn(),
@@ -12,6 +13,10 @@ vi.mock("react-redux", () => ({
       user_settings: {
         mcp_servers: mcpMocks.servers,
         mcp_tool_policy: mcpMocks.policy,
+        experience: {
+          level: experienceMocks.level,
+          manage: { arcanas: true, mcp_servers: true, agents: true },
+        },
       },
       interface_settings: { agree_web_search: true },
     }),
@@ -30,6 +35,7 @@ beforeEach(() => {
   agentMocks.gateway = true;
   mcpMocks.servers = [];
   mcpMocks.policy = "ask";
+  experienceMocks.level = "advanced";
 });
 
 const stateWith = (tools) => ({
@@ -250,7 +256,7 @@ describe("ToolsContainer detail pages", () => {
       />,
     );
 
-    fireEvent.click(screen.getByRole("button", { name: "Arcana settings" }));
+    fireEvent.click(screen.getByRole("button", { name: "Arcana Legacy settings" }));
 
     expect(screen.getByPlaceholderText("Arcana id")).toBeInTheDocument();
     expect(
@@ -301,7 +307,7 @@ describe("ToolsContainer detail pages", () => {
   it("asks to enable Arcana before showing its settings", () => {
     render(<ToolsContainer localState={stateWith({})} setLocalState={vi.fn()} />);
 
-    fireEvent.click(screen.getByRole("button", { name: "Arcana settings" }));
+    fireEvent.click(screen.getByRole("button", { name: "Arcana Legacy settings" }));
 
     expect(
       screen.getByText("Turn this tool on to configure it."),
@@ -370,7 +376,7 @@ describe("ToolsContainer detail pages", () => {
       />,
     );
 
-    const row = screen.getByRole("button", { name: "Arcana settings" });
+    const row = screen.getByRole("button", { name: "Arcana Legacy settings" });
     expect(row.textContent).toContain("Legacy");
     fireEvent.click(row);
 
@@ -390,7 +396,7 @@ describe("ToolsContainer detail pages", () => {
     };
     render(<ToolsContainer localState={localState} setLocalState={vi.fn()} />);
 
-    fireEvent.click(screen.getByRole("button", { name: "Arcana settings" }));
+    fireEvent.click(screen.getByRole("button", { name: "Arcana Legacy settings" }));
 
     expect(
       screen.getByText("Turn this tool on to configure it."),
@@ -449,14 +455,14 @@ describe("ToolsContainer Arcana Tools", () => {
 });
 
 describe("ToolsContainer Agentic mode", () => {
-  it("is off by default and turns the agent on without changing the tool list", () => {
+  it("is on by default at Advanced and can be switched off without changing the tool list", () => {
     agentMocks.agent = true;
     const localState = stateWith({ image_generation: true });
     const setLocalState = vi.fn((updater) => updater(localState));
     render(<ToolsContainer localState={localState} setLocalState={setLocalState} />);
 
     const toggle = screen.getByRole("switch", { name: /agentic mode/i });
-    expect(toggle).toHaveAttribute("aria-checked", "false");
+    expect(toggle).toHaveAttribute("aria-checked", "true");
     const rowsBefore = document.querySelectorAll(
       '[data-guide="tools-grid"] > li',
     ).length;
@@ -464,10 +470,28 @@ describe("ToolsContainer Agentic mode", () => {
     fireEvent.click(toggle);
 
     const next = setLocalState.mock.results[0].value;
-    expect(next.settings.agentic_mode).toBe(true);
+    expect(next.settings.agentic_mode).toBe(false);
     expect(
       document.querySelectorAll('[data-guide="tools-grid"] > li').length,
     ).toBe(rowsBefore);
+  });
+
+  it("offers Agentic mode only from the Advanced level", () => {
+    agentMocks.agent = true;
+    experienceMocks.level = "intermediate";
+    render(
+      <ToolsContainer
+        localState={stateWith({ image_generation: true })}
+        setLocalState={vi.fn()}
+      />,
+    );
+
+    expect(
+      screen.queryByRole("switch", { name: /agentic mode/i }),
+    ).not.toBeInTheDocument();
+    expect(
+      document.querySelector('[data-guide="tools-grid"]'),
+    ).toBeInTheDocument();
   });
 
   it("turns Agentic mode off and keeps the same tools on the plain chat path", () => {
@@ -597,7 +621,7 @@ describe("ToolsContainer list layout", () => {
     );
 
     const row = screen
-      .getByRole("button", { name: "Arcana settings" })
+      .getByRole("button", { name: "Arcana Legacy settings" })
       .closest("li");
     const arrow = row.querySelector("svg.lucide-chevron-right").closest("button");
     fireEvent.click(arrow);
@@ -622,17 +646,19 @@ describe("ToolsContainer list layout", () => {
     );
     expect(rows).toHaveLength(toolButtons.length);
     for (const row of rows) {
-      expect(row.querySelector('input[type="checkbox"]')).toBeTruthy();
+      expect(
+        row.querySelector('[role="switch"], button[aria-pressed]'),
+      ).toBeTruthy();
     }
 
     const on = screen.getByRole("button", { name: /image generation/i });
     expect(on).toHaveAttribute("aria-pressed", "true");
-    expect(on.querySelector('input[type="checkbox"]')).toBeChecked();
+    expect(on.querySelector('[role="switch"]')).toBeNull();
     expect(on.parentElement?.tagName).toBe("LI");
 
     const off = screen.getByRole("button", { name: /image modification/i });
     expect(off).toHaveAttribute("aria-pressed", "false");
-    expect(off.querySelector('input[type="checkbox"]')).not.toBeChecked();
+    expect(off.querySelector('[role="switch"]')).toBeNull();
   });
 
   it("disables every row while each switch keeps its own tools state", () => {
@@ -655,19 +681,16 @@ describe("ToolsContainer list layout", () => {
     expect(rows.length).toBeGreaterThan(0);
     for (const row of rows) {
       const control =
-        row.querySelector('button[role="switch"]') ?? row.querySelector("button");
+        row.querySelector('[role="switch"]') ?? row.querySelector("button");
       expect(control).toBeDisabled();
-      expect(control?.querySelector('input[type="checkbox"]')).toBeDisabled();
     }
 
     const on = screen.getByRole("button", { name: /image generation/i });
     expect(on).toBeDisabled();
     expect(on).toHaveAttribute("aria-pressed", "true");
-    expect(on.querySelector('input[type="checkbox"]')).toBeChecked();
 
     const off = screen.getByRole("button", { name: /image modification/i });
     expect(off).toBeDisabled();
     expect(off).toHaveAttribute("aria-pressed", "false");
-    expect(off.querySelector('input[type="checkbox"]')).not.toBeChecked();
   });
 });

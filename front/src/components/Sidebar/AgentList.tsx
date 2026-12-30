@@ -58,6 +58,7 @@ import {
 import AgentSessionList from "../Agent/AgentSessionList";
 import CloseGroupSessionsButton from "../Agent/CloseGroupSessionsButton";
 import { activeSessionIdFor, useOpenAgent } from "../../hooks/useOpenAgent";
+import { useExperience } from "../../hooks/useExperience";
 import {
   selectCollapsedTopics,
   selectExpandedAgents,
@@ -144,6 +145,8 @@ export default function AgentList({
   const navigate = useNavigate();
   const openAgent = useOpenAgent();
   const { openModal } = useModal();
+  const { canManage } = useExperience();
+  const canManageAgents = canManage("agents");
   const { notifyError } = useToast();
   const agents = useAgents();
   // The pinned section reuses these rows, so it renders only the pinned agents.
@@ -585,31 +588,39 @@ export default function AgentList({
           <span className="block truncate">{t("agents.section_title")}</span>
         </Tooltip>
       </button>
-      <span className="text-[11px] font-normal tabular-nums text-base-content/35">
+      <span className="text-[11px] font-normal tabular-nums text-base-content/70">
         {listedAgents.length}
       </span>
-      <button
-        type="button"
-        onClick={spawn}
-        data-guide="agents-spawn"
-        className="flex h-6 w-6 items-center justify-center rounded-md text-base-content/50 transition hover:bg-base-200 hover:text-accent"
-        title={t("agents.spawn")}
-        aria-label={t("agents.spawn")}
-      >
-        <Add size={15} />
-      </button>
+      {canManageAgents && (
+        <button
+          type="button"
+          onClick={spawn}
+          data-guide="agents-spawn"
+          className="flex h-6 w-6 items-center justify-center rounded-md text-base-content/70 transition hover:bg-base-200 hover:text-accent"
+          title={t("agents.spawn")}
+          aria-label={t("agents.spawn")}
+        >
+          <Add size={15} />
+        </button>
+      )}
     </div>
   );
 
   const body = (variant === "all" && collapsed) ? null : listedAgents.length === 0 ? (
-    <button
-      type="button"
-      onClick={spawn}
-      data-guide="agents-spawn-empty"
-      className="flex w-full items-center gap-1.5 rounded-xl border border-dashed border-base-300 px-3 py-2 text-left text-xs text-base-content/60 transition hover:border-accent/40 hover:bg-base-200/60"
-    >
-      {t("agents.add_empty")}
-    </button>
+    canManageAgents ? (
+      <button
+        type="button"
+        onClick={spawn}
+        data-guide="agents-spawn-empty"
+        className="flex w-full items-center gap-1.5 rounded-xl border border-dashed border-base-300 px-3 py-2 text-left text-xs text-base-content/60 transition hover:border-accent/40 hover:bg-base-200/60"
+      >
+        {t("agents.add_empty")}
+      </button>
+    ) : (
+      <p className="px-2 py-1 text-xs text-base-content/50">
+        {t("agents.no_agents")}
+      </p>
+    )
   ) : (
     <div className="space-y-0.5">
       {listedAgents.map((agent) => {
@@ -638,7 +649,7 @@ export default function AgentList({
               <button
                 type="button"
                 onClick={() => toggleSessions(agent.id)}
-                className="flex h-5 w-4 shrink-0 items-center justify-center rounded text-base-content/40 hover:bg-base-300 hover:text-base-content"
+                className="flex h-6 w-6 shrink-0 items-center justify-center rounded text-base-content/70 hover:bg-base-300 hover:text-base-content"
                 title={t("agents.sessions")}
                 aria-label={t("agents.sessions")}
                 aria-expanded={sessionOpen}
@@ -662,7 +673,7 @@ export default function AgentList({
                 >
                   <span className={`h-2 w-2 rounded-full ${statusClass}`} />
                 </span>
-                <Bot size={14} className="shrink-0 text-base-content/50" />
+                <Bot size={14} className="shrink-0 text-base-content/70" />
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-xs leading-relaxed">
                     {agent.name}
@@ -676,7 +687,7 @@ export default function AgentList({
                 type="button"
                 onClick={() => void createSession(agent)}
                 disabled={creatingSession === agent.id}
-                className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-base-content/45 transition hover:bg-base-300 hover:text-base-content disabled:opacity-50"
+                className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-base-content/70 transition hover:bg-base-300 hover:text-base-content disabled:opacity-50"
                 title={t("agents.new_session")}
                 aria-label={t("agents.new_session")}
               >
@@ -694,14 +705,14 @@ export default function AgentList({
                 <Popover className="relative shrink-0">
                   <PopoverButton
                     data-guide="agent-menu"
-                    className="flex h-6 w-6 items-center justify-center rounded-md text-base-content/40 opacity-0 transition hover:bg-base-300 hover:text-base-content focus:opacity-100 group-hover:opacity-100"
+                    className="flex h-6 w-6 items-center justify-center rounded-md text-base-content/70 opacity-0 transition hover:bg-base-300 hover:text-base-content focus-visible:opacity-100 group-hover:opacity-100 touch:opacity-100"
                     title={t("agents.options")}
                     aria-label={t("agents.options")}
                   >
                     <OverflowMenuVertical size={16} />
                   </PopoverButton>
                   <PopoverPanel
-                    anchor="bottom end"
+                    anchor={{ to: "bottom end", gap: 4, padding: 8 }}
                     className="z-50 w-44 rounded-xl border border-base-300 bg-base-100 p-1 shadow-lg"
                   >
                     {({ close }) => (
@@ -755,28 +766,33 @@ export default function AgentList({
                             </button>
                           )
                         ) : null}
-                        <button
-                          type="button"
-                          onClick={() => {
-                            close();
-                            openModal("agentEdit", { agent });
-                          }}
-                          className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-xs text-base-content/80 transition hover:bg-base-200"
-                        >
-                          <Edit size={14} />
-                          {t("common.edit")}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            close();
-                            void remove(agent);
-                          }}
-                          className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-xs text-error transition hover:bg-error/10"
-                        >
-                          <TrashCan size={14} />
-                          {t("agents.remove")}
-                        </button>
+                        {canManageAgents && (
+                          <>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                close();
+                                openModal("agentEdit", { agent });
+                              }}
+                              className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-xs text-base-content/80 transition hover:bg-base-200"
+                            >
+                              <Edit size={14} />
+                              {t("common.edit")}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                close();
+                                void remove(agent);
+                              }}
+                              className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-xs text-error transition hover:bg-error/10"
+                            >
+                              <TrashCan size={14} />
+                              {t("agents.remove")}
+                            </button>
+                          </>
+                        )}
+
                       </>
                     )}
                   </PopoverPanel>
@@ -872,12 +888,12 @@ export default function AgentList({
                             : ""
                         }`}
                       >
-                        <div className="flex items-center gap-1 rounded-md px-1 py-0.5 text-[10px] text-base-content/55">
+                        <div className="flex items-center gap-1 rounded-md px-1 py-0.5 text-[10px] text-base-content/70">
                           <button
                             type="button"
                             disabled={sessionIds.size === 0}
                             onClick={() => dispatch(toggleTopic(groupKey))}
-                            className={`flex h-4 w-4 shrink-0 items-center justify-center rounded text-base-content/40 ${
+                            className={`flex h-6 w-6 shrink-0 items-center justify-center rounded text-base-content/70 ${
                               sessionIds.size > 0
                                 ? "hover:bg-base-300 hover:text-base-content"
                                 : "cursor-default opacity-30"
@@ -914,7 +930,7 @@ export default function AgentList({
                             ]}
                             groupName={workspace.name}
                           />
-                          <span className="shrink-0 tabular-nums text-base-content/35">
+                          <span className="shrink-0 tabular-nums text-base-content/70">
                             {sessionIds.size}
                           </span>
                           <button
@@ -923,7 +939,7 @@ export default function AgentList({
                               void createSession(agent, workspace.id)
                             }
                             disabled={creatingSession === agent.id}
-                            className="flex h-4 w-4 shrink-0 items-center justify-center rounded text-base-content/40 hover:bg-base-300 hover:text-base-content disabled:opacity-50"
+                            className="flex h-4 w-4 shrink-0 items-center justify-center rounded text-base-content/70 hover:bg-base-300 hover:text-base-content disabled:opacity-50"
                             title={t("agents.new_session")}
                             aria-label={t("agents.new_session")}
                           >
@@ -971,11 +987,11 @@ export default function AgentList({
                   })}
                   {unassigned.size > 0 && (
                     <div>
-                      <div className="flex items-center gap-1 px-1 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-base-content/45">
+                      <div className="flex items-center gap-1 px-1 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-base-content/70">
                         <button
                           type="button"
                           onClick={() => dispatch(toggleTopic(unassignedKey))}
-                          className="flex h-4 w-4 shrink-0 items-center justify-center rounded text-base-content/40 hover:bg-base-300 hover:text-base-content"
+                          className="flex h-6 w-6 shrink-0 items-center justify-center rounded text-base-content/70 hover:bg-base-300 hover:text-base-content"
                           title={t("agents.sessions_in_workspace", {
                             workspace: t("agents.unassigned_sessions"),
                           })}

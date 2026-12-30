@@ -17,6 +17,7 @@ import { SECTION_RHYTHM } from "./sectionSpacing";
 
 import { useModal } from "../../modals/ModalContext";
 import { useToast } from "../../hooks/useToast";
+import { useExperience } from "../../hooks/useExperience";
 import {
   useSaiaRagAccessWithReload,
   SAIA_RAG_AVAILABLE,
@@ -57,6 +58,8 @@ export default function ArcanaList() {
   const navigate = useNavigate();
   const location = useLocation();
   const { openModal } = useModal();
+  const { canManage } = useExperience();
+  const canManageArcanas = canManage("arcanas");
   const { notifySuccess, notifyError } = useToast();
   const { access, reload } = useSaiaRagAccessWithReload();
   const available = access === SAIA_RAG_AVAILABLE;
@@ -125,27 +128,37 @@ export default function ArcanaList() {
           </Tooltip>
         </button>
         {available && (
-          <span className="text-[11px] font-normal tabular-nums text-base-content/35">
+          <span className="text-[11px] font-normal tabular-nums text-base-content/70">
             {collections.length}
           </span>
         )}
-        <button
-          type="button"
-          onClick={() => openModal("arcanaCreate")}
-          disabled={!available}
-          data-guide="arcanas-add"
-          className="flex h-6 w-6 items-center justify-center rounded-md text-base-content/50 transition hover:bg-base-200 hover:text-accent disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-base-content/50"
-          title={available ? t("arcanas.add") : t("arcanas.unavailable")}
-          aria-label={t("arcanas.add")}
-        >
-          <Add size={15} />
-        </button>
+        {available && !canManageArcanas && (
+          <span
+            className="rounded-full bg-base-200 px-1.5 py-0.5 text-[10px] font-semibold text-base-content/55"
+            title={t("user_settings.experience.read_only_until_advanced")}
+          >
+            {t("arcanas.role_reader")}
+          </span>
+        )}
+        {canManageArcanas && (
+          <button
+            type="button"
+            onClick={() => openModal("arcanaCreate")}
+            disabled={!available}
+            data-guide="arcanas-add"
+            className="flex h-6 w-6 items-center justify-center rounded-md text-base-content/70 transition hover:bg-base-200 hover:text-accent disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-base-content/70"
+            title={available ? t("arcanas.add") : t("arcanas.unavailable")}
+            aria-label={t("arcanas.add")}
+          >
+            <Add size={15} />
+          </button>
+        )}
       </div>
 
       {collapsed ? null : !available ? (
         <div
           data-guide="arcanas-unavailable"
-          className="flex items-start gap-1.5 px-2 py-1 text-xs text-base-content/50"
+          className="flex items-start gap-1.5 px-2 py-1 text-xs text-base-content/70"
         >
           <span className="min-w-0 flex-1">
             {t(
@@ -178,17 +191,23 @@ export default function ArcanaList() {
           </button>
         </div>
       ) : !loaded && loading ? (
-        <p className="px-2 py-1 text-xs text-base-content/50">
+        <p className="px-2 py-1 text-xs text-base-content/70">
           {t("arcanas.loading")}
         </p>
       ) : collections.length === 0 ? (
-        <button
-          type="button"
-          onClick={() => openModal("arcanaCreate")}
-          className="flex w-full items-center gap-1.5 rounded-xl border border-dashed border-base-300 px-3 py-2 text-left text-xs text-base-content/60 transition hover:border-accent/40 hover:bg-base-200/60"
-        >
-          {t("arcanas.add_empty")}
-        </button>
+        canManageArcanas ? (
+          <button
+            type="button"
+            onClick={() => openModal("arcanaCreate")}
+            className="flex w-full items-center gap-1.5 rounded-xl border border-dashed border-base-300 px-3 py-2 text-left text-xs text-base-content/60 transition hover:border-accent/40 hover:bg-base-200/60"
+          >
+            {t("arcanas.add_empty")}
+          </button>
+        ) : (
+          <p className="px-2 py-1 text-xs text-base-content/50">
+            {t("arcanas.no_collections")}
+          </p>
+        )
       ) : (
         <div className="space-y-0.5">
           {collections.map((collection) => {
@@ -233,7 +252,7 @@ export default function ArcanaList() {
                     <span className="block truncate text-xs font-medium">
                       {collection.name}
                     </span>
-                    <span className="block truncate text-[10px] text-base-content/45">
+                    <span className="block truncate text-[10px] text-base-content/70">
                       {collection.shared
                         ? t("arcanas.shared_by", {
                             owner: collection.owner,
@@ -245,7 +264,7 @@ export default function ArcanaList() {
                 </button>
                 <Popover className="relative shrink-0">
                   <PopoverButton
-                    className={`flex h-6 w-6 items-center justify-center rounded-md text-base-content/40 transition hover:bg-base-300 hover:text-base-content focus:opacity-100 group-hover:opacity-100 ${
+                    className={`flex h-6 w-6 items-center justify-center rounded-md text-base-content/70 transition hover:bg-base-300 hover:text-base-content focus-visible:opacity-100 group-hover:opacity-100 touch:opacity-100 ${
                       window.innerWidth < 1024 ? "opacity-100" : "opacity-0"
                     }`}
                     title={t("arcanas.options")}
@@ -254,7 +273,7 @@ export default function ArcanaList() {
                     <OverflowMenuVertical size={16} />
                   </PopoverButton>
                   <PopoverPanel
-                    anchor="bottom end"
+                    anchor={{ to: "bottom end", gap: 4, padding: 8 }}
                     className="z-50 w-48 rounded-xl border border-base-300 bg-base-100 p-1 shadow-lg"
                   >
                     {({ close }) => (
@@ -270,20 +289,22 @@ export default function ArcanaList() {
                           <Document size={14} />
                           {t("arcanas.open_files")}
                         </button>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            close();
-                            openManager(collection, {
-                              initialTab: "files",
-                              focus: "upload",
-                            });
-                          }}
-                          className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-xs text-base-content/80 transition hover:bg-base-200"
-                        >
-                          <Add size={14} />
-                          {t("arcanas.add_files")}
-                        </button>
+                        {canManageArcanas && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              close();
+                              openManager(collection, {
+                                initialTab: "files",
+                                focus: "upload",
+                              });
+                            }}
+                            className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-xs text-base-content/80 transition hover:bg-base-200"
+                          >
+                            <Add size={14} />
+                            {t("arcanas.add_files")}
+                          </button>
+                        )}
                         <button
                           type="button"
                           onClick={() => {
@@ -295,7 +316,7 @@ export default function ArcanaList() {
                           <Search size={14} />
                           {t("arcanas.search")}
                         </button>
-                        {collection.can_manage && (
+                        {canManageArcanas && collection.can_manage && (
                           <button
                             type="button"
                             onClick={() => {

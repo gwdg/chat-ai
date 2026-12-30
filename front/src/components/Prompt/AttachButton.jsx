@@ -14,6 +14,7 @@ import Tooltip from "../Others/Tooltip";
 import AttachFromWorkspacePanel from "../Workspace/AttachFromWorkspacePanel";
 import { useAttachments } from "../../hooks/useAttachments";
 import { useChatWorkspaces } from "../../db/workspaceDb";
+import { useExperience } from "../../hooks/useExperience";
 import { isFeatureEnabled } from "../../config/deployment";
 
 // The two choices live inside the panel, so their state resets when it unmounts.
@@ -77,11 +78,15 @@ export default function AttachButton({
     const hiddenFileInput = useRef(null);
     const { addAttachments } = useAttachments();
 
+    const experience = useExperience();
     const links = useChatWorkspaces(localState?.id);
     const workspaceIds = [...new Set(links.map((link) => link.workspaceId))];
     // A deployment without the workspaces feature never offers a workspace pick.
     const hasWorkspace =
-        isFeatureEnabled("workspaces") && workspaceIds.length > 0;
+        isFeatureEnabled("workspaces") &&
+        workspaceIds.length > 0 &&
+        experience.seesWorkspaces &&
+        experience.ui.workspaces;
 
     // Trigger file input click
     const openFilePicker = () => {
@@ -105,6 +110,7 @@ export default function AttachButton({
             ref={hiddenFileInput}
             multiple
             onChange={handleFilesChange}
+            hidden
             className="hidden"
         />
     );
@@ -114,12 +120,15 @@ export default function AttachButton({
             <>
                 {fileInput}
                 <Tooltip text={t("conversation.prompt.attach")}>
-                    <Attachment
-                        size={24}
-                        className="cursor-pointer flex text-accent"
+                    <button
+                        type="button"
                         onClick={openFilePicker}
+                        aria-label={t("conversation.prompt.attach")}
                         data-guide="attach-file"
-                    />
+                        className="flex cursor-pointer items-center justify-center rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                    >
+                        <Attachment size={24} className="text-accent" aria-hidden="true" />
+                    </button>
                 </Tooltip>
             </>
         );
@@ -129,7 +138,7 @@ export default function AttachButton({
         <Popover className="relative flex">
             {fileInput}
             <PopoverButton
-                className="h-[30px] w-[30px] flex items-center justify-center cursor-pointer focus:outline-none"
+                className="h-[30px] w-[30px] flex items-center justify-center cursor-pointer rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
                 aria-label={t("conversation.prompt.attach")}
                 data-guide="attach-file"
             >
@@ -146,7 +155,7 @@ export default function AttachButton({
                 leaveTo="opacity-0 translate-y-1"
             >
                 <PopoverPanel
-                    anchor="top"
+                    anchor={{ to: "top", gap: 4, padding: 8 }}
                     className="z-[60] mb-2 w-72 max-w-[calc(100vw-2rem)] max-h-[70vh] overflow-y-auto rounded-xl border border-base-300 bg-base-100 p-2 shadow-xl"
                 >
                     <AttachMenu

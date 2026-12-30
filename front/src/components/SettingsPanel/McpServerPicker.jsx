@@ -7,10 +7,15 @@ import McpServerIcon from "../Others/McpServerIcon";
 import McpTransportIndicator from "../Others/McpTransportIndicator";
 
 import { selectGlobalMcpServers } from "../../Redux/reducers/userSettingsReducer";
+import { isBrowserExtensionMcpUrl } from "../../agent/chromeExtensionMcp";
 
 export default function McpServerPicker({ localState, setLocalState, disabled = false }) {
   const { t } = useTranslation();
-  const servers = useSelector(selectGlobalMcpServers) ?? [];
+  // The browser extension is built in and switched on in Chat preferences;
+  // it is not part of the per-chat MCP server selection.
+  const servers = (useSelector(selectGlobalMcpServers) ?? []).filter(
+    (server) => !isBrowserExtensionMcpUrl(server.url),
+  );
   const selectedIds = new Set(
     Array.isArray(localState?.settings?.mcp_local_server_ids)
       ? localState.settings.mcp_local_server_ids
@@ -90,7 +95,7 @@ export default function McpServerPicker({ localState, setLocalState, disabled = 
                 </span>
                 <McpTransportIndicator server={server} size={11} />
                 {serverDisabled && (
-                  <span className="shrink-0 text-[10px] text-base-content/50">
+                  <span className="shrink-0 text-[10px] text-base-content/70">
                     {t("mcp.server_disabled")}
                   </span>
                 )}

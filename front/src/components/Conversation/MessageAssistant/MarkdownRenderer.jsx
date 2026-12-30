@@ -574,13 +574,31 @@ export const preprocessLaTeX = (content) => {
     }
   );
 
+  // remark-math pairs dollars without honouring TeX escapes, so a literal
+  // dollar inside math (currency such as \frac{\$}{€}) would close the math
+  // early. KaTeX accepts \char"24 as the same glyph without a dollar character.
+  const protectMathDollars = (body) =>
+    body.replace(/(?<!\\)\\\$/g, '\\char"24 ');
+
   processedContent = processedContent.replace(/<<LATEX_(\d+)>>/g, (_, i) => {
     // Convert \[...\] and \(...\) to the $$/$ delimiters remark-math expects
     // here, on the matched math only, so code blocks and math bodies (e.g.
-    // the "\\[4pt]" row separator) are never rewritten.
+    // the "\\[4pt]" row separator) are never rewritten. Display math gets its
+    // own block: remark-math only creates a display node when the delimiters
+    // have line breaks inside them.
     const latex = latexExpressions[parseInt(i)];
-    if (latex.startsWith("\\[")) return `$$${latex.slice(2, -2)}$$`;
-    if (latex.startsWith("\\(")) return `$${latex.slice(2, -2)}$`;
+    if (latex.startsWith("\\[")) {
+      return `\n\n$$\n${protectMathDollars(latex.slice(2, -2))}\n$$\n\n`;
+    }
+    if (latex.startsWith("\\(")) {
+      return `$${protectMathDollars(latex.slice(2, -2))}$`;
+    }
+    if (latex.startsWith("$$")) {
+      return `\n\n$$\n${protectMathDollars(latex.slice(2, -2))}\n$$\n\n`;
+    }
+    if (latex.startsWith("$")) {
+      return `$${protectMathDollars(latex.slice(1, -1))}$`;
+    }
     return latex;
   });
 
@@ -952,6 +970,7 @@ export const SafeMarkdown = ({
   enableKatex = true,
   renderHtml = false,
   loadExternal = true,
+  extraRemarkPlugins = [],
 }) => {
   const rehypeKatex = useRehypeKatex(
     enableKatex &&
@@ -965,7 +984,7 @@ export const SafeMarkdown = ({
     // html node is scrubbed by remarkSanitizeHtml (DOMPurify allowlist) before
     // rehype-raw turns it into live elements — never enable rehype-raw without
     // that sanitizer (see remarkHtmlAsText in ThinkingBlock.jsx).
-    const remarkPlugins = [remarkGfm];
+    const remarkPlugins = [remarkGfm, ...extraRemarkPlugins];
     if (enableKatex) remarkPlugins.push(remarkMath);
     if (renderHtml)
       remarkPlugins.push([remarkSanitizeHtml, { loadExternal }]);

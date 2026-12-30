@@ -119,6 +119,34 @@ describe("data safety warning", () => {
     expect(screen.getByText(/external model or external tools/i)).toBeInTheDocument();
   });
 
+  it("warns when web search is enabled in the agent module", () => {
+    render(
+      <DataSafetyText
+        localState={localState({
+          model: { name: "Internal" },
+          enable_tools: false,
+          tools: { web_search: true },
+        })}
+        userData={{}}
+      />,
+    );
+    expect(screen.getByText(/external model or external tools/i)).toBeInTheDocument();
+  });
+
+  it("turns the privacy symbol into the warning tone when web search is on", () => {
+    renderSafety(makeStore(), {
+      model: { id: "qwen-a", name: "Internal" },
+      tools: { web_search: true },
+    });
+
+    const button = screen.getByRole("button", {
+      name: /you are using an external model/i,
+    });
+    expect(button.className).toMatch(/text-warning/);
+    expect(button.className).not.toMatch(/text-success/);
+    expect(screen.getByText(/external model or external tools/i)).toBeInTheDocument();
+  });
+
   it("stays silent for safe local settings", () => {
     const { container } = render(
       <DataSafetyText

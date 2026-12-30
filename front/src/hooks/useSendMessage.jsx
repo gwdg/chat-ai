@@ -17,6 +17,14 @@ import {
   selectMcpToolPolicy,
 } from "../Redux/reducers/userSettingsReducer";
 import { isFeatureEnabled } from "../config/deployment";
+import { resolveMemoryGroup } from "../utils/memoryGroups";
+import {
+  getConversationWorkspaceIds,
+  listWorkspacesByIds,
+} from "../db/workspaceDb";
+import { getFolder } from "../db";
+import { useExperience } from "./useExperience";
+import { experienceDefaults } from "../config/experience";
 
 export function useSendMessage() {
   const dispatch = useDispatch();
@@ -31,6 +39,7 @@ export function useSendMessage() {
   const suggestUserPrompts = useSelector(selectSuggestUserPrompts);
   const setTitleOnce = useSelector(selectSetTitleOnce);
   const mcpToolPolicy = useSelector(selectMcpToolPolicy);
+  const experience = useExperience();
   const metaSendMessage = useContext(MetaChatSendContext);
   const arcanaSendMessage = useContext(ArcanaChatSendContext);
 
@@ -50,16 +59,32 @@ export function useSendMessage() {
     // A deployment or brand without the memories feature gets neither recall nor
     // learning, even if a stored profile still carries a memory mode.
     const memoriesEnabled = isFeatureEnabled("memories");
-    const groupOverride = localState?.settings?.memory_group_override;
-    const requestedGroup =
-      groupOverride && groupOverride !== "default"
-        ? groupOverride
-        : defaultMemoryGroup;
+    let attachedWorkspaces = [];
+    let folder = null;
+    try {
+      if (localState?.id) {
+        const workspaceIds = await getConversationWorkspaceIds(localState.id);
+        attachedWorkspaces = await listWorkspacesByIds(workspaceIds);
+      }
+      if (localState?.folderId) {
+        folder = (await getFolder(localState.folderId)) ?? null;
+      }
+    } catch {
+      attachedWorkspaces = [];
+      folder = null;
+    }
+    // Beginner always uses the standard memory group: the group chooser is
+    // hidden in the profile and the chat settings.
     const effectiveMemoryGroup =
-      requestedGroup === "default" ||
-      memoryGroups.some((group) => group.id === requestedGroup)
-        ? requestedGroup
-        : "default";
+      experienceDefaults(experience.level).memoryGroup === "default"
+        ? "default"
+        : resolveMemoryGroup({
+            settings: localState?.settings,
+            memoryGroups,
+            defaultMemoryGroup,
+            workspaces: attachedWorkspaces,
+            folder,
+          }).groupId;
     const groupMemories = memories.filter(
       (memory) => (memory.groupId ?? "default") === effectiveMemoryGroup,
     );
@@ -82,6 +107,7 @@ export function useSendMessage() {
         formSubmission,
         setTitleOnce,
         speechMode,
+        experienceLevel: experience.level,
       });
     } finally {
       window.dispatchEvent(new Event("chatai:message-complete"));

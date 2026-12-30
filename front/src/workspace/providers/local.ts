@@ -98,21 +98,52 @@ export class LocalProvider implements FileProvider {
     }
     this.root = handle;
     const state = await permission(handle, this.permissionMode);
-    if (state !== "granted") {
-      this.status = "needs-permission";
-      throw new WorkspaceError("PERMISSION_DENIED");
+    if (state === "granted") {
+      this.status = "connected";
+      return;
     }
-    this.status = "connected";
+    // The browser grant for a local folder is session-scoped unless the user
+    // picked "Allow on every visit". After a restart it is back at "prompt", so
+    // ask again while a user gesture is still active (opening the source or a
+    // folder). Without a gesture the request is refused and the source stays in
+    // needs-permission for the explicit reconnect action.
+    if (state === "prompt") {
+      try {
+        const granted = await handle.requestPermission({
+          mode: this.permissionMode,
+        });
+        if (granted === "granted") {
+          this.status = "connected";
+          return;
+        }
+      } catch {
+        // The permission call needs transient user activation; fall through.
+      }
+    }
+    this.status = "needs-permission";
+    throw new WorkspaceError("PERMISSION_DENIED", "Permission denied");
   }
 
   async requestAccess() {
     if (!this.root) {
       const handle = await getSourceHandle(this.handleKey);
-      if (!handle) throw new WorkspaceError("NOT_FOUND", "Folder handle is missing");
+      if (!handle) {
+        this.status = "error";
+        throw new WorkspaceError("NOT_FOUND", "Folder handle is missing");
+      }
       this.root = handle;
     }
-    const granted = await this.root.requestPermission({ mode: this.permissionMode });
-    if (granted !== "granted") throw new WorkspaceError("PERMISSION_DENIED");
+    let granted: PermissionState;
+    try {
+      granted = await this.root.requestPermission({ mode: this.permissionMode });
+    } catch {
+      this.status = "needs-permission";
+      throw new WorkspaceError("PERMISSION_DENIED", "Permission denied");
+    }
+    if (granted !== "granted") {
+      this.status = "needs-permission";
+      throw new WorkspaceError("PERMISSION_DENIED", "Permission denied");
+    }
     this.status = "connected";
   }
 

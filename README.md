@@ -129,6 +129,10 @@ browser as ciphertext; the node seals its answer the same way.
 The protocol is the v3 protocol of `saia/saia-e2ee`; the browser port lives in
 `front/src/e2ee/` and `back/service.mjs` forwards a sealed envelope untouched.
 
+## Authentication
+
+See [docs/authentication.md](docs/authentication.md) for gateway, Shibboleth/OIDC header and logout setup. Chat AI relies on a reverse proxy or API gateway for authentication; `back` trusts the identity headers it receives.
+
 ## Configuration
 
 You can set the port numbers for both the `front` and `back` services in the `front.json` and `back.json` files.

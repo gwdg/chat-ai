@@ -263,6 +263,43 @@ describe("createWorkspaceTools", () => {
     expect(root.close).toHaveBeenCalled();
   });
 
+  it("hides an unlinked SAIA drive from workspace tools until the user mounts it", async () => {
+    const saiaFs = {
+      ...browserSource,
+      id: "src-saia-fs",
+      kind: "saia-fs",
+      label: "SAIA filesystem",
+    };
+    const saiaRag = {
+      ...browserSource,
+      id: "src-saia-rag",
+      kind: "saia-rag",
+      label: "SAIA RAG",
+    };
+    mocks.sources.mockResolvedValue([browserSource, saiaFs, saiaRag]);
+    mocks.mounts.mockResolvedValue([
+      mount,
+      {
+        ...mount,
+        id: "mount-rag",
+        sourceId: "src-saia-rag",
+        sourcePath: "/docs",
+        path: "/docs",
+      },
+    ]);
+
+    const list = await tool("workspace_list");
+    const output = textOf(await list.run({}));
+    expect(output).not.toContain("SAIA filesystem");
+    expect(output).toContain("SAIA RAG");
+
+    const files = await tool("workspace_files");
+    const missing = textOf(
+      await files.run({ source: "SAIA filesystem" }),
+    );
+    expect(missing).toContain("Source not found");
+  });
+
   it("lists a source that is not mounted", async () => {
     const provider = providerWith({
       list: vi.fn(async () => ({
@@ -371,6 +408,50 @@ describe("createWorkspaceTools", () => {
       { overwrite: true },
     );
     expect(output).toContain("Wrote /docs/new.md");
+  });
+
+  it("announces a mounted-source write, append and rename for the files tree", async () => {
+    const provider = providerWith({
+      stat: vi
+        .fn()
+        .mockRejectedValueOnce(new Error("not found"))
+        .mockResolvedValueOnce({ name: "new.md" }),
+    });
+    mocks.createProvider.mockReturnValue(provider);
+    const seen: any[] = [];
+    const listen = (event: Event) => {
+      seen.push((event as CustomEvent).detail);
+    };
+    window.addEventListener("chatai:workspace-files-changed", listen);
+    try {
+      const write = await tool("workspace_write_file");
+      await write.run({
+        source: "Shared documents",
+        path: "/shared/new.md",
+        content: "hi",
+      });
+      await write.run({
+        source: "Shared documents",
+        path: "/shared/new.md",
+        content: "again",
+      });
+
+      const rename = await tool("workspace_rename");
+      await rename.run({
+        source: "Shared documents",
+        path: "/shared/new.md",
+        new_name: "final.md",
+      });
+    } finally {
+      window.removeEventListener("chatai:workspace-files-changed", listen);
+    }
+
+    expect(seen).toEqual([
+      { workspaceId: "ws-1", path: "/shared/new.md", kind: "create" },
+      { workspaceId: "ws-1", path: "/shared/new.md", kind: "modify" },
+      { workspaceId: "ws-1", path: "/shared/new.md", kind: "remove" },
+      { workspaceId: "ws-1", path: "/shared/final.md", kind: "create" },
+    ]);
   });
 
   it("writes a root file through the chat VFS when it is the primary workspace", async () => {

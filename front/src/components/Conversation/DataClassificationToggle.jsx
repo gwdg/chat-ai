@@ -57,15 +57,37 @@ export default function DataClassificationToggle({
   const unsafe = confidential && !isSafeSettings(localState);
   const externalModel = isExternalModel(localState?.settings?.model);
 
+  // A confidential chat carries no option that sends data outside the
+  // boundary: switching it on clears web search and MCP in the same step.
+  const confidentialSettings = (prev) => ({
+    ...prev,
+    settings: {
+      ...prev.settings,
+      data_classification: "confidential",
+      enable_web_search: false,
+      tools: {
+        ...prev.settings?.tools,
+        web_search: false,
+        fetch_url: false,
+        mcp: false,
+      },
+    },
+    flush: true,
+  });
+
   const setValue = (next) => {
     // One-way: a confidential chat never becomes public again, so its earlier
     // messages cannot be sent outside the boundary a second time.
     if (next === "public" && confidential) return;
-    setLocalState((prev) => ({
-      ...prev,
-      settings: { ...prev.settings, data_classification: next },
-      flush: true,
-    }));
+    setLocalState((prev) =>
+      next === "confidential"
+        ? confidentialSettings(prev)
+        : {
+            ...prev,
+            settings: { ...prev.settings, data_classification: next },
+            flush: true,
+          },
+    );
   };
 
   const makeConfidential = () => {
@@ -77,22 +99,12 @@ export default function DataClassificationToggle({
       );
       return;
     }
-    setLocalState((prev) => ({
-      ...prev,
-      settings: {
-        ...prev.settings,
-        data_classification: "confidential",
-        enable_web_search: false,
-        ...(safeModel ? { model: safeModel } : {}),
-        tools: {
-          ...prev.settings?.tools,
-          web_search: false,
-          fetch_url: false,
-          mcp: false,
-        },
-      },
-      flush: true,
-    }));
+    setLocalState((prev) => {
+      const next = confidentialSettings(prev);
+      return safeModel
+        ? { ...next, settings: { ...next.settings, model: safeModel } }
+        : next;
+    });
   };
 
   return (
@@ -154,7 +166,7 @@ export default function DataClassificationToggle({
         </button>
         {!switchable && (
           <span
-            className="join-item flex items-center rounded-r-xl border border-l-0 border-base-300 bg-base-200 px-2 text-base-content/50"
+            className="join-item flex items-center rounded-r-xl border border-l-0 border-base-300 bg-base-200 px-2 text-base-content/70"
             aria-label={t("conversation.data_classification.locked")}
           >
             <Lock size={12} aria-hidden="true" />
@@ -175,7 +187,7 @@ export default function DataClassificationToggle({
         </button>
       )}
 
-      <span className="hidden text-[11px] text-base-content/50 sm:inline">
+      <span className="hidden text-[11px] text-base-content/70 sm:inline">
         {t(
           confidential
             ? "conversation.data_classification.confidential_hint"

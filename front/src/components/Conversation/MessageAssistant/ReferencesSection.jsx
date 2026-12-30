@@ -122,7 +122,7 @@ const ProgressiveReferenceItem = memo(function ProgressiveReferenceItem({
           </div>
         </div>
 
-        <div className="shrink-0 ml-3 flex items-center gap-2 opacity-0 group-hover:opacity-100 transition-opacity duration-200">
+        <div className="shrink-0 ml-3 flex items-center gap-2 opacity-0 group-hover:opacity-100 focus-within:opacity-100 touch:opacity-100 transition-opacity duration-200">
           {hasContent && isRendered && !isPartial && (
             <button
               onClick={copyReference}
@@ -295,7 +295,7 @@ const ReferencesSection = memo(function ReferencesSection({
               className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg transition-all duration-200 ${
                 isFullyLoaded && references.length > 0
                   ? "bg-info hover:bg-info/90 text-info-content shadow-sm hover:shadow-md cursor-pointer"
-                  : "bg-base-300 text-base-content/50 cursor-not-allowed"
+                  : "bg-base-300 text-base-content/70 cursor-not-allowed"
               }`}
               aria-label="Copy all references"
               title={

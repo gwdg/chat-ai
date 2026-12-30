@@ -112,7 +112,7 @@ export default function WorkspaceRootBrowser({
         {breadcrumbs.map((crumb, index) => (
           <span key={`${index}:${crumb.path}`} className="flex items-center gap-1">
             {index > 0 && (
-              <ChevronRight size={12} className="text-base-content/30" />
+              <ChevronRight size={12} className="text-base-content/70" />
             )}
             <button
               type="button"
@@ -311,7 +311,7 @@ export default function WorkspaceRootBrowser({
                   {entry.kind === "dir" ? (
                     <Folder size={14} className="text-accent" />
                   ) : (
-                    <span className="flex h-3.5 w-3.5 items-center justify-center rounded bg-base-200 text-[8px] font-semibold uppercase text-base-content/50">
+                    <span className="flex h-3.5 w-3.5 items-center justify-center rounded bg-base-200 text-[8px] font-semibold uppercase text-base-content/70">
                       {baseName(entry.name).split(".").pop()?.slice(0, 3) ||
                         "file"}
                     </span>
@@ -320,7 +320,7 @@ export default function WorkspaceRootBrowser({
                     {labelFor(entry)}
                   </span>
                   {badges.get(entry.path) && (
-                    <span className="shrink-0 rounded-full border border-base-300 px-1.5 py-px text-[9px] font-medium tracking-wide text-base-content/55">
+                    <span className="shrink-0 rounded-full border border-base-300 px-1.5 py-px text-[9px] font-medium tracking-wide text-base-content/70">
                       {badges.get(entry.path)}
                     </span>
                   )}
@@ -336,14 +336,14 @@ export default function WorkspaceRootBrowser({
                   )}
                   {entry.mtime && (
                     <span
-                      className="shrink-0 text-[10px] text-base-content/40"
+                      className="shrink-0 text-[10px] text-base-content/70"
                       title={new Date(entry.mtime).toLocaleString()}
                     >
                       {formatModified(entry.mtime)}
                     </span>
                   )}
                   {entry.kind === "file" && typeof entry.size === "number" && (
-                    <span className="shrink-0 text-[10px] text-base-content/40">
+                    <span className="shrink-0 text-[10px] text-base-content/70">
                       {formatBytes(entry.size)}
                     </span>
                   )}
@@ -353,10 +353,10 @@ export default function WorkspaceRootBrowser({
             ))}
             {entries.length === 0 && (
               <div className="flex flex-col items-center gap-2 p-8 text-center text-xs text-base-content/60">
-                <Folder size={20} className="text-base-content/30" />
+                <Folder size={20} className="text-base-content/70" />
                 <p>{t("workspace.empty_folder")}</p>
                 {emptyHint && (
-                  <p className="text-[10px] text-base-content/40">{emptyHint}</p>
+                  <p className="text-[10px] text-base-content/70">{emptyHint}</p>
                 )}
               </div>
             )}

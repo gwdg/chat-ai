@@ -6,14 +6,16 @@ import { Book, ChevronRight, Search, StarFilled } from "@carbon/icons-react";
 import {
   FEATURE_CATEGORIES,
   featureGuides,
-  isFeatureGuideAvailable,
+  isFeatureGuideVisible,
 } from "../../config/featureGuides";
 import { selectCompletedTutorials } from "../../Redux/reducers/interfaceSettingsSlice";
 import { useFeatureGuide } from "../../context/FeatureGuideContext";
+import { useExperience } from "../../hooks/useExperience";
 
 export default function TutorialCatalog({ open: controlledOpen, onOpenChange }) {
   const { t } = useTranslation();
   const { startGuide } = useFeatureGuide();
+  const experience = useExperience();
   const completed = useSelector(selectCompletedTutorials);
   const [internalOpen, setInternalOpen] = useState(false);
   const open = controlledOpen ?? internalOpen;
@@ -33,14 +35,14 @@ export default function TutorialCatalog({ open: controlledOpen, onOpenChange }) 
         ids: ids.filter((id) => {
           const guide = featureGuides[id];
           if (!guide) return false;
-          if (!isFeatureGuideAvailable(id)) return false;
+          if (!isFeatureGuideVisible(id, experience.level)) return false;
           if (hideCompleted && completed.includes(id)) return false;
           if (!normalizedQuery) return true;
           return t(guide.titleKey).toLowerCase().includes(normalizedQuery);
         }),
       }))
       .filter((group) => group.ids.length > 0);
-  }, [normalizedQuery, t, hideCompleted, completed]);
+  }, [normalizedQuery, t, hideCompleted, completed, experience.level]);
 
   const start = (featureId) => {
     startGuide(featureId);
@@ -66,7 +68,7 @@ export default function TutorialCatalog({ open: controlledOpen, onOpenChange }) 
             <div className="relative min-w-[10rem] flex-1">
               <Search
                 size={14}
-                className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-base-content/50"
+                className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-base-content/70"
                 aria-hidden="true"
               />
               <input
@@ -144,7 +146,7 @@ export default function TutorialCatalog({ open: controlledOpen, onOpenChange }) 
                         </span>
                         <ChevronRight
                           size={14}
-                          className="shrink-0 text-base-content/40"
+                          className="shrink-0 text-base-content/70"
                           aria-hidden="true"
                         />
                       </button>

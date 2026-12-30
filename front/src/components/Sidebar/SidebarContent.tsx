@@ -10,6 +10,7 @@ import type { DragEvent } from "react";
 import { Trans, useTranslation } from "react-i18next";
 import { useDispatch, useSelector } from "react-redux";
 import { useLocation, useNavigate } from "react-router";
+import { createPortal } from "react-dom";
 import {
   Popover,
   PopoverButton,
@@ -82,13 +83,18 @@ import {
 } from "./chatDrop";
 import { dropAgentSessionOnWorkspace } from "./sessionDrop";
 import { rememberSidebarScroll, restoreSidebarScroll } from "./sidebarScroll";
+import { useAnchoredMenuPosition } from "./useAnchoredMenuPosition";
+import type { MenuAnchor } from "../../utils/menuPosition";
+import { focusFirstMenuItem, handleMenuKeyDown } from "../../utils/menuKeyboard";
 import { chatRowTint, neutralRowTint, topicColor } from "./topicColors";
 import { SECTION_BOTTOM, SECTION_TOP } from "./sectionSpacing";
 import PinnedSection from "./PinnedSection";
 import { showAdvancedSidebarSections } from "./sidebarVisibility";
 import SidebarUserCard from "./SidebarUserCard";
-import UserContainer from "../Header/UserContainer";
+import UserContainer, { getUserInitials } from "../Header/UserContainer";
 import { usePanelLayout } from "../../hooks/usePanelLayout";
+import { useExperience } from "../../hooks/useExperience";
+import { experienceLevelIcon } from "./experienceLevelIcon";
 import AiServicesMenu from "./AiServicesMenu";
 import { useToast } from "../../hooks/useToast";
 import SidebarUsageSummary from "../../modals/UserSettings/SidebarUsageSummary";
@@ -109,8 +115,8 @@ import AgentList from "./AgentList";
 import ArcanaList from "./ArcanaList";
 import CourseList from "./CourseList";
 import McpServerList from "./McpServerList";
+import BrowserExtensionList from "./BrowserExtensionList";
 import { useBrand } from "../../config/BrandProvider";
-import { courseRoleFromUser } from "../../config/courseRoles";
 import { brandFeatureFlag } from "../../config/brandFeatures";
 import { isFeatureEnabled } from "../../config/deployment";
 import { isBrandExternalAllowed } from "../../config/brandPolicy";
@@ -148,27 +154,27 @@ export default function SidebarContent({
   const conversationSort = useSelector(selectConversationSort);
   const conversationGrouping = useSelector(selectConversationGrouping);
   const summariesEnabled = useSelector(selectConversationSummaries);
-  // Advanced mode is off by default: an ordinary account sees chats, topics and
-  // workspaces only; the Agents and MCP server lists stay hidden until it is on.
-  // The brand owns this for GAIA: a trainer always sees the advanced sections,
-  // a student never does, even when a stored preference says otherwise. The
-  // brand comes from context, so a role switch repaints the sidebar at once.
-  const storedAdvancedMode = useSelector(
-    (state) => state.user_settings.advanced_mode ?? false,
+  // The experience level decides whether the integration areas are visible;
+  // the brand/deployment/role ceilings decide the maximum, not the stored
+  // preference. Edit switches are resolved per area and checked by each list.
+  const experience = useExperience(userData);
+  const LevelIcon = experienceLevelIcon(experience.level);
+  const advancedMode = experience.seesAdvancedAreas;
+  // The level decides what may appear; the Advanced interface choices can only
+  // remove a piece that is already allowed. Agents stay off the sidebar until
+  // Advanced, where their edit switches also live.
+  const showWorkspaceSection =
+    isFeatureEnabled("workspaces") &&
+    experience.seesWorkspaces &&
+    experience.ui.workspaces;
+  const sections = showAdvancedSidebarSections(
+    advancedMode,
+    isAgentsEnabled(),
+    isArcanasEnabled(),
   );
-  const courseRole = courseRoleFromUser(userData, brand?.id);
-  const advancedMode =
-    courseRole === "trainer"
-      ? true
-      : courseRole === "student"
-        ? false
-        : storedAdvancedMode;
-  const { agents: showAgents, mcpServers: showMcpServers, arcanas: showArcanas } =
-    showAdvancedSidebarSections(
-      advancedMode,
-      isAgentsEnabled(),
-      isArcanasEnabled(),
-    );
+  const showAgents = sections.agents && experience.seesAgents && experience.ui.agents;
+  const showMcpServers = sections.mcpServers && experience.ui.mcp_servers;
+  const showArcanas = sections.arcanas && experience.ui.arcanas;
   const collapsedTopicIds = useSelector(selectCollapsedTopics) ?? [];
   const chatsCollapsed = collapsedTopicIds.includes("__chats__");
 
@@ -338,9 +344,14 @@ export default function SidebarContent({
   }, []);
 
   const [activeMenu, setActiveMenu] = useState(null);
-  const [menuPosition, setMenuPosition] = useState({ x: 0, y: 0 });
+  const [menuAnchor, setMenuAnchor] = useState<MenuAnchor | null>(null);
   const menuRef = useRef(null);
   const menuButtonRefs = useRef({}); // Add refs for menu buttons
+  const menuPosition = useAnchoredMenuPosition(
+    menuRef,
+    menuAnchor,
+    Boolean(activeMenu),
+  );
 
   // The sticky chats header only casts a shadow while the list is scrolled
   // underneath it. At rest every sidebar section then has the same flat edge.
@@ -601,12 +612,14 @@ export default function SidebarContent({
     name: string;
     color?: string;
     icon?: string;
+    memoryGroupId?: string | null;
   }) => {
     openModal("renameFolder", {
       folderId: folder.id,
       initialName: folder.name,
       initialColor: folder.color ?? null,
       initialIcon: folder.icon ?? null,
+      initialMemoryGroupId: folder.memoryGroupId ?? null,
     });
   };
 
@@ -735,26 +748,20 @@ export default function SidebarContent({
   const openMenu = (e, convId) => {
     e.stopPropagation();
     e.preventDefault();
+    if (activeMenu === convId) {
+      setActiveMenu(null);
+      return;
+    }
 
     // Get button position first (while e.currentTarget is still valid)
     const rect = e.currentTarget.getBoundingClientRect();
-    const newPosition = {
-      x: rect.right + 5,
-      y: rect.top - 5,
-    };
-
-    // Use functional setState to ensure we're working with the latest state
-    setActiveMenu((prevActiveMenu) => {
-      if (prevActiveMenu === convId) {
-        // Menu is already open for this conversation, close it
-        return null;
-      } else {
-        // Open menu for this conversation
-        // Set the position that we calculated earlier
-        setMenuPosition(newPosition);
-        return convId;
-      }
+    setMenuAnchor({
+      top: rect.top,
+      right: rect.right,
+      bottom: rect.bottom,
+      left: rect.left,
     });
+    setActiveMenu(convId);
   };
 
   const closeMenu = () => {
@@ -790,20 +797,19 @@ export default function SidebarContent({
     }
   }, [activeMenu]);
 
-  // Close menu on escape key
+  // Close menu on escape key and move focus into the menu when it opens.
   useEffect(() => {
+    if (!activeMenu) return undefined;
+    focusFirstMenuItem(menuRef.current);
     const handleEscape = (e) => {
       if (e.key === "Escape") {
         closeMenu();
       }
     };
-
-    if (activeMenu) {
-      document.addEventListener("keydown", handleEscape);
-      return () => {
-        document.removeEventListener("keydown", handleEscape);
-      };
-    }
+    document.addEventListener("keydown", handleEscape);
+    return () => {
+      document.removeEventListener("keydown", handleEscape);
+    };
   }, [activeMenu]);
 
   const renderConversationRow = (conv, options = {}) => {
@@ -899,7 +905,7 @@ export default function SidebarContent({
               // pulled 4px left and keeps the same 20px footprint.
               <span
                 aria-hidden="true"
-                className="-ml-1 mr-2 flex h-5 w-5 shrink-0 select-none items-center justify-center text-xs leading-none text-base-content/50"
+                className="-ml-1 mr-2 flex h-5 w-5 shrink-0 select-none items-center justify-center text-xs leading-none text-base-content/70"
               >
                 -
               </span>
@@ -938,19 +944,23 @@ export default function SidebarContent({
 
             {/* Dropdown Menu Button */}
             <div
-              className={`transition-opacity duration-200 ${
+              className={`transition-opacity duration-200 focus-within:opacity-100 touch:opacity-100 ${
                 window.innerWidth < 1024 || isHovered || isActive || isMenuOpen
                   ? "opacity-100"
                   : "opacity-0"
               } group-hover:opacity-100`}
             >
               <button
+                type="button"
                 ref={(el) => (menuButtonRefs.current[id] = el)}
                 onClick={(e) => openMenu(e, id)}
                 data-guide="conversation-menu"
-                aria-label={t("agents.session_options")}
+                aria-label={t("folders.conversation_options")}
+                aria-haspopup="menu"
+                aria-expanded={isMenuOpen}
+                aria-controls={isMenuOpen ? `conversation-menu-${id}` : undefined}
                 className={`p-1.5 hover:bg-base-300 rounded-lg transition-all duration-200 touch-manipulation flex items-center justify-center 
-                  hover:scale-110 active:scale-95 cursor-pointer`}
+                  focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 hover:scale-110 active:scale-95 cursor-pointer`}
                 style={{
                   WebkitTapHighlightColor: "transparent",
                 }}
@@ -982,6 +992,7 @@ export default function SidebarContent({
     onToggleTopicPinned: handleToggleTopicPinned,
     onDeleteUnsortedChats: handleDeleteUnsortedChats,
     onOpenTopic: handleOpenTopic,
+    onNewConversation: handleNewConversation,
     draggingConversationId,
     dragOverTopicId,
     onDragEnterTopic: setDragOverTopicId,
@@ -1004,7 +1015,12 @@ export default function SidebarContent({
       onClick={() =>
         openModal("userSettings", { localState, userData, modelsData })
       }
-      aria-label={t("user_settings.title")}
+      aria-label={[
+        t("user_settings.title"),
+        getUserInitials(userData?.username),
+      ]
+        .filter(Boolean)
+        .join(": ")}
       title={t("user_settings.title")}
       data-guide="user-settings"
       className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg transition-colors hover:bg-base-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
@@ -1018,9 +1034,30 @@ export default function SidebarContent({
     </button>
   );
 
+  const compactLevelButton = (
+    <button
+      type="button"
+      data-guide="experience-level-button"
+      onClick={() =>
+        openModal("userSettings", {
+          localState,
+          userData,
+          modelsData,
+          initialTab: "advanced",
+        })
+      }
+      aria-label={t("user_settings.experience.open_settings")}
+      title={t("user_settings.experience.open_settings")}
+      className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-base-content/60 transition-colors hover:bg-base-200 hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
+    >
+      <LevelIcon size={16} aria-hidden="true" />
+    </button>
+  );
+
   const compactLeftActions = (
     <>
       {compactUserButton}
+      {compactLevelButton}
       {isFeatureEnabled("meta_chat") && (
         <Tooltip text={t("meta_chat.help_tooltip")}>
           <button
@@ -1174,13 +1211,14 @@ export default function SidebarContent({
           className="flex-1 overflow-y-auto overflow-x-hidden"
           style={{ WebkitOverflowScrolling: "touch" }}
         >
-          {!hasSearch && (
+          {!hasSearch && experience.ui.pinned && (
             <PinnedSection
               chatCount={pinnedTopics.length + pinnedConversations.length}
               showAgents={showAgents}
+              showWorkspaces={showWorkspaceSection}
             >
               <TopicList {...topicListProps} variant="pinned" />
-              {isFeatureEnabled("workspaces") && (
+              {showWorkspaceSection && (
                 <WorkspaceList
                   variant="pinned"
                   onNavigate={onClose}
@@ -1217,7 +1255,7 @@ export default function SidebarContent({
               <Chat size={12} className="shrink-0" />
               <span className="truncate">{t("folders.title")}</span>
             </button>
-            <span className="text-[11px] font-normal tabular-nums text-base-content/35">
+            <span className="text-[11px] font-normal tabular-nums text-base-content/70">
               {chatConversations.length}
             </span>
             {!(chatsCollapsed && !hasSearch) && (
@@ -1239,13 +1277,13 @@ export default function SidebarContent({
                 </PopoverButton>
                 <PopoverPanel
                   anchor={{ to: "bottom end", gap: 4, padding: 8 }}
-                  role="menu"
+                  role="region"
                   aria-label={t("folders.sort_label")}
                   data-guide="sort-menu"
                   className="z-50 w-64 rounded-xl border border-base-300 bg-base-100 p-1 shadow-lg"
                 >
                   {({ close }) => (
-                    <>
+                    <div role="menu" aria-label={t("folders.sort_label")}>
                       <button
                         type="button"
                         role="menuitemradio"
@@ -1330,7 +1368,7 @@ export default function SidebarContent({
                           />
                         )}
                       </button>
-                    </>
+                    </div>
                   )}
                 </PopoverPanel>
               </Popover>
@@ -1374,7 +1412,7 @@ export default function SidebarContent({
             }`}
           >
             <div className="relative rounded-xl border border-base-300 bg-base-200 transition">
-              <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-base-content/50 pointer-events-none" />
+              <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-base-content/70 pointer-events-none" />
               <input
                 ref={searchInputRef}
                 data-guide="search-input"
@@ -1396,12 +1434,12 @@ export default function SidebarContent({
                 }}
                 aria-label={t("folders.search_placeholder")}
                 placeholder={t("folders.search_placeholder")}
-                className="w-full bg-transparent pl-9 pr-9 py-2 text-xs text-base-content placeholder:text-base-content/50 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
+                className="w-full bg-transparent pl-9 pr-9 py-2 text-xs text-base-content placeholder:text-base-content/70 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
               />
               {searchQuery.length > 0 ? (
                 <button
                   type="button"
-                  className="absolute inset-y-0 right-0 flex items-center pr-2 text-base-content/50 hover:text-base-content/70"
+                  className="absolute inset-y-0 right-0 flex items-center pr-2 text-base-content/70 hover:text-base-content/70"
                   aria-label={t("folders.clear_search")}
                   onClick={() => setSearchQuery("")}
                 >
@@ -1410,7 +1448,7 @@ export default function SidebarContent({
               ) : (
                 <button
                   type="button"
-                  className="absolute inset-y-0 right-0 flex items-center pr-2 text-base-content/50 hover:text-base-content/70"
+                  className="absolute inset-y-0 right-0 flex items-center pr-2 text-base-content/70 hover:text-base-content/70"
                   aria-label={t("common.cancel")}
                   onClick={closeSearch}
                 >
@@ -1451,7 +1489,7 @@ export default function SidebarContent({
                   renderConversationRow={renderConversationRow}
                 />
               )}
-              {isFeatureEnabled("workspaces") && (
+              {showWorkspaceSection && (
                 <>
                   <WorkspaceList
                     onNavigate={onClose}
@@ -1471,6 +1509,7 @@ export default function SidebarContent({
               {showMcpServers &&
                 isFeatureEnabled("mcp_servers") &&
                 isBrandExternalAllowed("mcp") && <McpServerList />}
+              <BrowserExtensionList />
             </>
           )}
         </div>
@@ -1513,15 +1552,27 @@ export default function SidebarContent({
       />
 
       {/* MENU RENDERED OUTSIDE - PORTAL STYLE */}
-      {activeMenu && (
+      {activeMenu &&
+        createPortal(
         <div
           ref={menuRef}
-          className="fixed w-40 rounded-lg shadow-2xl ring-1 ring-black/10 dark:ring-white/10 border border-base-300"
+          id={`conversation-menu-${activeMenu}`}
+          role="menu"
+          aria-label={t("folders.conversation_options")}
+          onKeyDown={(event) =>
+            handleMenuKeyDown(event, {
+              onClose: closeMenu,
+              trigger: menuButtonRefs.current[activeMenu],
+            })
+          }
+          className="fixed w-40 overflow-y-auto rounded-lg border border-base-300 bg-base-100 shadow-2xl ring-1 ring-black/10 dark:ring-white/10"
           style={{
-            left: `${menuPosition.x}px`,
-            top: `${menuPosition.y}px`,
+            left: `${menuPosition.left}px`,
+            top: `${menuPosition.top}px`,
+            ...(menuPosition.maxHeight > 0
+              ? { maxHeight: `${menuPosition.maxHeight}px` }
+              : {}),
             zIndex: 999999,
-            backgroundColor: "rgb(255, 255, 255)",
           }}
         >
           {/* Solid background overlay to hide text */}
@@ -1534,6 +1585,8 @@ export default function SidebarContent({
             {/* Pin/unpin chat menu item */}
             {activeConversation && (
               <button
+                type="button"
+                role="menuitem"
                 data-guide="pin-chat-menu-item"
                 onClick={(e) => {
                   e.stopPropagation();
@@ -1563,6 +1616,8 @@ export default function SidebarContent({
             />
             {/* Move chat menu item */}
             <button
+              type="button"
+              role="menuitem"
               onClick={(e) => {
                 e.stopPropagation();
                 const conv = orderedConversations.find((c) => c.id === activeMenu);
@@ -1606,7 +1661,8 @@ export default function SidebarContent({
               conversations={orderedConversations}
             />
           </div>
-        </div>
+        </div>,
+        document.body,
       )}
     </div>
   );

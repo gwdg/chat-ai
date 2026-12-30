@@ -809,7 +809,7 @@ export default function CourseAnalytics({
             {(selected.data?.answers || []).length > 0 && (
               <>
                 {selected.attempts > 0 && (
-                  <p className="text-[10px] font-semibold uppercase tracking-wide text-base-content/50">
+                  <p className="text-[10px] font-semibold uppercase tracking-wide text-base-content/70">
                     {t("course.analytics.answer_distribution")}
                   </p>
                 )}
@@ -832,7 +832,7 @@ export default function CourseAnalytics({
                             : "border-base-300 bg-base-100 text-base-content/80"
                         }`}
                       >
-                        <span className="mr-1.5 text-base-content/50">
+                        <span className="mr-1.5 text-base-content/70">
                           {String.fromCharCode(65 + index)}
                         </span>
                         {answer}
@@ -878,7 +878,7 @@ export default function CourseAnalytics({
             )}
             <div className="rounded-lg border border-base-300 bg-base-100 p-2.5">
               <div className="flex flex-wrap items-center gap-2">
-                <label className="text-[10px] font-semibold uppercase tracking-wide text-base-content/50">
+                <label className="text-[10px] font-semibold uppercase tracking-wide text-base-content/70">
                   {t("course.analytics.review_label")}
                   <select
                     className="select select-xs ml-1"

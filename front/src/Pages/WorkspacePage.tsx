@@ -18,6 +18,7 @@ import {
   useWorkspaceAgents,
   useWorkspaceAgentSessionLinks,
   useWorkspaceChats,
+  setWorkspaceSettings,
   updateWorkspace,
 } from "../db/workspaceDb";
 import { useModal } from "../modals/ModalContext";
@@ -25,6 +26,7 @@ import { useToast } from "../hooks/useToast";
 import { useUpdateModelsData } from "../hooks/useUpdateModelsData";
 import { useUpdateUserData } from "../hooks/useUpdateUserData";
 import { getDefaultConversation } from "../utils/conversationUtils";
+import { hydrateDraft } from "../utils/containerSettings";
 import { formatRelativeTime } from "../utils/conversationDates";
 import {
   selectConversationSummaries,
@@ -147,14 +149,53 @@ export default function WorkspacePage() {
   const [draftState, setDraftState] = useState(() =>
     getDefaultConversation(userSettings, null),
   );
+  const hydratedWorkspaceRef = useRef<string | null>(null);
+  const lastSavedSettingsRef = useRef<string | null>(null);
+  const skipSaveRef = useRef(false);
+  const draftSystemPrompt =
+    draftState?.messages?.[0]?.content?.[0]?.text ?? "";
 
   useEffect(() => {
-    // Switching workspaces starts with a fresh composer instead of carrying
-    // the previous workspace's draft text and settings over.
-    setDraftState(getDefaultConversation(userSettings, null));
+    if (!workspaceId) return;
+    if (hydratedWorkspaceRef.current === workspaceId) return;
+    if (!workspace || workspace.id !== workspaceId) {
+      if (hydratedWorkspaceRef.current !== null) {
+        hydratedWorkspaceRef.current = null;
+        lastSavedSettingsRef.current = null;
+        setDraftState(getDefaultConversation(userSettings, null));
+      }
+      return;
+    }
+    hydratedWorkspaceRef.current = workspaceId;
+    const draft = hydrateDraft(
+      getDefaultConversation(userSettings, null),
+      { workspace },
+    );
+    lastSavedSettingsRef.current = JSON.stringify({
+      settings: draft.settings,
+      systemPrompt: draft.messages?.[0]?.content?.[0]?.text ?? "",
+    });
+    skipSaveRef.current = true;
+    setDraftState(draft);
     // Only react to workspace changes; composer edits must not reset themselves.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [workspaceId]);
+  }, [workspaceId, workspace]);
+
+  useEffect(() => {
+    if (!workspaceId || hydratedWorkspaceRef.current !== workspaceId) return;
+    if (skipSaveRef.current) {
+      skipSaveRef.current = false;
+      return;
+    }
+    const settings = draftState?.settings ?? {};
+    const snapshot = JSON.stringify({
+      settings,
+      systemPrompt: draftSystemPrompt,
+    });
+    if (lastSavedSettingsRef.current === snapshot) return;
+    lastSavedSettingsRef.current = snapshot;
+    void setWorkspaceSettings(workspaceId, settings, draftSystemPrompt);
+  }, [workspaceId, draftState?.settings, draftSystemPrompt]);
 
   useEffect(() => {
     void removeOrphanWorkspaceAgents(agents.map((agent) => agent.id));
@@ -274,7 +315,7 @@ export default function WorkspacePage() {
         ) : null
       }
     >
-        <main className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+        <div className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
           {workspaceMissing ? (
             <div className="flex flex-1 items-center justify-center p-6">
               <div className="w-full max-w-md rounded-2xl border border-base-300 bg-base-100 p-6 text-center shadow-sm">
@@ -325,7 +366,7 @@ export default function WorkspacePage() {
                     iconPickerOpen ? (
                       <div
                         ref={iconPickerRef}
-                        className="absolute left-0 top-full z-30 mt-2 w-80 rounded-xl border border-base-300 bg-base-100 p-2 shadow-lg"
+                        className="absolute left-0 top-full z-30 mt-2 w-80 max-w-[calc(100vw-2rem)] rounded-xl border border-base-300 bg-base-100 p-2 shadow-lg"
                       >
                         <IconColorPicker
                           icon={selectedIconId}
@@ -345,7 +386,7 @@ export default function WorkspacePage() {
                   <div className="mx-auto flex w-full max-w-3xl flex-col gap-2">
                     {sortedChats.length === 0 ? (
                       <div className="flex flex-col items-center justify-center gap-2 py-16 text-center">
-                        <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-base-100 text-base-content/40 shadow-sm">
+                        <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-base-100 text-base-content/70 shadow-sm">
                           <Chat size={22} />
                         </div>
                         <h2 className="text-base font-semibold text-base-content">
@@ -395,7 +436,7 @@ export default function WorkspacePage() {
                             </span>
                             <ChevronRight
                               size={16}
-                              className="shrink-0 text-base-content/40 transition-transform group-hover:translate-x-0.5"
+                              className="shrink-0 text-base-content/70 transition-transform group-hover:translate-x-0.5"
                             />
                           </button>
                         );
@@ -418,7 +459,7 @@ export default function WorkspacePage() {
                 </div>
             </div>
           ) : null}
-        </main>
+        </div>
     </AppFrame>
   );
 }

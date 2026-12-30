@@ -3,16 +3,20 @@ import { useTranslation } from "react-i18next";
 
 import {
   getFeatureGuide,
-  isFeatureGuideAvailable,
+  isFeatureGuideVisible,
 } from "../../config/featureGuides";
 import { useFeatureGuide } from "../../context/FeatureGuideContext";
+import { useExperience } from "../../hooks/useExperience";
 
 export default function FeatureGuideCard({ featureId, compact = false }) {
   const { t } = useTranslation();
   const { startGuide, enabled } = useFeatureGuide();
+  const experience = useExperience();
   const guide = getFeatureGuide(featureId);
 
-  if (!guide || !enabled || !isFeatureGuideAvailable(featureId)) return null;
+  if (!guide || !enabled || !isFeatureGuideVisible(featureId, experience.level)) {
+    return null;
+  }
 
   if (compact) {
     return (

@@ -260,14 +260,14 @@ into the nested shape the UI uses. Raw table access (`db.messages`, `db.content_
 
 ### 4.3 Dexie migrations
 
-`db/index.ts` is at **version 20**. A new *indexed* field needs a new `this.version(n).stores({...})`
+`db/index.ts` is at **version 21**. A new *indexed* field needs a new `this.version(n).stores({...})`
 block plus an `.upgrade()` that backfills existing rows — this is how `folderId` (v3),
 `hasFirstPrompt` (v4), `lastOpenedAt` (v5), the workspace tables (v6-v8),
 `workspace_file_references` (v9), the default Arcana filesystem source (v10), the default
 browser source with the shared browser tree (v11), the `arcana_v2` → `arcana_tools` tool-toggle
 rename (v15), the per-workspace browser tree (v16), the `tools.browser_storage` default flip
 (v17), the encrypted-sync bookkeeping tables (v18), the workspace-tree duplicate collapse
-(v19), and the removal of the retired Arcana drives and their mounts (v20) were added. A field that is only stored and never
+(v19), the removal of the retired Arcana drives and their mounts (v20), and the per-conversation `/AGENTS.md` instruction snapshot (v21) were added. A field that is only stored and never
 queried needs **no** version bump; Dexie keeps unindexed properties on the row as-is. A version
 bump and `.upgrade()` are still appropriate when existing rows need a backfill. Never edit an
 existing version block: users have live databases.
@@ -331,6 +331,15 @@ the `advanced_logging` purpose is granted; only then do the last two turns trave
 changed-chat sync (`hooks/useFeedbackConversationSync.ts`) is gated the same way and sends one
 delivery at a time. `back` trusts its identity headers, so `GET`/`DELETE /feedback` may only be
 published behind an edge that overwrites them — verify that on the deployment, not in the UI.
+
+Two places name what actually leaves the browser, and both must follow that same condition
+(`isChatFeedbackEnabled()` + `feedback_enabled` + `feedback_send_transcripts` + consent):
+`Conversation/Motto.jsx` drops the "your conversations are never stored on our servers" reassurance
+while transcripts travel, and the comment box's `feedback.data_notice` switches between the transcript
+and the rating-only wording. The **first** rating on a device opens `FeedbackNoticeModal`
+(`feedback_notice_dismissed` in `interface_settings`, device-local) and continues the send only after
+the user confirms; the card names the transcript when it travels and says the chat text stays when it
+does not. A thumb clicked off and a comment box without text raise neither the card nor a request.
 
 `userSettings` maps to `VITE_USER_SETTINGS` (JSON) and seeds the Redux `user_settings` store through
 `Redux/reducers/userSettingsReducer.jsx#getDefaultUserSettings()`, which reuses the validation of a
@@ -600,9 +609,11 @@ dash in the slot where a topic shows its collapse chevron, and never with a vert
 `SidebarContent` builds one `topicListProps` object and spreads it into both `TopicList` instances.
 Pinned workspaces and agents stay in `WorkspaceList` / `AgentList` as well, so the pinned row is a
 second view, not a move; they are unpinned from the pinned row's options menu or their own row's
-menu. The two copies fold independently: the pinned copy keys its `collapsed_topics` /
-`expanded_agents` ids through `Sidebar/pinnedState.ts` (`__pinned__:` prefix), so expanding or
-collapsing the pinned row leaves the same row in its own section untouched. `setWorkspacePinned`
+menu. An Advanced user can hide the whole Pinned section with `experience.ui.pinned` (§4.40); the
+items are not unpinned and remain in their normal lists, and lower levels never show that switch.
+The two copies fold independently: the pinned copy keys its `collapsed_topics` / `expanded_agents`
+ids through `Sidebar/pinnedState.ts` (`__pinned__:` prefix), so expanding or collapsing the pinned
+row leaves the same row in its own section untouched. `setWorkspacePinned`
 writes `WorkspaceRow.pinned` (unindexed, no Dexie bump) and
 `setAgentPinned` writes the localStorage agent entry. The new-chat row sits directly below the Chats
 band, above the search panel and the list.
@@ -628,7 +639,27 @@ Restoring the offset is not enough on its own: the new sidebar must not paint an
 `useConversationList` / `useFolderList` (`db/index.ts`) and `useWorkspaceList`
 (`db/workspaceDb.ts`) therefore pass the previous result as `useLiveQuery`'s default (a module-level
 snapshot) instead of `[]`. Without it the topic page painted one frame with a single row and
-`scrollTop` 0 before Dexie answered, which read as a flash even with the offset restored.
+`scrollTop` 0 before Dexie answered, which read as a flash even with the offset restored. On a cold
+load that snapshot is still empty, and Dexie only starts the liveQuery's first query on a timer after
+mount, so `DatabaseGate` preloads all three snapshots (`loadConversationListSnapshot`,
+`loadFolderListSnapshot`, `loadWorkspaceListSnapshot`) after `db.open()` and before rendering the
+app; without that a slow phone showed an empty Topics/Chats sidebar for several seconds before the
+rows appeared. A route that resolves the last conversation (`useSyncConversation` on `/`) checks its
+metadata with `getConversationMeta` and hydrates the full chat only after the route changes.
+
+Mobile parity on the remaining pages also depends on a few layout rules: the agent composer wraps
+its controls (`md:grid` only from tablet width) and `AgentPage` passes `showModelSelector={false}` +
+`headerTitle` to `AppFrame` so the compact bar does not show a dead chat-model picker; the
+topic/workspace icon picker is capped with `max-w-[calc(100vw-2rem)]`; `CourseMetaChatPage` uses
+`AppFrame` like every other page; and landing/404 pages scroll instead of clipping on short phones.
+Headless UI `PopoverPanel` anchors keep a viewport `padding: 8`.
+
+The sidebar row "…" menus (conversation, topic, unsorted chats) are rendered through a portal and
+positioned with `utils/menuPosition.ts` / `useAnchoredMenuPosition.ts`; fixed `left = rect.right + 5`
+put them off-screen to the right on a phone, and a `position: fixed` descendant of the transformed
+`SidebarDrawer` was also positioned against the drawer instead of the viewport. Row actions that only
+appeared on hover use the `touch` custom variant (`@media (hover: none)`, defined in `index.css`) plus
+`focus-visible:opacity-100`, otherwise touch lists have invisible action buttons.
 
 A colored group (topic or workspace) tints its name row with a light wash of the group color, and the
 chats, agents and sessions below it are bracketed left and right in the same color. The alphas live
@@ -657,16 +688,18 @@ leading-relaxed`, and a trailing control in the same 28 px slot (`Workspace/Work
 against `renderConversationRow` in `Sidebar/SidebarContent.tsx`) — so the two lists read at the same
 size; that was a deliberate choice on 2026-11-17, so keep them in step. The topic row also shows
 its "modified" metadata line when selected; the workspace row does not.
-Agents and MCP Servers are advanced sections: both, with their dividers and pinned agent rows, are
-rendered only while `user_settings.advanced_mode` is on (`selectAdvancedMode`, default off). The
-switch lives in one place only — the profile modal's Advanced tab
-(`modals/UserSettings/ChatPreferences.jsx`, `data-guide="profile-advanced-mode-preference"`). It was
+Agents, MCP Servers and Arcanas are the integration sections. They are visible from the user's
+**experience level** (`Intermediate` or `Advanced`), never at `Beginner`, and they are rendered only
+while `showAdvancedSidebarSections` also passes the module/feature gates (§4.40). The level lives in
+the profile modal's Experience tab (`modals/UserSettings/ChatPreferences.jsx`,
+`data-guide="profile-experience-preference"`); the tab id stays `advanced`. The old single switch was
 removed from the prompt box's chat settings panel at the admin's request (2026-11-17) so the prompt
-panel stays to model/temperature; with it off the sidebar is chats and topics. The switch is offered
-only while `isAdvancedModeUseful()` says a section can appear at all: the `agents` module, or the
-`mcp_servers` feature with brand `external.mcp` allowed, or the `arcanas` module. It must not
-require one of the others — a deployment with only Arcanas would otherwise have no way to reach its
-own section. The three sections are independent: the Agents list is not part of the MCP gate.
+panel stays to model/temperature. The level control is offered only while `isAdvancedModeUseful()`
+says a level-gated area can appear at all: the `workspaces` feature, the `agents` module, the
+`mcp_servers` feature with brand `external.mcp` allowed, or the `arcanas` module. It must not require
+one of the others — a deployment with only Arcanas (or only Workspaces) would otherwise have no way
+to reach its own area. The three sections are independent: the Agents list is not part of the MCP
+gate.
 The Arcanas section (`Sidebar/ArcanaList.tsx`) is the third advanced section and is additionally
 gated by `isArcanasEnabled()` through `showAdvancedSidebarSections`. Its own saia-rag health probe does **not**
 remove it: a deployment whose service is down (or is not reachable from this browser) still shows the
@@ -735,12 +768,15 @@ to the message, and highlights it briefly. `MarkdownLink` routes `/chat/...`, `/
 settings links dispatch `chatai:open-settings`, handled by
 `useSettingsDeepLink` in `ChatPage`/`MetaChatPage`, and `UserSettingsModal` opens the requested tab
 with a brief highlight. Its tabs are Profile, Usage (`UsageSettings.jsx` — the monthly and
-organization limits plus the sidebar switch), Chat, Privacy, Advanced (`AdvancedModePreference` and
-`RenderingPreferences`, including the reasoning-streaming switch), Memories, Encryption and Data;
-every rendering setting lives in Advanced, never in Chat. Privacy (`PrivacySettings.jsx`) holds the
-data-classification preference (`show_data_classification`, formerly in Chat) and the brand's
-voluntary **Consents** (`BrandConsentSettings`, the `consentGate` switches); the tab appears only
-while one of the two exists, so a brand without either has no Privacy tab. Profile is itself
+organization limits plus the sidebar switch), Chat (`RenderingPreferences`, including the
+reasoning-streaming switch), Privacy, Experience (`ExperiencePreference`), Memories, Encryption and
+Data. Every rendering setting lives in **Chat**; the Experience tab holds only the level, the
+per-area edit switches and the Advanced interface list. Encryption, Data and the rendering block are
+hidden at Beginner and return with Intermediate; temperature/top-p appear only at Advanced.
+Privacy (`PrivacySettings.jsx`) holds the data-classification preference
+(`show_data_classification`, formerly in Chat) and the brand's voluntary **Consents**
+(`BrandConsentSettings`, the `consentGate` switches); the tab appears only while one of the two
+exists, so a brand without either has no Privacy tab. Profile is itself
 `ProfileSettings.jsx` with three sections: **User** (`UserInfoContainer`), **Institution**
 (`InstituteSection`, brand data that also renders while `/user` is loading) and **Feedback**
 (the switch for `feedback_enabled` above the collected-feedback card, only while a receiver is
@@ -857,6 +893,20 @@ feature-specific setting, expose its current value through a Meta-chat read tool
 tool’s output) and add a confirmable mutation marker with `MetaActionCard` apply/revert support. Do
 not ship a setting that the Meta chat cannot read or propose to change.
 
+Both slices are covered, through two different apply paths: `user_settings` goes through one
+`importUserSettings` call, and the account-wide `interface_settings` preferences through
+`importInterfaceSettings` (plus `setBrandTheme` for `theme`, which the sync import deliberately skips
+because it is device-local). `metaActions.js#INTERFACE_SETTING_KEYS` is the list; a value it does not
+accept is dropped before the card renders. Three groups stay out on purpose and must not be added
+without a decision: **consent records** (`agree_web_search`, `consent_acceptance` — a disclaimer
+acceptance is the user's act, not a preference the model may perform), **window state and counters**
+(`show_sidebar`, `show_settings`, `collapsed_topics`, `expanded_agents`, `count_*`), and the
+**one-time onboarding flags** plus the tutorial-progress lists. E2EE public keys are imported only in
+Settings → Encryption (`E2EE_ASSIGN` binds an existing key, it never imports one). Memory groups have
+their own marker (`MEMORY_GROUP` with `add`/`rename`/`delete`); deleting a group moves its memories to
+the standard group exactly like the reducer. The default model is a `SET_SETTING` key and is stored as
+the `/models` row, validated against `modelsData` at apply time.
+
 The Meta chat honors the conversation's effective memory mode and group for memory learning: in
 Learn mode it runs the same memory update path as normal chat and writes learned/replaced memories
 to the effective group.
@@ -901,9 +951,18 @@ also behind `arcanas`, `feedback` / `speech_output` / `sync_setup` behind their 
 also behind `agents`, `workspaces` or `mcp_servers`). The `institution` guide is behind
 `hasBrandInstitute()` (`config/brandPolicy.js`), because the Profile → Institution screen it targets
 exists only for a brand that describes itself or narrows something — a runtime condition, not a
-deployment switch, so check it with `npm run validate:guides` after changing it. `validate:guides` fails on
-an availability entry that names an unknown id and on a tools or Meta-chat guide without one; it
-also fails when a use case steps through a gated tutorial without carrying the same gate.
+deployment switch, so check it with `npm run validate:guides` after changing it.
+
+**A guide also follows the experience level.** `FEATURE_GUIDE_MIN_LEVEL` names the guides whose first
+useful target is Intermediate or Advanced (workspace, tools, rendering, E2EE, Data, MCP and Arcana
+management, agent guides); `isFeatureGuideVisible(id, level)` combines that with the module/brand
+predicate. The catalogue, `FeatureGuideCard`, `buildFeatureGuidePrompt(level)` and `start_tutorial`
+use it; `FeatureGuideContext#startGuide` opens Experience instead of a dead tour when a direct
+`/tutorial/<id>` link names a guide above the user's level. Use cases keep their module gate, but
+their first gated tutorial redirects the same way. `validate:guides` checks that every
+`FEATURE_GUIDE_MIN_LEVEL` id exists and names a valid level, and fails on an availability entry that
+names an unknown id, on a tools or Meta-chat guide without one, and on a use case that steps through
+a gated tutorial without carrying the same gate.
 
 Visible copy is not stored in these objects: titles and step texts are i18n keys resolved from
 `front/src/i18n/en.js` and `de.js`. Element preparation lives in
@@ -1004,8 +1063,12 @@ directly under User Memories and manages the default group; clicking a group ope
 `UserMemoryModal` filtered to that group, where memories can be reassigned.
 
 `ConversationSettings.memory_group_override` is `"default"` (follow the global default group) or a
-group id. `useSendMessage` resolves the effective group, filters the memories passed to
-`sendMessage`, and passes `memoryGroupId` so learned/replaced memories stay in that group. Deleting a
+group id. At **Beginner** the effective group is always the standard `"default"` group:
+`useSendMessage` and `useMetaChatSend` force it, `SettingsPanel/MemoryModeContainer.jsx` hides the
+group select, and `UserMemoryContainer` shows only the standard row (the default-group picker and the
+add-group controls are hidden). The stored choice is kept and applies again from Intermediate.
+`useSendMessage` resolves the effective group, filters the memories passed to `sendMessage`, and
+passes `memoryGroupId` so learned/replaced memories stay in that group. Deleting a
 group moves its memories to `"default"` and resets the global default if needed. Selecting a specific
 (non-default) group in the per-chat control also switches the per-chat mode from off to recall so
 the selection takes effect. Groups live inside `user_settings`, so they are exported/imported with
@@ -1179,8 +1242,9 @@ call site through a module-level registry keyed `${source.id}|${kind}|${readOnly
 ref-counted: the three consumers a page can mount for the same source (the Sources rail, the source
 browser and the storage tree) used to each build and connect their own, which meant three handshakes
 and, for `saia-rag`, three `list_collections` requests — the call that makes the service open every
-collection it can see, and the reason clicking the drive waited. `reconnect(sourceId)` swaps the
-provider in place so every holder sees it, and the last release closes it. `SaiaRagProvider` caches
+collection it can see, and the reason clicking the drive waited. `reconnect(sourceId)` first asks a
+provider with `requestAccess()` (local folders) to renew its browser permission, and otherwise swaps
+the provider in place so every holder sees it; the last release closes it. `SaiaRagProvider` caches
 the collection list for 5 s per instance, lets concurrent reads share one request, and seeds that
 cache from the handshake's own session check, so a connect costs one read instead of two; on top of
 that a **60 s list is shared between instances of one endpoint** (`sharedCollections`), which only the
@@ -1219,15 +1283,22 @@ click; that is why a LAN IP over plain `http://` cannot add a local folder. The 
 selector, not an action: with only one kind available it is a plain heading. The local folder is
 picked by a "Choose folder…" button inside the local section, above the label field, and the dialog
 only creates the source from the footer's OK, so the chosen folder is visible before anything is
-written; OK stays disabled while no folder is chosen.
+written; OK stays disabled while no folder is chosen. Firefox has no File System Access API
+(`showDirectoryPicker` and `requestPermission` are absent), so `AddSourceModal` and the storage
+manager's device empty state fall back to a `<input webkitdirectory>` copy into the workspace browser
+root (`workspace/importLocalFolder.ts`); an imported folder is a snapshot, not a live local source.
 The Local tools panel was removed;
 GWDG Tools now contains the document-creation and image-analysis toggles, while the tool-call limit
 moved to the Workspace popover.
 GWDG Tools renders one row per tool in a list (`data-guide="tools-grid"` is the `<ul>`): icon and
 label on the left, an on/off `toggle` on the right, warning triangles kept for web search and MCP.
-Its header carries the per-chat **Agentic mode** switch (`settings.agentic_mode`, off by default,
-`data-guide="agentic-mode"`): on runs the pi agent, off the plain chat path. Both read the same
-`settings.tools` switches, and the tool list itself does not change with the mode. The plain path
+Its header carries the per-chat **Agentic mode** control (`data-guide="agentic-mode"`): on runs the pi
+agent, off the plain chat path. The effective mode comes from the experience level
+(`config/experience.js#resolveAgenticMode`: off at Beginner, always on at Intermediate, the stored
+`settings.agentic_mode` at Advanced), and only Advanced draws the switch; Intermediate shows a
+read-only “on” label. Both paths read the same `settings.tools` switches; turning the mode off at
+Advanced sets `enable_tools` so the gateway receives the same selection, and the tool list itself does
+not change with the mode. The plain path
 runs its tools in the browser as OpenAI function tools (web search, image/audio, docx, image
 analysis, Arcana Tools, MCP, brand tools) instead of asking the server-side tool gateway, which
 would keep only its own server tool types and hide the app/MCP function tools from the model; it
@@ -1624,9 +1695,9 @@ because then no file tool is offered at all.
 The attachment hint is dynamic: unattached it invites attaching, attached it names the workspaces and
 says the chat can use all files there. GWDG Tools no longer renders the call limit.
 
-The plain chat path is the default workflow; a chat can switch the Browser agent on per
-conversation with Agentic mode (`settings.agentic_mode === true`, missing means off,
-`utils/sendMessage.jsx#shouldUseBrowserAgent`). A model without tool support
+The Browser agent runs from Intermediate by default; `settings.agentic_mode` switches it off per
+conversation at Advanced (`utils/sendMessage.jsx#shouldUseBrowserAgent(model, settings,
+effectiveAgenticMode)`, with the effective value from `resolveAgenticMode`). A model without tool support
 (`apis/agentEndpoints.ts#modelSupportsTools`) also falls back to the plain chat path with no tools,
 and the prompt shows a warning above the input. `runAgent` also refuses to attach any
 tool to such a model, including workspace and connected-agent tools. The plain path sends its
@@ -1790,6 +1861,8 @@ not rename it or the four files without updating `utils/mcpCatalog.js`. The pers
 ships `validate.mjs`, `sync.mjs` (live CORS/initialize/tools check, `--write` refreshes `verified`),
 `probe.mjs` and `registry.mjs` (new candidates from the official registry, never merged
 automatically).
+
+**The Chat AI Browser Control Chrome extension is a built-in browser integration backed by an MCP connection.** Internally the switch stores a server with URL `chrome-extension://<32-char [a-p] id>/mcp` in `user_settings.mcp_servers` (disabled = switch off), but it must not depend on MCP settings: `enabledBrowserExtensionServers(globalMcpServers)` in `agent/mcp.ts` returns it regardless of `mcp_servers` feature flag, `external.mcp` brand restriction, `settings.tools.mcp` or `mcp_tool_policy`, and `resolveMcpServers` / `activeMcpServers` exclude extension URLs. `utils/sendMessage.jsx` (plain path) and `agent/runAgent.ts` connect those servers separately with `policy: "always"` when `settings.tools.browser_extension !== false` (default on) and let the extension enforce permissions per tab/action: the extension entry has two per-action maps, `existingToolPolicies` and `selfCreatedToolPolicies` (defaults: existing pages `ask`, self-created pages `allow`, `browser_status` allow; no trusted switch). `enabledBrowserExtensionServers` derives a `toolPolicies` entry only when both columns are `never` (so the tool is hidden from the model), and the transport sends `{ existing, selfCreated }` for the called tool with every `tools/call`. The extension's own options checkbox `strictConsent` overrides Allow/Ask with the per-tab confirmation window (Never still blocks). The one-time add switch stays in Settings → Chat preferences ("Use browser extension"), which shows the detection state and is hidden only when `chromiumMcpExtensionId` is empty and no extension server exists; once the entry exists, the sidebar's own "Browser extension" section (`BrowserExtensionList`, independent of advanced mode and MCP) appears below MCP Servers, and GWDG Tools has a per-chat "Browser extensions" row (`settings.tools.browser_extension`) whose detail view opens `BrowserExtensionDetailsModal` with the two permission columns per action (existing pages / self-created pages). A server whose URL is `chrome-extension://...` is not fetched over HTTP: `agent/mcp.ts` selects `chromeExtensionMcp.js`'s `ChromeExtensionMcpTransport`, which speaks MCP over `chrome.runtime.sendMessage` to the extension's service worker (direct mode, no relay). The extension lists allowed Chat AI origins in `externally_connectable`; `secrets/front.json`'s `chromiumMcpExtensionId` (mapped to `VITE_CHROMIUM_MCP_EXTENSION_ID`) is the id the preference and MCP add dialog probe. The store build (`npm run build:store` in `chat-ai-tools/tools/chromium-mcp`) strips the development `key` and local origins; the published id goes into the deployment config. `tools/chromium-mcp/STORE.md`, `PRIVACY.md` and `enterprise/` hold the listing, privacy and force-install material. The extension itself lives in the untracked `chat-ai-tools` checkout, not this repo. The Firefox build lives in `chat-ai-tools/tools/firefox-mcp`: Firefox has no `externally_connectable`, so a content script (`bridge.js`) on the allowed Chat AI origins relays `window.postMessage` ↔ `browser.runtime` to the shared background (generated from the Chromium extension by `scripts/build-extension.mjs`, `browser.*` namespace, MV3 `background.scripts` event page). Its internal server URL is `firefox-extension://browser-control/mcp`; `probeBrowserExtension()` detects it on Firefox without a configured extension id, and the same `ChromeExtensionMcpTransport` speaks to it over the bridge. `effectiveBrowserExtensionUrl()` maps any stored extension entry to the current browser (Firefox entry ↔ Chromium entry using `chromiumMcpExtensionId`), and `open`/`keyOf`/`enabledBrowserExtensionServers` use it so an imported entry from the other browser never opens the wrong transport.
 
 ### 4.26 Sidebar agents connect to a local opencode server
 
@@ -2461,7 +2534,9 @@ while editing:
   external capabilities (`restrictions.external`: `web_search`, `external_models`, `mcp`,
   `external_references`). It may also keep controls fixed (`restrictions.locks`:
   `tools`, `chat_settings`, plus `model` implied by `models.fixed`) and hide the two
-  presentation-only controls (`restrictions.ui`: `model_selector`, `external_warning`);
+  presentation-only controls (`restrictions.ui`: `model_selector`, `external_warning`),
+  and it may cap the experience model (`restrictions.experience`: `maxLevel`, `manage.<area>:
+  false`, `lock`; §4.40);
   only `true` locks, only `false` hides. A locked tools block is reset to the deployment
   defaults in `getDefaultSettings`, a fixed model narrows the model list to the offered ids
   and the app reports a pinned model the server does not offer instead of falling back to
@@ -2768,13 +2843,15 @@ visible tab runs a due pass through `runSyncIfDue()` instead of waiting for the 
 run that started while visible finishes even if the tab becomes hidden mid-pass.
 `hooks/useSyncEngine.ts`
 is mounted by `ChatPage`; it reads `user_settings.sync` with `useSelector` and
-feeds it to `setSyncPreferences`, then starts the timer. **`sync/service.ts` and the settings namespace
-must not import `Redux/store/store` statically**: `SyncSettings` is reachable from the modal context,
-so a static store import constructs `redux-state-sync` (and its `BroadcastChannel`) in any test that
-renders a sidebar or a modal, and jsdom does not provide one. The settings namespace imports the store
-lazily inside `read`/`apply`; keep it that way. The section itself is
-`modals/UserSettings/SyncSettings.jsx` (Data tab → Server synchronization,
-`data-guide="sync-settings"` / `"sync-enable"`) and
+feeds it to `setSyncPreferences`, then starts the timer. The level can remove the automatic pass:
+`experienceDefaults(level).autoSync` is false at Beginner, so the timer is a no-op there even when the
+stored `sync.auto` is on, and `SidebarUserCard` hides the sync shortcut at that level.
+**`sync/service.ts` and the settings namespace must not import `Redux/store/store` statically**:
+`SyncSettings` is reachable from the modal context, so a static store import constructs
+`redux-state-sync` (and its `BroadcastChannel`) in any test that renders a sidebar or a modal, and
+jsdom does not provide one. The settings namespace imports the store lazily inside `read`/`apply`;
+keep it that way. The section itself is `modals/UserSettings/SyncSettings.jsx` (Data tab → Server
+synchronization, `data-guide="sync-settings"` / `"sync-enable"`) and
 covers create, unlock, lock, sync now, auto, change passphrase, rotate and cleanup.
 
 **A passkey can hold the vault key on one device.** `sync/passkey.ts` uses WebAuthn's PRF extension:
@@ -3451,10 +3528,10 @@ both in English and with the German "Benutzereinstellungen" title.
 | `usage` | Usage and limits |
 | `chat` | Chat preferences |
 | `privacy` | Privacy: data classification and brand consents (only while one exists) |
-| `advanced` | Advanced: advanced mode and every rendering preference |
+| `advanced` | Experience: the level, per-area edit switches and the Advanced interface visibility choices |
 | `memories` | Memories (only while the `memories` feature is on) |
-| `encryption` | Encryption (only while the `e2ee` feature is on) |
-| `data`, `data/manage`, `data/backup`, `data/sync` | Data → Manage data, Encrypted backup, Server synchronization (`sync` only while `isSyncEnabled()`) |
+| `encryption` | Encryption (only from Intermediate, and while the `e2ee` feature is on) |
+| `data`, `data/manage`, `data/backup`, `data/sync` | Data → Manage data, Encrypted backup, Server synchronization (only from Intermediate; `sync` only while `isSyncEnabled()`) |
 
 `data/consents` is a legacy alias that opens `privacy`; the old consent section moved there. An
 unknown section falls back to its tab, and an unknown tab is not opened. `/settings/<value>` and
@@ -3468,6 +3545,111 @@ follow the same ids: `settings-tab-<id>`, `data-subtab-<id>`, `data-section-<id>
 entry to `PROFILE_TABS`, the id to `parseInitialTab`'s section sets when it has subviews, both i18n
 files, the deep-link spelling and the Meta-chat description; a new subview must not reuse a
 translated label as its id.
+
+**The dialog has a search over every option.** `modals/UserSettings/settingsSearchIndex.js` holds the
+rows: `{ id, tab, section?, anchor, labelKey, descriptionKey?, minLevel?, locked?, available? }`.
+`minLevel` is the level at which the control is *offered* — the search lists it below that level too,
+with an "Ab …" badge, because the level is a visibility preset and finding an option must not be
+blocked by it (§4.40). Selecting one opens its tab, clears the level-hidden gating for that visit
+(`revealHidden` in `UserSettingsModal`, which the tab passes to the rendering, document-conversion,
+timeout, title-once and memory-group blocks) and scrolls to the option. `locked: true` marks the two
+Experience switch groups, whose reducers refuse a change below Advanced: those results open the
+Experience tab and the level cards instead of an inert control. `available` filters by module, brand
+lock and deployment, so the search never offers something the dialog would not render at all.
+
+Every searchable option carries `data-settings-anchor="<id>"` on its wrapper, and the anchor is the
+index's `anchor` — add both when adding an option, or the search scrolls nowhere. `labelKey` and
+`descriptionKey` reuse the strings the control already shows; do not add a second copy of the copy.
+The tab's `titleKey`/`descriptionKey` come from `PROFILE_TABS` (an id that is present but currently
+hidden still resolves its header, so a search-opened `encryption` tab keeps its title).
+
+### 4.40 Experience levels are a visibility preset, not a permission
+
+`user_settings.experience` has three axes:
+
+- `level` — `"beginner"` (default), `"intermediate"` or `"advanced"`: how much of the product is
+  visible. Beginner shows chats and topics only — no Workspaces, Arcanas, MCP Servers or Agents
+  sections, no tools button, no chat file rail, no rendering block, no encryption or Data tab, no
+  temperature/top-p, and no automatic server synchronization. The model selector and the default
+  model are available at **every** level.
+  Follow-up suggestions and message timestamps default **on** at Beginner (the stored value is `null`
+  until the user touches the switch; an explicit boolean wins). Intermediate adds workspaces (create
+  and browse), rendering, encryption, the Data tab, tools and the chat file rail; the Arcanas and MCP
+  Servers sections are visible but **read-only**, and Agents stay hidden. The two suggestion switches default off there.
+  Advanced adds Agents, the edit switches, the interface visibility choices, the Agentic toggle,
+  temperature/top-p and the "Set title only on first prompt" switch (hidden below Advanced).
+- `manage.{arcanas,mcp_servers,agents}` — the resolved edit capability per area. Only Arcanas and
+  Agents have a switch (`EXPERIENCE_SWITCH_AREAS`), it exists only at Advanced, turning it off makes
+  that area read-only and deletes nothing. **MCP servers have no read-only switch**: adding one is how
+  the user connects a server, so `manage.mcp_servers` follows the level (still narrowed by
+  `restrictions.experience.manage.mcp_servers` and refused for a student) and a stored `false` is
+  ignored. At Intermediate `canManage(area)` is false and the Experience tab shows a “starts at
+  Advanced” note instead of the switches.
+- `ui.{workspaces,arcanas,mcp_servers,agents,tools,model_selector,files,pinned}` — the Advanced-only
+  “Visible interface” list. A stored `false` removes a piece that the level, deployment and brand
+  already allow; it can never re-enable a module, brand restriction or level gate, and the list only
+  draws pieces the deployment/brand offer. It covers **interface** pieces only, never settings tabs:
+  rendering and encryption are controlled by the level, not by this list.
+
+`config/experience.js#resolveExperience({stored, brand, userData})` is the single resolver, and
+`hooks/useExperience.ts` is its React accessor (always pass `userData` where it exists, because a
+gateway `course_role` must reach the same answer). `level` is
+`min(requested, brand restrictions.experience.maxLevel, role cap)`: a GAIA student is capped at
+Intermediate, a trainer at Advanced, and a user may always choose lower. A brand can only lower the
+ceiling, set `manage.<area>: false` or `lock: true` (pins the level to the ceiling). Never add a
+floor.
+
+The reducer seeds the switches (`setExperienceLevel` turns all of them on for Advanced and off
+otherwise), but the resolver still forces them off below Advanced and for a student, so a stale
+profile cannot leave an edit path behind a read-only preset. `setExperienceManage` and
+`setExperienceUi` refuse below Advanced for the same reason. Code reads `selectExperience` /
+`useExperience`; there is no `advanced_mode` field. Redux migration 13 reads the old boolean once
+(`true` → Advanced with every switch on, `false` → Beginner) and deletes it, and an import that still
+carries it is accepted only to derive the level.
+
+Agentic mode is level-driven: `resolveAgenticMode(level, stored)` returns off at Beginner, always on
+at Intermediate and `stored !== false` at Advanced. `utils/conversationUtils.js#getDefaultSettings`
+starts a chat with `agentic_mode: true`, `useSendMessage` passes the effective level to
+`utils/sendMessage.jsx` (`shouldUseBrowserAgent(model, settings, effectiveAgenticMode)`), and only
+`SettingsPanel/ToolsContainer.jsx` at Advanced draws the switch; Intermediate shows a read-only
+“Agentic mode is on” label. A downgraded chat therefore never keeps the browser agent running
+invisibly, and an Intermediate chat always uses it when the model supports tools.
+
+Visibility reaches the centre of the app. The model selector and default model stay available at
+every level; only an Advanced user can hide the selector as a UI piece (`experience.ui.model_selector`),
+which leaves the settings default model untouched. At Beginner the tools button, the prompt's
+workspace button and the chat file rail are gone; the header/prompt read `experience.ui` for the
+selector and tools, the sidebar reads `experience.seesWorkspaces`/`seesAgents`, and `ChatPage` reads
+`experience.seesFiles` for the file rail (and drops its compact header toggle at Beginner).
+
+Every management entry point consults `canManage(area)`: the sidebar add/edit/remove controls for
+Arcanas, MCP servers and Agents, `Pages/ArcanaPage.tsx` (a read-only clone plus `readOnly` on the
+editor), and the workspace panel's "Add new agent" row. Using an existing collection or server stays
+available — using is not configuring. The desktop profile card keeps the level icon next to the
+avatar (`data-guide="experience-level-button"`) as a shortcut, but does not print the level name; the
+compact sheet puts the same icon next to its user avatar. Clicking either opens `userSettings` with
+`initialTab: "advanced"`, the Experience tab. The compact top bar has no profile card, so a phone
+uses the sheet's icon.
+
+The settings tab is labelled Experience (`Erfahrungsstufe`) but its deep-link id stays `advanced`.
+The first-run chooser (`components/Others/ExperienceOnboardingWatcher.jsx` plus
+`modals/UserSettings/ExperienceOnboardingModal.jsx`) offers the three presets once per browser after
+the welcome tour, only for a profile still on Beginner and only when `isAdvancedModeUseful()` says a
+level-gated area exists. It writes the device-local `interface_settings.experience_onboarding_dismissed`
+(`DEVICE_ONLY_INTERFACE_SETTINGS`, so it is not synced). The Experience tab links to the
+`helpExperience` modal for a side-by-side comparison; the interface list has a "Show all again"
+control (`resetExperienceUi`, Advanced only). A deep link to a level-blocked settings tab (Encryption
+or Data at Beginner) opens Experience instead of silently falling back to Profile
+(`useSettingsDeepLink`). Rendering lives in the **Chat** tab, not Experience. The Meta chat reports
+the effective level, the three switches and the hidden interface pieces through
+`get_user_settings` and can propose `experience_level` / `experience_manage` / `experience_ui`
+through `MetaActionCard`; a GAIA student, an edit below Advanced and a hidden piece are refused
+there. `SET_CONVERSATION_SETTING agentic_mode` is likewise dropped below Advanced. The feature guide
+keeps the id `advanced_mode` and targets `data-guide="profile-experience-preference"`.
+
+This is not a security boundary. A crafted request, an imported conversation or a direct API call can
+still carry settings the level would not show; only the backend can refuse those, and the brand cap is
+a UI convention rather than an enforcement point.
 
 ## 5. Conventions
 
@@ -3497,7 +3679,11 @@ translated label as its id.
   while the mounted provider still supplies the previous one, and the next render reads that default,
   so `useContext` returned `undefined` and every `const { openModal } = useModal()` threw. The
   fallback never runs a `confirmAction` callback, because the real one only runs it after the user
-  agreed.
+  agreed. **A help dialog stacks over the open dialog** (`HELP_MODALS` in `ModalContext.jsx`): the
+  Experience tab's "compare levels" and the other help links inside the settings must not dismiss the
+  settings, so a help type opened while a modal is up goes to an overlay list that closes one entry at
+  a time. Every other type still replaces the current dialog, which keeps the existing call sites
+  (a delete confirmation from a list, the migration prompt) unchanged.
 - **Upstream calls** each get their own file in `apis/`. Components, hooks and modals import them
   directly — there is no enforced layer between them.
 - **Redux persistence storage:** import `redux-persist/es/storage`, not

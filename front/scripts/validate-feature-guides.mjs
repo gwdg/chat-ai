@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 import {
   FEATURE_CATEGORIES,
   FEATURE_GUIDE_AVAILABILITY,
+  FEATURE_GUIDE_MIN_LEVEL,
   featureGuides,
 } from "../src/config/featureGuides.js";
 import {
@@ -195,6 +196,15 @@ for (const key of [
 ]) {
   if (!getKey(en, key)) errors.push(`missing en string ${key}`);
   if (!getKey(de, key)) errors.push(`missing de string ${key}`);
+}
+
+for (const [id, level] of Object.entries(FEATURE_GUIDE_MIN_LEVEL)) {
+  if (!featureGuides[id]) {
+    errors.push(`minimum level names unknown guide ${id}`);
+  }
+  if (!["beginner", "intermediate", "advanced"].includes(level)) {
+    errors.push(`guide ${id} has an invalid minimum level ${level}`);
+  }
 }
 
 for (const [category, ids] of Object.entries(FEATURE_CATEGORIES)) {
