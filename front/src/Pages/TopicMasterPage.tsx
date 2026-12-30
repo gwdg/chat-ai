@@ -315,7 +315,7 @@ export default function TopicMasterPage() {
                   iconPickerOpen && topic ? (
                     <div
                       ref={iconPickerRef}
-                      className="absolute left-0 top-full z-30 mt-2 w-80 rounded-xl border border-base-300 bg-base-100 p-2 shadow-lg"
+                      className="absolute left-0 top-full z-30 mt-2 w-80 max-w-[calc(100vw-2rem)] rounded-xl border border-base-300 bg-base-100 p-2 shadow-lg"
                     >
                       <IconColorPicker
                         icon={selectedIconId}

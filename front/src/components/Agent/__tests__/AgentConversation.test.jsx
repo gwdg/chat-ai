@@ -776,6 +776,28 @@ describe("AgentConversation model selector", () => {
   });
 });
 
+describe("AgentConversation mobile composer", () => {
+  it("lets the composer controls wrap on narrow screens", async () => {
+    apiMocks.sessionInfo.mockResolvedValue({
+      model: { id: "model-a", providerID: "gwdg" },
+    });
+    render(
+      <AgentConversation
+        agent={agent}
+        modelsData={[{ id: "model-a", name: "Model A" }]}
+      />,
+    );
+
+    const modelButton = await screen.findByRole("button", {
+      name: /Change model/,
+    });
+    const centerRow = modelButton.closest("div.flex-wrap");
+    expect(centerRow).not.toBeNull();
+    expect(centerRow.parentElement).toHaveClass("flex-wrap");
+    expect(centerRow.parentElement).toHaveClass("md:grid");
+  });
+});
+
 describe("AgentConversation command dropdown", () => {
   it("runs a command selected from the dropdown", async () => {
     apiMocks.commands.mockResolvedValue([

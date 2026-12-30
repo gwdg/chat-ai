@@ -74,7 +74,7 @@ export default function AiServicesMenu() {
         leaveTo="opacity-0 translate-y-1"
       >
         <PopoverPanel
-          anchor="bottom"
+          anchor={{ to: "bottom", gap: 4, padding: 8 }}
           className="relative !overflow-visible ml-1 z-50 mt-2 rounded-2xl border border-base-300 bg-base-100 shadow-xl dark:shadow-dark p-3 "
         >
           <div

@@ -5,9 +5,9 @@ const LandingPage = () => {
   const navigate = useNavigate();
 
   return (
-    <main className="flex flex-col items-center justify-center h-full overflow-hidden bg-base-100 text-base-content select-none">
-      <div className="text-center max-w-2xl px-4">
-        <h1 className="text-5xl font-bold mb-6">
+    <main className="flex min-h-dvh flex-col items-center justify-center overflow-y-auto bg-base-100 px-4 py-6 text-base-content select-none">
+      <div className="w-full max-w-2xl text-center">
+        <h1 className="mb-6 break-words text-4xl font-bold sm:text-5xl">
           {" "}
           <Trans i18nKey="landing.title"></Trans>
         </h1>

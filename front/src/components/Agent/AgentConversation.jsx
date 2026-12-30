@@ -2112,8 +2112,8 @@ export default function AgentConversation({
             ))}
           </div>
         )}
-        <div className="mt-2 grid grid-cols-[1fr_auto_1fr] items-center gap-2">
-          <div className="flex min-w-0 items-center gap-1">
+        <div className="mt-2 flex flex-wrap items-center gap-2 md:grid md:grid-cols-[1fr_auto_1fr]">
+          <div className="order-1 flex min-w-0 items-center gap-1">
             <input
               ref={fileInputRef}
               type="file"
@@ -2134,7 +2134,7 @@ export default function AgentConversation({
               <Attachment size={20} />
             </button>
           </div>
-          <div className="flex min-w-0 items-center justify-center gap-2">
+          <div className="order-3 flex w-full min-w-0 flex-wrap items-center justify-center gap-2 md:order-2 md:w-auto">
             <Tooltip text={t("agents.shell_tooltip")}>
               <label className="flex shrink-0 cursor-pointer items-center gap-1 text-[11px] text-warning">
                 <input
@@ -2229,7 +2229,7 @@ export default function AgentConversation({
               modelsData={models}
             />
           </div>
-          <div className="flex items-center justify-end gap-2">
+          <div className="order-2 ml-auto flex items-center justify-end gap-2 md:order-3 md:ml-0">
             {sending && (
               <Tooltip text={t("common.abort")}>
                 <button

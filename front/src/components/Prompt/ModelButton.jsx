@@ -10,7 +10,7 @@ import { isBrandLocked, isBrandUiVisible } from "../../config/brandPolicy";
 /**
  * The model picker, as a compact chip in the prompt box.
  *
- * The panel is a Headless UI PopoverPanel with `anchor="top"`, which portals to
+ * The panel is a Headless UI PopoverPanel with `anchor={{ to: "top", gap: 4, padding: 8 }}`, which portals to
  * the body — the prompt box is an overflow container, so anything positioned
  * inside it would be clipped.
  */
@@ -70,7 +70,7 @@ export default function ModelButton({ localState, setLocalState, modelsData }) {
         <PopoverPanel
           role="region"
           aria-label={t("model_selector.models")}
-          anchor="top"
+          anchor={{ to: "top", gap: 4, padding: 8 }}
           className="z-50 mb-2 flex w-[26rem] max-w-[90vw] flex-col rounded-2xl border border-base-300 bg-base-100 shadow-xl dark:shadow-dark"
         >
           {({ close }) => (

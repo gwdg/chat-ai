@@ -155,7 +155,7 @@ export default function AttachButton({
                 leaveTo="opacity-0 translate-y-1"
             >
                 <PopoverPanel
-                    anchor="top"
+                    anchor={{ to: "top", gap: 4, padding: 8 }}
                     className="z-[60] mb-2 w-72 max-w-[calc(100vw-2rem)] max-h-[70vh] overflow-y-auto rounded-xl border border-base-300 bg-base-100 p-2 shadow-xl"
                 >
                     <AttachMenu

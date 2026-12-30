@@ -22,6 +22,8 @@ function Header({
   setLocalState,
   modelsData,
   userData,
+  showModelSelector = true,
+  headerTitle = "",
   // A page without a right side panel must not offer a dead toggle.
   showRightPanelToggle = true,
 }) {
@@ -58,9 +60,16 @@ function Header({
           <div
             className="model-selector-header flex-grow min-w-0 relative w-full"
             style={{ maxWidth: "calc(100vw - 50px)" }}
-            tabIndex={0}
+            tabIndex={showModelSelector ? 0 : undefined}
           >
-            {canChooseModel ? (
+            {!showModelSelector ? (
+              <span
+                className="block truncate text-sm font-semibold text-base-content"
+                title={headerTitle}
+              >
+                {headerTitle}
+              </span>
+            ) : canChooseModel ? (
               <ModelSelectorWrapper
                 localState={localState}
                 setLocalState={setLocalState}
