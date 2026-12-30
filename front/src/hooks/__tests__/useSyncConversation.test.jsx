@@ -29,10 +29,12 @@ const modalMocks = vi.hoisted(() => ({
 const routerMocks = vi.hoisted(() => ({
   /** The query string the mocked `useSearchParams` hands the hook. */
   params: [],
+  navigate: vi.fn(),
+  lastConversationId: null,
 }));
 
 vi.mock("react-router-dom", () => ({
-  useNavigate: () => vi.fn(),
+  useNavigate: () => routerMocks.navigate,
   useSearchParams: () => [new URLSearchParams(routerMocks.params), vi.fn()],
 }));
 
@@ -41,7 +43,7 @@ vi.mock("react-redux", () => ({
     selector({
       user_settings: {},
       interface_settings: {},
-      last_conversation: null,
+      last_conversation: routerMocks.lastConversationId,
       migration_data: null,
     }),
   useDispatch: () => vi.fn(),
@@ -101,6 +103,28 @@ describe("useSyncConversation hydration", () => {
     vi.clearAllMocks();
     personaMocks.fetchPersona.mockReset();
     brandMocks.toolsLocked = false;
+    routerMocks.navigate.mockReset();
+    routerMocks.lastConversationId = null;
+  });
+
+  it("resolves the previous chat from metadata without hydrating it twice", async () => {
+    routerMocks.lastConversationId = conversationId;
+    dbMocks.getConversationMeta.mockResolvedValue({ id: conversationId });
+    const setLocalState = vi.fn();
+    renderHook(() =>
+      useSyncConversation({
+        localState: { id: "draft", messages: [] },
+        setLocalState,
+        conversationId: undefined,
+      }),
+    );
+
+    await waitFor(() =>
+      expect(routerMocks.navigate).toHaveBeenCalledWith(`/chat/${conversationId}`),
+    );
+    expect(dbMocks.getConversationMeta).toHaveBeenCalledWith(conversationId);
+    expect(dbMocks.getConversation).not.toHaveBeenCalled();
+    expect(setLocalState).not.toHaveBeenCalled();
   });
 
   it("keeps a stored user message instead of replacing it with defaults", async () => {

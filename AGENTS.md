@@ -639,7 +639,13 @@ Restoring the offset is not enough on its own: the new sidebar must not paint an
 `useConversationList` / `useFolderList` (`db/index.ts`) and `useWorkspaceList`
 (`db/workspaceDb.ts`) therefore pass the previous result as `useLiveQuery`'s default (a module-level
 snapshot) instead of `[]`. Without it the topic page painted one frame with a single row and
-`scrollTop` 0 before Dexie answered, which read as a flash even with the offset restored.
+`scrollTop` 0 before Dexie answered, which read as a flash even with the offset restored. On a cold
+load that snapshot is still empty, and Dexie only starts the liveQuery's first query on a timer after
+mount, so `DatabaseGate` preloads all three snapshots (`loadConversationListSnapshot`,
+`loadFolderListSnapshot`, `loadWorkspaceListSnapshot`) after `db.open()` and before rendering the
+app; without that a slow phone showed an empty Topics/Chats sidebar for several seconds before the
+rows appeared. A route that resolves the last conversation (`useSyncConversation` on `/`) checks its
+metadata with `getConversationMeta` and hydrates the full chat only after the route changes.
 
 A colored group (topic or workspace) tints its name row with a light wash of the group color, and the
 chats, agents and sessions below it are bracketed left and right in the same color. The alphas live

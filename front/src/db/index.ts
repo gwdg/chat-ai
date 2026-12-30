@@ -1253,24 +1253,33 @@ function debounce<T extends (...args: any[]) => any>(fn: T, wait = 1000) {
 // as soon as it answers.
 let conversationListSnapshot: ConversationRow[] = []
 
+async function queryConversationList(): Promise<ConversationRow[]> {
+  const rows = await db.conversations.toArray()
+  return rows
+    .filter(
+      (conversation) =>
+        !conversation.isMetaChat && conversation.id !== 'meta-chat',
+    )
+    .sort(
+      (first, second) =>
+        (second.createdAt ?? second.lastModified ?? second.lastOpenedAt ?? 0) -
+        (first.createdAt ?? first.lastModified ?? first.lastOpenedAt ?? 0),
+    )
+}
+
+// DatabaseGate calls this after opening the database and before mounting the
+// app, so the first real render already has the rows. On a cold start the
+// snapshot is empty and Dexie's liveQuery only runs its first query on a
+// timer after mount; on a slow phone that left the sidebar showing no chats
+// and no topics for seconds.
+export async function loadConversationListSnapshot(): Promise<ConversationRow[]> {
+  const rows = await queryConversationList()
+  conversationListSnapshot = rows
+  return rows
+}
+
 export function useConversationList() {
-  const list = useLiveQuery(
-    async () => {
-      const rows = await db.conversations.toArray()
-      return rows
-        .filter(
-          (conversation) =>
-            !conversation.isMetaChat && conversation.id !== 'meta-chat',
-        )
-        .sort(
-          (first, second) =>
-            (second.createdAt ?? second.lastModified ?? second.lastOpenedAt ?? 0) -
-            (first.createdAt ?? first.lastModified ?? first.lastOpenedAt ?? 0),
-        )
-    },
-  [],
-  conversationListSnapshot
-  )
+  const list = useLiveQuery(queryConversationList, [], conversationListSnapshot)
   conversationListSnapshot = list
   return list
 }
@@ -1444,22 +1453,27 @@ export async function ensureFolder(name: string, id?: string | null): Promise<st
 // for the first frames of every page that mounts its own sidebar.
 let folderListSnapshot: FolderRow[] = []
 
+async function queryFolderList(): Promise<FolderRow[]> {
+  const rows = await db.folders.toArray();
+  return rows.sort((a, b) => {
+    const aOrder = typeof a.sortOrder === 'number' ? a.sortOrder : null;
+    const bOrder = typeof b.sortOrder === 'number' ? b.sortOrder : null;
+    if (aOrder !== null && bOrder !== null) return aOrder - bOrder;
+    if (aOrder !== null) return -1;
+    if (bOrder !== null) return 1;
+    return b.createdAt - a.createdAt;
+  });
+}
+
+// Same cold-start preload as `loadConversationListSnapshot`.
+export async function loadFolderListSnapshot(): Promise<FolderRow[]> {
+  const rows = await queryFolderList();
+  folderListSnapshot = rows;
+  return rows;
+}
+
 export function useFolderList() {
-  const folders = useLiveQuery(
-    async () => {
-      const rows = await db.folders.toArray();
-      return rows.sort((a, b) => {
-        const aOrder = typeof a.sortOrder === 'number' ? a.sortOrder : null;
-        const bOrder = typeof b.sortOrder === 'number' ? b.sortOrder : null;
-        if (aOrder !== null && bOrder !== null) return aOrder - bOrder;
-        if (aOrder !== null) return -1;
-        if (bOrder !== null) return 1;
-        return b.createdAt - a.createdAt;
-      });
-    },
-    [],
-    folderListSnapshot,
-  );
+  const folders = useLiveQuery(queryFolderList, [], folderListSnapshot);
   folderListSnapshot = folders;
   return folders;
 }

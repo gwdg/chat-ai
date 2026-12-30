@@ -1,7 +1,12 @@
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { db } from "../../db";
+import {
+  db,
+  loadConversationListSnapshot,
+  loadFolderListSnapshot,
+} from "../../db";
+import { loadWorkspaceListSnapshot } from "../../db/workspaceDb";
 import ErrorScreen from "./ErrorScreen";
 
 let listenersInstalled = false;
@@ -70,8 +75,17 @@ export default function DatabaseGate({ children }) {
     }, OPEN_STALL_MS);
 
     db.open()
-      .then(() => {
+      .then(async () => {
         clearStall();
+        // Load the sidebar lists while the startup spinner is still up. Dexie's
+        // liveQuery only runs its first query on a timer after mount, and on a
+        // slow phone that left the sidebar empty for several seconds before
+        // the rows appeared. The live queries still take over afterwards.
+        await Promise.allSettled([
+          loadConversationListSnapshot(),
+          loadFolderListSnapshot(),
+          loadWorkspaceListSnapshot(),
+        ]);
         if (!cancelled) {
           // A late success after the stall warning must still load the app.
           setError(null);

@@ -5,10 +5,16 @@ import {
   createConversation,
   createFolder,
   db,
+  loadConversationListSnapshot,
+  loadFolderListSnapshot,
   useConversationList,
   useFolderList,
 } from "../index";
-import { createWorkspace, useWorkspaceList } from "../workspaceDb";
+import {
+  createWorkspace,
+  loadWorkspaceListSnapshot,
+  useWorkspaceList,
+} from "../workspaceDb";
 
 const settings = {
   model: { id: "test-model", name: "Test Model" },
@@ -64,6 +70,34 @@ describe("list snapshot defaults", () => {
       expect(second.result.current.map((row) => row.name)).toEqual([
         "Renamed topic",
       ]),
+    );
+  });
+
+  it("preloads the lists into the snapshot before the first hook render", async () => {
+    await createConversation({ title: "Preloaded chat", settings });
+    await createFolder("Preloaded topic");
+    await createWorkspace("Preloaded workspace");
+
+    await Promise.all([
+      loadConversationListSnapshot(),
+      loadFolderListSnapshot(),
+      loadWorkspaceListSnapshot(),
+    ]);
+
+    // A fresh page load has no earlier hook render to seed the snapshot. The
+    // gate preloads it after `db.open()` and before the app mounts.
+    const conversations = renderHook(() => useConversationList());
+    const folders = renderHook(() => useFolderList());
+    const workspaces = renderHook(() => useWorkspaceList());
+
+    expect(conversations.result.current.map((row) => row.title)).toContain(
+      "Preloaded chat",
+    );
+    expect(folders.result.current.map((row) => row.name)).toContain(
+      "Preloaded topic",
+    );
+    expect(workspaces.result.current.map((row) => row.name)).toContain(
+      "Preloaded workspace",
     );
   });
 
