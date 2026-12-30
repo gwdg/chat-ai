@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
@@ -81,6 +81,15 @@ describe("WorkspacePage header", () => {
     expect(header.querySelector(".mx-auto")).toBeNull();
     expect(header.querySelector(".max-w-3xl")).toBeNull();
     expect(header).toHaveTextContent("Teaching");
+  });
+
+  it("clamps the icon picker to a narrow phone viewport", () => {
+    render(<WorkspacePage />);
+
+    fireEvent.click(screen.getByTestId("workspace-header-icon"));
+    expect(
+      screen.getByTestId("workspace-header-picker").parentElement,
+    ).toHaveClass("max-w-[calc(100vw-2rem)]");
   });
 
   it("hydrates the composer from workspace settings and preserves edits", async () => {

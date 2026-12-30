@@ -42,7 +42,7 @@ export default function ToolsButton({ localState, setLocalState }) {
                 <PopoverPanel
                     role="region"
                     aria-label={t("settings.tools_title")}
-                    anchor="top"
+                    anchor={{ to: "top", gap: 4, padding: 8 }}
                     className="z-50 mb-2 w-[26rem] max-w-[90vw] max-h-[70vh] overflow-y-auto rounded-2xl border border-base-300 bg-base-100 shadow-xl dark:shadow-dark p-4"
                 >
                     <ToolsContainer localState={localState} setLocalState={setLocalState} />

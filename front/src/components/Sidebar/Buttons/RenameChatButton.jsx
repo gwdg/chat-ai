@@ -29,6 +29,8 @@ export default function RenameChatButton({
   if (variant === "menu") {
     return (
         <button
+          type="button"
+          role="menuitem"
           onClick={(e) => {
             e.stopPropagation();
             const conv = conversations?.find((c) => c.id === convId);

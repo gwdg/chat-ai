@@ -6,13 +6,28 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 import en from "../../../i18n/en";
 import DatabaseGate from "../DatabaseGate";
 
-const { openMock, closeMock } = vi.hoisted(() => ({
+const {
+  openMock,
+  closeMock,
+  loadConversationsMock,
+  loadFoldersMock,
+  loadWorkspacesMock,
+} = vi.hoisted(() => ({
   openMock: vi.fn(),
   closeMock: vi.fn(),
+  loadConversationsMock: vi.fn(),
+  loadFoldersMock: vi.fn(),
+  loadWorkspacesMock: vi.fn(),
 }));
 
 vi.mock("../../../db", () => ({
   db: { open: openMock, close: closeMock, on: vi.fn() },
+  loadConversationListSnapshot: loadConversationsMock,
+  loadFolderListSnapshot: loadFoldersMock,
+}));
+
+vi.mock("../../../db/workspaceDb", () => ({
+  loadWorkspaceListSnapshot: loadWorkspacesMock,
 }));
 
 const i18n = i18next.createInstance();
@@ -29,6 +44,9 @@ beforeEach(() => {
   vi.useFakeTimers();
   openMock.mockReset();
   closeMock.mockReset();
+  loadConversationsMock.mockReset().mockResolvedValue([]);
+  loadFoldersMock.mockReset().mockResolvedValue([]);
+  loadWorkspacesMock.mockReset().mockResolvedValue([]);
 });
 
 afterEach(() => {
@@ -99,6 +117,34 @@ describe("DatabaseGate", () => {
       resolveOpen();
     });
 
+    expect(screen.getByText("app is up")).toBeInTheDocument();
+  });
+
+  it("preloads the sidebar lists before mounting the app", async () => {
+    let resolveConversations;
+    openMock.mockResolvedValue(undefined);
+    loadConversationsMock.mockReturnValue(
+      new Promise((resolve) => {
+        resolveConversations = resolve;
+      }),
+    );
+    renderGate();
+
+    await act(async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    expect(loadConversationsMock).toHaveBeenCalledTimes(1);
+    expect(loadFoldersMock).toHaveBeenCalledTimes(1);
+    expect(loadWorkspacesMock).toHaveBeenCalledTimes(1);
+    // The app must not paint a sidebar with snapshots that are still empty.
+    expect(screen.queryByText("app is up")).not.toBeInTheDocument();
+    expect(screen.getByLabelText("Loading...")).toBeInTheDocument();
+
+    await act(async () => {
+      resolveConversations([]);
+      await Promise.resolve();
+    });
     expect(screen.getByText("app is up")).toBeInTheDocument();
   });
 });

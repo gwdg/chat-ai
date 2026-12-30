@@ -330,7 +330,7 @@ export default function WorkspaceAttachButton({ localState, setLocalState }) {
         leaveTo="opacity-0 translate-y-1"
       >
         <PopoverPanel
-          anchor="bottom"
+          anchor={{ to: "bottom", gap: 4, padding: 8 }}
           className="z-[60] w-72 max-w-[calc(100vw-2rem)] max-h-[70vh] overflow-y-auto rounded-xl border border-base-300 bg-base-100 p-3 shadow-xl"
         >
           <WorkspaceMenu

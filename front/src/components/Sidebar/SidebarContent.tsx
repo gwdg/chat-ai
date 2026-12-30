@@ -10,6 +10,7 @@ import type { DragEvent } from "react";
 import { Trans, useTranslation } from "react-i18next";
 import { useDispatch, useSelector } from "react-redux";
 import { useLocation, useNavigate } from "react-router";
+import { createPortal } from "react-dom";
 import {
   Popover,
   PopoverButton,
@@ -82,6 +83,9 @@ import {
 } from "./chatDrop";
 import { dropAgentSessionOnWorkspace } from "./sessionDrop";
 import { rememberSidebarScroll, restoreSidebarScroll } from "./sidebarScroll";
+import { useAnchoredMenuPosition } from "./useAnchoredMenuPosition";
+import type { MenuAnchor } from "../../utils/menuPosition";
+import { focusFirstMenuItem, handleMenuKeyDown } from "../../utils/menuKeyboard";
 import { chatRowTint, neutralRowTint, topicColor } from "./topicColors";
 import { SECTION_BOTTOM, SECTION_TOP } from "./sectionSpacing";
 import PinnedSection from "./PinnedSection";
@@ -339,9 +343,14 @@ export default function SidebarContent({
   }, []);
 
   const [activeMenu, setActiveMenu] = useState(null);
-  const [menuPosition, setMenuPosition] = useState({ x: 0, y: 0 });
+  const [menuAnchor, setMenuAnchor] = useState<MenuAnchor | null>(null);
   const menuRef = useRef(null);
   const menuButtonRefs = useRef({}); // Add refs for menu buttons
+  const menuPosition = useAnchoredMenuPosition(
+    menuRef,
+    menuAnchor,
+    Boolean(activeMenu),
+  );
 
   // The sticky chats header only casts a shadow while the list is scrolled
   // underneath it. At rest every sidebar section then has the same flat edge.
@@ -738,26 +747,20 @@ export default function SidebarContent({
   const openMenu = (e, convId) => {
     e.stopPropagation();
     e.preventDefault();
+    if (activeMenu === convId) {
+      setActiveMenu(null);
+      return;
+    }
 
     // Get button position first (while e.currentTarget is still valid)
     const rect = e.currentTarget.getBoundingClientRect();
-    const newPosition = {
-      x: rect.right + 5,
-      y: rect.top - 5,
-    };
-
-    // Use functional setState to ensure we're working with the latest state
-    setActiveMenu((prevActiveMenu) => {
-      if (prevActiveMenu === convId) {
-        // Menu is already open for this conversation, close it
-        return null;
-      } else {
-        // Open menu for this conversation
-        // Set the position that we calculated earlier
-        setMenuPosition(newPosition);
-        return convId;
-      }
+    setMenuAnchor({
+      top: rect.top,
+      right: rect.right,
+      bottom: rect.bottom,
+      left: rect.left,
     });
+    setActiveMenu(convId);
   };
 
   const closeMenu = () => {
@@ -793,20 +796,19 @@ export default function SidebarContent({
     }
   }, [activeMenu]);
 
-  // Close menu on escape key
+  // Close menu on escape key and move focus into the menu when it opens.
   useEffect(() => {
+    if (!activeMenu) return undefined;
+    focusFirstMenuItem(menuRef.current);
     const handleEscape = (e) => {
       if (e.key === "Escape") {
         closeMenu();
       }
     };
-
-    if (activeMenu) {
-      document.addEventListener("keydown", handleEscape);
-      return () => {
-        document.removeEventListener("keydown", handleEscape);
-      };
-    }
+    document.addEventListener("keydown", handleEscape);
+    return () => {
+      document.removeEventListener("keydown", handleEscape);
+    };
   }, [activeMenu]);
 
   const renderConversationRow = (conv, options = {}) => {
@@ -941,19 +943,23 @@ export default function SidebarContent({
 
             {/* Dropdown Menu Button */}
             <div
-              className={`transition-opacity duration-200 ${
+              className={`transition-opacity duration-200 focus-within:opacity-100 touch:opacity-100 ${
                 window.innerWidth < 1024 || isHovered || isActive || isMenuOpen
                   ? "opacity-100"
                   : "opacity-0"
               } group-hover:opacity-100`}
             >
               <button
+                type="button"
                 ref={(el) => (menuButtonRefs.current[id] = el)}
                 onClick={(e) => openMenu(e, id)}
                 data-guide="conversation-menu"
-                aria-label={t("agents.session_options")}
+                aria-label={t("folders.conversation_options")}
+                aria-haspopup="menu"
+                aria-expanded={isMenuOpen}
+                aria-controls={isMenuOpen ? `conversation-menu-${id}` : undefined}
                 className={`p-1.5 hover:bg-base-300 rounded-lg transition-all duration-200 touch-manipulation flex items-center justify-center 
-                  hover:scale-110 active:scale-95 cursor-pointer`}
+                  focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 hover:scale-110 active:scale-95 cursor-pointer`}
                 style={{
                   WebkitTapHighlightColor: "transparent",
                 }}
@@ -1544,15 +1550,27 @@ export default function SidebarContent({
       />
 
       {/* MENU RENDERED OUTSIDE - PORTAL STYLE */}
-      {activeMenu && (
+      {activeMenu &&
+        createPortal(
         <div
           ref={menuRef}
-          className="fixed w-40 rounded-lg shadow-2xl ring-1 ring-black/10 dark:ring-white/10 border border-base-300"
+          id={`conversation-menu-${activeMenu}`}
+          role="menu"
+          aria-label={t("folders.conversation_options")}
+          onKeyDown={(event) =>
+            handleMenuKeyDown(event, {
+              onClose: closeMenu,
+              trigger: menuButtonRefs.current[activeMenu],
+            })
+          }
+          className="fixed w-40 overflow-y-auto rounded-lg border border-base-300 bg-base-100 shadow-2xl ring-1 ring-black/10 dark:ring-white/10"
           style={{
-            left: `${menuPosition.x}px`,
-            top: `${menuPosition.y}px`,
+            left: `${menuPosition.left}px`,
+            top: `${menuPosition.top}px`,
+            ...(menuPosition.maxHeight > 0
+              ? { maxHeight: `${menuPosition.maxHeight}px` }
+              : {}),
             zIndex: 999999,
-            backgroundColor: "rgb(255, 255, 255)",
           }}
         >
           {/* Solid background overlay to hide text */}
@@ -1565,6 +1583,8 @@ export default function SidebarContent({
             {/* Pin/unpin chat menu item */}
             {activeConversation && (
               <button
+                type="button"
+                role="menuitem"
                 data-guide="pin-chat-menu-item"
                 onClick={(e) => {
                   e.stopPropagation();
@@ -1594,6 +1614,8 @@ export default function SidebarContent({
             />
             {/* Move chat menu item */}
             <button
+              type="button"
+              role="menuitem"
               onClick={(e) => {
                 e.stopPropagation();
                 const conv = orderedConversations.find((c) => c.id === activeMenu);
@@ -1637,7 +1659,8 @@ export default function SidebarContent({
               conversations={orderedConversations}
             />
           </div>
-        </div>
+        </div>,
+        document.body,
       )}
     </div>
   );

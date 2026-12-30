@@ -597,13 +597,21 @@ export async function listWorkspaceSummaries() {
 // frames of a page swap.
 let workspaceListSnapshot: WorkspaceRow[] = [];
 
+async function queryWorkspaceList(): Promise<WorkspaceRow[]> {
+  return db.workspaces.orderBy("lastModified").reverse().toArray();
+}
+
+// Preloaded by DatabaseGate with the other sidebar lists, so a cold start does
+// not paint an empty workspace section until Dexie's liveQuery answers.
+export async function loadWorkspaceListSnapshot(): Promise<WorkspaceRow[]> {
+  const rows = await queryWorkspaceList();
+  workspaceListSnapshot = rows;
+  return rows;
+}
+
 export function useWorkspaceList(): WorkspaceRow[] {
   const workspaces =
-    useLiveQuery(
-      () => db.workspaces.orderBy("lastModified").reverse().toArray(),
-      [],
-      workspaceListSnapshot,
-    ) ?? [];
+    useLiveQuery(queryWorkspaceList, [], workspaceListSnapshot) ?? [];
   workspaceListSnapshot = workspaces;
   return workspaces;
 }

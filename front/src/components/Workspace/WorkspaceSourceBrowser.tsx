@@ -1736,7 +1736,7 @@ export default function WorkspaceSourceBrowser({
                                   className={`flex h-5 w-5 items-center justify-center rounded text-base-content/70 transition ${
                                     source.readOnly
                                       ? "text-warning"
-                                      : "opacity-0 hover:bg-base-200 hover:text-base-content focus-visible:opacity-100 group-hover:opacity-100"
+                                      : "opacity-0 hover:bg-base-200 hover:text-base-content focus-visible:opacity-100 group-hover:opacity-100 touch:opacity-100"
                                   }`}
                                   title={
                                     source.readOnly
@@ -1763,7 +1763,7 @@ export default function WorkspaceSourceBrowser({
                                   event.stopPropagation();
                                   onRemoveSource(source);
                                 }}
-                                className="flex h-5 w-5 items-center justify-center rounded text-base-content/70 opacity-0 transition hover:bg-error/10 hover:text-error focus-visible:opacity-100 group-hover:opacity-100"
+                                className="flex h-5 w-5 items-center justify-center rounded text-base-content/70 opacity-0 transition hover:bg-error/10 hover:text-error focus-visible:opacity-100 group-hover:opacity-100 touch:opacity-100"
                                 title={t("workspace.remove_source")}
                                 aria-label={t("workspace.remove_source")}
                               >
@@ -1909,7 +1909,7 @@ export default function WorkspaceSourceBrowser({
                                 aria-label={t(
                                   "workspace.source_browser.rag_manage_members",
                                 )}
-                                className="flex h-5 w-5 items-center justify-center rounded text-base-content/70 opacity-0 transition hover:bg-base-200 hover:text-base-content focus-visible:opacity-100 group-hover:opacity-100"
+                                className="flex h-5 w-5 items-center justify-center rounded text-base-content/70 opacity-0 transition hover:bg-base-200 hover:text-base-content focus-visible:opacity-100 group-hover:opacity-100 touch:opacity-100"
                               >
                                 <Users size={12} />
                               </button>
@@ -1924,7 +1924,7 @@ export default function WorkspaceSourceBrowser({
                                 }}
                                 title={t("common.delete")}
                                 aria-label={t("common.delete")}
-                                className="flex h-5 w-5 items-center justify-center rounded text-base-content/70 opacity-0 transition hover:bg-error/10 hover:text-error focus-visible:opacity-100 group-hover:opacity-100"
+                                className="flex h-5 w-5 items-center justify-center rounded text-base-content/70 opacity-0 transition hover:bg-error/10 hover:text-error focus-visible:opacity-100 group-hover:opacity-100 touch:opacity-100"
                               >
                                 <TrashCan size={12} />
                               </button>

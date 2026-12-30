@@ -15,6 +15,10 @@ type AppFrameProps = {
   setLocalState: (state: any) => void;
   userData?: any;
   modelsData?: any;
+  /** Hide the chat model selector in the compact top bar (e.g. agent pages). */
+  showModelSelector?: boolean;
+  /** Title shown in the compact top bar when the model selector is hidden. */
+  headerTitle?: string;
   /** The central panel. */
   children: ReactNode;
   /**
@@ -36,6 +40,8 @@ export default function AppFrame({
   setLocalState,
   userData,
   modelsData,
+  showModelSelector = true,
+  headerTitle = "",
   children,
   rightPanel = null,
   overlay = null,
@@ -66,6 +72,8 @@ export default function AppFrame({
             setLocalState={setLocalState}
             modelsData={modelsData}
             userData={userData}
+            showModelSelector={showModelSelector}
+            headerTitle={headerTitle}
             showRightPanelToggle={Boolean(rightPanel)}
           />
         </header>

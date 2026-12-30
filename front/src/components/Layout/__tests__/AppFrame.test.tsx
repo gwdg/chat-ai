@@ -15,7 +15,16 @@ vi.mock("../../../hooks/usePanelLayout", () => ({
 vi.mock("../../../hooks/useRightPanelOpen", () => ({
   useRightPanelOpen: () => mocks.rightPanelOpen,
 }));
-vi.mock("../../Header/Header", () => ({ default: () => null }));
+vi.mock("../../Header/Header", () => ({
+  default: ({ showModelSelector, headerTitle }: any) => (
+    <div
+      data-testid="header-mock"
+      data-model-selector={String(showModelSelector)}
+    >
+      {headerTitle}
+    </div>
+  ),
+}));
 vi.mock("../../Header/AnnouncementBar", () => ({ default: () => null }));
 vi.mock("../../Sidebar/SidebarWrapper", () => ({ default: () => null }));
 vi.mock("../../Footer/CollapsibleFooter", () => ({ default: () => null }));
@@ -67,6 +76,25 @@ describe("AppFrame", () => {
     expect(
       screen.getByRole("link", { name: "Skip to main content" }),
     ).toHaveAttribute("href", "#main-content");
+  });
+
+  it("shows a page title in the compact bar when the model selector is hidden", () => {
+    mocks.isCompact = true;
+    mocks.rightPanelOpen = false;
+    render(
+      <AppFrame
+        localState={{}}
+        setLocalState={() => {}}
+        showModelSelector={false}
+        headerTitle="Mobile Agent"
+      >
+        <div>chat</div>
+      </AppFrame>,
+    );
+
+    const header = screen.getByTestId("header-mock");
+    expect(header).toHaveAttribute("data-model-selector", "false");
+    expect(header).toHaveTextContent("Mobile Agent");
   });
 
   it("does not hide the content for a stale open state without a panel", () => {

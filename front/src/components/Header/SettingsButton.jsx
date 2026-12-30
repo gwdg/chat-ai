@@ -32,7 +32,7 @@ export default function SettingsButton({ localState, setLocalState, userData, mo
                 <PopoverPanel
                     role="region"
                     aria-label={t("settings.chat_settings")}
-                    anchor="top"
+                    anchor={{ to: "top", gap: 4, padding: 8 }}
                     className="z-50 mb-2 w-[26rem] max-w-[90vw] max-h-[70vh] overflow-y-auto rounded-2xl border border-base-300 bg-base-100 shadow-xl dark:shadow-dark"
                 >
                     <SettingsContent

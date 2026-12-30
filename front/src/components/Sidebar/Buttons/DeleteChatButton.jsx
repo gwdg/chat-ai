@@ -27,6 +27,8 @@ export default function DeleteChatButton({
   if (variant === "menu") {
     return (
         <button
+            type="button"
+            role="menuitem"
             onClick={(e) => {
             e.stopPropagation();
             handleDeleteChat();

@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
@@ -114,6 +114,15 @@ describe("TopicMasterPage header", () => {
     expect(button.className).toContain("btn-circle");
     expect(screen.getByTestId("topic-page-header")).not.toContainElement(
       button,
+    );
+  });
+
+  it("clamps the icon picker to a narrow phone viewport", () => {
+    render(<TopicMasterPage />);
+
+    fireEvent.click(screen.getByTestId("topic-header-icon"));
+    expect(screen.getByTestId("topic-header-picker").parentElement).toHaveClass(
+      "max-w-[calc(100vw-2rem)]",
     );
   });
 

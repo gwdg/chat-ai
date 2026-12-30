@@ -364,7 +364,7 @@ export default function McpServerList() {
               <Popover className="relative shrink-0">
                 <PopoverButton
                   onDoubleClick={(event) => event.stopPropagation()}
-                  className={`flex h-6 w-6 items-center justify-center rounded-md text-base-content/70 transition hover:bg-base-300 hover:text-base-content focus:opacity-100 group-hover:opacity-100 ${
+                  className={`flex h-6 w-6 items-center justify-center rounded-md text-base-content/70 transition hover:bg-base-300 hover:text-base-content focus-visible:opacity-100 group-hover:opacity-100 touch:opacity-100 ${
                     window.innerWidth < 1024 ? "opacity-100" : "opacity-0"
                   }`}
                   title={t("mcp.options")}
@@ -373,7 +373,7 @@ export default function McpServerList() {
                   <OverflowMenuVertical size={16} />
                 </PopoverButton>
                 <PopoverPanel
-                  anchor="bottom end"
+                  anchor={{ to: "bottom end", gap: 4, padding: 8 }}
                   className="z-50 w-44 rounded-xl border border-base-300 bg-base-100 p-1 shadow-lg"
                 >
                   {({ close }) => (

@@ -9,6 +9,7 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 @custom-variant mobile (@media (max-width: 800px));
+@custom-variant touch (@media (hover: none));
 @custom-variant middle (@media (min-width: 801px) and (max-width: 1280px));
 @custom-variant desktop (@media (min-width: 1281px));
 

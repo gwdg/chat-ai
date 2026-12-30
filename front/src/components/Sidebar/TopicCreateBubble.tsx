@@ -146,7 +146,12 @@ export default function TopicCreateBubble({
       className="fixed z-[999999] w-80 rounded-2xl p-4 shadow-2xl dark:shadow-dark
  border border-base-300
  bg-base-100 text-base-content"
-      style={{ left, top }}
+      style={{
+        left,
+        top,
+        maxHeight: Math.max(240, window.innerHeight - 16),
+        overflowY: "auto",
+      }}
     >
       {/* Tail pointing back at the trigger button */}
       <div
