@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { HelpCircle } from "lucide-react";
+import { ExternalLink, HelpCircle } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useDispatch, useSelector } from "react-redux";
 
@@ -52,6 +52,7 @@ import { newId } from "../../db";
 import {
   FIREFOX_EXTENSION_MCP_URL,
   chromeExtensionMcpUrl,
+  chromeExtensionStoreUrl,
   configuredChromeExtensionId,
   effectiveBrowserExtensionUrl,
   isBrowserExtensionMcpUrl,
@@ -674,13 +675,20 @@ export function BrowserExtensionPreference() {
   if (!serverUrl) return null;
   const enabled = Boolean(existing && existing.disabled !== true);
   const detected = Boolean(probeResult);
+  const paused = Boolean(probeResult?.status?.paused);
   const statusKey = probeResult === null
     ? "checking"
     : detected
-      ? "ready"
+      ? paused
+        ? "paused"
+        : "ready"
       : shouldProbe
         ? "not_detected"
         : "not_configured";
+  const installUrl =
+    !firefox && statusKey === "not_detected"
+      ? chromeExtensionStoreUrl(chromeId)
+      : "";
 
   const handleChange = (next) => {
     if (next) {
@@ -721,7 +729,19 @@ export function BrowserExtensionPreference() {
         checked={enabled}
         onChange={handleChange}
       />
-      {enabled && statusKey !== "ready" && (
+      {installUrl && (
+        <a
+          href={installUrl}
+          target="_blank"
+          rel="noreferrer noopener"
+          data-guide="browser-extension-install"
+          className="inline-flex w-fit items-center gap-1.5 px-2 text-xs font-medium text-accent underline-offset-2 hover:underline"
+        >
+          <ExternalLink className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+          {t("user_settings.chat_preferences.browser_extension.install")}
+        </a>
+      )}
+      {enabled && statusKey !== "ready" && statusKey !== "paused" && (
         <p className="px-2 text-xs text-base-content/70">
           {t("user_settings.chat_preferences.browser_extension.inactive_hint")}
         </p>

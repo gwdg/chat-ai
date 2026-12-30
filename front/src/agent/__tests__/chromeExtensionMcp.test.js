@@ -4,11 +4,13 @@ import {
   ChromeExtensionMcpTransport,
   FIREFOX_EXTENSION_MCP_URL,
   chromeExtensionMcpUrl,
+  chromeExtensionStoreUrl,
   configuredChromeExtensionId,
   createChromeExtensionMcpTransport,
   effectiveBrowserExtensionUrl,
   isBrowserExtensionMcpUrl,
   isFirefoxExtensionMcpUrl,
+  notifyBrowserExtensionRunEnd,
   parseChromeExtensionMcpUrl,
   probeChromeExtension,
   sendChromeExtensionMessage,
@@ -33,6 +35,10 @@ describe("Chrome extension MCP URLs", () => {
     expect(parseChromeExtensionMcpUrl("https://example.com/mcp")).toBe("");
     expect(chromeExtensionMcpUrl(EXT_ID)).toBe(EXT_URL);
     expect(chromeExtensionMcpUrl("nope")).toBe("");
+    expect(chromeExtensionStoreUrl(EXT_ID)).toBe(
+      `https://chromewebstore.google.com/detail/${EXT_ID}`,
+    );
+    expect(chromeExtensionStoreUrl("nope")).toBe("");
 
     expect(normalizeMcpUrl(EXT_URL)).toBe(EXT_URL);
     expect(normalizeMcpUrl(`chrome-extension://${EXT_ID}`)).toBe(EXT_URL);
@@ -87,6 +93,28 @@ describe("Chrome extension MCP URLs", () => {
     expect(configuredChromeExtensionId()).toBe("");
     vi.stubEnv("VITE_CHROMIUM_MCP_EXTENSION_ID", "");
     expect(configuredChromeExtensionId()).toBe("");
+  });
+
+  it("notifies the browser extension when a run ends", async () => {
+    vi.stubEnv("VITE_CHROMIUM_MCP_EXTENSION_ID", EXT_ID);
+    const sent = [];
+    const originalChrome = globalThis.chrome;
+    globalThis.chrome = {
+      runtime: {
+        sendMessage(extensionId, message, callback) {
+          sent.push({ extensionId, message });
+          callback({ ok: true });
+        },
+      },
+    };
+    try {
+      expect(await notifyBrowserExtensionRunEnd()).toBe(true);
+    } finally {
+      globalThis.chrome = originalChrome;
+    }
+    expect(sent).toEqual([
+      { extensionId: EXT_ID, message: { type: "run-end" } },
+    ]);
   });
 });
 

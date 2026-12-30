@@ -227,8 +227,6 @@ export function enabledBrowserExtensionServers(
       ...Object.keys(selfCreatedToolPolicies ?? {}),
     ]);
     for (const tool of toolNames) {
-      // browser_status only reports extension status and is always allowed.
-      if (tool === "browser_status") continue;
       const existing = existingToolPolicies?.[tool] ?? "ask";
       const selfCreated = selfCreatedToolPolicies?.[tool] ?? "allow";
       if (existing === "never" && selfCreated === "never") hidden[tool] = "never";

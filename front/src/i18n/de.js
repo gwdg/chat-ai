@@ -2028,9 +2028,11 @@ export default {
       browser_extension: {
         label: "Browser-Plugin verwenden",
         ready: "Aktiviert die installierte Chat AI Browser Control-Erweiterung direkt in jedem Chat, ohne MCP-Einrichtung. Der Assistent kann Tabs im Browser öffnen, lesen und bedienen; jeder Tab benötigt weiterhin Ihre Freigabe im Fenster der Erweiterung.",
+        paused: "Die Browsersteuerung ist in der Erweiterung pausiert. Setzen Sie sie im Popup der Erweiterung fort, damit der Assistent den Browser wieder nutzen kann.",
         checking: "Suche nach der Browsererweiterung…",
         not_detected: "Die Browsererweiterung wurde in diesem Browser nicht erkannt. Installieren Sie sie aus dem Chrome Web Store (oder per Richtlinie Ihrer Organisation), erlauben Sie dieser Seite den Zugriff in der Erweiterung und laden Sie die Seite neu.",
         not_configured: "Die Erweiterung ist als MCP-Server hinzugefügt, aber für dieses Deployment ist keine Erweiterungs-ID konfiguriert.",
+        install: "Browser-Plugin aus dem Chrome Web Store installieren",
         inactive_hint: "Der Schalter ist an, aber die Erweiterung ist gerade nicht erreichbar. Werkzeuge, die den Browser brauchen, schlagen fehl, bis sie installiert und für diese Seite freigegeben ist.",
       },
       mcp_tools: {

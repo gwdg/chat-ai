@@ -2008,9 +2008,11 @@ export default {
       browser_extension: {
         label: "Use browser extension",
         ready: "Enables the installed Chat AI Browser Control Chrome extension directly in every chat, without any MCP setup. The assistant can open, read and interact with browser tabs; every tab still needs your approval in the extension window.",
+        paused: "Browser control is paused in the extension. Resume it from the extension popup to let the assistant use the browser again.",
         checking: "Checking for the browser extension…",
         not_detected: "The browser extension is not detected in this browser. Install it from the Chrome Web Store (or your organisation's policy), allow this page in the extension, and reload.",
         not_configured: "The extension is added as an MCP server, but this deployment has no extension ID configured.",
+        install: "Install browser extension from the Chrome Web Store",
         inactive_hint: "The switch is on, but the extension is not reachable right now. Tools that need the browser will fail until it is installed and allowed on this page.",
       },
       mcp_tools: {
