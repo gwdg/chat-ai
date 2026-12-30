@@ -175,6 +175,7 @@ export default {
     edit_title: "Edit topic",
     delete_title: "Delete topic",
     topic_options: "Topic options",
+    conversation_options: "Chat options",
     unsorted_options: "Unsorted chats options",
     remove_all_unsorted: "Remove all chats",
     delete_unsorted_title: "Remove all unsorted chats",

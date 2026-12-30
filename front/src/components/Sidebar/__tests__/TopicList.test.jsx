@@ -781,3 +781,56 @@ describe("TopicList sorting", () => {
     expect(visibleNames()).toEqual(["alpha", "Gamma", "Beta"]);
   });
 });
+
+describe("TopicList menu accessibility and viewport placement", () => {
+  it("portals the menu, keeps it on screen, navigates by keyboard and restores focus", () => {
+    const originalWidth = window.innerWidth;
+    const originalHeight = window.innerHeight;
+    Object.defineProperty(window, "innerWidth", { configurable: true, value: 390 });
+    Object.defineProperty(window, "innerHeight", { configurable: true, value: 844 });
+    try {
+    const topic = { id: "t9", name: "Phone topic", color: "violet" };
+    render(
+      <TopicList
+        {...baseProps}
+        topics={[topic]}
+        conversationsByTopic={new Map([["t9", []]])}
+      />,
+    );
+
+    const trigger = screen.getByRole("button", { name: "Topic options" });
+    trigger.getBoundingClientRect = () => ({
+      top: 500,
+      bottom: 530,
+      left: 350,
+      right: 374,
+      width: 24,
+      height: 30,
+      x: 350,
+      y: 500,
+      toJSON: () => ({}),
+    });
+    fireEvent.click(trigger);
+
+    const menu = screen.getByRole("menu", { name: "Topic options" });
+    expect(menu.parentElement).toBe(document.body);
+    const left = Number.parseFloat(menu.style.left);
+    const top = Number.parseFloat(menu.style.top);
+    expect(left).toBeGreaterThanOrEqual(8);
+    expect(left + 160).toBeLessThanOrEqual(390 - 8);
+    expect(top).toBeGreaterThanOrEqual(8);
+    expect(top + 220).toBeLessThanOrEqual(844 - 8);
+
+    const items = screen.getAllByRole("menuitem");
+    expect(document.activeElement).toBe(items[0]);
+    fireEvent.keyDown(menu, { key: "ArrowDown" });
+    expect(document.activeElement).toBe(items[1]);
+    fireEvent.keyDown(menu, { key: "Escape" });
+    expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+    expect(document.activeElement).toBe(trigger);
+    } finally {
+      Object.defineProperty(window, "innerWidth", { configurable: true, value: originalWidth });
+      Object.defineProperty(window, "innerHeight", { configurable: true, value: originalHeight });
+    }
+  });
+});

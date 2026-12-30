@@ -529,7 +529,7 @@ export default function WorkspaceList({
                 type="button"
                 disabled={creatingChat === workspace.id}
                 onClick={() => void createChat(workspace.id)}
-                className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-base-content/70 opacity-0 transition hover:bg-base-300 hover:text-accent group-hover:opacity-100 disabled:opacity-50"
+                className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-base-content/70 opacity-0 transition hover:bg-base-300 hover:text-accent focus-visible:opacity-100 group-hover:opacity-100 touch:opacity-100 disabled:opacity-50"
                 title={t("workspace.new_chat")}
                 aria-label={t("workspace.new_chat")}
               >
@@ -542,14 +542,14 @@ export default function WorkspaceList({
               <Popover className="relative">
                 <PopoverButton
                   data-guide="workspace-menu"
-                  className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-base-content/70 opacity-0 transition hover:bg-base-300 hover:text-base-content group-hover:opacity-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
+                  className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-base-content/70 opacity-0 transition hover:bg-base-300 hover:text-base-content focus-visible:opacity-100 group-hover:opacity-100 touch:opacity-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
                   title={t("workspace.workspace_options")}
                   aria-label={t("workspace.workspace_options")}
                 >
                   <OverflowMenuVertical size={16} />
                 </PopoverButton>
                 <PopoverPanel
-                  anchor="bottom end"
+                  anchor={{ to: "bottom end", gap: 4, padding: 8 }}
                   className="z-50 w-44 rounded-xl border border-base-300 bg-base-100 p-1 shadow-lg"
                 >
                   {({ close }) => (
@@ -713,7 +713,7 @@ export default function WorkspaceList({
                         onClick={() =>
                           void detachWorkspaceChat(workspace.id, chat.id)
                         }
-                        className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-base-content/70 opacity-0 transition-all duration-200 hover:bg-base-300 hover:text-error group-hover/chat:opacity-100"
+                        className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-base-content/70 opacity-0 transition-all duration-200 hover:bg-base-300 hover:text-error focus-visible:opacity-100 group-hover/chat:opacity-100 touch:opacity-100"
                         title={t("workspace.detach_chat")}
                         aria-label={t("workspace.detach_chat")}
                       >
@@ -813,7 +813,7 @@ export default function WorkspaceList({
                               setCreatingSession(null);
                             }
                           }}
-                          className="flex h-4 w-4 items-center justify-center rounded text-base-content/70 opacity-0 transition hover:text-accent group-hover/agent:opacity-100 disabled:opacity-50"
+                          className="flex h-4 w-4 items-center justify-center rounded text-base-content/70 opacity-0 transition hover:text-accent focus-visible:opacity-100 group-hover/agent:opacity-100 touch:opacity-100 disabled:opacity-50"
                           title={t("agents.new_session")}
                           aria-label={t("agents.new_session")}
                         >
@@ -828,7 +828,7 @@ export default function WorkspaceList({
                           onClick={() =>
                             void detachWorkspaceAgent(workspace.id, agent.id)
                           }
-                          className="flex h-4 w-4 items-center justify-center rounded text-base-content/70 opacity-0 transition hover:text-error group-hover/agent:opacity-100"
+                          className="flex h-4 w-4 items-center justify-center rounded text-base-content/70 opacity-0 transition hover:text-error focus-visible:opacity-100 group-hover/agent:opacity-100 touch:opacity-100"
                           title={t("workspace.detach_agent")}
                           aria-label={t("workspace.detach_agent")}
                         >
