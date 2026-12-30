@@ -2011,6 +2011,7 @@ export default {
         checking: "Checking for the browser extension…",
         not_detected: "The browser extension is not detected in this browser. Install it from the Chrome Web Store (or your organisation's policy), allow this page in the extension, and reload.",
         not_configured: "The extension is added as an MCP server, but this deployment has no extension ID configured.",
+        install: "Install browser extension from the Chrome Web Store",
         inactive_hint: "The switch is on, but the extension is not reachable right now. Tools that need the browser will fail until it is installed and allowed on this page.",
       },
       mcp_tools: {

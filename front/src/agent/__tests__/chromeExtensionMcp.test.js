@@ -4,6 +4,7 @@ import {
   ChromeExtensionMcpTransport,
   FIREFOX_EXTENSION_MCP_URL,
   chromeExtensionMcpUrl,
+  chromeExtensionStoreUrl,
   configuredChromeExtensionId,
   createChromeExtensionMcpTransport,
   effectiveBrowserExtensionUrl,
@@ -33,6 +34,10 @@ describe("Chrome extension MCP URLs", () => {
     expect(parseChromeExtensionMcpUrl("https://example.com/mcp")).toBe("");
     expect(chromeExtensionMcpUrl(EXT_ID)).toBe(EXT_URL);
     expect(chromeExtensionMcpUrl("nope")).toBe("");
+    expect(chromeExtensionStoreUrl(EXT_ID)).toBe(
+      `https://chromewebstore.google.com/detail/${EXT_ID}`,
+    );
+    expect(chromeExtensionStoreUrl("nope")).toBe("");
 
     expect(normalizeMcpUrl(EXT_URL)).toBe(EXT_URL);
     expect(normalizeMcpUrl(`chrome-extension://${EXT_ID}`)).toBe(EXT_URL);

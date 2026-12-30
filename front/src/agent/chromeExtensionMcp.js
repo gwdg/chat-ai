@@ -89,6 +89,14 @@ export function chromeExtensionMcpUrl(extensionId) {
   return isChromeExtensionId(id) ? `chrome-extension://${id}/mcp` : "";
 }
 
+/** Chrome Web Store listing for the published extension, derived from its id. */
+export function chromeExtensionStoreUrl(extensionId) {
+  const id = String(extensionId ?? "").trim();
+  return isChromeExtensionId(id)
+    ? `https://chromewebstore.google.com/detail/${id}`
+    : "";
+}
+
 /** Extension id configured for this deployment (`chromiumMcpExtensionId` in front.json). */
 export function configuredChromeExtensionId() {
   const env = import.meta.env || {};

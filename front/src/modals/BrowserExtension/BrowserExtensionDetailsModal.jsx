@@ -111,8 +111,6 @@ export default function BrowserExtensionDetailsModal({
     onClose();
   };
 
-  // browser_status only reports whether the extension is connected; it never
-  // touches a tab and is always allowed, so it is not configurable here.
   const toolNames = [
     ...tools.map((tool) => tool.name),
     ...Object.keys(existingPolicies).filter(
@@ -123,7 +121,7 @@ export default function BrowserExtensionDetailsModal({
         !tools.some((tool) => tool.name === name) &&
         !Object.prototype.hasOwnProperty.call(existingPolicies, name),
     ),
-  ].filter((name) => name !== "browser_status");
+  ];
   const toolDetails = new Map(tools.map((tool) => [tool.name, tool]));
 
   const permissionSelect = (value, onChange, label) => (

@@ -35,6 +35,10 @@ vi.mock("../../../agent/chromeExtensionMcp", () => ({
   configuredChromeExtensionId: () => mocks.extensionId,
   chromeExtensionMcpUrl: (id) =>
     /^[a-p]{32}$/.test(id) ? `chrome-extension://${id}/mcp` : "",
+  chromeExtensionStoreUrl: (id) =>
+    /^[a-p]{32}$/.test(id)
+      ? `https://chromewebstore.google.com/detail/${id}`
+      : "",
   isBrowserExtensionMcpUrl: (url) => url === EXT_URL || url === mocks.firefoxUrl,
   isFirefoxBrowser: () => mocks.firefox,
   probeBrowserExtension: (...args) => mocks.probe(...args),
@@ -136,6 +140,44 @@ describe("BrowserExtensionPreference", () => {
       expect(
         screen.getByText(/not detected in this browser/i),
       ).toBeInTheDocument(),
+    );
+  });
+
+  it("offers the Chrome Web Store link when the user enables a missing extension", async () => {
+    mocks.probe.mockResolvedValue(null);
+    const store = makeStore();
+    render(
+      <Provider store={store}>
+        <BrowserExtensionPreference />
+      </Provider>,
+    );
+    const toggle = screen.getByRole("switch", {
+      name: "Use browser extension",
+    });
+    fireEvent.click(toggle);
+    await waitFor(() =>
+      expect(store.getState().user_settings.mcp_servers).toHaveLength(1),
+    );
+    const link = await screen.findByRole("link", {
+      name: /install browser extension/i,
+    });
+    expect(link).toHaveAttribute(
+      "href",
+      `https://chromewebstore.google.com/detail/${EXT_ID}`,
+    );
+    expect(link).toHaveAttribute("target", "_blank");
+  });
+
+  it("hides the install link once the extension is detected", async () => {
+    render(
+      <Provider store={makeStore()}>
+        <BrowserExtensionPreference />
+      </Provider>,
+    );
+    await waitFor(() =>
+      expect(
+        screen.queryByRole("link", { name: /install browser extension/i }),
+      ).not.toBeInTheDocument(),
     );
   });
 
